@@ -116,7 +116,7 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
-COMPARE_VERSION = "1.0.1"
+COMPARE_VERSION = "1.0.2"
 SCRIPT_PATH = os.path.abspath(__file__)
 SEP = " " + chr(183) + " "
 DEFAULT_TFS = ("1m", "15m", "1h", "4h", "1d")
@@ -382,7 +382,8 @@ def read_mt5(rep, symbol: str, tf: str, bars: int, now: float, end=None,
     "settling", "collisions", "reason"}; `all` is every closed bar read,
     kept as the lookup for shifted copies."""
     mt5 = rep.mt5
-    res = {"bars": [], "all": {}, "forming": 0, "settling": 0, "collisions": 0, "reason": ""}
+    res = {"bars": [], "all": {}, "forming": 0, "settling": 0, "collisions": 0, "collided": [],
+           "reason": ""}
     tf_const = rep._TF_CONSTS.get(tf)
     if tf_const is None or tf not in rep._TF_SECONDS:
         res["reason"] = "timeframe %s is not known to the reporter" % tf
@@ -414,6 +415,7 @@ def read_mt5(rep, symbol: str, tf: str, bars: int, now: float, end=None,
             continue
         if b["ts"] in res["all"]:
             res["collisions"] += 1                       # two server stamps, one UTC stamp
+            res["collided"].append(b["ts"])              # 1.0.2: which UTC time, for the repair
         res["all"][b["ts"]] = b
         if now - b["end"] < settle_s:
             res["settling"] += 1

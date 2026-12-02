@@ -1,3 +1,29 @@
+## 5.245 — the repair tool no longer skips a market that was closed when the window opens, nor a whole series over one clock-change bar
+
+**No schema change. No migration. No route change.** Deploy: runbook block **AH1** (rebuilds `app` and `sweeper`,
+only because the two tool files are served from the image). Tools: `mt5_repair` 1.0.1 sha256 `77943cbca96119c351d4020440056a6be953707856a7ede93d97c591c5f7d675`,
+`mt5_compare` 1.0.2 sha256 `789cd2f0f89a310c6aba6ce70c49c8c94521657b7e1270883dc9c10f28ec479f`.
+
+- **The first dry run on the box (Shyam's pastes, 2 Dec; it changed nothing; the terminal list was the same after):**
+  four periods, 150 series each. Planned: 37 series in autumn 2026 (crypto only), 0 in spring 2026, 3 in autumn
+  2025, 0 in spring 2025. Skip reasons over all four: 413 "nothing held by the platform", **140 "MT5's history
+  does not reach back before the window"**, **7 "1 MT5 bar(s) share a UTC time with another"** (BTC / ETH in both
+  March periods). Rows planned in autumn 2026: overwrite 74,633, insert 6,247, remove 1,172, identical 4,425.
+- **Cause 1 (read in the code, then shown by the paste):** the window opens on a Sunday 00:00 UTC and the read
+  looks 13 h back, so no symbol that closes for the weekend has a bar before it. 1.0.0 called that a short
+  history. 1.0.1 asks MT5 for the ONE bar before the window (`copy_rates_from`, count 1) before saying so. Some of
+  the 140 may be truly short histories (1m a year back); the next dry run separates them.
+- **Cause 2:** one bar in the hour the broker calendar springs forward converts to the UTC time of another. 1.0.1:
+  a collision in the margin around the window is ignored (it is never sent); one on the window's FIRST or LAST UTC
+  day NARROWS the window by that whole day and the line says `NARROWED ... that day is NOT repaired`; one anywhere
+  else still skips the series. `mt5_compare` 1.0.2 only adds which UTC time collided (`collided`).
+  **NOT KNOWN:** which server stamp is the true one in that hour, i.e. the instant the broker itself changes its
+  clock. The narrowed Sunday stays as it is and is named open.
+- **The read line of 5.244 hid every SKIPPED line and each period's count line** (a case-insensitive filter of my
+  own). Replaced: only "nothing held by the platform" is hidden now.
+- Tests: `tests/test_candle_repair_5244.py` 19 (a window opening on a closed weekend; a clock-change collision
+  narrows; a collision mid-window skips).
+
 ## 5.244 — the candle WINDOW REPAIR (dry run by default) and OFFICIAL ACTUALS beside the calendar feed's own
 
 **No schema change. No migration** (`quarantined_rows` of 5.241 holds the archive). Deploy: runbook block **AG1**

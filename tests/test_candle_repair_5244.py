@@ -423,7 +423,7 @@ def test_the_tool_holds_no_trading_call_and_one_post():
     allowed = {"initialize", "shutdown", "terminal_info", "account_info", "symbol_info", "symbol_info_tick",
                "copy_rates_from_pos", "copy_rates_from", "copy_rates_range", "last_error"}
     used = set(re.findall(r"\b(?:mt5|attach)\.([a-z_0-9]+)\s*\(", src))
-    assert used == {"initialize", "shutdown", "account_info", "last_error"} and used <= allowed
+    assert used == {"initialize", "shutdown", "account_info", "last_error", "copy_rates_from"} and used <= allowed
     assert max(src.encode("utf-8")) < 128                                 # plain ASCII, like the comparison
 
 
@@ -482,6 +482,15 @@ class _Box:
                     rows.append(dict(v, time=raw))
             return rows or None
 
+        def from_date(symbol, tf_const, d, count):
+            self.calls.append("copy_rates_from")
+            rows = []
+            for utc, v in sorted(self.mt5.get((symbol, name[tf_const]), {}).items()):
+                raw = utc + self.rep.calendar_offset_s(utc)
+                if raw <= d.timestamp():
+                    rows.append(dict(v, time=raw))
+            return rows[-count:] or None
+
         def note(nm, value):
             def call(*a, **k):
                 self.calls.append(nm)
@@ -493,6 +502,7 @@ class _Box:
         m.last_error = note("last_error", (1, "Success"))
         m.account_info = note("account_info", _Obj(login=52834417, server="Demo-Server", trade_mode=0))
         m.copy_rates_range = in_range
+        m.copy_rates_from = from_date
         return m
 
     def fill(self, symbol, canon, tf, first, n, period, platform=True):
@@ -647,6 +657,63 @@ def test_the_tool_skips_what_it_cannot_stand_behind_and_never_sends_it(tool, cap
     assert "SKIPPED: MT5's history does not reach back before the window" in _line(text, "BTCUSD>BTC 15m")
     assert "SKIPPED: MT5 returned 0 bars" in _line(text, "ETHUSD>ETH 15m")
     assert box.posts == [] and "skipped 3" in text
+
+
+def test_a_window_that_opens_on_a_closed_weekend_is_not_a_short_history(tool, capsys):
+    """5.245. Shyam's dry run of 2 Dec: every non-24/7 symbol was skipped for 25 Oct -> 1 Nov, because the window
+    opens on a Sunday and the read looks 13 h back. Gold's last bar before a Sunday is Friday evening."""
+    mr, mc, box = tool
+    lo = int(datetime(2026, 11, 8, tzinfo=U).timestamp())                 # a Sunday, 00:00 UTC
+    friday = lo - 27 * H                                                  # the last bar before the weekend
+    assert lo - friday > mc.RANGE_MARGIN_S
+    box.fill("XAUUSD", "GOLD", "15m", friday - 40 * 900, 41, 900)         # ... up to Friday 21:00
+    box.fill("XAUUSD", "GOLD", "15m", lo + 23 * H, 200, 900)              # Sunday 23:00 onward
+    box.fill("BTCUSD", "BTC", "15m", lo + 23 * H, 200, 900)               # MT5 really starts inside the window
+    code = mr.main(["--from", "2026-11-08", "--to", "2026-11-10", "--pause", "0",
+                    "--symbols", "XAUUSD,BTCUSD", "--tfs", "15m"])
+    text = capsys.readouterr().out
+    assert code == 0, text
+    assert "DRY RUN" in _line(text, "XAUUSD>GOLD 15m") and len(box.posts) == 1
+    assert box.posts[0][1]["symbol"] == "GOLD" and box.posts[0][1]["from_ts"] == lo
+    assert "SKIPPED: MT5's history does not reach back before the window" in _line(text, "BTCUSD>BTC 15m")
+
+
+def test_a_collision_in_the_clock_change_hour_narrows_the_window_by_that_day(tool, capsys):
+    """5.245. Shyam's dry run: BTC and ETH were skipped whole for both March periods over ONE bar that shares
+    a UTC time with another (the hour the broker calendar springs forward)."""
+    mr, mc, box = tool
+    rep = box.rep
+    lo = int(datetime(2026, 3, 8, tzinfo=U).timestamp())
+    change = lo + 7 * H                                                   # 02:00 New York, 8 Mar 2026
+    twin = change + 2 * H                                                 # the wall hour that does not exist
+    assert rep.server_epoch_to_utc(twin) == change == rep.server_epoch_to_utc(change + rep.calendar_offset_s(change))
+    box.fill("BTCUSD", "BTC", "1h", lo - 30 * H, 30 + 72, H)
+    real = rep.mt5.copy_rates_range
+
+    def with_twin(symbol, tf_const, d1, d2):
+        rows = real(symbol, tf_const, d1, d2)
+        return sorted(rows + [dict(rows[0], time=twin)], key=lambda r: r["time"])
+
+    rep.mt5.copy_rates_range = with_twin
+    args = ["--from", "2026-03-08", "--to", "2026-03-10", "--pause", "0", "--symbols", "BTCUSD", "--tfs", "1h"]
+    code = mr.main(args)
+    text = capsys.readouterr().out
+    line = _line(text, "BTCUSD>BTC 1h")
+    assert code == 0 and "DRY RUN" in line and "NARROWED to 2026-03-09" in line and "NOT repaired" in line, text
+    sent = box.posts[0][1]
+    assert sent["from_ts"] == lo + 86400 and min(b["ts"] for b in sent["bars"]) == lo + 86400
+    assert len(sent["bars"]) == 48
+
+    # the same twin two days in: not a clock-change edge, the series is skipped and nothing is sent
+    box.posts.clear()
+    mid = lo + 2 * 86400 + 5 * H
+    rep.mt5.copy_rates_range = lambda s, t, d1, d2: sorted(
+        real(s, t, d1, d2) + [dict(real(s, t, d1, d2)[0], time=mid + rep.calendar_offset_s(mid))],
+        key=lambda r: r["time"])
+    code = mr.main(["--from", "2026-03-08", "--to", "2026-03-12", "--pause", "0", "--symbols", "BTCUSD",
+                    "--tfs", "1h"])
+    text = capsys.readouterr().out
+    assert "not on the window's first or last day" in _line(text, "BTCUSD>BTC 1h") and box.posts == []
 
 
 def test_a_refusal_from_the_platform_is_printed_and_the_run_is_not_clean(tool, capsys):
