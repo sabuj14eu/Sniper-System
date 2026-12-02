@@ -1,3 +1,56 @@
+## 5.244 — the candle WINDOW REPAIR (dry run by default) and OFFICIAL ACTUALS beside the calendar feed's own
+
+**No schema change. No migration** (`quarantined_rows` of 5.241 holds the archive). Deploy: runbook block **AG1**
+(rebuilds `app` and `sweeper`). The update itself moves no row; a repair happens only when the Windows tool is run
+with `--apply`. Tool `mt5_repair` 1.0.0, sha256 `b6c0e9da8d8d182b3ffd0c74885b092b91ef4688ab212490fb393377228c13ed`.
+
+- **What the comparison found (Shyam's pastes, 2 Dec, tool 1.0.1 run in Windows session 0, started no terminal):**
+  - the live edge: 600 of 600 bars identical to MT5; the clock agreed on three witnesses;
+  - a control week after both clock changes (9-13 Nov 2026): 88 of 90 series MATCH;
+  - **the weeks in which the US and the EU clocks disagree: every 1m / 5m / 15m / 30m bar is stamped ONE HOUR LATE,
+    in place of the right bar, for every symbol the platform holds there (crypto and FX included); 1h holds the
+    correct series plus one stray bar a day in the closed hour; 4h and 1d MATCH.** 26-30 Oct 2026: 133 of 210
+    series differ, 192,771 shifted rows. Mar 2026 and Oct 2025: the same picture where the platform holds history.
+  - prices are never wrong: 0 DIFFERENT outside VIX. **Not explained:** VIX 15m in the control week, 215 bars
+    differing by up to 0.65 (a futures contract; the roll is the suspicion, not a finding). **Also seen:** in Mar
+    2026 the 15m rows the v18 account's terminal wrote for EURUSD / USDJPY / US100 / US30 are on the right time but
+    18 to 540 bars are missing.
+- **`POST /api/v1/market/candles/repair`** (`services/candle_repair.py`): the body is the AUTHORITATIVE set of
+  closed bars of one symbol and timeframe for a window. The reply always carries the plan (platform rows,
+  identical, would overwrite / insert / remove, examples). `dry_run` is true unless said otherwise. An apply, in
+  one transaction: archives every row it will overwrite or remove into `quarantined_rows` under a
+  `candle-repair-<UTC>-<6 hex>` batch, writes, reads the window back and answers what is STORED, and writes the
+  audit log with the actor.
+  - **Refused, nothing changed:** a timeframe outside 1m..1h; a window over 31 days; a window ending inside the
+    last 48 h (the live edge is never touched); a bar off the grid, outside the window, duplicated or failing the
+    push's own bar rule; fewer bars than 80 % of the platform's rows in the window (a short MT5 history must not
+    wipe data); an apply without an actor, without a fresh backup file in `/backups` (under 6 h, the quarantine
+    tool's gate), **or with a key whose owner is not an admin**. The dry run says `apply_allowed_for_this_key`.
+- **`agents/mt5_reporter/mt5_repair.py`** (served at `/downloads/mt5-repair.py` with its `.sha256`): the
+  comparison tool's own reading code, session guard and settings. Reads the window from MT5, sends it to the
+  route, prints one line a series. Writes only with `--apply --yes --actor --backup-file`. It skips a series the
+  platform holds nothing for, one MT5 has no bar for, and one whose MT5 history does not reach back before the
+  window. One batch id a run, so a run is restored as one unit.
+- **Restore:** `python -m scripts.quarantine_seed --restore candle-repair-...` (a dry run; it prints the apply
+  line). Removed rows come back, overwritten rows return to their old values. **It does not delete rows the repair
+  inserted** (they were never in the archive), so it is not a byte-exact undo; the backup is.
+- **THE WINDOW MUST RUN FROM CLOCK CHANGE TO CLOCK CHANGE**, not Monday to Friday: a series stamped +1 h leaves its
+  last hour past a Friday close, and 24/7 symbols are shifted through the weekend.
+- **Official actuals (`services/news_official.py`, `GET /api/v1/news/calendar`, append-only).** Witnessed: 202
+  released calendar events in 14 days, 0 with an actual (the feed never sends one), while the macro engine held 24
+  of 33 US indicators with an actual from the official series, each tied to a calendar row. A released event now
+  carries `official_actual` {value, unit, source, period, indicator} when the engine tied that indicator to THIS
+  row (same title, same release instant) and its snapshot is under six hours old. The feed's `actual` is never
+  touched. The reply gains `official` (rule, state, counts). US indicators only; other currencies get no key.
+  The macro nowcast holds 8,578 BACKTEST rows and no live one, so no forecast of ours is shown: its skill test
+  decides that, not this release.
+- **Shyam, 2 Dec:** "as a bad asset do not block because then we can analysis." Nothing on the platform blocks an
+  asset; the lanes and recorders keep every symbol. The bench of an asset is the bot side's and is his to tell it.
+- **NOT VERIFIED:** nothing in the repair has run against Postgres or a real MT5 (tests are SQLite with a fake
+  terminal; the row lock is a no-op there); its speed at 7,000 rows a series is unmeasured; two repairs racing on
+  one window are untested. The first dry run on the box is the first real evidence.
+- Tests: `tests/test_candle_repair_5244.py` 16 (full suite 2383 passed), `tests/test_official_actuals_5244.py` 2.
+
 ## 5.243 — the MT5 comparison tool refuses to attach across Windows sessions (found in W1, before the tool met a terminal)
 
 **No schema change. No migration.** Deploy: runbook block **AF1** (rebuilds `app` and `sweeper`; only the served

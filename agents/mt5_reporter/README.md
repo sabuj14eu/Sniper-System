@@ -136,6 +136,58 @@ two terminal lists (before, now) must be the same. The fourth
 line removes the task; leave it out until the last run of the day, and
 change only the first line (the options) between runs.
 
+## Repairing a past window (`mt5_repair.py`, dry run unless told otherwise)
+
+In the weeks where the US and the EU clocks disagree, history written before
+reporter 1.12 is stamped one hour late on 1m..30m and carries stray bars on
+1h (CHANGELOG 5.244). `mt5_repair.py` reads the window from MT5 and asks the
+platform to set its rows to exactly those bars. The platform archives every
+row it changes or removes first; nothing is deleted for good.
+
+It runs like the comparison: in Windows session 0, by a one-shot scheduled
+task. **The window runs from clock change to clock change**, not Monday to
+Friday:
+
+| mismatch period | `--from` | `--to` |
+|---|---|---|
+| autumn 2026 | 2026-10-25 | 2026-11-01 |
+| spring 2026 | 2026-03-08 | 2026-03-29 |
+| autumn 2025 | 2025-10-26 | 2025-11-02 |
+| spring 2025 | 2025-03-09 | 2025-03-30 |
+
+**R1 — fetch the tool** (PowerShell, one line):
+
+```powershell
+$want='b6c0e9da8d8d182b3ffd0c74885b092b91ef4688ab212490fb393377228c13ed'; $f='C:\brotherbot\mt5_repair.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-repair.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "b6c0e9da8d8d182b3ffd0c74885b092b91ef4688ab212490fb393377228c13ed DIFFERS - nothing saved: $got"}
+```
+
+**R2 — the dry run of all four periods** (changes nothing). Three lines, one at a time:
+
+```powershell
+Set-Content -Encoding ASCII C:\brotherbot\repair_run.cmd 'set PYTHONIOENCODING=utf-8','set PY="C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_repair.py --service BrotherBotReporter','%PY% --from 2026-10-25 --to 2026-11-01 > C:\brotherbot\repair_out.txt 2>&1','%PY% --from 2026-03-08 --to 2026-03-29 >> C:\brotherbot\repair_out.txt 2>&1','%PY% --from 2025-10-26 --to 2025-11-02 >> C:\brotherbot\repair_out.txt 2>&1','%PY% --from 2025-03-09 --to 2025-03-30 >> C:\brotherbot\repair_out.txt 2>&1'
+```
+
+```powershell
+schtasks /Create /TN BBRepair /TR C:\brotherbot\repair_run.cmd /SC ONCE /ST 23:59 /RU Administrator /RP * /RL HIGHEST /F
+```
+
+```powershell
+Remove-Item C:\brotherbot\repair_out.txt -ErrorAction SilentlyContinue; schtasks /Run /TN BBRepair
+```
+
+Read it (wait while the first line says `Running`):
+
+```powershell
+schtasks /Query /TN BBRepair /FO LIST | Select-String 'Status'; Get-Content -Encoding UTF8 C:\brotherbot\repair_out.txt | Select-String -NotMatch 'INFO broker UTC|SKIPPED'; Get-Process terminal64 | Select-Object Id,SessionId,Path | Format-Table -AutoSize
+```
+
+**R3 / R4 — the apply** is the same run file with
+`--apply --yes --actor NAME --backup-file FILE` added to the `set PY=` line,
+after a fresh backup on the Linux box (under six hours old; `FILE` is its
+name inside `backups/`). Only on the owner's word, after R2 has been read.
+To undo: `python -m scripts.quarantine_seed --restore <batch>` on the Linux
+box (a dry run; it prints the apply line).
+
 ## Settings (environment variables)
 
 | Variable | Default | Meaning |
