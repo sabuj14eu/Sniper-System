@@ -1,3 +1,27 @@
+## 5.243 — the MT5 comparison tool refuses to attach across Windows sessions (found in W1, before the tool met a terminal)
+
+**No schema change. No migration.** Deploy: runbook block **AF1** (rebuilds `app` and `sweeper`; only the served
+tool file and the version change). Tool `mt5_compare` 1.0.1, sha256 `e8a56556ffb4e99c00de6902d70fcba0f0d27d6b9cfc24687df198991f74b8c9`.
+
+- **What W1 showed (Shyam's paste, 2 Dec, read-only):** the reporter's terminal (IC Markets EU) runs in Windows
+  **session 0** — a service started it — while the remote-desktop PowerShell is **session 1**, the same account.
+  One terminal path was already running TWICE, once in each session. 5.242's guard compared only the owning
+  account, so it would have answered "running, same account: attach" — and an attach from session 1 may start a
+  second copy of the v7 trading terminal instead of joining the first.
+- **The change:** `terminal_running` also reads the Windows session of each matching terminal and of the tool
+  itself (`ProcessIdToSessionId`). No matching terminal in the tool's own session -> it refuses with a sentence
+  naming both sessions, and nothing is attached. A session that cannot be read -> "cannot tell" (the existing
+  NOTE), never "fine". Off Windows nothing changes.
+- **A second check, after the attach:** the terminal's process ids are listed before and after `initialize()`; a
+  terminal that exists only afterwards is named in a WARNING, printed twice (at the attach and as the last line).
+  The tool does not close it.
+- **How it is run instead:** in session 0, by a one-shot scheduled task under the service's own account, writing
+  `--out` to a file that is read afterwards (`agents/mt5_reporter/README.md`). The account's password is typed at
+  the Windows prompt, never in a command or in chat.
+- **Still true:** nothing in the tool has met a real MT5. W1 was a read of the box, not a run of the tool.
+- Tests: `tests/test_mt5_compare_5242.py` 31 (two new: other session refused, same session joined, unreadable =
+  cannot tell, two copies across sessions; a terminal started by the attach is named).
+
 ## 5.242 — MT5 against the platform: the read-only comparison tool for the Windows VPS (audit acceptance criterion 1), and `before=` on the candles read route
 
 **No schema change. No migration.** Deploy: runbook block **AE1** (rebuilds `app` and `sweeper`). Nothing on the

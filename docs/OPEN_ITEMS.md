@@ -1,3 +1,36 @@
+## 2026-12-02 (18:15 UTC) — 5.242 WITNESSED; W1 READ BACK: the v7 terminal is in Windows session 0, so the tool must not be run from the desktop — 5.243 BUILT; the calendar feed sends NO actuals; Terminal 2.22.0 merged
+
+- **AE1 (Shyam's paste):** head after `7911d5f`, `app 5.242`, `sweeper 5.242`, the served tool hash `fb1ec478…`.
+- **W1 (Windows, read-only, his paste).** Services: `BrotherBotReporter` (Running, as `.\Administrator`; candle
+  settings: 7 timeframes, 30 symbols; no `BB_BROKER_TZ`, so the default New York + 7 h conversion) and
+  `BrotherBotReporterV18` (no candle symbols). Reporter file = 1.12.1, hash matches the served one. Python 3.11.9,
+  MetaTrader5 5.0.5735, psutil 7.2.2, clock synced.
+  - **THE FINDING: the reporter's terminal runs in Windows session 0; the PowerShell he types in is session 1.**
+    Same account, so 5.242's guard (owner only) would have said "attach". **One terminal path (`C:\MT5_sensor`) is
+    already running twice, once in each session** — the picture of what a cross-session attach produces. The run
+    command was NOT handed over.
+  - Also seen, not this window's to change: the `MT5_real` terminal sits in session 1 (it ends if that desktop
+    session is signed out rather than disconnected); the duplicate `MT5_sensor` — which copy the bot side talks to
+    is a question for the bot window. Both told to Shyam.
+- **5.243 (tool 1.0.1):** refuses when no matching terminal is in its own Windows session; lists the terminal's
+  process ids before and after the attach and names any that appeared. Run in session 0 by a one-shot scheduled
+  task (`agents/mt5_reporter/README.md`, blocks W2 / W3a). **NOT on the box. Nothing in the tool has met a real
+  MT5 yet.** NOT KNOWN until W3a: whether an attach from a scheduled task in session 0 joins the service's
+  terminal; the before/after list in the block is the witness.
+- **P1 (his paste): released calendar events in the last 14 days 202 · with an actual 0 · with a forecast 127 ·
+  with a previous 152.** The bot side's feed (ForexFactory weekly file) never carries actuals; nothing on the
+  platform is broken. Real actuals need another source — a bot-window change (and probably a provider key) or, for
+  USD only, the platform's own macro series. Shyam's choice; not started.
+- **Terminal 2.22.0 MERGED** (`8e76e37` on `claude/vibrant-albattani-kxhfwv`): the Fibonacci study's entry / SL /
+  TP plan (`fib-plan-v1`, journal module `fib-plan`, unproven until it has live rows) and the "not sent by this
+  calendar feed" wording. NOT on the box until his update paste.
+- **V1 (bot window's paste, 16:59 UTC):** session caller council-only is live in the journal (5 SC rows, all
+  council-refused, 0 pine-trust); the session-caller file's fingerprint on the box is still the OLD one. Bot
+  window's item; recorded here so it is not lost.
+- **OPEN, in order:** AF1 (5.243) -> W2 -> W3a (read back) -> W3b · Terminal 2.22.0 update · the repair decision ·
+  a source for actuals (his choice) · DB-07 · the decisions of the 1 Dec 21:50 entry · v18.13's three questions ·
+  the Fib plan's rule (a minimum-retracement filter?) · Y3 · audit batch 3 · step 2 · step 3.
+
 ## 2026-12-02 (00:30 UTC) — the seed calendar events are out too; CANDLES: the live edge is sound, older history is an hour off in the DST-mismatch weeks; 5.242 BUILT (the MT5 comparison tool)
 
 - **AD4 (Shyam's paste, 23:50 UTC):** backup `backups/pre-quarantine-events-5.241-20261202-0038.sql.gz` (1,011.8 MB);

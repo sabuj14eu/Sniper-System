@@ -116,7 +116,7 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
-COMPARE_VERSION = "1.0.0"
+COMPARE_VERSION = "1.0.1"
 SCRIPT_PATH = os.path.abspath(__file__)
 SEP = " " + chr(183) + " "
 DEFAULT_TFS = ("1m", "15m", "1h", "4h", "1d")
@@ -250,13 +250,31 @@ def load_reporter(path: str = ""):
     return mt5_reporter
 
 
+def _session_of(pid):
+    """The Windows session a process lives in, or None where that cannot be
+    read (not Windows, or the call is refused). Services live in session 0,
+    a remote-desktop shell in session 1 or higher."""
+    if os.name != "nt" or pid is None:
+        return None
+    try:
+        import ctypes
+        sid = ctypes.c_ulong(0)
+        if not ctypes.windll.kernel32.ProcessIdToSessionId(int(pid), ctypes.byref(sid)):
+            return None
+        return int(sid.value)
+    except Exception:                                    # noqa: BLE001
+        return None
+
+
 def terminal_running(path: str):
     """Is the terminal this tool would attach to ALREADY running, as this
-    account? Returns True, False, None (cannot tell), or a sentence naming
-    what is in the way. initialize() STARTS a terminal when it finds none to
-    attach to, and from another Windows account it may start a second one;
-    either is a change on the box, so it is checked first where psutil
-    allows."""
+    account AND in this Windows session? Returns True, False, None (cannot
+    tell), or a sentence naming what is in the way. initialize() STARTS a
+    terminal when it finds none to attach to; from another Windows account,
+    or from another Windows SESSION of the same account (a desktop shell
+    against a terminal a service started in session 0), it may start a
+    second one instead of joining the first. Either is a change on the box,
+    so it is checked first where psutil allows."""
     try:
         import psutil
     except ImportError:
@@ -266,8 +284,9 @@ def terminal_running(path: str):
         me = (psutil.Process().username() or "").lower()
     except Exception:                                    # noqa: BLE001
         me = ""
-    unreadable, others, running = 0, [], []
-    for proc in psutil.process_iter(["name", "exe", "username"]):
+    my_session = _session_of(os.getpid())
+    unreadable, others, running, sessions = 0, [], [], []
+    for proc in psutil.process_iter(["pid", "name", "exe", "username"]):
         try:
             if not (proc.info.get("name") or "").lower().startswith("terminal64"):
                 continue
@@ -278,6 +297,7 @@ def terminal_running(path: str):
             if want and os.path.normcase(exe) != want:
                 continue
             running.append(exe)
+            sessions.append(_session_of(proc.info.get("pid")))
             owner = (proc.info.get("username") or "").lower()
             if me and owner and owner != me:
                 others.append(owner)
@@ -290,9 +310,54 @@ def terminal_running(path: str):
         return ("the terminal runs under another Windows account (%s) than this shell (%s); "
                 "attaching from here may start a second terminal instead of joining it"
                 % (", ".join(sorted(set(others))), me))
+    if running and my_session is not None:
+        if my_session not in sessions:
+            if any(x is None for x in sessions):
+                return None                              # one could not be read: cannot tell
+            return ("the terminal runs in Windows session %s and this shell is in session %d; "
+                    "attaching from here may start a second terminal instead of joining it. "
+                    "Run this tool in the terminal's own session (for a terminal a service "
+                    "started: a scheduled task set to run whether logged on or not)"
+                    % (", ".join(str(x) for x in sorted(set(sessions))), my_session))
     if running:
         return True
     return None if unreadable else False
+
+
+def terminal_pids(path: str):
+    """The process ids of the terminals at this path (all terminals when no
+    path is set), or None where they cannot be listed."""
+    try:
+        import psutil
+    except ImportError:
+        return None
+    want = os.path.normcase(os.path.abspath(path)) if path else ""
+    pids = set()
+    for proc in psutil.process_iter(["pid", "name", "exe"]):
+        try:
+            if not (proc.info.get("name") or "").lower().startswith("terminal64"):
+                continue
+            exe = proc.info.get("exe") or ""
+            if want and os.path.normcase(exe) != want:
+                continue
+            pids.add(proc.info.get("pid"))
+        except Exception:                                # noqa: BLE001
+            continue
+    return pids
+
+
+def started_by_attach(before, after):
+    """The sentence for a terminal that exists after the attach and did not
+    before it, or '' when none did (or when the two lists cannot be read)."""
+    if before is None or after is None:
+        return ""
+    new = sorted(x for x in after - before if x is not None)
+    if not new:
+        return ""
+    return ("WARNING: ATTACHING STARTED A TERMINAL (pid %s). It was not running before this tool "
+            "attached, and this tool does not close it. It is a second copy if the same terminal "
+            "runs elsewhere on this box: say so before anything else is run"
+            % ", ".join(str(x) for x in new))
 
 
 # -- reading ---------------------------------------------------------------
@@ -1042,19 +1107,27 @@ def _main(args) -> int:
                       "which is a change on this box. Start the terminal as usual, or pass "
                       "--allow-launch")
     if isinstance(running, str) and not args.allow_launch:
-        return finish(running + ". Nothing was attached. Run this from the account the terminal "
-                      "runs under, or pass --allow-launch once that has been looked at")
+        return finish(running + ". Nothing was attached. Run this from the account and the "
+                      "Windows session the terminal runs under, or pass --allow-launch once that "
+                      "has been looked at")
     if running is None:
         out("NOTE: it could not be checked that the terminal is already running (psutil missing, "
             "or the process is not readable from this account); if it is not, attaching starts it.")
     kwargs = {"path": rep.MT5_TERMINAL_PATH} if rep.MT5_TERMINAL_PATH else {}
-    if not mt5.initialize(**kwargs):
+    before = terminal_pids(rep.MT5_TERMINAL_PATH)
+    ok = mt5.initialize(**kwargs)
+    started = started_by_attach(before, terminal_pids(rep.MT5_TERMINAL_PATH))
+    if started:
+        out(started)
+    if not ok:
         return finish("MT5 not attached: initialize failed (%s) -- is the terminal running?"
                       % (mt5.last_error(),))
     try:
         return _run(rep, args)
     finally:
         mt5.shutdown()
+        if started:
+            out(started)                                 # again, last: it must not scroll away
 
 
 def _run(rep, args) -> int:
