@@ -670,14 +670,25 @@ def news_calendar_feed(hours_back: int = 24, hours_ahead: int = 72, impact: str 
 
 
 @router.get("/market/candles")
-def market_candles(symbol: str, tf: str = "15m", n: int = DEFAULT_CANDLES,
+def market_candles(symbol: str, tf: str = "15m", n: int = DEFAULT_CANDLES, before: str = "",
                    db: Session = Depends(get_db), user: User = Depends(api_user)):
     """Closed candles for one symbol and timeframe, oldest first.
 
     CLOSED only: a forming bar is not a fact yet, and every engine in this
     platform reads `closed_only`. A consumer that got the forming bar would
     compute a different structure from the same request one minute later.
+
+    `before` (append-only, optional): an ISO time or a Unix epoch, read as UTC.
+    The newest `n` closed bars that OPEN before it — so a reader can page back
+    past the newest MAX_CANDLES (`agents/mt5_reporter/mt5_compare.py` judges
+    past weeks against the terminal with it). The reply then carries `before`,
+    so the reader KNOWS it was applied: a build without the parameter ignores
+    it and answers the newest bars, and silence must not be read as a window.
+    `freshness` still describes the rows returned, which with `before` are old
+    by request.
     """
+    from datetime import timezone as _tz
+
     from app.services.bar_clock import bar_age
     from app.services.market_time import (TF_MINUTES, aware, closed_only,
                                           market_reference_time)
@@ -694,14 +705,26 @@ def market_candles(symbol: str, tf: str = "15m", n: int = DEFAULT_CANDLES,
         raise HTTPException(400, f"unknown timeframe '{tf}'; known: "
                                  f"{','.join(sorted(TF_MINUTES))}")
     n = max(1, min(int(n), MAX_CANDLES))
+    before_at = None
+    if (before or "").strip():
+        raw = before.strip()
+        try:
+            before_at = (datetime.fromtimestamp(float(raw), tz=_tz.utc)
+                         if raw.replace(".", "", 1).isdigit()
+                         else aware(datetime.fromisoformat(raw.replace("Z", "+00:00"))))
+        except (ValueError, OverflowError, OSError):
+            raise HTTPException(400, f"unreadable before '{raw[:40]}'; send an ISO time or a Unix epoch (UTC)")
 
-    rows = (db.query(Candle)
-            .filter(Candle.symbol == symbol, Candle.tf == tf)
-            .order_by(Candle.ts.desc()).limit(n + 2).all())
+    q = db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == tf)
+    if before_at is not None:
+        q = q.filter(Candle.ts < before_at)
+    rows = q.order_by(Candle.ts.desc()).limit(n + 2).all()
     rows.reverse()
     rows = closed_only(rows, tf)[-n:]
 
     meta = _market_meta(symbol)
+    if before_at is not None:
+        meta["before"] = before_at.isoformat()
     if not rows:
         # Explicit absence. "No rows" is a real answer and must not look
         # like an empty success.

@@ -149,6 +149,10 @@ def downloads_public(request: Request, user=Depends(optional_user)):
 _AGENT_FILES = {
     "mt5-reporter.py": ("agents/mt5_reporter/mt5_reporter.py",
                         "mt5_reporter.py"),
+    # The read-only MT5-against-platform comparison (audit acceptance
+    # criterion 1). It sits beside the reporter on the Windows box, imports
+    # it, and reaches the box the way the reporter does. No secret in it.
+    "mt5-compare.py": ("agents/mt5_reporter/mt5_compare.py", "mt5_compare.py"),
     "sniper-executor.py": ("agents/sniper_executor/sniper_executor.py",
                            "sniper_executor.py"),
     # v5.227 — the second server's backup pull. The Windows box has no checkout;
@@ -209,6 +213,18 @@ def download_reporter():
 @router.get("/downloads/mt5-reporter.py.sha256")
 def download_reporter_sha256():
     return _agent_sha256("mt5-reporter.py")
+
+
+@router.get("/downloads/mt5-compare.py")
+def download_compare():
+    """`agents/mt5_reporter/mt5_compare.py`: reads MT5, GETs the platform,
+    compares. Read-only on both sides."""
+    return _agent_file("mt5-compare.py")
+
+
+@router.get("/downloads/mt5-compare.py.sha256")
+def download_compare_sha256():
+    return _agent_sha256("mt5-compare.py")
 
 
 @router.get("/downloads/sniper-executor.py")
