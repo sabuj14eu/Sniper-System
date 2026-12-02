@@ -1413,6 +1413,40 @@ cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-
 Correct: `Fast-forward`, both services `running`, a `302` or `200` for the radar line, then `app 5.246` and
 `sweeper 5.246`. Then open `/radar` in the browser: more rows than before, the new ones marked `no brain bias`.
 
+## 5.247 — AJ1 (the update: the read-only outcome replay; no schema change). Hand it over only after block L1 has been read back
+
+### L1 — read-only: where the box stands, and three measurements that need no update
+
+Linux box. Six SELECTs; nothing is written. It shows: the branch, head and version; the doubled account and the
+tickets under both of its rows; how many rows of each outcome table were born in each repaired period; the
+"stored again one hour later" bars of the last 31 days by symbol, timeframe and day (the top 40) and by timeframe.
+
+```
+cd /srv/brotherbot && echo "branch: $(git rev-parse --abbrev-ref HEAD) | head: $(git log --oneline -1 | cut -c1-70) | uncommitted tracked files: $(git status --short --untracked-files=no | wc -l)" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T db psql -U brotherbot -d brotherbot -P pager=off -v ON_ERROR_STOP=1 -c "SELECT 'ACCOUNTS: one login on more than one row' AS what, login, count(*) AS account_rows, string_agg('row ' || id || ' [' || account_name || '] ' || status || ', last heartbeat ' || coalesce(to_char(last_heartbeat_at, 'YYYY-MM-DD'), 'never'), ' | ' ORDER BY id) AS the_rows FROM mt5_accounts GROUP BY login, server HAVING count(*) > 1" -c "SELECT 'TICKETS under two rows of one login' AS what, a.login, count(*) AS tickets_on_both_rows, round(sum(t1.profit)::numeric, 2) AS profit_on_lower_row, round(sum(t2.profit)::numeric, 2) AS profit_on_higher_row, count(*) FILTER (WHERE t1.status <> t2.status) AS status_differs, min(t1.ticket) AS example FROM trades t1 JOIN trades t2 ON t2.ticket = t1.ticket AND t2.account_id > t1.account_id JOIN mt5_accounts a ON a.id = t1.account_id JOIN mt5_accounts b ON b.id = t2.account_id AND b.login = a.login AND b.server = a.server WHERE t1.ticket <> '' GROUP BY a.login" -c "SELECT 'TRADES per row of a doubled login' AS what, t.account_id, t.status, count(*) AS trades, round(sum(t.profit)::numeric, 2) AS profit, min(t.open_time)::date AS first_open, max(t.open_time)::date AS last_open FROM trades t WHERE t.account_id IN (SELECT m.id FROM mt5_accounts m JOIN (SELECT login, server FROM mt5_accounts GROUP BY login, server HAVING count(*) > 1) d ON d.login = m.login AND d.server = m.server) GROUP BY t.account_id, t.status ORDER BY 2, 3" -c "WITH p(period, lo, hi) AS (VALUES ('2025-03', '2025-03-09'::timestamptz, '2025-03-31'::timestamptz), ('2025-10', '2025-10-26', '2025-11-03'), ('2026-03', '2026-03-08', '2026-03-30'), ('2026-10', '2026-10-25', '2026-11-02')) SELECT 'lane_observations ' || o.tf AS born_in_period, p.period, count(*) AS all_rows, count(*) FILTER (WHERE o.decision IN ('BUY', 'SELL')) AS buy_or_sell, count(*) FILTER (WHERE o.outcome IN ('TP1', 'SL', 'TIMEOUT')) AS scored_as_filled, count(*) FILTER (WHERE o.outcome = 'NO-FILL') AS scored_no_fill FROM lane_observations o JOIN p ON o.bar_ts >= p.lo AND o.bar_ts < p.hi GROUP BY 1, 2 UNION ALL SELECT 'session_candidates 15m', p.period, count(*), count(*), count(*) FILTER (WHERE c.outcome IN ('TP1', 'SL', 'TIMEOUT')), count(*) FILTER (WHERE c.outcome = 'NO-FILL') FROM session_candidates c JOIN p ON c.created_at >= p.lo AND c.created_at < p.hi GROUP BY 1, 2 UNION ALL SELECT 'decision_records 15m (bot lane shown)', p.period, count(*), count(*), count(*) FILTER (WHERE r.bot_outcome IN ('TP1', 'SL', 'TIMEOUT')), count(*) FILTER (WHERE r.bot_outcome = 'NO-FILL') FROM decision_records r JOIN p ON r.created_at >= p.lo AND r.created_at < p.hi GROUP BY 1, 2 UNION ALL SELECT 'signals (mirror; outcome is the sender word, not candles)', p.period, count(*), count(*), count(*) FILTER (WHERE s.outcome NOT IN ('', 'open')), 0 FROM signals s JOIN p ON s.created_at >= p.lo AND s.created_at < p.hi GROUP BY 1, 2 UNION ALL SELECT 'trades (broker facts, not candles)', p.period, count(*), count(*), count(*) FILTER (WHERE t.status = 'closed'), 0 FROM trades t JOIN p ON t.open_time >= p.lo AND t.open_time < p.hi GROUP BY 1, 2 ORDER BY 2, 1" -c "SELECT a.symbol, a.tf, a.ts::date AS utc_day, count(*) AS twin_bars, count(DISTINCT a.close) AS distinct_closes, round(avg(a.volume)::numeric, 1) AS avg_volume, to_char(min(a.ts), 'HH24:MI') AS first_at, to_char(max(a.ts), 'HH24:MI') AS last_at FROM candles a JOIN candles b ON b.symbol = a.symbol AND b.tf = a.tf AND b.ts = a.ts + interval '1 hour' AND b.open = a.open AND b.high = a.high AND b.low = a.low AND b.close = a.close AND b.volume = a.volume WHERE a.ts > now() - interval '31 days' AND a.volume > 0 AND a.high > a.low GROUP BY 1, 2, 3 ORDER BY twin_bars DESC, 1, 2, 3 LIMIT 40" -c "SELECT 'twin bars in 31 days, by timeframe' AS what, a.tf, count(*) AS twin_bars, count(DISTINCT a.symbol) AS symbols, count(DISTINCT a.ts::date) AS days, (SELECT count(*) FROM candles c WHERE c.tf = a.tf AND c.ts > now() - interval '31 days') AS all_bars_of_that_tf FROM candles a JOIN candles b ON b.symbol = a.symbol AND b.tf = a.tf AND b.ts = a.ts + interval '1 hour' AND b.open = a.open AND b.high = a.high AND b.low = a.low AND b.close = a.close AND b.volume = a.volume WHERE a.ts > now() - interval '31 days' AND a.volume > 0 AND a.high > a.low GROUP BY a.tf ORDER BY 3 DESC" && echo "== L1 done, nothing was changed =="
+```
+
+Correct: a `branch:` line, `app 5.246`, six tables (an empty one prints `(0 rows)`), then `== L1 done`.
+**What it hides:** the day table is cut at 40 rows (largest first); the last table gives the full total.
+
+### AJ1 — the update to 5.247 (rebuilds `app` and `sweeper`; moves no row)
+
+Linux box. Only after the 5.247 pull request is merged AND L1 printed the branch `claude/quirky-davinci-8wvfxd`.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.247"' app/version.py || { echo "the branch does not carry 5.247 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== AJ1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: `Fast-forward`, both services `running`, then `app 5.247` and `sweeper 5.247`.
+
+### AJ2 — the replay (read-only; writes nothing; may take some minutes)
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -m scripts.outcome_replay --days 650
+```
+
+Correct: blocks per table and lane, then `== TOTAL ==`, line `A.` (shifted weeks against the control), line `B.`
+(fill-bar take-profits) and the last line `NOTHING WAS WRITTEN.` 650 days reaches back before March 2025.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.
