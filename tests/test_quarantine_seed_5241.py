@@ -430,3 +430,27 @@ def test_the_seed_shapes_are_whole_string_matches():
         assert not qs.SEED_TICKET.fullmatch(bad)
     assert (qs.WITNESSED_SIGNALS, qs.WITNESSED_TRADES, qs.WITNESSED_PROFIT, qs.WITNESSED_ACCOUNT_ID) == (80, 53, Decimal("1583.97"), 4)
     assert sum(qs.WITNESSED_BY_SYSTEM_STATUS.values()) == 80 and qs.WITNESSED_ON == "2026-12-01"
+
+
+def test_the_calendar_events_can_be_moved_alone_after_the_signals_are_already_gone(world, dump, capsys):
+    """The order it happened on the box (1 Dec): the signals and trades first, the four calendar events in a second
+    run of their own — with no signal left to select and no --expect totals."""
+    from scripts import quarantine_seed as qs
+
+    before = _tables()
+    assert _apply(dump, *EXPECT) == 0
+    first = capsys.readouterr().out.split("DONE — batch ")[1].split(":")[0]
+    middle = _tables()
+    assert qs.main(["--with-events"]) == 0                      # the dry run: allowed, changes nothing
+    assert "GUARD: the totals match" in capsys.readouterr().out and _tables() == middle
+    assert qs.main(["--apply", "--yes", "--actor", ACTOR, "--dump-file", dump, "--with-events"]) == 0
+    out = capsys.readouterr().out
+    second = out.split("DONE — batch ")[1].split(":")[0]
+    assert second != first and "economic_events 4" in out
+    after = _tables()
+    assert len(after["economic_events"]) == len(middle["economic_events"]) - 4
+    assert after["signals"] == middle["signals"] and after["trades"] == middle["trades"]
+    # back, events first, then the signals — the shared test database is as this module found it
+    assert qs.main(["--restore", second, "--apply", "--yes", "--actor", ACTOR, "--dump-file", dump]) == 0
+    assert qs.main(["--restore", first, "--apply", "--yes", "--actor", ACTOR, "--dump-file", dump]) == 0
+    assert _tables() == before

@@ -76,6 +76,27 @@ recorded as `mt5:<login>`). If MT5 returns fewer bars than requested, raise
 *Tools → Options → Charts → Max bars in chart* in the terminal and rerun.
 Verify afterwards on **/admin/data** (candle counts + gaps).
 
+## Comparing MT5 with the platform (`mt5_compare.py`, read-only)
+
+`mt5_compare.py` sits in the same folder as `mt5_reporter.py` and imports it,
+so it uses the reporter's own settings, key, MT5 path, per-bar time conversion
+and closed-bar rule. It reads bars from the terminal, GETs the same bars from
+the platform (`/api/v1/market/candles`) and compares them one by one: MISSING,
+EXTRA, DIFFERENT (in points), SHIFTED (the same values a whole number of hours
+away). A clock block compares the newest 1m bar with this machine's own clock.
+It places nothing, selects no symbol, and sends nothing but GET.
+
+```powershell
+python C:\brotherbot\mt5_compare.py --service BrotherBotReporter
+python C:\brotherbot\mt5_compare.py --service BrotherBotReporter --from 2026-10-26 --to 2026-10-30 --tfs 15m,1h
+```
+
+`--service NAME` takes the `BB_*` settings of that NSSM service from the
+registry into the process and prints their names only. Verdict: MATCH /
+DIFFERENCES FOUND / NOT COMPARABLE; exit code 0 only for MATCH. The file's
+docstring lists every MT5 call it makes and every rule it applies. It is
+served, like the reporter, at `/downloads/mt5-compare.py` with its `.sha256`.
+
 ## Settings (environment variables)
 
 | Variable | Default | Meaning |

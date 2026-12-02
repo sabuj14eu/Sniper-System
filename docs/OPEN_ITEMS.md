@@ -1,3 +1,60 @@
+## 2026-12-02 (00:30 UTC) — the seed calendar events are out too; CANDLES: the live edge is sound, older history is an hour off in the DST-mismatch weeks; 5.242 BUILT (the MT5 comparison tool)
+
+- **AD4 (Shyam's paste, 23:50 UTC):** backup `backups/pre-quarantine-events-5.241-20261202-0038.sql.gz` (1,011.8 MB);
+  `DONE — batch seed-20261201T234946Z-8e3b77`: economic_events 4 · event_reactions 10 (+ the 4 macro reactions: the
+  line was cut, the archive total says so) · all three checks passed; `seed calendar events left: 0`; `archive
+  rows: 151`. With batch `seed-20261201T232819Z-d0edd8` every row the seeder wrote into the journal and the
+  calendar is archived. The five seed nodes and three brokers stay (judged STALE / UNKNOWN).
+- **Shyam's objective (23:40 UTC), in his words:** "correct data → correct signals → verified execution → real
+  performance", next: (1) verify candle and indicator accuracy, (2) BOS / CHoCH and strategy logic, (3) evaluate
+  strategies. Step 1 is open; steps 2 and 3 wait for it.
+- **G1 / G2 (read-only, his pastes) — CHANGELOG 5.242 has the numbers.** Sound: schedule, grid, duplicates,
+  weekend handling, one source at the live edge. **Not sound: bars inside the New York break in the DST-mismatch
+  weeks of every year (metals, oil, GER40, US500) and through two winters on US100 / US30 1h — history under the
+  earlier clock rule, never repaired on 1h and below.** A strategy judged on session times reads this history an
+  hour off. THE ORDER: the MT5 comparison (W1 -> W2 -> W3) names the stretches; then the repair (re-read from MT5
+  with the current reporter, wrong rows out, a backup first) — Shyam's decision on the list.
+- **My faults in G1:** `head -150` cut the report before its timeframe and clock sections; the break-hour query
+  counted crypto and FX (whose bars in that hour are real) and `limit 25` hid gold and the indices; the choice of
+  symbols for G2 left the clock test with no 24/7 instrument on 1m. Each named before the reading, late.
+- **Terminal: the economic-event marks are NOT seen by Shyam on the box (00:00 UTC).** 2.21.0 is running
+  (`752aae3`). The first check (N1) was a heredoc and split on his screen; N2 (one line) is with him. Open until
+  his paste: the route's state and count, or the browser's cached page.
+- **5.242 (the tool; `before=` on the candles route):** built, NOT on the box. **Nothing in it has met a real MT5.**
+- **OPEN, in order:** AE1 (5.242) · N2 · **W1 (Windows, read-only)** -> read back -> W2 (download with the hash
+  check) -> W3a (short run) -> W3b · the repair decision · DB-07 · the decisions of the 21:50 entry · v18.13's
+  three questions · Y3 · audit batch 3 · step 2 (BOS / CHoCH and strategy logic) · step 3 (evaluation).
+
+## 2026-12-01 (23:35 UTC) — DB-17 CLOSED ON THE BOX: the 80 seed signals and 53 seed trades are OUT of the journal (archived, reversible). 5.241 and Terminal 2.21.0 witnessed
+
+- **AD1 (Shyam's paste, 22:57 UTC):** backup `backups/pre-5.241-20261201-2347.sql.gz` (1.01 GB); head `95a928b`;
+  `app 5.241`, `sweeper 5.241`; `quarantined_rows` existed and held 0.
+- **AD2, the dry run (same paste):** 80 signals (v18 31 approved / 21 rejected, v7 22 / 6; created 27 May … 25 Jul,
+  ids 1…80); 53 trades +1,583.97, all on account #4; the 73 that stay sum -123.56; **0 dependent rows in every
+  table; "left alone although they look alike": 0 signals, 0 trades**; guard: the totals match.
+- **AD3, THE MOVE (Shyam ran it — his decision; paste of 23:30 UTC):** backup
+  `backups/pre-quarantine-5.241-20261202-0014.sql.gz` (1,011.2 MB, accepted, 0 min old). Tool:
+  **`DONE — batch seed-20261201T232819Z-d0edd8`: signals 80 · trades 53 moved into `quarantined_rows` and removed;
+  "all three checks passed inside the transaction: archive complete · live tables clean · remaining sum unchanged"**.
+  After, read from the database by the same block: `3 | V7-6 Agent | 150 | -327.41` · **`4 | V18-AI | 73 | -123.56`**
+  · `5 | copy | 157 | -236.80` · `archive rows: 133`.
+  **PROOF OF CLOSURE: that paste.** Undo, if ever wanted: `python -m scripts.quarantine_seed --restore
+  seed-20261201T232819Z-d0edd8` (a dry run that prints the apply line).
+- **What this changes:** every reader of the journal now sees account 4 as it is (73 trades, -123.56), not +1,460.41.
+  The audit's "re-measure performance with seed rows excluded" (Master report §4, "Then, and only then") can now be
+  done on true rows. The audit's own clean measure was v18 n=200 -339.65 (PF 0.81), v7 n=140 -351.01 (PF 0.82).
+- **NOT moved, by design — Shyam's word owed:** the seeder's four calendar events (US CPI 26 Jul, FOMC 27 Jul, ECB
+  28 Jul, NFP 30 Jul, all stamped at the seed second) with **10 `event_reactions` and 4 `macro_reactions` measured
+  from them** — reactions to releases that did not happen at those times; `--with-events` moves them. The five seed
+  `server_nodes` and three `brokers` stay (pages judge them STALE / UNKNOWN since 5.239).
+- **Terminal 2.21.0 on the box (paste of 23:35 UTC):** "update finished … every step ended without a failure";
+  GATE 1 2,386 checks 0 FAIL, GATE 2 139 checks 0 FAIL, GATE 3 15 checks 0 FAIL, engine parity 1,610 checks 0 FAIL;
+  `4366 checks, 0 FAIL`; `history check: all OK` (this run includes v18.13 beside v18.12 on the recorded bars).
+  GATE 2 counted 157 checks on 2.20.0 and 139 now — not read; the count follows which patterns the bars hold.
+- **STILL OPEN:** DB-07 (the v18 login on rows 4 and 5; row 4's 2 open + 1 pending ghost rows) · the four seed
+  calendar events · the three decisions of the 21:50 entry · v18.13's three questions (NY-trap rule, pb_fill,
+  Wolfe v2) · Y3 (the sweeper's memory) · audit batch 3 (PF-03/04/05, MD-03/RM-02, REC-01) · performance.
+
 ## 2026-12-01 (22:10 UTC) — 5.240 ON THE BOX (witnessed); E1 AND F1 READ BACK; 5.241 BUILT (the seed quarantine tool); the v18 login is registered twice
 
 - **5.240 on the box — Shyam's paste of AC1 (21:30 UTC):** head `f9ff380`, `app 5.240`, `sweeper 5.240`, 0 tracebacks;
