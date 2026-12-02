@@ -200,7 +200,7 @@ def lab(monkeypatch):
     spec.loader.exec_module(mc)
     monkeypatch.setattr(mc, "_now", lambda: float(NOW))
     monkeypatch.setattr(mc, "terminal_running", lambda path: True)
-    monkeypatch.setattr(mc, "load_reporter", lambda: rep)
+    monkeypatch.setattr(mc, "load_reporter", lambda path="": rep)
 
     def make(**kw):
         world = World(rep, **kw)
@@ -620,7 +620,12 @@ def test_the_csv_holds_every_offender(lab, capsys, tmp_path):
     for t in sorted(rows)[-30:-20]:
         del rows[t]
     path = tmp_path / "offenders.csv"
-    code, out = _run(mc, capsys, "--symbols", "XAUUSD", "--tfs", "15m", "--csv", str(path), "--show", "2")
+    copy = tmp_path / "paste.txt"
+    code, out = _run(mc, capsys, "--symbols", "XAUUSD", "--tfs", "15m", "--csv", str(path), "--show", "2",
+                     "--out", str(copy))
+    text = copy.read_text(encoding="utf-8")
+    assert text.splitlines()[0].startswith("mt5_compare ") and "OVERALL VERDICT: DIFFERENCES FOUND" in text
+    assert KEY not in text and text.strip() in out
     assert "MISSING   ... and 8 more (use --csv for all)" in out
     lines = path.read_text().splitlines()
     assert len(lines) == 11 and lines[0].startswith("window,symbol,platform_symbol,tf,kind,utc")

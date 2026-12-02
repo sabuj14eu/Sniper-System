@@ -182,7 +182,11 @@ def canonical_symbol(symbol: str) -> str:
     return SYMBOL_ALIASES.get(base, base)
 
 
+_PRINTED: list = []
+
+
 def out(text: str = "") -> None:
+    _PRINTED.append(text)
     print(text, flush=True)
 
 
@@ -226,8 +230,19 @@ def service_environment(service: str, winreg_mod=None) -> dict:
     return found
 
 
-def load_reporter():
-    """Import mt5_reporter.py from this file's own folder."""
+def load_reporter(path: str = ""):
+    """Import mt5_reporter.py from this file's own folder, or the reporter
+    file named with --reporter (a box may keep one copy per service)."""
+    if path:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("mt5_reporter", path)
+        if spec is None or spec.loader is None:
+            raise ImportError("not a Python file: %s" % path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["mt5_reporter"] = module
+        spec.loader.exec_module(module)
+        return module
     here = os.path.dirname(SCRIPT_PATH)
     if here not in sys.path:
         sys.path.insert(0, here)
@@ -937,6 +952,9 @@ def overall_verdict(results: list, clock_status: str, tol_points: float, fatal: 
 def parse_args(argv):
     ap = argparse.ArgumentParser(description="Compare MT5's bars with the platform's. Read-only.")
     ap.add_argument("--service", default="", help="NSSM service whose BB_* settings to use")
+    ap.add_argument("--reporter", default="", help="path of the reporter file to import "
+                    "(default: mt5_reporter.py beside this file)")
+    ap.add_argument("--out", default="", help="also write everything printed to this file (UTF-8)")
     ap.add_argument("--symbols", default="", help="MT5 names, comma-separated "
                     "(default: the reporter's BB_CANDLE_SYMBOLS)")
     ap.add_argument("--tfs", default=",".join(DEFAULT_TFS))
@@ -968,6 +986,20 @@ def main(argv=None) -> int:
     except Exception:                                    # noqa: BLE001
         pass
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    del _PRINTED[:]
+    try:
+        return _main(args)
+    finally:
+        if args.out:
+            try:
+                with open(args.out, "w", encoding="utf-8") as f:
+                    f.write("\n".join(_PRINTED) + "\n")
+                print("(this output was also written to %s)" % args.out, flush=True)
+            except OSError as exc:
+                print("(--out NOT WRITTEN: %s)" % exc, flush=True)
+
+
+def _main(args) -> int:
     out("mt5_compare %s%ssha256 %s%s%s" % (COMPARE_VERSION, SEP, self_sha256(), SEP, SCRIPT_PATH))
     out("READ-ONLY: MT5 is only read; the platform is only asked with GET.")
 
@@ -988,12 +1020,13 @@ def main(argv=None) -> int:
         out("settings taken from service %s (names only): %s"
             % (args.service, ", ".join(sorted(env)) or "NONE FOUND"))
     try:
-        rep = load_reporter()
+        rep = load_reporter(args.reporter) if args.reporter else load_reporter()
     except SystemExit as exc:
         return finish("mt5_reporter.py refused to load (%s)" % exc)
     except Exception as exc:                             # noqa: BLE001
-        return finish("mt5_reporter.py could not be imported from %s (%s: %s)"
-                      % (os.path.dirname(SCRIPT_PATH), type(exc).__name__, exc))
+        return finish("the reporter could not be imported from %s (%s: %s) -- if its file has "
+                      "another name on this box, pass --reporter PATH"
+                      % (args.reporter or os.path.dirname(SCRIPT_PATH), type(exc).__name__, exc))
     out("reporter %s%ssha256 %s%s%s" % (rep.REPORTER_VERSION, SEP,
                                          self_sha256(rep.SCRIPT_PATH), SEP, rep.SCRIPT_PATH))
     out("platform %s%skey %s%sBB_MT5_PATH %s" % (
