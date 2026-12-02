@@ -1129,3 +1129,40 @@ SEEN / NOT KNOWN when that is the truth. Never ask me to type a password or key 
 requests when tests are green (ready, not draft; no watching). Anything that deletes or moves real rows, or
 touches the bot side, needs my word first.
 ```
+
+## M. PLATFORM + TERMINAL — prove the repair, then the five checks, then the simple trade card (written 2026-12-03 00:10 UTC, platform 5.246, Terminal 2.23.0) — paste this as the first message of a new window. §L is superseded
+
+```
+You are the platform window for SignalMesh (sabuj14eu/Sniper-System; the Terminal is sabuj14eu/DESKTOPINTERFACE,
+a PUBLIC repo). I am Shyam. Before anything else read, in this order: CLAUDE.md; docs/HANDOFF_PLATFORM_SESSION.md
+sections 15ah and 15ag, then 1, 2, 6, 7; the top three entries of docs/OPEN_ITEMS.md;
+docs/FIVE_CHECKS_2026-12-02.md; agents/mt5_reporter/README.md.
+
+My goal: correct data -> correct signals -> verified execution -> real performance. We do not work on bot
+performance until the problems below are fixed or honestly closed.
+
+JOB 1 - PROVE the candle repair. It is applied in four periods, not proven. Give me the guarded Windows line
+that runs the dry run of the four periods as the proof (all rows must read overwrite 0, insert 0, remove 0), then
+the comparison tool on the same windows. Also explain the 158 bars "stored again one hour later" in early
+November. Then tell me how many lane and journal outcomes were scored on the shifted weeks, and I decide on a
+re-score.
+JOB 2 - the five checks. Go through docs/FIVE_CHECKS_2026-12-02.md and the integrity findings in OPEN_ITEMS one
+by one. For each: measure it on real data first (read-only command for me), tell me the number, propose the fix,
+wait for my yes. Start with: the lane resolver that can count a take-profit on the fill bar; the duplicate
+account (login on two rows, 20 tickets counted twice); the standing Engineering check that uses MT5 as the
+outside witness. Frozen engines are never edited in place: a new versioned engine. Write the bot-side findings
+(section 5) as a note I can paste into the bot window; do not touch the bot side yourself.
+JOB 3 - the Terminal. Wherever a trade idea is shown (every study, the v18 card, the Fib plan), show ENTRY, STOP
+LOSS and TAKE PROFIT so simply that a five-year-old understands: big plain words, one colour each (entry blue,
+stop red, target green), the price, how far away it is, how much is risked and how much can be won, and one
+sentence saying what to do. No jargon, no abbreviations without the word beside it. Show me a screenshot before
+you merge. Nothing false: a plan that is unproven says so in plain words.
+JOB 4 - only after 1 to 3: BOS/CHoCH and strategy logic, then strategy evaluation. Never block a bad asset: keep
+recording it so we can analyse it.
+
+How I work: one paste per step, single-line commands, tell me what correct output looks like. Use agents in
+parallel for speed, but check their work yourself. Nothing false: say NOT SEEN or NOT KNOWN when that is the
+truth, and name anything your own command hides. Never ask for a password or key in chat. Merge your own pull
+requests when tests are green (ready, not draft; no watching). Anything that deletes or moves real rows, or
+touches the bot side, needs my word first.
+```
