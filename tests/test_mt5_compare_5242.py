@@ -761,3 +761,58 @@ def test_the_terminal_check_refuses_a_terminal_that_is_absent_or_someone_elses(m
     assert real.terminal_running("/mt5_v7/terminal64.exe") is None     # seen, not readable: cannot tell
     monkeypatch.setitem(sys.modules, "psutil", psutil_with([other]))
     assert real.terminal_running("") is False
+
+
+def test_the_terminal_check_refuses_a_terminal_in_another_windows_session(monkeypatch):
+    """5.243. Witnessed on the box 2026-12-02: the reporter's terminal runs
+    in session 0 (a service started it), the desktop shell is session 1,
+    same account. The owner check passed; a second terminal of one path was
+    already running across the two sessions."""
+    spec = importlib.util.spec_from_file_location("_bb_compare_5243", COMPARE_PATH)
+    real = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(real)
+    me = "box\\administrator"
+
+    def psutil_with(procs):
+        m = types.ModuleType("psutil")
+        m.Process = lambda: _Obj(username=lambda: me)
+        m.process_iter = lambda attrs: [_Obj(info=p) for p in procs]
+        return m
+
+    t = {"name": "terminal64.exe", "exe": "/mt5_v7/terminal64.exe", "username": "BOX\\Administrator"}
+    monkeypatch.setattr(real.os, "getpid", lambda: 999)
+
+    def sessions(table):
+        monkeypatch.setattr(real, "_session_of", lambda pid: table.get(pid))
+
+    monkeypatch.setitem(sys.modules, "psutil", psutil_with([dict(t, pid=5016)]))
+    sessions({999: 1, 5016: 0})
+    said = real.terminal_running("/mt5_v7/terminal64.exe")
+    assert "Windows session 0 and this shell is in session 1" in said and "second terminal" in said
+    sessions({999: 0, 5016: 0})
+    assert real.terminal_running("/mt5_v7/terminal64.exe") is True
+    sessions({999: 1})                                    # the terminal's session not readable
+    assert real.terminal_running("/mt5_v7/terminal64.exe") is None
+    sessions({})                                          # not Windows / nothing readable: as before
+    assert real.terminal_running("/mt5_v7/terminal64.exe") is True
+    # two copies of one path, one in each session: there IS one here to join
+    monkeypatch.setitem(sys.modules, "psutil", psutil_with([dict(t, pid=6204), dict(t, pid=4984)]))
+    sessions({999: 1, 6204: 0, 4984: 1})
+    assert real.terminal_running("/mt5_v7/terminal64.exe") is True
+
+
+def test_a_terminal_started_by_the_attach_is_named(monkeypatch):
+    spec = importlib.util.spec_from_file_location("_bb_compare_5243_b", COMPARE_PATH)
+    real = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(real)
+    assert real.started_by_attach({5016}, {5016}) == ""
+    assert real.started_by_attach(None, {5016}) == "" and real.started_by_attach({5016}, None) == ""
+    said = real.started_by_attach({5016}, {5016, 7001})
+    assert "ATTACHING STARTED A TERMINAL (pid 7001)" in said and "does not close it" in said
+    m = types.ModuleType("psutil")
+    t = {"name": "terminal64.exe", "exe": "/mt5_v7/terminal64.exe"}
+    m.process_iter = lambda attrs: [_Obj(info=dict(t, pid=1)), _Obj(info=dict(t, pid=2, exe="/mt5_v18/terminal64.exe")),
+                                    _Obj(info={"name": "python.exe", "exe": "/py", "pid": 3})]
+    monkeypatch.setitem(sys.modules, "psutil", m)
+    assert real.terminal_pids("/mt5_v7/terminal64.exe") == {1}
+    assert real.terminal_pids("") == {1, 2}

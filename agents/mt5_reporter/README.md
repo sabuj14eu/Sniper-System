@@ -97,6 +97,45 @@ DIFFERENCES FOUND / NOT COMPARABLE; exit code 0 only for MATCH. The file's
 docstring lists every MT5 call it makes and every rule it applies. It is
 served, like the reporter, at `/downloads/mt5-compare.py` with its `.sha256`.
 
+### Running it on the VPS (the terminal lives in Windows session 0)
+
+A terminal that a service started runs in Windows **session 0**; a
+remote-desktop PowerShell is session 1 or higher. An attach from another
+session may start a SECOND copy of the terminal, so since 1.0.1 the tool
+refuses it and names both sessions. Run it in session 0 with a one-shot
+scheduled task under the service's own account. The account's password is
+typed at the Windows prompt (`/RP *`), never into a command or a chat.
+
+**W2 — fetch the tool, keep it only if its hash matches** (PowerShell, one line):
+
+```powershell
+$want='e8a56556ffb4e99c00de6902d70fcba0f0d27d6b9cfc24687df198991f74b8c9'; $f='C:\brotherbot\mt5_compare.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-compare.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "HASH DIFFERS - nothing saved: $got"}
+```
+
+**W3a — the short run** (three symbols, 1m + 1h, 100 bars). Four lines, one at a time:
+
+```powershell
+Set-Content -Encoding ASCII C:\brotherbot\compare_run.cmd 'set PYTHONIOENCODING=utf-8','"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_compare.py --service BrotherBotReporter --symbols XAUUSD,BTCUSD,EURUSD --tfs 1m,1h --bars 100 --no-named-windows > C:\brotherbot\compare_out.txt 2>&1'
+```
+
+```powershell
+schtasks /Create /TN BBCompare /TR C:\brotherbot\compare_run.cmd /SC ONCE /ST 23:59 /RU Administrator /RP * /RL HIGHEST /F
+```
+
+```powershell
+Remove-Item C:\brotherbot\compare_out.txt -ErrorAction SilentlyContinue; "== terminals before =="; Get-Process terminal64 | Select-Object Id,SessionId,Path | Format-Table -AutoSize; schtasks /Run /TN BBCompare; Start-Sleep 90; schtasks /Query /TN BBCompare /FO LIST | Select-String 'Status|Last Result'; Get-Content -Encoding UTF8 C:\brotherbot\compare_out.txt; "== terminals now =="; Get-Process terminal64 | Select-Object Id,SessionId,Path | Format-Table -AutoSize
+```
+
+```powershell
+schtasks /Delete /TN BBCompare /F
+```
+
+The third line prints the whole result (`Status: Ready` means it has
+finished; `Running` means wait and read `compare_out.txt` again). The
+two terminal lists (before, now) must be the same. The fourth
+line removes the task; leave it out until the last run of the day, and
+change only the first line (the options) between runs.
+
 ## Settings (environment variables)
 
 | Variable | Default | Meaning |
