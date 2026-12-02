@@ -647,19 +647,30 @@ def news_calendar_feed(hours_back: int = 24, hours_ahead: int = 72, impact: str 
     age = facts.get("age_min")
     state = "EMPTY" if not facts.get("rows_total") else "UNKNOWN" if age is None else (
         "STALE" if age > FEED_MAX_AGE_H * 60 else "FRESH")
+    from app.services.news_official import official_actuals
+
+    official = official_actuals(db)
     events = []
     for e in rows:
         ts = aware(e.event_time)
-        events.append({"id": e.id, "title": e.title, "currency": e.currency, "impact": e.impact,
-                       "event_time": ts.isoformat(), "epoch": int(ts.timestamp()),
-                       "minutes_to": round((ts - now).total_seconds() / 60),
-                       "forecast": e.expected, "previous": e.previous, "actual": e.actual,
-                       "released": ts <= now, "affected_symbols": list(e.affected_symbols or [])})
+        row = {"id": e.id, "title": e.title, "currency": e.currency, "impact": e.impact,
+               "event_time": ts.isoformat(), "epoch": int(ts.timestamp()),
+               "minutes_to": round((ts - now).total_seconds() / 60),
+               "forecast": e.expected, "previous": e.previous, "actual": e.actual,
+               "released": ts <= now, "affected_symbols": list(e.affected_symbols or [])}
+        # v5.244, append-only: the macro engine's own actual for THIS release, from the official
+        # series, beside the feed's `actual` and never in place of it. Absent = the engine has none.
+        if ts <= now:
+            hit = official["by_release"].get((e.title, int(ts.timestamp())))
+            if hit:
+                row["official_actual"] = hit
+        events.append(row)
     return {"rule": "news-calendar-v1", "as_of": now.isoformat(), "from": (now - timedelta(hours=back)).isoformat(),
             "to": (now + timedelta(hours=ahead)).isoformat(), "count": len(events), "events": events,
             "calendar": {"state": state, "age_min": age, "max_age_min": FEED_MAX_AGE_H * 60,
                          "last_post_at": facts["last_post_at"].isoformat() if facts.get("last_post_at") else None,
                          "source": facts.get("source")},
+            "official": {k: official[k] for k in ("rule", "state", "as_of", "age_s", "indicators", "with_actual", "note") if k in official},
             "note": ("forecast / previous / actual are the feed's own strings; null is UNKNOWN. When calendar.state "
                      "is not FRESH an empty list is UNKNOWN, not 'no news'. Not a direction; gates nothing.")}
 
