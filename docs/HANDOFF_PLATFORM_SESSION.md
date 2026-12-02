@@ -1598,6 +1598,50 @@ out; it did not make the sweep lighter.
 > ready and Shyam presses the button; unsubscribe from every pull request; findings first, then code.
 > Start by telling Shyam, in plain words, what you read and the single next step.
 
+## 15ag. HANDOFF OF 2 DEC 2026 (22:50 UTC) — THE CANDLE REPAIR IS IN ITS DRY RUN; 5.245 AND TERMINAL 2.23.0 ARE ON THE BOX. READ THIS ONE FIRST OF THE 15-SERIES. The next prompt is `docs/NEXT_WINDOW_PROMPTS.md` §L
+
+**Shyam's objective (2 Dec, his words):** "correct data -> correct signals -> verified execution -> real
+performance". Steps: 1 candle and indicator accuracy; 2 BOS/CHoCH and strategy logic; 3 evaluate strategies.
+This window did step 1's finding and built its repair. Steps 2 and 3 are the next window's.
+
+**On the box, witnessed by his pastes:** platform **5.245** (AH1; both tool hashes served), Terminal **2.23.0**
+(`4396 checks, 0 FAIL`). Box branch `claude/quirky-davinci-8wvfxd`; Terminal box branch
+`claude/vibrant-albattani-kxhfwv`.
+
+**The finding (CHANGELOG 5.244):** MT5 against the platform, read by a tool that runs in Windows session 0 and
+starts no terminal. Live edge 600 / 600 identical. In the weeks where the US and EU clocks disagree every
+1m / 5m / 15m / 30m bar is ONE HOUR LATE in place; 1h carries stray bars; 4h / 1d are right; prices are never
+wrong. Every internal check passed on it: a uniformly shifted series is self-consistent (CLAUDE.md, "INTERNAL
+CONSISTENCY IS NOT CORRECTNESS").
+
+**The repair — WHERE IT STANDS. NOTHING HAS BEEN APPLIED.**
+- Route `POST /api/v1/market/candles/repair`, tool `mt5_repair.py` 1.0.1 (`agents/mt5_reporter/README.md`,
+  "Repairing a past window": R1 fetch, R2 dry run, R3 backup, R4 apply). Windows task `BBRepair` and
+  `C:\brotherbot\repair_run.cmd` exist and run the four periods as a DRY RUN.
+- First dry run (tool 1.0.0): only crypto planned; 140 series skipped because the window opens on a closed
+  Sunday, 7 over one clock-change bar. Both fixed in 5.245. **My read line had hidden every SKIPPED line.**
+- Second dry run (tool 1.0.1) was RUNNING at this handoff. The part seen: gold, silver, oil now plan (e.g. GOLD
+  5m: MT5 1392, platform 1392, identical 12, overwrite 1320, insert 60, remove 60); crypto as before. The rest of
+  the output, the three other periods, and whether any NOTE says the key is not an admin's: NOT SEEN.
+- **Order from here:** read the whole dry run back to Shyam series by series -> on his explicit yes: R3 (a fresh
+  `pg_dump` into `backups/`, under six hours old) -> R4 (`--apply --yes --actor shyam --backup-file NAME` on the
+  `set PY=` line of `repair_run.cmd`, then set it back to the dry run) -> run `mt5_compare.py` on the same
+  windows: MATCH is the proof -> only then talk about old backups (18 GB) and about re-scoring the journal / lane
+  outcomes computed on the shifted weeks (HIS decision; not counted yet).
+- Left open by design: the clock-change Sunday of each period for 24/7 symbols (narrowed out); series whose MT5
+  history is truly short; VIX 15m (215 bars differ in a control week, unexplained); March 2026 15m bars missing
+  where the v18 account's terminal wrote them.
+
+**Also from this window:** official US actuals beside the feed's (5.244 / Terminal 2.23.0; on his screen NOT
+SEEN); Radar lists only symbols with a brain bias (read in code; a "no brain bias" row was offered, not approved);
+his "five approvals" were NOT granted (OPEN_ITEMS 2 Dec 22:30 says what is PASS and what is not); a standing
+Engineering check with MT5 as the OUTSIDE witness is owed and NOT STARTED.
+
+**Habits that cost me here — do not repeat:** a read line with `Select-String -NotMatch` is case-insensitive and
+hid the lines that mattered: name every cut your own command makes, and never filter the word that carries the
+verdict. On the Windows box anything that touches MT5 runs in session 0 by a one-shot scheduled task, never from
+his desktop PowerShell (session 1). The Administrator password is typed at the prompt only.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
