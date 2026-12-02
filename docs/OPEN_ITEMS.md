@@ -1,3 +1,28 @@
+## 2026-12-02 (22:30 UTC) — 5.244 and Terminal 2.23.0 WITNESSED on the box; the repair's FIRST DRY RUN read back: it skipped most series for two reasons, both fixed in 5.245 (BUILT). NOTHING APPLIED
+
+- **AG1 (Shyam's paste):** `app 5.244`, `sweeper 5.244`, repair hash `b6c0e9da…` served. **Terminal:** update log
+  `4396 checks, 0 FAIL`, health `2.23.0`. Official actuals on his screen: NOT SEEN YET.
+- **The dry run (session 0, task `BBRepair`, changed nothing, terminal list unchanged):** numbers in CHANGELOG
+  5.245. Only crypto was planned. 140 series skipped as "history does not reach back" (the window opens on a
+  closed Sunday), 7 over one clock-change bar. **My read line hid every SKIPPED line; his second paste showed them.**
+- **No "not an admin" note was in the output he pasted** (filtered view): whether the reporter key may apply is
+  to be read from the next, unfiltered run (`apply_allowed_for_this_key`).
+- **5.245 NOT on the box.** Order: AH1 -> fetch both tools -> dry run -> read back series by series -> on his word
+  R3 (backup) and R4 (apply) -> the comparison on the same windows as the proof.
+- **Stays open after the repair even if all goes well:** the clock-change Sunday of each period for 24/7 symbols
+  (narrowed out; the broker's own switch instant is NOT KNOWN); series whose MT5 history is truly too short.
+- **Radar (`/radar`, Shyam: "do not have all assets"):** READ IN CODE — `workspace.py` lists only symbols the
+  brain has pushed a bias for (`MarketBias` rows). It is not a full asset list and not an entry-error finder.
+  Offered, NOT approved: rows for symbols with candles but no bias, labelled "no brain bias".
+- **Shyam's "five final approvals" (candle / database / indicator / strategy / execution = PASS): NOT GRANTED BY
+  THIS WINDOW.** Honest state: candle accuracy PASS at the live edge and outside the mismatch weeks, FAIL inside
+  them until the repair is applied and re-compared; database integrity follows it; indicator accuracy checked for
+  the Terminal's 11 studies only; strategy logic (step 2) and execution verification NOT TESTED.
+- **Engineering missed the candle fault** because every check it has is internal (the platform against itself);
+  a uniformly shifted series passes those. To build after the repair, in this window: a standing check that uses
+  MT5 as the outside witness (the comparison's result reported to the platform on a schedule). NOT STARTED.
+- **Shyam, 2 Dec:** finish work together, then one set of commands.
+
 ## 2026-12-02 (20:30 UTC) — MT5 AGAINST THE PLATFORM, WITNESSED: the live edge is right; the clock-mismatch weeks are ONE HOUR LATE on 1m..30m. 5.244 BUILT (the window repair, official actuals); Terminal 2.23.0 BUILT
 
 - **AF1 (Shyam's paste):** head `0ba32ef`, `app 5.243`, `sweeper 5.243`, the tool hash served. Terminal health reports

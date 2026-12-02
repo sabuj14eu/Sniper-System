@@ -31,7 +31,10 @@ window (nothing to repair); MT5 holds no closed bar in it; MT5's history
 does not reach back BEFORE the window (a short history must not be read as
 "these bars do not exist"; a market closed when the window opens is NOT a
 short history: the one bar before it is asked for); two server stamps
-convert to one UTC time.
+convert to one UTC time inside the window other than on its first or last
+day. On the first or last day (the hour of a clock change) the window is
+NARROWED by that whole UTC day, the line says so, and that day is left as
+it is.
 
   python mt5_repair.py --service BrotherBotReporter --from 2026-10-25 --to 2026-10-31
   python mt5_repair.py --service BrotherBotReporter --from 2026-10-25 --to 2026-10-31 ^
@@ -54,6 +57,7 @@ if HERE not in sys.path:
 import mt5_compare as mc  # noqa: E402
 
 REPAIR_VERSION = "1.0.1"
+DAY_S = 86400
 PROBE_BACK_S = 4 * 3600        # server time is at most UTC+3: a bar read ending here is before the window
 SCRIPT_PATH = os.path.abspath(__file__)
 SEP = mc.SEP
@@ -126,10 +130,33 @@ def repair_series(rep, symbol: str, canon: str, tf: str, lo: int, hi: int, now: 
     if m["reason"]:
         res["line"] = "SKIPPED: " + m["reason"]
         return res
-    if m["collisions"]:
-        res["line"] = ("SKIPPED: %d MT5 bar(s) share a UTC time with another after conversion; "
-                       "the set would not be the terminal's" % m["collisions"])
+    note = ""
+    inside = sorted(t for t in set(m.get("collided") or []) if lo <= t <= hi)
+    if m["collisions"] and "collided" not in m:
+        res["line"] = ("SKIPPED: %d MT5 bar(s) share a UTC time with another after conversion and "
+                       "this mt5_compare.py cannot say which (fetch 1.0.2)" % m["collisions"])
         return res
+    if inside:
+        # Two server stamps on one UTC time happen in the hour of a clock change. A collision in
+        # the margin around the window is not sent and does not matter. One inside the window's
+        # FIRST or LAST UTC day narrows the window by that whole day, which is then left as it is;
+        # anywhere else the series is not one this tool can stand behind.
+        if inside[-1] < lo + DAY_S:
+            lo = lo + DAY_S
+        elif inside[0] > hi - DAY_S:
+            hi = hi - DAY_S
+        else:
+            res["line"] = ("SKIPPED: %d MT5 bar(s) share a UTC time with another after conversion "
+                           "(%s UTC), not on the window's first or last day; the set would not be "
+                           "the terminal's" % (len(inside), mc.iso(inside[0])))
+            return res
+        note = (SEP + "NARROWED to %s .. %s UTC: %d bar(s) at %s UTC share a time after conversion "
+                "(the clock-change hour); that day is NOT repaired"
+                % (mc.iso(lo), mc.iso(hi), len(inside), mc.iso(inside[0])))
+        m["bars"] = [b for b in m["bars"] if lo <= b["ts"] <= hi]
+        if not m["bars"]:
+            res["line"] = "SKIPPED: MT5 holds no closed bar inside the narrowed window"
+            return res
     if not reaches_back(rep, symbol, tf, lo, m):
         res["line"] = ("SKIPPED: MT5's history does not reach back before the window (its oldest "
                        "bar read is %s UTC); a short history is not evidence that bars do not exist"
@@ -158,6 +185,7 @@ def repair_series(rep, symbol: str, canon: str, tf: str, lo: int, hi: int, now: 
         res["state"] = "DRY"
         res["line"] = counts + SEP + ("ALREADY EQUAL" if reply.get("note") else
                                       ("DRY RUN" if not args.writing else "NOT APPLIED"))
+    res["line"] += note
     return res
 
 

@@ -109,7 +109,7 @@ typed at the Windows prompt (`/RP *`), never into a command or a chat.
 **W2 — fetch the tool, keep it only if its hash matches** (PowerShell, one line):
 
 ```powershell
-$want='e8a56556ffb4e99c00de6902d70fcba0f0d27d6b9cfc24687df198991f74b8c9'; $f='C:\brotherbot\mt5_compare.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-compare.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "HASH DIFFERS - nothing saved: $got"}
+$want='789cd2f0f89a310c6aba6ce70c49c8c94521657b7e1270883dc9c10f28ec479f'; $f='C:\brotherbot\mt5_compare.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-compare.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "HASH DIFFERS - nothing saved: $got"}
 ```
 
 **W3a — the short run** (three symbols, 1m + 1h, 100 bars). Four lines, one at a time:
@@ -158,8 +158,12 @@ Friday:
 **R1 — fetch the tool** (PowerShell, one line):
 
 ```powershell
-$want='b6c0e9da8d8d182b3ffd0c74885b092b91ef4688ab212490fb393377228c13ed'; $f='C:\brotherbot\mt5_repair.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-repair.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "b6c0e9da8d8d182b3ffd0c74885b092b91ef4688ab212490fb393377228c13ed DIFFERS - nothing saved: $got"}
+$want='77943cbca96119c351d4020440056a6be953707856a7ede93d97c591c5f7d675'; $f='C:\brotherbot\mt5_repair.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-repair.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "77943cbca96119c351d4020440056a6be953707856a7ede93d97c591c5f7d675 DIFFERS - nothing saved: $got"}
 ```
+
+`mt5_repair.py` imports `mt5_compare.py` from the same folder: fetch BOTH (W2 for the comparison, 1.0.2
+or newer) before a run. The read line below hides only the "nothing held by the platform" lines; every other
+SKIPPED line and the `series ...` count line of each period must be read (5.244's line hid them all).
 
 **R2 — the dry run of all four periods** (changes nothing). Three lines, one at a time:
 
@@ -178,7 +182,7 @@ Remove-Item C:\brotherbot\repair_out.txt -ErrorAction SilentlyContinue; schtasks
 Read it (wait while the first line says `Running`):
 
 ```powershell
-schtasks /Query /TN BBRepair /FO LIST | Select-String 'Status'; Get-Content -Encoding UTF8 C:\brotherbot\repair_out.txt | Select-String -NotMatch 'INFO broker UTC|SKIPPED'; Get-Process terminal64 | Select-Object Id,SessionId,Path | Format-Table -AutoSize
+schtasks /Query /TN BBRepair /FO LIST | Select-String 'Status'; Get-Content -Encoding UTF8 C:\brotherbot\repair_out.txt | Select-String -NotMatch 'INFO broker UTC|nothing held by the platform'; Get-Process terminal64 | Select-Object Id,SessionId,Path | Format-Table -AutoSize
 ```
 
 **R3 / R4 — the apply** is the same run file with

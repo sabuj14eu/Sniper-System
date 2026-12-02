@@ -1385,6 +1385,21 @@ Correct: `head before: 0ba32ef …`, `Fast-forward`, both services `running`, th
 The repair itself: `agents/mt5_reporter/README.md`, "Repairing a past window" — R1 (fetch), R2 (dry run), then on
 Shyam's word R3 (backup on the Linux box) and R4 (apply).
 
+## 5.245 — AH1 (the update: the repair tool's two skip causes fixed; no schema change). Witnessed in AG1: `d8341ff`, 5.244
+
+### AH1 — the update to 5.245 (rebuilds `app` and `sweeper`; about five minutes; moves no row)
+
+Linux box. Only after the 5.245 pull request is merged.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.245"' app/version.py || { echo "the branch does not carry 5.245 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== the repair tool is served, and its hash ==" && curl -s https://app.signalmesh.dev/downloads/mt5-repair.py.sha256 && echo && curl -s https://app.signalmesh.dev/downloads/mt5-compare.py.sha256 | cut -c1-64 && echo && echo "== AH1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: `head before: d8341ff …`, `Fast-forward`, both services `running`, the repair hash
+`77943cbca96119c351d4020440056a6be953707856a7ede93d97c591c5f7d675`, the comparison hash
+`789cd2f0f89a310c6aba6ce70c49c8c94521657b7e1270883dc9c10f28ec479f`, then `app 5.245` and `sweeper 5.245`.
+Then on Windows: fetch BOTH tools (README W2 and R1), run the dry run again (R2's third line), read it back.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

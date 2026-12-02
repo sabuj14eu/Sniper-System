@@ -678,6 +678,44 @@ def test_a_window_that_opens_on_a_closed_weekend_is_not_a_short_history(tool, ca
     assert "SKIPPED: MT5's history does not reach back before the window" in _line(text, "BTCUSD>BTC 15m")
 
 
+def test_a_collision_in_the_clock_change_hour_narrows_the_window_by_that_day(tool, capsys):
+    """5.245. Shyam's dry run: BTC and ETH were skipped whole for both March periods over ONE bar that shares
+    a UTC time with another (the hour the broker calendar springs forward)."""
+    mr, mc, box = tool
+    rep = box.rep
+    lo = int(datetime(2026, 3, 8, tzinfo=U).timestamp())
+    change = lo + 7 * H                                                   # 02:00 New York, 8 Mar 2026
+    twin = change + 2 * H                                                 # the wall hour that does not exist
+    assert rep.server_epoch_to_utc(twin) == change == rep.server_epoch_to_utc(change + rep.calendar_offset_s(change))
+    box.fill("BTCUSD", "BTC", "1h", lo - 30 * H, 30 + 72, H)
+    real = rep.mt5.copy_rates_range
+
+    def with_twin(symbol, tf_const, d1, d2):
+        rows = real(symbol, tf_const, d1, d2)
+        return sorted(rows + [dict(rows[0], time=twin)], key=lambda r: r["time"])
+
+    rep.mt5.copy_rates_range = with_twin
+    args = ["--from", "2026-03-08", "--to", "2026-03-10", "--pause", "0", "--symbols", "BTCUSD", "--tfs", "1h"]
+    code = mr.main(args)
+    text = capsys.readouterr().out
+    line = _line(text, "BTCUSD>BTC 1h")
+    assert code == 0 and "DRY RUN" in line and "NARROWED to 2026-03-09" in line and "NOT repaired" in line, text
+    sent = box.posts[0][1]
+    assert sent["from_ts"] == lo + 86400 and min(b["ts"] for b in sent["bars"]) == lo + 86400
+    assert len(sent["bars"]) == 48
+
+    # the same twin two days in: not a clock-change edge, the series is skipped and nothing is sent
+    box.posts.clear()
+    mid = lo + 2 * 86400 + 5 * H
+    rep.mt5.copy_rates_range = lambda s, t, d1, d2: sorted(
+        real(s, t, d1, d2) + [dict(real(s, t, d1, d2)[0], time=mid + rep.calendar_offset_s(mid))],
+        key=lambda r: r["time"])
+    code = mr.main(["--from", "2026-03-08", "--to", "2026-03-12", "--pause", "0", "--symbols", "BTCUSD",
+                    "--tfs", "1h"])
+    text = capsys.readouterr().out
+    assert "not on the window's first or last day" in _line(text, "BTCUSD>BTC 1h") and box.posts == []
+
+
 def test_a_refusal_from_the_platform_is_printed_and_the_run_is_not_clean(tool, capsys):
     mr, _mc, box = tool
     box.fill("XAUUSD", "GOLD", "15m", WLO - 8 * H, 300, 900)
