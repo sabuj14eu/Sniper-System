@@ -592,6 +592,71 @@ def candle_ingest(batch: CandleBatch, db: Session = Depends(get_db), user: User 
 # --- news state: a fact feed the bots may ask (v5.43) ----------------------
 
 
+class CandleRepair(BaseModel):
+    """v5.244 — the AUTHORITATIVE bars of one closed past window (`services/candle_repair.py`)."""
+
+    symbol: str
+    tf: str
+    from_ts: int
+    to_ts: int
+    bars: list[dict]
+    dry_run: bool = True
+    actor: str = ""
+    batch: str = ""
+    backup_file: str = ""
+    source: str = ""
+
+
+@router.post("/market/candles/repair")
+def candle_repair_window(body: CandleRepair, db: Session = Depends(get_db),
+                         user: User = Depends(api_user_write)):
+    """Set one symbol/timeframe window to the sender's bars. DRY RUN unless `dry_run` is false.
+
+    The reply always carries the plan: platform_rows, identical, would_overwrite, would_insert, would_remove
+    and up to five examples of each. An apply archives every row it changes or removes into
+    `quarantined_rows`, writes, reads the window back, and answers what is STORED — a push is not delivered
+    until the receiver says what it holds. A refusal is HTTP 200 with ok false and the sentence in
+    `refused`, and nothing changed: the tool reads the body, and a status code carries no sentence."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.services import candle_repair as cr
+
+    applying = not body.dry_run
+    nothing = {"ok": False, "applied": False, "dry_run": body.dry_run, "rule": cr.RULE}
+    actor = (body.actor or "").strip()
+    batch = (body.batch or "").strip()
+    if applying and not actor:
+        return {**nothing, "refused": "an apply needs an actor: the audit log and the archive record who did this"}
+    if len(actor) > 64:
+        return {**nothing, "refused": "actor is longer than the 64 characters the audit log holds"}
+    if batch and not cr.BATCH_RE.fullmatch(batch):
+        return {**nothing, "refused": "batch is not a candle-repair batch id (candle-repair-<UTC>-<6 hex>)"}
+    try:
+        plan = cr.build_plan(db, body.symbol, body.tf, body.from_ts, body.to_ts, body.bars, lock=applying)
+    except cr.Refused as exc:
+        db.rollback()
+        return {**nothing, "refused": str(exc)}
+    reply = {"ok": True, "applied": False, "dry_run": body.dry_run, **cr.public(plan)}
+    if not applying:
+        db.rollback()
+        return reply
+    changes = plan["would_overwrite"] + plan["would_insert"] + plan["would_remove"]
+    if not changes:
+        db.rollback()
+        return {**reply, "note": "the window already equals the set; nothing was written"}
+    accepted, said = cr.check_backup(body.backup_file)
+    if not accepted:
+        db.rollback()
+        return {**reply, "ok": False, "refused": said + " Nothing was changed."}
+    try:
+        done = cr.apply(db, plan, actor=actor, source=body.source[:64], batch=batch, backup=said)
+        db.commit()
+    except (cr.Failed, SQLAlchemyError) as exc:
+        db.rollback()
+        return {**reply, "ok": False, "refused": f"FAILED AND ROLLED BACK: {str(exc)[:300]}. Nothing was changed."}
+    return {**reply, "applied": True, "backup": said, "key_owner_user_id": user.id, **done}
+
+
 def api_or_brain(request: Request, db: Session = Depends(get_db),
                  x_brain_secret: str | None = Header(None)) -> str:
     """The bots hold the brain secret, reporters hold API keys; either may

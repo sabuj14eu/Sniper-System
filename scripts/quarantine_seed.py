@@ -437,6 +437,12 @@ def apply(db, plan: dict, actor: str) -> str:
 
 # ------------------------------------------------------------------------------------------------ restore
 def restore(db, batch: str, applying: bool, actor: str, dump_file: str, max_age_h: float) -> int:
+    if batch.startswith("candle-repair-"):
+        # v5.244 — a batch written by the candle window repair holds candles only and is put back by its own
+        # rule (a removed row inserted again, an overwritten row returned to its old values).
+        from app.services.candle_repair import restore_batch
+
+        return restore_batch(db, batch, applying, actor, dump_file, max_age_h)
     held = db.execute(select(QuarantinedRow).where(QuarantinedRow.batch == batch)
                       .order_by(QuarantinedRow.id)).scalars().all()
     print(f"SEED QUARANTINE — RESTORE batch {batch} · {'APPLY' if applying else 'DRY RUN (nothing changes)'}")
