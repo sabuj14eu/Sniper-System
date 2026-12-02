@@ -1,3 +1,30 @@
+## 2026-12-02 (00:30 UTC) — the seed calendar events are out too; CANDLES: the live edge is sound, older history is an hour off in the DST-mismatch weeks; 5.242 BUILT (the MT5 comparison tool)
+
+- **AD4 (Shyam's paste, 23:50 UTC):** backup `backups/pre-quarantine-events-5.241-20261202-0038.sql.gz` (1,011.8 MB);
+  `DONE — batch seed-20261201T234946Z-8e3b77`: economic_events 4 · event_reactions 10 (+ the 4 macro reactions: the
+  line was cut, the archive total says so) · all three checks passed; `seed calendar events left: 0`; `archive
+  rows: 151`. With batch `seed-20261201T232819Z-d0edd8` every row the seeder wrote into the journal and the
+  calendar is archived. The five seed nodes and three brokers stay (judged STALE / UNKNOWN).
+- **Shyam's objective (23:40 UTC), in his words:** "correct data → correct signals → verified execution → real
+  performance", next: (1) verify candle and indicator accuracy, (2) BOS / CHoCH and strategy logic, (3) evaluate
+  strategies. Step 1 is open; steps 2 and 3 wait for it.
+- **G1 / G2 (read-only, his pastes) — CHANGELOG 5.242 has the numbers.** Sound: schedule, grid, duplicates,
+  weekend handling, one source at the live edge. **Not sound: bars inside the New York break in the DST-mismatch
+  weeks of every year (metals, oil, GER40, US500) and through two winters on US100 / US30 1h — history under the
+  earlier clock rule, never repaired on 1h and below.** A strategy judged on session times reads this history an
+  hour off. THE ORDER: the MT5 comparison (W1 -> W2 -> W3) names the stretches; then the repair (re-read from MT5
+  with the current reporter, wrong rows out, a backup first) — Shyam's decision on the list.
+- **My faults in G1:** `head -150` cut the report before its timeframe and clock sections; the break-hour query
+  counted crypto and FX (whose bars in that hour are real) and `limit 25` hid gold and the indices; the choice of
+  symbols for G2 left the clock test with no 24/7 instrument on 1m. Each named before the reading, late.
+- **Terminal: the economic-event marks are NOT seen by Shyam on the box (00:00 UTC).** 2.21.0 is running
+  (`752aae3`). The first check (N1) was a heredoc and split on his screen; N2 (one line) is with him. Open until
+  his paste: the route's state and count, or the browser's cached page.
+- **5.242 (the tool; `before=` on the candles route):** built, NOT on the box. **Nothing in it has met a real MT5.**
+- **OPEN, in order:** AE1 (5.242) · N2 · **W1 (Windows, read-only)** -> read back -> W2 (download with the hash
+  check) -> W3a (short run) -> W3b · the repair decision · DB-07 · the decisions of the 21:50 entry · v18.13's
+  three questions · Y3 · audit batch 3 · step 2 (BOS / CHoCH and strategy logic) · step 3 (evaluation).
+
 ## 2026-12-01 (23:35 UTC) — DB-17 CLOSED ON THE BOX: the 80 seed signals and 53 seed trades are OUT of the journal (archived, reversible). 5.241 and Terminal 2.21.0 witnessed
 
 - **AD1 (Shyam's paste, 22:57 UTC):** backup `backups/pre-5.241-20261201-2347.sql.gz` (1.01 GB); head `95a928b`;

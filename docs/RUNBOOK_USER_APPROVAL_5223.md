@@ -1341,6 +1341,21 @@ archive row count. `FAILED AND ROLLED BACK: check (c)…` = a reporter heartbeat
 nothing moved; run AD3 again. To undo: `docker compose exec -T app python -m scripts.quarantine_seed --restore <batch>`
 (a dry run; it prints the apply line).
 
+## 5.242 — AE1 (the update: serves the MT5 comparison tool and `before=`; no schema change). Witnessed in AD1: `95a928b`, 5.241
+
+### AE1 — the update to 5.242 (rebuilds `app` and `sweeper`; about five minutes)
+
+Linux box. Only after the 5.242 pull request is merged.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.242"' app/version.py || { echo "the branch does not carry 5.242 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== the comparison tool is served, and its hash ==" && curl -s https://app.signalmesh.dev/downloads/mt5-compare.py.sha256 | cut -c1-64 && echo && echo "== AE1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: `head before: 95a928b …`, `Fast-forward`, both services `running`, the hash
+`fb1ec478e51b5682782b3f6a64f6d12d0440a41bb4cf6678d78db3a361579470`, then `app 5.242` and `sweeper 5.242`.
+The Windows blocks W1 (read-only) -> W2 -> W3a -> W3b are in `agents/mt5_reporter/README.md` and in the handoff
+message of 2 Dec; W1 is read back before W2 is run.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

@@ -1,3 +1,47 @@
+## 5.242 — MT5 against the platform: the read-only comparison tool for the Windows VPS (audit acceptance criterion 1), and `before=` on the candles read route
+
+**No schema change. No migration.** Deploy: runbook block **AE1** (rebuilds `app` and `sweeper`). Nothing on the
+platform's data changes; the Windows tool only reads.
+
+- **Why:** the audit's first acceptance criterion is still "platform candles = broker candles: NOT VERIFIED". Every
+  check so far compares the platform with itself, and internal consistency is not correctness. Shyam, 1 Dec:
+  "give for windows vps mt5 command".
+- **`agents/mt5_reporter/mt5_compare.py`** (served at `/downloads/mt5-compare.py` with its `.sha256`, like the
+  reporter). It imports the reporter beside it — the SAME settings, key and per-bar time conversion — attaches to
+  the running terminal with no login argument, and makes only READ calls (`copy_rates_*`, `symbol_info*`,
+  `account_info`, `terminal_info`); a test pins the set of MT5 calls, the absence of any trading call and of any
+  HTTP verb but GET. It never selects a symbol into Market Watch and never prints the key.
+  - Bar by bar on the UTC open time, closed and settled bars only, prices equal to within half a point:
+    MISSING (MT5 has it, the platform does not) · EXTRA (the platform has it, MT5 does not) · DIFFERENT (with the
+    size in points) · **SHIFTED** (the platform holds MT5's bar of N hours away — told apart as an extra row beside
+    the series or a row in place of MT5's own bar; believed only when three rows show the same shift).
+  - **The clock witness:** the newest closed 1m bar of a 24/7 instrument and of one FX instrument against three
+    clocks — MT5's raw server time, the reporter's conversion, this machine's UTC — and the platform's newest bar.
+    A disagreement blocks the verdict MATCH. It witnesses today's season only, and says so.
+  - **Past windows:** `--from / --to`, and two named windows in a default run — the DST-mismatch week 26-30 Oct
+    2026 (GOLD, SILVER, US100 on 15m and 1h) and the winter week 12-16 Jan 2026 (US100, GOLD on 1h) — with the
+    broker's own daily break read from MT5 alone (the server hour that holds no 1h bar): the direct witness of
+    which daylight-saving rule the server follows.
+  - Verdict MATCH / DIFFERENCES FOUND / NOT COMPARABLE; a series that could not be read is NOT COMPARED and the run
+    is then never MATCH. A guard refuses to attach when no running terminal matches, or it belongs to another
+    Windows account (it would START a second terminal otherwise).
+- **`GET /api/v1/market/candles?before=`** (append-only, optional): the newest `n` closed bars that open before a
+  time, echoed in the reply — so a reader can page back; without it the route answers exactly as before.
+- **What sent us here (Shyam's blocks G1 / G2, 1-2 Dec, read-only):** 3,833,305 candles; live edge on schedule; 0
+  duplicates; 5 impossible bars (LTC 1d ×3 of 2011-12, BTC 1d and 4h of 2018-03-16 — the audit's five, MD-15).
+  **Bars stamped INSIDE the New York 17:00 break for GOLD, SILVER, OIL, GER40, US500 exactly in the weeks when US
+  and EU daylight-saving disagree** (1h: 12 each March, 4 each late October, year after year; 15m: 48 and 16), and
+  for US100 / US30 1h on every Mon-Thu of two winters (Nov 2024-Mar 2025, Nov 2025-Mar 2026). The reporter has
+  converted through New York + 7 h since its clock fix; the pattern is history written under the earlier rule (the
+  European calendar; a scalar offset on a deep backfill) — one hour late, and where a correct copy came later, a
+  second parallel series. `candle_report` agrees (55 of 59 timeframe comparisons agree; "every disagreement is in
+  OLDER bars and the live edge agrees"; 2 shifted copies in BTC 1h). **Still platform data against itself: the
+  tool above is the witness that decides.** Two accounts wrote the 15m history (…1228 from Mar to 7 Aug 2026 for
+  EURUSD / USDJPY / US100 / US30; …4417 since 3-4 Aug) — the older stretch is inside the same question.
+- **NOT verified anywhere but on fake data:** the tool has never met a real terminal; the PowerShell blocks have
+  never run. Block **W1** (read-only) is read back before anything is downloaded or attached.
+- Tests: `tests/test_mt5_compare_5242.py` (29).
+
 ## 5.241 — the tool that takes the seeder's fabricated rows out of the journal (audit DB-17, CRITICAL): dry run by default, backup required, archived not deleted, reversible
 
 **Schema: ONE NEW TABLE `quarantined_rows`, created by `create_all` at startup. No existing table or column
