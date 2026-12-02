@@ -173,6 +173,26 @@ class World:
         return _Resp(200, body)
 
 
+def _stub_requests():
+    m = types.ModuleType("requests")
+
+    class RequestException(Exception):
+        pass
+
+    class Session:
+        def __init__(self):
+            self.headers = {}
+
+        def get(self, *a, **k):                      # pragma: no cover
+            raise RequestException("no network in tests")
+
+        post = get
+
+    m.RequestException, m.Session = RequestException, Session
+    m.get = Session().get
+    return m
+
+
 @pytest.fixture
 def lab(monkeypatch):
     """(compare module, reporter module, make_world). The reporter is loaded exactly as the tool loads it —
@@ -189,6 +209,14 @@ def lab(monkeypatch):
                     ("TIMEFRAME_H1", 60), ("TIMEFRAME_H4", 240), ("TIMEFRAME_D1", 1440)):
         setattr(stub, nm, val)
     monkeypatch.setitem(sys.modules, "MetaTrader5", stub)
+    # the reporter imports `requests`, which the PLATFORM does not depend on (it is the Windows box's package): where
+    # it is not installed (GitHub's runner) the reporter is loaded over a stub, as the other reporter tests do. The
+    # tool's one HTTP call goes through `rep.session_http`, which every test replaces with the fake platform.
+    if "requests" not in sys.modules:
+        try:
+            import requests  # noqa: F401
+        except ImportError:
+            monkeypatch.setitem(sys.modules, "requests", _stub_requests())
     spec = importlib.util.spec_from_file_location("mt5_reporter", AGENT_DIR / "mt5_reporter.py")
     rep = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, "mt5_reporter", rep)
