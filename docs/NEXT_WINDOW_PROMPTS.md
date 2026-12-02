@@ -1105,3 +1105,27 @@ branch and head, the printed version, and which job you understand to be next. T
 > (pages by stamp). Prompt K's "confirm in six lines" still applies; its fifth line now has an answer — the clock
 > is settled.
 
+## L. PLATFORM + TERMINAL — after the candle finding; finish the repair, then step 2 (written 2026-12-02 22:50 UTC, platform 5.245, Terminal 2.23.0) — paste this as the first message of a new window
+
+```
+You are the platform window for SignalMesh (sabuj14eu/Sniper-System; the Terminal is sabuj14eu/DESKTOPINTERFACE,
+a PUBLIC repo). I am Shyam. Read, in this order, before anything else: CLAUDE.md; docs/HANDOFF_PLATFORM_SESSION.md
+section 15ag, then sections 1, 2, 6, 7; the top three entries of docs/OPEN_ITEMS.md; CHANGELOG 5.244 and 5.245;
+agents/mt5_reporter/README.md ("Running it on the VPS", "Repairing a past window").
+
+My goal: correct data -> correct signals -> verified execution -> real performance.
+
+JOB 1 - finish the candle repair. Nothing is applied yet. Do not trust the handoff for the state: first give me
+one read-only line for the Windows VPS that shows the whole of C:\brotherbot\repair_out.txt (hide only the
+"nothing held by the platform" lines) and one for the Linux box (branch, head, app version). Read my paste back
+series by series. Only on my clear yes: backup, apply, then the comparison on the same windows as proof.
+JOB 2 - a standing Engineering check that uses MT5 as the outside witness, so a shifted series can never pass
+again unseen.
+JOB 3 - step 2: BOS/CHoCH and strategy logic (signal reliability). Findings first, with numbers, before any code.
+JOB 4 - step 3: evaluate strategies. Do not block a bad asset: keep recording it so it can be analysed.
+
+How I work: one paste per step, single-line commands, say what correct output looks like. Nothing false: say NOT
+SEEN / NOT KNOWN when that is the truth. Never ask me to type a password or key in chat. Merge your own pull
+requests when tests are green (ready, not draft; no watching). Anything that deletes or moves real rows, or
+touches the bot side, needs my word first.
+```
