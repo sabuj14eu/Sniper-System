@@ -1,3 +1,23 @@
+## 2026-12-02 (23:30 UTC) — THE REPAIR IS APPLIED FOR OCT 2026 (135 series, 0 refused); THE FIVE CHECKS WERE RUN BY FOUR AGENTS: NONE IS A CLEAN PASS — `docs/FIVE_CHECKS_2026-12-02.md`. 5.246 BUILT (Radar)
+
+- **AH1 (Shyam's paste):** `app 5.245`, `sweeper 5.245`, both tool hashes served. Second dry run complete: 135 /
+  30 / 12 / 10 series planned over the four periods, 0 refused, no "not an admin" note.
+- **THE APPLY (his pastes, backup `pre-candle-repair.sql.gz` 1.0 GB at 23:08 box time):** period 1 (25 Oct - 1 Nov
+  2026) `applied 135 · refused 0`, rows overwrite 212,598 · insert 11,669 · remove 4,875. **The run file was
+  rewritten while the task ran** (my step 5 was run before the apply finished; I had not guarded it): March 2026
+  was skipped, Oct 2025 was seen starting as an apply, March 2025 NOT SEEN. Guarded lines A (March 2026 apply),
+  B (proof dry run), C (read) were handed over. **THEIR RESULT IS NOT SEEN.** Until C is read: three periods and
+  the proof are open.
+- **Restore, if ever needed:** `python -m scripts.quarantine_seed --restore candle-repair-...` per batch (it does
+  not delete inserted rows); the backup is the full undo.
+- **The five checks:** see the file. Heaviest: the lane resolver can credit a TP on the fill bar (NOT MEASURED on
+  real rows); nothing alerts on "approved but no ticket" (bot side); the Terminal port is unverified against real
+  TradingView fires; `scripts/integrity_readonly.sql` is written and NOT RUN on the box.
+- **Shyam, 2 Dec:** "if we do not fix this problem then we can not focus for bot performance." Agreed order is at
+  the foot of the five-checks file. Nothing in it is approved item by item yet except the Radar change.
+- **5.246 (Radar lists every tracked market): NOT on the box.** AI1. Page time with three times the rows: NOT MEASURED.
+- **One agent deleted the shared test database during my full run** (it said so); the run was repeated clean.
+
 ## 2026-12-02 (22:30 UTC) — 5.244 and Terminal 2.23.0 WITNESSED on the box; the repair's FIRST DRY RUN read back: it skipped most series for two reasons, both fixed in 5.245 (BUILT). NOTHING APPLIED
 
 - **AG1 (Shyam's paste):** `app 5.244`, `sweeper 5.244`, repair hash `b6c0e9da…` served. **Terminal:** update log

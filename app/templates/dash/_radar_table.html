@@ -33,7 +33,8 @@
       <div class="text-[9px] text-slate-600">retired {{ r.retired[0][:10] }} — by decision, not by silence · history kept</div>
       {% elif r.stale_h %}<span title="Freshness Law: bias older than 24 market-clock hours is INVALID — not neutral, not a zone">{{ badge('bias STALE · bias age ' ~ (r.stale_h / 24) | round | int ~ 'd', 'yellow') }}</span>
       <div class="text-[9px] text-slate-600">brain bias silent {{ (r.stale_h / 24) | round | int }}d — candles unaffected</div>
-      {% elif r.bias %}{{ badge(r.bias.trend|upper, 'green' if r.bias.trend=='bullish' else 'red' if r.bias.trend=='bearish' else 'slate') }}{% else %}—{% endif %}</td>
+      {% elif r.bias %}{{ badge(r.bias.trend|upper, 'green' if r.bias.trend=='bullish' else 'red' if r.bias.trend=='bearish' else 'slate') }}{% elif not r.bias_raw %}<span title="the v18 brain has never pushed a bias for this symbol; the row exists because this platform stores its candles. No zone and no score are inferred.">{{ badge('no brain bias', 'slate') }}</span>
+      <div class="text-[9px] text-slate-600">tracked by candles only</div>{% else %}—{% endif %}</td>
   <td class="text-xs">{{ r.regime }}</td>
   <td>{% if r.score is not none %}
     <div class="flex items-center gap-2"><div class="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden">

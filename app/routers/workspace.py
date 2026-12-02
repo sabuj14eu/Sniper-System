@@ -275,7 +275,14 @@ def news_risk(db: Session) -> tuple[str, EconomicEvent | None]:
 
 @router.get("/radar")
 def radar(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    symbols = [b.symbol for b in db.query(MarketBias).all()] or ["GOLD", "SILVER", "US100", "EURUSD"]
+    # 5.246 (Shyam, 2 Dec: "this page do not have all assets") — the Radar listed only the symbols the
+    # brain had pushed a bias for. A symbol the platform holds candles for is a tracked market too: it
+    # gets a row that says "no brain bias" and still shows the platform's own live structure. Nothing is
+    # inferred for it: no zone, no score.
+    from app.services.desk import tracked_symbols
+
+    biased = [b.symbol for b in db.query(MarketBias).all()]
+    symbols = sorted(set(biased) | set(tracked_symbols(db))) or ["GOLD", "SILVER", "US100", "EURUSD"]
     tradeable = [s for s in symbols if s not in MACRO_SYMBOLS]
     return _page(request, "radar", user, "radar", rows=radar_rows(db, tradeable, user.id),
                  session=current_session(), risk_level=news_risk(db)[0])
