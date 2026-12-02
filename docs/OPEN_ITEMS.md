@@ -1,3 +1,27 @@
+## 2026-12-03 (window N opened) — 5.247 BUILT: the proof run as one guarded line, block L1 (read-only measurements), the read-only outcome replay. NOTHING RUN ON THE BOX YET. Terminal: the simple trade card is being built, NOT merged
+
+- **Handed to Shyam, results NOT SEEN:** P1 / P2 (the proof run: a dry run of the four periods plus the comparison
+  on the same windows and on 2-8 Nov; `agents/mt5_reporter/README.md`, "The proof run"); L1 (branch, head,
+  version, the doubled account, the populations of the four periods, the one-hour twins by day);
+  then AJ1 (5.247) and AJ2 (`scripts.outcome_replay --days 650`) — runbook `RUNBOOK_USER_APPROVAL_5223.md`.
+- **The 158 "stored again one hour later" bars: NOT EXPLAINED YET, one reading offered as a HYPOTHESIS.** The query
+  already leaves out flat and zero-volume bars. 7 Nov 2026 is a Saturday (crypto only, thin). A shifted copy
+  repeats EVERY bar of a symbol for hours; a coincidence is a few scattered thin 1m bars. L1's day table and the
+  comparison on 2-8 Nov decide. Finding if: any symbol-day shows twins in a long unbroken run, or the comparison
+  reports SHIFTED bars in 2-8 Nov.
+- **Re-score (Shyam's decision): the number is owed by AJ2**, line `A.` — rows whose replay on today's candles
+  differs from the stored outcome, shifted weeks against every other week as the control.
+- **Fill-bar take-profit (five checks 3+4, finding 1): the number is owed by AJ2**, line `B.`. Proposed, NOT
+  approved: a NEW ruleset `lane-resolve-v2` (the fill bar may fill and may stop; the target counts from the next
+  bar), stamped on new rows only; `lane-resolve-v1` rows and the frozen functions stay as they are.
+- **DB-07 (login on two rows): the number is owed by L1.** Proposed, NOT approved: move nothing by hand; a dry-run
+  tool that archives row 4's twin trades through the quarantine (reversible), then a unique index on
+  (server, login) with its migration note. Needs his word: it moves real rows.
+- **The standing MT5 check: PROPOSED, NOT STARTED** (design in the handoff, 15ai).
+- **Bot side:** `docs/MESSAGE_TO_BOT_SIDE_2026-12-03.md` is the note for the bot window. Nothing was touched there.
+- **A proof of zeros will not cover:** series the repair SKIPPED (short MT5 history), and the clock-change day of
+  each period where a window was NARROWED. Those stay open by design and are listed by the read line.
+
 ## 2026-12-03 (00:10 UTC) — THE REPAIR IS APPLIED IN ALL FOUR PERIODS (his pastes); THE PROOF RUN IS NOT DONE; 5.246 ON THE BOX; THE INTEGRITY SCRIPT RAN: its findings below. THIS WINDOW CLOSES HERE — next prompt: `docs/NEXT_WINDOW_PROMPTS.md` §M
 
 - **APPLIED, 0 refused (Shyam's pastes):** Oct 2026 `applied 135`; Mar 2026 `applied 28 · dry 2`; Oct 2025

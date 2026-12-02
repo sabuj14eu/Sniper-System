@@ -1,3 +1,26 @@
+## 5.247 — a read-only replay of every candle-scored outcome; the proof run of the candle repair as one guarded line
+
+**No schema change. No migration. No route change. No engine changed.** Deploy: runbook block **AJ1** (rebuilds
+`app` and `sweeper` so the script is in the image). Tools unchanged: `mt5_repair` 1.0.1, `mt5_compare` 1.0.2.
+
+- **What was open (3 Dec):** the repair is applied in four periods and not proven; "19,976 lane observations born
+  in the window" is the size of a population, not of the damage; and finding 1 of the five checks (the frozen
+  resolver can credit a take-profit on the bar that fills the limit) was NOT MEASURED on real rows.
+- **`scripts/outcome_replay.py` (new, read-only):** for each scored row of `lane_observations`,
+  `session_candidates` and `decision_records` it reads the scorer's own candle window as it is TODAY and walks the
+  frozen rules again. It prints, per table, lane and window class: SAME / CHANGED against the stored outcome (so
+  the shifted weeks are counted by what would actually read differently, with every other week as the control);
+  FILL-BAR TP, each put to the 1m candles inside the bar (TARGET AFTER FILL / TARGET NOT AFTER / CANNOT SEPARATE /
+  NO 1m CANDLES); and a CONSERVATIVE reading (the fill bar may fill and may stop, not take profit) beside the
+  stored win rate and sum of R. **It is a measurement of a possible rule, not a rule.** It writes nothing: the
+  test parses the file and refuses `commit`, `add`, `delete`, `execute`; the frozen resolvers are not imported.
+- **Its walk is pinned to the frozen engines:** 3,000 random series, both directions, must give the same outcome
+  and R as `collector.resolve_detailed` and `ai_analyst._resolve`, and all four outcomes must be entered.
+- **The proof run** (`agents/mt5_reporter/README.md`, "The proof run"): one guarded Windows line, one read line.
+- **What it cannot say:** why a row outside the shifted weeks reads CHANGED (later bars, or the sweep-time window
+  of finding 4); anything about v7's or v18's real trades, which are broker facts and were never scored on candles.
+- Tests: `tests/test_outcome_replay_5247.py` (6).
+
 ## 5.246 — the Radar lists every tracked market, not only those the brain has a bias for
 
 **No schema change. No migration.** Deploy: runbook block **AI1** (rebuilds `app` and `sweeper`).

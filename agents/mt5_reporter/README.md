@@ -192,6 +192,31 @@ name inside `backups/`). Only on the owner's word, after R2 has been read.
 To undo: `python -m scripts.quarantine_seed --restore <batch>` on the Linux
 box (a dry run; it prints the apply line).
 
+### The proof run (5.247) — after an apply, show that nothing is left to do
+
+One line rewrites the run file as a DRY RUN of the four periods (into `repair_proof.txt`) followed by the
+comparison on the same four windows and on 2-8 Nov 2026 (into `compare_proof.txt`), then starts the existing task
+`BBRepair`. It refuses when the task is running (the run file was once rewritten under a running task), when the
+task does not point at `repair_run.cmd`, and when either tool file is not the expected one. It writes nothing but
+those three files.
+
+```powershell
+$r='77943cbca96119c351d4020440056a6be953707856a7ede93d97c591c5f7d675'; $c='789cd2f0f89a310c6aba6ce70c49c8c94521657b7e1270883dc9c10f28ec479f'; $d='C:\brotherbot'; $t=(schtasks /Query /TN BBRepair /V /FO LIST 2>&1 | Out-String); $hr=(Get-FileHash "$d\mt5_repair.py" -Algorithm SHA256).Hash.ToLower(); $hc=(Get-FileHash "$d\mt5_compare.py" -Algorithm SHA256).Hash.ToLower(); if($t -notmatch 'repair_run\.cmd'){"STOPPED - the task BBRepair was not found, or it does not run repair_run.cmd. Nothing was written."}elseif($t -match '(?m)^Status:\s+Running'){"STOPPED - BBRepair is RUNNING now. Nothing was written. Wait, then paste this line again."}elseif($hr -ne $r -or $hc -ne $c){"STOPPED - a tool file is not the expected one. Nothing was written. repair $hr compare $hc"}else{$py='"C:\Program Files\Python311\python.exe" C:\brotherbot\'; $w=@('2026-10-25 --to 2026-11-01','2026-03-08 --to 2026-03-29','2025-10-26 --to 2025-11-02','2025-03-09 --to 2025-03-30'); $l=@('set PYTHONIOENCODING=utf-8'); foreach($x in $w){$l+=($py+'mt5_repair.py --service BrotherBotReporter --from '+$x+' >> C:\brotherbot\repair_proof.txt 2>&1')}; foreach($x in ($w+'2026-11-02 --to 2026-11-08')){$l+=($py+'mt5_compare.py --service BrotherBotReporter --tfs 1m,5m,15m,30m,1h --from '+$x+' >> C:\brotherbot\compare_proof.txt 2>&1')}; Remove-Item "$d\repair_proof.txt","$d\compare_proof.txt" -ErrorAction SilentlyContinue; Set-Content -Encoding ASCII "$d\repair_run.cmd" $l; "== the run file now reads: 4 repair lines, 5 compare lines, none with --apply =="; Get-Content "$d\repair_run.cmd"; if((Get-Content "$d\repair_run.cmd" | Out-String) -match '--apply'){"STOPPED - the word --apply is in the run file. NOT started."}else{schtasks /Run /TN BBRepair}}
+```
+
+Read it (wait while the first line says `Running`; the nine runs take a while):
+
+```powershell
+$d='C:\brotherbot'; schtasks /Query /TN BBRepair /FO LIST | Select-String 'Status'; "== REPAIR PROOF: every line except the per-series lines that end ALREADY EQUAL and the nothing-held lines =="; $a=Get-Content -Encoding UTF8 "$d\repair_proof.txt"; $a | Select-String -NotMatch 'ALREADY EQUAL|nothing held by the platform|INFO broker UTC'; "hidden by this line: ALREADY EQUAL " + @($a | Select-String 'ALREADY EQUAL').Count + ", nothing held " + @($a | Select-String 'nothing held by the platform').Count + ", INFO broker UTC " + @($a | Select-String 'INFO broker UTC').Count + ", of " + $a.Count + " lines"; "== COMPARE PROOF: window headings, summaries, verdicts, NOT COMPARED =="; $b=Get-Content -Encoding UTF8 "$d\compare_proof.txt"; $b | Select-String 'WINDOW:|^series |^bars compared|OVERALL VERDICT|NOT COMPARED|STOPPED|CLOCK'; "shown from " + $b.Count + " lines; the per-series lines are NOT shown here"; Get-Process terminal64 | Select-Object Id,SessionId,Path | Format-Table -AutoSize
+```
+
+Proof: four `rows:` lines reading `overwrite 0`, `insert 0`, `remove 0`; four `VERDICT: DRY RUN COMPLETE`; no
+`REFUSED`. Then five `OVERALL VERDICT` lines from the comparison. **The read line hides** the per-series lines
+ending `ALREADY EQUAL`, the `nothing held by the platform` lines and `INFO broker UTC`, and prints how many of
+each; of the comparison it shows only headings, summaries, verdicts and `NOT COMPARED` lines. **A dry run of zeros
+does not cover** a series the tool SKIPPED (short MT5 history) nor the clock-change day a window was NARROWED by:
+those lines are shown, and each is a series or day that stays unproven.
+
 ## Settings (environment variables)
 
 | Variable | Default | Meaning |

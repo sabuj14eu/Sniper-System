@@ -1657,6 +1657,21 @@ his desktop PowerShell (session 1). The Administrator password is typed at the p
 - A sub-agent that runs pytest inside the repo shares `./test_brotherbot.db` with your own run and can destroy
   it. Tell agents to work from a copy, or do not run the full suite while they work.
 
+## 15ai. WINDOW N — 3 DEC 2026: 5.247 BUILT (read-only tools only); NOTHING OF IT RUN ON THE BOX. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS
+
+- Job 1: the proof run is one guarded Windows line (P1) and one read line (P2), in the reporter README. It reuses
+  the task `BBRepair`, so no password prompt; it refuses under a running task. Result NOT SEEN.
+- Job 1 / Job 2: `scripts/outcome_replay.py` answers both "how many outcomes would read differently on the
+  repaired candles" and "how often is a take-profit credited on the fill bar". Read-only. Runbook AJ1, AJ2.
+- Job 2, proposals waiting on Shyam's yes (none built): `lane-resolve-v2`; the DB-07 clean-up tool and unique
+  index; **the standing MT5 check** — the reporter box runs `mt5_compare.py` on a schedule in session 0 (newest
+  300 bars, plus one rolling past week) and POSTs its SUMMARY (counts and verdict, no bars) to a new write route;
+  Engineering gets `check_mt5_outside_witness`: GREEN on MATCH younger than 26 h, RED on DIFFERENCES, and STALE /
+  NEVER REPORTED are their own states, never green (a silent witness is not agreement).
+- Job 3: built by a sub-agent in the Terminal repo; reviewed here; a screenshot goes to Shyam BEFORE any merge.
+- The local test Postgres trick: `initdb` under `/var/tmp`, `Base.metadata.create_all`, then paste-test every
+  psql line before it is handed over.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
