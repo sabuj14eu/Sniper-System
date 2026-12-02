@@ -104,9 +104,11 @@ def _audit(action: str, needle: str) -> int:
 
 
 @pytest.fixture(scope="module")
-def api(user_client):
-    r = user_client.post("/api-access/keys/new", data={"label": "repair-5244", "permissions": "write"},
-                         follow_redirects=False)
+def api(user_client, admin_client):
+    # an apply needs an ADMIN's key (a repair rewrites shared history); the plain user's write key is kept
+    # for the refusal test
+    r = admin_client.post("/api-access/keys/new", data={"label": "repair-5244", "permissions": "write"},
+                          follow_redirects=False)
     write = {"Authorization": "Bearer " + r.text.split("data-new-key>")[1].split("<")[0]}
     r = user_client.post("/api-access/keys/new", data={"label": "repair-5244-ro", "permissions": "read"},
                          follow_redirects=False)
@@ -118,6 +120,11 @@ def api(user_client):
     db = SessionLocal()
     try:
         db.query(Candle).filter(Candle.symbol.like("ZZREPAIR%")).delete(synchronize_session=False)
+        # the keys made here go too: an admin holding a write key changes what the key-rotation test
+        # (test_security_pass_599) sees as "the first user with a write key"
+        from app.models.platform import ApiKey
+
+        db.query(ApiKey).filter(ApiKey.label.like("repair-5244%")).delete(synchronize_session=False)
         db.commit()
     finally:
         db.close()
@@ -661,3 +668,20 @@ def test_a_refusal_from_the_platform_is_printed_and_the_run_is_not_clean(tool, c
     assert "--tfs takes only 1m,5m,15m,30m,1h" in capsys.readouterr().out and box.posts == [] and box.calls == []
     assert mr.main(["--from", "2026-11-10", "--to", "2026-11-09"]) == 2
     assert "--to is before --from" in capsys.readouterr().out
+
+
+def test_an_apply_needs_an_admins_key_and_the_dry_run_says_which_key_it_is(user_client, api, backups):
+    write, _read = api
+    r = user_client.post("/api-access/keys/new", data={"label": "repair-5244-plain", "permissions": "write"},
+                         follow_redirects=False)
+    plain = {"Authorization": "Bearer " + r.text.split("data-new-key>")[1].split("<")[0]}
+    true = _bars(LO, 40)
+    _seed("ZZREPAIRADM", "15m", true, shift=H)
+    before = _held("ZZREPAIRADM")
+    base = dict(symbol="ZZREPAIRADM", tf="15m", from_ts=LO, to_ts=LO + 40 * 900 + H, bars=true)
+    dry = _post(user_client, plain, **base)
+    assert dry["ok"] and dry["apply_allowed_for_this_key"] is False
+    assert _post(user_client, write, **base)["apply_allowed_for_this_key"] is True
+    refused = _post(user_client, plain, **base, dry_run=False, actor="someone", backup_file="fresh.sql.gz")
+    assert refused["ok"] is False and "admin" in refused["refused"]
+    assert _held("ZZREPAIRADM") == before

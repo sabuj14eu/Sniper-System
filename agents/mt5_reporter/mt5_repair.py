@@ -307,6 +307,9 @@ def _run(rep, args, symbols, tfs, lo, hi) -> int:
             "prints the apply line)" % batch)
     else:
         out("DRY RUN: nothing was changed. The counts above are what an apply would do.")
+        if any(r["reply"].get("apply_allowed_for_this_key") is False for r in results):
+            out("NOTE: this key's owner is not an admin on the platform, so an apply with it would be "
+                "refused.")
     if count["REFUSED"]:
         out("VERDICT: %d series REFUSED -- read each line above" % count["REFUSED"])
         return 2

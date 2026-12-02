@@ -1,3 +1,38 @@
+## 2026-12-02 (20:30 UTC) — MT5 AGAINST THE PLATFORM, WITNESSED: the live edge is right; the clock-mismatch weeks are ONE HOUR LATE on 1m..30m. 5.244 BUILT (the window repair, official actuals); Terminal 2.23.0 BUILT
+
+- **AF1 (Shyam's paste):** head `0ba32ef`, `app 5.243`, `sweeper 5.243`, the tool hash served. Terminal health reports
+  2.22.0 (its acceptance count line was not in the paste: not seen, not assumed).
+- **The comparison ran in Windows session 0 by a scheduled task and started no terminal** (five terminals before, the
+  same five after, in every run). The task `BBCompare` is deleted.
+- **RESULT — CHANGELOG 5.244 has every number.** Live edge 600 / 600 identical, clock AGREE on three witnesses.
+  Control week 9-13 Nov 2026: 88 of 90 MATCH. **Clock-mismatch weeks: 1m / 5m / 15m / 30m one hour late IN PLACE,
+  every symbol held; 1h right plus a stray bar a day; 4h and 1d right. Prices never wrong.** Acceptance criterion 1
+  of the audit ("platform candles = broker candles") is therefore: TRUE outside those weeks, FALSE inside them.
+- **What read those weeks wrong:** anything on 15m and below between 25 Oct and 1 Nov 2026 was live at the time —
+  desk, lanes, journal outcomes, session timing. NOT COUNTED YET; a re-score is a separate decision of Shyam's.
+- **OPEN beside it, not explained:** VIX 15m, 215 bars differing by up to 0.65 in the control week (the futures
+  roll is a suspicion only). Mar 2026 15m written by the v18 account's terminal: right time, 18-540 bars missing on
+  EURUSD / USDJPY / US100 / US30.
+- **5.244 — NOT on the box. Nothing in the repair has run against Postgres or a real MT5.** The order: AG1 ->
+  R1 (fetch) -> R2 (dry run of the four periods, changes nothing) -> read back -> on Shyam's word R3 (backup) and
+  R4 (apply) -> the comparison again on the same windows as the proof. An apply needs an admin's key: whether the
+  reporter's key owner is an admin is NOT KNOWN; the dry run prints it.
+- **News actuals (P1, his paste): 202 released events in 14 days, 0 with an actual** — the feed never sends one.
+  **The engine check (his paste): snapshot FRESH, 33 indicators, 24 with an actual from FRED, each with its
+  release instant.** 5.244 hands that figure over beside the feed's; Terminal 2.23.0 prints it as `165K (FRED)`.
+  Other currencies: no source. Nowcast: 8,578 backtest rows, 0 live — no forecast of ours is shown, and none is
+  promised until its skill test says a row has skill.
+- **Shyam, 2 Dec:** "Please as a bad asset do not block because then we can analysis." Platform: nothing blocks an
+  asset. The bot side benched GOLD for the session caller (its note of 1 Dec): his word is for that window.
+- **Disk (his paste):** 193 GB, 88 GB free; `docker builder prune` freed 37 GB (123 GB free), services running.
+  `backups/` is 18 GB of which 8.7 GB are the files listed; the rest sits in sub-folders NOT LOOKED AT. Nothing
+  is removed before the repair is done and proven.
+- **Windows box, seen in W1, not this window's to change:** `C:\MT5_sensor` runs twice (session 0 and session 1);
+  `C:\MT5_real` runs in session 1 and ends if that desktop session is signed out.
+- **OPEN, in order:** AG1 · Terminal 2.23.0 update · R1 -> R2 -> read back -> R3 / R4 on his word -> the proof run ·
+  the re-score decision · VIX 15m · the missing March bars · old backups · DB-07 · the decisions of the 1 Dec
+  21:50 entry · v18.13's three questions · the Fib plan's rule · Y3 · audit batch 3 · step 2 · step 3.
+
 ## 2026-12-02 (18:15 UTC) — 5.242 WITNESSED; W1 READ BACK: the v7 terminal is in Windows session 0, so the tool must not be run from the desktop — 5.243 BUILT; the calendar feed sends NO actuals; Terminal 2.22.0 merged
 
 - **AE1 (Shyam's paste):** head after `7911d5f`, `app 5.242`, `sweeper 5.242`, the served tool hash `fb1ec478…`.

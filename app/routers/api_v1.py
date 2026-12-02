@@ -625,6 +625,9 @@ def candle_repair_window(body: CandleRepair, db: Session = Depends(get_db),
     nothing = {"ok": False, "applied": False, "dry_run": body.dry_run, "rule": cr.RULE}
     actor = (body.actor or "").strip()
     batch = (body.batch or "").strip()
+    if applying and not user.is_admin:
+        return {**nothing, "refused": "an apply needs an admin's key: this key's owner is not an admin, and a "
+                                      "repair rewrites shared history"}
     if applying and not actor:
         return {**nothing, "refused": "an apply needs an actor: the audit log and the archive record who did this"}
     if len(actor) > 64:
@@ -636,7 +639,8 @@ def candle_repair_window(body: CandleRepair, db: Session = Depends(get_db),
     except cr.Refused as exc:
         db.rollback()
         return {**nothing, "refused": str(exc)}
-    reply = {"ok": True, "applied": False, "dry_run": body.dry_run, **cr.public(plan)}
+    reply = {"ok": True, "applied": False, "dry_run": body.dry_run, "apply_allowed_for_this_key": bool(user.is_admin),
+             **cr.public(plan)}
     if not applying:
         db.rollback()
         return reply

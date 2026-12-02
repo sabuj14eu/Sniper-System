@@ -1370,6 +1370,21 @@ Correct: `head before: 7911d5f …`, `Fast-forward`, both services `running`, th
 `e8a56556ffb4e99c00de6902d70fcba0f0d27d6b9cfc24687df198991f74b8c9`, then `app 5.243` and `sweeper 5.243`.
 Then the Windows blocks W2 -> W3a -> W3b of `agents/mt5_reporter/README.md` ("Running it on the VPS").
 
+## 5.244 — AG1 (the update: the candle window repair and official actuals; no schema change). Witnessed in AF1: `0ba32ef`, 5.243
+
+### AG1 — the update to 5.244 (rebuilds `app` and `sweeper`; about five minutes; moves no row)
+
+Linux box. Only after the 5.244 pull request is merged.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.244"' app/version.py || { echo "the branch does not carry 5.244 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== the repair tool is served, and its hash ==" && curl -s https://app.signalmesh.dev/downloads/mt5-repair.py.sha256 | cut -c1-64 && echo && echo "== AG1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: `head before: 0ba32ef …`, `Fast-forward`, both services `running`, the hash
+`b6c0e9da8d8d182b3ffd0c74885b092b91ef4688ab212490fb393377228c13ed`, then `app 5.244` and `sweeper 5.244`.
+The repair itself: `agents/mt5_reporter/README.md`, "Repairing a past window" — R1 (fetch), R2 (dry run), then on
+Shyam's word R3 (backup on the Linux box) and R4 (apply).
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.
