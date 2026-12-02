@@ -153,6 +153,10 @@ _AGENT_FILES = {
     # criterion 1). It sits beside the reporter on the Windows box, imports
     # it, and reaches the box the way the reporter does. No secret in it.
     "mt5-compare.py": ("agents/mt5_reporter/mt5_compare.py", "mt5_compare.py"),
+    # v5.244 — the candle window repair's Windows half: reads MT5 like the
+    # comparison, POSTs the window to /api/v1/market/candles/repair. Dry run
+    # unless --apply --yes --actor --backup-file. No secret in it.
+    "mt5-repair.py": ("agents/mt5_reporter/mt5_repair.py", "mt5_repair.py"),
     "sniper-executor.py": ("agents/sniper_executor/sniper_executor.py",
                            "sniper_executor.py"),
     # v5.227 — the second server's backup pull. The Windows box has no checkout;
@@ -225,6 +229,18 @@ def download_compare():
 @router.get("/downloads/mt5-compare.py.sha256")
 def download_compare_sha256():
     return _agent_sha256("mt5-compare.py")
+
+
+@router.get("/downloads/mt5-repair.py")
+def download_repair():
+    """`agents/mt5_reporter/mt5_repair.py`: reads MT5 (read-only calls), sends
+    one window per series to the repair route. Dry run by default."""
+    return _agent_file("mt5-repair.py")
+
+
+@router.get("/downloads/mt5-repair.py.sha256")
+def download_repair_sha256():
+    return _agent_sha256("mt5-repair.py")
 
 
 @router.get("/downloads/sniper-executor.py")
