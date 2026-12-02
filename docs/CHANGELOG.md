@@ -1,3 +1,16 @@
+## 5.246 — the Radar lists every tracked market, not only those the brain has a bias for
+
+**No schema change. No migration.** Deploy: runbook block **AI1** (rebuilds `app` and `sweeper`).
+
+- **Shyam, 2 Dec:** "this page do not have all assets". `/radar` built its rows from `MarketBias` only, so a
+  symbol the brain never pushed a bias for had no row although the platform stores its candles.
+- Now: bias symbols UNION `desk.tracked_symbols` (every symbol with stored candles), macro symbols left out as
+  before. A row without a bias reads **`no brain bias` / "tracked by candles only"** in the Brain bias column and
+  still shows the platform's own Live market column. **Nothing is inferred for it: no zone, no score.**
+- **NOT MEASURED:** the page's time with about three times the rows (one snapshot a row). If it is slow on the
+  box that is a finding to bring back, not to live with.
+- Test: `tests/test_radar_all_assets_5246.py`.
+
 ## 5.245 — the repair tool no longer skips a market that was closed when the window opens, nor a whole series over one clock-change bar
 
 **No schema change. No migration. No route change.** Deploy: runbook block **AH1** (rebuilds `app` and `sweeper`,

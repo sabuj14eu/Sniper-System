@@ -1400,6 +1400,19 @@ Correct: `head before: d8341ff …`, `Fast-forward`, both services `running`, th
 `789cd2f0f89a310c6aba6ce70c49c8c94521657b7e1270883dc9c10f28ec479f`, then `app 5.245` and `sweeper 5.245`.
 Then on Windows: fetch BOTH tools (README W2 and R1), run the dry run again (R2's third line), read it back.
 
+## 5.246 — AI1 (the update: the Radar lists every tracked market; no schema change). Witnessed in AH1: 5.245
+
+### AI1 — the update to 5.246 (rebuilds `app` and `sweeper`; about five minutes; moves no row)
+
+Linux box. Only after the 5.246 pull request is merged.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.246"' app/version.py || { echo "the branch does not carry 5.246 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== radar answers (a login redirect or 200 is correct; 500 is not) ==" && curl -s -o /dev/null -w "%{http_code} in %{time_total}s\n" https://app.signalmesh.dev/radar && echo "== AI1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: `Fast-forward`, both services `running`, a `302` or `200` for the radar line, then `app 5.246` and
+`sweeper 5.246`. Then open `/radar` in the browser: more rows than before, the new ones marked `no brain bias`.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.
