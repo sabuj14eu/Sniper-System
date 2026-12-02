@@ -57,6 +57,9 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
 from app.services.market_time import TF_SECONDS, aware
+# The walk and the look inside the bar live in ONE place: the v2 ruleset is built from the same two functions
+# this script measures with (pure module: no database, no write).
+from app.services.resolve_v2 import CANNOT, NO_1M, TARGET_AFTER, TARGET_NOT_AFTER, inside_bar, probe  # noqa: F401
 
 # The four periods the repair was applied to (agents/mt5_reporter/README.md), first and last UTC day.
 PERIODS = (("2025-03", "2025-03-09", "2025-03-30"), ("2025-10", "2025-10-26", "2025-11-02"),
@@ -65,8 +68,6 @@ SHIFTED_TFS = ("1m", "5m", "15m", "30m")      # one hour late in place
 STRAY_TFS = ("1h",)                           # right, plus a stray bar a day
 SCORED = ("TP1", "SL", "TIMEOUT", "NO-FILL")
 LOW_SAMPLE_N = 20                             # Evidence Law
-TARGET_AFTER, TARGET_NOT_AFTER = "TARGET AFTER FILL", "TARGET NOT AFTER"
-CANNOT, NO_1M = "CANNOT SEPARATE", "NO 1m CANDLES"
 
 
 class Bar:
@@ -96,74 +97,6 @@ def window_class(tf: str, start: datetime, end: datetime) -> str:
                 return "STRAY-1h " + name
             return "in period, coarse tf " + name
     return "outside"
-
-
-def probe(direction: str, entry, sl, tp1, bars: list) -> dict:
-    """The frozen rules walked once more, keeping what they throw away: WHICH bar filled and
-    WHICH bar ended it. Returns the frozen outcome and, beside it, the conservative reading.
-    `tests/test_outcome_replay_5247.py` pins `frozen` to `collector.resolve_detailed` on random
-    series, so this walk cannot drift from the engine it describes."""
-    res = {"frozen": "WAIT", "frozen_r": None, "fill_i": None, "exit_i": None,
-           "cons": "WAIT", "cons_r": None}
-    if direction not in ("BUY", "SELL") or not entry or not sl or not tp1:
-        return res
-    risk = abs(entry - sl)
-    if risk <= 0:
-        res["frozen"] = res["cons"] = "INVALIDATED"
-        return res
-    reward = round(abs(tp1 - entry) / risk, 3)
-    buy = direction == "BUY"
-    for key, tp_on_fill_bar in (("frozen", True), ("cons", False)):
-        fill = None
-        for i, c in enumerate(bars):
-            if fill is None:
-                if not (c.low <= entry if buy else c.high >= entry):
-                    continue
-                fill = i
-            stop = c.low <= sl if buy else c.high >= sl
-            target = c.high >= tp1 if buy else c.low <= tp1
-            if stop:
-                res[key], res[key + "_r"] = "SL", -1.0
-            elif target and (tp_on_fill_bar or i > fill):
-                res[key], res[key + "_r"] = "TP1", reward
-            else:
-                continue
-            if key == "frozen":
-                res["exit_i"] = i
-            break
-        if key == "frozen":
-            res["fill_i"] = fill
-        if fill is None:
-            res[key] = "NO-FILL"
-        elif res[key] == "WAIT":
-            last = bars[-1].close
-            res[key] = "TIMEOUT"
-            res[key + "_r"] = round(((last - entry) if buy else (entry - last)) / risk, 3)
-    return res
-
-
-def inside_bar(direction: str, entry, sl, tp1, minutes: list) -> str:
-    """Put one fill-bar TP to the 1m bars inside that bar."""
-    if not minutes:
-        return NO_1M
-    buy = direction == "BUY"
-    filled = False
-    for m in minutes:
-        touch = m.low <= entry if buy else m.high >= entry
-        stop = m.low <= sl if buy else m.high >= sl
-        target = m.high >= tp1 if buy else m.low <= tp1
-        if not filled:
-            if not touch:
-                continue
-            filled = True
-            if target or stop:
-                return CANNOT            # the same minute fills and ends: order not knowable
-            continue
-        if stop:
-            return CANNOT if target else TARGET_NOT_AFTER
-        if target:
-            return TARGET_AFTER
-    return TARGET_NOT_AFTER if filled else CANNOT
 
 
 class Candles:
