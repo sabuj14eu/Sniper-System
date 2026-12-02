@@ -1642,6 +1642,21 @@ hid the lines that mattered: name every cut your own command makes, and never fi
 verdict. On the Windows box anything that touches MT5 runs in session 0 by a one-shot scheduled task, never from
 his desktop PowerShell (session 1). The Administrator password is typed at the prompt only.
 
+## 15ah. CLOSE OF THIS WINDOW — 3 DEC 2026 (00:10 UTC). READ THIS ONE FIRST, THEN 15ag. The next prompt is `docs/NEXT_WINDOW_PROMPTS.md` §M (§L is superseded)
+
+- On the box (his pastes): platform **5.246**, Terminal **2.23.0**. The candle repair is **APPLIED in all four
+  periods, 0 refused; the proof run is NOT done** (OPEN_ITEMS, 3 Dec 00:10). The Windows task `BBRepair` exists;
+  `C:\brotherbot\repair_run.cmd` was last written as the March 2026 apply — REWRITE IT before any run, and never
+  rewrite it while the task is running (it was, once: a period was skipped and two wrote into the other file).
+- `docs/FIVE_CHECKS_2026-12-02.md`: four read-only audits. None of Shyam's five approvals is a clean PASS.
+  `scripts/integrity_readonly.sql` has run once on the box; its findings are in OPEN_ITEMS.
+- Shyam's word, 2 Dec: these problems come before bot performance. And: the Terminal must show entry / SL / TP
+  so simply that a child understands it.
+- Bot-side findings (execution chain, the v7 bridge logging its shared secret) are written in the five-checks
+  file, section 5. They are the bot window's; this side changes nothing there.
+- A sub-agent that runs pytest inside the repo shares `./test_brotherbot.db` with your own run and can destroy
+  it. Tell agents to work from a copy, or do not run the full suite while they work.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

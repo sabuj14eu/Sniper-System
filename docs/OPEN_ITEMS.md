@@ -1,3 +1,35 @@
+## 2026-12-03 (00:10 UTC) — THE REPAIR IS APPLIED IN ALL FOUR PERIODS (his pastes); THE PROOF RUN IS NOT DONE; 5.246 ON THE BOX; THE INTEGRITY SCRIPT RAN: its findings below. THIS WINDOW CLOSES HERE — next prompt: `docs/NEXT_WINDOW_PROMPTS.md` §M
+
+- **APPLIED, 0 refused (Shyam's pastes):** Oct 2026 `applied 135`; Mar 2026 `applied 28 · dry 2`; Oct 2025
+  `applied 12`; Mar 2025 `applied 4 · dry 6` ("dry" inside an apply = series already equal, nothing to write).
+  The archive agrees to the row: batches `candle-repair-20261202T215706Z-5cb6cf` 217,473 (= 212,598 + 4,875),
+  `…T221419Z-c6c6d9` 1,630, `…T221525Z-c14a41` 3,325, `…T221722Z-78975f` 6,726, all "by shyam".
+- **THE PROOF IS OWED.** `C:\brotherbot\repair_proof.txt` did not exist: line B (a dry run of the four periods)
+  was not run. Correct proof: four `rows:` lines with `overwrite 0 · insert 0 · remove 0`. After it, the comparison
+  tool on the same windows. Until then "candle accuracy inside the mismatch weeks" is APPLIED, NOT PROVEN.
+- **AI1 (his paste):** `app 5.246`, `sweeper 5.246`; `/radar` 302 in 0.10 s unauthenticated. The page's time when
+  logged in, and what it shows: NOT SEEN.
+- **`scripts/integrity_readonly.sql` ON THE BOX (his paste; the line hid rows with n = 0 and cut at 220 chars):**
+  - DB-07 again, with its cost: login 52901228 on account rows 4 and 5; **20 tickets sit under BOTH rows** (one
+    broker deal counted twice). Row 4's last heartbeat is 15 Sep; row 5 ("copy") is the live one.
+  - **158 bars in the last 30 days stored again exactly one hour later** (example ADA 1m, 7 Nov 2026 — AFTER the
+    mismatch week). NOT EXPLAINED. Either real shifted copies outside the repaired windows or flat bars that
+    happen to repeat; the comparison tool on 2-8 Nov answers it.
+  - 19,976 lane observations were born 25 Oct - 1 Nov on 15m or lower: the population a re-score would touch.
+  - `event_reactions`: 1,017 duplicate (event, asset, ruleset). `decision_events` (90 d): 213 exact twins.
+  - trades: 14 linked to a signal of ANOTHER symbol; 19 with close before open (platform receipt times); 154
+    closed with a ticket and no signal; 3 open or pending and untouched for 24 h.
+  - signals: 47 dated in the future; 24,161 with `fired_at` more than 5 min after receipt (sender clock); 1 stop
+    on the wrong side; 8 with a blank symbol / direction. (18,300 "closed" and 25,567 "BS-MT5" are vocabulary the
+    query did not know, not faults.)
+  - BTC / ETH 1m, 30 d: about 42 holes each, widest 57 bars (27 Nov 22:52 UTC and 13 Nov). 19 candle symbols have
+    no bias row (now shown on the Radar as "no brain bias"). 1d / 4h grid: two offsets each, as a correct
+    two-season series has.
+  - Every declared unique index and the foreign keys on trades / signal_events ARE present (Q01 printed nothing).
+- **NOTHING of the above is fixed.** Each is a finding; every correction is Shyam's item by item.
+- **Shyam, 2 Dec, for the Terminal:** entry, SL and TP must be shown so simply "a 5 years baby can understand".
+  NOT STARTED. It is job 3 of §M.
+
 ## 2026-12-02 (23:30 UTC) — THE REPAIR IS APPLIED FOR OCT 2026 (135 series, 0 refused); THE FIVE CHECKS WERE RUN BY FOUR AGENTS: NONE IS A CLEAN PASS — `docs/FIVE_CHECKS_2026-12-02.md`. 5.246 BUILT (Radar)
 
 - **AH1 (Shyam's paste):** `app 5.245`, `sweeper 5.245`, both tool hashes served. Second dry run complete: 135 /
