@@ -18,7 +18,8 @@ deleted for good; `scripts.quarantine_seed --restore BATCH` puts a batch
 back), writes, reads the window back and answers what it stored.
 
 WHAT IT DOES TO MT5: it reads. Its own calls are initialize(),
-shutdown(), last_error() and account_info(); the bars are read by
+shutdown(), last_error(), account_info() and one copy_rates_from() of a
+single bar (is there history before the window?); the bars are read by
 mt5_compare.py with copy_rates_range(). No order, no symbol selection, no
 login argument.
 
@@ -28,7 +29,9 @@ POST per series to /api/v1/market/candles/repair. Nothing else.
 A SERIES IS SKIPPED, never guessed, when: the platform holds no row in the
 window (nothing to repair); MT5 holds no closed bar in it; MT5's history
 does not reach back BEFORE the window (a short history must not be read as
-"these bars do not exist"); two server stamps convert to one UTC time.
+"these bars do not exist"; a market closed when the window opens is NOT a
+short history: the one bar before it is asked for); two server stamps
+convert to one UTC time.
 
   python mt5_repair.py --service BrotherBotReporter --from 2026-10-25 --to 2026-10-31
   python mt5_repair.py --service BrotherBotReporter --from 2026-10-25 --to 2026-10-31 ^
@@ -50,7 +53,8 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import mt5_compare as mc  # noqa: E402
 
-REPAIR_VERSION = "1.0.0"
+REPAIR_VERSION = "1.0.1"
+PROBE_BACK_S = 4 * 3600        # server time is at most UTC+3: a bar read ending here is before the window
 SCRIPT_PATH = os.path.abspath(__file__)
 SEP = mc.SEP
 DEFAULT_TFS = ("1m", "5m", "15m", "30m", "1h")
@@ -88,6 +92,21 @@ def send(rep, payload: dict) -> dict:
     return body if isinstance(body, dict) else {"ok": False, "refused": "platform reply is not an object"}
 
 
+def reaches_back(rep, symbol: str, tf: str, lo: int, m: dict) -> bool:
+    """True when MT5 holds a bar of this series OLDER than the window. The window read looks only
+    RANGE_MARGIN_S before `lo`; a window that opens on a closed weekend has no bar there although the
+    history is deep (1.0.0 skipped every non-24/7 symbol for it). So ask for the one bar before."""
+    if any(ts < lo for ts in m["all"]):
+        return True
+    try:
+        rates = rep.mt5.copy_rates_from(symbol, rep._TF_CONSTS[tf], mc._dt(lo - PROBE_BACK_S), 1)
+    except Exception:                                    # noqa: BLE001
+        return False
+    if rates is None or len(rates) == 0:
+        return False
+    return any(rep.server_epoch_to_utc(int(r["time"])) < lo for r in rates)
+
+
 def repair_series(rep, symbol: str, canon: str, tf: str, lo: int, hi: int, now: float,
                   args, batch: str, source: str) -> dict:
     """One symbol and timeframe. Returns {"label", "state", "line", "reply"}; state is SKIPPED,
@@ -111,7 +130,7 @@ def repair_series(rep, symbol: str, canon: str, tf: str, lo: int, hi: int, now: 
         res["line"] = ("SKIPPED: %d MT5 bar(s) share a UTC time with another after conversion; "
                        "the set would not be the terminal's" % m["collisions"])
         return res
-    if not any(ts < lo for ts in m["all"]):
+    if not reaches_back(rep, symbol, tf, lo, m):
         res["line"] = ("SKIPPED: MT5's history does not reach back before the window (its oldest "
                        "bar read is %s UTC); a short history is not evidence that bars do not exist"
                        % mc.iso(min(m["all"])))
