@@ -1447,6 +1447,58 @@ cd /srv/brotherbot && docker compose exec -T app python -m scripts.outcome_repla
 Correct: blocks per table and lane, then `== TOTAL ==`, line `A.` (shifted weeks against the control), line `B.`
 (fill-bar take-profits) and the last line `NOTHING WAS WRITTEN.` 650 days reaches back before March 2025.
 
+## 5.248 — AK0 (read-only witness), AK1 (the update: backup, build, MIGRATE, restart), AK2 (the replay), AK3 (three dry runs). AK1 REPLACES AJ1
+
+5.248 carries 5.247, so AJ1 is not needed. **AK1 is handed over only after AK0 (or L1) has been pasted and read:**
+the branch and the reported version are not known in this window (LIVE BEFORE COMMAND).
+
+### AK0 — read-only: branch, head, version, and whether the five v2 columns already exist
+
+```
+cd /srv/brotherbot && echo "branch: $(git rev-parse --abbrev-ref HEAD) | head: $(git log --oneline -1 | cut -c1-70) | uncommitted tracked files: $(git status --short --untracked-files=no | wc -l)" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select 'v2 columns on lane_observations: ' || count(*) from information_schema.columns where table_name = 'lane_observations' and column_name in ('outcome_v2','outcome_r_v2','fill_bar_v2','v2_detail','evaluated_v2_at')" -c "select 'compare_reports table: ' || count(*) from information_schema.tables where table_name = 'compare_reports'" && df -h /srv/brotherbot | tail -1 && echo "== AK0 done =="
+```
+
+Correct: `branch: claude/quirky-davinci-8wvfxd`, `uncommitted tracked files: 0`, `app 5.246` (or 5.247),
+`v2 columns on lane_observations: 0`, `compare_reports table: 0`, a disk line with at least 3 GB free (the backup
+is about 1 GB), `== AK0 done ==`. Anything else: paste it, AK1 waits.
+
+### AK1 — the update to 5.248 (backup, build, migration, then restart; about six minutes; moves and updates no row)
+
+Linux box. Only after the 5.248 pull request is merged AND AK0 was read back.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && F=backups/pre-5.248-$(date +%Y%m%d-%H%M).sql.gz && (set -o pipefail; docker compose exec -T db pg_dump -U brotherbot brotherbot | gzip > $F) && ls -la $F && git pull --ff-only && { grep -q 'VERSION = "5.248"' app/version.py || { echo "the branch does not carry 5.248 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && echo "== the migration (five nullable columns) ==" && docker compose run --rm --no-deps app python -m scripts.migrate_resolve_v2 --apply && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && docker compose exec -T db psql -U brotherbot -d brotherbot -Atc "select 'v2 columns on lane_observations: ' || count(*) from information_schema.columns where table_name = 'lane_observations' and column_name in ('outcome_v2','outcome_r_v2','fill_bar_v2','v2_detail','evaluated_v2_at')" -c "select 'compare_reports rows: ' || count(*) from compare_reports" && echo "== AK1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: the backup file (about 1 GB), `Fast-forward`, the migration's own lines ending without an error, both
+services `running`, `v2 columns on lane_observations: 5`, `compare_reports rows: 0`, then `app 5.248` and
+`sweeper 5.248`. **If it stops after the build and before the migration finished**, the old containers are still
+running the old code: nothing is down. **If `app` is `running` but pages answer 503**, the schema guard is naming a
+missing column: paste `docker compose logs --tail 30 app`.
+**What it starts:** the sweeper begins reading every historical BUY/SELL lane row into the five v2 columns, at most
+300 rows a sweep. It writes only those columns. How long that takes on the box is NOT KNOWN.
+
+### AK2 — the replay (read-only; writes nothing; may take some minutes) — the same line as AJ2
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -m scripts.outcome_replay --days 650
+```
+
+Correct: blocks per table and lane, `== TOTAL ==`, line `A.` (shifted weeks against the control), line `B.`
+(fill-bar take-profits), last line `NOTHING WAS WRITTEN.`
+
+### AK3 — three dry runs of the integrity tools (read-only; nothing is archived, no index is made)
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -m scripts.dedupe_account_twins 2>&1 | cut -c1-220 && docker compose exec -T app python -m scripts.dedupe_reaction_twins --events 2>&1 | cut -c1-220 && docker compose exec -T app python -m scripts.integrity_report 2>&1 | cut -c1-220
+```
+
+Correct: three reports. The first has a line `would be archived: N`, the second `exact copies that would be
+archived: N`; each ends `DRY RUN — nothing was changed. …` or `NOTHING TO ARCHIVE. Nothing was changed.`; the third
+is lists and counts only (it has no apply). **What the line hides:** each
+output line is cut at 220 characters; `integrity_report` prints at most 40 rows per list (its counts are whole).
+An apply of either dedupe tool needs Shyam's word, a fresh backup, and the number its dry run printed.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

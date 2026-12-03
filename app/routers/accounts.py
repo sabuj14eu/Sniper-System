@@ -81,13 +81,35 @@ def mt5_add(
             f"/mt5?error=Your {plan.name} plan allows {plan.max_mt5_accounts} MT5 account(s). Upgrade to add more.",
             status_code=302,
         )
+    # Audit DB-07 — one (server, login) is one account. A second registration by the same user gave a heartbeat
+    # two rows to land on and counted one broker deal twice. Refused in plain words, and the refusal is audited.
+    # (Another USER holding the same login is not refused here: it is written on the audit log, see below.)
+    from app.services.account_resolve import server_key
+
+    server, login = server.strip(), login.strip()
+    same = [a for a in db.query(MT5Account).filter_by(login=login).order_by(MT5Account.id).all()
+            if server_key(a.server) == server_key(server)]
+    mine = next((a for a in same if a.user_id == user.id), None)
+    if mine is not None:
+        from urllib.parse import quote
+
+        audit(db, "mt5_connect", f"add REFUSED {broker}/{login} on {server} — already registered as account "
+                                 f"#{mine.id} ({mine.account_name}); nothing was added or changed",
+              user_id=user.id, request=request)
+        return RedirectResponse("/mt5?error=" + quote(
+            f"NOT ADDED — login {login} on server {server} is already registered here as \"{mine.account_name}\". "
+            "One login on one server is one account. To change its password use Update credentials on that "
+            "account; to stop using it press Deactivate."), status_code=302)
     acc = MT5Account(
         user_id=user.id, broker=broker, server=server, login=login,
         password_enc=encrypt_secret(password), password_kind=password_kind,
         account_name=account_name or f"{broker} {login}",
     )
     db.add(acc)
-    audit(db, "mt5_connect", f"add {broker}/{login}", user_id=user.id, request=request, commit=False)
+    audit(db, "mt5_connect", f"add {broker}/{login}"
+          + (f" — NOTE: this (server, login) is also registered under another user (account row(s) "
+             f"{', '.join('#' + str(a.id) for a in same)}); reports from each user's key reach that user's row"
+             if same else ""), user_id=user.id, request=request, commit=False)
     db.commit()
     return RedirectResponse("/mt5", status_code=302)
 

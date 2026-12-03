@@ -1672,6 +1672,20 @@ his desktop PowerShell (session 1). The Administrator password is typed at the p
 - The local test Postgres trick: `initdb` under `/var/tmp`, `Base.metadata.create_all`, then paste-test every
   psql line before it is handed over.
 
+## 15aj. WINDOW N, LATER — 3 DEC 2026 (04:00 UTC): 5.248 AND TERMINAL 2.25.0 MERGED, NOT DEPLOYED. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS
+
+- Shyam's standing instruction of this window: agents SOLVE in parallel, each in its own worktree, failing test
+  first; this side reads every diff and re-runs the suite before merging; no yes is needed for a platform or
+  Terminal fix that is read-only, a display fix, a test, or a new versioned engine beside a frozen one; his word
+  is still needed for anything that deletes or moves real rows, changes risk / lot size / a live gate, edits a
+  frozen engine in place, or touches the bot side. Agents must not run pytest in the shared folder (one test db).
+- 5.248 = four parts (CHANGELOG): lane-resolve-v2, the outside witness, integrity, indicators and words.
+  The deploy is runbook AK0 -> AK1 (with the migration BEFORE `up`) -> AK2 -> AK3. AK1 was written from the
+  repository: hand it over only after AK0 or L1 is read back.
+- P1 as handed to Shyam checks the OLD compare hash (1.0.2). After W2 fetches 1.1.0 the README's P1 (new hash) is
+  the one to use. Do not mix them.
+- The list of decisions waiting on his word is in the top entry of OPEN_ITEMS, numbered 1-9.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

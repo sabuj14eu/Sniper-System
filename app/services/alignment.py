@@ -131,13 +131,16 @@ def evidence_alignment(db: Session, symbol: str, now: datetime | None = None,
             sources.append(source("validated plan", "plan", UNKNOWN, False, "ABSENT",
                                   "no approved signal for this symbol", why_not="no approved plan"))
         else:
-            age_h = (now - aware(sig.fired_at or sig.created_at)).total_seconds() / 3600
+            # a fire time ahead of the platform clock is a clock fault: age from receipt (signal_integrity.birth)
+            from app.services.signal_integrity import birth
+
+            _born, age_h, _ahead = birth(sig, now)
             fresh = age_h <= SIGNAL_FRESH_H
             d = BULLISH if sig.direction == "BUY" else BEARISH if sig.direction == "SELL" else UNKNOWN
             sources.append(source("validated plan", "plan", d, fresh,
                                   f"{'VALID' if fresh else 'EXPIRED'} · approved {age_h:.1f}h ago",
                                   f"{sig.signal_id} {sig.direction} (planner rule: fresh ≤ {SIGNAL_FRESH_H}h)",
-                                  aware(sig.fired_at or sig.created_at),
+                                  _born,
                                   why_not="" if fresh else f"approved plan is {age_h:.0f}h old — EXPIRED"))
             words["current_plan"] = f"{sig.direction} {'VALID' if fresh else 'EXPIRED'}"
     except Exception as exc:                     # noqa: BLE001 — a row, never a crash

@@ -1,3 +1,37 @@
+## 2026-12-03 (04:00 UTC, window N) — 5.248 BUILT AND MERGED (five checks + integrity list, worked by four agents and re-checked); Terminal 2.24.0 and 2.25.0 MERGED. NOTHING OF IT IS ON THE BOX. No result of P1 / L1 has been seen
+
+- **On the box, by the last witness (2 Dec): platform 5.246, Terminal 2.23.0.** Everything below is in the branches
+  the boxes track and is NOT deployed. Order for Shyam: P1 (Windows, proof run; with the OLD compare tool, before
+  any new fetch) and L1 / AK0 (Linux, read-only) -> P2 -> AK1 (update + migration) -> AK2 (replay) -> AK3 (dry
+  runs) -> W2 + D1..D4 (standing MT5 check) -> Terminal update. Runbook `RUNBOOK_USER_APPROVAL_5223.md` 5.248.
+- **STILL OWED BY THE BOX (NOT SEEN):** the proof of zeros (P2); the 158 one-hour twins (L1 day table + compare on
+  2-8 Nov); how many outcomes read differently on the repaired candles and how many take-profits sit on the fill
+  bar (AK2 lines A and B); the doubled account's numbers (L1, AK3).
+- **BUILT in 5.248, was "proposed" below:** `lane-resolve-v2` beside the frozen resolver (five nullable columns,
+  migration in AK1; headline numbers still read v1); the standing MT5 check (`mt5_compare` 1.1.0 `--report`,
+  `compare_reports`, Engineering `mt5_outside_witness`) and `approved_without_ticket`; DB-07 resolve rule, refusal
+  of a second registration, `dedupe_account_twins` (dry run by default); reaction / event / decision twin fixes at
+  the door; the symbol guard on trade->signal links; read-time signal integrity flags; `AuditImmutable`;
+  known-answer indicator tests; honest lane words.
+- **WAITING ON SHYAM'S WORD (nothing applied, nothing wired):**
+  1. apply `dedupe_account_twins` / `dedupe_reaction_twins` (moves real rows into the archive; reversible);
+  2. which of account rows 4 and 5 should exist; then the unique indexes (migration note in CHANGELOG 5.248 part 3);
+  3. a re-score of the shifted weeks (after AK2's line A);
+  4. `structure-v2` (a flat top is one swing) as a NEW lane engine — changes which setups the lanes build;
+  5. `session-clock-v3` for the recorders (Sunday evening is not the weekend) — display already uses it;
+  6. publish the v2 outcome columns to the bot box; make v2 the headline reading;
+  7. `approved_without_ticket`: RED or AMBER, and the constants 30 min grace / 72 h window; witness stale at 26 h;
+  8. the 14 wrong-symbol links, 19 close-before-open rows, flagged signals: listed by `integrity_report`, not corrected;
+  9. past-dated sender clock skew (24,161 signals): counting age from receipt would shorten every EA plan's life.
+- **NOT KNOWN until the box says:** whether the reporter's key belongs to an admin (if not, the witness reads NEVER
+  REPORTED); whether v7 rows always carry `order_id` (if not, `approved_without_ticket` is red on its first run:
+  bring the reading back, do not tune it away); whether session-caller approvals since 1 Dec are meant to have no
+  ticket; how long the v2 back-read takes; whether `docker compose run` reaches the db for the migration (it was
+  proven on a local PostgreSQL 16, not through compose).
+- **Bot side:** `docs/MESSAGE_TO_BOT_SIDE_2026-12-03.md` — names v7 pull request 84 and brain pull request 16 as
+  already built, not merged, not deployed, and lists what is still open. Nothing was touched there.
+- **Job 4 (BOS/CHoCH, strategy logic, evaluation): NOT STARTED**, by his order, until jobs 1-3 are closed on the box.
+
 ## 2026-12-03 (window N opened) — 5.247 BUILT: the proof run as one guarded line, block L1 (read-only measurements), the read-only outcome replay. NOTHING RUN ON THE BOX YET. Terminal: the simple trade card is being built, NOT merged
 
 - **Handed to Shyam, results NOT SEEN:** P1 / P2 (the proof run: a dry run of the four periods plus the comparison

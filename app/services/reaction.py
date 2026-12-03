@@ -442,7 +442,21 @@ def record_reactions(db: Session, lookback_days: int = 30, now=None) -> int:
                     continue
                 log.info("re-measuring %s @ event %s: %s became available "
                          "after the blind period", asset, ev.id, gained)
+            # THE WRITE ASKS THE TABLE, NOT THE SNAPSHOT. `newest` was read at the start of the pass: another
+            # pass (the minute sweep beside the page's Record button) may have written this pair since, and the
+            # same measurement stored twice is a duplicate, not history (1,017 on the box, 3 Dec 2026). One
+            # indexed read, only when a row is about to be written; the rule is unchanged — a row is written
+            # only when nothing is stored or `_upgraded_legs` says it supersedes what is.
+            live = (db.query(EventReaction)
+                    .filter(EventReaction.event_id == ev.id, EventReaction.asset == asset,
+                            EventReaction.ruleset == RULESET)
+                    .order_by(EventReaction.created_at.desc(), EventReaction.id.desc()).first())
+            if live is not None and live is not stored and not _upgraded_legs(live, row):
+                newest[(ev.id, asset)] = live
+                continue
             db.add(row)
+            db.flush()                           # visible to the read above for the rest of this pass
+            newest[(ev.id, asset)] = row         # an asset named twice in one event's list is one row
             written += 1
     if written:
         db.commit()

@@ -604,6 +604,10 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
     payload = _redact_secret(payload)
     items = payload if isinstance(payload, list) else [payload]
     stored, skipped = 0, 0
+    # `_decision_seen` asks the DATABASE and the session does not autoflush: an identity repeated INSIDE one
+    # batch was stored once per repeat (213 exact twins in 90 days on the box, 3 Dec 2026). The identities
+    # stored so far in THIS request are remembered here.
+    in_batch: set[tuple] = set()
     for item in items:
         if not isinstance(item, dict):
             continue
@@ -613,9 +617,11 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
             continue
         # v5.38 — a re-posted outcome or reconstruction row is ONE row.
         ident = decision_identity(item)
-        if ident is not None and _decision_seen(db, ident):
+        if ident is not None and (ident in in_batch or _decision_seen(db, ident)):
             skipped += 1
             continue
+        if ident is not None:
+            in_batch.add(ident)
         if status == "ok":
             status = "accepted"
         status = EXECUTOR_STATUSES.get(status, status)
@@ -1172,11 +1178,17 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
         # is the SAME event — update its time, never store a twin.
         from datetime import timedelta as _td
 
-        exists = (db.query(EconomicEvent)
-                  .filter(EconomicEvent.title == title,
-                          EconomicEvent.event_time >= event_time - _td(minutes=30),
-                          EconomicEvent.event_time <= event_time + _td(minutes=30))
-                  .first())
+        near = (db.query(EconomicEvent)
+                .filter(EconomicEvent.title == title,
+                        EconomicEvent.event_time >= event_time - _td(minutes=30),
+                        EconomicEvent.event_time <= event_time + _td(minutes=30))
+                .order_by(EconomicEvent.id).all())
+        # WHICH row, when more than one is near: the one AT this time if there is one (then nothing is
+        # retimed), else the first stored. It was `.first()` with no order — the database's choice — and it
+        # could retime an earlier row onto the minute a later row already held: two rows, one key.
+        from app.services.market_time import aware as _aware
+
+        exists = next((e for e in near if _aware(e.event_time) == _aware(event_time)), near[0] if near else None)
         def _econ(key, *alts):
             for k in (key, *alts):
                 v = item.get(k)
@@ -1221,6 +1233,9 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
             actual=_econ("actual"),
             event_time=event_time,
         ))
+        # The session does not autoflush: without this the existence check above cannot see an event stored
+        # earlier in the SAME batch, and one event posted twice in one batch became two rows.
+        db.flush()
         stored += 1
     # v5.43 — the FETCH clock: news_state reads when the calendar last
     # posted, not only when its events are; a feed that stops posting

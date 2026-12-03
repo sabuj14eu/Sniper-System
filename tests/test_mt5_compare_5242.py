@@ -581,14 +581,19 @@ def test_the_break_is_read_from_mt5_alone_and_moves_if_the_server_keeps_another_
 
 # ── 4. it writes nothing, and it keeps the key ──────────────────────────
 
-def test_the_file_holds_no_trading_call_and_no_http_verb_but_get():
+def test_the_file_holds_no_trading_call_and_no_http_verb_but_get_and_the_one_report_post():
     src = COMPARE_PATH.read_text(encoding="utf-8")
     for word in ("order_" + "send", "order_" + "check", "order_" + "calc", "positions_" + "get",
                  "orders_" + "get", "history_", "symbol_" + "select", "market_book", "login="):
         assert word not in src, word
-    for verb in ("post", "put", "patch", "delete", "request"):
+    for verb in ("put", "patch", "delete", "request"):
         assert not re.search(r"\.%s\s*\(" % verb, src), verb
-    assert src.count(".get(rep.PLATFORM_URL") == 1            # one HTTP call site in the whole file
+    assert src.count(".get(rep.PLATFORM_URL") == 1            # one GET call site in the whole file
+    # 1.1.0 -- ONE POST, the summary of --report, and it is reached only under that flag (tests/test_outside_witness.py
+    # reads the payload: counts, no bars). Without the flag the file sends nothing but GET, as before.
+    assert len(re.findall(r"\.post\s*\(", src)) == 1 and "rep.session_http.post(rep.PLATFORM_URL + REPORT_PATH" in src
+    assert len(re.findall(r"\bsend_report\(", src)) == 2      # its definition, and one call
+    assert re.search(r"if args\.report:\n(?:.*\n){0,2}?.*out\(send_report\(", src)
     # every attribute it takes from the terminal is one of the reads its docstring lists
     used = set(re.findall(r"\bmt5\.([a-z_0-9]+)", src))
     allowed = {"initialize", "shutdown", "terminal_info", "account_info", "symbol_info", "symbol_info_tick",

@@ -15,7 +15,7 @@
     <label class="block">Variant family<select name="family" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
       <option value="sessions">Sessions (7 predefined slices)</option>
       <option value="exits">Exit grid (SL × TP, 9 cells)</option></select></label>
-    <label class="block">RSI ≥<input name="rsi_min" placeholder="30" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
+    <label class="block" title="simple-average RSI(14): the plain mean of the last 14 changes, not Wilder's smoothed RSI">RSI ≥ <span class="text-slate-600">(simple avg)</span><input name="rsi_min" placeholder="30" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
     <label class="block">Direction<select name="direction" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5">
       <option value="auto">auto (structure)</option><option>long</option><option>short</option></select></label>
     <label class="block">SL ATR<input name="sl_atr" value="1.5" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>

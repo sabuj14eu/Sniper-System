@@ -257,6 +257,8 @@ def signals(limit: int = 50, system: str | None = None, db: Session = Depends(ge
     if system:
         q = q.filter(Signal.system == system)
     rows = q.order_by(Signal.created_at.desc()).limit(min(limit, 200)).all()
+    from app.services.signal_integrity import flags as _flags
+
     return [
         {
             "signal_id": s.signal_id, "system": s.system, "symbol": s.symbol, "tf": s.tf,
@@ -266,6 +268,9 @@ def signals(limit: int = 50, system: str | None = None, db: Session = Depends(ge
             # v5.201 — append-only, verbatim columns: why the brain decided, the
             # structure word it stored, and the recorded outcome ("" = none yet).
             "reason": s.reason, "market_structure": s.market_structure, "outcome": s.outcome,
+            # append-only, derived at read time, never stored: FUTURE_DATED, SENDER_CLOCK_SKEW, STOP_WRONG_SIDE,
+            # BLANK_SYMBOL, BLANK_DIRECTION (services/signal_integrity). [] = none found; the row is as sent.
+            "integrity_flags": _flags(s),
         }
         for s in rows
     ]
@@ -320,7 +325,10 @@ class AccountHeartbeat(BaseModel):
 
 @router.post("/heartbeat/account")
 def account_heartbeat(hb: AccountHeartbeat, db: Session = Depends(get_db), user: User = Depends(api_user_write)):
-    acc = db.query(MT5Account).filter_by(user_id=user.id, login=hb.account_login).first()
+    # Audit DB-07 — a login registered twice attaches by a written rule, never by the database's row order.
+    from app.services.account_resolve import resolve_account
+
+    acc = resolve_account(db, user.id, hb.account_login, server=hb.server, door="heartbeat/account")
     if acc is None:
         raise HTTPException(404, "No such MT5 account for this user")
     acc.balance, acc.equity = hb.balance, hb.equity
@@ -436,7 +444,9 @@ class TradeReport(BaseModel):
 
 @router.post("/heartbeat/trade")
 def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = Depends(api_user_write)):
-    acc = db.query(MT5Account).filter_by(user_id=user.id, login=tr.account_login).first()
+    from app.services.account_resolve import resolve_account          # audit DB-07: one rule, both doors
+
+    acc = resolve_account(db, user.id, tr.account_login, door="heartbeat/trade")
     if acc is None:
         raise HTTPException(404, "No such MT5 account for this user")
     from app.routers.webhooks import canonical_symbol
@@ -474,7 +484,14 @@ def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = De
     # A heartbeat that does not mention a signal is silent about
     # attribution, not a denial of it.
     if sig is not None:
-        trade.signal_id = sig.id
+        # A report that names a signal for ANOTHER symbol is not linked and not written on that signal's
+        # timeline (attribution.link_allowed: canonical names; refused once, visibly).
+        from app.services.attribution import link_allowed
+
+        if link_allowed(db, trade, sig, "reported signal_id"):
+            trade.signal_id = sig.id
+        else:
+            sig = None
     if tr.status == "closed" and trade.status != "closed":
         trade.close_time = utcnow()
     trade.status = tr.status
@@ -659,6 +676,82 @@ def candle_repair_window(body: CandleRepair, db: Session = Depends(get_db),
         db.rollback()
         return {**reply, "ok": False, "refused": f"FAILED AND ROLLED BACK: {str(exc)[:300]}. Nothing was changed."}
     return {**reply, "applied": True, "backup": said, "key_owner_user_id": user.id, **done}
+
+
+# --- the outside witness's word: one summary per run of mt5_compare --report ---
+
+COMPARE_TOOL_FILE = "agents/mt5_reporter/mt5_compare.py"
+
+
+class CompareReportIn(BaseModel):
+    """The SUMMARY of one `mt5_compare.py --report` run. Counts, labels and a verdict. There is no field
+    for a bar, and anything a sender adds beyond these fields is not kept."""
+
+    tool: str = Field(pattern="^mt5_compare$")
+    tool_version: str = Field(default="", max_length=16)
+    tool_sha256: str = Field(default="", max_length=64)
+    reporter_version: str = Field(default="", max_length=16)
+    reporter_sha256: str = Field(default="", max_length=64)
+    mt5_login: str = Field(default="", max_length=32)
+    windows: list[str] = Field(default_factory=list, max_length=40)
+    symbols: list[str] = Field(default_factory=list, max_length=200)
+    tfs: list[str] = Field(default_factory=list, max_length=20)
+    bars_asked: int = Field(default=0, ge=0)
+    tolerance_points: float = Field(default=0.5, ge=0)
+    series: int = Field(default=0, ge=0)
+    match: int = Field(default=0, ge=0)
+    differences: int = Field(default=0, ge=0)
+    not_compared: int = Field(default=0, ge=0)
+    bars_compared: int = Field(default=0, ge=0)
+    identical: int = Field(default=0, ge=0)
+    missing: int = Field(default=0, ge=0)
+    extra: int = Field(default=0, ge=0)
+    different: int = Field(default=0, ge=0)
+    shifted: int = Field(default=0, ge=0)
+    clock_status: str = Field(default="", max_length=24)
+    verdict: str = Field(default="", max_length=48)
+    verdict_text: str = Field(default="", max_length=2000)
+    exit_code: int | None = None
+    started_utc: str = Field(default="", max_length=40)
+    finished_utc: str = Field(default="", max_length=40)
+
+
+@router.post("/heartbeat/compare-report")
+def compare_report_ingest(body: CompareReportIn, db: Session = Depends(get_db),
+                          user: User = Depends(api_user_write)):
+    """Store one summary of a run of the MT5 comparison (the standing outside witness).
+
+    Same door as every other write-back of the Windows box: the reporter's own key, write scope
+    (`api_user_write`). It INSERTS one row and nothing else: no candle, no signal, no setting is touched,
+    and nothing leaves this platform. The reply says what was STORED (a push is not delivered until the
+    receiver says so), whether the sender's tool is the file this deployment serves, and whether the
+    Engineering board will judge the row: it judges only rows sent with an ADMIN's key, because every
+    registered user may hold a write key and a fleet check must not turn on one of theirs."""
+    from app.models.platform import CompareReport
+    from app.routers.webhooks import parse_event_ts
+    from app.services.engineering import shipped_sha256
+
+    served = shipped_sha256(COMPARE_TOOL_FILE) or ""
+    sha = body.tool_sha256.strip().lower()
+    row = CompareReport(
+        user_id=user.id, by_admin=bool(user.is_admin), tool_version=body.tool_version, tool_sha256=sha,
+        served_sha256=served, reporter_version=body.reporter_version,
+        reporter_sha256=body.reporter_sha256.strip().lower(), mt5_login=body.mt5_login.strip(),
+        windows=[w[:120] for w in body.windows],
+        scope={"symbols": [x[:32] for x in body.symbols], "tfs": [x[:8] for x in body.tfs], "bars_asked": body.bars_asked,
+               "tolerance_points": body.tolerance_points},
+        series=body.series, n_match=body.match, n_differences=body.differences, n_not_compared=body.not_compared,
+        bars_compared=body.bars_compared, identical=body.identical, missing=body.missing, extra=body.extra,
+        different=body.different, shifted=body.shifted, clock_status=body.clock_status.strip().upper(),
+        verdict=body.verdict.strip().upper(), verdict_text=body.verdict_text, exit_code=body.exit_code,
+        started_at=parse_event_ts(body.started_utc), finished_at=parse_event_ts(body.finished_utc))
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"ok": True, "stored": row.id, "received_at": aware(row.received_at).isoformat(),
+            "verdict": row.verdict, "series": row.series, "bars_compared": row.bars_compared,
+            "tool_sha256_is_served": bool(served) and sha == served, "served_sha256": served,
+            "judged_by_the_board": row.by_admin}
 
 
 def api_or_brain(request: Request, db: Session = Depends(get_db),

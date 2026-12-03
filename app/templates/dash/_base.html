@@ -195,9 +195,13 @@ d.addEventListener('toggle',function(){st[g]=d.open;try{localStorage.setItem('bb
     skewEl.classList.remove('hidden');
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
-  function sessionOf(d) {          // mirrors services/market_time.py SESSIONS
+  function sessionOf(d) {          // mirrors services/market_time.py SESSIONS (the legacy fixed-UTC table)
     var wd = d.getUTCDay();        // Sun=0 … Sat=6
-    if (wd === 0 || wd === 6) return ['WEEKEND', '🌙 FX · metals · indices CLOSED — crypto only'];
+    var uh = d.getUTCHours();
+    // v5.248 — WEEKEND is the closed trading week (market_time.week_closed: Fri 22:00 UTC to Sun 22:00 UTC),
+    // not the calendar day: the strip said CLOSED for all of Sunday, two hours into the open week.
+    if (wd === 6 || (wd === 0 && uh < 22) || (wd === 5 && uh >= 22))
+      return ['WEEKEND', '🌙 FX · metals · indices CLOSED — crypto only'];
     var h = ((d.getUTCHours() - shift) % 24 + 24) % 24;
     if (h < 7) return ['ASIA', ''];
     if (h < 13) return ['LONDON', ''];

@@ -1,3 +1,316 @@
+## 5.248 — the five checks and the integrity list, worked: a second outcome reading beside the frozen one, two standing Engineering checks with MT5 as the outside witness, integrity guards and dry-run tools, honest indicator words
+
+**SCHEMA CHANGE — five nullable columns on `lane_observations` (one migration command, below) and ONE NEW TABLE
+`compare_reports` (made by `create_all` at start-up; no command).** No existing column is altered; the migration
+updates no row. **No frozen engine is edited** (`collector.resolve_detailed`, `ai_analyst._resolve`, auto-v1,
+scalp/session/swing-v1, structure-v1, session-clock-v2 are byte-for-byte what they were). No gate, threshold, lot
+size or risk limit moves. Nothing here can emit a signal or reach an executor. Built by four agents in separate
+worktrees, each with a failing test first; every diff was read and the whole suite run again here before the merge.
+**Nothing of it was witnessed on the box.**
+
+**MIGRATION NOTE.** Order: backup -> build -> migrate -> restart -> verify (runbook block **AK1**, one line):
+
+    docker compose run --rm --no-deps app python -m scripts.migrate_resolve_v2 --apply
+
+It adds `outcome_v2`, `outcome_r_v2`, `fill_bar_v2`, `v2_detail`, `evaluated_v2_at` with `ADD COLUMN IF NOT EXISTS`
+and can be run again. The new web code answers 503 from its schema guard until the columns exist, so the migration
+runs BEFORE `up`. After the restart `/readyz` reads `"schema":"MATCH"`. Three unique indexes exist only as the last,
+explicit step of a tool and are NOT part of this deploy (integrity part, below). Tools served: `mt5_compare`
+**1.1.0** sha256 `d0497a56edbe7be9da0875687bf569fdcf62f0b63f7c0df5f854a56880c0523b`; `mt5_repair` 1.0.1 unchanged.
+
+**Decisions left to Shyam (nothing below is wired or applied):** applying any dedupe tool or unique index (moves
+real rows); which of account rows 4 and 5 should exist; wiring `structure-v2` (swing ties) into a NEW lane engine;
+`session-clock-v3` for the recorders; Wilder RSI as a condition; publishing the v2 outcome columns to the bot box;
+whether `approved_without_ticket` is RED or AMBER, and its 30 min / 72 h / 26 h constants; a re-score of the
+shifted weeks.
+
+### 5.248 part 1 — lane-resolve-v2
+
+**lane-resolve-v2 — A SECOND OUTCOME READING BESIDE THE FROZEN ONE: the fill bar may fill and stop out, it may not take profit**
+
+**SCHEMA CHANGE — five nullable columns on `lane_observations`.** `outcome_v2 VARCHAR(16)`, `outcome_r_v2 DOUBLE
+PRECISION`, `fill_bar_v2 VARCHAR(32)`, `v2_detail JSON`, `evaluated_v2_at TIMESTAMP WITH TIME ZONE`. No default, no
+index, no constraint; no existing column is altered and no row is updated by the migration. **No frozen engine is
+changed**: `collector.resolve_detailed`, `collector.resolve_all` and `ai_analyst._resolve` are byte-for-byte what they
+were (a test pins the SHA-256 of their source), and every stored `outcome`, `outcome_r`, `ruleset`, `evaluated_at`
+stays as written. No gate, threshold, lane entry/exit, reporter or ingest route changes; nothing here can emit a
+signal or reach an executor.
+
+**MIGRATION** (order as 5.223: backup -> build -> migrate -> restart -> verify; the migration runs BEFORE the new
+code is started, and it can be run again):
+
+    docker compose run --rm --no-deps app python -m scripts.migrate_resolve_v2 --apply
+
+Without `--apply` it only reads and prints the ALTER lines it would run. The same thing by hand is five
+`ALTER TABLE lane_observations ADD COLUMN IF NOT EXISTS ...` lines (the startup schema guard prints them when they
+are missing). **This command is written from the repository, not from the box: per LIVE BEFORE COMMAND it needs the
+read-only witness block first** (branch and head of the checkout, reported version, `\d lane_observations`).
+After the restart `/readyz` must read `"schema":"MATCH"`.
+
+- **Why (docs/FIVE_CHECKS_2026-12-02.md, section 3+4, findings 1 and 4).** The frozen resolver credits a
+  take-profit on the very bar that fills the limit: BUY entry 100, SL 99, TP 103; one bar O 103.5 H 104 L 100
+  C 100.2 -> TP1 +3.0R, although the high came before the fill. One bar's OHLC cannot say which came first. And the
+  v1 sweep scores a row at the first sweep after `bar_ts + horizon` with whatever closed candles exist at that
+  moment, once.
+- **The rule (`app/services/resolve_v2.py`, pure, imports nothing).** The fill bar may fill and may stop out; the
+  target counts from the next bar on. Same-bar SL-first stays. When the 1m candles inside the fill bar exist they
+  decide it: target on a 1m bar strictly after the fill minute, no stop before -> TP1. `fill_bar_v2` records why:
+  `NO_TP_CONFLICT`, `TP_AFTER_FILL_1M`, `NO_TP_AFTER_FILL_1M` (1m shows the target was not reached after the fill),
+  `CONSERVATIVE_NO_1M`, `CONSERVATIVE_CANNOT_SEPARATE`. v2 differs from v1 only where v1 took profit on the fill bar
+  (property test, 4,000 random series, the frozen function itself as the oracle).
+- **One piece of code, not two.** `probe` and `inside_bar` of the read-only replay (5.247) moved to
+  `resolve_v2.py`; `scripts/outcome_replay.py` imports them from there. Its tests are unchanged and green, and it
+  still writes nothing.
+- **The sweep (`app/services/collector_v2.py: resolve_all_v2`, called from `sweeper.run_sweep` in its own
+  try-block after the v1 step).** Fills only the five v2 columns, write-once, BUY/SELL rows with an entry only (a
+  WAIT stays NULL). It scores a row only when the window's last bar has closed by the clock **and a settle grace of
+  2 hours has passed** (`V2_SETTLE_GRACE`; the reporter pushes every 60 s, so two hours covers a restart or a short
+  disconnect and is one sixth of the shortest horizon). An empty window is never scored; after v1's own 7 days it
+  becomes `NO_DATA` in the v2 columns. At most 300 rows a sweep, oldest first.
+- **The first sweeps after the migration read every historical BUY/SELL row** (about 18,000 an hour). Those rows are
+  read on the candles held THAT day, which need not be the candles v1 read (later bars, the 5.244 repair).
+  `v2_detail.v1_same_candles` is what the frozen rule says on those same candles, so "the rule changed the
+  outcome" and "the candles changed" can be told apart on the row.
+- **Code ahead of its migration.** Web: the schema guard answers 503 naming the five columns and their ALTERs (as
+  for any missing column). Sweeper: the v2 step returns 0 and writes nothing; the frozen recorder and v1 scorer
+  keep working, because the model keeps the five columns out of the statements they issue (`deferred`, a NULL
+  server default, `eager_defaults` off). Tested on SQLite in the suite and run once by hand on Postgres 16
+  (INSERT, v1 scoring, guard DOWN, migration, guard MATCH, v2 read).
+- **Display: one page, one added panel.** `/evidence` gains "Lane outcomes, read twice — v1 beside ruleset v2
+  (target not counted on the fill bar)": per engine, v1 and v2 win rate and total R **on the same rows** (the rows
+  v2 has read), the count of fill-bar take-profits not kept, and the n<20 label. **No headline number on any page
+  is changed**: the desk, the verdict board, lane cells, source cards and `/api/v1/evidence/lanes` read v1 exactly
+  as before. The v2 columns are NOT published on the API: `api_evidence.LANE_COLUMNS_NOT_PUBLISHED`
+  names the five, and the existing test that compares the tape with the model
+  (`tests/test_evidence_routes_5202.py`) now reads "published or named as withheld" — one assertion changed, so the
+  next unlisted column still fails it. Publishing v2 to the bot box is the owner's decision.
+- **Not done, and said.**
+  - `session_candidates` and `decision_records` have NO v2 reading. It is not a small symmetric diff: two more
+    tables, three lanes on one of them (bot / ai / auto), so eight or more columns, two more sweeps, a second
+    migration. The read-only replay already measures all three tables under the conservative rule.
+  - `scripts/signal_hit_check.py` and `gate_audit` still use the frozen rule.
+  - v2 does not correct MAE / MFE (v1's include the fill bar's whole range); v2 stores neither.
+  - A bar that arrives after the 2-hour grace is still not seen: v2 is write-once too. The replay finds those.
+  - A `fill_bar_v2` verdict trusts the stored 1m bars as they are; a gap in the 1m series can read
+    `CONSERVATIVE_CANNOT_SEPARATE` or `NO_TP_AFTER_FILL_1M` where a complete series would say otherwise. Both are
+    the conservative side.
+- **NOT KNOWN.** How many stored outcomes v2 reads differently: nothing here ran on the box's rows or candles.
+  How long the back-read takes on the box, and what the sweep's duration is while it runs. Whether two hours is
+  the right grace for this feed's real outages (it is a declared constant, not a measurement).
+- **Files.** New: `app/services/resolve_v2.py`, `app/services/collector_v2.py`, `scripts/migrate_resolve_v2.py`,
+  `tests/test_resolve_v2.py`. Changed: `app/models/trading.py` (five columns), `app/services/sweeper.py` (one
+  step), `app/services/evidence_lab.py` (one section), `app/templates/dash/evidence.html` (one panel),
+  `scripts/outcome_replay.py` (imports the two functions instead of defining them),
+  `app/routers/api_evidence.py` (the withheld list), `tests/test_evidence_routes_5202.py` (one assertion).
+
+### 5.248 part 2 — the outside witness
+
+**(fragment: witness) — two standing Engineering checks: `mt5_outside_witness` and `approved_without_ticket`**
+
+**SCHEMA: ONE NEW TABLE `compare_reports`, created by `create_all` at startup (`init_db`, on the restart of
+`app`; the startup schema guard then measures it). No existing table or column changes, so no ALTER and no
+migration command to run.** One new route: `POST /api/v1/heartbeat/compare-report`. No engine changed. Nothing
+here sends anything to the brain, a bridge or an executor. Deploy rebuilds `app` and `sweeper` (the tool file
+is served from the image; the sweeper runs the checks). Tools: `mt5_compare` **1.1.0** sha256
+`d0497a56edbe7be9da0875687bf569fdcf62f0b63f7c0df5f854a56880c0523b` (was 1.0.2 `789cd2f0…479f`); `mt5_repair`
+1.0.1 unchanged (`77943cbc…d675`), it imports `mt5_compare` and its tests pass against 1.1.0.
+
+- **Why (five checks of 2 Dec, sections 2 and 5):** every Engineering check compared the platform with itself;
+  for weeks the 1m..30m candles of the clock-mismatch weeks sat one hour late and the board stayed green. The
+  only outside witness, the MT5 comparison, was run by hand. And nothing said "approved but no ticket".
+- **`mt5_compare.py --report` (1.1.0).** Without the flag the tool is as before: nothing but GET. With it, ONE
+  POST after the run of the summary only: versions and sha256 of the tool and the reporter, MT5 login, window
+  labels, symbols / timeframes / bars asked for, the SUMMARY counts (series, MATCH, DIFFERENCES, NOT COMPARED,
+  bars compared, identical, MISSING, EXTRA, DIFFERENT, SHIFTED), clock status, verdict and its sentence, exit
+  code, start and finish UTC. No bar. The platform's answer is printed (`report: STORED ... as #n` or `NOT
+  STORED (why)`) and never changes the verdict or the exit code. New option `--past-days N`: one rolling window
+  of the N whole UTC days before today, after the newest bars (a fixed `--from/--to` goes stale in a daily task).
+- **The route.** `api_user_write` (the reporter's key, write scope: the same door as the heartbeats and the
+  repair). It inserts one `compare_reports` row and answers what it stored, whether the sender's file is the one
+  this deployment serves, and whether the board will judge the row. Append-only: no route updates or deletes.
+- **`mt5_outside_witness`.** The newest report per MT5 login, judged only when sent with an ADMIN's key (any
+  registered user may hold a write key; theirs is stored, counted and named, never judged). States, never merged:
+  MATCH fresh by the served tool with consistent counts = GREEN · DIFFERENCES FOUND = RED with the counts ·
+  NOT COMPARABLE = AMBER · older than `WITNESS_STALE_H` = 26 h on the platform's own clock = STALE, AMBER,
+  whatever it last said · a MATCH from a file whose sha256 this deployment does not serve = TOOL NOT RECOGNISED,
+  AMBER · a MATCH whose own counts are not a match's = INCONSISTENT REPORT, AMBER · no report ever = NEVER
+  REPORTED, UNKNOWN. A MATCH says what the tool compared and no more; the detail prints the size.
+- **`approved_without_ticket`.** Reads the mirror only. v18: `signals` rows the council approved, against the
+  executor's word as `soak._executor_word` reads it, a broker row joined by attribution-v1, or a stored
+  attribution. v7: the `decision_events` rows v7 mirrored as accepted / executed / approved, grouped by signal
+  id, against `order_id` / `ticket` on any v7 row of that id, an executor-stage refusal, or a stored attribution.
+  Window `AWT_WINDOW_H` = 72 h, grace `AWT_GRACE_MIN` = 30 min. Per system: OK · APPROVED WITHOUT TICKET (RED,
+  ids named, one incident per system) · NOTHING APPROVED · CANNOT MEASURE (no row of that system reached the
+  mirror in the window). The board is UNKNOWN, not green, while either system CANNOT MEASURE.
+- **What it cannot say.** A flagged approval means the MIRROR holds no ticket and no refusal for it, not that
+  nothing was placed. An approval that never reached the mirror is invisible to it. Whether a ticket is a real
+  position is the reporter's trade row (`soak` dimension 1), not this check.
+- **NOT RUN / NOT KNOWN.** No Windows run: the tool's `--report` and `--past-days`, the D1-D4 lines of the
+  README ("The standing check") and the time the 1m week takes are untested on the box. NOT KNOWN: whether the
+  reporter's key on the box belongs to an admin (if not, reports read NOT JUDGED and the board stays NEVER
+  REPORTED); whether v7's live rows carry `order_id` on every placement and whether "accepted" always means
+  "sent to the bridge" (if not, `approved_without_ticket` will be red on v7 on its first run, and that is a
+  reading to bring back, not to tune away); whether session-caller approvals since 1 Dec ("council-only") are
+  meant to have no ticket.
+- README: W2 and the proof-run line carry the 1.1.0 hash. `docs/RUNBOOK_USER_APPROVAL_5223.md` line 1400 and
+  CHANGELOG 5.245 quote the 1.0.2 hash as the history of that deploy and were left as written.
+- Tests: `tests/test_outside_witness.py` (25), `tests/test_approved_without_ticket.py` (17);
+  `tests/test_mt5_compare_5242.py` now pins "no verb but GET, and the one report POST under its flag".
+
+### 5.248 part 3 — integrity
+
+**Fragment for docs/CHANGELOG.md — integrity**
+
+Answers the integrity findings of the 2026-12-03 (00:10 UTC) entry of OPEN_ITEMS. **Nothing here deletes, moves or
+rewrites an existing row by itself**: every tool is a dry run until `--apply --yes --actor … --expect N
+--backup-file …`; nothing runs at start-up or in the sweeper. No model gained a column or an index.
+
+**What changed**
+
+- **DB-07, a login on two account rows.**
+  - `services/account_resolve.py` is the one place a reported `account_login` becomes a row
+    (`/api/v1/heartbeat/account`, `/api/v1/heartbeat/trade`; both used `.first()` with no order). Rule
+    `account-resolve-v1`: the server the report names if a row carries it, then the newest heartbeat (never-heard
+    last), then status active, then the lowest id. When more than one row matched: a warning on every call and ONE
+    audit row a day (`mt5_login_ambiguous`, actor `system`).
+  - `/mt5/add` refuses a second registration of the same (server, login) by the same user ("NOT ADDED — …"),
+    audited. Server compared without letter case and outer blanks; both are now stored trimmed. The same login
+    under ANOTHER user is not refused; the audit row of the add says so. **Production's double is of that kind**
+    (row 4 is user 4, row 5 is user 14, OPEN_ITEMS F1), so this guard alone would not have stopped it.
+  - `scripts/dedupe_account_twins.py` (new): per doubled (server, login) it prints every row, the LIVE row, each
+    ticket stored under both, which copy would be archived and which are LEFT with the reason, and the open /
+    pending rows on the row that is not live. An apply archives only copies under a non-live row whose ticket the
+    live row also holds, and only when the kept row loses nothing. No account row is touched; no trade is
+    re-pointed. Undo: `scripts.quarantine_seed --restore BATCH`.
+- **`event_reactions`.** More than one row per (event, asset, ruleset) is BY DESIGN when a leg became measurable
+  later. The fault is the same measurement twice. The recorder now asks the table (not its pass-start snapshot)
+  before it writes, and an asset named twice in one event's list is one row. `scripts/dedupe_reaction_twins.py`
+  (new) archives a row only when every recorded field equals the row written before it for its key.
+  **No unique index on (event_id, asset, ruleset) is offered: it would forbid the superseding row.**
+- **`economic_events`.** `/webhooks/brain/news` stored one event twice when a batch carried it twice (the session
+  does not autoflush); it flushes per event now. When several rows of a title are within 30 minutes it takes the
+  row AT that time, else the first stored — it was the database's choice and could retime a neighbour onto an
+  occupied minute.
+- **`decision_events`.** `/webhooks/brain/decision` stored an identity once per repeat INSIDE one batch (same
+  cause). Fixed. `scripts/dedupe_decision_twins.py` now prints how many twin rows it does NOT cover (rows with no
+  identity that share signal_ref, status and event_time).
+- **trades.** `services/link_guard.py`: a trade is never linked to a signal of another instrument, on canonical
+  names (XAUUSD is GOLD), at both doors (the shipped mapping and a `signal_id` in the report). Refused once on
+  that signal's timeline (`attribution_refused`). A signal stored with a blank symbol cannot be compared and is
+  not refused. Existing links are not rewritten; `scripts/integrity_report.py` (new, read-only) lists them.
+- **signals.** `services/signal_integrity.py`: read-time `integrity_flags` (FUTURE_DATED, SENDER_CLOCK_SKEW,
+  STOP_WRONG_SIDE, BLANK_SYMBOL, BLANK_DIRECTION) — derived, never stored, never a reason to refuse a payload.
+  `/api/v1/signals` carries the key (append-only). A fire time AHEAD of the platform clock now counts age from
+  receipt in `brain_view._plan`, `brain_view._other_plans` and `alignment` ("validated plan"): a plan heard 30 h
+  ago with a stamp two hours ahead read "VALID · approved -2.0h ago", counted. It is the v5.124 rule of
+  `market_facts.signal_fact`, shared; no threshold moved.
+- **`audit_logs`.** The ORM refuses to edit or delete an audit row (`AuditImmutable`).
+  `user_admin.delete_user` still clears `user_id` and prefixes the detail on a deleted user's rows: one Core UPDATE
+  statement, which mapper events do not see. Reported, not changed.
+- **`scripts/integrity_readonly.sql`** (24 result sets + per-label rows, SELECT only, run read-only on PostgreSQL
+  16): Q11d knows `closed`; Q11e no longer counts the `mt5` and `NQ-EA` senders (Q11k lists every label); Q03i is
+  INFO and Q03i2 counts exact copies; Q03j2 splits decision twins by identity; Q01b shows the optional indexes;
+  Q18a-e count candle rows that break the OHLC / grid rules, all time (no constraint is added).
+
+**MIGRATION NOTE**
+
+**No ALTER is needed for this release**: no table gained a column, and `create_all` creates nothing new.
+Three unique indexes exist ONLY as the last, explicit step of a tool. Each is refused while a row would violate
+it and is never created at start-up. In order, after a fresh `scripts/backup.sh`:
+
+1. `uq_mt5_account_user_server_login` — `CREATE UNIQUE INDEX IF NOT EXISTS uq_mt5_account_user_server_login ON
+   mt5_accounts (user_id, lower(trim(server)), login)`.
+   Dry: `cd /srv/brotherbot && docker compose exec -T app python -m scripts.dedupe_account_twins --create-index user`
+2. `uq_mt5_account_server_login` (platform-wide) — `… ON mt5_accounts (lower(trim(server)), login)`. **Refused
+   today** while rows 4 and 5 both exist; which row should exist is Shyam's decision (OPEN_ITEMS F1) and no tool
+   here merges or removes an account row.
+3. `uq_economic_event` — `CREATE UNIQUE INDEX IF NOT EXISTS uq_economic_event ON economic_events (title, currency,
+   event_time)`. Dry: `… python -m scripts.dedupe_reaction_twins --create-index events`
+
+Undo of an index: `DROP INDEX <name>;`. Undo of an archive batch: `python -m scripts.quarantine_seed --restore
+BATCH --apply --yes --actor <name> --dump-file /backups/<fresh backup>`.
+
+**NOT DONE, on purpose**
+
+- Rows 4 and 5 are not merged; row 4's remaining history and its open / pending ghost rows are reported only.
+- The 14 wrong-symbol links, the 19 close-before-open rows and the flagged signals are listed, not corrected.
+- **Broker open / close times: no column was added.** The reporter does not send them
+  (`agents/mt5_reporter/mt5_reporter.py` reads `pos.time` and the deals' `time` only to name the session).
+- A fire time skewed but already in the PAST (the 24,161) still dates its row; `plan_history.plan_outcome` still
+  computes age from `fired_at` without the clock-ahead rule.
+- `dedupe_decision_twins` still deletes with the row's fields in the audit log (its 5.38 form); it was not moved
+  to the quarantine archive.
+- No database constraint on candles.
+
+### 5.248 part 4 — indicators and words
+
+**indicators fragment — FIVE_CHECKS 2026-12-02, section "3 + 4": items 2, 3, 5, 6, 7, 8, 9 and the known-answer tests**
+
+5.248. No schema change, no migration. No gate, threshold, engine result or
+stored value was changed; every correction is a new function BESIDE the old one, a new key BESIDE the old one, or
+words on a page. Nothing here was witnessed on the box.
+
+**Known-answer tests (tests only — `tests/test_indicator_known_answers.py`, 18 tests).** ATR, RSI, EMA, VWAP,
+compression, volume ratio and the HH/HL / LH/LL classifier now each have hand-computed cases with the arithmetic
+in the docstring, for `scanner.py`, `backtest.precompute`, `structure.classify`, `market_state._atr`,
+`session_state.atr_series` and both `_ema_series`. They pin what the platform DOES, and say where that is not the
+textbook: ATR is the plain mean of the last 14 true ranges (4.0 where Wilder gives 3.78 on the test bars); `rsi` is
+the plain mean of the last 14 changes (75.0 where Wilder gives 58.1), and a flat series reads 100.0; the "session"
+VWAP is anchored at 00:00 UTC and weights a zero-volume bar 1.0; compression is the population stdev of closes over
+their mean; the backtest's first RSI / compression / volume-ratio value is one bar later than the scanner's.
+
+**Item 8 — RSI is not Wilder's.** `scanner.rsi` is read by scan conditions, saved scans, `ScanObservation.snapshot`
+and (same arithmetic) the backtest / Strategy Factory / Model Lab feature, so it is unchanged. NEW
+`scanner.rsi_wilder` beside it (None for a flat series; display only). The snapshot gains `rsi_wilder` and
+`rsi_rule`. `/scanner` prints "RSI simple" and "RSI Wilder" in two columns, and the RSI inputs on `/scanner`,
+`/strategy`, `/factory` and the Model Lab feature line say "simple average, not Wilder's".
+
+**Item 6 — NULL volume.** No door in this repository writes one: the model column is NOT NULL (default 0.0) and
+`webhooks._apply_candle`, `webhooks._bar_fault` and `candle_repair._parse_bars` all coerce with `float(... or 0)`.
+NOT KNOWN: whether the table on the box carries the NOT NULL constraint. `scanner.volume_ratio` and the volume
+ratio inside `backtest.precompute` now answer None (UNKNOWN) where a NULL is read instead of raising. For non-NULL
+input not one value moves: 300 random series against verbatim copies of the pre-change functions
+(`tests/test_null_volume.py`). The VWAP weight (`volume or 1.0`) is not changed.
+
+**Item 7 — the unfinished week on the position card.** `value` and `text` of the "Price ÷ 200-week average" and
+"Weekly RSI" rows are unchanged (the Terminal reads them through /api/v1). Each row gains
+`includes_unfinished_week`, `closed_weeks_value`, `closed_weeks_text`, `unfinished_note`; mid-week the card prints
+"includes the unfinished week (the week of Monday …) — on closed weeks only: …". The week is the ISO week the card
+already groups by, so a 24/5 market still reads "unfinished" on a Saturday.
+
+**Item 9 — two words that named something else.** `session_stats.vwap_side` keeps its value; `day_open_side` and
+`vwap_side_note` are added (it compares the last close with the day's first open, never with VWAP; no template
+prints it). The lanes' entry is the lowest low / highest high of a bar window, not a confirmed swing: the desk and
+three-lane pages now print `lane_words.entry_words(candidate)` ("BUY LIMIT at the lowest low of the last 40 closed
+15m bars (the window minimum — not a confirmed swing) …"). The engines' own `why` string is byte-for-byte unchanged
+(frozen engines; collector stores it), so `/api/v1` and stored `LaneObservation.context.why` still carry the old
+words.
+
+**Item 2 — swing ties. NOT WIRED.** `structure.classify` (structure-v1) and the inline copy in
+`backtest.precompute` are unchanged; a test documents that a two-bar flat top is counted as two swing highs and
+reads MIXED. NEW `structure.classify_v2` (structure-v2): a plateau is one swing, and an equal high is not a lower
+high. **It is called by nothing.** Wiring it would make the four lanes build setups where they wait today — a
+change to a live gate and to the populations already measured — so it is the owner's decision and, by the
+constitution, a new versioned engine, not an edit to auto-v1 / scalp-v1 / session-v1 / swing-v1.
+
+**Item 5 — Sunday evening is not the weekend. NOT WIRED INTO RECORDERS.** `market_time.session_of`
+(session-clock-v2) is unchanged and is still what every recorder writes. NEW `session_of_v3` /
+`current_session_v3` / `week_closed` (session-clock-v3): WEEKEND is the closed trading week by the predicate
+`market_status` already uses (Friday 22:00 UTC to Sunday 22:00 UTC); every other half-hour equals v2 (tested over a
+winter and a summer week). Two displays use it: the Workspace SESSION badge, and the clock strip on every page
+(which said "CLOSED" for all of Sunday). The 22:00 UTC hours are the platform's existing fixed constants in both
+DST seasons; the real turn is 17:00 New York (21:00 UTC in summer) and was not moved here.
+
+**Item 3 — the lanes do not share gates.** The verdict board gains `lane_gates` and the desk page prints, above
+the table, each lane's bar window and WAIT codes and what only auto-v1 (NEWS_HIGH, BIAS_CONFLICT, NO_LEVELS) and
+only the timeframe lanes (NO_HISTORY, INSTRUMENT_RETIRED, NO_ATR) wait on. A test compares the declared codes with
+the reason codes in the engines' source, so the line cannot drift from the code. Display only.
+
+**Found and NOT changed (for the owner):** the clock strip's session words still come from the legacy fixed-UTC
+table (New York 13:00–21:00 UTC), not the exchange clocks of session-clock-v2 — one hour off for New York in
+summer; only its weekend test was corrected. `/api/v1` session `now` and every recorder still read v2. The
+backtest's volume-ratio, RSI and compression series start one bar later than the scanner's.
+
 ## 5.247 — a read-only replay of every candle-scored outcome; the proof run of the candle repair as one guarded line
 
 **No schema change. No migration. No route change. No engine changed.** Deploy: runbook block **AJ1** (rebuilds
