@@ -112,7 +112,7 @@ typed at the Windows prompt (`/RP *`), never into a command or a chat.
 **W2 — fetch the tool, keep it only if its hash matches** (PowerShell, one line):
 
 ```powershell
-$want='d0497a56edbe7be9da0875687bf569fdcf62f0b63f7c0df5f854a56880c0523b'; $f='C:\brotherbot\mt5_compare.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-compare.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "HASH DIFFERS - nothing saved: $got"}
+$want='3ad38c5c43f5c952e6b5b6854f6b982dce7fcf92807ef715987508815ea5e074'; $f='C:\brotherbot\mt5_compare.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-compare.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "HASH DIFFERS - nothing saved: $got"}
 ```
 
 **W3a — the short run** (three symbols, 1m + 1h, 100 bars). Four lines, one at a time:
@@ -150,7 +150,7 @@ older than 26 hours (STALE), a tool file the platform does not serve, and a MATC
 it are each their own amber line; no report ever is NEVER REPORTED, which is not green. The board judges only
 reports sent with a key whose owner is an admin; any other is stored and said not to be judged.
 
-It needs `mt5_compare.py` 1.1.0: fetch it first with **W2** above (the hash in W2 is 1.1.0's). The run is the
+It needs `mt5_compare.py` 1.1.1: fetch it first with **W2** above (the hash in W2 is 1.1.1's). The run is the
 newest 300 closed bars of every symbol the reporter pushes, on the tool's default timeframes (1m, 15m, 1h, 4h,
 1d), plus one rolling window of the seven whole UTC days before today. **NOT RUN anywhere yet: there is no
 MetaTrader on Linux, and how long the 1m week takes on this box is NOT MEASURED.**
@@ -179,7 +179,7 @@ Remove-Item C:\brotherbot\compare_daily.txt -ErrorAction SilentlyContinue; "== t
 schtasks /Query /TN BBCompareDaily /FO LIST | Select-String 'Status|Last Result|Next Run'; $b=Get-Content -Encoding UTF8 C:\brotherbot\compare_daily.txt; $b | Select-String '^mt5_compare|^READ-ONLY|WINDOW:|^series |^bars compared|CLOCK:|OVERALL VERDICT|NOT COMPARED|STOPPED|^report:|^exit code'; "shown from " + $b.Count + " lines; the per-series lines are NOT shown here"; "== terminals now =="; Get-Process terminal64 | Select-Object Id,SessionId,Path | Format-Table -AutoSize
 ```
 
-Correct output: the first line reads `mt5_compare 1.1.0` with the sha256 of W2; `Status: Ready`; one
+Correct output: the first line reads `mt5_compare 1.1.1` with the sha256 of W2; `Status: Ready`; one
 `== WINDOW: past 7 days ...` heading; one `series` line and one `bars compared` line; `CLOCK: AGREE`; one
 `OVERALL VERDICT:` line; and after it **`report: STORED by the platform as #<number>`** ending
 `this tool's file is the one the platform serves`. The two terminal lists (before, now) must be the same.
@@ -217,7 +217,7 @@ Friday:
 **R1 — fetch the tool** (PowerShell, one line):
 
 ```powershell
-$want='77943cbca96119c351d4020440056a6be953707856a7ede93d97c591c5f7d675'; $f='C:\brotherbot\mt5_repair.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-repair.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "77943cbca96119c351d4020440056a6be953707856a7ede93d97c591c5f7d675 DIFFERS - nothing saved: $got"}
+$want='b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf'; $f='C:\brotherbot\mt5_repair.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-repair.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf DIFFERS - nothing saved: $got"}
 ```
 
 `mt5_repair.py` imports `mt5_compare.py` from the same folder: fetch BOTH (W2 for the comparison, 1.0.2
@@ -260,7 +260,7 @@ task does not point at `repair_run.cmd`, and when either tool file is not the ex
 those three files.
 
 ```powershell
-$r='77943cbca96119c351d4020440056a6be953707856a7ede93d97c591c5f7d675'; $c='d0497a56edbe7be9da0875687bf569fdcf62f0b63f7c0df5f854a56880c0523b'; $d='C:\brotherbot'; $t=(schtasks /Query /TN BBRepair /V /FO LIST 2>&1 | Out-String); $hr=(Get-FileHash "$d\mt5_repair.py" -Algorithm SHA256).Hash.ToLower(); $hc=(Get-FileHash "$d\mt5_compare.py" -Algorithm SHA256).Hash.ToLower(); if($t -notmatch 'repair_run\.cmd'){"STOPPED - the task BBRepair was not found, or it does not run repair_run.cmd. Nothing was written."}elseif($t -match '(?m)^Status:\s+Running'){"STOPPED - BBRepair is RUNNING now. Nothing was written. Wait, then paste this line again."}elseif($hr -ne $r -or $hc -ne $c){"STOPPED - a tool file is not the expected one. Nothing was written. repair $hr compare $hc"}else{$py='"C:\Program Files\Python311\python.exe" C:\brotherbot\'; $w=@('2026-10-25 --to 2026-11-01','2026-03-08 --to 2026-03-29','2025-10-26 --to 2025-11-02','2025-03-09 --to 2025-03-30'); $l=@('set PYTHONIOENCODING=utf-8'); foreach($x in $w){$l+=($py+'mt5_repair.py --service BrotherBotReporter --from '+$x+' >> C:\brotherbot\repair_proof.txt 2>&1')}; foreach($x in ($w+'2026-11-02 --to 2026-11-08')){$l+=($py+'mt5_compare.py --service BrotherBotReporter --tfs 1m,5m,15m,30m,1h --from '+$x+' >> C:\brotherbot\compare_proof.txt 2>&1')}; Remove-Item "$d\repair_proof.txt","$d\compare_proof.txt" -ErrorAction SilentlyContinue; Set-Content -Encoding ASCII "$d\repair_run.cmd" $l; "== the run file now reads: 4 repair lines, 5 compare lines, none with --apply =="; Get-Content "$d\repair_run.cmd"; if((Get-Content "$d\repair_run.cmd" | Out-String) -match '--apply'){"STOPPED - the word --apply is in the run file. NOT started."}else{schtasks /Run /TN BBRepair}}
+$r='b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf'; $c='3ad38c5c43f5c952e6b5b6854f6b982dce7fcf92807ef715987508815ea5e074'; $d='C:\brotherbot'; $t=(schtasks /Query /TN BBRepair /V /FO LIST 2>&1 | Out-String); $hr=(Get-FileHash "$d\mt5_repair.py" -Algorithm SHA256).Hash.ToLower(); $hc=(Get-FileHash "$d\mt5_compare.py" -Algorithm SHA256).Hash.ToLower(); if($t -notmatch 'repair_run\.cmd'){"STOPPED - the task BBRepair was not found, or it does not run repair_run.cmd. Nothing was written."}elseif($t -match '(?m)^Status:\s+Running'){"STOPPED - BBRepair is RUNNING now. Nothing was written. Wait, then paste this line again."}elseif($hr -ne $r -or $hc -ne $c){"STOPPED - a tool file is not the expected one. Nothing was written. repair $hr compare $hc"}else{$py='"C:\Program Files\Python311\python.exe" C:\brotherbot\'; $w=@('2026-10-25 --to 2026-11-01','2026-03-08 --to 2026-03-29','2025-10-26 --to 2025-11-02','2025-03-09 --to 2025-03-30'); $l=@('set PYTHONIOENCODING=utf-8'); foreach($x in $w){$l+=($py+'mt5_repair.py --service BrotherBotReporter --from '+$x+' >> C:\brotherbot\repair_proof.txt 2>&1')}; foreach($x in ($w+'2026-11-02 --to 2026-11-08')){$l+=($py+'mt5_compare.py --service BrotherBotReporter --tfs 1m,5m,15m,30m,1h --from '+$x+' >> C:\brotherbot\compare_proof.txt 2>&1')}; Remove-Item "$d\repair_proof.txt","$d\compare_proof.txt" -ErrorAction SilentlyContinue; Set-Content -Encoding ASCII "$d\repair_run.cmd" $l; "== the run file now reads: 4 repair lines, 5 compare lines, none with --apply =="; Get-Content "$d\repair_run.cmd"; if((Get-Content "$d\repair_run.cmd" | Out-String) -match '--apply'){"STOPPED - the word --apply is in the run file. NOT started."}else{schtasks /Run /TN BBRepair}}
 ```
 
 Read it (wait while the first line says `Running`; the nine runs take a while):
@@ -273,8 +273,9 @@ Proof: four `rows:` lines reading `overwrite 0`, `insert 0`, `remove 0`; four `V
 `REFUSED`. Then five `OVERALL VERDICT` lines from the comparison. **The read line hides** the per-series lines
 ending `ALREADY EQUAL`, the `nothing held by the platform` lines and `INFO broker UTC`, and prints how many of
 each; of the comparison it shows only headings, summaries, verdicts and `NOT COMPARED` lines. **A dry run of zeros
-does not cover** a series the tool SKIPPED (short MT5 history) nor the clock-change day a window was NARROWED by:
-those lines are shown, and each is a series or day that stays unproven.
+does not cover** a series the tool SKIPPED (short MT5 history) nor a DOUBLED STAMP (mt5_repair 1.0.2: one UTC time shared by two MT5 bars in a clock-change hour; the bar
+with the later server stamp is sent, the line names it): those lines are shown, and each is a series or stamp
+that stays unproven. (1.0.1 narrowed the whole clock-change day away instead; a NARROWED line means an old tool.)
 
 ## Settings (environment variables)
 

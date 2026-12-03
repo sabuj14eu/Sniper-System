@@ -678,9 +678,10 @@ def test_a_window_that_opens_on_a_closed_weekend_is_not_a_short_history(tool, ca
     assert "SKIPPED: MT5's history does not reach back before the window" in _line(text, "BTCUSD>BTC 15m")
 
 
-def test_a_collision_in_the_clock_change_hour_narrows_the_window_by_that_day(tool, capsys):
+def test_a_collision_in_the_clock_change_hour_no_longer_narrows_the_window(tool, capsys):
     """5.245. Shyam's dry run: BTC and ETH were skipped whole for both March periods over ONE bar that shares
-    a UTC time with another (the hour the broker calendar springs forward)."""
+    a UTC time with another (the hour the broker calendar springs forward). 1.0.2: the day is no longer narrowed
+    away (see test_the_clock_change_day_is_repaired_...); the doubled stamp is named and the window is whole."""
     mr, mc, box = tool
     rep = box.rep
     lo = int(datetime(2026, 3, 8, tzinfo=U).timestamp())
@@ -699,12 +700,13 @@ def test_a_collision_in_the_clock_change_hour_narrows_the_window_by_that_day(too
     code = mr.main(args)
     text = capsys.readouterr().out
     line = _line(text, "BTCUSD>BTC 1h")
-    assert code == 0 and "DRY RUN" in line and "NARROWED to 2026-03-09" in line and "NOT repaired" in line, text
+    assert code == 0 and "DRY RUN" in line and "DOUBLED STAMP 1 at 2026-03-08 07:00:00 UTC" in line, text
+    assert "NARROWED" not in line
     sent = box.posts[0][1]
-    assert sent["from_ts"] == lo + 86400 and min(b["ts"] for b in sent["bars"]) == lo + 86400
-    assert len(sent["bars"]) == 48
+    assert sent["from_ts"] == lo and min(b["ts"] for b in sent["bars"]) == lo
+    assert len(sent["bars"]) == 72 and len({b["ts"] for b in sent["bars"]}) == 72
 
-    # the same twin two days in: not a clock-change edge, the series is skipped and nothing is sent
+    # the same twin two days in is the same doubled stamp: named, one bar sent for it, the window whole
     box.posts.clear()
     mid = lo + 2 * 86400 + 5 * H
     rep.mt5.copy_rates_range = lambda s, t, d1, d2: sorted(
@@ -713,7 +715,9 @@ def test_a_collision_in_the_clock_change_hour_narrows_the_window_by_that_day(too
     code = mr.main(["--from", "2026-03-08", "--to", "2026-03-12", "--pause", "0", "--symbols", "BTCUSD",
                     "--tfs", "1h"])
     text = capsys.readouterr().out
-    assert "not on the window's first or last day" in _line(text, "BTCUSD>BTC 1h") and box.posts == []
+    assert "DOUBLED STAMP 1" in _line(text, "BTCUSD>BTC 1h") and len(box.posts) == 1
+    sent = box.posts[0][1]["bars"]
+    assert len({b["ts"] for b in sent}) == len(sent)
 
 
 def _march_world(box, symbol="ZZREPAIRB", twin=True):
