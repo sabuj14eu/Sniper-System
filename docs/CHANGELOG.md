@@ -1,3 +1,86 @@
+## 5.250 — four v2 lane engines beside the frozen ones (recording OFF by default); the calendar's ACTUAL from MT5; a plan the price has already passed says so
+
+**Schema: ONE NEW TABLE `mt5_calendar_values` (created on start by `create_all`; no ALTER, no migration script).
+MIGRATION NOTE: backup -> deploy -> restart -> verify logs; nothing else. The v2 lanes add NO schema: they need
+`scripts.migrate_resolve_v2` already applied (5.248, done on the box 3 Dec).** Deploy: runbook block **AM1**.
+No frozen engine changed (source hashes pinned). No gate, threshold, lot size or risk limit moved. Nothing here
+can emit a signal. `BB_LANES_V2_RECORD` is **false** by default: with it off the sweeper step runs no query.
+
+- Built by two lower-cost agents in their own worktrees, failing tests first. Read here: the first Job 4 build
+  was sent back because many v1 read models queried `lane_observations` with no engine filter and would have
+  pooled v2 rows into v1 numbers; it returned with `tests/test_lane_readers_fence.py` (20 readers identical with
+  v2 rows present). Proven on fixture data only: NOT SEEN on the box.
+- The MQL5 file is **NOT COMPILED** and has never run on MT5. How many MT5 events match the feed's, and whether
+  the broker clock passes the two-witness check, are NOT KNOWN until a first push.
+- NOT DONE: the Terminal sentence does not read `entry_state` yet; no plan-count column for the v2 board; no
+  Engineering check for MT5 calendar staleness.
+
+**PART 1 — JOB 4, FIRST BUILD (v2 lane engines)**
+
+**JOB 4, first build -- strategy logic: the v2 lane engines (auto-v2, scalp-v2, session-v2, swing-v2)**
+
+MIGRATION NOTE: NONE. No schema change. v2 rows live in `lane_observations` under their own engine names; their
+reading uses the five lane-resolve-v2 columns that scripts/migrate_resolve_v2.py (5.248) already added. Recording
+needs those columns (it records nothing and logs a warning if they are missing).
+
+- NEW `app/services/lanes_v2.py`. Each v2 lane is its v1 twin with exactly two declared differences: structure read
+  by `structure.classify_v2` (flat top = one swing; equal high is not a lower high) and the row's session word by
+  `market_time.session_of_v3` (Sunday evening is not WEEKEND). v1 functions are CALLED, not edited (`tf_candidate`,
+  `autonomous_candidate`, `_rules`, `distance_note`); only a v1 STRUCTURE refusal can become a setup; every other
+  gate, level, stop, target, R:R floor and horizon is v1's. Hash pins of the frozen sources: tests/test_lanes_v2.py.
+- RECORDING IS OFF BY DEFAULT: `BB_LANES_V2_RECORD=true` (setting `lanes_v2_record`) turns it on; off, the sweeper
+  step `record_all_v2` returns before any query. Idempotent per (symbol, engine, closed bar).
+- SCORING: a v2 trade row is stored with `outcome = PENDING_V2` and `ruleset = lane-resolve-v2`, so the frozen v1
+  sweep (it only touches outcome == 'PENDING') never scores it. The ONLY reading is lane-resolve-v2 in the
+  outcome_v2 columns, with the v1 twin's horizon (12/24/48/120 h). The v1 `outcome` of a v2 row stays PENDING_V2.
+- DISPLAY (Part B): the desk page's verdict-board payload gains a NEW key `v2_lanes` (added by `routers.intel._desk_verdict_board`, cached 5 min; `desk.verdict_board` itself is unchanged) and a box listing each v2 engine x setup class as
+  its own row (n < 20 = luck, ~100 to judge, CANNOT SEPARATE first-class), never pooled with v1; /evidence gains a
+  section `lane_v2`. The 'v1 beside v2' table and the Phase-1 tape (`/api/v1/evidence/lanes`) list v1 engines only.
+  No v1 headline number changes.
+- PART C: new desk-payload key `entry_state` on every lane candidate (`desk.price_vs_entry`, rule
+  price-vs-entry-v1): PAST / AHEAD / UNKNOWN / NOT_APPLICABLE, with `beyond_stop` and `r_if_filled`. The old keys
+  (`distance`, `live_distance`) are unchanged.
+- TESTS: tests/test_structure_v2.py and tests/test_session_clock_v3.py asserted "wired into nothing"; they now name
+  lanes_v2.py as the one allowed caller.
+- FENCE (review): every v1 reader of `lane_observations` that had no engine filter is now limited to the four v1
+  engines (`lane_words.LANE_ENGINES`): desk.distance_confounders / fill_rate_by_distance, the seven
+  evidence_integrity readers, adaptive_profile.symbol_card, workspace.radar_rows, lane_cells.compute /
+  compute_plans, source_cards (_plan_rows, _plans_proposed, last-written), market_behaviour.evidence,
+  collector.coverage, plus scripts/outcome_replay.py, health_report.py, reply_witness.py; integrity_readonly.sql
+  Q15a no longer counts PENDING_V2 as "outcome set but not evaluated". tests/test_lane_readers_fence.py.
+
+**PART 2 — CALENDAR ACTUALS FROM MT5**
+
+**MT5 calendar actuals (display only)**
+
+The news feed never carries the released ACTUAL. The MT5 terminal does (MQL5 calendar API; the MetaTrader5
+Python package has none). New, append-only, beside the feed:
+
+- `agents/mt5_reporter/mql5/BBCalendarExport.mq5` (MQL5 Service, NOT COMPILED) writes the terminal's calendar for
+  [now-3d, now+7d] to `bb_calendar.csv` in the Common files folder every 5 minutes (temp file + move). No network,
+  no secret, no trade call. Raw server stamp + `TimeGMT-TimeTradeServer` captured at write time.
+- `agents/mt5_reporter/mt5_calendar_push.py` 1.0.0 reads that CSV and POSTs it to the new route; `--dry-run`; refuses a
+  file older than 30 min; prints the receiver's own counts (stored / unchanged / rejected / unverified clock).
+- `POST /api/v1/calendar/mt5-actuals` (write-scope key). Body `{tool: "mt5_calendar_push", tool_version, rows: [...]}`,
+  rows = the CSV rows as strings (`value_id, event_id, time_server, written_server, written_gmt, gmt_offset_s, country,
+  currency, event, importance, unit, multiplier, actual, forecast, previous, revised_previous`). Reply:
+  `{ok, received, stored, unchanged, rejected, rejected_reasons, unverified_clock, with_actual, stale_file, file_age_s}`.
+- `GET /api/v1/news/calendar`: NEW keys only. Per event `mt5_actual` (only when certain: same currency, UTC time
+  within 5 min, name agrees with the same m/m-y/y-core-flash qualifiers, exactly one pair); top level `mt5`
+  (state NEVER/FRESH/STALE, last push, counts) and `mt5_events` (MT5 values not matched, under their own MT5 name).
+  The feed's own `actual` and `news_state` / `news_lens` / every gate are untouched.
+- Downloads: `/downloads/mt5-calendar-push.py` and `/downloads/BBCalendarExport.mq5` (+ `.sha256`).
+- Clock: the row's own offset is checked against `broker_clock` at the write instant; disagreement -> row stored with
+  NO UTC time (clock_status UNVERIFIED) and never shown; across a clock change the calendar converts at the event's
+  instant; a stamp inside a change window is undecided.
+
+**MIGRATION NOTE.** New table `mt5_calendar_values`, created by `create_all` on start (like `compare_reports`);
+no column is added to an existing table, so there is NO migration script and no ALTER. Order as always: backup ->
+deploy -> restart -> verify. Verify: `GET /api/v1/news/calendar` carries `mt5.state` (NEVER until the first push).
+Rollback is dropping nothing: the old code ignores the table.
+
+Evidence/tests: `tests/test_mt5_calendar_actuals.py`, `tests/test_mt5_calendar_push.py`.
+
 ## 5.249 — the comparison no longer calls a right bar "shifted"; the repair can mend the clock-change day; the five checks' status of 3 Dec
 
 **No schema change. No migration. No route change. No engine changed.** Deploy: runbook block **AL1** (rebuilds
