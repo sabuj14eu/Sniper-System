@@ -142,7 +142,7 @@ def test_the_file_holds_one_post_and_it_is_the_report():
 # ── 2. the route ────────────────────────────────────────────────────────
 
 def _payload(**over):
-    p = {"tool": "mt5_compare", "tool_version": "1.1.0", "tool_sha256": SERVED,
+    p = {"tool": "mt5_compare", "tool_version": "1.1.1", "tool_sha256": SERVED,
          "reporter_version": "1.12.1", "reporter_sha256": "ab" * 32, "mt5_login": "52834417",
          "windows": ["newest", "past 7 days 2026-11-25..2026-12-01"], "symbols": ["XAUUSD", "BTCUSD"],
          "tfs": ["1m", "15m"], "bars_asked": 300, "tolerance_points": 0.5,
@@ -215,7 +215,7 @@ def test_the_route_needs_a_write_key_and_stores_one_row_that_it_reads_back(clien
     row = rows[0]
     assert body["tool_sha256_is_served"] is True and body["served_sha256"] == SERVED
     assert body["judged_by_the_board"] is True and row.by_admin is True
-    assert (row.mt5_login, row.verdict, row.clock_status, row.tool_version) == ("52834417", "MATCH", "AGREE", "1.1.0")
+    assert (row.mt5_login, row.verdict, row.clock_status, row.tool_version) == ("52834417", "MATCH", "AGREE", "1.1.1")
     assert (row.series, row.n_match, row.bars_compared, row.identical) == (8, 8, 9000, 9000)
     assert row.windows == ["newest", "past 7 days 2026-11-25..2026-12-01"]
     assert row.finished_at.replace(tzinfo=U) == datetime(2026, 12, 2, 3, 19, 30, tzinfo=U)
@@ -254,7 +254,7 @@ def _seed(age_h=2.0, by_admin=True, **over):
     from app.database import SessionLocal
     from app.models.platform import CompareReport
 
-    f = dict(user_id=1, by_admin=by_admin, tool_version="1.1.0", tool_sha256=SERVED, served_sha256=SERVED,
+    f = dict(user_id=1, by_admin=by_admin, tool_version="1.1.1", tool_sha256=SERVED, served_sha256=SERVED,
              mt5_login="52834417", windows=["newest", "past 7 days"], series=8, n_match=8, n_differences=0,
              n_not_compared=0, bars_compared=9000, identical=9000, missing=0, extra=0, different=0, shifted=0,
              clock_status="AGREE", verdict="MATCH", verdict_text="MATCH: 8 series", exit_code=0,
@@ -310,7 +310,7 @@ def test_a_fresh_match_by_the_served_tool_is_green_and_says_how_much_was_compare
     assert (status, specs) == ("GREEN", [])
     assert detail.startswith("MATCH") and "MT5 52834417" in detail
     assert "8 series" in detail and "9000 bars compared" in detail and "clock AGREE" in detail
-    assert "2.0 h ago" in detail and "1.1.0" in detail
+    assert "2.0 h ago" in detail and "1.1.1" in detail
 
 
 def test_differences_found_is_red_with_the_counts(client):
