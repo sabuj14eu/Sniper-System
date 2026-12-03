@@ -14,7 +14,7 @@ needs those columns (it records nothing and logs a warning if they are missing).
 - SCORING: a v2 trade row is stored with `outcome = PENDING_V2` and `ruleset = lane-resolve-v2`, so the frozen v1
   sweep (it only touches outcome == 'PENDING') never scores it. The ONLY reading is lane-resolve-v2 in the
   outcome_v2 columns, with the v1 twin's horizon (12/24/48/120 h). The v1 `outcome` of a v2 row stays PENDING_V2.
-- DISPLAY (Part B): the verdict board gains a NEW key `v2_lanes` and a box listing each v2 engine x setup class as
+- DISPLAY (Part B): the desk page's verdict-board payload gains a NEW key `v2_lanes` (added by `routers.intel._desk_verdict_board`, cached 5 min; `desk.verdict_board` itself is unchanged) and a box listing each v2 engine x setup class as
   its own row (n < 20 = luck, ~100 to judge, CANNOT SEPARATE first-class), never pooled with v1; /evidence gains a
   section `lane_v2`. The 'v1 beside v2' table and the Phase-1 tape (`/api/v1/evidence/lanes`) list v1 engines only.
   No v1 headline number changes.
