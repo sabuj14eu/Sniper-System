@@ -1,3 +1,11 @@
+## 2026-12-03 (23:00 UTC, window N) — box at 5.252 / Terminal 2.27.0 (Shyam's paste). FENCE: 20 of 21 SAME on box data; the 21st and the rollback line wait for 5.253
+
+- Witnessed: `app 5.252`, `sweeper 5.252`, head `72b0af4`; Terminal 2.27.0 `d77b127`, acceptance 4402 checks 0 FAIL.
+- **Terminal update ended with one failed step:** screenshots, `waiting for getByTestId('journal')` 30 s timeout.
+  Cause NOT KNOWN (not touched by 2.27.0). Also at start: `market watch did not answer`. To re-run alone:
+  `cd /srv/signalmesh-terminal && scripts/screenshots.sh`.
+- AO2 (why each symbol has its plan state) NOT PASTED yet. EURUSD not explained.
+
 ## 2026-12-03 (22:00 UTC, window N) — v2 LANE RECORDING IS ON (Shyam's paste: both True, 124 rows). THE FENCE IS NOT PROVEN ON THE BOX YET
 
 - Box witnessed: `app 5.251`, `sweeper 5.251`, head `ba9f3a6`; Terminal 2.26.0 `b097b98`; `.env` has

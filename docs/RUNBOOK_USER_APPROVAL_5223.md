@@ -1568,6 +1568,15 @@ cd /srv/brotherbot && docker compose exec -T app python -c "from app.database im
 Correct: one line per symbol with candles: status, the planner's reason, newest signal, the bias row and its age,
 the bias the planner used, candle age, news, and `state:` (the cause code). Hides: symbols with no candles.
 
+## 5.253 — AP1 (the update: the witness script only). Witnessed 3 Dec: `app 5.252`, head `72b0af4`
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.253"' app/version.py || { echo "the branch does not carry 5.253 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== AP1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: `Fast-forward`, both `running`, `app 5.253`, `sweeper 5.253`. Then AN3 again: 21 `SAME`, a line `recorded
+by the sweeper while this ran: N new v2 rows`, `unchanged`, `VERDICT: FENCE HOLDS`.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

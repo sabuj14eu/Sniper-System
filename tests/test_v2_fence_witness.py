@@ -174,3 +174,15 @@ def test_savepoint_release_is_not_refused_but_a_readers_commit_still_is():
     finally:
         db.rollback()
         db.close()
+
+
+def test_rows_recorded_during_the_run_are_not_a_failed_rollback():
+    """Box run of 3 Dec: the sweeper wrote 14 v2 rows while the witness ran, and 440 -> 454 read ROLLBACK CHECK
+    FAILED. The rollback is judged on the rows that existed at the start (id <= the newest id seen then)."""
+    import inspect
+
+    from scripts import v2_fence_witness as w
+
+    src = inspect.getsource(w.main)
+    assert "count_v2(fresh, upto=max_id_before)" in src and "n_new" in src
+    assert "L.id <= upto" in src

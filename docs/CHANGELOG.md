@@ -1,3 +1,21 @@
+## 5.253 — the v2 fence witness read a busy box as a failed rollback, and a clock age as an unstable reader
+
+**No schema change. No migration. No route change. No engine changed. One script and its test.** Deploy: runbook
+block **AP1**.
+
+- **Seen on the box, 3 Dec, 5.252 (the fixed script's first run on PostgreSQL):** 20 of 21 readers `SAME` with and
+  without 440 v2 rows; `workspace.radar_rows NOT JUDGED UNSTABLE`; `v2 rows 454 (before 440) - NOT UNCHANGED`;
+  `VERDICT: ROLLBACK CHECK FAILED`.
+- **Read here:** the count went UP by 14. A delete that had been committed would have left about 14 rows, not 454.
+  The sweeper recorded 14 new v2 rows while the witness ran; the check compared two totals on a live table. That
+  is a fault of the check, not of the rollback. It is still only an inference until the next run reads unchanged.
+- **Fix 1:** the rollback is judged on the rows that existed at the start (id <= the newest v2 id seen then);
+  rows recorded meanwhile are printed on their own line.
+- **Fix 2:** `radar_rows` carries clock ages (candle `age_min`, bias `stale_h`) that move between two calls. The
+  witness now compares its lane-derived part only (`adaptive` per symbol). The fixture fence test still compares
+  the whole row.
+- **Standing result from that run:** 20 v1 read models were identical with and without the v2 rows on box data.
+
 ## 5.252 — the v2 fence witness could not judge on PostgreSQL (fixed); the plan state now says WHY (the Terminal's INVALIDATED was the adapter's word for NO TRADE)
 
 **No schema change. No migration. No route change. No engine changed. PART 1: one script and its test. PART 2: new keys, display only.** Deploy: runbook

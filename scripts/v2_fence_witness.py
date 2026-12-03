@@ -65,7 +65,10 @@ def build_readers(db, sym: str) -> dict:
         "source_cards._plan_rows": lambda: sorted(map(str, sc._plan_rows(db))),
         "source_cards._plans_proposed": lambda: sc._plans_proposed(db),
         "adaptive_profile.symbol_card": lambda: adaptive_profile.symbol_card(db, sym),
-        "workspace.radar_rows": lambda: radar_rows(db, [sym]),
+        # 5.253: only the lane-derived part. The whole row carries clock ages (candle age_min, bias stale_h) that
+        # move between two calls on a live box (box run of 3 Dec: UNSTABLE); `adaptive` is what reads lane rows.
+        "workspace.radar_rows": lambda: [{"symbol": r.get("symbol"), "adaptive": r.get("adaptive")}
+                                         for r in radar_rows(db, [sym])],
         "collector.coverage": lambda: collector.coverage(db),
         "collector_v2.compare": lambda: collector_v2.compare(db),
         "api_evidence.feed": lambda: {k: v for k, v in evidence_lanes_feed(symbol=sym, db=db, who="witness",
@@ -141,8 +144,11 @@ def main(argv=None, session_factory=None, readers_factory=None, out=print) -> in
         from app.database import SessionLocal as session_factory   # noqa: N813
     readers_factory = readers_factory or build_readers
 
-    def count_v2(s) -> int:
-        return s.query(func.count(L.id)).filter(L.engine.in_(V2_LANE_ENGINES)).scalar() or 0
+    def count_v2(s, upto=None) -> int:
+        q = s.query(func.count(L.id)).filter(L.engine.in_(V2_LANE_ENGINES))
+        if upto is not None:
+            q = q.filter(L.id <= upto)                         # only the rows that existed when the witness began
+        return q.scalar() or 0
 
     db = session_factory()
     prior_env = os.environ.get(CACHE_BYPASS_ENV)
@@ -176,6 +182,7 @@ def main(argv=None, session_factory=None, readers_factory=None, out=print) -> in
         os.environ[CACHE_BYPASS_ENV] = "v2_fence_witness"     # bypass the 60 s ttl_cache of the read models
 
         n_before_total = count_v2(db)
+        max_id_before = db.query(func.max(L.id)).filter(L.engine.in_(V2_LANE_ENGINES)).scalar() or 0
         out(f"v2-lane fence witness · dialect {dialect} · isolation {'REPEATABLE READ (was ' + (iso or 'default') + ')' if dialect == 'postgresql' else (iso or 'default')} · engines {list(V2_LANE_ENGINES)}")
         out(f"v2 rows seen: {n_before_total}")
         if n_before_total == 0:
@@ -246,10 +253,14 @@ def main(argv=None, session_factory=None, readers_factory=None, out=print) -> in
 
     fresh = session_factory()
     try:
-        n_after = count_v2(fresh)
+        # 5.253: on a live box the sweeper records NEW v2 rows while the witness runs (box run of 3 Dec: 440 -> 454
+        # read as a failed rollback). The rollback is judged on the rows that existed at the start; new ones are named.
+        n_after = count_v2(fresh, upto=max_id_before)
+        n_new = count_v2(fresh) - n_after
     finally:
         fresh.close()
     restored = rolled_back and n_after == n_before_total
+    out(f"recorded by the sweeper while this ran (not touched by the witness): {n_new} new v2 rows")
     out(f"after ROLLBACK, counted in a fresh session: v2 rows {n_after} (before {n_before_total}) - "
         f"{'unchanged' if restored else 'NOT UNCHANGED'}")
     if not restored:
