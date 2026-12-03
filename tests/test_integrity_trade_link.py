@@ -6,8 +6,30 @@ ticket number seen on another account), and the link it would make is refused an
 timeline. The comparison is on CANONICAL names (XAUUSD and GOLD are one instrument); a signal stored with a blank
 symbol cannot be compared and is not refused.
 """
+import pytest
+
 H = {"X-Brain-Secret": "test-brain-secret"}
 LOGIN = "52901228"
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _leave_nothing_behind(client):
+    """These tests post OPEN trades on the seeded account; pages and journals of later tests count open trades."""
+    yield
+    from app.database import SessionLocal
+    from app.models.trading import Signal, SignalAttribution, SignalEvent, Trade
+
+    db = SessionLocal()
+    try:
+        db.query(Trade).filter(Trade.ticket.like("LINK-T%")).delete(synchronize_session=False)
+        ids = [s.id for s in db.query(Signal).filter(Signal.signal_id.like("LINK-%")).all()]
+        if ids:
+            db.query(SignalEvent).filter(SignalEvent.signal_id.in_(ids)).delete(synchronize_session=False)
+            db.query(Signal).filter(Signal.id.in_(ids)).delete(synchronize_session=False)
+        db.query(SignalAttribution).filter(SignalAttribution.signal_id.like("LINK-%")).delete(synchronize_session=False)
+        db.commit()
+    finally:
+        db.close()
 
 
 def _key(user_client):

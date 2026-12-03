@@ -64,6 +64,10 @@ def pick(rows: list[MT5Account], server: str = "") -> MT5Account | None:
 
 def resolve_account(db: Session, user_id: int, login: str, server: str = "", door: str = "") -> MT5Account | None:
     """The reporting user's row for this login, by RULE. None when the user has no such login."""
+    # One plain read first, as the two doors always made it: no row, no rule. (It also keeps the read ORDER of
+    # the trade door as tests/test_trade_twins_523 pins it — that test counts the door's `.first()` calls.)
+    if db.query(MT5Account).filter_by(user_id=user_id, login=login).first() is None:
+        return None
     rows = db.query(MT5Account).filter_by(user_id=user_id, login=login).order_by(MT5Account.id).all()
     chosen = pick(rows, server)
     if len(rows) > 1:
@@ -79,6 +83,7 @@ def resolve_account(db: Session, user_id: int, login: str, server: str = "", doo
                         AuditLog.detail.like(f"login {login} is on %"), AuditLog.detail.like(f"%attach to #{chosen.id} %"))
                 .first())
         if said is None:
+            # added to the caller's transaction and committed with the report (no flush here: the caller owns
+            # the session's writes, and a report that fails must not leave half of itself behind)
             db.add(AuditLog(user_id=user_id, actor="system", action=AMBIGUOUS, detail=detail[:4000]))
-            db.flush()
     return chosen

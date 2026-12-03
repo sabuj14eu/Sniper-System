@@ -99,5 +99,11 @@ def test_the_read_api_carries_the_flags_and_the_payload_is_stored_as_sent(client
     try:
         s = db.query(Signal).filter_by(signal_id="FLAG-API-1").one()
         assert s.raw_payload["sl"] == 101.0 and s.raw_payload["fired_at"] == body["fired_at"]
+        from app.models.trading import DecisionEvent, SignalEvent
+
+        db.query(SignalEvent).filter_by(signal_id=s.id).delete()
+        db.query(DecisionEvent).filter_by(signal_ref="FLAG-API-1").delete()
+        db.query(Signal).filter_by(id=s.id).delete()
+        db.commit()
     finally:
         db.close()
