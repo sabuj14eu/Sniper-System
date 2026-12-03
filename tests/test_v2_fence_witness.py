@@ -141,3 +141,36 @@ def test_the_witness_and_the_fence_test_list_the_same_readers(fx):
 
     f, s = fx
     assert set(w.build_readers(s, "FENCETEST")) == set(f._readers(s))
+
+
+def test_savepoint_release_is_not_refused_but_a_readers_commit_still_is():
+    """Box run of 3 Dec: on PostgreSQL every reader ran inside a savepoint, and RELEASING a savepoint fires
+    before_commit, so the guard refused all 21. The savepoint's own release must pass; a reader's commit must not."""
+    import pytest
+    from sqlalchemy import event
+
+    from app.database import SessionLocal
+    from scripts import v2_fence_witness as w
+
+    db = SessionLocal()
+    try:
+        db.connection()
+
+        def guard(_s):
+            if w._SAVEPOINT_RELEASE["on"]:
+                return
+            raise RuntimeError("COMMIT refused")
+
+        event.listen(db, "before_commit", guard)
+        assert w._call(db, lambda: {"a": 1}, True) == w._call(db, lambda: {"a": 1}, False)   # the savepoint path works
+
+        def committing_reader():
+            db.commit()
+            return {}
+
+        with pytest.raises(RuntimeError, match="COMMIT refused"):
+            w._call(db, committing_reader, True)
+        assert w._SAVEPOINT_RELEASE["on"] is False
+    finally:
+        db.rollback()
+        db.close()

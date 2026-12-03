@@ -1,3 +1,14 @@
+## 2026-12-03 (22:00 UTC, window N) — v2 LANE RECORDING IS ON (Shyam's paste: both True, 124 rows). THE FENCE IS NOT PROVEN ON THE BOX YET
+
+- Box witnessed: `app 5.251`, `sweeper 5.251`, head `ba9f3a6`; Terminal 2.26.0 `b097b98`; `.env` has
+  `BB_LANES_V2_RECORD=true` (backup `.env.bak-20261203-…`).
+- First witness run: INCOMPLETE, 21 of 21 NOT JUDGED (the script's own fault, fixed in 5.252), rollback clean.
+  **Until AN3 reads FENCE HOLDS the v1 pages are trusted on the fixture test only.** To turn off: remove the line
+  from `.env`, `docker compose up -d app sweeper`.
+- Shyam, 3 Dec: the Terminal "Plan" column reads INVALIDATED for most live symbols. Cause NOT KNOWN; being traced.
+- Shyam, 3 Dec: agents may build, but every result is checked here before it is handed over. A path an agent
+  says it never ran is not handed over unrun.
+
 ## 2026-12-03 (21:00 UTC, window N) — 5.251 MERGED, NOT DEPLOYED: the indicator check and the v2 fence witness
 
 - **Box last witnessed (Shyam's paste):** `app 5.249`, head `cdf24bc`; Terminal 2.25.0 `ec3c29c`. 5.250, 5.251 and
