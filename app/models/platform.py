@@ -430,3 +430,50 @@ def _forbid_quarantine_edits(mapper, connection, target):
 @_sa_event.listens_for(QuarantinedRow, "before_delete")
 def _forbid_quarantine_deletes(mapper, connection, target):
     raise QuarantineImmutable(f"quarantined_rows is append-only: refusing to delete row {target.id}")
+
+
+class Mt5CalendarValue(Base):
+    """MT5 ECONOMIC-CALENDAR VALUES as the MQL5 service `BBCalendarExport` wrote them and
+    `mt5_calendar_push.py` posted them (`POST /api/v1/calendar/mt5-actuals`). Stored BESIDE the news feed
+    (`economic_events`), never in it: the feed's own `actual` is untouched and nothing here is read by any
+    gate or decision (news_state, news_lens) -- display and evidence only.
+
+    APPEND-ONLY: one route inserts, none updates or deletes. A value that CHANGES (the actual arrives, a
+    previous is revised) is a NEW row; an identical re-push stores nothing. The newest row of a `value_id` is
+    the current reading; older rows are the history of what MT5 said and when we heard it.
+
+    ABSENT IS NOT ZERO: `actual` / `forecast` / `previous` / `revised_previous` are strings, NULL when MT5
+    had no value (MqlCalendarValue LONG_MIN), "0" when MT5 said zero.
+
+    A CLOCK NEEDS TWO WITNESSES: `server_epoch` is MT5's raw trade-server stamp (wall clock rendered as a
+    Unix value) and `gmt_offset_s` is TimeGMT-TimeTradeServer at write time, both kept as sent. `time_utc` is
+    derived here and is NULL (clock_status UNVERIFIED) when the row's own offset and the platform's broker
+    calendar disagree, or the stamp sits inside a clock-change window: never guessed.
+    `received_at` is THIS platform's clock when the row was stored; `written_gmt` is the Windows box's.
+    New TABLE (create_all); no column is added to an existing table."""
+
+    __tablename__ = "mt5_calendar_values"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(8), default="mt5")
+    value_id: Mapped[str] = mapped_column(String(24), index=True)
+    event_id: Mapped[str] = mapped_column(String(24), default="")
+    server_epoch: Mapped[int] = mapped_column(Integer)
+    gmt_offset_s: Mapped[int] = mapped_column(Integer)
+    written_gmt: Mapped[int] = mapped_column(Integer)
+    time_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    clock_status: Mapped[str] = mapped_column(String(24), default="")      # AGREE | CONVERTED_BY_CALENDAR | UNVERIFIED
+    clock_note: Mapped[str] = mapped_column(String(160), default="")
+    country: Mapped[str] = mapped_column(String(8), default="")
+    currency: Mapped[str] = mapped_column(String(8), default="", index=True)
+    title: Mapped[str] = mapped_column(String(255), default="")
+    importance: Mapped[str] = mapped_column(String(12), default="")        # NONE | LOW | MODERATE | HIGH
+    unit: Mapped[str] = mapped_column(String(16), default="")
+    multiplier: Mapped[str] = mapped_column(String(8), default="")
+    actual: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    forecast: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    previous: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    revised_previous: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    tool_version: Mapped[str] = mapped_column(String(16), default="")

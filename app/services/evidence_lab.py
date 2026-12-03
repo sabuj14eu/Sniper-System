@@ -207,6 +207,7 @@ def lab(db: Session) -> dict:
                                                  far_bucket_cuts,
                                                  mfe_mae_report, news_cut,
                                                  sensor_versions)
+    from app.services.lanes_v2 import lane_board as v2_lane_board
     from app.services.market_memory import memory_stats
 
     t0 = time.perf_counter()
@@ -225,6 +226,7 @@ def lab(db: Session) -> dict:
                     ("dist_cuts", distance_confounders),
                     ("phase1", phase1_coverage),
                     ("phase1_v2", phase1_v2_compare),
+                    ("lane_v2", v2_lane_board),
                     ("memory", memory_stats)):
         out[key], timings[key] = _section(key, fn, db)
     out["populations"] = POPULATIONS

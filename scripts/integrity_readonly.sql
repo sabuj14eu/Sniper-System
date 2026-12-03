@@ -434,7 +434,7 @@ FROM economic_events WHERE event_time BETWEEN now() - interval '14 days' AND now
 
 -- ───────────────────────── Q15 [W] lanes / paper outcomes and candidates
 SELECT 'Q15a lane_observations (90d): outcome set but evaluated_at NULL' AS label, COUNT(*) AS n, MIN(id)::text AS example
-FROM lane_observations WHERE created_at > now() - interval '90 days' AND outcome <> 'PENDING' AND evaluated_at IS NULL
+FROM lane_observations WHERE created_at > now() - interval '90 days' AND outcome NOT IN ('PENDING', 'PENDING_V2') AND evaluated_at IS NULL
 UNION ALL
 SELECT 'Q15b lane_observations (90d): evaluated before its own bar', COUNT(*), MIN(id)::text
 FROM lane_observations WHERE created_at > now() - interval '90 days' AND evaluated_at < bar_ts

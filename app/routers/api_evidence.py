@@ -250,7 +250,8 @@ def evidence_lanes_feed(engine: str = "", symbol: str = "", since: str = "", aft
     after_id = max(0, int(after_id))
     t0 = _parse_since(since)
 
-    q = db.query(L).filter(L.evaluated_at.isnot(None))
+    # the tape is the v1 engines' (JOB 4: v2-lane rows are read through their own columns and are never on it)
+    q = db.query(L).filter(L.evaluated_at.isnot(None), L.engine.in_(LANE_ENGINES))
     if engine:
         q = q.filter(L.engine == engine)
     if sym:

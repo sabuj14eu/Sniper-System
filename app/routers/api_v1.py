@@ -754,6 +754,27 @@ def compare_report_ingest(body: CompareReportIn, db: Session = Depends(get_db),
             "judged_by_the_board": row.by_admin}
 
 
+class Mt5CalendarIn(BaseModel):
+    """The CSV of the MQL5 service, row for row, as strings (an empty cell is an absent value, never zero)."""
+    tool: str = Field(default="mt5_calendar_push", pattern=r"^mt5_calendar_push$")
+    tool_version: str = Field(default="", max_length=16)
+    rows: list[dict] = Field(default_factory=list, max_length=5000)
+
+
+@router.post("/calendar/mt5-actuals")
+def mt5_calendar_actuals(body: Mt5CalendarIn, db: Session = Depends(get_db),
+                         user: User = Depends(api_user_write)):
+    """Store the MT5 economic-calendar values (actual / forecast / previous / revised previous) beside the feed.
+
+    Same door as the other write-backs of the Windows box: the reporter's key, write scope. APPEND-ONLY: it
+    inserts rows that are new or changed and says what it STORED, what was UNCHANGED, what it REJECTED (with
+    reasons) and how many rows have an UNVERIFIED clock. A push is not delivered until this reply says so.
+    Display and evidence only: no gate reads these rows, nothing is dispatched."""
+    from app.services import mt5_calendar
+
+    return mt5_calendar.ingest(db, user.id, {"rows": body.rows, "tool_version": body.tool_version})
+
+
 def api_or_brain(request: Request, db: Session = Depends(get_db),
                  x_brain_secret: str | None = Header(None)) -> str:
     """The bots hold the brain secret, reporters hold API keys; either may
@@ -827,11 +848,19 @@ def news_calendar_feed(hours_back: int = 24, hours_ahead: int = 72, impact: str 
             if hit:
                 row["official_actual"] = hit
         events.append(row)
+    # append-only: MT5's own calendar values (source "mt5") beside the feed's, never in place of them.
+    from app.services import mt5_calendar
+
+    ov = mt5_calendar.overlay(db, now, rows, now - timedelta(hours=back), now + timedelta(hours=ahead), want)
+    for ev, e in zip(events, rows):
+        if e.id in ov["by_event"]:
+            ev["mt5_actual"] = ov["by_event"][e.id]
     return {"rule": "news-calendar-v1", "as_of": now.isoformat(), "from": (now - timedelta(hours=back)).isoformat(),
             "to": (now + timedelta(hours=ahead)).isoformat(), "count": len(events), "events": events,
             "calendar": {"state": state, "age_min": age, "max_age_min": FEED_MAX_AGE_H * 60,
                          "last_post_at": facts["last_post_at"].isoformat() if facts.get("last_post_at") else None,
                          "source": facts.get("source")},
+            "mt5": ov["block"], "mt5_events": ov["own"],
             "official": {k: official[k] for k in ("rule", "state", "as_of", "age_s", "indicators", "with_actual", "note") if k in official},
             "note": ("forecast / previous / actual are the feed's own strings; null is UNKNOWN. When calendar.state "
                      "is not FRESH an empty list is UNKNOWN, not 'no news'. Not a direction; gates nothing.")}

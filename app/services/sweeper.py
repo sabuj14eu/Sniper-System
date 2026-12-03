@@ -341,6 +341,16 @@ def run_sweep(db: Session) -> dict:
             result["lane_scored"] = n
     except Exception:
         log.exception("phase-1 collector failed")
+    # JOB 4 — the v2 lane engines record their own rows (OFF unless BB_LANES_V2_RECORD=true; a no-op then).
+    try:
+        from app.services.lanes_v2 import record_all_v2
+
+        n = record_all_v2(db)
+        if n:
+            result["lane_obs_v2"] = n
+    except Exception:
+        db.rollback()
+        log.exception("lanes-v2 recorder failed")
     # lane-resolve-v2 — the SECOND reading of the same rows, in its own columns and its own step, so a
     # failure here cannot reach the v1 scorer above. Returns 0 while the columns are not migrated.
     try:

@@ -26,7 +26,8 @@ from sqlalchemy.orm import Session
 
 from app.models.trading import Candle, LaneObservation
 from app.models.user import utcnow
-from app.services.collector import GIVE_UP_AFTER, HORIZON_H
+from app.services.collector import GIVE_UP_AFTER
+from app.services.lanes_v2 import HORIZON_ALL as HORIZON_H, V2_ENGINES   # v1 horizons + the v2 lanes' (same hours)
 from app.services.market_time import TF_SECONDS, aware, closed_only
 from app.services.resolve_v2 import RULESET_V2, resolve_v2
 
@@ -171,7 +172,7 @@ def compare(db: Session) -> dict:
                                                   "NO_TP_AFTER_FILL_1M")))),
                      n_if(L.fill_bar_v2 == "TP_AFTER_FILL_1M"),
                      n_if(L.outcome != L.outcome_v2))
-            .filter(L.evaluated_v2_at.isnot(None), L.outcome_v2 != "NO_DATA")
+            .filter(L.evaluated_v2_at.isnot(None), L.outcome_v2 != "NO_DATA", L.engine.notin_(V2_ENGINES))
             .group_by(L.engine).order_by(L.engine).all())
     for r in rows:
         v2 = _side(r[6], r[7], r[8], r[9])
@@ -180,7 +181,8 @@ def compare(db: Session) -> dict:
                              "outcome_differs": int(r[12] or 0),
                              "low_sample": (v2["tp1"] + v2["sl"]) < LOW_SAMPLE_N})
     pending = (db.query(func.count(L.id))
-               .filter(L.decision.in_(("BUY", "SELL")), L.entry.isnot(None), L.evaluated_v2_at.is_(None))
+               .filter(L.decision.in_(("BUY", "SELL")), L.entry.isnot(None), L.evaluated_v2_at.is_(None),
+                       L.engine.notin_(V2_ENGINES))
                .scalar() or 0)
     out["not_read_yet"] = int(pending)
     return out

@@ -112,7 +112,8 @@ def test_v2_is_not_wired_into_any_engine_or_page():
     constitution a NEW versioned engine, not an edit to auto-v1 / scalp / session / swing-v1."""
     hits = [str(p.relative_to(ROOT)) for p in (ROOT / "app").rglob("*") if p.suffix in (".py", ".html")
             and p.name != "structure.py" and ("classify_v2" in p.read_text() or "structure-v2" in p.read_text())]
-    assert hits == []
+    # JOB 4 wires it, on purpose, into the NEW v2 lane engines only (services/lanes_v2.py); no v1 engine, no page
+    assert hits == ["app/services/lanes_v2.py"]
     from app.services import structure
 
     assert structure.RULE == "structure-v1" and structure.RULE_V2 == "structure-v2"

@@ -90,7 +90,8 @@ def test_v3_is_wired_into_no_recorder():
     by the Workspace page's badge (app/routers/dashboard.py)."""
     hits = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "app").rglob("*.py")
                   if "session_of_v3" in p.read_text() or "current_session_v3" in p.read_text())
-    assert hits == ["app/routers/dashboard.py", "app/services/market_time.py"]
+    # JOB 4: the NEW v2 lane engines (services/lanes_v2.py) read it; the v1 recorders still do not
+    assert hits == ["app/routers/dashboard.py", "app/services/lanes_v2.py", "app/services/market_time.py"]
     assert '"session_rule": "session-clock-v2"' in (ROOT / "app/services/collector.py").read_text()
 
 

@@ -1510,6 +1510,18 @@ cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-
 Correct: `Fast-forward`, both services `running`, `app 5.249`, `sweeper 5.249`. Then on Windows: W2 (compare 1.1.1)
 and the repair fetch line of the reporter README (repair 1.0.2).
 
+## 5.250 — AM1 (the update: v2 lane engines OFF by default, calendar actuals table). Witnessed on 3 Dec: branch `claude/quirky-davinci-8wvfxd`, `app 5.249`, head `cdf24bc`
+
+### AM1 — the update to 5.250 (rebuilds `app` and `sweeper`; creates one empty table on start; moves no row)
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.250"' app/version.py || { echo "the branch does not carry 5.250 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== AM1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: `Fast-forward`, both services `running`, `app 5.250`, `sweeper 5.250`. The v2 lanes stay OFF until
+`BB_LANES_V2_RECORD=true` is set by an explicit decision. The calendar shows `mt5.state` NEVER until the Windows
+push tool's first run (reporter README, "Calendar ACTUALS from MT5").
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

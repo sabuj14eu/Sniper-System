@@ -1,3 +1,17 @@
+## 2026-12-03 (20:00 UTC, window N) — 5.250 MERGED, NOT DEPLOYED: JOB 4 first build (v2 lanes, OFF) and the calendar's ACTUAL from MT5 (NOT COMPILED)
+
+- **Box last witnessed:** `app 5.249`, head `cdf24bc`. 5.250 is NOT SEEN on the box. Update: runbook AM1.
+- **v2 lanes:** `auto-v2 / scalp-v2 / session-v2 / swing-v2`, recording OFF (`BB_LANES_V2_RECORD`). Before it is
+  turned on: read v1 headline numbers (coverage, lane cells, desk distance cuts) on the box, turn on, read again
+  after one sweep: they must be identical. The fence is proven on fixtures only. Row growth about doubles.
+- **Calendar actuals:** `BBCalendarExport.mq5` NOT COMPILED, never run. Owner steps in the reporter README.
+  NOT KNOWN: match rate against the feed; whether the broker clock passes (else rows are held UNVERIFIED).
+- **Owed, small:** Terminal sentence must read `entry_state` (PAST) ; `integrity_report` heading "close before
+  open" is wrong (rows have open = close); compare counts a doubled-stamp bar twice; v2 board has no plan count;
+  no Engineering check for MT5 calendar staleness; NRTR plan with TP1 below price not investigated.
+- **Owed, Shyam asked 3 Dec:** check the indicators themselves against reference values (check 3). NOT DONE.
+- **Tomorrow:** the 03:10 daily compare on 1.1.1 (expect MATCH, report #2). NOT SEEN.
+
 ## 2026-12-03 (16:00 UTC, window N) — THE CANDLE REPAIR IS PROVEN ON EVERY WINDOW THE TOOLS CAN READ. 5.249 on the box (witnessed). JOB 1 CLOSED except the items named here
 
 - **Witnessed:** `app 5.249`, `sweeper 5.249`, head `cdf24bc`; Windows `mt5_repair` 1.0.2 (`b9f95354…ffbf`),
