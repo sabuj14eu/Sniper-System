@@ -143,7 +143,7 @@
       {% if ny.get('facts') %}
       <div class="text-[10px] font-mono text-slate-600 mt-1">facts: bar {{ ny.facts.bar_open_ts.strftime('%H:%M') }}–{{ ny.facts.bar_close_ts.strftime('%H:%M') }} UTC · close {{ ny.facts.close | px(symbol) }}
         · edge {{ ny.facts.broken_edge | px(symbol) if ny.facts.broken_edge is not none else '—' }} · dist {{ ny.facts.distance_atr if ny.facts.distance_atr is not none else '—' }} ATR
-        · ATR({{ ny.facts.atr_tf }}) {{ ny.facts.atr if ny.facts.atr is not none else 'UNKNOWN' }} · ATR vintage {{ ny.facts.atr_vintage_ts.strftime('%H:%M') if ny.facts.atr_vintage_ts else '?' }} UTC bar ({{ ny.facts.atr_bars }} bars) · retest ≤ {{ ny.facts.retest_atr }} ATR · phase {{ ny.phase }}</div>
+        · <span title="simple mean of the last 14 true ranges, not Wilder's ATR">ATR({{ ny.facts.atr_tf }})</span> {{ ny.facts.atr if ny.facts.atr is not none else 'UNKNOWN' }} · ATR vintage {{ ny.facts.atr_vintage_ts.strftime('%H:%M') if ny.facts.atr_vintage_ts else '?' }} UTC bar ({{ ny.facts.atr_bars }} bars) · retest ≤ {{ ny.facts.retest_atr }} ATR · phase {{ ny.phase }}</div>
       {% endif %}
       {{ ny_timeline(ny, symbol) }}
     </div>
@@ -570,7 +570,7 @@
     {% if mkt %}<span class="text-[10px] align-middle rounded px-1.5 py-0.5 {{ 'bg-emerald-900/60 text-emerald-300' if mkt.open else 'bg-amber-900/60 text-amber-300' }}">
       {{ 'OPEN · ' + mkt.kind if mkt.open else 'CLOSED' }}</span>{% endif %}</span>
   <span class="text-slate-400">last <b class="font-mono text-white">{{ v.last_close | px(v.symbol) if v.last_close else '—' }}</b></span>
-  <span class="text-slate-400">ATR(15m) <span class="font-mono">{{ v.atr | round(5) if v.atr else '—' }}</span>
+  <span class="text-slate-400"><span title="simple mean of the last 14 true ranges, not Wilder's ATR">ATR(15m)</span> <span class="font-mono">{{ v.atr | round(5) if v.atr else '—' }}</span>
     <span class="text-[10px] text-slate-600">— each lane below uses ITS OWN timeframe's ATR</span></span>
   <span class="text-slate-400">candles <b class="{{ 'text-emerald-400' if v.freshness.candles == 'LIVE' else 'text-amber-400' }}">{{ v.freshness.candles }}</b></span>
   {# v5.16 — "news LOW" here beside "news risk HIGH" in the Brief was

@@ -1,3 +1,38 @@
+## 5.251 — the indicators checked against textbook formulas and TA-Lib; a box witness for the v2-lane fence
+
+**No schema change. No migration. No route change. No engine changed; no number a frozen engine reads was
+touched.** Deploy: runbook block **AN1**. Full table: `docs/INDICATOR_CHECK_2026-12-03.md`.
+
+- **Why (Shyam, 3 Dec): "all those indicators were made by a model, so check them."** Result in one line: EMA,
+  VWAP (UTC-day anchor), Wilder RSI on the position card and the house rules equal their references; **the value
+  called ATR14 is the simple mean of 14 true ranges, not Wilder's (up to 19% apart on random walks); the RSI the
+  conditions use is not Wilder's (up to 27 points apart at the worst bar).** Both are pinned as KNOWN DEVIATIONS
+  and labelled; neither is changed, because frozen engines and recorded history read them. A Wilder-based engine
+  would be a NEW versioned engine and is NOT built.
+- Checked on synthetic series only. NOT SEEN on box data. EA-reported panel indicators, stockhunter/cryptohunter,
+  Pine and the Terminal port were NOT checked.
+- Built by a lower-cost agent, failing tests first; the ATR finding was recomputed by hand here and the witness
+  script's rollback path was read line by line. The witness has NEVER run on Postgres.
+
+**Indicator check (FIVE_CHECKS check 3) — tests, one new function wired to nothing, honest labels. NO schema change, NO number any engine reads changed.**
+
+- `tests/test_indicator_reference.py` (81 cases): every indicator with a standard definition is compared with an
+  independent textbook reference written in the test, on a hand-derived 5-bar series and on five seeded 500-bar random
+  walks, and with TA-Lib 0.8.3 as a second witness (tests skip without it; TA-Lib is not a dependency).
+- Result: EMA (SMA seed), Wilder RSI (`rsi_wilder`, position card), compression, volume ratio, VWAP on the UTC day, the
+  swing rule, the market-state measures and the 200-day ratio are IDENTICAL to the reference. `scanner.atr` is a simple
+  mean of 14 true ranges (not Wilder: max relative difference 0.15-0.19 on the walks) and `scanner.rsi` is the simple-average
+  RSI (max 24-27 RSI points from Wilder's). Both are pinned as `KNOWN_DEVIATION` tests; nothing frozen was changed.
+- NEW, beside the old one, wired to nothing: `scanner.atr_wilder` (+ `ATR_RULE`). A test fails if any other file names it.
+- Labels (display only, text appended): the market-state card says "ATR14 / ATR100 (simple mean of TR, not Wilder)";
+  the chart's event-move line says "range-ATR ... (mean of high-low over the last 14 bars, gaps not counted)" because that
+  number (`market_map`) is a mean RANGE, not ATR; the desk / chart ATR(15m) labels carry a hover note.
+- `scripts/v2_fence_witness.py` (`python -m scripts.v2_fence_witness`): the live-database witness of the v2-lane fence.
+  One transaction; reads every v1 reader; deletes the v2 rows INSIDE it; reads again; ALWAYS rolls back and re-counts.
+  Refuses autocommit; a commit inside it is refused. Tested on SQLite only (`tests/test_v2_fence_witness.py`).
+- `scripts/integrity_report.py`: heading 2 now says what the condition is (`close_time < open_time`, strictly) and an INFO line
+  counts rows with `close_time = open_time`, which the list never contained.
+
 ## 5.250 — four v2 lane engines beside the frozen ones (recording OFF by default); the calendar's ACTUAL from MT5; a plan the price has already passed says so
 
 **Schema: ONE NEW TABLE `mt5_calendar_values` (created on start by `create_all`; no ALTER, no migration script).

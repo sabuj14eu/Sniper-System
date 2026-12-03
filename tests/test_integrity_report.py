@@ -63,6 +63,7 @@ def test_the_report_lists_wrong_symbol_links_on_canonical_names_and_changes_noth
         assert f"trades.id {alias} " not in out.split("close before open")[0]       # an alias is the same instrument
         assert "same instrument under another stored name" in out
         assert f"trades.id {back} " in out.split("close before open")[1]
+        assert "STRICTLY" in out and "close_time EQUAL to open_time" in out
         assert "FUTURE_DATED" in out and "STOP_WRONG_SIDE" in out and "IREP-GOLD" in out
         assert (db.query(Trade).count(), db.query(Signal).count()) == before
         db.expire_all()

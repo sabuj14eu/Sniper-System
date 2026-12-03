@@ -1,3 +1,15 @@
+## 2026-12-03 (21:00 UTC, window N) — 5.251 MERGED, NOT DEPLOYED: the indicator check and the v2 fence witness
+
+- **Box last witnessed (Shyam's paste):** `app 5.249`, head `cdf24bc`; Terminal 2.25.0 `ec3c29c`. 5.250, 5.251 and
+  Terminal 2.26.0 are NOT SEEN on the box. One update line (AN1) carries both platform versions.
+- **INDICATOR FINDINGS (docs/INDICATOR_CHECK_2026-12-03.md), decisions open:** "ATR14" is a simple mean of true
+  range, not Wilder; the conditions' RSI is not Wilder; the chart's event-move "ATR" has no gap term; the live
+  snapshot VWAP window is 121 bars (wrong day anchor on 1m/5m). Labelled and pinned, NOT changed. A Wilder-based
+  engine = new versioned engine, NOT built, Shyam's decision. Synthetic series only; box data NOT SEEN.
+- **v2 lanes:** Shyam said turn on (3 Dec). Order: AN1, AN2 witness, flag line, one sweep, AN3.
+- **integrity_report:** the list is strictly close < open; the "19 rows with open = close" read of 3 Dec is NOT
+  EXPLAINED; a new INFO line counts equal rows.
+
 ## 2026-12-03 (20:00 UTC, window N) — 5.250 MERGED, NOT DEPLOYED: JOB 4 first build (v2 lanes, OFF) and the calendar's ACTUAL from MT5 (NOT COMPILED)
 
 - **Box last witnessed:** `app 5.249`, head `cdf24bc`. 5.250 is NOT SEEN on the box. Update: runbook AM1.
