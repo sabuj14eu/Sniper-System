@@ -48,7 +48,7 @@
     <label><span class="text-xs text-slate-500">Max VWAP dist (ATR)</span>
       <input name="max_vwap" type="number" step="0.05" value="{{ params.get('max_vwap','') }}"
              class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
-    <label><span class="text-xs text-slate-500">RSI min / max</span>
+    <label><span class="text-xs text-slate-500" title="the condition reads the simple-average RSI(14): the plain mean of the last 14 changes. It is not Wilder's smoothed RSI and the two differ by a few points.">RSI min / max <span class="text-slate-600">(simple-average RSI, not Wilder's)</span></span>
       <div class="flex gap-1 mt-1">
         <input name="rsi_min" type="number" min="0" max="100" value="{{ params.get('rsi_min','') }}" placeholder="min"
                class="w-1/2 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
@@ -110,7 +110,7 @@
 
 <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto mb-6">
 <table class="data w-full">
-<tr><th></th><th>Symbol</th><th>Trend</th><th>Regime</th><th>Score</th><th>Zone</th><th>Council</th><th>News</th><th>RSI</th><th>VWAPΔ</th><th>Struct</th></tr>
+<tr><th></th><th>Symbol</th><th>Trend</th><th>Regime</th><th>Score</th><th>Zone</th><th>Council</th><th>News</th><th title="RSI(14) as the plain mean of the last 14 changes: the number scan conditions read. Not Wilder's.">RSI simple</th><th title="RSI(14) with Wilder's smoothing over the closed bars read (up to 121): the standard figure. Display only: no condition reads it. — when the bars did not move at all.">RSI Wilder</th><th>VWAPΔ</th><th>Struct</th></tr>
 {% for r in result.matches %}
 <tr class="cursor-pointer" onclick="document.getElementById('why-{{ loop.index }}').classList.toggle('hidden')">
   <td class="text-slate-600">▸</td>
@@ -122,10 +122,11 @@
   <td>{% if r.council_total %}{{ r.council_approve }}/{{ r.council_total }}{% else %}—{% endif %}</td>
   <td>{{ badge(r.news, 'red' if r.news=='HIGH' else 'yellow' if r.news=='ELEVATED' else 'green') }}</td>
   <td>{{ r.rsi if r.rsi is not none else '—' }}</td>
+  <td class="text-slate-400">{{ r.rsi_wilder if r.get('rsi_wilder') is not none else '—' }}</td>
   <td>{{ r.vwap_dist_atr if r.vwap_dist_atr is not none else '—' }}</td>
   <td class="text-xs">{{ r.structure or '—' }}</td>
 </tr>
-<tr id="why-{{ loop.index }}" class="hidden"><td></td><td colspan="10" class="bg-slate-950/60 py-2">
+<tr id="why-{{ loop.index }}" class="hidden"><td></td><td colspan="11" class="bg-slate-950/60 py-2">
   <div class="grid md:grid-cols-4 gap-1 text-xs">
     {% for c in r.checks %}
     <div class="flex justify-between bg-slate-800/40 rounded px-2 py-1">
