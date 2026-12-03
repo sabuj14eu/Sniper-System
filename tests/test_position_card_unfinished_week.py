@@ -12,7 +12,7 @@ from app.services import position_card as PC
 U = timezone.utc
 
 
-def _days(n, last_day, close_of=lambda i: 100.0 + (i % 7) * 3.0 + i * 0.05):
+def _days(n, last_day, close_of=lambda i: 100.0 + (i * 37) % 23 + i * 0.01):
     """n closed daily bars ending on `last_day` (a date at 00:00 UTC), oldest first."""
     out = []
     for i in range(n):

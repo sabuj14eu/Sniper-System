@@ -66,6 +66,39 @@ def weekly_closes(days: list[tuple]) -> list[float]:
     return out
 
 
+def week_start(ts) -> datetime:
+    """Monday 00:00 UTC of the ISO week `ts` falls in."""
+    ts = _aware(ts)
+    return (ts - timedelta(days=ts.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def week_is_unfinished(last_ts, now: datetime) -> bool:
+    """True while the ISO week of the newest daily bar has not ended (before the next Monday 00:00 UTC). The ISO
+    week is the grouping `weekly_closes` uses, so this is the same week by construction. On a Saturday a 24/5
+    market's week is in fact over; it still reads unfinished here until Monday — said on the row, not guessed."""
+    return _aware(now) < week_start(last_ts) + timedelta(days=7)
+
+
+def closed_weekly_closes(days: list[tuple], now: datetime) -> list[float]:
+    """`weekly_closes` without the week that has not ended (v5.248, FIVE_CHECKS item 7)."""
+    weeks = weekly_closes(days)
+    if days and week_is_unfinished(days[-1][0], now):
+        return weeks[:-1]
+    return weeks
+
+
+def _unfinished(row: dict, unfinished: bool, last_ts, closed_value, closed_text: str) -> dict:
+    """Append-only keys on a weekly row: `value` and `text` keep the number every reader already has (it
+    includes the newest daily close as the unfinished week's "weekly close"); the closed-weeks-only figure and
+    the sentence that says so ride beside it."""
+    note = ""
+    if unfinished:
+        note = (f"includes the unfinished week (the week of Monday {week_start(last_ts).date().isoformat()}, "
+                f"read through the newest closed daily bar) — on closed weeks only: {closed_text}")
+    return {**row, "includes_unfinished_week": unfinished, "closed_weeks_value": closed_value,
+            "closed_weeks_text": closed_text, "unfinished_note": note}
+
+
 def rsi(closes: list[float], n: int = RSI_N) -> float | None:
     """Wilder's RSI of the last value. None under n + 1 closes."""
     if len(closes) < n + 1:
@@ -123,17 +156,27 @@ def build(symbol: str, days: list[tuple], now: datetime) -> dict:
         rows.append(_row("mayer", "Price ÷ 200-day average", None, "", f"needs {FLOOR} closed daily bars; {len(closes)} are stored"))
 
     weeks = weekly_closes(days)
+    # v5.248 — the last entry of `weeks` is the UNFINISHED week whenever the newest daily bar is mid-week. The
+    # two weekly rows keep their number (the Terminal reads `value` through /api/v1) and now say what it
+    # includes, with the closed-weeks-only figure beside it. Display only: nothing reads this card.
+    unfinished = week_is_unfinished(last_ts, now)
+    closed_w = weeks[:-1] if unfinished else weeks
     if len(weeks) >= WEEKS:
         avg = sum(weeks[-WEEKS:]) / WEEKS
-        rows.append(_row("w200", "Price ÷ 200-week average", round(close / avg, 3), f"{close / avg:.2f}×",
-                         "the same ratio on a four-year average of weekly closes"))
+        w200 = _row("w200", "Price ÷ 200-week average", round(close / avg, 3), f"{close / avg:.2f}×",
+                    "the same ratio on a four-year average of weekly closes")
     else:
-        rows.append(_row("w200", "Price ÷ 200-week average", None, "", f"needs {WEEKS} weekly closes; {len(weeks)} are stored"))
+        w200 = _row("w200", "Price ÷ 200-week average", None, "", f"needs {WEEKS} weekly closes; {len(weeks)} are stored")
+    c_avg = sum(closed_w[-WEEKS:]) / WEEKS if len(closed_w) >= WEEKS else None
+    rows.append(_unfinished(w200, unfinished and w200["value"] is not None, last_ts,
+                            round(close / c_avg, 3) if c_avg else None, f"{close / c_avg:.2f}×" if c_avg else UNKNOWN))
 
     r = rsi(weeks)
-    rows.append(_row("rsi_w", f"Weekly RSI ({RSI_N})", r, f"{r:.1f}" if r is not None else "",
-                     "0 to 100; a measure of how one-sided the last weeks' closes were — not a signal by itself"
-                     if r is not None else f"needs {RSI_N + 1} weekly closes; {len(weeks)} are stored"))
+    rsi_w = _row("rsi_w", f"Weekly RSI ({RSI_N})", r, f"{r:.1f}" if r is not None else "",
+                 "0 to 100; a measure of how one-sided the last weeks' closes were — not a signal by itself"
+                 if r is not None else f"needs {RSI_N + 1} weekly closes; {len(weeks)} are stored")
+    c_r = rsi(closed_w)
+    rows.append(_unfinished(rsi_w, unfinished and r is not None, last_ts, c_r, f"{c_r:.1f}" if c_r is not None else UNKNOWN))
 
     year = [d for d in days if _aware(d[0]) >= last_ts - timedelta(days=365)]
     hi52, lo52 = max(d[1] for d in year), min(d[2] for d in year)

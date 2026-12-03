@@ -14,7 +14,7 @@
       <tr class="pc-row border-t border-slate-800 align-top" data-key="{{ r.key }}">
         <td class="py-1 pr-3 text-slate-300">{{ r.name }}</td>
         <td class="py-1 pr-3 text-right font-mono text-slate-100">{% if r.value is none %}<span class="text-slate-500">UNKNOWN</span>{% else %}{{ r.text }}{% endif %}</td>
-        <td class="py-1 text-slate-500">{{ r.what }}{% if r.history %}<div class="text-slate-400">{{ r.history }}</div>{% endif %}</td>
+        <td class="py-1 text-slate-500">{{ r.what }}{% if r.history %}<div class="text-slate-400">{{ r.history }}</div>{% endif %}{% if r.unfinished_note %}<div class="pc-unfinished text-amber-300">{{ r.unfinished_note }}</div>{% endif %}</td>
       </tr>{% endfor %}
     </tbody>
   </table>
