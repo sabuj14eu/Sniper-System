@@ -1,3 +1,11 @@
+## 2026-12-04 (00:00 UTC, window N) — 5.254 MERGED, NOT DEPLOYED: the planner no longer lets an EA row hide the brain's plan
+
+- Box last witnessed: `app 5.252`, head `72b0af4`. 5.253 and 5.254 NOT SEEN on the box (one line: AQ1).
+- **Bot-side decisions, not touched here:** 18 symbols have no bias row and no v18 signal (AAPL ADA ANT AUDUSD BNB
+  DOT EURGBP EURJPY GBPJPY GBPUSD GER40 LTC NZDUSD SOL US500 USDCAD USDCHF VIX); council 7 days: 17 approved, 52
+  rejected (SILVER "grade D below council bar", US30 "HTF alignment False", OIL "no edge").
+- After AQ1: AN3 must read FENCE HOLDS; AO2 should show BTC-like rows READY while their brain row is under 12h.
+
 ## 2026-12-03 (23:00 UTC, window N) — box at 5.252 / Terminal 2.27.0 (Shyam's paste). FENCE: 20 of 21 SAME on box data; the 21st and the rollback line wait for 5.253
 
 - Witnessed: `app 5.252`, `sweeper 5.252`, head `72b0af4`; Terminal 2.27.0 `d77b127`, acceptance 4402 checks 0 FAIL.

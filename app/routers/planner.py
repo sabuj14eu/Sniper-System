@@ -150,11 +150,22 @@ def build_plan(db: Session, symbol: str, now: datetime,
     lifecycle match — without it the plan never claims broker state."""
     if snap is None:
         snap = scanner.build_snapshot(db, symbol, "15m")
-    sig = (db.query(Signal).filter(Signal.symbol == symbol,
-                                   Signal.created_at >= now - timedelta(hours=48))
+    # v5.254 — WHOSE PLAN IS IT. Until 3 Dec 2026 this took the newest row of ANY sender, so an NQ-EA row (the
+    # EAs write hundreds a day) hid the brain's standing plan the moment it arrived (box, 3 Dec: BTC `v18 approved
+    # 17:48` under one `NQ-EA pending` row). brain_view fixed the same fault on 25 Nov (v5.234). The plan is the
+    # BRAIN's newest row; another sender's newest row rides beside it under its own name, never in its place.
+    from app.services.brain_view import BRAIN_SYSTEM
+
+    recent = (Signal.symbol == symbol, Signal.created_at >= now - timedelta(hours=48))
+    sig = (db.query(Signal).filter(*recent, Signal.system == BRAIN_SYSTEM)
            .order_by(Signal.created_at.desc()).first())
+    other = (db.query(Signal.system, Signal.status, Signal.created_at).filter(*recent, Signal.system != BRAIN_SYSTEM)
+             .order_by(Signal.created_at.desc()).first())
 
     plan = {"symbol": symbol, "snap": snap, "signal": sig, "why": [], "conflicts": [],
+            "signal_rule": "brain-rows-only-v1",
+            "other_sender_newest": ({"system": other[0], "status": other[1], "created_at": other[2]}
+                                    if other else None),
             "gates": gate_trace(snap, sig, now)}
     trend, zone, news = snap.get("trend"), snap.get("zone"), snap.get("news")
 
