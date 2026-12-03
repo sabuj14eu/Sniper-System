@@ -1,3 +1,20 @@
+## 2026-12-03 (15:00 UTC, window N) — 5.249 BUILT (compare 1.1.1, repair 1.0.2); the three open candle items each have a named cause; a Terminal sentence to examine
+
+- **Read from the per-series lines (his paste):** (1) clock-change Sunday: BTC, ETH 15m 8 Mar 2026 and BTC 15m 9 Mar
+  2025, SHIFTED 64 by +1 h each, in place — REAL; `mt5_repair` 1.0.2 can mend it (dry run first). (2) 2-8 Nov 2026:
+  1m only, MISSING 1,358-7,735 per symbol, everything held is identical — a GAP; the dry run of 1.0.1 was started
+  (GOLD: insert 1824, overwrite 0, remove 0; the rest NOT SEEN, task still running). (3) last seven days: DOT 1m
+  identical 8673 of 8673 yet SHIFTED 15, AAPL 3 — FALSE, fixed in `mt5_compare` 1.1.1; VIX 1m one bar off by 0.01
+  is real and unexplained (10 such bars in 2-8 Nov, max 0.04).
+- **OWED:** AL1 (5.249), then W2 + the repair fetch line on Windows, then the dry runs: Nov gap (apply after read),
+  the two March windows on 15m.
+- **TERMINAL, TO EXAMINE (his SILVER paste, 13:17 UTC):** desk lane Swing 4h `SELL LIMIT` entry 46.242 with the
+  price at 46.521, and the card says "Wait for the price to come down to 46.242, then sell". A sell limit under
+  the price fills at once at a broker; on paper the lane waits for a touch. NOT KNOWN which the lane means, or
+  whether that plan had already filled when the price ran up through its entry. Same card: take profit 17.9% away
+  (8.4R). And the NRTR EA BUY whose take profit 1 is already BELOW the price while it "waits to be approved".
+  Belongs to check 4 (strategy logic) and Job 4; the card's sentence follows the price side by design (tests).
+
 ## 2026-12-03 (14:00 UTC, window N) — THE PROOF RUN IS READ: OCT 2026 IS PROVEN; THREE THINGS ARE NOT. DB-07 twins ARCHIVED (20). The standing check stored report #1: DIFFERENCES FOUND
 
 - **DB-07: DONE on the box.** Batch `account-twins-20261203T124702Z-118b56`, 20 rows archived, backup
