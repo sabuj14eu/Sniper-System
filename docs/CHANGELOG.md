@@ -1,3 +1,41 @@
+## 5.254 — another sender's row no longer hides the brain's plan (the planner read the newest signal of ANY sender)
+
+**No schema change. No migration. No route change. No frozen engine changed. BEHAVIOUR CHANGED in the planner's
+choice of signal (display: the platform never trades): a symbol can now read READY / EXPIRED / BRAIN REJECTED from
+the brain's own newest row where it read WAIT or NO TRADE because an EA row sat on top.** Deploy: runbook **AQ1**.
+
+- **Seen on the box, 3 Dec 18:20 UTC (Shyam: "everyone finds trades but the brain cannot"):** `BTC | v18 approved
+  12-03 17:48 | newer_rows 1 | newest NQ-EA pending`; USDJPY approved 2 Dec 11:30 under 86 newer rows. Brain rows
+  of 7 days: approved 17, rejected 52. Per-symbol read (AO2): 18 symbols `bias: NO ROW`.
+- **Cause:** `planner.build_plan` took the newest `signals` row of any sender in 48h. The NRTR EAs write hundreds a
+  day under `NQ-EA`; none goes through the council. `brain_view` fixed the same fault on 25 Nov (5.234); the
+  planner kept it.
+- **Fix:** the plan is the brain's newest row (`system == v18`, which includes the session caller's `SC-` ids).
+  New append-only plan keys `signal_rule = brain-rows-only-v1` and `other_sender_newest` (system, status, time).
+  Test written first and seen failing (WAIT where READY was due):
+  `tests/test_plan_state_reason.py::test_another_senders_newer_row_does_not_hide_the_brains_plan`.
+- **NOT a platform matter, Shyam's decisions on the bot side:** 18 symbols get no bias and no v18 signal at all
+  (the brain does not look at them); the council rejected 52 of 69 in 7 days.
+- DecisionRecord rows written before this release keep the old reading; nothing is rewritten.
+
+## 5.253 — the v2 fence witness read a busy box as a failed rollback, and a clock age as an unstable reader
+
+**No schema change. No migration. No route change. No engine changed. One script and its test.** Deploy: runbook
+block **AP1**.
+
+- **Seen on the box, 3 Dec, 5.252 (the fixed script's first run on PostgreSQL):** 20 of 21 readers `SAME` with and
+  without 440 v2 rows; `workspace.radar_rows NOT JUDGED UNSTABLE`; `v2 rows 454 (before 440) - NOT UNCHANGED`;
+  `VERDICT: ROLLBACK CHECK FAILED`.
+- **Read here:** the count went UP by 14. A delete that had been committed would have left about 14 rows, not 454.
+  The sweeper recorded 14 new v2 rows while the witness ran; the check compared two totals on a live table. That
+  is a fault of the check, not of the rollback. It is still only an inference until the next run reads unchanged.
+- **Fix 1:** the rollback is judged on the rows that existed at the start (id <= the newest v2 id seen then);
+  rows recorded meanwhile are printed on their own line.
+- **Fix 2:** `radar_rows` carries clock ages (candle `age_min`, bias `stale_h`) that move between two calls. The
+  witness now compares its lane-derived part only (`adaptive` per symbol). The fixture fence test still compares
+  the whole row.
+- **Standing result from that run:** 20 v1 read models were identical with and without the v2 rows on box data.
+
 ## 5.252 — the v2 fence witness could not judge on PostgreSQL (fixed); the plan state now says WHY (the Terminal's INVALIDATED was the adapter's word for NO TRADE)
 
 **No schema change. No migration. No route change. No engine changed. PART 1: one script and its test. PART 2: new keys, display only.** Deploy: runbook

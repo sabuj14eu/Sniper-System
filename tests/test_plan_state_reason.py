@@ -169,3 +169,22 @@ def test_next_plan_is_not_known_and_snapshot_carries_the_keys(_clean):
     assert d["next_plan_at"] is None and "NOT KNOWN" in d["next_plan_note"]
     for k in ("status", "reason", "plan_state_reason", "plan_state_since"):    # old keys kept, new ones appended
         assert k in d
+
+
+def test_another_senders_newer_row_does_not_hide_the_brains_plan(_clean):
+    """Box, 3 Dec 18:20 UTC: BTC `v18 approved 17:48` with one newer row on top, `NQ-EA pending` -- the planner
+    took the newest row of ANY sender, so the brain's standing plan stopped being shown the moment the EA wrote.
+    (brain_view fixed the same fault on 25 Nov, v5.234; the planner had kept it.) The plan is the BRAIN's newest
+    row; the other sender's row rides beside it under its own name."""
+    from app.models.trading import Signal
+    db = _clean
+    _candles(db)
+    _bias(db, "bullish", 1)
+    _sig(db, "approved", "BUY", age_h=2.0)
+    db.add(Signal(signal_id="EA-NEWER-1", system="NQ-EA", symbol=SYM, tf="15m", direction="SELL", entry=99.0,
+                  sl=101.0, tp1=95.0, status="pending", created_at=utcnow() - timedelta(minutes=5)))
+    db.commit()
+    p, e = _go(db)
+    assert p["status"] == "READY" and e["plan_state_code"] == "READY", p["reason"]
+    assert p["signal"].system == "v18"
+    assert p["other_sender_newest"]["system"] == "NQ-EA" and p["other_sender_newest"]["status"] == "pending"
