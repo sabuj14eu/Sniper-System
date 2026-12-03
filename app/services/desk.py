@@ -658,7 +658,15 @@ def verdict_board(db: Session, symbol: str, lanes: list | None = None) -> dict:
 
     from app.services import lane_cells as _lc
 
+    try:
+        from app.services.lanes_v2 import lane_board as _v2_board
+
+        v2_lanes = _v2_board(db, symbol)
+    except Exception as exc:                     # noqa: BLE001 -- a v2 fault never blanks the v1 board
+        v2_lanes = {"state": "FAULT", "fault": f"{type(exc).__name__}: {str(exc)[:140]}", "rows": [],
+                    "pooled_with_v1": False}
     return {
+        "v2_lanes": v2_lanes,        # JOB 4 -- the v2 engines as their own rows, never pooled with the rows below
         "rule": VERDICT_BOARD_RULE, "symbol": symbol, "rows": rows,
         "lane_gates": lane_gates(),          # v5.248 — which gates each lane has (append-only, display)
         "cells_ready": ready, "cells_stale": stale, "cells_note": cells_note,
@@ -1196,6 +1204,49 @@ def live_distance(cand: dict, live_price: float | None) -> dict:
     return out
 
 
+PRICE_VS_ENTRY_RULE = "price-vs-entry-v1"
+
+
+def price_vs_entry(cand: dict, live_price: float | None) -> dict:
+    """Which side of the plan's entry the LIVE price (the desk header's) is on -- the question `distance_note`
+    cannot answer, because it measures against the lane's own closed bar, where a limit is AWAITING by
+    construction (the entry is the window's extreme, so the close is never beyond it). Display only.
+
+    PAST   the price has already reached or crossed the entry: a limit placed there now would fill at once, and
+           on paper (collector.resolve_detailed: SELL fills when a closed bar's high >= entry, BUY when its low
+           <= entry) the plan fills on the first closed bar after birth that reached the level -- the lane
+           does not re-arm it. From price alone this cannot say whether an order ever filled: a broker fact.
+    AHEAD  the level is still ahead of the price (the ordinary pending state).
+    `beyond_stop` / `r_if_filled` say where the price is relative to the plan's stop, in R, if it had filled at
+    the entry. Frozen engines are untouched: this reads a finished candidate."""
+    base = {"rule": PRICE_VS_ENTRY_RULE, "state": "NOT_APPLICABLE", "price": live_price, "entry": cand.get("entry"),
+            "beyond_stop": None, "r_if_filled": None, "note": ""}
+    if cand.get("decision") not in ("BUY", "SELL") or cand.get("entry") is None:
+        return base
+    ot = (cand.get("order_type") or f"{cand['decision']} LIMIT").upper()
+    if live_price is None or "LIMIT" not in ot:
+        return {**base, "state": "UNKNOWN" if live_price is None else "NOT_APPLICABLE",
+                "note": "no live price" if live_price is None else ""}
+    entry, sl = float(cand["entry"]), cand.get("sl")
+    sell = "SELL" in ot
+    past = live_price >= entry if sell else live_price <= entry
+    risk = abs(entry - float(sl)) if sl is not None else 0.0
+    r_now = (round((entry - live_price) / risk, 2) if sell else round((live_price - entry) / risk, 2)) if risk else None
+    beyond = None
+    if sl is not None:
+        beyond = live_price >= float(sl) if sell else live_price <= float(sl)
+    if not past:
+        return {**base, "state": "AHEAD", "beyond_stop": False,
+                "note": f"the entry {entry} is still ahead of the price {live_price}: the {ot.lower()} waits for it"}
+    return {**base, "state": "PAST", "beyond_stop": beyond, "r_if_filled": r_now,
+            "note": (f"the price {live_price} is already {'at or above' if sell else 'at or below'} the entry {entry}: "
+                     f"a {ot.lower()} placed now would fill at once, and on paper this plan fills on the first "
+                     f"closed bar that reached it (the lane is not re-armed). Whether an order actually filled is "
+                     f"not a broker fact this page can see."
+                     + (f" Had it filled at the entry it would now stand at {r_now:+.2f}R"
+                        + (" -- beyond its stop." if beyond else ".") if r_now is not None else ""))}
+
+
 def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
     """Everything the platform knows about ONE asset's levels right now:
     the production plan (authority), the intraday paper candidate, the
@@ -1244,6 +1295,7 @@ def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
         # kept (recorded evidence); the symbol feed state rides beside it
         # and the WHY row refuses on either.
         cand = {**cand, "live_distance": live_distance(cand, last),
+                "entry_state": price_vs_entry(cand, last),       # JOB 4 -- append-only, beside the old keys
                 "feed_freshness": feed_state, "feed_age_min": feed_age}
         # v5.202 — the learned clock's word beside a stale gate (display;
         # the gate above is untouched). The lane's own bar when its own gate

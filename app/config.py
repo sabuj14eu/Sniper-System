@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     base_url: str = "http://127.0.0.1:8000"
     env: str = "development"
     sweeper_enabled: bool = True
+    # JOB 4 — the v2 lane engines (auto-v2 / scalp-v2 / session-v2 / swing-v2, services/lanes_v2.py). RECORDING is OFF
+    # unless BB_LANES_V2_RECORD=true: the sweeper step is then a no-op (one settings read, no query). It adds
+    # lane_observations rows at about the v1 recorder's rate, so it is an explicit decision, never a default.
+    lanes_v2_record: bool = False
     # v5.235 — the SignalMesh Terminal's v18 fires are COPIED into terminal_v18_signals once a minute by
     # the sweeper (services.terminal_v18). GET only. BB_TERMINAL_KEY is the terminal's COLLECT key
     # (SMT_V18_COLLECT_KEY on the terminal): it opens GET /api/terminal/v18/signals and NO other terminal

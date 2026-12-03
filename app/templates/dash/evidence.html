@@ -129,6 +129,28 @@
 </div>
 {% endif %}
 
+{# JOB 4 — the v2 lane engines as their OWN rows (lane-resolve-v2 only), never pooled with the v1 rows above. #}
+{% if lane_v2 %}
+<div class="bg-slate-900 border border-violet-700/40 rounded-xl p-4 mb-4" id="lanes-v2">
+  <h3 class="font-semibold text-white mb-1">🧬 v2 lane engines — structure-v2 · session-clock-v3</h3>
+  {% if lane_v2.get('fault') %}<div class="text-xs text-rose-400">FAULT — {{ lane_v2.fault }}</div>
+  {% elif lane_v2.state == 'NOT_MIGRATED' %}<div class="text-xs text-amber-400">NOT READ — {{ lane_v2.note }}</div>
+  {% else %}
+  <p class="text-xs text-slate-500 mb-2">{{ lane_v2.note }} Recording is {{ 'ON' if lane_v2.recording else 'OFF' }}.</p>
+  <table class="data w-full text-xs">
+    <tr><th>Engine</th><th>Setup class</th><th>n</th><th>Win rate</th><th>Expectancy</th><th>Word</th><th>Evidence Law</th></tr>
+    {% for r in lane_v2.rows %}
+    <tr><td class="font-mono text-slate-300">{{ r.engine }}</td><td class="font-mono">{{ r.key }}</td><td>{{ r.n }}</td>
+      <td>{% if r.win_rate is not none %}{{ r.win_rate }}%{% else %}—{% endif %}</td>
+      <td>{% if r.expectancy_r is not none %}{{ '%+.3f' | format(r.expectancy_r) }}R{% else %}—{% endif %}</td>
+      <td class="font-semibold">{{ r.verdict.verdict }} {{ r.verdict.icon }}</td>
+      <td class="text-slate-500">{{ r.label }}{% if r.waiting_for_v2_read %} · {{ r.waiting_for_v2_read }} not read yet{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+{% endif %}
+
 {# ══ 🔬 EVIDENCE INTEGRITY (v4.52) — the 12-item order. Everything from
    here down is a HISTORICAL AGGREGATE over stored per-candidate
    snapshots: it is NOT this page's live snapshot, and the same symbol
