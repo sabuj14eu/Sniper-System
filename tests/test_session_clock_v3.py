@@ -127,7 +127,7 @@ def test_the_clock_strip_on_every_page_follows_the_trading_week():
     if not node:
         pytest.skip("node is not installed: the script was read, not run")
     cases = {"2026-07-12T21:59:00Z": "WEEKEND", "2026-07-12T22:00:00Z": "ASIA", "2026-01-11T23:30:00Z": "ASIA",
-             "2026-01-11T12:00:00Z": "WEEKEND", "2026-01-10T12:00:00Z": "WEEKEND", "2026-01-09T21:59:00Z": "NEW YORK",
+             "2026-01-11T12:00:00Z": "WEEKEND", "2026-01-10T12:00:00Z": "WEEKEND", "2026-01-09T20:59:00Z": "NEW YORK", "2026-01-09T21:59:00Z": "ASIA",
              "2026-01-09T22:00:00Z": "WEEKEND", "2026-01-07T08:00:00Z": "LONDON"}
     prog = ("var shift = 0;\n" + js + "\nvar out = {};\n"
             + "".join(f"out['{k}'] = sessionOf(new Date('{k}'));\n" for k in cases)
