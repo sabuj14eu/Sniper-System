@@ -1,3 +1,31 @@
+## 2026-12-03 (14:00 UTC, window N) — THE PROOF RUN IS READ: OCT 2026 IS PROVEN; THREE THINGS ARE NOT. DB-07 twins ARCHIVED (20). The standing check stored report #1: DIFFERENCES FOUND
+
+- **DB-07: DONE on the box.** Batch `account-twins-20261203T124702Z-118b56`, 20 rows archived, backup
+  `backups/pre-twins-20261203-1329.sql.gz`. After: row 4 closed 52 / -111.03, pending 1; row 5 closed 157 / -266.84,
+  cancelled 1 — the numbers predicted. Still open: row 4's pending ghost (ticket 1868995872); which row should exist.
+- **Repair dry run, all four periods: every series the tool could read is overwrite 0, insert 0, remove 0** (191
+  all-zero lines; 413 "nothing held by the platform": the platform does not hold those timeframes that far back).
+- **Compare 25 Oct - 1 Nov 2026: PROVEN.** 135 series MATCH, 231,706 bars identical, SHIFTED 0. 15 not compared
+  (10 symbols with no 1m on the platform then; ANT has no MT5 bars).
+- **NOT PROVEN 1 — the clock-change DAY itself.** Mar 2026: 2 series differ, SHIFTED 128, DIFFERENT 2. Mar 2025: 1
+  series, SHIFTED 64, DIFFERENT 1. 64 = sixteen hours of 15m bars = 07:00 to 23:00 UTC of the Sunday the repair
+  NARROWED away ("that day is NOT repaired"). READING, not yet seen per series: BTC and ETH 15m on 8 Mar 2026 and
+  BTC 15m on 9 Mar 2025 are still one hour off. Fix needs a repair that handles the doubled bar; NOT BUILT.
+- **NOT PROVEN 2 — 2-8 Nov 2026: 29 series differ, MISSING 91,891 of 293,395, DIFFERENT 10, SHIFTED 3.** Not a
+  shift: the platform LACKS bars MT5 has. Which series: NOT SEEN (the read line hides them). READING: the 1m series
+  that did not exist on the platform on 1 Nov and began during that week. An insert, by `mt5_repair` on that
+  window, after its dry run is read.
+- **NOT PROVEN 3 — the last seven days (standing check, report #1): 3 of 300 series differ, DIFFERENT 1,
+  SHIFTED 18** of 287,136. By the tool's rule a SHIFTED row is a platform row that is NOT right in its own place
+  and equals MT5's bar an hour away, at least `SHIFT_MIN_ROWS` together: this is not the thin-bar coincidence of
+  L1 (those bars are right in their own place). Which series and days: NOT SEEN. `mt5_outside_witness` is RED,
+  correctly. Nothing is tuned until the lines are read.
+- **Calendar actuals (Shyam: "news never feed? maybe take data from MT5").** The brain's calendar feed sends no
+  actual (known since 2 Dec). MetaTrader's Python interface has NO calendar functions; only an MQL5 program
+  running inside a terminal can read the broker calendar (with actual, forecast, previous). PROPOSED, NOT BUILT:
+  a small MQL5 service in the SENSOR terminal that writes the calendar to a file, the reporter pushes it to
+  `/webhooks/brain/news`-shaped ingest with source `mt5-calendar`. It touches a terminal on the Windows box.
+
 ## 2026-12-03 (12:00 UTC, window N) — 5.248 AND TERMINAL 2.25.0 ARE ON THE BOX (his pastes). L1, THE REPLAY AND THE DRY RUNS ARE READ BACK. THE PROOF RUN WAS STILL RUNNING: one period of four seen, the comparison NOT SEEN
 
 - **Witnessed:** branch `claude/quirky-davinci-8wvfxd`, head `1a121aa`, `app 5.248`, `sweeper 5.248`, v2 columns 5,
