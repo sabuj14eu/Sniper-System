@@ -672,6 +672,329 @@ def check_sweep_cadence(db: Session) -> tuple[str, str, list]:
     return "GREEN", detail, []
 
 
+# ── THE OUTSIDE WITNESS ───────────────────────────────────────────────
+# Every check above compares the platform with itself, and INTERNAL
+# CONSISTENCY IS NOT CORRECTNESS: for weeks every 1m..30m candle of the
+# clock-mismatch weeks sat one hour late and this board stayed green. The
+# one witness outside the platform is agents/mt5_reporter/mt5_compare.py
+# on the Windows box (MT5's own bars against the read API, bar by bar).
+# Run with --report it POSTs its SUMMARY; this check reads the newest one.
+COMPARE_FILE = "agents/mt5_reporter/mt5_compare.py"
+WITNESS_STALE_H = 26           # the standing task is DAILY: 24 h, plus two for a long run or a late start.
+                               # Past this the newest report is STALE: its verdict is history, not a reading
+WITNESS_CLOCK_GAP_MIN = 15     # the box's "finished" against this platform's "received": named beyond this
+WITNESS_MATCH, WITNESS_DIFF, WITNESS_NOT_COMPARABLE = "MATCH", "DIFFERENCES FOUND", "NOT COMPARABLE"
+WITNESS_STALE, WITNESS_NEVER = "STALE", "NEVER REPORTED"
+WITNESS_TOOL, WITNESS_INCONSISTENT = "TOOL NOT RECOGNISED", "INCONSISTENT REPORT"
+WITNESS_LOOSENED, WITNESS_UNREADABLE = "LOOSENED TOLERANCE", "UNREADABLE VERDICT"
+_WITNESS_COLOUR = {WITNESS_MATCH: "GREEN", WITNESS_DIFF: "RED"}      # every other state is AMBER; NEVER is UNKNOWN
+
+
+def _witness_contradiction(r) -> str:
+    """Why a row that says MATCH does not carry a match's counts, or ''. One word must not carry two facts."""
+    if r.series <= 0 or r.bars_compared <= 0:
+        return "it compared nothing"
+    if r.n_match != r.series or r.n_differences or r.n_not_compared:
+        return f"{r.n_match} of {r.series} series matched ({r.n_differences} differ, {r.n_not_compared} not compared)"
+    if r.identical != r.bars_compared or r.missing or r.extra or r.different or r.shifted:
+        return (f"{r.identical} of {r.bars_compared} bars identical, MISSING {r.missing}, EXTRA {r.extra}, "
+                f"DIFFERENT {r.different}, SHIFTED {r.shifted}")
+    if r.clock_status != "AGREE":
+        return f"its clock witness reads {r.clock_status or 'nothing'}, and a match needs AGREE"
+    if r.exit_code not in (0, None):
+        return f"its exit code was {r.exit_code}"
+    return ""
+
+
+def outside_witness(db: Session, now=None) -> dict:
+    """The newest report per MT5 login, each folded to ONE state. Reads only.
+
+    Judged: rows sent with an admin's key (`by_admin`). Rows from any other key are counted and named, never
+    judged. Staleness is measured on THIS platform's clock (`received_at`), never on the sender's."""
+    from app.models.platform import CompareReport
+    from app.services.market_time import aware
+
+    now = now or utcnow()
+    served = shipped_sha256(COMPARE_FILE)
+    not_judged = db.query(CompareReport).filter(CompareReport.by_admin.is_(False)).count()
+    newest: dict[str, object] = {}
+    for r in (db.query(CompareReport).filter(CompareReport.by_admin.is_(True))
+              .order_by(CompareReport.received_at.desc(), CompareReport.id.desc()).limit(500)):
+        newest.setdefault(r.mt5_login or "", r)
+    out = []
+    for login, r in sorted(newest.items()):
+        age_h = (now - aware(r.received_at)).total_seconds() / 3600
+        counts = (f"{r.series} series ({r.n_match} MATCH, {r.n_differences} DIFFERENCES, {r.n_not_compared} NOT "
+                  f"COMPARED), {r.bars_compared} bars compared, {r.identical} identical, MISSING {r.missing}, "
+                  f"EXTRA {r.extra}, DIFFERENT {r.different}, SHIFTED {r.shifted}, clock {r.clock_status or 'not stated'}")
+        tool_ok = bool(served) and r.tool_sha256 == served
+        tool = (f"tool {r.tool_version or '?'} ({'the file this deployment serves' if tool_ok else 'see below'})")
+        tool_flag = ("" if tool_ok else
+                     f"the tool sha256 is NOT the one this deployment serves: sent {(r.tool_sha256 or 'none')[:12]}, "
+                     f"served {(served or 'UNREADABLE')[:12]} (fetch /downloads/mt5-compare.py again, block W2)")
+        text = " ".join((r.verdict_text or "").split())[:300]
+        contradiction = _witness_contradiction(r) if r.verdict == WITNESS_MATCH else ""
+        if age_h > WITNESS_STALE_H:
+            state = WITNESS_STALE
+            said = (f"no report for {age_h:.1f} h (limit {WITNESS_STALE_H} h): the daily run did not happen or its "
+                    f"report did not arrive. its last word was {r.verdict or 'nothing'}, and that is history, not a "
+                    f"reading of today")
+        elif r.verdict == WITNESS_DIFF:
+            state, said = WITNESS_DIFF, f"{text or WITNESS_DIFF} · {counts}"
+        elif r.verdict == WITNESS_NOT_COMPARABLE:
+            state, said = WITNESS_NOT_COMPARABLE, (f"the witness ran and could not witness: {text or 'no reason sent'} "
+                                                   f"· {counts}. This is neither a match nor a difference")
+        elif r.verdict.startswith("MATCH ONLY AT A LOOSENED"):
+            state, said = WITNESS_LOOSENED, f"{text or r.verdict} · {counts}. Not the acceptance rule, so not a match"
+        elif r.verdict != WITNESS_MATCH:
+            state, said = WITNESS_UNREADABLE, (f"the report's verdict is {r.verdict or 'empty'!r}, which this check "
+                                               f"does not know · {counts}")
+        elif contradiction:
+            state, said = WITNESS_INCONSISTENT, (f"the report says MATCH and its own counts do not: {contradiction}. "
+                                                 f"Not believed")
+        elif not tool_ok:
+            state, said = WITNESS_TOOL, f"the report says MATCH ({counts}), but {tool_flag}. Not believed as a match"
+        else:
+            state, said = WITNESS_MATCH, f"{counts}"
+        line = f"MT5 {login or '(login not read)'}: {state} — {said}"
+        if state not in (WITNESS_TOOL,) and tool_flag:
+            line += f" · {tool_flag}"
+        line += f" · windows {', '.join(str(w) for w in (r.windows or [])[:6]) or 'not stated'} · {tool}".replace(
+            " (see below)", "")
+        line += f" · received {age_h:.1f} h ago"
+        if r.finished_at is not None:
+            gap = abs((aware(r.received_at) - aware(r.finished_at)).total_seconds()) / 60
+            if gap > WITNESS_CLOCK_GAP_MIN:
+                line += (f" · the box stamped its finish {gap:.0f} min away from this platform's receipt: one of "
+                         f"the two clocks, or a slow send")
+        out.append({"login": login, "state": state, "line": line, "said": said, "row_id": r.id,
+                    "colour": _WITNESS_COLOUR.get(state, "AMBER")})
+    return {"rule": "outside-witness-v1", "logins": out, "not_judged": not_judged, "served": served,
+            "stale_h": WITNESS_STALE_H}
+
+
+def check_mt5_outside_witness(db: Session, now=None) -> tuple[str, str, list]:
+    """Has something OUTSIDE the platform compared its candles with the broker's, lately, and what did it say?
+
+    The states, each its own and none inferred from another:
+      MATCH                fresh, by the tool this deployment serves, counts consistent        -> GREEN
+      DIFFERENCES FOUND    the witness found bars that differ; the counts are printed          -> RED
+      NOT COMPARABLE       the witness ran and could not compare (no terminal, a refused key)  -> AMBER
+      STALE                the newest report is older than WITNESS_STALE_H, whatever it said   -> AMBER
+      TOOL NOT RECOGNISED  a MATCH from a file whose sha256 this deployment does not serve     -> AMBER
+      INCONSISTENT REPORT  a MATCH whose own counts are not a match's                          -> AMBER
+      NEVER REPORTED       no report has ever arrived: not green, and not red by inference     -> UNKNOWN
+    One line per MT5 login (each terminal is its own witness); the worst colour decides. It reads rows; it
+    sends nothing, and a MATCH here says what the tool compared and no more (the detail carries the size)."""
+    w = outside_witness(db, now=now)
+    tail = (f" · {w['not_judged']} report(s) sent with a key whose owner is not an admin are stored and not judged"
+            if w["not_judged"] else "")
+    if not w["logins"]:
+        return "UNKNOWN", (f"{WITNESS_NEVER} — no run of mt5_compare --report has reached this platform. That is "
+                           f"not a match and not a difference: nothing outside the platform has been compared with "
+                           f"it. The daily task is in agents/mt5_reporter/README.md, 'The standing check'" + tail), []
+    colours = {x["colour"] for x in w["logins"]}
+    status = "RED" if "RED" in colours else "AMBER" if "AMBER" in colours else "GREEN"
+    worst = next(x for x in w["logins"] if x["colour"] == status)
+    detail = f"{worst['state']} — " + " | ".join(x["line"] for x in w["logins"]) + tail
+    specs = [{"service": f"mt5:{x['login'] or 'unknown'}", "symbol": "",
+              "title": {WITNESS_DIFF: "MT5 and the platform hold different candles",
+                        WITNESS_STALE: "the outside witness has stopped reporting",
+                        WITNESS_NOT_COMPARABLE: "the outside witness could not compare"}.get(
+                            x["state"], f"outside witness: {x['state'].lower()}"),
+              "evidence": f"{x['line']} (compare_reports row {x['row_id']}). The offending bars are in the tool's "
+                          f"own output on the Windows box (compare_daily.txt); this platform holds the counts only."}
+             for x in w["logins"] if x["colour"] in ("RED", "AMBER")]
+    return status, detail, specs
+
+
+# ── APPROVED WITHOUT TICKET ───────────────────────────────────────────
+# Five checks of 2 Dec 2026, section 5: "Nothing says 'approved but no
+# ticket'". This reads the mirror the platform already receives and
+# counts approvals that no executor word followed. It OBSERVES: nothing
+# here reaches the brain, a bridge or an executor.
+AWT_WINDOW_H = 72              # approvals heard in the last three days are read
+AWT_GRACE_MIN = 30             # an approval younger than this is WAITING: the executor-outcome mirror
+                               # re-posts every 10 minutes, so three rounds may pass before silence is named
+AWT_OK, AWT_FLAGGED = "OK", "APPROVED WITHOUT TICKET"
+AWT_NOTHING, AWT_CANNOT = "NOTHING APPROVED", "CANNOT MEASURE"
+_AWT_EMPTY = (None, "", 0, "0", False)
+
+
+def _awt_fold(system: str, mirrored: int, cases: list[dict], backfilled: int, what: str) -> dict:
+    """cases: {"ref", "when", "word": ticket|refused|answered|silent|waiting, "note"}."""
+    n = {k: sum(1 for c in cases if c["word"] == k) for k in ("ticket", "refused", "answered", "silent", "waiting")}
+    due = len(cases) - n["waiting"]
+    flagged = [c for c in cases if c["word"] in ("answered", "silent")]
+    if not mirrored:
+        state = AWT_CANNOT
+        line = (f"no {what} reached the mirror in {AWT_WINDOW_H} h, so what {system} approved and placed cannot be "
+                f"seen from here. That is not a clean record")
+    elif not due:
+        state = AWT_NOTHING
+        line = f"{mirrored} {what}(s) mirrored, none of them an approval older than the grace period"
+    else:
+        state = AWT_FLAGGED if flagged else AWT_OK
+        line = f"{n['ticket']} of {due} approval(s) carry a ticket"
+        if n["refused"]:
+            line += f", {n['refused']} refused by the executor in its own words"
+        if flagged:
+            line += f". {len(flagged)} of {due} have NO TICKET"
+            if n["silent"]:
+                line += f": {n['silent']} with no executor word at all"
+            if n["answered"]:
+                line += f"{',' if n['silent'] else ':'} {n['answered']} answered by the executor with no ticket"
+            line += " — " + ", ".join(f"{c['ref']}{c['note']}" for c in flagged[:8])
+            if len(flagged) > 8:
+                line += f" and {len(flagged) - 8} more"
+    if n["waiting"]:
+        line += f" · {n['waiting']} inside the grace period, not judged yet"
+    if backfilled:
+        line += f" · {backfilled} backfilled row(s) counted apart, never judged"
+    return {"system": system, "state": state, "line": f"{system}: {state} — {line}", "mirrored": mirrored,
+            "approved": due, "flagged": flagged, "backfilled": backfilled, **n}
+
+
+def approved_without_ticket(db: Session, now=None) -> dict:
+    """Per system, the approvals of the last AWT_WINDOW_H and what the mirror holds of the executor's word.
+
+    WHAT THE MIRROR CAN SEE, and so what this can say:
+      v18  `signals` rows with status approved / executed (the council's decision), and for each one the
+           executor's word exactly as `soak._executor_word` reads it (ticket, executor_status on the mirrored
+           payload or the newest decision row for the id), a broker row joined by attribution-v1, or a stored
+           attribution. The signal's own status "executed" is the BRAIN's word, never the executor's.
+      v7   `decision_events` rows v7 mirrored as accepted / executed / approved, grouped by signal id, and on
+           ANY v7 row of that id: `order_id` or `ticket` (the MT5 ticket), an executor-stage refusal
+           (`stage` executor / gate EXECUTOR-*), or a stored attribution (v7's own open-slot list).
+    WHAT IT CANNOT SEE: an approval that never reached the mirror (five checks N1); whether a ticket is a
+    real position at the broker (that is the reporter's trade row, and `soak` dimension 1 reads it); why a
+    ticket is absent. A flagged row means the MIRROR holds no ticket and no refusal for an approval, not that
+    nothing was placed. A system with no row in the window is CANNOT MEASURE, never OK. Reads only."""
+    from sqlalchemy import or_
+
+    from app.models.trading import DecisionEvent, Signal, SignalAttribution, Trade
+    from app.services.market_time import aware
+    from app.services.routes import TRADED
+    from app.services.soak import APPROVED, _REFUSAL_WORDS, _executor_word, _is_backfill
+
+    now = now or utcnow()
+    since, grace = now - timedelta(hours=AWT_WINDOW_H), now - timedelta(minutes=AWT_GRACE_MIN)
+
+    def attributed(refs: set) -> set:
+        if not refs:
+            return set()
+        return {sid for (sid,) in db.query(SignalAttribution.signal_id)
+                .filter(SignalAttribution.signal_id.in_(sorted(refs))).all()}
+
+    # ---- v18: the council's approvals ----
+    rows = (db.query(Signal).filter(Signal.system == "v18", Signal.created_at >= since, Signal.created_at <= now)
+            .order_by(Signal.created_at.asc()).all())
+    approved = [s for s in rows if s.status in APPROVED]
+    back = [s for s in approved if _is_backfill(s)]
+    approved = [s for s in approved if not _is_backfill(s)]
+    ids = [s.id for s in approved]
+    joined = ({sid for (sid,) in db.query(Trade.signal_id).filter(Trade.signal_id.in_(ids)).all()} if ids else set())
+    mapped = attributed({s.signal_id for s in approved})
+    cases = []
+    for s in approved:
+        case = {"ref": s.signal_id, "when": aware(s.created_at), "note": ""}
+        word = _executor_word(db, s)
+        if s.id in joined or s.signal_id in mapped or word["ticket"]:
+            case["word"] = "ticket"
+        elif word["status"] and any(x in word["status"].lower() for x in _REFUSAL_WORDS):
+            case["word"] = "refused"
+        elif aware(s.created_at) > grace:
+            case["word"] = "waiting"
+        elif word["status"]:
+            case["word"], case["note"] = "answered", f" (executor said {word['status'][:24]})"
+        else:
+            case["word"] = "silent"
+            case["note"] = " (the brain's own status is executed)" if s.status == "executed" else ""
+        cases.append(case)
+    v18 = _awt_fold("v18", len(rows), cases, len(back), "v18 signal row")
+
+    # ---- v7: the acceptances v7 itself mirrored ----
+    drows = (db.query(DecisionEvent)
+             .filter(DecisionEvent.system == "v7", DecisionEvent.created_at >= since, DecisionEvent.created_at <= now)
+             .order_by(DecisionEvent.created_at.asc(), DecisionEvent.id.asc()).all())
+    groups: dict[str, dict] = {}
+    n_back = 0
+    for d in drows:
+        p = d.raw_payload if isinstance(d.raw_payload, dict) else {}
+        if d.status not in TRADED or str(p.get("kind") or "").startswith("executor_outcome"):
+            continue
+        if p.get("backfill"):
+            n_back += 1
+            continue
+        ref = (d.signal_ref or "").strip()
+        groups.setdefault(ref or f"(v7 row {d.id}, no signal id)", {"ref": ref, "when": aware(d.created_at)})
+    refs = {g["ref"] for g in groups.values() if g["ref"]}
+    said: dict[str, str] = {}
+    if refs:
+        # every v7 row of those ids, whenever it was heard: the ticket may ride a later row than the acceptance
+        for d in (db.query(DecisionEvent).filter(DecisionEvent.system == "v7",
+                                                 DecisionEvent.signal_ref.in_(sorted(refs))).all()):
+            p = d.raw_payload if isinstance(d.raw_payload, dict) else {}
+            if p.get("order_id") not in _AWT_EMPTY or p.get("ticket") not in _AWT_EMPTY:
+                said[d.signal_ref] = "ticket"
+            elif (str(p.get("stage") or "").lower() == "executor"
+                  or str(p.get("gate") or "").upper().startswith("EXECUTOR")):
+                said.setdefault(d.signal_ref, "refused")
+    mapped = attributed(refs | {f"v7-{r}" for r in refs})
+    by_trade = set()
+    if refs:
+        by_trade = {sid for (sid,) in db.query(Signal.signal_id).join(Trade, Trade.signal_id == Signal.id)
+                    .filter(or_(Signal.signal_id.in_(sorted(refs)),
+                                Signal.signal_id.in_(sorted(f"v7-{r}" for r in refs)))).all()}
+    cases = []
+    for label, g in groups.items():
+        ref = g["ref"]
+        case = {"ref": label, "when": g["when"], "note": ""}
+        if ref and (said.get(ref) == "ticket" or ref in mapped or f"v7-{ref}" in mapped
+                    or ref in by_trade or f"v7-{ref}" in by_trade):
+            case["word"] = "ticket"
+        elif ref and said.get(ref) == "refused":
+            case["word"] = "refused"
+        elif g["when"] > grace:
+            case["word"] = "waiting"
+        else:
+            case["word"] = "silent"
+        cases.append(case)
+    v7 = _awt_fold("v7", len(drows), cases, n_back, "v7 decision row")
+    return {"rule": "approved-without-ticket-v1", "v18": v18, "v7": v7, "window_h": AWT_WINDOW_H,
+            "grace_min": AWT_GRACE_MIN}
+
+
+def check_approved_without_ticket(db: Session, now=None) -> tuple[str, str, list]:
+    """Did every approval the mirror holds get a ticket, or the executor's own refusal? Per system.
+
+      OK                       every approval older than the grace period carries a ticket or a refusal
+      APPROVED WITHOUT TICKET  at least one carries neither                              -> RED, ids named
+      NOTHING APPROVED         rows reached the mirror, none an approval to judge
+      CANNOT MEASURE           no row of that system reached the mirror in the window
+    RED if either system is flagged. Otherwise UNKNOWN while either system CANNOT MEASURE (a board must not
+    read green over an arm it cannot see), or while neither had anything to judge. GREEN only when at least
+    one system was judged clean and the other was judged clean or had nothing approved; the detail says
+    which. It reads the mirror and sends nothing anywhere."""
+    r = approved_without_ticket(db, now=now)
+    both = (r["v18"], r["v7"])
+    detail = (" | ".join(x["line"] for x in both)
+              + f" · window {AWT_WINDOW_H} h, grace {AWT_GRACE_MIN} min · the mirror's word only: a missing ticket "
+                f"here is a ticket the mirror does not hold")
+    states = {x["state"] for x in both}
+    if AWT_FLAGGED in states:
+        specs = [{"service": x["system"], "symbol": "", "title": f"{x['system']}: approved without ticket",
+                  "evidence": (f"{x['line']}. Every id: {', '.join(c['ref'] for c in x['flagged'][:60])}. This says "
+                               f"the mirror holds no ticket and no executor refusal for these approvals, not that "
+                               f"nothing was placed: read the executor's own log and the broker's tickets for each "
+                               f"id before concluding. The platform sent nothing and will send nothing.")}
+                 for x in both if x["state"] == AWT_FLAGGED]
+        return "RED", detail, specs
+    if AWT_CANNOT in states or AWT_OK not in states:
+        return "UNKNOWN", detail, []
+    return "GREEN", detail, []
+
+
 CHECKS = {
     "backup_freshness": check_backup_freshness,
     "sweep_cadence": check_sweep_cadence,
@@ -684,6 +1007,8 @@ CHECKS = {
     "git_production_match": check_git_production_match,
     "payload_contract": check_payload_contract,
     "identity_flapping": check_identity_flapping,
+    "mt5_outside_witness": check_mt5_outside_witness,
+    "approved_without_ticket": check_approved_without_ticket,
 }
 
 

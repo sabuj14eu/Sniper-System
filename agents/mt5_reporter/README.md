@@ -84,7 +84,10 @@ and closed-bar rule. It reads bars from the terminal, GETs the same bars from
 the platform (`/api/v1/market/candles`) and compares them one by one: MISSING,
 EXTRA, DIFFERENT (in points), SHIFTED (the same values a whole number of hours
 away). A clock block compares the newest 1m bar with this machine's own clock.
-It places nothing, selects no symbol, and sends nothing but GET.
+It places nothing, selects no symbol, and by default sends nothing but GET. With `--report` (1.1.0) it also
+sends ONE POST after the run, holding only its summary: versions and sha256 of the tool and the reporter, the
+MT5 login, the window labels, the symbols and timeframes asked for, the counts of the SUMMARY block, the clock
+status, the verdict and its sentence, the exit code, start and finish in UTC. No bar and no price leaves the box.
 
 ```powershell
 python C:\brotherbot\mt5_compare.py --service BrotherBotReporter
@@ -109,7 +112,7 @@ typed at the Windows prompt (`/RP *`), never into a command or a chat.
 **W2 — fetch the tool, keep it only if its hash matches** (PowerShell, one line):
 
 ```powershell
-$want='789cd2f0f89a310c6aba6ce70c49c8c94521657b7e1270883dc9c10f28ec479f'; $f='C:\brotherbot\mt5_compare.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-compare.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "HASH DIFFERS - nothing saved: $got"}
+$want='d0497a56edbe7be9da0875687bf569fdcf62f0b63f7c0df5f854a56880c0523b'; $f='C:\brotherbot\mt5_compare.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-compare.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "HASH DIFFERS - nothing saved: $got"}
 ```
 
 **W3a — the short run** (three symbols, 1m + 1h, 100 bars). Four lines, one at a time:
@@ -135,6 +138,62 @@ finished; `Running` means wait and read `compare_out.txt` again). The
 two terminal lists (before, now) must be the same. The fourth
 line removes the task; leave it out until the last run of the day, and
 change only the first line (the options) between runs.
+
+## The standing check (`mt5_compare.py --report`, once a day)
+
+Every other check on the platform's Engineering page compares the platform with itself, and a series that is
+wrong everywhere by the same hour passes all of them. This is the one witness from outside: once a day the
+comparison runs in session 0 and posts its SUMMARY to the platform (`POST /api/v1/heartbeat/compare-report`,
+the reporter's own key, write scope). The Engineering check `mt5_outside_witness` reads the newest report of
+each MT5 login: MATCH and fresh is green; DIFFERENCES FOUND is red with the counts; NOT COMPARABLE, a report
+older than 26 hours (STALE), a tool file the platform does not serve, and a MATCH whose own counts disagree with
+it are each their own amber line; no report ever is NEVER REPORTED, which is not green. The board judges only
+reports sent with a key whose owner is an admin; any other is stored and said not to be judged.
+
+It needs `mt5_compare.py` 1.1.0: fetch it first with **W2** above (the hash in W2 is 1.1.0's). The run is the
+newest 300 closed bars of every symbol the reporter pushes, on the tool's default timeframes (1m, 15m, 1h, 4h,
+1d), plus one rolling window of the seven whole UTC days before today. **NOT RUN anywhere yet: there is no
+MetaTrader on Linux, and how long the 1m week takes on this box is NOT MEASURED.**
+
+**D1 — write the run file** (PowerShell, one line):
+
+```powershell
+Set-Content -Encoding ASCII C:\brotherbot\compare_daily.cmd 'set PYTHONIOENCODING=utf-8','"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_compare.py --service BrotherBotReporter --bars 300 --no-named-windows --past-days 7 --report > C:\brotherbot\compare_daily.txt 2>&1'
+```
+
+**D2 — create the daily task** (the password is typed at the Windows prompt, never into the line):
+
+```powershell
+schtasks /Create /TN BBCompareDaily /TR C:\brotherbot\compare_daily.cmd /SC DAILY /ST 03:10 /RU Administrator /RP * /RL HIGHEST /F
+```
+
+**D3 — run it once now, so the first report does not wait for 03:10:**
+
+```powershell
+Remove-Item C:\brotherbot\compare_daily.txt -ErrorAction SilentlyContinue; "== terminals before =="; Get-Process terminal64 | Select-Object Id,SessionId,Path | Format-Table -AutoSize; schtasks /Run /TN BBCompareDaily
+```
+
+**D4 — read it** (wait while the first line says `Running`; paste this line again until it says `Ready`):
+
+```powershell
+schtasks /Query /TN BBCompareDaily /FO LIST | Select-String 'Status|Last Result|Next Run'; $b=Get-Content -Encoding UTF8 C:\brotherbot\compare_daily.txt; $b | Select-String '^mt5_compare|^READ-ONLY|WINDOW:|^series |^bars compared|CLOCK:|OVERALL VERDICT|NOT COMPARED|STOPPED|^report:|^exit code'; "shown from " + $b.Count + " lines; the per-series lines are NOT shown here"; "== terminals now =="; Get-Process terminal64 | Select-Object Id,SessionId,Path | Format-Table -AutoSize
+```
+
+Correct output: the first line reads `mt5_compare 1.1.0` with the sha256 of W2; `Status: Ready`; one
+`== WINDOW: past 7 days ...` heading; one `series` line and one `bars compared` line; `CLOCK: AGREE`; one
+`OVERALL VERDICT:` line; and after it **`report: STORED by the platform as #<number>`** ending
+`this tool's file is the one the platform serves`. The two terminal lists (before, now) must be the same.
+Then `/admin/engineering` shows the row `mt5_outside_witness` with that verdict within one sweep (or press
+"Run checks now"). `report: NOT STORED (...)` names its reason; a report that is not stored leaves the board
+at NEVER REPORTED or, after 26 hours, STALE. `NOT JUDGED by the Engineering board` at the end of the report
+line means the reporter's key belongs to a user who is not an admin.
+
+**The D4 line hides** every per-series line: it shows headings, the two summary lines, the clock, the verdict,
+`NOT COMPARED` lines and the report line, and prints how many lines the file holds. On DIFFERENCES FOUND read
+the whole file (`Get-Content -Encoding UTF8 C:\brotherbot\compare_daily.txt`): the offending bars are there
+and nowhere else, the platform holds the counts only. A run by hand does not need `--report`; one that carries
+it becomes that login's newest report and is what the board then shows. The task stays installed. To remove it:
+`schtasks /Delete /TN BBCompareDaily /F` (the board then reads STALE after 26 hours, which is the truth).
 
 ## Repairing a past window (`mt5_repair.py`, dry run unless told otherwise)
 
@@ -201,7 +260,7 @@ task does not point at `repair_run.cmd`, and when either tool file is not the ex
 those three files.
 
 ```powershell
-$r='77943cbca96119c351d4020440056a6be953707856a7ede93d97c591c5f7d675'; $c='789cd2f0f89a310c6aba6ce70c49c8c94521657b7e1270883dc9c10f28ec479f'; $d='C:\brotherbot'; $t=(schtasks /Query /TN BBRepair /V /FO LIST 2>&1 | Out-String); $hr=(Get-FileHash "$d\mt5_repair.py" -Algorithm SHA256).Hash.ToLower(); $hc=(Get-FileHash "$d\mt5_compare.py" -Algorithm SHA256).Hash.ToLower(); if($t -notmatch 'repair_run\.cmd'){"STOPPED - the task BBRepair was not found, or it does not run repair_run.cmd. Nothing was written."}elseif($t -match '(?m)^Status:\s+Running'){"STOPPED - BBRepair is RUNNING now. Nothing was written. Wait, then paste this line again."}elseif($hr -ne $r -or $hc -ne $c){"STOPPED - a tool file is not the expected one. Nothing was written. repair $hr compare $hc"}else{$py='"C:\Program Files\Python311\python.exe" C:\brotherbot\'; $w=@('2026-10-25 --to 2026-11-01','2026-03-08 --to 2026-03-29','2025-10-26 --to 2025-11-02','2025-03-09 --to 2025-03-30'); $l=@('set PYTHONIOENCODING=utf-8'); foreach($x in $w){$l+=($py+'mt5_repair.py --service BrotherBotReporter --from '+$x+' >> C:\brotherbot\repair_proof.txt 2>&1')}; foreach($x in ($w+'2026-11-02 --to 2026-11-08')){$l+=($py+'mt5_compare.py --service BrotherBotReporter --tfs 1m,5m,15m,30m,1h --from '+$x+' >> C:\brotherbot\compare_proof.txt 2>&1')}; Remove-Item "$d\repair_proof.txt","$d\compare_proof.txt" -ErrorAction SilentlyContinue; Set-Content -Encoding ASCII "$d\repair_run.cmd" $l; "== the run file now reads: 4 repair lines, 5 compare lines, none with --apply =="; Get-Content "$d\repair_run.cmd"; if((Get-Content "$d\repair_run.cmd" | Out-String) -match '--apply'){"STOPPED - the word --apply is in the run file. NOT started."}else{schtasks /Run /TN BBRepair}}
+$r='77943cbca96119c351d4020440056a6be953707856a7ede93d97c591c5f7d675'; $c='d0497a56edbe7be9da0875687bf569fdcf62f0b63f7c0df5f854a56880c0523b'; $d='C:\brotherbot'; $t=(schtasks /Query /TN BBRepair /V /FO LIST 2>&1 | Out-String); $hr=(Get-FileHash "$d\mt5_repair.py" -Algorithm SHA256).Hash.ToLower(); $hc=(Get-FileHash "$d\mt5_compare.py" -Algorithm SHA256).Hash.ToLower(); if($t -notmatch 'repair_run\.cmd'){"STOPPED - the task BBRepair was not found, or it does not run repair_run.cmd. Nothing was written."}elseif($t -match '(?m)^Status:\s+Running'){"STOPPED - BBRepair is RUNNING now. Nothing was written. Wait, then paste this line again."}elseif($hr -ne $r -or $hc -ne $c){"STOPPED - a tool file is not the expected one. Nothing was written. repair $hr compare $hc"}else{$py='"C:\Program Files\Python311\python.exe" C:\brotherbot\'; $w=@('2026-10-25 --to 2026-11-01','2026-03-08 --to 2026-03-29','2025-10-26 --to 2025-11-02','2025-03-09 --to 2025-03-30'); $l=@('set PYTHONIOENCODING=utf-8'); foreach($x in $w){$l+=($py+'mt5_repair.py --service BrotherBotReporter --from '+$x+' >> C:\brotherbot\repair_proof.txt 2>&1')}; foreach($x in ($w+'2026-11-02 --to 2026-11-08')){$l+=($py+'mt5_compare.py --service BrotherBotReporter --tfs 1m,5m,15m,30m,1h --from '+$x+' >> C:\brotherbot\compare_proof.txt 2>&1')}; Remove-Item "$d\repair_proof.txt","$d\compare_proof.txt" -ErrorAction SilentlyContinue; Set-Content -Encoding ASCII "$d\repair_run.cmd" $l; "== the run file now reads: 4 repair lines, 5 compare lines, none with --apply =="; Get-Content "$d\repair_run.cmd"; if((Get-Content "$d\repair_run.cmd" | Out-String) -match '--apply'){"STOPPED - the word --apply is in the run file. NOT started."}else{schtasks /Run /TN BBRepair}}
 ```
 
 Read it (wait while the first line says `Running`; the nine runs take a while):

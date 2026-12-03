@@ -288,6 +288,52 @@ class EngineeringCheck(Base):
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class CompareReport(Base):
+    """ONE SUMMARY of one run of `agents/mt5_reporter/mt5_compare.py --report`: the outside witness's
+    word, as it sent it (`POST /api/v1/heartbeat/compare-report`). Counts and a verdict; NO BARS, and no
+    column that could hold one. APPEND-ONLY: one route inserts, no route updates or deletes, and the
+    Engineering check `mt5_outside_witness` reads the newest row per MT5 login.
+
+    Two clocks, kept apart: `received_at` is THIS platform's clock when the row was stored and is the one
+    staleness is measured on; `started_at` / `finished_at` are the Windows box's own. `by_admin` is whether
+    the key's owner was an admin at receipt: the board judges only those rows, because every registered
+    user may hold a write key and one of them must not be able to turn a fleet check green or red.
+    `served_sha256` is the hash of the tool file this deployment served at receipt (history); the check
+    compares `tool_sha256` with what the deployment serves when it LOOKS.
+    New TABLE (create_all); no column is added to an existing table."""
+
+    __tablename__ = "compare_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    by_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    tool_version: Mapped[str] = mapped_column(String(16), default="")
+    tool_sha256: Mapped[str] = mapped_column(String(64), default="")
+    served_sha256: Mapped[str] = mapped_column(String(64), default="")
+    reporter_version: Mapped[str] = mapped_column(String(16), default="")
+    reporter_sha256: Mapped[str] = mapped_column(String(64), default="")
+    mt5_login: Mapped[str] = mapped_column(String(32), default="", index=True)
+    windows: Mapped[list] = mapped_column(JSON, default=list)       # labels only: "newest", "past 7 days A..B"
+    scope: Mapped[dict] = mapped_column(JSON, default=dict)         # symbols, tfs, bars_asked, tolerance_points as run
+    series: Mapped[int] = mapped_column(Integer, default=0)
+    n_match: Mapped[int] = mapped_column(Integer, default=0)
+    n_differences: Mapped[int] = mapped_column(Integer, default=0)
+    n_not_compared: Mapped[int] = mapped_column(Integer, default=0)
+    bars_compared: Mapped[int] = mapped_column(Integer, default=0)
+    identical: Mapped[int] = mapped_column(Integer, default=0)
+    missing: Mapped[int] = mapped_column(Integer, default=0)
+    extra: Mapped[int] = mapped_column(Integer, default=0)
+    different: Mapped[int] = mapped_column(Integer, default=0)
+    shifted: Mapped[int] = mapped_column(Integer, default=0)
+    clock_status: Mapped[str] = mapped_column(String(24), default="")   # AGREE | DISAGREE | CANNOT MEASURE
+    verdict: Mapped[str] = mapped_column(String(48), default="")        # MATCH | DIFFERENCES FOUND | NOT COMPARABLE | ...
+    verdict_text: Mapped[str] = mapped_column(Text, default="")
+    exit_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class ExecutorState(Base):
     """v5.161 — the v18 executor's own guard state as its /health reports it,
     carried by the Windows reporter on the VPS heartbeat (`executor_health`).
