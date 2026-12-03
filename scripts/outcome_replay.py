@@ -145,7 +145,8 @@ def population(db, since: datetime):
     from app.services.collector import HORIZON_H
 
     for o in (db.query(LaneObservation)
-              .filter(LaneObservation.bar_ts >= since, LaneObservation.decision.in_(("BUY", "SELL")))
+              .filter(LaneObservation.bar_ts >= since, LaneObservation.decision.in_(("BUY", "SELL")),
+                      LaneObservation.engine.in_(("auto-v1", "scalp-v1", "session-v1", "swing-v1")))   # v2-lane rows have their own reading
               .yield_per(2000)):
         yield {"table": "lane_observations", "id": o.id, "group": o.engine, "symbol": o.symbol,
                "tf": o.tf, "start": aware(o.bar_ts), "hours": HORIZON_H.get(o.engine, 24),

@@ -346,7 +346,8 @@ def w4(db, L, func, now: datetime) -> None:
     head("W4 · the platform's paper lane PLANS in v7's cells — side × the bias on the plan's first resolved bar")
     line("one plan = one entry level inside engine × structure × side × symbol; its FIRST resolved fill speaks "
          "(`lane-cells-v2`). Paper is a hypothesis generator, never a gate authority.")
-    filled = (L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED), L.outcome_r.isnot(None), L.symbol.in_(LANE_SYMBOLS))
+    filled = (L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED), L.outcome_r.isnot(None), L.symbol.in_(LANE_SYMBOLS),
+              L.engine.in_(("auto-v1", "scalp-v1", "session-v1", "swing-v1")))      # v2-lane rows have their own reading
     first = (db.query(L.engine, L.symbol, L.structure, L.decision, L.entry, func.min(L.bar_ts))
              .filter(*filled).group_by(L.engine, L.symbol, L.structure, L.decision, L.entry).all())
     want = defaultdict(set)                        # (engine, symbol) -> {first bar of each plan}

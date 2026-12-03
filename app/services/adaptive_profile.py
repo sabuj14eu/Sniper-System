@@ -23,6 +23,8 @@ UNKNOWN renders as UNKNOWN with its n, never coloured as a verdict.
 """
 from __future__ import annotations
 
+from app.services.lane_words import LANE_ENGINES as V1_ENGINES      # JOB 4: v1 readers never read v2-lane rows
+
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
@@ -155,7 +157,7 @@ def symbol_card(db: Session, symbol: str, bot: dict | None = None) -> dict:
                      LaneObservation.session, LaneObservation.entry_dist_atr,
                      LaneObservation.news, LaneObservation.outcome,
                      LaneObservation.outcome_r)
-            .filter(LaneObservation.symbol == symbol,
+            .filter(LaneObservation.engine.in_(V1_ENGINES), LaneObservation.symbol == symbol,
                     LaneObservation.decision != "WAIT").all())
     overall = cell_stats(rows)
     bot = bot or {}

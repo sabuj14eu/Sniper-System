@@ -371,7 +371,8 @@ def main(argv=None) -> int:
         lane = Base.metadata.tables.get("lane_observations")
         if lane is not None:
             col = next((c for c in stamp_cols if c in lane.c), None)
-            newest = db.execute(text(f"SELECT MAX({col}) FROM lane_observations")).scalar() if col else None
+            newest = db.execute(text(f"SELECT MAX({col}) FROM lane_observations "
+                                   "WHERE engine IN ('auto-v1', 'scalp-v1', 'session-v1', 'swing-v1')")).scalar() if col else None
             newest = _aware(newest)
             if newest is None:
                 say("NOT TESTED", "the Trade Desk lanes — no lane observation is stored")

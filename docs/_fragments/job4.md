@@ -23,3 +23,9 @@ needs those columns (it records nothing and logs a warning if they are missing).
   (`distance`, `live_distance`) are unchanged.
 - TESTS: tests/test_structure_v2.py and tests/test_session_clock_v3.py asserted "wired into nothing"; they now name
   lanes_v2.py as the one allowed caller.
+- FENCE (review): every v1 reader of `lane_observations` that had no engine filter is now limited to the four v1
+  engines (`lane_words.LANE_ENGINES`): desk.distance_confounders / fill_rate_by_distance, the seven
+  evidence_integrity readers, adaptive_profile.symbol_card, workspace.radar_rows, lane_cells.compute /
+  compute_plans, source_cards (_plan_rows, _plans_proposed, last-written), market_behaviour.evidence,
+  collector.coverage, plus scripts/outcome_replay.py, health_report.py, reply_witness.py; integrity_readonly.sql
+  Q15a no longer counts PENDING_V2 as "outcome set but not evaluated". tests/test_lane_readers_fence.py.

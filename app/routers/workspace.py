@@ -6,6 +6,8 @@ SignalEvent, EconomicEvent, Trade, heartbeats) — nothing here creates or
 dispatches trading decisions (Iron Rule 1)."""
 from __future__ import annotations
 
+from app.services.lane_words import LANE_ENGINES as V1_ENGINES      # JOB 4: v1 readers never read v2-lane rows
+
 from calendar import monthrange
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -200,7 +202,7 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
                         LaneObservation.bias, LaneObservation.session,
                         LaneObservation.entry_dist_atr, LaneObservation.news,
                         LaneObservation.outcome, LaneObservation.outcome_r)
-               .filter(LaneObservation.symbol.in_(symbols),
+               .filter(LaneObservation.engine.in_(V1_ENGINES), LaneObservation.symbol.in_(symbols),
                        LaneObservation.decision != "WAIT").all())
         by_sym: dict[str, list] = {}
         for o in obs:
