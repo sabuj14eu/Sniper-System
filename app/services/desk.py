@@ -658,15 +658,7 @@ def verdict_board(db: Session, symbol: str, lanes: list | None = None) -> dict:
 
     from app.services import lane_cells as _lc
 
-    try:
-        from app.services.lanes_v2 import lane_board as _v2_board
-
-        v2_lanes = _v2_board(db, symbol)
-    except Exception as exc:                     # noqa: BLE001 -- a v2 fault never blanks the v1 board
-        v2_lanes = {"state": "FAULT", "fault": f"{type(exc).__name__}: {str(exc)[:140]}", "rows": [],
-                    "pooled_with_v1": False}
     return {
-        "v2_lanes": v2_lanes,        # JOB 4 -- the v2 engines as their own rows, never pooled with the rows below
         "rule": VERDICT_BOARD_RULE, "symbol": symbol, "rows": rows,
         "lane_gates": lane_gates(),          # v5.248 — which gates each lane has (append-only, display)
         "cells_ready": ready, "cells_stale": stale, "cells_note": cells_note,

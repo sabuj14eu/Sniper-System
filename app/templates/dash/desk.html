@@ -886,9 +886,9 @@
   <div id="verdict-board-v2-lanes" class="mt-3 border border-violet-700/40 rounded-md p-2">
     <div class="text-[11px] text-violet-300 font-semibold mb-1">v2 lanes — their own rows, never pooled with the rows above</div>
     {% if v2l.get('fault') %}<div class="text-[11px] text-rose-400">FAULT — {{ v2l.fault }}</div>
-    {% elif v2l.state == 'NOT_MIGRATED' %}<div class="text-[11px] text-amber-400">NOT READ — {{ v2l.note }}</div>
+    {% elif v2l.not_migrated %}<div class="text-[11px] text-amber-400">NOT READ — {{ v2l.note }}</div>
     {% else %}
-    <div class="text-[10px] text-slate-500 mb-1">{{ v2l.note }} Recording is {{ 'ON' if v2l.recording else 'OFF' }}.</div>
+    <div class="text-[10px] text-slate-500 mb-1">{{ v2l.note }} Recording is {{ v2l.recording_word }}.</div>
     <table class="data w-full text-[11px]">
       <tr class="text-slate-500 text-left"><th class="pr-3">Engine</th><th class="pr-3">Setup class</th><th class="pr-3 text-right">n</th>
         <th class="pr-3 text-right">Expectancy</th><th class="pr-3">Word</th><th>Evidence Law</th></tr>

@@ -1187,7 +1187,17 @@ def _desk_verdict_board(db: Session, symbol: str, view) -> dict:
     from app.services.invariants import strict
 
     try:
-        return verdict_board(db, symbol, (view or {}).get("lanes"))
+        board = verdict_board(db, symbol, (view or {}).get("lanes"))
+        # JOB 4 -- the v2 lane engines as their own rows, beside (never inside) the v1 rows. Added HERE, not in
+        # verdict_board, which must not read lane_observations (lane-cells); the read is cached for 5 minutes.
+        from app.services.lanes_v2 import lane_board_cached
+
+        try:
+            board["v2_lanes"] = lane_board_cached(db, symbol)
+        except Exception as exc:                 # noqa: BLE001 -- a v2 fault never blanks the v1 board
+            board["v2_lanes"] = {"state": "FAULT", "fault": f"{type(exc).__name__}: {str(exc)[:140]}", "rows": [],
+                                 "pooled_with_v1": False, "not_migrated": False}
+        return board
     except Exception as exc:                     # noqa: BLE001
         if strict():
             raise

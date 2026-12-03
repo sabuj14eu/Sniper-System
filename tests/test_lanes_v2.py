@@ -267,6 +267,9 @@ def test_flag_on_records_the_tf_lanes_under_their_own_names_once_per_bar(db, mon
     from app.services import lanes_v2
     from app.services.lanes_v2 import PENDING_V2, RULESET_V2, V2_ENGINES, record_all_v2
 
+    from app.services import desk
+
+    monkeypatch.setattr(desk, "tracked_symbols", lambda _db: [SYM])      # the suite's other symbols stay untouched
     _seed(db, FLAT + PLATEAU)
     _flag(monkeypatch, "true")
     try:
@@ -416,9 +419,10 @@ def test_the_v2_board_lists_each_engine_and_class_on_its_own_with_the_evidence_l
 
 
 def test_the_verdict_board_carries_the_v2_rows_beside_not_inside_the_v1_rows(db):
-    from app.services.desk import BOARD_ENGINES, verdict_board
+    from app.routers.intel import _desk_verdict_board
+    from app.services.desk import BOARD_ENGINES
 
-    board = verdict_board(db, SYM)
+    board = _desk_verdict_board(db, SYM, None)
     assert [r["engine"] for r in board["rows"]] == [e for e, _l, _t in BOARD_ENGINES for _ in range(2)]
     assert board["v2_lanes"]["pooled_with_v1"] is False and board["v2_lanes"]["rows"]
     assert BOARD_ENGINES == (("scalp-v1", "⚡ Scalp", "15m"), ("auto-v1", "🟩 Intraday", "15m"),

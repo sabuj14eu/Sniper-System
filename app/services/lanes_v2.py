@@ -297,7 +297,8 @@ def lane_board(db: Session, symbol: str | None = None) -> dict:
     from app.services.collector_v2 import FILLED, v2_columns_present
     from app.services.verdict import evidence_verdict_v2
 
-    out = {"rule": "lane-board-v2", "state": "OK", "symbol": symbol, "pooled_with_v1": False,
+    out = {"rule": "lane-board-v2", "state": "OK", "symbol": symbol, "pooled_with_v1": False, "not_migrated": False,
+           "title": f"v2 lane engines ({STRUCTURE_RULE_V2} / {SESSION_RULE_V3})", "recording_word": "off",
            "ruleset": RULESET_V2, "low_sample_n": LOW_SAMPLE_N, "judge_n": JUDGE_N, "rows": [],
            "note": ("v2 lanes (structure-v2, session-clock-v3) read by lane-resolve-v2 only, each engine and setup "
                     "class on its own: never pooled with v1. n counts resolved bars. PAPER: a hypothesis, "
@@ -307,10 +308,11 @@ def lane_board(db: Session, symbol: str | None = None) -> dict:
         from app.config import get_settings
 
         out["recording"] = bool(get_settings().lanes_v2_record)
+        out["recording_word"] = "on" if out["recording"] else "off"
     except Exception:                                            # noqa: BLE001
         pass
     if not v2_columns_present(db):
-        return {**out, "state": "NOT_MIGRATED",
+        return {**out, "state": "NOT_MIGRATED", "not_migrated": True,
                 "note": "The lane-resolve-v2 columns are not in this database yet. Nothing was read."}
     L = LaneObservation
     filled = and_(L.outcome_v2.in_(FILLED), L.outcome_r_v2.isnot(None))
@@ -338,4 +340,21 @@ def lane_board(db: Session, symbol: str | None = None) -> dict:
                 "expectancy_r": round(mean, 3) if mean is not None else None,
                 "total_r": round(sr, 2), "verdict": v, "low_sample": n < LOW_SAMPLE_N, "label": _label(n),
                 "waiting_for_v2_read": waiting.get(engine, 0)})
+    return out
+
+
+_BOARD_CACHE: dict = {}
+BOARD_TTL_S = 300
+
+
+def lane_board_cached(db: Session, symbol: str | None = None, ttl: int = BOARD_TTL_S) -> dict:
+    """`lane_board` with a per-process cache: the desk renders it on every view and its numbers move once a sweep."""
+    import time
+
+    key = symbol or ""
+    hit = _BOARD_CACHE.get(key)
+    if hit and time.monotonic() - hit[0] < ttl:
+        return hit[1]
+    out = lane_board(db, symbol)
+    _BOARD_CACHE[key] = (time.monotonic(), out)
     return out
