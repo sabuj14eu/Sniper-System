@@ -511,7 +511,7 @@
       {% if mv2 %}
       <div class="mt-1 text-[11px]">
         <span class="font-semibold {{ 'text-rose-300' if mv2.tier == 'TREND MOVE' else 'text-amber-300' if mv2.tier == 'EXPANSION' else 'text-slate-400' }}">{{ mv2.tier }}</span>
-        <span class="text-slate-400">— {{ mv2.atr_beyond }} ATR beyond the range, {{ mv2.direction }}</span>
+        <span class="text-slate-400">— {{ mv2.atr_beyond }} range-ATR beyond the range (mean of high-low over the last 14 bars, gaps not counted), {{ mv2.direction }}</span>
       </div>
       <div class="text-[10px] text-slate-500 italic">💬 {{ mv2.teach }}</div>
       {% endif %}
@@ -759,7 +759,7 @@
     {% if ny.get('facts') %}
     <div class="text-[10px] font-mono text-slate-600 mt-2">facts: bar {{ ny.facts.bar_open_ts.strftime('%H:%M') }}–{{ ny.facts.bar_close_ts.strftime('%H:%M') }} UTC · close {{ '%.*f'|format(decimals, ny.facts.close) }}
       · edge {{ '%.*f'|format(decimals, ny.facts.broken_edge) if ny.facts.broken_edge is not none else '—' }} · dist {{ ny.facts.distance_atr if ny.facts.distance_atr is not none else '—' }} ATR
-      · ATR({{ ny.facts.atr_tf }}) {{ ny.facts.atr if ny.facts.atr is not none else 'UNKNOWN' }} · vintage {{ ny.facts.atr_vintage_ts.strftime('%H:%M') if ny.facts.atr_vintage_ts else '?' }} UTC bar · phase {{ ny.phase }}</div>
+      · <span title="simple mean of the last 14 true ranges, not Wilder's ATR">ATR({{ ny.facts.atr_tf }})</span> {{ ny.facts.atr if ny.facts.atr is not none else 'UNKNOWN' }} · vintage {{ ny.facts.atr_vintage_ts.strftime('%H:%M') if ny.facts.atr_vintage_ts else '?' }} UTC bar · phase {{ ny.phase }}</div>
     {% endif %}
     {{ ny_timeline(ny, symbol) }}
     <div class="text-[11px] text-slate-600 mt-3">A state is a description of closed bars, not an instruction.

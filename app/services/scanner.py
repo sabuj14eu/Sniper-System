@@ -93,6 +93,26 @@ def atr(candles: list[Candle], period: int = 14) -> float | None:
     return round(sum(trs) / period, 5)
 
 
+ATR_RULE = "simple mean of the last 14 true ranges (not Wilder's)"
+
+
+def atr_wilder(candles: list[Candle], period: int = 14) -> float | None:
+    """Wilder's ATR of the last bar — BESIDE `atr`, never instead of it (indicator check 2026-12-03). WIRED TO
+    NOTHING: no gate, lane, scan condition or stored row reads it; `atr` above is what the frozen engines read.
+      TR      = max(high - low, |high - previous close|, |low - previous close|), from the second bar on
+      seed    = the plain mean of the first `period` TR
+      then    ATR = (ATR * (period - 1) + this TR) / period, for every later bar
+    It uses every bar it is handed, so its value depends on how much history that is. None under period + 1 bars."""
+    if len(candles) < period + 1:
+        return None
+    trs = [max(candles[i].high - candles[i].low, abs(candles[i].high - candles[i - 1].close),
+               abs(candles[i].low - candles[i - 1].close)) for i in range(1, len(candles))]
+    a = sum(trs[:period]) / period
+    for tr in trs[period:]:
+        a = (a * (period - 1) + tr) / period
+    return round(a, 5)
+
+
 def session_vwap(candles: list[Candle]) -> float | None:
     """VWAP of the current UTC day from stored candles."""
     today = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)

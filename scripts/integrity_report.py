@@ -49,10 +49,14 @@ def main(argv=None) -> int:
 
         back = (db.query(Trade).filter(Trade.close_time.isnot(None), Trade.close_time < Trade.open_time)
                 .order_by(Trade.id).all())
-        print(f"\n2. trades with close before open (platform receipt times): {len(back)}")
+        print(f"\n2. trades with close before open (close_time < open_time, STRICTLY; a row with open = close is not "
+              f"in this list) (platform receipt times): {len(back)}")
         for t in back[:args.limit]:
             print(f"   trades.id {t.id} ticket {t.ticket or '(blank)'} account row #{t.account_id} {t.symbol} "
                   f"open {t.open_time:%Y-%m-%d %H:%M:%S} close {t.close_time:%Y-%m-%d %H:%M:%S}")
+
+        same = db.query(Trade).filter(Trade.close_time.isnot(None), Trade.close_time == Trade.open_time).count()
+        print(f"   INFO: trades with close_time EQUAL to open_time (not 'before'; listed in neither): {same}")
 
         blank = db.query(Trade).filter(Trade.account_id.isnot(None), Trade.ticket == "").count()
         print(f"\n3. account-linked trades with a blank ticket: {blank}")

@@ -18,7 +18,7 @@
   <div class="text-[11px] mt-1 opacity-90">{{ ms.reason }}</div>
   {% if m %}
   <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2 text-[10px]">
-    <div class="rounded bg-black/20 p-1.5"><div class="opacity-60">ATR14 / ATR100</div><b>{{ '%.3g'|format(m.atr14 or 0) }} / {{ '%.3g'|format(m.atr100 or 0) }}</b> · p{{ m.atr_ratio_pct }}</div>
+    <div class="rounded bg-black/20 p-1.5"><div class="opacity-60" title="ATR here = the plain mean of the last N true ranges, not Wilder's smoothed ATR">ATR14 / ATR100 <span class="text-slate-600">(simple mean of TR, not Wilder)</span></div><b>{{ '%.3g'|format(m.atr14 or 0) }} / {{ '%.3g'|format(m.atr100 or 0) }}</b> · p{{ m.atr_ratio_pct }}</div>
     <div class="rounded bg-black/20 p-1.5"><div class="opacity-60">range · last / max4</div><b>p{{ m.range_pct }} / p{{ m.range4_pct }}</b></div>
     <div class="rounded bg-black/20 p-1.5"><div class="opacity-60">realised vol (32 bars)</div><b>p{{ m.rvol_pct }}</b></div>
     <div class="rounded bg-black/20 p-1.5"><div class="opacity-60">displacement 8 / 20 bars</div><b>{{ '%.2f'|format(m.disp8 or 0) }} / {{ '%.2f'|format(m.disp20 or 0) }} ATR</b> · p{{ m.disp8_pct }} / p{{ m.disp20_pct }}</div>
