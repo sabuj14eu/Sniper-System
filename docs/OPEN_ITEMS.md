@@ -1,3 +1,29 @@
+## 2026-12-03 (16:00 UTC, window N) — THE CANDLE REPAIR IS PROVEN ON EVERY WINDOW THE TOOLS CAN READ. 5.249 on the box (witnessed). JOB 1 CLOSED except the items named here
+
+- **Witnessed:** `app 5.249`, `sweeper 5.249`, head `cdf24bc`; Windows `mt5_repair` 1.0.2 (`b9f95354…ffbf`),
+  `mt5_compare` 1.1.1 (`3ad38c5c…e074`).
+- **Applied on Shyam's word ("you can take approve"), backup `pre-twins-20261203-1329.sql.gz`:**
+  `candle-repair-20261203T140551Z-44be3c` (2-8 Nov 2026, 1m: insert 91,891, overwrite 14, remove 0);
+  `candle-repair-20261203T140926Z-446186` (8 Mar 2026, BTC + ETH 15m: overwrite 130, insert 6);
+  `candle-repair-20261203T140936Z-4d17a9` (9 Mar 2025, BTC 15m: overwrite 65, insert 3). Refused 0. Overwritten
+  rows are archived under their batch.
+- **Proof, by MT5 with compare 1.1.1 after the apply:** 2-8 Nov 1m: 28 series MATCH, 219,279 bars identical,
+  MISSING 0, DIFFERENT 0, SHIFTED 0 (AAPL, ANT 1m not held by the platform). 8 Mar 2026: MATCH, 2 series. 9 Mar
+  2025: MATCH, 1 series. With 25 Oct - 1 Nov (135 series MATCH, proven earlier today) every window of the four
+  periods that both sides hold is identical.
+- **A cosmetic count to fix:** on a day with a doubled stamp `bars compared` counts both MT5 bars (194 against
+  identical 192; 97 against 96) while every difference count is 0 and the verdict is MATCH.
+- **STILL OPEN from Job 1:** why 1m was missing for 1,358-2,858 minutes per symbol in 2-8 Nov (an outage of the
+  reporter or its push? NOT KNOWN; the daily witness now catches a new gap within a day); the VIX 1m bars that
+  differed by 0.01-0.04 (cause NOT KNOWN); tomorrow's 03:10 report is the first run of 1.1.1 as the daily witness
+  (NOT SEEN); series the platform never held in the older periods cannot be compared at all.
+- **Terminal and old data (his question):** the adapter keeps candles only in memory, 5 s to 10 min; nothing of the
+  repaired bars survives there past ten minutes. Its recorder's stored v18 fires are computed from 15m bars of the
+  last days and none of today's repairs touched those. NOT CHECKED: a browser tab left open for days.
+- **Jobs 2 and 3:** done as far as the platform and Terminal go (see the entries below and FIVE_CHECKS status of
+  3 Dec). **Job 4 may start**: first build = new versioned lane engines (structure-v2, session-clock-v3, v2 outcome
+  as their reading), and the SELL-LIMIT-under-price sentence found on the SILVER page.
+
 ## 2026-12-03 (15:00 UTC, window N) — 5.249 BUILT (compare 1.1.1, repair 1.0.2); the three open candle items each have a named cause; a Terminal sentence to examine
 
 - **Read from the per-series lines (his paste):** (1) clock-change Sunday: BTC, ETH 15m 8 Mar 2026 and BTC 15m 9 Mar
