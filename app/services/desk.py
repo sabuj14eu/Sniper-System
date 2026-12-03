@@ -538,6 +538,56 @@ BOARD_ENGINES = (("scalp-v1", "⚡ Scalp", "15m"), ("auto-v1", "🟩 Intraday", 
 _BOARD_TONE = {"good": "text-emerald-400", "bad": "text-rose-400", "unknown": "text-slate-400"}
 
 
+# v5.248 (FIVE_CHECKS 2026-12-02 item 3) — THE LANES DO NOT SHARE GATES, AND THE BOARD NOW SAYS SO.
+# The board puts four engines in one table. They are not one rule at four sizes: auto-v1 reads the frozen
+# DecisionSnapshot and waits on HIGH news and on a bias that contradicts the setup; the three timeframe lanes
+# (tf_candidate) have neither gate, have a 60-bar history floor and a retired-instrument gate auto-v1 lacks,
+# and every lane reads a different bar window. So each row's population was admitted by different rules.
+# The reason codes below are each engine's WAIT codes, declared once; tests/test_lane_gates_disclosure.py
+# compares them with the codes in the engines' own source, so the disclosure cannot drift from the code.
+# Display only. No gate is added, removed or moved by this table.
+GATE_MEANING = {
+    "DATA_STALE": "the newest closed bar is too old",
+    "NEWS_HIGH": "news risk is HIGH",
+    "NO_LEVELS": "no ATR or no window high / low in the snapshot",
+    "NO_ATR": "no ATR on the lane's timeframe",
+    "NO_HISTORY": f"under {MIN_BARS} closed bars on the lane's timeframe",
+    "INSTRUMENT_RETIRED": "the instrument is retired",
+    "STRUCTURE_MIXED": "structure measured and not HH/HL or LH/LL",
+    "STRUCTURE_UNKNOWN": "structure not measured",
+    "BIAS_CONFLICT": "the validated bias contradicts the setup's side",
+    "RR_TOO_LOW": f"R:R to TP1 under {MIN_RR}",
+}
+AUTO_GATES = ("DATA_STALE", "NEWS_HIGH", "NO_LEVELS", "STRUCTURE_MIXED", "STRUCTURE_UNKNOWN",
+              "BIAS_CONFLICT", "RR_TOO_LOW")
+TF_GATES = ("NO_HISTORY", "INSTRUMENT_RETIRED", "DATA_STALE", "NO_ATR", "STRUCTURE_MIXED",
+            "STRUCTURE_UNKNOWN", "RR_TOO_LOW")
+
+
+def lane_gates() -> dict:
+    """Which gates and which bar window each board engine has, from the constants the engines read."""
+    from app.services.lane_words import AUTO_TF, AUTO_WINDOW
+
+    by_engine = {h["engine"]: h for h in HORIZONS}
+    lanes = []
+    for engine, label, _tf in BOARD_ENGINES:
+        if engine == "auto-v1":
+            tf, bars, gates = AUTO_TF, AUTO_WINDOW, AUTO_GATES
+        else:
+            tf, bars, gates = by_engine[engine]["tf"], by_engine[engine]["lookback"], TF_GATES
+        lanes.append({"engine": engine, "label": label, "tf": tf, "window_bars": bars,
+                      "window": f"{bars} × {tf}", "gates": list(gates)})
+    only_auto = [g for g in AUTO_GATES if g not in TF_GATES]
+    only_tf = [g for g in TF_GATES if g not in AUTO_GATES]
+    return {
+        "lanes": lanes, "only_auto": only_auto, "only_tf": only_tf,
+        "shared": [g for g in AUTO_GATES if g in TF_GATES], "meaning": dict(GATE_MEANING),
+        "note": ("The four lanes do not share gates, so these rows are unequal populations: a setup one lane "
+                 "records is a setup another lane would have refused. Compare a lane with itself over time, "
+                 "not one lane's row with another's."),
+    }
+
+
 def _board_change(v1: dict, v2: dict) -> tuple[str, str, str]:
     """(word, tone class, sentence): what v2 does to v1's word on one cell."""
     a, b = v1["verdict"], v2["verdict"]
@@ -610,6 +660,7 @@ def verdict_board(db: Session, symbol: str, lanes: list | None = None) -> dict:
 
     return {
         "rule": VERDICT_BOARD_RULE, "symbol": symbol, "rows": rows,
+        "lane_gates": lane_gates(),          # v5.248 — which gates each lane has (append-only, display)
         "cells_ready": ready, "cells_stale": stale, "cells_note": cells_note,
         # v5.214 — the same cells counted by PLANS, beside the bar count (append-only)
         "plans": {"rule": LANE_PLANS_RULE, "cells_rule": _lc.RULE_V2, "days_floor": _lc.DAYS_FLOOR,

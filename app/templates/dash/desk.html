@@ -841,6 +841,13 @@
     {% if vboard.summary.backed_off %}· {{ vboard.summary.backed_off }} cell(s) answered from ALL symbols because {{ vboard.symbol }}'s own cell is under 20{% endif %}
   </div>
   <div class="text-[11px] mb-2 {{ 'text-slate-500' if vboard.get('cells_ready', True) and not vboard.get('cells_stale') else 'text-amber-300 font-semibold' }}">{{ vboard.get('cells_note', '') }}</div>
+  {% if vboard.get('lane_gates') %}{% set lg = vboard.lane_gates %}
+  <div id="verdict-board-gates" class="text-[11px] mb-2 text-slate-400 border border-slate-700 rounded-md p-2"><b class="text-amber-200">Read before comparing rows:</b> {{ lg.note }}
+    {% for ln in lg.lanes %}<br><b class="text-slate-300">{{ ln.label }}</b> <code>{{ ln.engine }}</code> · window {{ ln.window }} closed bars · waits on <span class="font-mono">{{ ln.gates | join(', ') }}</span>{% endfor %}
+    <br>Only <code>auto-v1</code> waits on <span class="font-mono text-amber-200">{{ lg.only_auto | join(', ') }}</span>{% for g in lg.only_auto %}{{ ' (' if loop.first else '; ' }}{{ g }}: {{ lg.meaning[g] }}{{ ')' if loop.last }}{% endfor %}.
+    Only the three timeframe lanes wait on <span class="font-mono text-amber-200">{{ lg.only_tf | join(', ') }}</span>{% for g in lg.only_tf %}{{ ' (' if loop.first else '; ' }}{{ g }}: {{ lg.meaning[g] }}{{ ')' if loop.last }}{% endfor %}.
+  </div>
+  {% endif %}
   {% if vboard.get('plans') %}
   <div id="verdict-board-plans" class="text-[11px] mb-2 text-amber-200 border border-amber-700/40 rounded-md p-2">
     <b>In plain words:</b> {{ vboard.plans.note }}
