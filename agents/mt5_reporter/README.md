@@ -217,7 +217,7 @@ Friday:
 **R1 — fetch the tool** (PowerShell, one line):
 
 ```powershell
-$want='b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf'; $f='C:\brotherbot\mt5_repair.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-repair.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf DIFFERS - nothing saved: $got"}
+$want='b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf'; $f='C:\brotherbot\mt5_repair.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-repair.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "HASH DIFFERS - nothing saved: $got"}
 ```
 
 `mt5_repair.py` imports `mt5_compare.py` from the same folder: fetch BOTH (W2 for the comparison, 1.0.2
