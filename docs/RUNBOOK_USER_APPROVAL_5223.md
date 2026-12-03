@@ -1522,6 +1522,35 @@ Correct: `Fast-forward`, both services `running`, `app 5.250`, `sweeper 5.250`. 
 `BB_LANES_V2_RECORD=true` is set by an explicit decision. The calendar shows `mt5.state` NEVER until the Windows
 push tool's first run (reporter README, "Calendar ACTUALS from MT5").
 
+## 5.251 — AN1 (the update), AN2 (turning the v2 lanes on, an explicit decision), AN3 (the fence witness)
+
+### AN1 — the update to 5.251 (rebuilds `app` and `sweeper`; moves no row). Works from 5.249 or 5.250.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.251"' app/version.py || { echo "the branch does not carry 5.251 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== AN1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: `Fast-forward`, both services `running`, `app 5.251`, `sweeper 5.251`.
+
+### AN2 — v2 lane recording ON (Shyam's word of 3 Dec). First WITNESS where `.env` is and what it says (read-only):
+
+```
+cd /srv/brotherbot && ls -la .env | cut -c1-60 && grep -c '^BB_LANES_V2_RECORD' .env; grep -n 'env_file' docker-compose.yml
+```
+
+Correct: the file exists, the count is `0` (the flag is not set yet), and `env_file: .env` lines. Only then the
+line that adds it and restarts `app` and `sweeper` is handed over.
+
+### AN3 — the fence witness (deletes v2 rows INSIDE one transaction and ALWAYS rolls back; commits nothing)
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -m scripts.v2_fence_witness 2>&1 | cut -c1-230
+```
+
+Correct: last line `VERDICT: FENCE HOLDS — 21 readers identical with and without N v2 rows · NOTHING WAS CHANGED
+(rolled back; v2 rows before N, after N)`. `NOTHING TO TEST` = no sweep has recorded yet. `LEAK`, `INCOMPLETE` or
+`ROLLBACK CHECK FAILED` = turn the flag off and paste everything. Never run on Postgres before its first run here.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.
