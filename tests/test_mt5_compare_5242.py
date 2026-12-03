@@ -821,3 +821,44 @@ def test_a_terminal_started_by_the_attach_is_named(monkeypatch):
     monkeypatch.setitem(sys.modules, "psutil", m)
     assert real.terminal_pids("/mt5_v7/terminal64.exe") == {1}
     assert real.terminal_pids("") == {1, 2}
+
+
+# -- 1.1.1: a row that is right in its own place is never a shifted copy (3 Dec 2026) -------------------------
+
+def _flat_bar(t, o, step=900):
+    return {"ts": t, "raw": t + 2 * H, "o": o, "h": o + 1, "l": o - 1, "c": o + 0.5, "v": 5.0}
+
+
+def _flat_row(b):
+    return {"o": b["o"], "h": b["h"], "l": b["l"], "c": b["c"], "v": b["v"], "source": "mt5:1"}
+
+
+def test_a_margin_row_equal_to_mt5s_own_bar_is_not_called_shifted_in_a_thin_market(lab):
+    """DOTUSD 1m on the box: compared 8673, identical 8673, yet SHIFTED 15. A thin market prints flat bars, so a
+    platform row in the look-up margin (outside the compared window, where `identical` is not built) equalled
+    some bar k hours away AND its own bar. A row that is right in its own place is not a candidate."""
+    mc, rep, make = lab
+    m = {t: _flat_bar(t, 100.0, 60) for t in range(0, 40 * H, 60)}          # every bar identical: 1m, flat
+    p = {t: _flat_row(b) for t, b in m.items()}
+    window = [b for t, b in sorted(m.items()) if 12 * H <= t < 28 * H]
+    c = mc.compare_series(window, m, p, 0.01, lo=12 * H, hi=28 * H - 60)
+    assert c["shifted"] == [] and c["shift_hours"] == []
+    assert c["identical"] == len(window) and c["different"] == [] and c["extra"] == [] and c["missing"] == []
+    assert mc.pair_verdict(c) == "MATCH"
+
+
+def test_sixty_four_rows_holding_the_bar_one_hour_earlier_are_still_shifted(lab):
+    """BTCUSD 15m: 64 rows each hold the values of MT5's bar an hour earlier. Not right in their own place, so
+    they are still found (and the margin rule above must not hide them)."""
+    mc, rep, make = lab
+    m = {t: _flat_bar(t, 100.0 + (t // 900) * 0.37) for t in range(0, 200 * 900, 900)}
+    p = {t: _flat_row(b) for t, b in m.items()}
+    late = list(range(60 * 900, 124 * 900, 900))
+    assert len(late) == 64
+    for t in late:
+        p[t] = _flat_row(m[t - H])
+    window = [b for t, b in sorted(m.items()) if 20 * 900 <= t <= 180 * 900]
+    c = mc.compare_series(window, m, p, 0.01, lo=20 * 900, hi=180 * 900)
+    assert sorted(r["ts"] for r in c["shifted"]) == late
+    assert {r["shift_h"] for r in c["shifted"]} == {1} and {r["kind"] for r in c["shifted"]} == {"IN PLACE"}
+    assert c["different"] == [] and mc.pair_verdict(c) == "DIFFERENCES"

@@ -678,9 +678,10 @@ def test_a_window_that_opens_on_a_closed_weekend_is_not_a_short_history(tool, ca
     assert "SKIPPED: MT5's history does not reach back before the window" in _line(text, "BTCUSD>BTC 15m")
 
 
-def test_a_collision_in_the_clock_change_hour_narrows_the_window_by_that_day(tool, capsys):
+def test_a_collision_in_the_clock_change_hour_no_longer_narrows_the_window(tool, capsys):
     """5.245. Shyam's dry run: BTC and ETH were skipped whole for both March periods over ONE bar that shares
-    a UTC time with another (the hour the broker calendar springs forward)."""
+    a UTC time with another (the hour the broker calendar springs forward). 1.0.2: the day is no longer narrowed
+    away (see test_the_clock_change_day_is_repaired_...); the doubled stamp is named and the window is whole."""
     mr, mc, box = tool
     rep = box.rep
     lo = int(datetime(2026, 3, 8, tzinfo=U).timestamp())
@@ -699,12 +700,13 @@ def test_a_collision_in_the_clock_change_hour_narrows_the_window_by_that_day(too
     code = mr.main(args)
     text = capsys.readouterr().out
     line = _line(text, "BTCUSD>BTC 1h")
-    assert code == 0 and "DRY RUN" in line and "NARROWED to 2026-03-09" in line and "NOT repaired" in line, text
+    assert code == 0 and "DRY RUN" in line and "DOUBLED STAMP 1 at 2026-03-08 07:00:00 UTC" in line, text
+    assert "NARROWED" not in line
     sent = box.posts[0][1]
-    assert sent["from_ts"] == lo + 86400 and min(b["ts"] for b in sent["bars"]) == lo + 86400
-    assert len(sent["bars"]) == 48
+    assert sent["from_ts"] == lo and min(b["ts"] for b in sent["bars"]) == lo
+    assert len(sent["bars"]) == 72 and len({b["ts"] for b in sent["bars"]}) == 72
 
-    # the same twin two days in: not a clock-change edge, the series is skipped and nothing is sent
+    # the same twin two days in is the same doubled stamp: named, one bar sent for it, the window whole
     box.posts.clear()
     mid = lo + 2 * 86400 + 5 * H
     rep.mt5.copy_rates_range = lambda s, t, d1, d2: sorted(
@@ -713,7 +715,92 @@ def test_a_collision_in_the_clock_change_hour_narrows_the_window_by_that_day(too
     code = mr.main(["--from", "2026-03-08", "--to", "2026-03-12", "--pause", "0", "--symbols", "BTCUSD",
                     "--tfs", "1h"])
     text = capsys.readouterr().out
-    assert "not on the window's first or last day" in _line(text, "BTCUSD>BTC 1h") and box.posts == []
+    assert "DOUBLED STAMP 1" in _line(text, "BTCUSD>BTC 1h") and len(box.posts) == 1
+    sent = box.posts[0][1]["bars"]
+    assert len({b["ts"] for b in sent}) == len(sent)
+
+
+def _march_world(box, symbol="ZZREPAIRB", twin=True):
+    """The BTC 15m case of 3 Dec 2026: MT5 holds the true series; the platform holds 64 bars (07:00-22:45 UTC on
+    8 Mar 2026, the day of the US spring-forward) one hour LATE, and MT5 shows one bar at the doubled stamp."""
+    rep = box.rep
+    lo = int(datetime(2026, 3, 8, tzinfo=U).timestamp())
+    change = lo + 7 * H
+    box.fill(symbol, symbol, "15m", lo - 24 * H, 24 * 4 + 2 * 96, 900, platform=False)
+    p = box.platform.setdefault((symbol, "15m"), {})
+    for ts in box.mt5[(symbol, "15m")]:
+        o, h, l, c, v = _vals(ts)
+        late = change <= ts < change + 64 * 900
+        o, h, l, c, v = _vals(ts - H if late else ts)
+        p[ts] = {"open": o, "high": h, "low": l, "close": c, "tick_volume": v, "source": "mt5:old"}
+    real = rep.mt5.copy_rates_range
+    twin_raw = change + 2 * H                                       # the server wall hour that does not exist
+    assert rep.server_epoch_to_utc(twin_raw) == change
+    if twin:
+        def with_twin(sym, tf_const, d1, d2):
+            rows = real(sym, tf_const, d1, d2)
+            return sorted(rows + [dict(rows[0], time=twin_raw)], key=lambda r: r["time"])
+
+        rep.mt5.copy_rates_range = with_twin
+    return lo, change
+
+
+def _seed_platform_from_box(box, symbol):
+    from app.database import SessionLocal
+    from app.models.trading import Candle
+
+    db = SessionLocal()
+    try:
+        db.query(Candle).filter(Candle.symbol == symbol).delete(synchronize_session=False)
+        for ts, r in box.platform[(symbol, "15m")].items():
+            db.add(Candle(symbol=symbol, tf="15m", ts=datetime.fromtimestamp(ts, tz=U), open=r["open"], high=r["high"],
+                          low=r["low"], close=r["close"], volume=r["tick_volume"], spread=1.5, source="mt5:old"))
+        db.commit()
+    finally:
+        db.close()
+
+
+def test_the_clock_change_day_is_repaired_the_doubled_stamp_by_the_reporters_rule(tool, capsys, user_client, api):
+    """1.0.2. 3 Dec 2026, BTC 15m: the tool NARROWED the window by the whole clock-change day, so the 64 late
+    rows of 8 Mar stayed late. Now only the doubled stamp is special, and it is settled as the live reporter
+    settles it: its push goes in MT5 order and the platform keeps the LAST word in a batch, so of two bars on
+    one UTC stamp the one with the LATER server time is what is stored (and what mt5_compare compares)."""
+    mr, mc, box = tool
+    write, _ro = api
+    lo, change = _march_world(box)
+    _seed_platform_from_box(box, "ZZREPAIRB")
+    box.answer = lambda payload: _Resp(200, user_client.post(ROUTE, json=payload, headers=write).json())
+    code = mr.main(["--from", "2026-03-08", "--to", "2026-03-09", "--pause", "0", "--symbols", "ZZREPAIRB",
+                    "--tfs", "15m"])
+    text = capsys.readouterr().out
+    line = _line(text, "ZZREPAIRB 15m")
+    assert code == 0 and "NARROWED" not in line and "NOT repaired" not in line, text
+    assert "DOUBLED STAMP" in line and mc.iso(change) in line and "later server stamp" in line
+    sent = box.posts[0][1]
+    assert (sent["from_ts"], sent["to_ts"]) == (lo, lo + 2 * 86400 - 1) and sent["dry_run"] is True
+    ts_sent = [b["ts"] for b in sent["bars"]]
+    assert ts_sent == sorted(set(ts_sent)) and ts_sent[0] == lo and len(ts_sent) == 192     # no duplicate, no hole
+    at_change = next(b for b in sent["bars"] if b["ts"] == change)
+    assert (at_change["o"], at_change["h"], at_change["l"], at_change["c"]) == _vals(change)[:4]
+    assert "overwrite 64" in line and "insert 0" in line and "remove 0" in line and "DRY RUN" in line, line
+
+
+def test_a_window_without_a_doubled_stamp_is_planned_exactly_as_before(tool, capsys):
+    """Regression: where no two MT5 bars share a UTC stamp, the tool sends MT5's closed bars of the window, whole
+    window, and says nothing about doubling -- the behaviour of 1.0.1."""
+    mr, mc, box = tool
+    lo, change = _march_world(box, twin=False)
+    for a, b in (("2026-03-08", "2026-03-08"), ("2026-03-09", "2026-03-09"), ("2026-03-08", "2026-03-09")):
+        box.posts.clear()
+        assert mr.main(["--from", a, "--to", b, "--pause", "0", "--symbols", "ZZREPAIRB", "--tfs", "15m"]) == 0
+        text = capsys.readouterr().out
+        assert "DOUBLED" not in text and "NARROWED" not in text and box.posts, text
+        wlo, whi = mc.day_bounds(a, b)
+        want = [x for x in mc.read_mt5(box.rep, "ZZREPAIRB", "15m", 0, mc._now(), window=(wlo, whi))["bars"]]
+        sent = box.posts[0][1]
+        assert (sent["from_ts"], sent["to_ts"]) == (wlo, whi)
+        assert sent["bars"] == [{"ts": x["ts"], "o": x["o"], "h": x["h"], "l": x["l"], "c": x["c"], "v": x["v"]}
+                                for x in want]
 
 
 def test_a_refusal_from_the_platform_is_printed_and_the_run_is_not_clean(tool, capsys):

@@ -14,6 +14,16 @@ bot-side items (v18 brain, v7) belong to the bot window.
 | 4 | Strategy logic | FAIL | the lane outcome resolver can credit a take-profit on the bar that fills the limit; swing tie rule; lanes do not share gates; Pine PULLBACK can arm and fire on one bar |
 | 5 | Execution verification | FAIL (v7), PARTIAL (v18) | a ticket is required per order, but the chain to outcome has unverified links and nothing ALERTS when approvals stop producing tickets |
 
+## STATUS ON 3 DEC 2026 (after 5.248 on the box and Shyam's pastes) — the table above is the verdict of 2 Dec, kept as written
+
+| # | Check | Verdict 3 Dec | What changed, and what is still open |
+|---|-------|---------------|--------------------------------------|
+| 1 | Candle accuracy | PASS for 25 Oct - 1 Nov 2026 (135 series, 231,706 bars identical, SHIFTED 0, MT5 as witness). **OPEN:** the clock-change Sunday itself (BTC, ETH 15m on 8 Mar 2026; BTC 15m on 9 Mar 2025: 64 bars each, one hour late); a 1m GAP on 2-8 Nov 2026 (91,891 bars MT5 has and the platform lacks; nothing shifted) | Daily witness installed (`BBCompareDaily`, report #1). Its SHIFTED count has a false positive on thin 1m markets; fix in build |
+| 2 | Database integrity | RUN on the box. DB-07: 20 twin trades archived (reversible). `event_reactions`: no fault (0 exact copies). **OPEN:** 3 wrong-symbol links (trades 247, 249, 259); 19 rows with open = close (August import); which of account rows 4 / 5 should exist | Guards at the doors since 5.248; `scripts/integrity_report.py` |
+| 3 | Indicator accuracy | **PASS as "does what its label says, with fixed answers"**: 18 hand-computed known-answer tests for ATR, RSI, EMA, VWAP, compression, volume ratio, HH/HL. **STILL NOT the textbook formula, by decision and labelled on the page:** RSI in conditions is the simple-average RSI ("RSI simple"; Wilder's is shown beside it), ATR is a plain mean | Swapping the formula inside the frozen engines would change every measured population; a Wilder-based condition is a NEW versioned engine (Job 4) |
+| 4 | Strategy logic | **PARTIAL.** Fill-bar take-profit: MEASURED (1,830 of 16,252 wins on the fill bar; 993 shown false by 1m, 327 true, 510 undecided) and a second reading `lane-resolve-v2` is live beside the frozen one. Lanes' different gates: printed on the desk page. **OPEN:** headline numbers still read v1; `structure-v2` (flat top = one swing) and `session-clock-v3` exist and are wired to NO engine; Pine PULLBACK arm-and-fire on one bar stays in the frozen sensor, the Terminal flags it (`armed_and_fired_same_bar`) | Closing it = new versioned lane engines beside the frozen ones. That is Job 4's first build, not a patch |
+| 5 | Execution verification | Platform side: `approved_without_ticket` is live (reading NOT SEEN yet). Bot side: v7 pull request 84 and brain pull request 16 built, NOT merged, NOT deployed (bot window) | `docs/MESSAGE_TO_BOT_SIDE_2026-12-03.md` |
+
 ## 3 + 4. Platform indicators and strategy logic (`app/services`)
 
 There is **no BOS / CHoCH / order-block / FVG computation on the platform**. Those live in Pine and in the Terminal.

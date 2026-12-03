@@ -30,11 +30,14 @@ A SERIES IS SKIPPED, never guessed, when: the platform holds no row in the
 window (nothing to repair); MT5 holds no closed bar in it; MT5's history
 does not reach back BEFORE the window (a short history must not be read as
 "these bars do not exist"; a market closed when the window opens is NOT a
-short history: the one bar before it is asked for); two server stamps
-convert to one UTC time inside the window other than on its first or last
-day. On the first or last day (the hour of a clock change) the window is
-NARROWED by that whole UTC day, the line says so, and that day is left as
-it is.
+short history: the one bar before it is asked for).
+
+A DOUBLED STAMP (1.0.2) is two MT5 bars that convert to one UTC time, in the hour of a US clock
+change. 1.0.1 narrowed the window by that whole UTC day and left it as it was, so the day's late
+rows were never repaired. Now every other bar of the day is repaired as on any other day, and for
+the doubled stamp the bar with the LATER server stamp is sent: that is what the live reporter
+stores (it pushes in MT5's order and the platform keeps the last word of a batch) and what
+mt5_compare compares. The line names the stamp(s).
 
   python mt5_repair.py --service BrotherBotReporter --from 2026-10-25 --to 2026-10-31
   python mt5_repair.py --service BrotherBotReporter --from 2026-10-25 --to 2026-10-31 ^
@@ -56,7 +59,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import mt5_compare as mc  # noqa: E402
 
-REPAIR_VERSION = "1.0.1"
+REPAIR_VERSION = "1.0.2"
 DAY_S = 86400
 PROBE_BACK_S = 4 * 3600        # server time is at most UTC+3: a bar read ending here is before the window
 SCRIPT_PATH = os.path.abspath(__file__)
@@ -137,26 +140,26 @@ def repair_series(rep, symbol: str, canon: str, tf: str, lo: int, hi: int, now: 
                        "this mt5_compare.py cannot say which (fetch 1.0.2)" % m["collisions"])
         return res
     if inside:
-        # Two server stamps on one UTC time happen in the hour of a clock change. A collision in
-        # the margin around the window is not sent and does not matter. One inside the window's
-        # FIRST or LAST UTC day narrows the window by that whole day, which is then left as it is;
-        # anywhere else the series is not one this tool can stand behind.
-        if inside[-1] < lo + DAY_S:
-            lo = lo + DAY_S
-        elif inside[0] > hi - DAY_S:
-            hi = hi - DAY_S
-        else:
-            res["line"] = ("SKIPPED: %d MT5 bar(s) share a UTC time with another after conversion "
-                           "(%s UTC), not on the window's first or last day; the set would not be "
-                           "the terminal's" % (len(inside), mc.iso(inside[0])))
-            return res
-        note = (SEP + "NARROWED to %s .. %s UTC: %d bar(s) at %s UTC share a time after conversion "
-                "(the clock-change hour); that day is NOT repaired"
-                % (mc.iso(lo), mc.iso(hi), len(inside), mc.iso(inside[0])))
-        m["bars"] = [b for b in m["bars"] if lo <= b["ts"] <= hi]
-        if not m["bars"]:
-            res["line"] = "SKIPPED: MT5 holds no closed bar inside the narrowed window"
-            return res
+        # 1.0.2. Two server stamps on one UTC time happen in the hour of a clock change: at the US
+        # spring-forward the server's wall clock skips from 08:59 to 10:00 (New York 01:59 -> 03:00), so
+        # a bar the terminal stamps 09:00 -- a wall time that does not exist in New York -- converts
+        # (fold 0 = the old offset) to the same UTC time as the real 10:00 bar. 1.0.1 narrowed the
+        # window by that whole UTC day and left it as it was; the day's late rows were never repaired.
+        # Now every UTC stamp that is NOT doubled is sent as on any other day, and a doubled one is
+        # settled as the LIVE REPORTER settles it: it pushes rates in MT5's order, and the platform
+        # keeps the last word of a batch (upsert_candles_report), so the bar with the LATER server
+        # stamp is the one stored -- and the one mt5_compare compares (its lookup is last-wins too).
+        # Order of the bars at one UTC stamp is MT5's own (read_mt5 sorts stably; "raw" is the server
+        # stamp), and the later "raw" is chosen here explicitly rather than by position.
+        last = {}
+        for b in m["bars"]:
+            if b["ts"] not in last or b["raw"] >= last[b["ts"]]["raw"]:
+                last[b["ts"]] = b
+        m["bars"] = [last[t] for t in sorted(last)]
+        note = (SEP + "DOUBLED STAMP %d at %s UTC: two MT5 bars share it after conversion (the clock-change "
+                "hour); the bar with the later server stamp is sent, as the reporter's push stores it; "
+                "every other bar of the window is repaired as usual"
+                % (len(inside), ", ".join(mc.iso(t) for t in inside)))
     if not reaches_back(rep, symbol, tf, lo, m):
         res["line"] = ("SKIPPED: MT5's history does not reach back before the window (its oldest "
                        "bar read is %s UTC); a short history is not evidence that bars do not exist"
