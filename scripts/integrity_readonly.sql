@@ -100,7 +100,8 @@ UNION ALL
 -- identity (executor_outcome by ticket, backfill by ts, a v7 decision_id); "no identity" rows are never touched.
 SELECT 'Q03j2 INFO decision_events (90d) twins of Q03j by identity: ' || d.ident, COUNT(*), MIN(d.k)
 FROM (SELECT signal_ref || ' ' || status AS k,
-             CASE WHEN bool_and(raw_payload->>'kind' = 'executor_outcome') THEN 'executor_outcome (tool covers)'
+             CASE WHEN bool_or(COALESCE(raw_payload->>'signal_id', '') = '') THEN 'no identity (tool never touches)'
+                  WHEN bool_and(raw_payload->>'kind' = 'executor_outcome') THEN 'executor_outcome (tool covers)'
                   WHEN bool_and(COALESCE(raw_payload->>'backfill', 'false') NOT IN ('false', '', 'null', '0')) THEN 'backfill (tool covers)'
                   WHEN bool_and(COALESCE(raw_payload->>'decision_id', '') <> '') THEN 'decision_id (tool covers when the ids are equal)'
                   WHEN bool_or(raw_payload->>'kind' = 'executor_outcome' OR COALESCE(raw_payload->>'decision_id', '') <> ''
