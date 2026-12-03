@@ -277,6 +277,69 @@ does not cover** a series the tool SKIPPED (short MT5 history) nor a DOUBLED STA
 with the later server stamp is sent, the line names it): those lines are shown, and each is a series or stamp
 that stays unproven. (1.0.1 narrowed the whole clock-change day away instead; a NARROWED line means an old tool.)
 
+## Calendar ACTUALS from MT5 (`mql5/BBCalendarExport.mq5` + `mt5_calendar_push.py`)
+
+The news feed never carries the released ACTUAL. The MetaTrader5 Python package has no calendar API; MQL5 has.
+So two small pieces: an MQL5 **Service** writes the terminal's own calendar to a CSV, and a Python tool posts
+that CSV to `POST /api/v1/calendar/mt5-actuals` with the reporter's key. The MQL5 file holds no secret, makes no
+web request and calls no trade function. The platform stores the values BESIDE the feed (table
+`mt5_calendar_values`, append-only) and adds NEW keys to `GET /api/v1/news/calendar` (`mt5_actual` on a matched
+event, `mt5_events` for values it could not match with certainty, `mt5` for the state). No gate reads them.
+
+**NOT COMPILED, NOT RUN on MT5 anywhere yet** (no MetaEditor on the box that wrote it). Why a Service, not a
+script: it needs no chart and starts with the terminal. Whether the calendar functions answer identically inside
+a service on every build is NOT KNOWN: the proof is the Experts line `calendar: N values written`.
+
+**Install, in this order** (on the Windows VPS, logged in as the user that runs the terminal):
+
+1. Get the file: copy `agents/mt5_reporter/mql5/BBCalendarExport.mq5` from the repo, or download
+   `https://<platform>/downloads/BBCalendarExport.mq5` (its hash is beside it at `.mq5.sha256`).
+2. In MetaTrader 5: **File -> Open Data Folder**, go into `MQL5\Services`, put `BBCalendarExport.mq5` there.
+3. Open **MetaEditor** (F4), open the file from the Navigator (Services), press **Compile (F7)**. Read the
+   result: it must say `0 errors`. Any error: stop and send the error text back; do not edit it by hand.
+4. Back in the terminal, **Navigator -> Services**, right-click the empty area -> **Add Service**, choose
+   `BBCalendarExport`, leave the inputs (every 5 minutes, window now-3d .. now+7d, file `bb_calendar.csv`),
+   **OK**. Right-click the service -> **Start**.
+5. Look at **Toolbox -> Experts**: `BBCalendarExport started: read-only, no network, no trading.` and then
+   `calendar: N values written`. `calendar returned 0 values (not synced yet?)` means the terminal is not
+   connected or has not loaded its calendar: connect, open **Toolbox -> Calendar** once, wait a minute.
+6. Check the file exists: press Win+R, `%APPDATA%\MetaQuotes\Terminal\Common\Files`, look for
+   `bb_calendar.csv`. (The COMMON folder belongs to the Windows USER that runs the terminal.)
+7. Fetch the push tool beside the reporter (`C:\brotherbot\`), from the repo or
+   `https://<platform>/downloads/mt5-calendar-push.py`.
+8. Dry run (reads and counts, sends nothing):
+   ```powershell
+   python C:\brotherbot\mt5_calendar_push.py --service BrotherBotReporter --dry-run
+   ```
+   A terminal run by NSSM as another account has another `%APPDATA%`: then set `BB_CALENDAR_CSV` to the full
+   path of the file in the terminal user's Common folder (in the service settings, or `--file PATH`).
+9. Real run, once:
+   ```powershell
+   python C:\brotherbot\mt5_calendar_push.py --service BrotherBotReporter
+   ```
+   Correct output ends with `platform says: received N, STORED N, unchanged 0, rejected 0, unverified clock 0`.
+   Run it again: `STORED 0, unchanged N` is correct (nothing changed). `unverified clock` above 0 means the
+   terminal's own time offset and the platform's broker calendar disagreed: those rows are kept but NOT shown.
+10. Make it permanent (same pattern as the reporter), every 5 minutes:
+    ```
+    nssm install BrotherBotCalendar "C:\Python312\python.exe" "C:\brotherbot\mt5_calendar_push.py" --loop 300
+    nssm set BrotherBotCalendar AppEnvironmentExtra BB_PLATFORM_URL=https://app.yourdomain.com BB_API_KEY=bb_xxx BB_CALENDAR_CSV=C:\path\to\bb_calendar.csv
+    nssm set BrotherBotCalendar AppRestartDelay 5000
+    nssm start BrotherBotCalendar
+    ```
+    (The key needs write scope: the reporter's own key does.)
+
+**What the platform does with the clock.** MQL5 calendar times are TRADE-SERVER time. The CSV carries the raw
+server stamp and `gmt_offset_s` (TimeGMT - TimeTradeServer) read when the file was written. The platform checks
+that offset against its broker calendar (New York + 7h) at the write instant; if they disagree the row gets no
+UTC time and is not shown. An event on the other side of a clock change from the write instant is converted by
+the calendar at the event's own instant (a single number would be an hour wrong); a stamp inside a clock-change
+window is undecided, not guessed. DST caveat: this assumes this broker's server follows New York + 7h; on a
+broker that does not, every row is UNVERIFIED (loud, not silent).
+
+**Refusals, on purpose.** A CSV older than 30 minutes is not sent (a stopped service must not look live). A
+missing column refuses the file whole. An empty cell is never sent as 0.
+
 ## Settings (environment variables)
 
 | Variable | Default | Meaning |

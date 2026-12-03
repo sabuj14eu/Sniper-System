@@ -157,6 +157,10 @@ _AGENT_FILES = {
     # comparison, POSTs the window to /api/v1/market/candles/repair. Dry run
     # unless --apply --yes --actor --backup-file. No secret in it.
     "mt5-repair.py": ("agents/mt5_reporter/mt5_repair.py", "mt5_repair.py"),
+    # MT5 calendar ACTUALS: the Python half (CSV -> platform) and the MQL5 Service that writes the CSV. Neither
+    # holds a secret; the MQL5 file makes no network call and trades nothing.
+    "mt5-calendar-push.py": ("agents/mt5_reporter/mt5_calendar_push.py", "mt5_calendar_push.py"),
+    "BBCalendarExport.mq5": ("agents/mt5_reporter/mql5/BBCalendarExport.mq5", "BBCalendarExport.mq5"),
     "sniper-executor.py": ("agents/sniper_executor/sniper_executor.py",
                            "sniper_executor.py"),
     # v5.227 — the second server's backup pull. The Windows box has no checkout;
@@ -191,7 +195,7 @@ def _agent_file(url_name: str):
     path, disk_name, error = _agent_path(url_name)
     if error:
         return PlainTextResponse(error + "\n", status_code=404)
-    media = "text/plain" if disk_name.endswith(".ps1") else "text/x-python"
+    media = "text/plain" if disk_name.endswith((".ps1", ".mq5")) else "text/x-python"
     return FileResponse(path, media_type=media, filename=disk_name)
 
 
@@ -229,6 +233,29 @@ def download_compare():
 @router.get("/downloads/mt5-compare.py.sha256")
 def download_compare_sha256():
     return _agent_sha256("mt5-compare.py")
+
+
+@router.get("/downloads/mt5-calendar-push.py")
+def download_calendar_push():
+    """`agents/mt5_reporter/mt5_calendar_push.py`: reads the calendar CSV the MQL5 service wrote and POSTs it
+    to /api/v1/calendar/mt5-actuals. Never touches MT5."""
+    return _agent_file("mt5-calendar-push.py")
+
+
+@router.get("/downloads/mt5-calendar-push.py.sha256")
+def download_calendar_push_sha256():
+    return _agent_sha256("mt5-calendar-push.py")
+
+
+@router.get("/downloads/BBCalendarExport.mq5")
+def download_calendar_export():
+    """`agents/mt5_reporter/mql5/BBCalendarExport.mq5`: the MQL5 Service that writes the calendar CSV."""
+    return _agent_file("BBCalendarExport.mq5")
+
+
+@router.get("/downloads/BBCalendarExport.mq5.sha256")
+def download_calendar_export_sha256():
+    return _agent_sha256("BBCalendarExport.mq5")
 
 
 @router.get("/downloads/mt5-repair.py")
