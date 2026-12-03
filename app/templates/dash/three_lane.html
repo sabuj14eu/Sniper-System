@@ -192,7 +192,7 @@
       </div>
       <div class="font-mono text-xs mt-1">E {{ a.entry | px(a.symbol) }} · SL {{ a.sl | px(a.symbol) }} · TP1 {{ a.tp1 | px(a.symbol) }} · TP2 {{ a.tp2 | px(a.symbol) }} · R:R 1:{{ a.rr1 }}</div>
       <div class="text-xs text-slate-500 mt-1">score {{ a.score }} · {{ a.structure }} · VWAP {{ a.vwap_dist_atr }} ATR · news {{ a.news }} · {{ a.freshness.candles }}</div>
-      <div class="text-xs text-slate-600">{{ a.why }}</div>
+      <div class="text-xs text-slate-600">{{ lane_entry_words(a) }}</div>
       <div class="text-[10px] text-slate-600 font-mono">snapshot {{ a.snapshot_fingerprint[:8] }} · PAPER — research lane</div>
     </div>
     {% else %}

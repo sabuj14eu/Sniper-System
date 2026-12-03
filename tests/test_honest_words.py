@@ -104,12 +104,14 @@ def test_entry_words_say_window_minimum_and_never_swing():
 
 def test_the_auto_lanes_window_really_is_the_last_40_closed_15m_bars(client):
     """The sentence states a number; prove it against the code path the lane reads (session view levels): the
-    recent low is the lowest low of the last 40 bars, and a lower low 41 bars back is NOT it."""
+    recent low is the lowest low of the last 40 bars, and a lower low on the 41st bar back is NOT it."""
     from app.database import SessionLocal
     from app.routers.session_center import build_session_view
     from app.services.lane_words import AUTO_TF, AUTO_WINDOW
 
-    closes = [50.0] * 30 + [10.0] + [50.0 + (i % 5) for i in range(40)]         # the 10 sits 41 bars back
+    # 71 bars. Bar 29 closes at 10, so bar 30 OPENS at 10 (low 9.5) and is the 41st bar from the end: outside.
+    # Bars 31..70 are the last 40; their lowest low is 50 - 0.5 and their highest high 54 + 0.5.
+    closes = [50.0] * 29 + [10.0, 50.0] + [50.0 + (i % 5) for i in range(40)]
     _push(client, "WIN40", closes)
     with SessionLocal() as db:
         lv = build_session_view(db, "WIN40")["levels"]

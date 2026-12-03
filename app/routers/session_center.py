@@ -59,6 +59,12 @@ def build_session_view(db: Session, symbol: str, snap: dict | None = None) -> di
             "vwap_side": ("above" if snap.get("vwap_dist_atr") is not None and last >= (s_open or last)
                           else "below") if today else None,
             "range_used_pct": round((s_high - s_low) / atr / 6 * 100) if atr else None,
+            # v5.248 — `vwap_side` above never compared anything with VWAP: it is the last close against the
+            # day's FIRST OPEN (and reads "below" whenever no VWAP distance exists). It keeps its exact value
+            # (append-only); the same comparison is named for what it is here. No template prints either.
+            "day_open_side": (("above" if last >= s_open else "below") if s_open else None),
+            "vwap_side_note": ("vwap_side compares the last close with the day's first open, NOT with VWAP; "
+                               "it is 'below' whenever no VWAP distance exists. Read day_open_side."),
         }
     recent_high = px_round(max(c.high for c in rows[-40:]), symbol)
     recent_low = px_round(min(c.low for c in rows[-40:]), symbol)

@@ -712,7 +712,7 @@
     <div class="text-slate-600">{{ c.distance.note }}</div>
   </div>
   {% endif %}
-  {% if c.get('why') %}<div class="text-xs text-slate-600 mt-2">{{ c.why }}</div>{% endif %}
+  {% if c.get('why') %}<div class="text-xs text-slate-600 mt-2">{{ lane_entry_words(c) }}</div>{% endif %}
   {% if c.get('reason') %}<div class="text-xs text-slate-600 mt-2">{{ c.reason }}</div>{% endif %}
   {% if c.get('lifecycle') %}<div class="text-xs text-slate-500 mt-1">{{ c.lifecycle }}</div>{% endif %}
   {# v5.18 — the production plan says out loud when its approval bypassed
