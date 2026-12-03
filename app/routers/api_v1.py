@@ -257,6 +257,8 @@ def signals(limit: int = 50, system: str | None = None, db: Session = Depends(ge
     if system:
         q = q.filter(Signal.system == system)
     rows = q.order_by(Signal.created_at.desc()).limit(min(limit, 200)).all()
+    from app.services.signal_integrity import flags as _flags
+
     return [
         {
             "signal_id": s.signal_id, "system": s.system, "symbol": s.symbol, "tf": s.tf,
@@ -266,6 +268,9 @@ def signals(limit: int = 50, system: str | None = None, db: Session = Depends(ge
             # v5.201 — append-only, verbatim columns: why the brain decided, the
             # structure word it stored, and the recorded outcome ("" = none yet).
             "reason": s.reason, "market_structure": s.market_structure, "outcome": s.outcome,
+            # append-only, derived at read time, never stored: FUTURE_DATED, SENDER_CLOCK_SKEW, STOP_WRONG_SIDE,
+            # BLANK_SYMBOL, BLANK_DIRECTION (services/signal_integrity). [] = none found; the row is as sent.
+            "integrity_flags": _flags(s),
         }
         for s in rows
     ]
