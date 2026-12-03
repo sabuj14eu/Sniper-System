@@ -341,6 +341,17 @@ def run_sweep(db: Session) -> dict:
             result["lane_scored"] = n
     except Exception:
         log.exception("phase-1 collector failed")
+    # lane-resolve-v2 — the SECOND reading of the same rows, in its own columns and its own step, so a
+    # failure here cannot reach the v1 scorer above. Returns 0 while the columns are not migrated.
+    try:
+        from app.services.collector_v2 import resolve_all_v2
+
+        n = resolve_all_v2(db)
+        if n:
+            result["lane_scored_v2"] = n
+    except Exception:
+        db.rollback()
+        log.exception("lane-resolve-v2 failed")
     # v5.208 — the analyst ledger: a pending outside call whose target, invalidation or expiry the closed
     # candles have reached gets its outcome filled ONCE. A filled row is never read again.
     try:

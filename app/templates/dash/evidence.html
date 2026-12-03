@@ -97,6 +97,38 @@
 </div>
 {% endif %}
 
+{# lane-resolve-v2 — the SECOND figure, beside v1, never instead of it. No headline on any page reads this. #}
+{% if phase1_v2 %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4" id="ruleset-v2">
+  <h3 class="font-semibold text-white mb-1">⚖️ Lane outcomes, read twice — v1 beside {{ phase1_v2.label }}</h3>
+  <p class="text-xs text-slate-500 mb-2">The stored rule (<span class="font-mono">lane-resolve-v1</span>) can count a
+    take-profit on the same bar that filled the entry, although one bar cannot say which came first.
+    <span class="font-mono">{{ phase1_v2.ruleset }}</span> lets that bar fill and stop out, and counts the target only
+    from the next bar on (or from the 1m candles inside it, when they can tell). v1 is unchanged and stays the
+    figure every other page shows.</p>
+  {% if phase1_v2.state == 'NOT_MIGRATED' %}
+  <div class="text-xs text-amber-400">NOT READ — {{ phase1_v2.note }}</div>
+  {% else %}
+  <table class="data w-full text-xs">
+    <tr><th>Engine</th><th>Rows read by v2</th><th>v1 win rate</th><th>{{ phase1_v2.label }} win rate</th>
+      <th>v1 total R</th><th>v2 total R</th><th>Fill-bar take-profits not kept</th><th>kept by 1m</th></tr>
+    {% for l in phase1_v2.lanes %}
+    <tr><td class="font-mono text-slate-300">{{ l.engine }}</td><td>{{ l.rows }}</td>
+      <td>{% if l.v1.win_rate is not none %}{{ l.v1.win_rate }}% <span class="text-slate-500">of {{ l.v1.tp1 + l.v1.sl }}</span>{% else %}—{% endif %}</td>
+      <td>{% if l.v2.win_rate is not none %}{{ l.v2.win_rate }}% <span class="text-slate-500">of {{ l.v2.tp1 + l.v2.sl }}</span>{% else %}—{% endif %}
+        {% if l.low_sample %}<span class="text-amber-400">n&lt;{{ phase1_v2.low_sample_n }}: luck, not a finding</span>{% endif %}</td>
+      <td>{{ '%+.2f' % l.v1.total_r }}R</td><td>{{ '%+.2f' % l.v2.total_r }}R</td>
+      <td>{{ l.fill_bar_tp_not_kept }}</td><td>{{ l.fill_bar_tp_kept_1m }}</td></tr>
+    {% else %}
+    <tr><td colspan="8" class="text-slate-500 py-3">No row has been read under v2 yet — the sweep reads matured rows a batch at a time.</td></tr>
+    {% endfor %}
+  </table>
+  <div class="text-[11px] text-slate-600 mt-2">{{ phase1_v2.note }} Win rate = TP1 of TP1+SL; R = resolved fills, no costs.
+    {{ phase1_v2.not_read_yet }} BUY/SELL row(s) not read by v2 yet. Paper lanes: a hypothesis, never a gate.</div>
+  {% endif %}
+</div>
+{% endif %}
+
 {# ══ 🔬 EVIDENCE INTEGRITY (v4.52) — the 12-item order. Everything from
    here down is a HISTORICAL AGGREGATE over stored per-candidate
    snapshots: it is NOT this page's live snapshot, and the same symbol
