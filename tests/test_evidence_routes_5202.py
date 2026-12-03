@@ -312,9 +312,11 @@ def test_the_tape_pages_in_resolution_order_across_a_shared_stamp_without_repeat
 
 def test_the_tape_filters_by_engine_decision_and_since_and_carries_every_column(client, tape):
     from app.models.trading import LaneObservation
-    from app.routers.api_evidence import LANE_COLUMNS
+    from app.routers.api_evidence import LANE_COLUMNS, LANE_COLUMNS_NOT_PUBLISHED
 
-    assert set(LANE_COLUMNS) == {c.name for c in LaneObservation.__table__.columns}, \
+    # every model column is either on the tape or named as withheld; the two lists never overlap
+    assert not set(LANE_COLUMNS) & set(LANE_COLUMNS_NOT_PUBLISHED)
+    assert set(LANE_COLUMNS) | set(LANE_COLUMNS_NOT_PUBLISHED) == {c.name for c in LaneObservation.__table__.columns}, \
         "a column added to the model is a decision to publish it — update LANE_COLUMNS on purpose"
     rows, _, _ = _walk(client, limit=50, symbol=SYM, engine="session-v1")
     assert len(rows) == 7 and {r["engine"] for r in rows} == {"session-v1"}

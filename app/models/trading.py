@@ -882,6 +882,26 @@ class LaneObservation(Base):
     mfe_r: Mapped[float | None] = mapped_column(Float, nullable=True)       # best excursion after fill
     invalidated_before_fill: Mapped[bool] = mapped_column(Boolean, default=False)
     evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # --- the SECOND reading, lane-resolve-v2 (BESIDE v1, never instead) ---
+    # v1 may credit a take-profit on the bar that fills the limit; v2 does not (app/services/resolve_v2.py).
+    # Filled only by `collector_v2.resolve_all_v2`, write-once. NULL = not read under v2 (yet, or a WAIT).
+    # Nothing above this line is touched by v2.
+    # CODE AHEAD OF ITS MIGRATION (scripts/migrate_resolve_v2.py) must not stop the recorder, whose rows are
+    # one per closed bar and are never back-filled. So these five are kept OUT of the statements the frozen
+    # paths issue: `deferred` leaves them out of every ordinary SELECT; `server_default NULL` (with
+    # eager_defaults off, below) leaves them out of the INSERT instead of sending an explicit NULL; an UPDATE
+    # only ever names the columns it changed. tests/test_resolve_v2.py runs all three on an un-migrated table.
+    outcome_v2: Mapped[str | None] = mapped_column(String(16), nullable=True, deferred=True,
+                                                   server_default=text("NULL"))
+    outcome_r_v2: Mapped[float | None] = mapped_column(Float, nullable=True, deferred=True,
+                                                       server_default=text("NULL"))
+    fill_bar_v2: Mapped[str | None] = mapped_column(String(32), nullable=True, deferred=True,   # WHY, see resolve_v2
+                                                    server_default=text("NULL"))
+    v2_detail: Mapped[dict | None] = mapped_column(JSON, nullable=True, deferred=True, server_default=text("NULL"))
+    evaluated_v2_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, deferred=True,
+                                                             server_default=text("NULL"))
+    # never RETURNING / re-SELECT the server defaults after an INSERT: that would name the v2 columns again
+    __mapper_args__ = {"eager_defaults": False}
 
 
 class MarketBrief(Base):

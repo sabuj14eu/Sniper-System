@@ -70,6 +70,10 @@ LANE_COLUMNS = ("id", "symbol", "engine", "tf", "lookback", "bar_ts", "created_a
                 "regime", "spread", "score", "macro", "snapshot_fingerprint", "context",
                 "ruleset", "outcome", "outcome_r", "time_to_fill_min", "mae_r", "mfe_r",
                 "invalidated_before_fill", "evaluated_at")
+# Model columns deliberately NOT on the tape, by name, so the decision is written down and the test that
+# compares this list with the model still catches the next column. lane-resolve-v2 (the second outcome
+# reading) is shown on /evidence only; publishing it to the bot box is the owner's decision, not a side effect.
+LANE_COLUMNS_NOT_PUBLISHED = ("outcome_v2", "outcome_r_v2", "fill_bar_v2", "v2_detail", "evaluated_v2_at")
 
 
 def wire(obj):
