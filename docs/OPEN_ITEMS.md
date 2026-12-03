@@ -1,3 +1,43 @@
+## 2026-12-03 (12:00 UTC, window N) — 5.248 AND TERMINAL 2.25.0 ARE ON THE BOX (his pastes). L1, THE REPLAY AND THE DRY RUNS ARE READ BACK. THE PROOF RUN WAS STILL RUNNING: one period of four seen, the comparison NOT SEEN
+
+- **Witnessed:** branch `claude/quirky-davinci-8wvfxd`, head `1a121aa`, `app 5.248`, `sweeper 5.248`, v2 columns 5,
+  `compare_reports` 0 rows at deploy. Terminal `after: 2.25.0`, 4398 checks, 0 FAIL.
+- **Proof of the repair — PARTLY SEEN.** Period 2026-10-25..11-01: every series shown reads overwrite 0, insert 0,
+  remove 0 (89 lines; 6 "nothing held by the platform"). The task was still `Running`: the other three periods and
+  all five comparisons are NOT SEEN. `mt5_compare` 1.1.0 was fetched while the task ran, so the comparisons run on
+  1.1.0, not 1.0.2 (same read path; said so it is not a surprise in the header line). OWED: paste P2 again when `Ready`.
+- **The one-hour twins — EXPLAINED AS COINCIDENCE, with one check still owed.** 160 of 941,277 1m bars in 31 days
+  (0.017%), 3 of 211,344 5m bars; only DOT, ADA, VIX and four more symbols; 1-12 a day, scattered over the whole
+  day, average volume 2-5 ticks. A shifted copy repeats every bar of a symbol for hours; this is thin bars that
+  happen to equal the bar an hour later. The comparison on 2-8 Nov (no SHIFTED bars expected) closes it.
+- **Replay, line A (the shifted weeks).** 982 of 10,320 replayed rows read differently (9.5%) against 8,819 of
+  168,423 outside (5.2%, almost all TIMEOUT->TIMEOUT: the R of a timeout moved with later bars). Where it matters:
+  `scalp-v1` in the shifted weeks was stored as +448.2R, 25.0% wins; on the repaired candles it is -113.7R, 21.2%
+  (TP1->SL 106, TP1->NO-FILL 109). `auto-v1` +674.7R -> +607.7R. `session-v1`, `swing-v1`, the decision records
+  and the session caller: unchanged or within noise. **No destructive re-score is proposed**: `lane-resolve-v2`
+  is already re-reading every historical BUY/SELL row on today's candles into its own columns; v1 stays as written.
+- **Replay, line B (take-profit on the fill bar).** 1,830 of 16,252 replayed TP1 (11.3%) sit on the fill bar. Put
+  to the 1m candles: 327 target after fill, **993 target NOT after fill**, 194 cannot separate, 316 no 1m candles.
+  Conservative reading against stored: `scalp-v1` outside +2,777R -> +694R; `auto-v1` outside -1,599R -> -2,464R;
+  **session caller (paper scoring) 64.3% of 207 -> 49.3%, +25.5R -> -28.7R: 92 of its 135 TP1 are on the fill bar,
+  55 of them shown NOT after the fill by 1m.** The conservative number is a lower bound (it also drops the 194 +
+  316 undecided). Per EVIDENCE AUTHORITY this is a paper population: it proposes, v18's own tickets decide.
+- **DB-07 dry run:** LIVE row #5; 20 tickets under both rows, 20 would be archived, none LEFT. Two of row 4's
+  copies are stale `open` rows of tickets row 5 holds closed. Shyam, 3 Dec: "you can take approve" — the apply line
+  (fresh backup, `--expect 20`) was handed over; result NOT SEEN. After it row 4 still holds 1 pending ghost
+  (ticket 1868995872) and its own 52 closed trades; which account row should exist stays open.
+- **`event_reactions`: CLOSED, no fault.** 1,017 keys hold more than one row; all 2,717 extra rows are superseded
+  history by design; exact copies 0; duplicate calendar events 0. Proof: his paste of `dedupe_reaction_twins --events`.
+- **Wrong-symbol links: 3, not 14** (11 are the same instrument under another stored name): trades 247, 249, 259 on
+  row #5, all v18, 28 Sep - 2 Oct. Listed, not corrected. New links of that kind are refused since 5.248.
+- **"close before open" 19: the label is wrong, the rows are not.** All 19 show open = close to the second (a
+  history import that stamped both with the receipt time, 7-23 Aug). The report's heading should say "close not
+  after open"; the times are platform receipt times, the reporter sends no broker times. To fix in the next release.
+- **Signals:** FUTURE_DATED 57, SENDER_CLOCK_SKEW 24,558 (the EA senders), STOP_WRONG_SIDE 1, BLANK_DIRECTION 8.
+- **Standing MT5 check:** task `BBCompareDaily` created, first run started, `mt5_compare 1.1.0`, `CLOCK: AGREE`;
+  verdict and `report:` line NOT SEEN (still running). OWED: paste D4 again when `Ready`.
+- **Job 4 is NOT started**: jobs 1-3 close when P2 shows the comparison and D4 shows the report line.
+
 ## 2026-12-03 (04:00 UTC, window N) — 5.248 BUILT AND MERGED (five checks + integrity list, worked by four agents and re-checked); Terminal 2.24.0 and 2.25.0 MERGED. NOTHING OF IT IS ON THE BOX. No result of P1 / L1 has been seen
 
 - **On the box, by the last witness (2 Dec): platform 5.246, Terminal 2.23.0.** Everything below is in the branches
