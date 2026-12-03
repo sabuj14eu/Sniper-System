@@ -479,7 +479,14 @@ def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = De
     # A heartbeat that does not mention a signal is silent about
     # attribution, not a denial of it.
     if sig is not None:
-        trade.signal_id = sig.id
+        # A report that names a signal for ANOTHER symbol is not linked and not written on that signal's
+        # timeline (attribution.link_allowed: canonical names; refused once, visibly).
+        from app.services.attribution import link_allowed
+
+        if link_allowed(db, trade, sig, "reported signal_id"):
+            trade.signal_id = sig.id
+        else:
+            sig = None
     if tr.status == "closed" and trade.status != "closed":
         trade.close_time = utcnow()
     trade.status = tr.status
