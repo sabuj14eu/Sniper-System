@@ -88,8 +88,16 @@ def record(db: Session, source: str, key: str, signal_id: str,
     return {"stored": True}
 
 
+# The symbol guard lives in services/link_guard.py, NOT here: this module never reads a symbol or a direction
+# (tests/test_attribution_534 holds that structurally). The guard can only REFUSE a link a key would make; it
+# never makes one.
+from app.services.link_guard import link_allowed, same_instrument  # noqa: E402,F401
+
+
 def _attribute(db: Session, trade: Trade, sig: Signal, source: str, key: str) -> bool:
     if trade.signal_id == sig.id:
+        return False
+    if not link_allowed(db, trade, sig, source, key):
         return False
     if trade.signal_id and trade.signal_id != sig.id:
         db.add(SignalEvent(signal_id=sig.id, stage="attribution_conflict",

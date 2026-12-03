@@ -257,6 +257,8 @@ def signals(limit: int = 50, system: str | None = None, db: Session = Depends(ge
     if system:
         q = q.filter(Signal.system == system)
     rows = q.order_by(Signal.created_at.desc()).limit(min(limit, 200)).all()
+    from app.services.signal_integrity import flags as _flags
+
     return [
         {
             "signal_id": s.signal_id, "system": s.system, "symbol": s.symbol, "tf": s.tf,
@@ -266,6 +268,9 @@ def signals(limit: int = 50, system: str | None = None, db: Session = Depends(ge
             # v5.201 — append-only, verbatim columns: why the brain decided, the
             # structure word it stored, and the recorded outcome ("" = none yet).
             "reason": s.reason, "market_structure": s.market_structure, "outcome": s.outcome,
+            # append-only, derived at read time, never stored: FUTURE_DATED, SENDER_CLOCK_SKEW, STOP_WRONG_SIDE,
+            # BLANK_SYMBOL, BLANK_DIRECTION (services/signal_integrity). [] = none found; the row is as sent.
+            "integrity_flags": _flags(s),
         }
         for s in rows
     ]
@@ -320,7 +325,10 @@ class AccountHeartbeat(BaseModel):
 
 @router.post("/heartbeat/account")
 def account_heartbeat(hb: AccountHeartbeat, db: Session = Depends(get_db), user: User = Depends(api_user_write)):
-    acc = db.query(MT5Account).filter_by(user_id=user.id, login=hb.account_login).first()
+    # Audit DB-07 — a login registered twice attaches by a written rule, never by the database's row order.
+    from app.services.account_resolve import resolve_account
+
+    acc = resolve_account(db, user.id, hb.account_login, server=hb.server, door="heartbeat/account")
     if acc is None:
         raise HTTPException(404, "No such MT5 account for this user")
     acc.balance, acc.equity = hb.balance, hb.equity
@@ -436,7 +444,9 @@ class TradeReport(BaseModel):
 
 @router.post("/heartbeat/trade")
 def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = Depends(api_user_write)):
-    acc = db.query(MT5Account).filter_by(user_id=user.id, login=tr.account_login).first()
+    from app.services.account_resolve import resolve_account          # audit DB-07: one rule, both doors
+
+    acc = resolve_account(db, user.id, tr.account_login, door="heartbeat/trade")
     if acc is None:
         raise HTTPException(404, "No such MT5 account for this user")
     from app.routers.webhooks import canonical_symbol
@@ -474,7 +484,14 @@ def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = De
     # A heartbeat that does not mention a signal is silent about
     # attribution, not a denial of it.
     if sig is not None:
-        trade.signal_id = sig.id
+        # A report that names a signal for ANOTHER symbol is not linked and not written on that signal's
+        # timeline (attribution.link_allowed: canonical names; refused once, visibly).
+        from app.services.attribution import link_allowed
+
+        if link_allowed(db, trade, sig, "reported signal_id"):
+            trade.signal_id = sig.id
+        else:
+            sig = None
     if tr.status == "closed" and trade.status != "closed":
         trade.close_time = utcnow()
     trade.status = tr.status

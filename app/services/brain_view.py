@@ -120,9 +120,14 @@ def _plan(db: Session, symbol: str) -> dict:
         return {"state": "NEVER_POSTED",
                 "note": "no brain plan has been mirrored for this symbol (rows of the EAs are not the brain's "
                         "and are shown under their own name)"}
-    born = aware(sig.fired_at or sig.created_at)
-    age_h = (utcnow() - born).total_seconds() / 3600
+    # A fire time AHEAD of the platform clock is a clock fault, never a young plan: the age is then counted from
+    # receipt (signal_integrity.birth — the v5.124 rule of market_facts, shared). A plan heard 30 h ago with a
+    # stamp two hours ahead read "-2.0h", LIVE.
+    from app.services.signal_integrity import birth, flags
+
+    born, age_h, ahead = birth(sig)
     return {"state": "STALE" if age_h > SIGNAL_TTL_H else "LIVE",
+            "clock_ahead_h": ahead, "integrity_flags": flags(sig),
             "signal_id": sig.signal_id, "system": sig.system,
             "direction": sig.direction, "grade": sig.grade or "",
             "entry": sig.entry, "sl": sig.sl, "tp1": sig.tp1, "tp2": sig.tp2,
@@ -153,7 +158,9 @@ def _other_plans(db: Session, symbol: str) -> dict:
                .order_by(Signal.created_at.desc()).first())
         if sig is None:
             continue
-        age_h = (utcnow() - aware(sig.fired_at or sig.created_at)).total_seconds() / 3600
+        from app.services.signal_integrity import birth, flags
+
+        _born, age_h, ahead = birth(sig)
         risk = abs(sig.entry - sig.sl) if sig.entry is not None and sig.sl is not None else None
         reward = abs(sig.tp1 - sig.entry) if sig.entry is not None and sig.tp1 is not None else None
         rows.append({"system": system, "sender": sender_name(system, sig.signal_id), "signal_id": sig.signal_id,
@@ -161,7 +168,8 @@ def _other_plans(db: Session, symbol: str) -> dict:
                      "entry": sig.entry, "sl": sig.sl, "tp1": sig.tp1, "tp2": sig.tp2, "rr": sig.rr,
                      # reward to the FIRST target over the risk, from the three prices themselves
                      "rr_tp1": round(reward / risk, 2) if risk and reward is not None else None,
-                     "status": sig.status, "tf": sig.tf or "", "age_h": round(age_h, 1), "ttl_h": SIGNAL_TTL_H})
+                     "status": sig.status, "tf": sig.tf or "", "age_h": round(age_h, 1), "ttl_h": SIGNAL_TTL_H,
+                     "clock_ahead_h": ahead, "integrity_flags": flags(sig)})
     return {"rows": rows, "note": (f"the newest plan of each sender that is NOT the brain, among this symbol's newest "
                                    f"{look} rows — shown beside the brain's plan, never as it")}
 

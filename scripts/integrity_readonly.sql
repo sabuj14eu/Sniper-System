@@ -22,6 +22,17 @@ LEFT JOIN pg_indexes i ON i.schemaname = 'public' AND i.tablename = e.tbl AND i.
                       AND i.indexdef LIKE 'CREATE UNIQUE%'
 ORDER BY 1;
 
+-- Q01b: indexes that exist only after their tool's explicit last step (never created at start-up). INFO.
+SELECT 'Q01b INFO optional unique index present (1 = yes): ' || e.tbl || '.' || e.idx AS label,
+       CASE WHEN i.indexname IS NULL THEN 0 ELSE 1 END AS n,
+       COALESCE(i.indexdef, 'not created — ' || e.how) AS example
+FROM (VALUES ('mt5_accounts', 'uq_mt5_account_user_server_login', 'scripts.dedupe_account_twins --create-index user'),
+             ('mt5_accounts', 'uq_mt5_account_server_login', 'scripts.dedupe_account_twins --create-index global'),
+             ('economic_events', 'uq_economic_event', 'scripts.dedupe_reaction_twins --create-index events'))
+     AS e(tbl, idx, how)
+LEFT JOIN pg_indexes i ON i.schemaname = 'public' AND i.tablename = e.tbl AND i.indexname = e.idx
+ORDER BY 1;
+
 -- ───────────────────────── Q02 [S] foreign keys present per table (0 on trades/signal_events = orphans are possible)
 SELECT 'Q02 INFO foreign keys on ' || t.tbl AS label, COUNT(c.conname) AS n,
        COALESCE(string_agg(c.conname, ', ' ORDER BY c.conname), 'NONE') AS example
@@ -67,15 +78,39 @@ FROM (SELECT a.title || ' ids ' || a.id || ',' || b.id AS k
         ON b.title = a.title AND b.currency = a.currency AND b.id > a.id
        AND b.event_time BETWEEN a.event_time - interval '30 minutes' AND a.event_time + interval '30 minutes') d
 UNION ALL
-SELECT 'Q03i event_reactions: duplicate (event_id, asset, ruleset) — no DB constraint', COUNT(*), MIN(k)
+-- Q03i: more than one row per key is BY DESIGN when a macro leg became measurable later (the recorder writes a
+-- newer row and never edits the old one) — so this line is INFO. Q03i2 is the fault: the SAME measurement twice.
+SELECT 'Q03i INFO event_reactions: (event_id, asset, ruleset) keys with more than one row (includes superseded history, by design)', COUNT(*), MIN(k)
 FROM (SELECT 'event ' || event_id || ' ' || asset || ' ' || ruleset AS k
       FROM event_reactions GROUP BY event_id, asset, ruleset HAVING COUNT(*) > 1) d
+UNION ALL
+SELECT 'Q03i2 event_reactions: EXTRA rows identical to another row of their key in every column but id and created_at',
+       COALESCE(SUM(c - 1), 0), MIN(k)
+FROM (SELECT COUNT(*) AS c, 'event ' || event_id || ' ' || asset || ' ' || ruleset AS k
+      FROM event_reactions r
+      GROUP BY event_id, asset, ruleset, (to_jsonb(r) - 'id' - 'created_at') HAVING COUNT(*) > 1) d
 UNION ALL
 SELECT 'Q03j decision_events (90d): same (signal_ref, status, event_time) twice', COUNT(*), MIN(k)
 FROM (SELECT signal_ref || ' ' || status AS k
       FROM decision_events
       WHERE signal_ref <> '' AND event_time IS NOT NULL AND created_at > now() - interval '90 days'
       GROUP BY signal_ref, status, event_time HAVING COUNT(*) > 1) d
+UNION ALL
+-- Q03j2: which of those twins `scripts/dedupe_decision_twins.py` can see. It removes only rows that carry an
+-- identity (executor_outcome by ticket, backfill by ts, a v7 decision_id); "no identity" rows are never touched.
+SELECT 'Q03j2 INFO decision_events (90d) twins of Q03j by identity: ' || d.ident, COUNT(*), MIN(d.k)
+FROM (SELECT signal_ref || ' ' || status AS k,
+             CASE WHEN bool_or(COALESCE(raw_payload->>'signal_id', '') = '') THEN 'no identity (tool never touches)'
+                  WHEN bool_and(raw_payload->>'kind' = 'executor_outcome') THEN 'executor_outcome (tool covers)'
+                  WHEN bool_and(COALESCE(raw_payload->>'backfill', 'false') NOT IN ('false', '', 'null', '0')) THEN 'backfill (tool covers)'
+                  WHEN bool_and(COALESCE(raw_payload->>'decision_id', '') <> '') THEN 'decision_id (tool covers when the ids are equal)'
+                  WHEN bool_or(raw_payload->>'kind' = 'executor_outcome' OR COALESCE(raw_payload->>'decision_id', '') <> ''
+                               OR COALESCE(raw_payload->>'backfill', 'false') NOT IN ('false', '', 'null', '0')) THEN 'mixed'
+                  ELSE 'no identity (tool never touches)' END AS ident
+      FROM decision_events
+      WHERE signal_ref <> '' AND event_time IS NOT NULL AND created_at > now() - interval '90 days'
+      GROUP BY signal_ref, status, event_time HAVING COUNT(*) > 1) d
+GROUP BY d.ident
 UNION ALL
 SELECT 'Q03k market_bias: duplicate symbol, or two rows differing only by letter case', COUNT(*), MIN(k)
 FROM (SELECT upper(symbol) AS k FROM market_bias GROUP BY upper(symbol) HAVING COUNT(*) > 1) d
@@ -126,7 +161,9 @@ UNION ALL
 SELECT 'Q05e trades: trade.user_id differs from its account''s user_id', COUNT(*), MIN(t.id)::text
 FROM trades t JOIN mt5_accounts a ON a.id = t.account_id WHERE a.user_id <> t.user_id
 UNION ALL
-SELECT 'Q05f trades: linked signal is for ANOTHER symbol', COUNT(*), MIN(t.id)::text
+-- Q05f compares the stored names only. XAUUSD against GOLD would count here and is one instrument: the alias
+-- map lives in Python. `python -m scripts.integrity_report` lists these rows on canonical names.
+SELECT 'Q05f trades: linked signal is for ANOTHER symbol (stored names only, the alias-aware list is scripts.integrity_report)', COUNT(*), MIN(t.id)::text
 FROM trades t JOIN signals s ON s.id = t.signal_id WHERE upper(s.symbol) <> upper(t.symbol)
 UNION ALL
 SELECT 'Q05g signal_events: signal_id points at no signals row', COUNT(*), MIN(e.id)::text
@@ -279,10 +316,17 @@ FROM signals WHERE direction IS NULL OR direction NOT IN ('BUY', 'SELL')
 UNION ALL
 SELECT 'Q11c signals: signal_id blank', COUNT(*), MIN(id)::text FROM signals WHERE btrim(signal_id) = ''
 UNION ALL
-SELECT 'Q11d signals: status outside pending/approved/rejected/cancelled/executed', COUNT(*), MIN(status)
-FROM signals WHERE status NOT IN ('pending', 'approved', 'rejected', 'cancelled', 'executed')
+-- Q11d: the vocabulary is webhooks.KNOWN_SIGNAL_STATUSES. "closed" joined it in v4.18 (the v7 journal backfill);
+-- the first version of this query did not know it and counted 18,300 legitimate rows.
+SELECT 'Q11d signals: status outside pending/approved/rejected/cancelled/executed/closed', COUNT(*), MIN(status)
+FROM signals WHERE status NOT IN ('pending', 'approved', 'rejected', 'cancelled', 'executed', 'closed')
 UNION ALL
-SELECT 'Q11e signals: system not v18/v7', COUNT(*), MIN(system) FROM signals WHERE system NOT IN ('v18', 'v7')
+-- Q11e: `system` is what webhooks.normalize_system stores: 'v7', 'v18', 'mt5' (any label containing "mt5":
+-- BSmt5, BS-MT5), and ANY OTHER sender label verbatim (NQ-EA, the NRTR EAs). It is an open vocabulary by design,
+-- so only two things are faults: a blank label, and an MT5 spelling stored un-normalised (written before v5.132).
+-- Q11k below lists every label with its count.
+SELECT 'Q11e signals: system blank, or an MT5 label stored un-normalised (not "mt5")', COUNT(*), MIN(system)
+FROM signals WHERE system IS NULL OR btrim(system) = '' OR (lower(system) LIKE '%mt5%' AND system <> 'mt5')
 UNION ALL
 SELECT 'Q11f signals: created_at or fired_at in the future', COUNT(*), MIN(id)::text
 FROM signals WHERE created_at > now() + interval '5 minutes' OR fired_at > now() + interval '5 minutes'
@@ -300,6 +344,11 @@ UNION ALL
 SELECT 'Q11j INFO signals with no signal_events row at all (no timeline)', COUNT(*), MIN(s.id)::text
 FROM signals s WHERE NOT EXISTS (SELECT 1 FROM signal_events e WHERE e.signal_id = s.id);
 
+SELECT 'Q11k INFO signals by system = ' || CASE WHEN btrim(COALESCE(system, '')) = '' THEN '(blank)' ELSE system END
+       || ' / status = ' || status AS label,
+       COUNT(*) AS n, 'newest ' || MAX(created_at)::text AS example
+FROM signals GROUP BY system, status ORDER BY system, status;
+
 -- ───────────────────────── Q12 [S] trades
 SELECT 'Q12a trades: closed with no close_time' AS label, COUNT(*) AS n, MIN(id)::text AS example
 FROM trades WHERE status = 'closed' AND close_time IS NULL
@@ -313,6 +362,7 @@ UNION ALL
 SELECT 'Q12d trades: closed with no exit_price', COUNT(*), MIN(id)::text
 FROM trades WHERE status = 'closed' AND exit_price IS NULL
 UNION ALL
+-- Q12e: the vocabulary is api_v1.TradeReport.status (open|pending|closed|cancelled); nothing else can be posted.
 SELECT 'Q12e trades: status outside open/pending/closed/cancelled', COUNT(*), MIN(status)
 FROM trades WHERE status NOT IN ('open', 'pending', 'closed', 'cancelled')
 UNION ALL
@@ -449,3 +499,40 @@ SELECT 'Q17 candles ALL-TIME ' || tf AS label,
                            OR LEAST(open, high, low, close) <= 0 OR ts > now()) AS n,
        'rows ' || COUNT(*) || ', symbols ' || COUNT(DISTINCT symbol) || ', ' || MIN(ts)::text || ' .. ' || MAX(ts)::text AS example
 FROM candles GROUP BY tf ORDER BY 1;
+
+-- ───────────────────────── Q18 [FULL] candles, ALL TIME, per timeframe and per rule — a second sequential pass, run last.
+-- The OHLC and grid rules are enforced in Python at the door (webhooks.upsert_candles_report) and by NO database
+-- constraint. This block only COUNTS the rows that would violate each rule if it were one; it adds none.
+--   a  high < low                      b  open or close outside low..high
+--   c  a price that is zero or negative
+--   d  ts off the grid: 1m..1h must sit on a whole multiple of the timeframe (UTC); 4h and 1d open on the broker's
+--      clock (two legitimate offsets a year, see Q07), so for them only "not on a whole hour" is counted.
+SELECT 'Q18' || v.rule || ' candles ALL-TIME ' || s.tf || ': ' || v.what AS label, v.n, v.example
+FROM (
+  SELECT c.tf,
+    COUNT(*) FILTER (WHERE high < low)                                                AS a_n,
+    MIN(symbol || ' ' || ts::text) FILTER (WHERE high < low)                          AS a_x,
+    COUNT(*) FILTER (WHERE open > high OR open < low OR close > high OR close < low)  AS b_n,
+    MIN(symbol || ' ' || ts::text)
+        FILTER (WHERE open > high OR open < low OR close > high OR close < low)       AS b_x,
+    COUNT(*) FILTER (WHERE LEAST(open, high, low, close) <= 0)                        AS c_n,
+    MIN(symbol || ' ' || ts::text) FILTER (WHERE LEAST(open, high, low, close) <= 0)  AS c_x,
+    COUNT(*) FILTER (WHERE (EXTRACT(EPOCH FROM ts))::bigint % LEAST(p.sec, 3600) <> 0) AS d_n,
+    MIN(symbol || ' ' || ts::text)
+        FILTER (WHERE (EXTRACT(EPOCH FROM ts))::bigint % LEAST(p.sec, 3600) <> 0)      AS d_x
+  FROM candles c
+  JOIN (VALUES ('1m',60),('5m',300),('15m',900),('30m',1800),('1h',3600),('4h',14400),('1d',86400)) AS p(ptf, sec)
+    ON p.ptf = c.tf
+  GROUP BY c.tf
+) s
+CROSS JOIN LATERAL (VALUES
+  ('a', 'high < low',                              s.a_n, s.a_x),
+  ('b', 'open or close outside low..high',         s.b_n, s.b_x),
+  ('c', 'zero or negative price',                  s.c_n, s.c_x),
+  ('d', 'ts off the timeframe grid',               s.d_n, s.d_x)
+) AS v(rule, what, n, example)
+ORDER BY s.tf, v.rule;
+
+SELECT 'Q18e candles ALL-TIME: timeframe label outside 1m/5m/15m/30m/1h/4h/1d (not judged by Q18a-d)' AS label,
+       COUNT(*) AS n, MIN(symbol || ' ' || tf) AS example
+FROM candles WHERE tf NOT IN ('1m','5m','15m','30m','1h','4h','1d');
