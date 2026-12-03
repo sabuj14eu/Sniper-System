@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import event as _sa_event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -171,6 +172,25 @@ class AuditLog(Base):
     device: Mapped[str] = mapped_column(String(255), default="")
     country: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class AuditImmutable(Exception):
+    """An audit row is written once. The ORM refuses to edit or delete one (the pattern of QuarantineImmutable).
+
+    WHAT THIS DOES NOT STOP, said plainly: a Core / bulk statement (`update(AuditLog)…`, `query.delete()`) and SQL
+    typed at the database do not pass through mapper events. `services/user_admin.delete_user` uses exactly one
+    such statement on purpose — it clears `user_id` on a deleted user's rows and prefixes the detail with who the
+    user was, so the trail outlives its subject. Nothing else in the code base edits or deletes an audit row."""
+
+
+@_sa_event.listens_for(AuditLog, "before_update")
+def _forbid_audit_edits(mapper, connection, target):
+    raise AuditImmutable(f"audit_logs is append-only: refusing to edit row {target.id}")
+
+
+@_sa_event.listens_for(AuditLog, "before_delete")
+def _forbid_audit_deletes(mapper, connection, target):
+    raise AuditImmutable(f"audit_logs is append-only: refusing to delete row {target.id}")
 
 
 class ConsentLog(Base):
