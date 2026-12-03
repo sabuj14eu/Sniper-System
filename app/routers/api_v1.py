@@ -320,7 +320,10 @@ class AccountHeartbeat(BaseModel):
 
 @router.post("/heartbeat/account")
 def account_heartbeat(hb: AccountHeartbeat, db: Session = Depends(get_db), user: User = Depends(api_user_write)):
-    acc = db.query(MT5Account).filter_by(user_id=user.id, login=hb.account_login).first()
+    # Audit DB-07 — a login registered twice attaches by a written rule, never by the database's row order.
+    from app.services.account_resolve import resolve_account
+
+    acc = resolve_account(db, user.id, hb.account_login, server=hb.server, door="heartbeat/account")
     if acc is None:
         raise HTTPException(404, "No such MT5 account for this user")
     acc.balance, acc.equity = hb.balance, hb.equity
@@ -436,7 +439,9 @@ class TradeReport(BaseModel):
 
 @router.post("/heartbeat/trade")
 def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = Depends(api_user_write)):
-    acc = db.query(MT5Account).filter_by(user_id=user.id, login=tr.account_login).first()
+    from app.services.account_resolve import resolve_account          # audit DB-07: one rule, both doors
+
+    acc = resolve_account(db, user.id, tr.account_login, door="heartbeat/trade")
     if acc is None:
         raise HTTPException(404, "No such MT5 account for this user")
     from app.routers.webhooks import canonical_symbol
