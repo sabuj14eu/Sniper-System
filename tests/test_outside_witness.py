@@ -86,7 +86,7 @@ def test_with_the_flag_it_posts_one_summary_of_counts_and_no_bars(lab, capsys):
         assert isinstance(v, (int, float, str, list)), k
         if isinstance(v, list):
             assert len(v) <= 40 and all(isinstance(x, str) and len(x) <= 120 for x in v), k
-    assert not {"bars", "candles", "rows", "offenders"} & set(p)
+    assert not {"bars", "candles", "rows", "offenders"} & set(p) and p["bars_asked"] == 300
     assert len(str(p)) < 2500 and KEY not in str(p) and KEY not in out
     assert "report: STORED by the platform as #41" in out
 
@@ -145,7 +145,7 @@ def _payload(**over):
     p = {"tool": "mt5_compare", "tool_version": "1.1.0", "tool_sha256": SERVED,
          "reporter_version": "1.12.1", "reporter_sha256": "ab" * 32, "mt5_login": "52834417",
          "windows": ["newest", "past 7 days 2026-11-25..2026-12-01"], "symbols": ["XAUUSD", "BTCUSD"],
-         "tfs": ["1m", "15m"], "bars": 300, "tolerance_points": 0.5,
+         "tfs": ["1m", "15m"], "bars_asked": 300, "tolerance_points": 0.5,
          "series": 8, "match": 8, "differences": 0, "not_compared": 0, "bars_compared": 9000,
          "identical": 9000, "missing": 0, "extra": 0, "different": 0, "shifted": 0,
          "clock_status": "AGREE", "verdict": "MATCH",
@@ -161,8 +161,20 @@ def keys(user_client, admin_client):
         r = c.post("/api-access/keys/new", data={"label": label, "permissions": perm}, follow_redirects=False)
         return {"Authorization": "Bearer " + r.text.split("data-new-key>")[1].split("<")[0]}
 
-    return {"admin": key(admin_client, "witness-admin", "write"), "user": key(user_client, "witness-user", "write"),
-            "read": key(user_client, "witness-ro", "read")}
+    yield {"admin": key(admin_client, "witness-admin", "write"), "user": key(user_client, "witness-user", "write"),
+           "read": key(user_client, "witness-ro", "read")}
+    # the keys made here go, and the rows they wrote: an admin holding a write key changes what the key-rotation
+    # test (test_security_pass_599) sees as "the first user with a write key"
+    from app.database import SessionLocal
+    from app.models.platform import ApiKey
+
+    _wipe()
+    db = SessionLocal()
+    try:
+        db.query(ApiKey).filter(ApiKey.label.like("witness-%")).delete(synchronize_session=False)
+        db.commit()
+    finally:
+        db.close()
 
 
 def _rows():
@@ -223,10 +235,14 @@ def test_the_route_needs_a_write_key_and_stores_one_row_that_it_reads_back(clien
 
 
 def test_no_route_updates_or_deletes_a_report():
-    from app.main import app
+    from app.routers import api_v1
 
-    hits = [r for r in app.routes if "compare-report" in getattr(r, "path", "")]
+    hits = [r for r in api_v1.router.routes if "compare-report" in getattr(r, "path", "")]
     assert [(r.path, sorted(r.methods)) for r in hits] == [(ROUTE, ["POST"])]
+    import inspect
+
+    src = inspect.getsource(api_v1.compare_report_ingest)
+    assert src.count("db.add(") == 1 and "db.delete" not in src and ".update(" not in src
 
 
 # ── 3. the check ────────────────────────────────────────────────────────

@@ -1,4 +1,5 @@
-"""MT5 <-> platform candle comparison. READ-ONLY on both sides.
+"""MT5 <-> platform candle comparison. READ-ONLY on both sides: it changes no bar
+anywhere. With --report (and only then) it also sends ONE POST of its own counts.
 
 WHY THIS EXISTS. The November audit's acceptance criterion 1 -- "platform
 candles = broker candles" -- stood at NOT VERIFIED, because every check so
@@ -21,6 +22,7 @@ OWN UTC CLOCK and with the terminal's live tick.
     python mt5_compare.py --service BrotherBotReporter
     python mt5_compare.py --service BrotherBotReporter --symbols BTCUSD,EURUSD,XAUUSD --tfs 1m,1h
     python mt5_compare.py --service BrotherBotReporter --from 2026-10-26 --to 2026-10-30 --tfs 15m,1h
+    python mt5_compare.py --service BrotherBotReporter --no-named-windows --past-days 7 --report
 
 PAST WINDOWS. --from / --to (UTC dates, both inclusive) judge one window of
 history instead of the newest bars. A default run also judges two NAMED
@@ -31,6 +33,23 @@ possibly BESIDE correct rows. For the metals symbol of each window the
 BROKER'S OWN DAILY BREAK is printed as MT5 shows it -- the server-time
 hours that hold no 1h bar on each weekday: the direct witness of which
 daylight-saving rule the server follows, read from the terminal alone.
+
+--past-days N adds ONE rolling window after the newest bars: the N whole
+UTC days before today, on the same symbols and timeframes. It is what a
+standing daily run uses, where a fixed --from/--to would go stale.
+
+--report (1.1.0). Without it this file sends nothing but GET, as before.
+With it, after the run, it sends ONE POST to /api/v1/heartbeat/compare-report
+holding ONLY THE SUMMARY: this file's version and sha256, the reporter's
+version and sha256, the MT5 login, the window labels, the symbols and
+timeframes asked for, the counts printed under == SUMMARY ==, the clock
+status, the overall verdict and its sentence, the exit code, and when the
+run started and finished (UTC, this machine's clock). No bar, no price, no
+offender row. The platform's Engineering check `mt5_outside_witness` reads
+the newest report; the offending bars stay in this tool's own output. The
+POST needs a key with write scope (the reporter's has it); the platform's
+answer is printed (STORED as #n, or NOT STORED and why) and never changes
+the verdict or the exit code.
 
 --service NAME reads the BB_* settings of that NSSM service from the
 registry INTO THIS PROCESS ONLY and prints their NAMES, never a value.
@@ -67,7 +86,7 @@ moment behind a history read. NOT VERIFIED WHERE THIS WAS WRITTEN: there
 is no MetaTrader5 on Linux; the first run on the box is its test.
 
 EVERY PLATFORM CALL: GET /api/v1/market/candles (symbol, tf, n, and for
-an older window `before`). GET only. The route serves the newest n <= 1000
+an older window `before`), and with --report the ONE POST above. Nothing else. The route serves the newest n <= 1000
 closed bars; `before` exists only on platform builds that carry it, and
 the reply must SAY it was applied. Where it is not, a window older than
 the newest 1000 bars is NOT COMPARED, and the line says what is needed. The key travels in the reporter's own session
@@ -116,7 +135,7 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
-COMPARE_VERSION = "1.0.2"
+COMPARE_VERSION = "1.1.0"
 SCRIPT_PATH = os.path.abspath(__file__)
 SEP = " " + chr(183) + " "
 DEFAULT_TFS = ("1m", "15m", "1h", "4h", "1d")
@@ -128,6 +147,8 @@ PLATFORM_MAX_N = 1000          # api_v1.MAX_CANDLES: the read route serves no mo
 PLATFORM_MARGIN = 150          # extra platform rows read around the MT5 window
 LIVE_BAR_MAX_AGE_S = 900       # newest closed 1m bar of a LIVE market is younger than this
 GET_TIMEOUT = 120
+REPORT_PATH = "/api/v1/heartbeat/compare-report"
+REPORT_TIMEOUT = 60
 MAX_PAGES = 20                 # platform pages read for one past window
 RANGE_MARGIN_S = 13 * 3600     # read this much around a window: server time is not UTC,
                                # and a shifted copy lies up to 12 h outside it
@@ -183,6 +204,10 @@ def canonical_symbol(symbol: str) -> str:
 
 
 _PRINTED: list = []
+# What a run knows about itself, for --report. Filled as the run goes, so a
+# run that stops early still says how far it got. Counts and labels only.
+_SUMMARY: dict = {}
+_REP: list = []                # the reporter module, once it has loaded
 
 
 def out(text: str = "") -> None:
@@ -1016,6 +1041,70 @@ def overall_verdict(results: list, clock_status: str, tol_points: float, fatal: 
         len(matched), HALF_POINT), 0
 
 
+def _verdict_word(text: str) -> str:
+    return text.split(":", 1)[0].strip()
+
+
+def build_report(args, verdict_text: str, code: int, started: float, finished: float) -> dict:
+    """The summary --report sends. Counts, labels and a verdict; never a bar."""
+    rep = _REP[0] if _REP else None
+    s = _SUMMARY
+    return {
+        "tool": "mt5_compare", "tool_version": COMPARE_VERSION, "tool_sha256": self_sha256(),
+        "reporter_version": str(getattr(rep, "REPORTER_VERSION", "")),
+        "reporter_sha256": self_sha256(rep.SCRIPT_PATH) if rep is not None else "",
+        "mt5_login": str(s.get("login", "")),
+        "windows": [str(w)[:120] for w in s.get("windows", [])][:40],
+        "symbols": [str(x)[:32] for x in s.get("symbols", [])][:200],
+        "tfs": [str(x)[:8] for x in s.get("tfs", [])][:20],
+        "bars_asked": int(s.get("bars", 0)), "tolerance_points": float(args.tolerance_points),
+        "series": int(s.get("series", 0)), "match": int(s.get("match", 0)),
+        "differences": int(s.get("differences", 0)), "not_compared": int(s.get("not_compared", 0)),
+        "bars_compared": int(s.get("bars_compared", 0)), "identical": int(s.get("identical", 0)),
+        "missing": int(s.get("missing", 0)), "extra": int(s.get("extra", 0)),
+        "different": int(s.get("different", 0)), "shifted": int(s.get("shifted", 0)),
+        "clock_status": str(s.get("clock_status", "CANNOT MEASURE")),
+        "verdict": _verdict_word(verdict_text), "verdict_text": verdict_text[:1500], "exit_code": int(code),
+        "started_utc": datetime.fromtimestamp(int(started), tz=U).isoformat(),
+        "finished_utc": datetime.fromtimestamp(int(finished), tz=U).isoformat(),
+    }
+
+
+def send_report(payload: dict) -> str:
+    """The ONE POST of this file: the summary, to the platform. Returns the line to print."""
+    rep = _REP[0] if _REP else None
+    if rep is None:
+        return "report: NOT STORED (the reporter did not load, so there is no platform address or key)"
+    if not rep.API_KEY:
+        return "report: NOT STORED (BB_API_KEY is not set in this process)"
+    try:
+        resp = rep.session_http.post(rep.PLATFORM_URL + REPORT_PATH, json=payload, timeout=REPORT_TIMEOUT)
+    except Exception as exc:                             # noqa: BLE001
+        return "report: NOT STORED (platform not reachable: %s)" % type(exc).__name__
+    if resp.status_code in (401, 403):
+        return ("report: NOT STORED (the platform refused the key, HTTP %s: the report route needs a key "
+                "with write scope)" % resp.status_code)
+    if resp.status_code == 404:
+        return ("report: NOT STORED (this platform build has no report route, HTTP 404: it arrives with the "
+                "build that serves this tool)")
+    if resp.status_code != 200:
+        return "report: NOT STORED (platform answered HTTP %s)" % resp.status_code
+    try:
+        body = resp.json()
+        stored = body.get("stored") if body.get("ok") else None
+    except Exception as exc:                             # noqa: BLE001
+        return "report: NOT STORED (platform reply could not be read: %s)" % type(exc).__name__
+    if not stored:
+        return "report: NOT STORED (the platform answered 200 and did not say it stored a row)"
+    line = "report: STORED by the platform as #%s%sverdict %s%sthis tool's file is %s" % (
+        stored, SEP, payload["verdict"], SEP,
+        "the one the platform serves" if body.get("tool_sha256_is_served")
+        else "NOT the one the platform serves (fetch it again: the board will flag this report)")
+    if body.get("judged_by_the_board") is False:
+        line += SEP + "NOT JUDGED by the Engineering board: this key's owner is not an admin"
+    return line
+
+
 def parse_args(argv):
     ap = argparse.ArgumentParser(description="Compare MT5's bars with the platform's. Read-only.")
     ap.add_argument("--service", default="", help="NSSM service whose BB_* settings to use")
@@ -1033,6 +1122,10 @@ def parse_args(argv):
     ap.add_argument("--to", dest="date_to", default="", help="UTC date YYYY-MM-DD, inclusive")
     ap.add_argument("--no-named-windows", action="store_true",
                     help="skip the two named past windows of a default run")
+    ap.add_argument("--past-days", type=int, default=0, help="after the newest bars, also judge "
+                    "one rolling window: this many whole UTC days before today")
+    ap.add_argument("--report", action="store_true", help="after the run, send ONE POST holding "
+                    "only the summary (counts, verdict, versions) to the platform; no bars")
     ap.add_argument("--tolerance-points", type=float, default=HALF_POINT)
     ap.add_argument("--settle", type=int, default=SETTLE_S)
     ap.add_argument("--map", default="", help="MT5NAME=PLATFORMNAME,... overriding the alias map")
@@ -1054,8 +1147,15 @@ def main(argv=None) -> int:
         pass
     args = parse_args(sys.argv[1:] if argv is None else argv)
     del _PRINTED[:]
+    del _REP[:]
+    _SUMMARY.clear()
+    started = time.time()
     try:
-        return _main(args)
+        code = _main(args)
+        if args.report:
+            text = next((l for l in reversed(_PRINTED) if l.startswith("OVERALL VERDICT: ")), "")
+            out(send_report(build_report(args, text[len("OVERALL VERDICT: "):], code, started, time.time())))
+        return code
     finally:
         if args.out:
             try:
@@ -1068,7 +1168,8 @@ def main(argv=None) -> int:
 
 def _main(args) -> int:
     out("mt5_compare %s%ssha256 %s%s%s" % (COMPARE_VERSION, SEP, self_sha256(), SEP, SCRIPT_PATH))
-    out("READ-ONLY: MT5 is only read; the platform is only asked with GET.")
+    out("READ-ONLY: MT5 is only read; the platform is only asked with GET."
+        + (" --report: ONE POST of this run's counts follows the verdict; no bars." if args.report else ""))
 
     def finish(fatal):
         verdict, code = overall_verdict([], "CANNOT MEASURE", args.tolerance_points, fatal)
@@ -1094,6 +1195,7 @@ def _main(args) -> int:
         return finish("the reporter could not be imported from %s (%s: %s) -- if its file has "
                       "another name on this box, pass --reporter PATH"
                       % (args.reporter or os.path.dirname(SCRIPT_PATH), type(exc).__name__, exc))
+    _REP.append(rep)
     out("reporter %s%ssha256 %s%s%s" % (rep.REPORTER_VERSION, SEP,
                                          self_sha256(rep.SCRIPT_PATH), SEP, rep.SCRIPT_PATH))
     out("platform %s%skey %s%sBB_MT5_PATH %s" % (
@@ -1142,6 +1244,7 @@ def _run(rep, args) -> int:
         out("OVERALL VERDICT: " + verdict)
         return code
     login = str(acct.login)
+    _SUMMARY["login"] = login
     out("attached to MT5 account %s%sserver %s%strade_mode %s (0 demo, 2 real)%sterminal %s%sconnected %s"
         % (login, SEP, getattr(acct, "server", "?"), SEP, getattr(acct, "trade_mode", "?"), SEP,
            getattr(term, "path", "?"), SEP, getattr(term, "connected", "?")))
@@ -1172,6 +1275,7 @@ def _run(rep, args) -> int:
         out("")
         out("OVERALL VERDICT: " + verdict)
         return code
+    _SUMMARY.update(symbols=list(symbols), tfs=list(tfs), bars=bars)
     pushed = [t for t, _c in rep.CANDLE_TFS]
     out("symbols %s%stimeframes %s (this reporter pushes %s)%s%d newest closed bars%s"
         % (",".join(symbols), SEP, ",".join(tfs), ",".join(pushed) or "none", SEP, bars,
@@ -1204,6 +1308,7 @@ def _run(rep, args) -> int:
         clock_status = "AGREE"                           # the 24/7 witness is the one that must speak
     else:
         clock_status = "CANNOT MEASURE"
+    _SUMMARY["clock_status"] = clock_status
     out("  CLOCK: %s  (24/7 %s %s; FX %s %s; reporter detection %s)"
         % (clock_status, crypto, w_crypto["status"], fx, w_fx["status"], det_status))
     out("  It witnesses TODAY's offset only. Bars from before the calendar's last change are compared")
@@ -1271,6 +1376,14 @@ def _run(rep, args) -> int:
                 pairs = [(broker_name(rep, canon, symbols), canon, tf)
                          for canon in canons for tf in w_tfs]
                 window_block(label, lo, hi, pairs, metal_of(pairs))
+        if args.past_days > 0:
+            today = datetime.fromtimestamp(_now(), tz=U).date()
+            first = (today - timedelta(days=args.past_days)).isoformat()
+            last = (today - timedelta(days=1)).isoformat()
+            lo, hi = day_bounds(first, last)
+            pairs = [(s, canon_of(s), tf) for s in symbols for tf in tfs]
+            window_block("past %d days %s..%s" % (args.past_days, first, last), lo, hi, pairs,
+                         metal_of(pairs) or broker_name(rep, "GOLD", symbols))
     fatal = state["fatal"]
 
     # ---- summary ----
@@ -1287,6 +1400,15 @@ def _run(rep, args) -> int:
         % (sum(c.get("compared", 0) for c in results), SEP,
            sum(c.get("identical", 0) for c in results), SEP, tot["missing"], SEP, tot["extra"],
            SEP, tot["different"], SEP, tot["shifted"]))
+    windows = []
+    for c in results:
+        if c.get("window") and c["window"] not in windows:
+            windows.append(c["window"])
+    _SUMMARY.update(
+        windows=windows, series=len(results), match=counts["MATCH"], differences=counts["DIFFERENCES"],
+        not_compared=counts["NOT COMPARED"], bars_compared=sum(c.get("compared", 0) for c in results),
+        identical=sum(c.get("identical", 0) for c in results), missing=tot["missing"], extra=tot["extra"],
+        different=tot["different"], shifted=tot["shifted"])
     for c in results:
         if pair_verdict(c) == "NOT COMPARED":
             out("  NOT COMPARED %s %s%s: %s" % (
