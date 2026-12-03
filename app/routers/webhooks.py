@@ -1172,11 +1172,17 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
         # is the SAME event — update its time, never store a twin.
         from datetime import timedelta as _td
 
-        exists = (db.query(EconomicEvent)
-                  .filter(EconomicEvent.title == title,
-                          EconomicEvent.event_time >= event_time - _td(minutes=30),
-                          EconomicEvent.event_time <= event_time + _td(minutes=30))
-                  .first())
+        near = (db.query(EconomicEvent)
+                .filter(EconomicEvent.title == title,
+                        EconomicEvent.event_time >= event_time - _td(minutes=30),
+                        EconomicEvent.event_time <= event_time + _td(minutes=30))
+                .order_by(EconomicEvent.id).all())
+        # WHICH row, when more than one is near: the one AT this time if there is one (then nothing is
+        # retimed), else the first stored. It was `.first()` with no order — the database's choice — and it
+        # could retime an earlier row onto the minute a later row already held: two rows, one key.
+        from app.services.market_time import aware as _aware
+
+        exists = next((e for e in near if _aware(e.event_time) == _aware(event_time)), near[0] if near else None)
         def _econ(key, *alts):
             for k in (key, *alts):
                 v = item.get(k)
