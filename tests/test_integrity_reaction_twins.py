@@ -127,3 +127,21 @@ def test_the_calendar_writer_does_not_store_one_event_twice_in_a_batch(client, d
                     json={"events": [item, dict(item)]})
     assert r.status_code == 200, r.text
     assert db.query(EconomicEvent).filter_by(title="RXT-batch CPI").count() == 1
+
+
+def test_a_re_post_updates_the_row_at_that_time_and_never_retimes_a_neighbour_onto_it(client, db):
+    """Two rows of one title ten minutes apart (the feed moved a release and both were stored). A re-post of the
+    later one used to take whichever row the database returned first, and could retime the EARLIER row onto the
+    later one's minute: two rows, one key."""
+    from datetime import datetime as dt
+
+    a = _event(db, "RXT-neighbour", dt(2019, 3, 12, 12, 30, tzinfo=timezone.utc), ["RXT_A"])
+    b = _event(db, "RXT-neighbour", dt(2019, 3, 12, 12, 40, tzinfo=timezone.utc), ["RXT_A"])
+    r = client.post("/webhooks/brain/news", headers={"X-Brain-Secret": "test-brain-secret"},
+                    json=[{"title": "RXT-neighbour", "currency": "USD", "event_time": "2019-03-12T12:40:00+00:00",
+                           "actual": "3.1%"}])
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    rows = {e.id: e for e in db.query(EconomicEvent).filter_by(title="RXT-neighbour").all()}
+    assert rows[b.id].actual == "3.1%" and rows[a.id].actual is None
+    assert rows[a.id].event_time.minute == 30 and rows[b.id].event_time.minute == 40
