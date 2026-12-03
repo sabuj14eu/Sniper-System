@@ -1551,6 +1551,23 @@ Correct: last line `VERDICT: FENCE HOLDS — 21 readers identical with and witho
 (rolled back; v2 rows before N, after N)`. `NOTHING TO TEST` = no sweep has recorded yet. `LEAK`, `INCOMPLETE` or
 `ROLLBACK CHECK FAILED` = turn the flag off and paste everything. Never run on Postgres before its first run here.
 
+## 5.252 — AO1 (the update: the witness script only). Witnessed 3 Dec: `app 5.251`, head `ba9f3a6`, v2 recording ON (124 rows)
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.252"' app/version.py || { echo "the branch does not carry 5.252 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== AO1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: `Fast-forward`, both `running`, `app 5.252`, `sweeper 5.252`. Then AN3 again.
+
+### AO2 — why each symbol has its plan state (read-only; prints no secret)
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -c "from app.database import SessionLocal as S;from app.models.user import utcnow;from app.models.trading import MarketBias as B,Candle as C;from app.routers.planner import build_plan as bp;from app.services.market_time import aware;db=S();now=utcnow();f=lambda s:(lambda p:print(s.ljust(8),p['status'].ljust(11),'|',(p.get('reason') or '')[:60],'| sig:',((p['signal'].system+' '+p['signal'].status+' made '+p['signal'].created_at.isoformat()[:16]) if p['signal'] else 'none in 48h'),'| bias:',((lambda b:(b.trend+' set '+b.updated_at.isoformat()[:16]+' age_h='+str(round((now-aware(b.updated_at)).total_seconds()/3600,1))) if b else 'NO ROW')(db.query(B).filter_by(symbol=s).first())),'| used_bias:',p['snap'].get('trend'),'stale_h:',p['snap'].get('bias_stale_h'),'| candle_age_min:',p['snap'].get('candle_age_min'),'news:',p['snap'].get('news'),'| state:',(__import__('app.services.plan_state',fromlist=['x']).explain(db,p,now)['plan_state_code'] if __import__('importlib').util.find_spec('app.services.plan_state') else 'n/a (platform predates plan_state)')))(bp(db,s,now));[f(s) for (s,) in db.query(C.symbol).distinct().order_by(C.symbol)]"
+```
+
+Correct: one line per symbol with candles: status, the planner's reason, newest signal, the bias row and its age,
+the bias the planner used, candle age, news, and `state:` (the cause code). Hides: symbols with no candles.
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.

@@ -1,3 +1,56 @@
+## 5.252 — the v2 fence witness could not judge on PostgreSQL (fixed); the plan state now says WHY (the Terminal's INVALIDATED was the adapter's word for NO TRADE)
+
+**No schema change. No migration. No route change. No engine changed. PART 1: one script and its test. PART 2: new keys, display only.** Deploy: runbook
+block **AO1**.
+
+- **Seen on the box, 3 Dec (its first run on PostgreSQL):** `v2 rows seen: 124`, then 21 of 21 readers `NOT JUDGED
+  ERROR RuntimeError: a reader tried to COMMIT`, `after ROLLBACK … v2 rows 124 (before 124) - unchanged`, `VERDICT:
+  INCOMPLETE`. Nothing was changed on the box; nothing was proven either.
+- **Cause:** on PostgreSQL each reader runs inside a savepoint, and SQLAlchemy fires `before_commit` when a
+  savepoint is RELEASED. The guard that stops a reader from committing the delete refused the witness's own
+  savepoint release. SQLite takes no savepoint here, so every test passed. The lower-cost agent had said this
+  path was never executed; it should not have been handed over unrun, and that is this window's fault.
+- **Fix:** the guard is lifted only for the witness's own savepoint release; a reader's own commit is still
+  refused (`tests/test_v2_fence_witness.py::test_savepoint_release_is_not_refused_but_a_readers_commit_still_is`,
+  which runs the savepoint path on SQLite). The header line now says the isolation actually used.
+- Still true: the fence is NOT yet proven on box data. The next AN3 run is the proof or the finding.
+
+**PART 2 — why the Terminal says INVALIDATED for most live symbols (Shyam, 3 Dec: "this brain is sick")**
+
+- **Found (read here, two hops verified by hand):** the platform planner says `NO TRADE` when there is no plan;
+  the Terminal adapter renames `NO TRADE` to INVALIDATED (`normalize.py:46`). One word carried two facts: "no plan
+  was ever possible" and "a plan existed and its stop was touched". A symbol with no fresh, directional bias gets
+  no zone and falls to the planner's last line, `NO TRADE: no setup`. The planner makes no plans of its own: a
+  plan exists only while the brain's newest approved signal is under 12h old.
+- **Built (display only; no planner logic, status, threshold or schema changed):** new append-only keys on the
+  snapshot's `decision` block that say WHICH cause it is. Terminal 2.27.0 shows them.
+- NOT SEEN on the box: which cause each symbol has (bias row missing, bias older than 24h, brain rejected, news).
+  EURUSD (bias bearish, INVALIDATED) is not explained until the read-only line of runbook AO2 is pasted.
+- Not built, Shyam's decisions: the bias feed if it is dead; a newer rejected signal hiding an older approved
+  plan (`planner.py:264`); rewording the planner's own "no setup" reason.
+
+**Fragment — "INVALIDATED" in the Terminal's Plan column (3 Dec 2026)**
+
+**Finding.** The platform never says INVALIDATED for "no plan". `planner.build_plan` has four statuses; INVALIDATED is produced in
+exactly one place (`_standing`, planner.py ~L133): an approved brain signal inside its 12h life whose stop a stored closed 15m bar
+touched. Every other "nothing to plan" outcome is `NO TRADE` (stale candles, news HIGH, newest brain signal rejected, no/neutral/stale
+bias and no signal). The Terminal's adapter maps `NO TRADE -> INVALIDATED` (normalize.py `SUMMARY`). Plans are not "created on a
+schedule": `build_plan` derives the plan on every read from the newest Signal row of the last 48h; nothing is sticky.
+
+**Change (display only, append-only).** New module `app/services/plan_state.py` (`explain`) names the cause from the plan dict that
+`build_plan` already produced; `decision_snapshot.build_decision_snapshot` appends six NEW keys to the `decision` block:
+`plan_state_code`, `plan_state_reason`, `plan_state_since`, `plan_state_since_basis`, `next_plan_at` (always null: the planner owns no
+schedule), `next_plan_note`. Codes: READY, STOP_TOUCHED, STOP_UNKNOWN, BIAS_CONFLICT, PLAN_EXPIRED, ZONE_NO_ENTRY, NO_CANDLES,
+DATA_STALE, NEWS_HIGH, BRAIN_REJECTED, BIAS_STALE, BIAS_UNKNOWN, BIAS_NEUTRAL, NO_SETUP.
+No status, gate, threshold, level or frozen engine changed; `_as_recorded` and the fingerprint are untouched. No schema change, no migration.
+The new keys also ride into `DecisionRecord.context` (a JSON column, verbatim) — additive.
+Tests: tests/test_plan_state_reason.py.
+
+**Proposals NOT built (logic, need Shyam's decision).**
+1. If most symbols are BIAS_UNKNOWN/BIAS_STALE on a live market, the cure is the bias feed (webhooks.py upserts `MarketBias`; BIAS_MAX_AGE_H=24 on the market clock), not the planner.
+2. `build_plan` looks only at the NEWEST signal of 48h: one later rejected signal hides an earlier still-standing approved plan (NO TRADE: brain rejected). Whether that is intended is an evidence question.
+3. A "no setup" NO TRADE with an unknown bias says "conditions not met this session" although nothing was evaluated; reword at the source only on approval.
+
 ## 5.251 — the indicators checked against textbook formulas and TA-Lib; a box witness for the v2-lane fence
 
 **No schema change. No migration. No route change. No engine changed; no number a frozen engine reads was

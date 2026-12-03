@@ -105,11 +105,27 @@ def _short_diff(a: str, b: str) -> str:
     return f"first difference at char {i}: before ...{a[lo:i + 35]!r}  after ...{b[lo:i + 35]!r}  (len {len(a)} -> {len(b)})"
 
 
+_SAVEPOINT_RELEASE = {"on": False}
+
+
 def _call(db, fn, nested: bool):
     """One reader call; on PostgreSQL inside a savepoint so one failing statement cannot poison the transaction."""
     if nested:
-        with db.begin_nested():
-            return _plain(fn())
+        # 5.252: RELEASING a savepoint fires SQLAlchemy's `before_commit` too, so the commit guard refused every
+        # reader on PostgreSQL (first box run, 3 Dec: 21 of 21 NOT JUDGED). The guard is lifted ONLY for the
+        # savepoint's own release; a reader's own commit happens inside fn(), where it is still refused.
+        sp = db.begin_nested()
+        try:
+            result = _plain(fn())
+        except BaseException:
+            sp.rollback()
+            raise
+        _SAVEPOINT_RELEASE["on"] = True
+        try:
+            sp.commit()
+        finally:
+            _SAVEPOINT_RELEASE["on"] = False
+        return result
     return _plain(fn())
 
 
@@ -152,13 +168,15 @@ def main(argv=None, session_factory=None, readers_factory=None, out=print) -> in
             return 2
 
         def _no_commit(_session):
+            if _SAVEPOINT_RELEASE["on"]:
+                return                                        # the witness's own savepoint release, not a commit
             raise RuntimeError("a reader tried to COMMIT inside the witness transaction - refused, rolling back")
 
         event.listen(db, "before_commit", _no_commit)
         os.environ[CACHE_BYPASS_ENV] = "v2_fence_witness"     # bypass the 60 s ttl_cache of the read models
 
         n_before_total = count_v2(db)
-        out(f"v2-lane fence witness · dialect {dialect} · isolation {iso or 'default'} · engines {list(V2_LANE_ENGINES)}")
+        out(f"v2-lane fence witness · dialect {dialect} · isolation {'REPEATABLE READ (was ' + (iso or 'default') + ')' if dialect == 'postgresql' else (iso or 'default')} · engines {list(V2_LANE_ENGINES)}")
         out(f"v2 rows seen: {n_before_total}")
         if n_before_total == 0:
             out("VERDICT: NOTHING TO TEST — 0 v2 rows (is BB_LANES_V2_RECORD on and has one sweep run?)")
