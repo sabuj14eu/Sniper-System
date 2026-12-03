@@ -43,6 +43,7 @@ from app.models.platform import (  # noqa: F401
     Broker,
     CMSPost,
     CompareReport,
+    Mt5CalendarValue,
     ExecutorState,
     FeatureFlag,
     LiveOppState,
