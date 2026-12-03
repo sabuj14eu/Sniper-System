@@ -140,6 +140,48 @@ def session_of(ts: datetime) -> str:
     return "ASIA"
 
 
+# ── session-clock-v3 (v5.248, FIVE_CHECKS 2026-12-02 item 5) — BESIDE v2, NOT WIRED INTO ANY RECORDER ───────
+# v2 asks "is it Saturday or Sunday on the UTC calendar". The 24/5 week reopens on Sunday evening, so every bar
+# of Sunday 22:00–24:00 UTC is labelled WEEKEND while the market trades, and Friday 22:00–24:00 UTC reads ASIA
+# (the after-New-York gap label) while nothing can trade. v3 changes ONE thing: WEEKEND is the CLOSED TRADING
+# WEEK — the predicate market_status and market_reference_time already use (Friday WEEK_CLOSE_H:00 UTC to
+# Sunday WEEK_OPEN_H:00 UTC) — and every other hour is v2's word exactly (tested every 30 minutes of a winter
+# and a summer week).
+# WHAT IT DOES NOT SETTLE. WEEK_OPEN_H / WEEK_CLOSE_H are fixed UTC hours ("approximate; broker-dependent").
+# The week really turns at 17:00 New York, which is 21:00 UTC in summer; v3 inherits the platform's 22:00 in
+# both seasons rather than move a threshold as a side effect. The broker's actual first and last bar of the
+# week were not read from the box.
+# WHERE IT IS USED. `session_of` stays the function every RECORDER calls (LaneObservation.session, the
+# backtest's session series, spread history, macro reactions, fingerprints): the word on evidence rows is
+# session-clock-v2 and is not redefined midway. v3 is read by the Workspace page's SESSION badge only.
+SESSION_RULE_V3 = "session-clock-v3"
+
+
+def week_closed(ts: datetime) -> bool:
+    """True while the 24/5 trading week is closed — the same predicate as market_status (crypto aside)."""
+    ts = aware(ts).astimezone(timezone.utc)
+    wd, h = ts.weekday(), ts.hour
+    return (wd == 4 and h >= WEEK_CLOSE_H) or wd == 5 or (wd == 6 and h < WEEK_OPEN_H)
+
+
+def session_of_v3(ts: datetime) -> str:
+    """Which session `ts` falls in (session-clock-v3): WEEKEND while the trading week is closed, otherwise the
+    exchange-clock session exactly as session-clock-v2 names it."""
+    ts = aware(ts)
+    if week_closed(ts):
+        return "WEEKEND"
+    shifted = ts - timedelta(hours=_SHIFT)
+    for name, tz, h0, h1 in SESSION_CLOCKS:          # later-opening session wins the overlap (as v2)
+        local = shifted.astimezone(_zone(tz))
+        if h0 <= local.hour < h1:
+            return name
+    return "ASIA"
+
+
+def current_session_v3(now: datetime | None = None) -> str:
+    return session_of_v3(now or datetime.now(timezone.utc))
+
+
 def session_start(now: datetime) -> datetime | None:
     """UTC start of the session instance `now` is in (weekend → None; the
     post-New-York gap → the UTC midnight that opens the legacy ASIA label)."""

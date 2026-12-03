@@ -216,7 +216,13 @@ def precompute(candles: list[Candle]) -> dict:
         vwap[i] = num / den if den else None
 
     volr = [None] * n
+    # v5.248 — a NULL volume anywhere in the 21 bars a ratio reads makes THAT ratio None (UNKNOWN); it used
+    # to raise TypeError and take the whole run down. Non-NULL input: every value is unchanged (property-tested
+    # against the pre-change function, tests/test_null_volume.py). The VWAP weight above is not touched.
+    null_at = [i for i, c in enumerate(candles) if c.volume is None]
     for i in range(21, n):
+        if null_at and any(i - 20 <= j <= i for j in null_at):
+            continue
         avg = sum(c.volume for c in candles[i - 20:i]) / 20
         volr[i] = round(candles[i].volume / avg, 2) if avg else None
 

@@ -24,6 +24,12 @@ def fmt_money(value, currency: str = "$") -> str:
         return "—"
 
 
+# v5.248 — a lane's entry level in words that match the code (display only; services/lane_words).
+from app.services.lane_words import entry_words as _lane_entry_words  # noqa: E402
+
+templates.env.globals["lane_entry_words"] = _lane_entry_words
+
+
 templates.env.filters["money"] = fmt_money
 
 
