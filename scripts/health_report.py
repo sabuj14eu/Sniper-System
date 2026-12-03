@@ -372,7 +372,7 @@ def main(argv=None) -> int:
         if lane is not None:
             col = next((c for c in stamp_cols if c in lane.c), None)
             newest = db.execute(text(f"SELECT MAX({col}) FROM lane_observations "
-                                   "WHERE engine IN ('auto-v1', 'scalp-v1', 'session-v1', 'swing-v1')")).scalar() if col else None
+                                   "WHERE engine NOT IN ('auto-v2', 'scalp-v2', 'session-v2', 'swing-v2')")).scalar() if col else None
             newest = _aware(newest)
             if newest is None:
                 say("NOT TESTED", "the Trade Desk lanes — no lane observation is stored")

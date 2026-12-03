@@ -34,7 +34,7 @@ Three jobs live here:
 """
 from __future__ import annotations
 
-from app.services.lane_words import LANE_ENGINES as V1_ENGINES      # JOB 4: v1 readers never read v2-lane rows
+from app.services.lane_words import V2_LANE_ENGINES      # JOB 4: v1 readers never read v2-lane rows
 
 from datetime import datetime, timezone
 
@@ -106,7 +106,7 @@ def distance_funnel(db: Session, engine: str | None = None) -> dict:
     callers), this includes PENDING rows so censoring is visible instead
     of silently absent."""
     q = (db.query(LaneObservation)
-         .filter(LaneObservation.engine.in_(V1_ENGINES))
+         .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.decision != "WAIT",
                  LaneObservation.entry_dist_atr.isnot(None)))
     if engine:
@@ -189,7 +189,7 @@ def contamination_report(db: Session, engine: str | None = None) -> dict:
     is a different experiment, and the honest verdict when the deciding
     cell thins below the Evidence-Law floor is CANNOT SEPARATE."""
     q = (db.query(LaneObservation)
-         .filter(LaneObservation.engine.in_(V1_ENGINES))
+         .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.decision != "WAIT",
                  LaneObservation.entry_dist_atr.isnot(None)))
     if engine:
@@ -282,7 +282,7 @@ def distance_consistency(db: Session, engine: str | None = None) -> dict:
     page renders this loudly: a table with mismatches in it is showing
     contradictory numbers and must say so, not average over it."""
     q = (db.query(LaneObservation)
-         .filter(LaneObservation.engine.in_(V1_ENGINES))
+         .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.decision != "WAIT",
                  LaneObservation.entry_dist_atr.isnot(None)))
     if engine:
@@ -422,7 +422,7 @@ _FAR_LO = 3.0  # the >3 ATR bucket's lower bound, from DIST_BUCKETS
 
 def _far_rows(db: Session, engine: str | None = None):
     q = (db.query(LaneObservation)
-         .filter(LaneObservation.engine.in_(V1_ENGINES))
+         .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.decision != "WAIT",
                  LaneObservation.entry_dist_atr.isnot(None),
                  LaneObservation.entry_dist_atr >= _FAR_LO))
@@ -524,7 +524,7 @@ def news_cut(db: Session) -> dict:
     precisely why it is measured before anyone touches the news gate.
     Missing news state is UNKNOWN, never assumed low (Freshness Law)."""
     q = (db.query(LaneObservation)
-         .filter(LaneObservation.engine.in_(V1_ENGINES))
+         .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.decision != "WAIT",
                  LaneObservation.entry_dist_atr.isnot(None)))
     rows = q.all()
@@ -569,7 +569,7 @@ def mfe_mae_report(db: Session, engine: str | None = None) -> dict:
     (bot-side, stage 6, one organ per week) — a managed-vs-unmanaged
     expectancy computed casually is hindsight wearing a lab coat."""
     q = (db.query(LaneObservation)
-         .filter(LaneObservation.engine.in_(V1_ENGINES))
+         .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.outcome.in_(FILLED_OUTCOMES),
                  LaneObservation.outcome_r.isnot(None)))
     if engine:
@@ -638,7 +638,7 @@ def birth_provenance(db: Session, engine: str | None = None) -> dict:
     division per bucket — no bucket is repaired, deleted or preferred.
     """
     q = (db.query(LaneObservation)
-         .filter(LaneObservation.engine.in_(V1_ENGINES))
+         .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.decision != "WAIT",
                  LaneObservation.entry_dist_atr.isnot(None)))
     if engine:

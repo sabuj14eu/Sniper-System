@@ -32,7 +32,7 @@ Money (GROUP A) and R (GROUP B) are never on one scale.
 """
 from __future__ import annotations
 
-from app.services.lane_words import LANE_ENGINES as V1_ENGINES      # JOB 4: v1 readers never read v2-lane rows
+from app.services.lane_words import V2_LANE_ENGINES      # JOB 4: v1 readers never read v2-lane rows
 
 import hashlib
 from datetime import datetime, timezone
@@ -634,7 +634,7 @@ def _plan_rows(db: Session):
     needs the winning and the losing R apart, which the shared snapshot's sums do not carry."""
     from app.models.trading import LaneObservation as L
 
-    filled = (L.engine.in_(V1_ENGINES), L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED), L.outcome_r.isnot(None))
+    filled = (L.engine.notin_(V2_LANE_ENGINES), L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED), L.outcome_r.isnot(None))
     plan = (db.query(L.engine.label("engine"), L.symbol.label("symbol"), L.structure.label("structure"),
                      L.decision.label("decision"), L.entry.label("entry"),
                      func.min(L.bar_ts).label("first_ts"), func.count(L.id).label("bars"))
@@ -648,7 +648,7 @@ def _plans_proposed(db: Session) -> dict[str, int]:
     """Per engine, how many distinct plans the lane ever proposed (filled or not)."""
     from app.models.trading import LaneObservation as L
 
-    plan = (db.query(L.engine.label("engine")).filter(L.engine.in_(V1_ENGINES), L.decision.in_(("BUY", "SELL")))
+    plan = (db.query(L.engine.label("engine")).filter(L.engine.notin_(V2_LANE_ENGINES), L.decision.in_(("BUY", "SELL")))
             .group_by(L.engine, L.symbol, L.structure, L.decision, L.entry).subquery())
     return {e: int(n) for e, n in db.query(plan.c.engine, func.count()).group_by(plan.c.engine).all()}
 
@@ -795,7 +795,7 @@ def compute(db: Session, v7_login: str | None = None, v18_login: str = V18_LOGIN
     a = build_group_a(v7_trades, v7_info, v18_trades, v18_info, orders, v7_cells, v18_signals,
                       _mt5_sensor_rows(db))
     last_written = {e: _iso(ts) for e, ts in
-                    db.query(L.engine, func.max(L.created_at)).filter(L.engine.in_(V1_ENGINES))
+                    db.query(L.engine, func.max(L.created_at)).filter(L.engine.notin_(V2_LANE_ENGINES))
                     .group_by(L.engine).all()}
     b = build_group_b([tuple(r) for r in _plan_rows(db)], _plans_proposed(db), last_written, _session_caller(db))
     # v5.230 — GROUP S, the signal senders (Pine v18, the MT5 EA sensor, the NQ-EA): what each SENT and what

@@ -21,7 +21,7 @@ FAILED), printed on the page. And nothing here is a gate; no engine reads a snap
 """
 from __future__ import annotations
 
-from app.services.lane_words import LANE_ENGINES as V1_ENGINES      # JOB 4: v1 readers never read v2-lane rows
+from app.services.lane_words import V2_LANE_ENGINES      # JOB 4: v1 readers never read v2-lane rows
 
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
@@ -60,7 +60,7 @@ def compute(db: Session) -> dict:
                      func.sum(L.outcome_r * L.outcome_r),
                      func.sum(case((L.outcome_r > 0, 1), else_=0)),
                      func.sum(case((L.outcome_r < 0, 1), else_=0)))
-            .filter(L.engine.in_(V1_ENGINES), L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED),
+            .filter(L.engine.notin_(V2_LANE_ENGINES), L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED),
                     L.outcome_r.isnot(None))
             .group_by(L.engine, L.structure, L.decision, L.symbol).all())
     cells: dict = {}
@@ -140,7 +140,7 @@ def compute_plans(db: Session) -> dict:
     from app.models.trading import LaneObservation as L
     from app.services.market_time import aware
 
-    filled = (L.engine.in_(V1_ENGINES), L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED), L.outcome_r.isnot(None))
+    filled = (L.engine.notin_(V2_LANE_ENGINES), L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED), L.outcome_r.isnot(None))
     plan = (db.query(L.engine.label("engine"), L.symbol.label("symbol"), L.structure.label("structure"),
                      L.decision.label("decision"), L.entry.label("entry"),
                      func.min(L.bar_ts).label("first_ts"), func.count(L.id).label("bars"))

@@ -21,7 +21,7 @@ desk invents nothing, and a stale feed produces NO levels (Freshness Law).
 """
 from __future__ import annotations
 
-from app.services.lane_words import LANE_ENGINES as V1_ENGINES      # JOB 4: v1 readers never read v2-lane rows
+from app.services.lane_words import V2_LANE_ENGINES      # JOB 4: v1 readers never read v2-lane rows
 
 from datetime import timedelta
 
@@ -1022,7 +1022,7 @@ def distance_confounders(db: Session, engine: str | None = None) -> dict:
     from app.services.stats import sample_verdict
 
     q = (db.query(LaneObservation)
-         .filter(LaneObservation.engine.in_(V1_ENGINES),
+         .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES),
                  LaneObservation.decision != "WAIT",
                  LaneObservation.evaluated_at.isnot(None),
                  LaneObservation.entry_dist_atr.isnot(None)))
@@ -1117,7 +1117,7 @@ def fill_rate_by_distance(db: Session, engine: str | None = None) -> list[dict]:
     from app.services.stats import sample_verdict
 
     q = (db.query(LaneObservation)
-         .filter(LaneObservation.engine.in_(V1_ENGINES),
+         .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES),
                  LaneObservation.decision != "WAIT",
                  LaneObservation.evaluated_at.isnot(None),
                  LaneObservation.entry_dist_atr.isnot(None)))

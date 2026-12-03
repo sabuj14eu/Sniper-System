@@ -84,6 +84,9 @@ def test_the_engine_names_and_the_switch_default_off(monkeypatch):
     from app.config import Settings
     from app.services import lanes_v2
 
+    from app.services.lane_words import V2_LANE_ENGINES
+
+    assert V2_LANE_ENGINES == lanes_v2.V2_ENGINES
     assert lanes_v2.V2_ENGINES == ("auto-v2", "scalp-v2", "session-v2", "swing-v2")
     assert lanes_v2.HORIZON_V2 == {"auto-v2": 24, "scalp-v2": 12, "session-v2": 48, "swing-v2": 120}
     monkeypatch.delenv("BB_LANES_V2_RECORD", raising=False)

@@ -12,6 +12,9 @@ is DISPLAY ONLY — the pages print `entry_words(candidate)` built from the same
 from __future__ import annotations
 
 LANE_ENGINES = ("auto-v1", "scalp-v1", "session-v1", "swing-v1")
+# JOB 4: the v2 lane engines (services/lanes_v2.V2_ENGINES, pinned equal by tests). v1 readers EXCLUDE these, so
+# their behaviour for every other engine name is exactly what it was.
+V2_LANE_ENGINES = ("auto-v2", "scalp-v2", "session-v2", "swing-v2")
 # auto-v1 reads `levels.recent_high / recent_low` of the session view: `rows[-40:]` of the closed 15m bars
 # (routers/session_center.build_session_view). Stated here because the candidate itself does not carry it;
 # tests/test_honest_words.py proves the number against that code path.

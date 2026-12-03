@@ -29,7 +29,7 @@ on every row as `ruleset = lane-resolve-v1`.
 """
 from __future__ import annotations
 
-from app.services.lane_words import LANE_ENGINES as V1_ENGINES      # JOB 4: v1 readers never read v2-lane rows
+from app.services.lane_words import V2_LANE_ENGINES      # JOB 4: v1 readers never read v2-lane rows
 
 from datetime import timedelta
 
@@ -369,19 +369,19 @@ def coverage(db: Session) -> dict:
         func.count(LaneObservation.id),
         func.sum(case((LaneObservation.decision != "WAIT", 1), else_=0)),
         func.sum(case((LaneObservation.evaluated_at.isnot(None), 1), else_=0)),
-    ).filter(LaneObservation.engine.in_(V1_ENGINES)).group_by(LaneObservation.engine).all()
+    ).filter(LaneObservation.engine.notin_(V2_LANE_ENGINES)).group_by(LaneObservation.engine).all()
     lanes = [{"engine": e, "rows": n or 0, "candidates": int(c or 0),
               "scored": int(s or 0)} for e, n, c, s in rows]
     resolved_trades = (db.query(func.count(LaneObservation.id))
-                       .filter(LaneObservation.engine.in_(V1_ENGINES),
+                       .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES),
                                LaneObservation.decision != "WAIT",
                                LaneObservation.evaluated_at.isnot(None),
                                LaneObservation.outcome.notin_(("NO_DATA",)))
                        .scalar() or 0)
     have_spread = (db.query(func.count(LaneObservation.id))
-                   .filter(LaneObservation.engine.in_(V1_ENGINES), LaneObservation.spread.isnot(None)).scalar() or 0)
+                   .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES), LaneObservation.spread.isnot(None)).scalar() or 0)
     have_vol = (db.query(func.count(LaneObservation.id))
-                .filter(LaneObservation.engine.in_(V1_ENGINES), LaneObservation.vol_ratio.isnot(None)).scalar() or 0)
+                .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES), LaneObservation.vol_ratio.isnot(None)).scalar() or 0)
     total = sum(l["rows"] for l in lanes)
     return {
         "lanes": sorted(lanes, key=lambda l: l["engine"]), "total": total,
