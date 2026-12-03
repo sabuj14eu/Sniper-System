@@ -604,6 +604,10 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
     payload = _redact_secret(payload)
     items = payload if isinstance(payload, list) else [payload]
     stored, skipped = 0, 0
+    # `_decision_seen` asks the DATABASE and the session does not autoflush: an identity repeated INSIDE one
+    # batch was stored once per repeat (213 exact twins in 90 days on the box, 3 Dec 2026). The identities
+    # stored so far in THIS request are remembered here.
+    in_batch: set[tuple] = set()
     for item in items:
         if not isinstance(item, dict):
             continue
@@ -613,9 +617,11 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
             continue
         # v5.38 — a re-posted outcome or reconstruction row is ONE row.
         ident = decision_identity(item)
-        if ident is not None and _decision_seen(db, ident):
+        if ident is not None and (ident in in_batch or _decision_seen(db, ident)):
             skipped += 1
             continue
+        if ident is not None:
+            in_batch.add(ident)
         if status == "ok":
             status = "accepted"
         status = EXECUTOR_STATUSES.get(status, status)
