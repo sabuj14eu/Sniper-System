@@ -1221,6 +1221,9 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
             actual=_econ("actual"),
             event_time=event_time,
         ))
+        # The session does not autoflush: without this the existence check above cannot see an event stored
+        # earlier in the SAME batch, and one event posted twice in one batch became two rows.
+        db.flush()
         stored += 1
     # v5.43 — the FETCH clock: news_state reads when the calendar last
     # posted, not only when its events are; a feed that stops posting
