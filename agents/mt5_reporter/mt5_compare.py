@@ -111,6 +111,8 @@ THE RULES, STATED, NOT HIDDEN:
   SHIFTED ....... a platform row that is not right in its own place holds
                   exactly the values of the MT5 bar a whole number of hours
                   (1 to 12) away -- the signature of a wrong time conversion.
+                  A row that equals MT5's own bar at its own time is right in
+                  its place wherever it lies, margin included (1.1.1).
                   Believed only when at least SHIFT_MIN_ROWS rows show the
                   same shift. Each is told apart: an EXTRA ROW (MT5 has no
                   bar at that time -- a parallel wrong series beside the
@@ -135,7 +137,7 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
-COMPARE_VERSION = "1.1.0"
+COMPARE_VERSION = "1.1.1"
 SCRIPT_PATH = os.path.abspath(__file__)
 SEP = " " + chr(183) + " "
 DEFAULT_TFS = ("1m", "15m", "1h", "4h", "1d")
@@ -593,6 +595,13 @@ def compare_series(m_bars: list, m_all: dict, p_rows: dict, point: float,
     votes = {}
     for p_ts, p in p_rows.items():
         if p_ts in identical:
+            continue
+        own = m_all.get(p_ts)
+        if own is not None and same(own, p):
+            # 1.1.1: right in its own place WHEREVER it lies. `identical` covers only the compared
+            # window; a row in the look-up margin that equals MT5's own bar at its own time is no
+            # shifted copy, though a thin market's flat bars also equal bars k hours away.
+            # (A row with no MT5 bar loaded at its time cannot be judged right: it stays a candidate.)
             continue
         for hrs in SHIFT_HOURS:
             for sign in (1, -1):
