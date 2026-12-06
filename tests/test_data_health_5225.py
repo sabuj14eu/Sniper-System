@@ -28,6 +28,13 @@ def _seed(n=400, tf="15m", symbol=SYM, hole_at=None, source="mt5-reporter-1"):
     db.query(Candle).filter_by(symbol=symbol, tf=tf).delete()
     start = (datetime.now(timezone.utc) - timedelta(minutes=15 * (n + 40))).replace(second=0, microsecond=0)
     start -= timedelta(minutes=start.minute % 15)
+    if hole_at:
+        # v5.255 — THIS TEST'S OWN CLOCK. The hole sat 30 hours before the wall clock, so on a Sunday it was
+        # Saturday morning, where the validator (rightly) counts no gap while the market is shut: the same commit
+        # was green in CI on Thu 3 Dec and red on Sun 6 Dec. The series is moved back by whole days until the
+        # hole lies inside Tuesday-Thursday UTC. Same bars, same hour of day; only the weekday is pinned.
+        while not all((start + timedelta(minutes=15 * i)).weekday() in (1, 2, 3) for i in (hole_at, hole_at + 29)):
+            start -= timedelta(days=1)
     k = 0
     for i in range(n + (30 if hole_at else 0)):
         if hole_at and hole_at <= i < hole_at + 30:

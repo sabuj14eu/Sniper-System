@@ -54,9 +54,10 @@ has arrived since 3 Dec, so nothing on the box reads differently until EA18 send
   door word still says "the six-agent council". Both in OPEN_ITEMS.
 - **The platform switches nothing on.** EA18 is switched on at the EA, by the bot side, on Shyam's word.
 - Tests written with the change: `tests/test_desk_split_5255.py` (13), `tests/test_brain_door_5255.py` (10); 48
-  older tests now ask the page that holds their section. Suite: 2682 passed, 50 skipped, 1 failed. The one
-  failure is on the unchanged commit too and is the test's clock: its seeded hole falls on a Saturday when the
-  test runs on a Sunday (`test_data_health_5225.py::test_the_snapshot_holds_the_same_validators_numbers_as_the_orm_read`).
+  older tests now ask the page that holds their section.
+- **A test's clock, fixed (test only):** `test_data_health_5225` seeded its data hole 30 h before the wall clock;
+  on a Sunday that is a Saturday, where no gap is counted. The same commit was green in CI on Thu 3 Dec and red
+  on Sun 6 Dec. The seed now pins the hole to Tuesday-Thursday; the validator is untouched.
 
 ## 5.254 — another sender's row no longer hides the brain's plan (the planner read the newest signal of ANY sender)
 

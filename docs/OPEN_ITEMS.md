@@ -26,13 +26,12 @@
   on 3 Dec; AAPL ANT ADA BNB DOT SOL EURGBP EURJPY GBPJPY US500 GER40 on 6 Dec 11:09 UTC (`source: market_engine`,
   no council opinion). VIX: none. A lane row records the bias at its birth, so rows before these dates sit in the
   UNKNOWN cell by construction; a with / against-bias cut for these symbols starts at its date and has n = 0 today.
-- **A test that fails on a weekend, before and after this change:**
-  `tests/test_data_health_5225.py::test_the_snapshot_holds_the_same_validators_numbers_as_the_orm_read`
-  (`gaps >= 1` reads 0). **Cause, run here on 6 Dec:** the test seeds its 30-bar hole 30 h before the wall
-  clock; run on a Sunday the hole is Saturday 06:15 UTC, and the validator counts no gap while the market is shut
-  (the same series ending Wed 9 Dec: `gaps 1`). The test's clock, not the validator. It will fail on Saturdays
-  and Sundays (and CI with it) until the seed is pinned to a weekday. NOT changed in this release.
-  Baseline on `ebfd1ed`: 1 failed, 2659 passed, 50 skipped. With 5.255: 1 failed (the same), 2682 passed, 50 skipped.
+- **A test that failed on weekends — CLOSED in this release.**
+  `tests/test_data_health_5225.py::test_the_snapshot_holds_the_same_validators_numbers_as_the_orm_read` seeded its
+  30-bar hole 30 h before the wall clock; on a Sunday that is Saturday 06:15 UTC, where the validator counts no gap
+  while the market is shut. Proof: CI on the SAME commit `ebfd1ed` was green on Thu 3 Dec and red on Sun 6 Dec; the
+  same series ending Wed 9 Dec reads `gaps 1`. The seed now pins the hole to Tuesday-Thursday. The validator is
+  untouched. Suite with 5.255, run on a Sunday: 2683 passed, 50 skipped, 0 failed.
 - Notes written: `docs/MESSAGE_TO_TERMINAL_2026-12-06.md`, `docs/MESSAGE_TO_BOT_SIDE_2026-12-06.md`.
 
 ## 2026-12-04 (00:00 UTC, window N) — 5.254 MERGED, NOT DEPLOYED: the planner no longer lets an EA row hide the brain's plan
