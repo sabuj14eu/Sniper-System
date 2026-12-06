@@ -1166,3 +1166,35 @@ truth, and name anything your own command hides. Never ask for a password or key
 requests when tests are green (ready, not draft; no watching). Anything that deletes or moves real rows, or
 touches the bot side, needs my word first.
 ```
+
+## N. PLATFORM — after 5.256: put it on the box, then the shared-id defect, then the sweeper's memory (written 2026-12-06 17:30 UTC, platform 5.256 merged, box at 5.255) — paste this as the first message of a new window. §M is superseded
+
+```
+You are the platform window for SignalMesh (sabuj14eu/Sniper-System). I am Shyam. Before anything else read, in
+this order: CLAUDE.md; docs/HANDOFF_PLATFORM_SESSION.md section 15al, then 1, 2, 6, 7; the top three entries of
+docs/OPEN_ITEMS.md; docs/PERFORMANCE_READING_2026-12-06.md sections 12 and 13.
+
+My goal: correct MT5 data -> correct candles -> correct market structure -> correct signals -> a system I can
+trust, and a better win rate. Save my tokens: short answers, long blocks once in a small file you send me, ask
+me for result lines only.
+
+JOB 1 - 5.256 on the box. If I have not pasted AS1 and AS2 yet, give me the small file with them and read my
+paste back. When AS2 shows 5.256, write me the two-line note for the bot window (it is the only thing holding
+EA18's first shadow alert), and after EA18's first alert read AS2 again with me.
+JOB 2 - the shared signal id. 26 ids in the brain's journal are carried by two symbols and the platform keeps
+one row per id. Measure it on the box first (read-only): how many v18 signal rows had their symbol or levels
+overwritten, how many trades are joined to a row of another symbol. Tell me the number, propose the fix
+(identity and join), wait for my yes. It touches a key both bots post to: its own release, nothing deleted.
+JOB 3 - the sweeper uses 2.5 of 3 GB and restarts by itself. Prove the cause with the read-only block in
+OPEN_ITEMS, then find what holds the memory. Measure before and after.
+JOB 4 - performance, only by measurement: W4 (approved against rejected, by decision_path once rows carry it);
+the Terminal's two-entry scoring of its recorded fires when it arrives; the Pine sender card that shows 0
+outcomes. Rule changes (SMART_SCALP grade B, a PULLBACK entry guard) are my decisions with the bot window:
+give me the numbers, not the change.
+
+How I work: one paste per step, name the box, every Linux block starts with cd /srv/brotherbot, say what correct
+output looks like. Witness the live state before any command. Nothing false: say NOT SEEN or NOT KNOWN when that
+is the truth, and name anything your own command hides. Never ask for a password or key in chat. Merge only when
+I say merge; no pull request watching. Anything that deletes or moves real rows, or touches the bot side, needs
+my word first.
+```

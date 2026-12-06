@@ -1,3 +1,32 @@
+## 2026-12-06 (17:30 UTC, window O) — CLOSE OF WINDOW O. 5.256 MERGED on Shyam's word, NOT DEPLOYED (AS1, AS2 owed). READ THIS ENTRY FIRST
+
+- **Owed on the box, in this order:** AS1 (update to 5.256), AS2 (witness count and paths). Blocks: runbook, last
+  section. The live state AS1 depends on was witnessed at 15:17 UTC by its own refusal: branch
+  `claude/quirky-davinci-8wvfxd`, clean tree, head `aca3394`, `app 5.255`. Witness again if a day has passed.
+- **THE BRAIN IS AHEAD OF US (bot window, 15:22 UTC — their word, not seen here):** head `a8d2b71`, restarted
+  6 Dec 14:29:08 UTC, `SHADOW_SYSTEMS=BSmt5` set. Every mirrored decision since carries `decision_path`; closed
+  rows carry `sender_system`. EA18 is NOT pointed at the brain and they will not ask for it before our AS2 shows
+  5.256. **When AS2 is pasted, tell the bot window.** That is the only thing holding EA18's first shadow alert.
+- **L1 (bot window): THE TWO TICKETS ARE OUR JOIN.** 1968376617 is `SS-SELL-20260928071500` BTCUSD in their
+  journal, and the same id is on an ETHUSD row; 1970266786 is `PB-SELL-20260928163000` BTCUSD, same id on a SILVER
+  row. **26 ids in the brain's journal are carried by more than one symbol** (a Pine id holds no symbol: audit
+  PINE-01). The platform keeps one row per `signal_id` and overwrites it (`webhooks.py`, code read 16:30 entry).
+  **PLATFORM DEFECT, OPEN, NOT STARTED:** up to 26 signals overwritten by another symbol's row; trades joined by
+  id alone. The fix (identity = signal_id + symbol; join = signal_id + ticket) changes a key both bots post to:
+  its own release, counted on the box first (how many `v18` rows changed symbol), Shyam's word. Until then every
+  per-symbol and per-type table on this account may hold up to 26 misfiled rows — W3, W5, W6 included.
+- **THE SWEEPER (his paste):** `restarts=1`, `oom_killed=false`, `last_exit=0`, started 14:49:48 UTC, **memory
+  2.519 GiB of 3 GiB**, 0 error lines in 4 h. **Our block could not name the cause:** for a running container those
+  two fields describe the current run, not the one that ended. What it does show: one restart since the 12:30
+  deploy, and memory already at 84 % of the limit — the process grows until the kernel stops it (v5.236: "why is
+  not known yet"). A sweep is cut each time. NOT a 5.255/5.256 change. The block that names the cause (read-only):
+  `docker events --since 12h --until "$(date +%s)" --filter container=$(docker compose ps -q sweeper) --filter event=oom --filter event=die`
+  — an `oom` line just before 14:49 UTC is the proof. Then the real work: find what holds the memory.
+- **Shyam's decisions, still open (his, with the bot window):** SMART_SCALP grade B recorded but not executed;
+  an entry guard for PULLBACK; the day EA18 is pointed at the brain; the five seed rows on the admin panel.
+- **Still owed by Shyam:** W4 (`signal_hit_check --days 120 --all`) was never pasted. After 5.256 it prints a
+  `shadow witness` cell; `--days 30` is the faster run.
+
 ## 2026-12-06 (17:00 UTC, window O) — Shyam ran AS0/AS1/AS2 BEFORE the merge (AS1 refused, as built); two things seen on the box
 
 - **AS0:** `app 5.255` (Up 3 hours), `sweeper 5.255` (**Up 29 minutes**). **AS1:** refused — "the branch does not

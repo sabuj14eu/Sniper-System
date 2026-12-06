@@ -1666,7 +1666,9 @@ Correct: `Fast-forward`, both `running`, `app 5.256`, `sweeper 5.256`.
 cd /srv/brotherbot && docker compose exec -T app python -c "from collections import Counter;from app.database import SessionLocal as S;from app.models.trading import Signal as G;from app.services.signal_senders import shadow_count as c;from app.services.brain_door import decision_path as dp;db=S();print('shadow witnesses · v18:',c(db,'v18'),'· mt5:',c(db,'mt5'));rows=db.query(G.system,G.raw_payload).filter(G.system.in_(('v18','mt5'))).order_by(G.created_at.desc()).limit(500).all();n=Counter((s,dp(p) or 'no path on the row') for s,p in rows);[print('   ',k[0],k[1],v) for k,v in sorted(n.items())];print('== AS2 done · newest',len(rows),'rows read ==')"
 ```
 
-Correct today: `shadow witnesses · v18: 0 · mt5: 0` and every line `no path on the row` (the brain's deploy has
-not happened). `None` in place of a number = the database refused that read: paste it. After the brain's
-restart, new `v18` rows should print `council`, `grade_path` or `gate:…`; after `SHADOW_SYSTEMS=BSmt5` and EA18's
-first alert, `mt5 gate:ShadowGate` appears and the `mt5` witness count rises with it.
+Correct (the brain was restarted with `decision_path` on 6 Dec 14:29:08 UTC — the bot window's word, not seen by
+us): `shadow witnesses · v18: 0 · mt5: 0`; `v18` rows mirrored since that second print `council`, `grade_path`,
+`manage` or `gate:…`, older ones `no path on the row`; every `mt5` row `no path on the row` (EA18 is not pointed at
+the brain). If NO `v18` line carries a path although signals arrived after 14:29 UTC, paste it — the key is not
+reaching us. `None` in place of a number = the database refused that read. After EA18's first alert,
+`mt5 gate:ShadowGate` appears and the `mt5` witness count rises with it.
