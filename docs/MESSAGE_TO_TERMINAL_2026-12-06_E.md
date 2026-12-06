@@ -8,24 +8,25 @@ reads the market and the system on, not a helper beside TradingView. Everything 
 trust needs correct identity, correct time, and no number that is false.
 
 ## 1. IDENTITY: ARM + SIGNAL ID + SYMBOL. NEVER THE ID ALONE
-Counted on the box today: 58 ids carry two symbols, 19 ids are posted by two arms. (That a v7 and a v18 trade can share a `PB-` id is NOT true yet: see §2.) Key every fire, score, join and row by
+Counted on the box today: 58 ids carry two symbols, 19 ids are posted by two arms. (Since 18:46:44 UTC a v7 and a v18 trade can share a `PB-` id on one symbol: §2.) Key every fire, score, join and row by
 arm + signal id + symbol. Until our 5.257 is on the box (Shyam's yes is not given), a `/signals` row for a shared id
 can print the other symbol's levels: read the symbol inside `raw_payload`.
 
-## 2. v7 — CORRECTED 18:36 UTC (the bot window withdrew its note F; its note G stands)
-- **v7 does NOT trade PULLBACK. No v4 trial started at 18:12:06 UTC; that second is not a trading boundary.** After the
-  source gate an older rule (1 Sept: "PULLBACK stays v18-only") answers "ignored / BSV18 non-trade type" for every
-  sensor type except SMART_SCALP.
-- At v7 since 18:12:06 UTC: `PB-` and `SC-` rows are ignored (no order); `SS-` rows are "cell benched … by decision"
-  (show grey, refused by decision, never an alarm); council forwards are refused; `LL-` (lane-live-v3) is unchanged and
-  is the only thing v7 trades. `source_gate: pine` on its status is intended.
-- "ignored" rows may never reach us or you: their absence means nothing. Expect NO v7 order from a `PB-` row until
-  `V7_PULLBACK_SYSTEMS` (built, OFF, not on the box) is deployed; the bot window sends that second.
-- Never show v7 healthy from `/health` or from a note. Only a ticket says it trades.
+## 2. v7 — THE REAL BOUNDARY IS 2026-12-06 18:46:44 UTC (bot window's note H, witnessed on their box; F is withdrawn)
+- v7 restarted at that second on code `a0e16f5` with `V7_PULLBACK_SYSTEMS=BSv18`. `/health` shows `source_gate: pine`
+  and the new key `pullback_systems ['BSV18']`: both intended, not drift. **18:12:06 UTC is NOT a trading boundary.**
+- From 18:46:44: a `PB-` from BSv18, grade A / A+ / B, meets v7's own gates and can become an order (route
+  `pine_mirror`, the `PB-` id, a ticket on the v7 account). NOT witnessed yet: no `PB-` signal has arrived.
+- `PB-` from BSmt5 (the MT5 sensor): ignored, "BSMT5 non-trade type" — watched only. Session calls: ignored.
+  SMART_SCALP: skipped, "cell benched … by decision" (show grey, refused by decision, never an alarm). Council forwards
+  refused. `LL-` (lane-live-v3) unchanged. "ignored" rows may never reach us or you: their absence means nothing.
+- **A v7 trade and a v18 trade can now carry the SAME `PB-` id on the same symbol, one per arm.** v7 takes TP2 with its
+  own stop engine; v18 does not. Two populations: never pool them, never join on the id alone.
+- The trial starts 18:46:44 UTC; first READ 13 Dec. Only a ticket says v7 traded, never `/health` or a note.
 
 ## 3. HOW A RESULT IS SHOWN
 - Never a win rate alone: average win, average loss and net beside it, and n. Under 20 trades is luck; about 100 to judge.
-- No engine is labelled "winner" on a 7-day number. There is no v7 trial running (§2).
+- No engine is labelled "winner" on a 7-day number. The v7 trial's first READ is 13 Dec; it is a read, not a verdict.
 - Shadow rows (`decision_path: gate:ShadowGate`) are witnessed fires, not refusals. `gate:AgentError` this weekend is
   the brain's weekly AI budget, not a fault of the signal. `SC-` ids inside the `v18` pool are session calls.
 

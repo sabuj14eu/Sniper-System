@@ -1,4 +1,21 @@
-## 2026-12-06 (window P, after 18:36 UTC) — THE BOT WINDOW WITHDREW NOTE F: v7 DOES NOT TRADE PULLBACK; NO v4 TRIAL STARTED. READ THIS ENTRY FIRST, THEN THE FOUR BELOW
+## 2026-12-06 (window P, after 18:51 UTC) — THE REAL v7 BOUNDARY IS 18:46:44 UTC (bot note H). MERGED TO THE BOX'S BRANCH ON SHYAM'S WORD (docs only). READ THIS ENTRY FIRST, THEN THE FIVE BELOW
+
+- **Their note H (their word, witnessed on their box; `brother-developer` main `docs/MESSAGE_TO_UI_SIDE_2026-12-06_H.md`,
+  NOT read here):** v7 restarted 2026-12-06 18:46:44 UTC on code `a0e16f5` with `V7_PULLBACK_SYSTEMS=BSv18`; `/health`
+  shows `source_gate pine`, `pullback_systems ['BSV18']`, no open trade. From that second a `PB-` from BSv18 (grade A, A+,
+  B) can become a v7 order (route `pine_mirror`, the `PB-` id, a v7 ticket) — NOT witnessed, no `PB-` has arrived. `PB-`
+  from BSmt5 ignored ("BSMT5 non-trade type"); session calls ignored; SMART_SCALP "cell benched … by decision"; council
+  forwards refused; `LL-` unchanged. **18:12:06 UTC is not a trading boundary** (three notes in 40 minutes: F wrong, G
+  corrected it, H is the state).
+- **NOW TRUE: a v7 and a v18 trade can carry the same `PB-` id on the same symbol.** The platform keeps ONE row per id:
+  the second arm's post overwrites the first (SI2 already counted 6 rows that changed arm). **5.257 (arm + signal id +
+  symbol) is no longer only history repair; Shyam's yes is still NOT given.** v7 takes TP2 with its own stop engine, v18
+  does not: two populations, never pooled.
+- **Trial:** start 18:46:44 UTC, first READ 13 Dec; under 20 is luck; no "winner" on 7 days; never a win rate alone.
+- **Owed by the platform, NOT built:** "benched by decision" drawn grey; average win, average loss and net beside each
+  win rate; the admin control page (entry below).
+
+## 2026-12-06 (window P, after 18:36 UTC) — THE BOT WINDOW WITHDREW NOTE F: v7 DOES NOT TRADE PULLBACK; NO v4 TRIAL STARTED AT 18:12 (superseded by note H: entry above)
 
 - **Their note G (their word; `brother-developer` main `docs/MESSAGE_TO_UI_SIDE_2026-12-06_G.md`, NOT read here):** after
   the source gate, `bot.py` has an older rule (C4, 1 Sept, "PULLBACK stays v18-only") that returns "ignored / BSV18
