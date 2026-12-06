@@ -1,4 +1,28 @@
-## 2026-12-06 (window P, box clock 17:20 UTC) — SW3 READ: `hits-14` HAS NOT FINISHED ONCE IN 72 MINUTES; EVERY MB WAS GAINED WHILE IT AND `evidence-lab` WERE ALIVE. READ THIS ENTRY FIRST, THEN THE TWO BELOW
+## 2026-12-06 (window P, after 18:16 UTC) — SW4 READ: THE SWEEPER'S CAUSE IS FOUND. v7 CHANGED AT 18:12:06 UTC. 5.257 WAITS FOR SHYAM'S YES. READ THIS ENTRY FIRST, THEN THE THREE BELOW
+
+- **SW4 (his paste):** `hits-14` was cold after the 5.256 deploy (16:08:30) and **computed once in 4,741.1 s (79 min)**,
+  ending 17:27:31; its life is 600 s. No failed compute logged. **Signals of the last 14 days by arm: `NQ-EA` 8,131,
+  `v18` 148, `mt5` 129, `v7` 38.** The hit check replays every print of every arm, three or more queries each: 96 % of
+  its work is `NQ-EA`. With SW3 (0 MB gained when no snapshot thread was alive) that is the sweeper's memory and time.
+  **Still NOT SEEN:** the kernel's own word on a restart.
+- **Proposed, NOT built, to measure before and after (compute seconds, process MB):** read each symbol's bars once and
+  serve every signal from them — no rule of the hit check changes. **Shyam's decision, not ours:** whether `NQ-EA`
+  plans belong in the 14-day hit check at all (it changes what `/hits` shows). `NQ-EA` is a FOURTH arm name on
+  `signals.system`; `normalize_system` knows three.
+- **BOT WINDOW, 18:16 UTC (their word; full note `brother-developer` main `docs/MESSAGE_TO_UI_SIDE_2026-12-06_F.md`, NOT
+  read here):** v7 restarted 2026-12-06 18:12:06 UTC with `V7_SOURCE_GATE=council → pine` and
+  `ASSET_GATE_BENCH_CELLS=SS:BUY:london → SS:*:*,SC:*:*` (Shyam's decision; code unchanged). From that second `PB-` from
+  the mirror can become a v7 order; `SS-`/`SC-` are `skipped`, "cell benched … by decision" — to be shown grey, refused
+  by decision; a council forward is refused. **A v7 and a v18 trade can now carry the same `PB-` id on the same symbol:
+  the join is arm + signal id + symbol** (what 5.257 proposes). Before that second, since 10 Oct, v7 traded no sensor
+  signal. Trial starts at the boundary; first READ 13 Dec; no "winner" on 7 days; never a win rate alone.
+- **OWED BY THE PLATFORM, NOT BUILT:** show `skipped … benched by decision` grey and not as an error (where v7 decisions
+  are rendered: not checked in this window); average win, average loss and net beside every win rate.
+- **The bot window could not read our notes** (`.txt` files, and this branch is not theirs). Notes D and the Terminal's
+  note E are on `claude/cool-hopper-sy1nib`; they are readable to another window only after a merge or a paste.
+- **5.257 (identity arm + id + symbol; join id + the trade's symbol): Shyam's yes NOT given.**
+
+## 2026-12-06 (window P, box clock 17:20 UTC) — SW3 READ: `hits-14` HAS NOT FINISHED ONCE IN 72 MINUTES; EVERY MB WAS GAINED WHILE IT AND `evidence-lab` WERE ALIVE (SW4 pasted: entry above)
 
 - **SW3 (his paste, the sweeper's own log since its start 16:06:59):** 25 sweeps; 84 MB → 1,396 MB in the first, about
   1.8–2.3 GB from the third on, 2,605 MB at 17:20. **MB gained with no background thread alive: 0.** Gains while `hits-14`
