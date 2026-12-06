@@ -1,3 +1,13 @@
+## 2026-12-06 (13:00 UTC, window O) — 5.255 MERGED on Shyam's word (`aca3394`), NOT DEPLOYED. PERFORMANCE: no source is above its break-even
+
+- Box last witnessed (AR0, 6 Dec ~12:25 UTC): `claude/quirky-davinci-8wvfxd`, `ebfd1ed`, `app 5.254`, `sweeper 5.254`.
+  The sweeper read `Up 53 minutes` beside the app's `Up 2 days`: NOT EXPLAINED, nothing of this window reached the box.
+- Owed: AR1 (update), AR2 (timing), AR3 (doors), then W3 and W4 of `docs/PERFORMANCE_READING_2026-12-06.md`.
+- **Reading of his W1 + senders_check paste (that file):** brain account 52.4 % wins against a 59.9 % break-even
+  (average win 0.67 of the average loss), net −509.11 over 191; NRTR RADAR plans 32.2 % over 2,752 on an account
+  the EA labels REAL; `auto-live-v1` −480.88 over 61; `Signal.outcome` empty on all 768 Pine rows.
+  Hypotheses only. No rule changed. Decisions are Shyam's with the bot window.
+
 ## 2026-12-06 (12:00 UTC, window O) — 5.255 BUILT, NOT MERGED, NOT DEPLOYED: the desk in three pages; EA18 rows the brain decided are read as the brain's
 
 - **Box last witnessed (Shyam's paste, 6 Dec):** branch `claude/quirky-davinci-8wvfxd`, head `ebfd1ed`, `app 5.254`.
