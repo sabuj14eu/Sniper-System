@@ -117,13 +117,14 @@ _NO_PAYLOAD = object()
 
 def sender_tag(system: str, signal_id: str = "", raw_payload=None) -> str:
     """Three or four words for a table cell: whose alert a brain row decided. The long form is `sender_name`."""
-    from app.services.brain_door import BRAIN, SELF_POSTED, door
+    from app.services.brain_door import BRAIN, SELF_POSTED, door, is_shadow
 
+    wit = " · shadow witness" if is_shadow(raw_payload) else ""          # v5.256 — witnessed, not decided
     if system == BRAIN_SYSTEM:
-        return "session caller" if str(signal_id or "").startswith(SESSION_CALLER_PREFIX) else "TradingView Pine v18"
+        return ("session caller" if str(signal_id or "").startswith(SESSION_CALLER_PREFIX) else "TradingView Pine v18") + wit
     if system == "mt5":
         d = door(system, raw_payload)
-        return "EA18 on MT5 (BSmt5)" if d == BRAIN else "MT5 EA journal" if d == SELF_POSTED else "MT5 EA · door UNKNOWN"
+        return ("EA18 on MT5 (BSmt5)" + wit) if d == BRAIN else "MT5 EA journal" if d == SELF_POSTED else "MT5 EA · door UNKNOWN"
     return f"sender {system or 'UNKNOWN'}"
 
 

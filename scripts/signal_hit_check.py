@@ -170,7 +170,10 @@ def check_signal(db, sig: Signal, now: datetime, horizon_h: int) -> dict:
     # row when the executor has not spoken (each named for what it is)
     witness2 = exec_end or _END_WORD.get(broker["state"], "")
     witness2_who = "executor" if exec_end else ("broker" if witness2 else "")
+    from app.services.brain_door import is_shadow as _is_shadow
+
     out = {"signal_id": sig.signal_id, "system": sig.system, "symbol": sig.symbol,
+           "shadow": _is_shadow(sig.raw_payload),      # v5.256 — witnessed by the brain, not refused on merit
            "direction": sig.direction, "status": sig.status, "printed_at": start,
            "session": session_of(start), "entry_touched": None, "tp2_hit": None, "tp2": sig.tp2,
            "entry": sig.entry, "sl": sig.sl, "tp1": sig.tp1, "bars": len(rows),
@@ -317,7 +320,8 @@ def run(db, now: datetime | None = None, days: int | None = None,
         fr = [r for r in rows if family_of(r) == f]
         cells[f] = {"all": _cell(fr),
                     "approved": _cell([r for r in fr if r["status"] in ("approved", "executed", "closed")]),
-                    "rejected": _cell([r for r in fr if r["status"] == "rejected"]),
+                    "rejected": _cell([r for r in fr if r["status"] == "rejected" and not r.get("shadow")]),
+                    "shadow witness": _cell([r for r in fr if r.get("shadow")]),
                     "BUY": _cell([r for r in fr if r["direction"] == "BUY"]),
                     "SELL": _cell([r for r in fr if r["direction"] == "SELL"]),
                     **{ses: _cell([r for r in fr if r["session"] == ses]) for ses in ("LONDON", "NEW YORK", "ASIA")},
@@ -328,7 +332,8 @@ def run(db, now: datetime | None = None, days: int | None = None,
                     "LATE": _cell([r for r in rows if r.get("late")]),
                     **{ses: _cell([r for r in rows if r["session"] == ses]) for ses in ("LONDON", "NEW YORK", "ASIA")},
                     "approved": _cell([r for r in rows if r["status"] in ("approved", "executed", "closed")]),
-                    "rejected": _cell([r for r in rows if r["status"] == "rejected"]),
+                    "rejected": _cell([r for r in rows if r["status"] == "rejected" and not r.get("shadow")]),
+                    "shadow witness": _cell([r for r in rows if r.get("shadow")]),
                     "BUY": _cell([r for r in rows if r["direction"] == "BUY"]),
                     "SELL": _cell([r for r in rows if r["direction"] == "SELL"])}
     tot = _cell(rows)

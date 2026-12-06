@@ -1,3 +1,45 @@
+## 5.256 — a shadow witness never hides the brain's plan and is never counted as a rejection; the brain's `decision_path` is printed verbatim
+
+**No schema change. No migration. No frozen engine changed. No new route. BEHAVIOUR CHANGED in which stored row
+is "the brain's newest row" (display and read models only: the platform never trades and dispatches nothing): a
+row the brain only WITNESSED is stepped over. No such row exists yet — the brain's shadow list is empty and its
+deploy has not happened — so nothing on the box reads differently until it does.** Deploy: runbook **AS0–AS2**.
+**This release must be on the box BEFORE a name is written into the brain's `SHADOW_SYSTEMS`.**
+
+**Why (bot window, 6 Dec 2026 14:17 UTC).** The brain can now take a sender's alerts in SHADOW: each alert is
+journaled, mirrored here, and refused before any council spend and before any dispatch, with `decision_path:
+"gate:ShadowGate"` and `rejected_by: "ShadowGate"`. EA18 has never sent one alert to the brain (their J1; our AR3:
+411 `mt5` rows, all the EA's own journal), and Shyam says the TradingView subscription ends soon — shadow is how
+EA18 gets witnessed beside TradingView before anything depends on it.
+
+- **The fault this prevents (found by reading 5.255, not seen on the box).** A shadow row passes brain-door-v1:
+  door BRAIN, status `rejected`. EA18's alert of a bar arrives seconds after TradingView's alert of the same bar.
+  Under 5.255 its witness would be "the brain's newest row" for the symbol and the APPROVED Pine plan beneath it
+  would read WAIT on the planner, the brain view and the Radar — the masking that 5.254 removed, back by another
+  door. `tests/test_shadow_5256.py` fails on exactly that with the rule switched off.
+- **shadow-v1 (`services/brain_door.py`).** `is_shadow(row payload)`: `decision_path` is `gate:ShadowGate` — the
+  spelling the bot window confirmed on the mirror row (15:08 UTC). `rejected_by: ShadowGate` is deliberately NOT
+  the test: a shadow SYMBOL row (NVDA since 2 Sep) carries it and WAS judged; it stays an ordinary brain row.
+  `newest_brain_signal` and `newest_brain_signals`
+  step over such a row under BOTH arms (any sender can be named in the brain's list). The door does not change:
+  the row did pass the brain's door. A symbol with nothing but witnesses has no brain plan.
+- **`decision_path` verbatim.** `brain_door.decision_path` returns the brain's own word (`council` · `grade_path`
+  · `manage` · `gate:<Name>` · `unknown`) or None when the row carries no key. It is never read off the council
+  object: the mirror always writes one, `0 / 0` when no agent ran.
+  - `GET /api/v1/signals`: three append-only keys per row — `decision_path`, `shadow`, `shadow_rule`.
+    `?door=brain` still returns witnesses; they say `shadow: true` and their `sender` ends `· shadow witness`.
+  - Signal Feed: a `Decided by:` line (the word, or "path not sent on this row — not guessed") and a SHADOW
+    WITNESS line. The `v18` door word was "the six-agent council" for every brain row; it is now "decided by the
+    brain" — a grade-path or gate decision was being called the council's.
+  - `sender_system` (the new key on the brain's closed-trade rows, whose `system` is fixed `v18`) is read first
+    for the feed's "From:" line.
+- **Counted apart.** Sender cards S1 and S2 carry `shadow` — the witnesses inside the arm, which sit inside the
+  status word `rejected` (NOT COUNTED when the database refuses the read; never zero). `scripts.signal_hit_check`
+  keeps them out of its `rejected` cells and prints a `shadow witness` cell.
+- **NOT in this release (still open, said so in OPEN_ITEMS):** the S1 card reading closes from the decision
+  door; S2 split fully by door; the two BTC tickets joined to another symbol's signal.
+- Tests: `tests/test_shadow_5256.py` (9). `tests/test_feed.py`: one pinned phrase follows the door word.
+
 ## 5.255 — the Trade Desk is three pages (the first builds only the plan and the lanes); an EA18 alert the brain decided is read as the brain's row
 
 **No schema change. No migration. No frozen engine changed. Two new GET routes (`/desk/context`, `/desk/evidence`).

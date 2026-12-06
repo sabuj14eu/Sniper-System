@@ -1637,3 +1637,38 @@ finding:** the brain's mirror did not write the two keys the rule reads — past
   the old code ignores them.
 - If #4 cannot log in after S5 (it should: S4 printed it APPROVED), the fix is one audited line:
   `docker compose exec -T app python -m scripts.migrate_user_approval --approve 1,2,3,4,14 --full 14 --apply`.
+
+## 5.256 — AS0 (read-only witness), AS1 (the update), AS2 (read-only check)
+
+No schema change, no migration, moves no row. Order: merge the pull request, AS0, AS1, AS2. **Linux box:
+vmi3221804.** This release goes on the box BEFORE the brain's `SHADOW_SYSTEMS` is written.
+
+### AS0 — read-only: branch, head, version, both containers (run it right before AS1)
+
+```
+cd /srv/brotherbot && echo "branch: $(git rev-parse --abbrev-ref HEAD) | head: $(git log --oneline -1 | cut -c1-70) | uncommitted tracked files: $(git status --short --untracked-files=no | wc -l)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)" && echo "== AS0 done =="
+```
+
+Correct: `branch: claude/quirky-davinci-8wvfxd`, `uncommitted tracked files: 0`, both `running`, `app 5.255`,
+`sweeper 5.255`. Any other branch or a non-zero count: stop and paste it.
+
+### AS1 — the update to 5.256 (rebuilds `app` and `sweeper`; about five minutes; moves no row)
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.256"' app/version.py || { echo "the branch does not carry 5.256 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== AS1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: `Fast-forward`, both `running`, `app 5.256`, `sweeper 5.256`.
+
+### AS2 — read-only: the witness count and the paths the rows carry (two SELECTs; prints no secret)
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -c "from collections import Counter;from app.database import SessionLocal as S;from app.models.trading import Signal as G;from app.services.signal_senders import shadow_count as c;from app.services.brain_door import decision_path as dp;db=S();print('shadow witnesses · v18:',c(db,'v18'),'· mt5:',c(db,'mt5'));rows=db.query(G.system,G.raw_payload).filter(G.system.in_(('v18','mt5'))).order_by(G.created_at.desc()).limit(500).all();n=Counter((s,dp(p) or 'no path on the row') for s,p in rows);[print('   ',k[0],k[1],v) for k,v in sorted(n.items())];print('== AS2 done · newest',len(rows),'rows read ==')"
+```
+
+Correct (the brain was restarted with `decision_path` on 6 Dec 14:29:08 UTC — the bot window's word, not seen by
+us): `shadow witnesses · v18: 0 · mt5: 0`; `v18` rows mirrored since that second print `council`, `grade_path`,
+`manage` or `gate:…`, older ones `no path on the row`; every `mt5` row `no path on the row` (EA18 is not pointed at
+the brain). If NO `v18` line carries a path although signals arrived after 14:29 UTC, paste it — the key is not
+reaching us. `None` in place of a number = the database refused that read. After EA18's first alert,
+`mt5 gate:ShadowGate` appears and the `mt5` witness count rises with it.

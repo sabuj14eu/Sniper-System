@@ -1713,6 +1713,29 @@ his desktop PowerShell (session 1). The Administrator password is typed at the p
     fixed key list and did not. Found by reading the serializer before sending; the keys were then added.
 - **Not touched:** any engine, any threshold, any stored row, the bot side's repositories, the Terminal's code.
 
+## 15al. CLOSE OF WINDOW O — 6 DEC 2026 (17:30 UTC): 5.255 ON THE BOX, 5.256 MERGED AND NOT DEPLOYED. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS. The next prompt is `docs/NEXT_WINDOW_PROMPTS.md` §N
+
+- **Box (his pastes, 6 Dec 15:17 UTC):** `app 5.255`, `sweeper 5.255`, head `aca3394`, branch
+  `claude/quirky-davinci-8wvfxd`, clean tree. A document: witness again before any command.
+- **5.256** (shadow-v1 + `decision_path`, CHANGELOG) is merged into that branch; AS1 and AS2 (runbook, last
+  section) are owed. The brain is already restarted with the new keys and `SHADOW_SYSTEMS=BSmt5`; EA18 waits for
+  our AS2. Tell the bot window the moment AS2 is pasted.
+- **The day's finding is `docs/PERFORMANCE_READING_2026-12-06.md` §12:** the brain account loses because PULLBACK
+  is entered late by a market order (needs 70 %, wins 64.7 %) and SMART_SCALP's signal is wrong (needs 38 %,
+  wins 30 %). Rule changes are Shyam's with the bot window. The platform measures and carries keys.
+- **The platform's own new defect: one row per `signal_id`** — 26 ids are shared by two symbols and the later
+  row overwrites the earlier (top entry of OPEN_ITEMS). Count it on the box before touching anything.
+- **Laws paid for today:** (1) an average of ratios dies on one row — print medians and list the outliers;
+  (2) before measuring against a level, grep the repo for what it already knows about that level (`soak.py` and
+  `exit_replay.py` said the v18 print is not the placement; W5 ignored it); (3) one account seen in two records
+  is one population; (4) a guess about exits is not a reading — the executor's `exit_reason` was on the row;
+  (5) a status word can hold two facts: `rejected_by: ShadowGate` is a witnessed sender AND a judged symbol —
+  ask the other side for every shape before writing the rule; (6) `docker inspect` of a RUNNING container says
+  nothing about why the last run ended.
+- **Shyam's usage limit runs out fast.** Put a long block in a document ONCE and send him the small file
+  (SendUserFile) — he could not open the long runbook by its path. Ask for result lines, not whole pastes.
+  He runs blocks before saying "merge": the guard in the update block is what protects that; keep it.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

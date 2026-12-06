@@ -39,7 +39,7 @@ def test_feed_shows_sender_door_levels_and_verdict(user_client):
     assert "79386.91" in b and "80818.7" in b and "ticket" in b and "555001" in b
     assert "GATE-SOURCE" in b and "nginx mirror of the Pine alert" in b and "Pine (TradingView) BSv18" in b
     assert "the ARM refused" in b and "bridge HTTP 403" in b
-    assert "GOLD" in b and "the six-agent council" in b                         # a v18 row: its sensor is Pine BSv18, its door the council
+    assert "GOLD" in b and "decided by the brain" in b                         # a v18 row: its sensor is Pine BSv18, its door the council
     assert "UNKNOWN" in b                                                        # GOLD row has no levels: UNKNOWN, never 0
 
 

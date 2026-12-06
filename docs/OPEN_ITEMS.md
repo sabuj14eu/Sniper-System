@@ -1,3 +1,147 @@
+## 2026-12-06 (17:30 UTC, window O) — CLOSE OF WINDOW O. 5.256 MERGED on Shyam's word, NOT DEPLOYED (AS1, AS2 owed). READ THIS ENTRY FIRST
+
+- **Owed on the box, in this order:** AS1 (update to 5.256), AS2 (witness count and paths). Blocks: runbook, last
+  section. The live state AS1 depends on was witnessed at 15:17 UTC by its own refusal: branch
+  `claude/quirky-davinci-8wvfxd`, clean tree, head `aca3394`, `app 5.255`. Witness again if a day has passed.
+- **THE BRAIN IS AHEAD OF US (bot window, 15:22 UTC — their word, not seen here):** head `a8d2b71`, restarted
+  6 Dec 14:29:08 UTC, `SHADOW_SYSTEMS=BSmt5` set. Every mirrored decision since carries `decision_path`; closed
+  rows carry `sender_system`. EA18 is NOT pointed at the brain and they will not ask for it before our AS2 shows
+  5.256. **When AS2 is pasted, tell the bot window.** That is the only thing holding EA18's first shadow alert.
+- **L1 (bot window): THE TWO TICKETS ARE OUR JOIN.** 1968376617 is `SS-SELL-20260928071500` BTCUSD in their
+  journal, and the same id is on an ETHUSD row; 1970266786 is `PB-SELL-20260928163000` BTCUSD, same id on a SILVER
+  row. **26 ids in the brain's journal are carried by more than one symbol** (a Pine id holds no symbol: audit
+  PINE-01). The platform keeps one row per `signal_id` and overwrites it (`webhooks.py`, code read 16:30 entry).
+  **PLATFORM DEFECT, OPEN, NOT STARTED:** up to 26 signals overwritten by another symbol's row; trades joined by
+  id alone. The fix (identity = signal_id + symbol; join = signal_id + ticket) changes a key both bots post to:
+  its own release, counted on the box first (how many `v18` rows changed symbol), Shyam's word. Until then every
+  per-symbol and per-type table on this account may hold up to 26 misfiled rows — W3, W5, W6 included.
+- **THE SWEEPER (his paste):** `restarts=1`, `oom_killed=false`, `last_exit=0`, started 14:49:48 UTC, **memory
+  2.519 GiB of 3 GiB**, 0 error lines in 4 h. **Our block could not name the cause:** for a running container those
+  two fields describe the current run, not the one that ended. What it does show: one restart since the 12:30
+  deploy, and memory already at 84 % of the limit — the process grows until the kernel stops it (v5.236: "why is
+  not known yet"). A sweep is cut each time. NOT a 5.255/5.256 change. The block that names the cause (read-only):
+  `docker events --since 12h --until "$(date +%s)" --filter container=$(docker compose ps -q sweeper) --filter event=oom --filter event=die`
+  — an `oom` line just before 14:49 UTC is the proof. Then the real work: find what holds the memory.
+- **Shyam's decisions, still open (his, with the bot window):** SMART_SCALP grade B recorded but not executed;
+  an entry guard for PULLBACK; the day EA18 is pointed at the brain; the five seed rows on the admin panel.
+- **Still owed by Shyam:** W4 (`signal_hit_check --days 120 --all`) was never pasted. After 5.256 it prints a
+  `shadow witness` cell; `--days 30` is the faster run.
+
+## 2026-12-06 (17:00 UTC, window O) — Shyam ran AS0/AS1/AS2 BEFORE the merge (AS1 refused, as built); two things seen on the box
+
+- **AS0:** `app 5.255` (Up 3 hours), `sweeper 5.255` (**Up 29 minutes**). **AS1:** refused — "the branch does not
+  carry 5.256 yet"; nothing built or restarted. **AS2:** `ImportError: shadow_count` — the same cause (5.255 has
+  no such function), not a fault. PR 169 waits for his word to merge; then AS1 and AS2 again.
+- **THE SWEEPER RESTARTS BY ITSELF.** AR1 restarted both containers at about 12:30 UTC; at 15:17 the sweeper had
+  been up 29 minutes, and at 12:00 (AR0) 53 minutes beside an app up 2 days. `docker-compose.yml` restarts it
+  when it outgrows its memory limit (v5.236: "found at 2.3 GB and growing; why is not known yet"). Whether these
+  restarts are that limit is NOT WITNESSED — a read-only block (restart count, OOM flag, last log lines) was
+  handed to him. A sweep cut short every half hour or so is a finding if confirmed.
+- **ADMIN "Server status" SHOWS FIVE SEED ROWS, NOT SERVERS.** `contabo-app-1`, `contabo-brain`, `redis-1`,
+  `pg-primary`, `worker-1`, all "last heartbeat 2026-07-25 17:51 UTC": that minute is the seed run
+  (`scripts/quarantine_seed.SEED_RUN_MINUTE`), the names are `scripts/seed.py:160`, and no code path writes a
+  `ServerNode` heartbeat. The panel says STALE truthfully about rows that never were a server. Open choice, his:
+  remove the panel, or quarantine the five rows with the existing tool (moves rows — his word, live witness first).
+
+## 2026-12-06 (16:30 UTC, window O) — bot window's 15:08 reply: the witness test is the PATH alone; ONE SIGNAL ROW PER ID LOSES A SYMBOL (code read, not counted)
+
+- **5.256 corrected before merge:** `is_shadow` reads `decision_path == gate:ShadowGate` only. `rejected_by:
+  ShadowGate` also sits on shadow-SYMBOL rows (NVDA since 2 Sep), which WERE judged; they stay ordinary brain rows.
+  **Left as it was, and said:** an NVDA row is stored `rejected` whatever the council's verdict was (the verdict
+  is in its `reason`), so every count of rejections holds council-APPROVE NVDA rows. Not changed in 5.256.
+- **NEW PLATFORM ITEM — the cause of the two "wrong symbol" tickets, by CODE READ (`webhooks.py` signal ingest):**
+  the platform keeps ONE row per `signal_id` and a later post with the same id OVERWRITES symbol, entry, stop and
+  target in place. The bot window says a Pine id carries no symbol (audit PINE-01): two symbols firing on one bar
+  share `PB-SELL-<bar time>`. Then the second symbol's mirror row replaces the first on the platform, and a BTC
+  trade stays joined to a row that now prints SILVER. Tickets 1968376617 and 1970266786 fit. **HOW MANY ids are
+  shared is NOT COUNTED** — the bot window's block L1 counts it in the journal; ours would be a count of v18
+  trades whose fill is far from the joined print. Nothing is to be corrected, deleted or re-keyed on this: the
+  key of a signal is a contract with both bots (append-only), and a fix is its own release with Shyam's word.
+- **Order agreed by the bot window:** our AS2 showing 5.256 → their deploy → `SHADOW_SYSTEMS=BSmt5` → EA18's first
+  alert. What must not happen before 5.256 is EA18's FIRST ALERT; the name in the list makes no row by itself.
+- **Session caller (their code read):** planned as a LIMIT away from price, dispatched as a MARKET order — our
+  0.08 target ÷ stop. Council-only since 1 Dec; has placed nothing since.
+
+## 2026-12-06 (16:00 UTC, window O) — 5.256 BUILT (shadow-v1 + `decision_path`), NOT MERGED, NOT DEPLOYED
+
+- **What:** docs/CHANGELOG.md 5.256. A shadow witness is stepped over by the newest-brain-row readers and counted
+  apart; `decision_path`, `shadow`, `shadow_rule` on `GET /api/v1/signals`; the feed prints the path and no longer
+  says "council" for every brain row. Deploy: runbook AS0–AS2, after the pull request is merged on Shyam's word.
+- **ORDER THAT MUST HOLD:** 5.256 on the box → then the brain's `SHADOW_SYSTEMS=BSmt5`. The other way round, a
+  witness hides the approved Pine plan of the same bar on the planner, the brain view and the Radar.
+- **NOT WITNESSED:** no shadow row and no `decision_path` has ever arrived; every shape is the bot window's
+  description of 14:17 UTC, its spelling confirmed by them at 15:08 UTC from their own builder and test. AS2
+  after EA18's first alert is the first real read on the box.
+- **STILL OPEN from the 15:00 entry, NOT in 5.256:** the S1 card reads `Signal.outcome`, which the brain never
+  writes (its closes arrive at the decision door); S2 pools both `mt5` doors in its tables (only the witness
+  count is apart); the two BTC tickets joined to another symbol's signal; `/live` 7.4 s; W4 not pasted.
+
+## 2026-12-06 (15:00 UTC, window O) — W6 + K1 READ: PULLBACK's cause is the LATE MARKET ENTRY; AR2 and AR3 are in. NEXT: 5.256
+
+- **Reading: docs/PERFORMANCE_READING_2026-12-06.md §12–13.** PULLBACK as traded: stop 1.42 printed-risks from
+  the fill, target 0.42 of that, break-even 70.4 %, wins 64.7 % (n 102). Exits clean (66 TP, 34 SL; 0 of 36
+  losses beyond the placed stop). Our partial-close guess is WITHDRAWN. SMART_SCALP: offered 1.66, needs ~38 %,
+  wins 30.2 %. The bot window's journal (K1) agrees on both — ONE population seen twice, not two.
+- **The backtest behind "PULLBACK validated, PF 1.30–1.45" tested a touched LIMIT with one full target** (bot
+  window's code read) — not the market order v18 sends. The constitution line is the bot repos' to correct.
+- **DATA ITEM, NOT TOUCHED:** tickets 1968376617 and 1970266786 (BTC) are joined to signals that print ETH and
+  SILVER prices. Asked the bot window which `signal_id` its journal holds. Our join or the executor's ticket:
+  NOT KNOWN.
+- **FLAG:** the session caller as placed risks about 12 to make 1 (target ÷ stop 0.08, n 19).
+- **AR2:** `/desk?symbol=BTC` 62.2 s → 0.2 s, `/desk` 23.4 → 2.0, `/live` 33.7 → 7.4, `/radar` 11.9 → 5.3; all 19
+  pages under 20 s. Still slow: `/live` 7.4, `/desk/context` 6.4, `/radar` 5.3. **AR3:** 411 `mt5` rows, all SELF_POSTED.
+- **NEXT RELEASE 5.256 (NOT BUILT; must be on the box BEFORE `SHADOW_SYSTEMS` is written on the brain):** carry
+  `decision_path` and `sender_system` verbatim (feed, brain view, `GET /api/v1/signals`); count `gate:ShadowGate`
+  rows APART from refusals on merit everywhere a rejection is counted; the S1 card reads closes from the decision door.
+- **SHYAM'S DECISIONS, OPEN (the bot window's, not ours to make):** SMART_SCALP grade B recorded but not
+  executed; an entry guard for PULLBACK; the day EA18 starts sending in shadow; the brain's deploy.
+- Notes: `docs/MESSAGE_TO_BOT_SIDE_2026-12-06_C.md`, `docs/MESSAGE_TO_TERMINAL_2026-12-06_C.md`. W4 NOT pasted.
+
+## 2026-12-06 (14:45 UTC, window O) — W5 READ: the traded PULLBACK is not the printed PULLBACK. OWED: W6
+
+- **W5 (docs/PERFORMANCE_READING_2026-12-06.md §10):** 57 of 94 losses closed beyond 1.2 × the PRINTED stop
+  (PULLBACK 28 of 36); PULLBACK wins average 0.58 against a printed RR1 of 0.92; live PF 0.84 against the
+  validated 1.30–1.45. W3's "grade B" loss was SMART_SCALP grade B (n 38, −401.07). SMART_SCALP on EURUSD +
+  USDJPY: 2 wins of 12, −324.60. PULLBACK earns on SILVER (+92.02, n 21) and loses on BTC (−116.36, n 20).
+- **W5's fault, ours:** it printed AVERAGES of R; one or a few BTC PULLBACK rows of September with a printed
+  stop distance near zero broke four of them (−1,300 R on a symbol that lost 32.91). And it measured against the
+  PRINT although `soak.py` / `exit_replay.py` already say the v18 placed stop is not the print.
+  **OWED: W6** (§11) — medians, against `exec_sl` / `exec_tp`, with `exit_reason`, and the broken rows by ticket.
+- **THE BROKEN ROWS ARE A DATA ITEM** whatever W6 shows: a v18 signal row whose entry and stop are nearly equal
+  is either a bad print or a scale fault on ingest. NOT KNOWN which. Do not correct or delete on this evidence.
+- **"I never see a plan" — measured:** READY stored 134 times; September 69 of 249 rounds, **November 8 of 180**,
+  December 4 of 36 (newest 4 Dec 08:00 UTC). The fall is in step with the masking fixed in 5.254; the cause is
+  NOT proven by a count.
+- Both notes of 14:00 UTC were corrected with this BEFORE Shyam passed them (`…_B.md`, same files).
+
+## 2026-12-06 (14:00 UTC, window O) — 5.255 IS ON THE BOX (AR1 pasted). EA18 HAS NEVER SENT TO THE BRAIN (J1). W3 READ: the loss is payoff and SMART_SCALP
+
+- **Witnessed (Shyam's AR1 paste):** `app 5.255`, `sweeper 5.255`, head `aca3394`. AR2 (timing) and AR3 (doors) NOT pasted.
+- **Bot window, 12:33 UTC:** the mirror always writes `council` `{approve,total}` and `executor_account` (their
+  test holds our rule); closed-trade rows arrive as fixed `system: v18` with no sender (asked: add `sender_system`,
+  leave `system`); new key `decision_path` after the brain's next restart. **J1 (13:49 UTC): 0 EA18 alerts ever
+  journaled by the brain.** Matched fires 0; about 17 days to 100 at the present rate.
+- **NEXT PLATFORM RELEASE (not built):** pass `decision_path` verbatim on the feed, the brain view and
+  `GET /api/v1/signals`; the S1 sender card reads `Signal.outcome`, which the brain never writes — its closes
+  arrive at the decision door (`kind: executor_outcome`), so S1 shows 0 of 768 where an answer exists.
+- **W3 (docs/PERFORMANCE_READING_2026-12-06.md §7):** PULLBACK 64.7 % wins against a 68.6 % break-even (average
+  win 0.46 of average loss), −119.61 over 102; SMART_SCALP 13 of 43, −371.63; London −594.83 over 56; EURUSD
+  5.68 / −32.58. Overlapping cuts, post-hoc, money not R. **OWED: W5** (each trade in R; type × grade, symbol ×
+  type, symbol × session; whether READY was ever recorded) and **W4** (`signal_hit_check --days 120 --all`, running).
+- **Shyam, 6 Dec: "I never see any trade plan ever for any asset. This must have error."** Until 5.254 another
+  sender's row hid the plan (an error, fixed). Whether READY has been recorded since: W5's last table. NOT KNOWN.
+- Notes written: `docs/MESSAGE_TO_BOT_SIDE_2026-12-06_B.md`, `docs/MESSAGE_TO_TERMINAL_2026-12-06_B.md`.
+
+## 2026-12-06 (13:00 UTC, window O) — 5.255 MERGED on Shyam's word (`aca3394`), NOT DEPLOYED. PERFORMANCE: no source is above its break-even
+
+- Box last witnessed (AR0, 6 Dec ~12:25 UTC): `claude/quirky-davinci-8wvfxd`, `ebfd1ed`, `app 5.254`, `sweeper 5.254`.
+  The sweeper read `Up 53 minutes` beside the app's `Up 2 days`: NOT EXPLAINED, nothing of this window reached the box.
+- Owed: AR1 (update), AR2 (timing), AR3 (doors), then W3 and W4 of `docs/PERFORMANCE_READING_2026-12-06.md`.
+- **Reading of his W1 + senders_check paste (that file):** brain account 52.4 % wins against a 59.9 % break-even
+  (average win 0.67 of the average loss), net −509.11 over 191; NRTR RADAR plans 32.2 % over 2,752 on an account
+  the EA labels REAL; `auto-live-v1` −480.88 over 61; `Signal.outcome` empty on all 768 Pine rows.
+  Hypotheses only. No rule changed. Decisions are Shyam's with the bot window.
+
 ## 2026-12-06 (12:00 UTC, window O) — 5.255 BUILT, NOT MERGED, NOT DEPLOYED: the desk in three pages; EA18 rows the brain decided are read as the brain's
 
 - **Box last witnessed (Shyam's paste, 6 Dec):** branch `claude/quirky-davinci-8wvfxd`, head `ebfd1ed`, `app 5.254`.
