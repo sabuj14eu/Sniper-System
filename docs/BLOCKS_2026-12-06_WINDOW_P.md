@@ -203,3 +203,145 @@ cd /srv/brotherbot && docker compose exec -T app python -c "from collections imp
 
 **Correct after the alert:** a line `mt5 gate:ShadowGate` with a count, and `shadow witnesses · v18: 0 · mt5:` above 0.
 If the alert fired and `mt5` shows no such line, paste it: the witness is not reaching us.
+
+## WR1 + SI2 — the win rate from the broker's rows alone; and whether one id carries two arms. Linux box: vmi3221804. Read-only
+
+```
+cd /srv/brotherbot && docker compose exec -T app python - <<'PY'
+from collections import defaultdict
+from app.database import SessionLocal
+from app.models.trading import Signal
+from app.models.user import utcnow
+from app.services.link_guard import same_instrument
+from app.services.source_cards import V18_LOGIN, V7_LOGIN, _account_trades, dedupe_by_ticket
+
+ACCOUNTS = (("v18 brain account", V18_LOGIN), ("v7 account", V7_LOGIN))
+db = SessionLocal()
+
+
+def line(label, rows):
+    w = sum(1 for t in rows if t["net"] > 0)
+    l = sum(1 for t in rows if t["net"] < 0)
+    f = len(rows) - w - l
+    rate = f"{100 * w / (w + l):5.1f} %" if (w + l) else "   no decided trade"
+    note = "  (n<20: luck)" if 0 < (w + l) < 20 else ("  (under 100: do not judge yet)" if 20 <= (w + l) < 100 else "")
+    print(f"   {label:<34} closed {len(rows):>4} | win {w:>4} | loss {l:>4} | flat {f:>3} | WIN RATE {rate} | net {sum(t['net'] for t in rows):>10.2f}{note}")
+
+
+try:
+    print(f"WR1 - WIN RATE FROM THE BROKER'S OWN ROWS - READ-ONLY - {utcnow():%Y-%m-%d %H:%M} UTC")
+    print("a win = a closed trade whose profit + commission + swap is above 0; win rate = wins / (wins + losses); one ticket = one trade")
+    for name, login in ACCOUNTS:
+        raw, info = _account_trades(db, login)
+        trades, copies = dedupe_by_ticket(raw)
+        closed = [t for t in trades if t["status"] == "closed"]
+        no_ticket = sum(1 for t in closed if not t["ticket"])
+        span = sorted(t["closed"] for t in closed if t["closed"])
+        print(f"\n{name} (login ends {login[-4:]}) - rows {len(raw)}, second copies of a ticket set aside {copies}, open now "
+              f"{sum(1 for t in trades if t['status'] == 'open')}, closed with no ticket {no_ticket}")
+        print(f"   closes from {span[0][:16] if span else '?'} to {span[-1][:16] if span else '?'} (platform receipt time)")
+        line("ALL CLOSED TRADES", closed)
+        sig = {s.id: s for s in db.query(Signal).filter(Signal.id.in_([t["signal_row"] for t in closed if t["signal_row"]]))}
+        groups = defaultdict(list)
+        for t in closed:
+            s = sig.get(t["signal_row"])
+            if s is None:
+                groups["NO LINK to a signal"].append(t)
+            elif not same_instrument(t["symbol"], s.symbol):
+                groups["LINK TO ANOTHER SYMBOL (set apart)"].append(t)
+            else:
+                groups["type " + (s.signal_id.split(":")[-1].split("-")[0][:12] or "?") + "- (the id's own letters)"].append(t)
+        for k in sorted(groups, key=lambda k: -len(groups[k])):
+            line(k, groups[k])
+    print("\n== WR1 done ==")
+
+    # SI2 - does one id also carry two ARMS (v18 / v7 / mt5)? decides whether the arm belongs in a row's identity
+    from collections import Counter
+    from app.models.platform import WebhookLog
+    from app.models.trading import SignalEvent
+    from app.routers.webhooks import normalize_system
+    arms = defaultdict(set)
+    for sid, system in (db.query(WebhookLog.payload["signal_id"].as_string(), WebhookLog.payload["system"].as_string())
+                        .filter(WebhookLog.endpoint == "/webhooks/brain/signal").yield_per(5000)):
+        if sid and system:
+            arms[sid].add(normalize_system(system))
+    two = sorted(i for i, a in arms.items() if len(a) > 1)
+    born = {}
+    for rid, system in (db.query(SignalEvent.signal_id, SignalEvent.payload["system"].as_string())
+                        .filter(SignalEvent.stage == "alert_received").order_by(SignalEvent.id.desc()).yield_per(5000)):
+        born[rid] = system
+    flipped = Counter()
+    for rid, system in db.query(Signal.id, Signal.system).yield_per(5000):
+        b = born.get(rid)
+        if b and normalize_system(b) != normalize_system(system or ""):
+            flipped[f"{normalize_system(b)} -> {normalize_system(system or '')}"] += 1
+    print(f"SI2 ids posted by 2+ arms, door log: {len(two)} | first five: {two[:5]}")
+    print(f"SI2 rows whose arm now is NOT the arm at birth: {sum(flipped.values())} {dict(flipped)}")
+    print("== SI2 done ==")
+finally:
+    db.rollback()
+    db.close()
+PY
+```
+
+**What it hides:** a trade the reporter never posted is not in it; close times are platform receipt times; `flat` (net
+exactly 0) is in neither side of the rate; the type is the id's own letters, nothing the payload says.
+
+## SW2 — each sweep-warmed snapshot alone, memory before / after / peak. Linux box: vmi3221804. The database refuses every write
+
+```
+cd /srv/brotherbot && A=$(free -m | awk '/^Mem:/{print $7}') && echo "memory available on the box: $A MB" && { [ "$A" -ge 3500 ] || { echo "REFUSED - under 3500 MB available; nothing was run. Paste this line."; false; }; } && docker compose run --rm --no-deps -T -e PGOPTIONS="-c default_transaction_read_only=on" sweeper python - <<'PY'
+import json, os, resource, subprocess, sys, time
+
+CHILD = r'''
+import json, os, resource, sys, time
+def rss():
+    with open("/proc/self/statm") as f:
+        return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1048576
+name = sys.argv[1]
+import app.services.hits_snapshot, app.services.macro_engine_snapshot, app.services.evidence_lab  # noqa
+import app.services.source_cards, app.services.lane_cells  # noqa
+from app.database import SessionLocal
+from app.services import snapshots as S
+snap = S.get(name)
+db = SessionLocal()
+r0, t0 = rss(), time.time()
+try:
+    value = S.one_shape(snap.compute(db))
+    word = "ok"
+except Exception as exc:
+    value, word = {}, f"FAILED {type(exc).__name__}: {str(exc)[:110]}"
+finally:
+    db.rollback(); db.close()
+print(json.dumps({"name": name, "word": word, "s": round(time.time() - t0, 1), "start": round(r0), "end": round(rss()),
+                  "peak": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024),
+                  "json_kb": round(len(json.dumps(value, default=str)) / 1024)}))
+'''
+print("SW2 - memory of each sweep-warmed snapshot, each alone in its own process - the database refuses every write")
+import app.services.hits_snapshot, app.services.macro_engine_snapshot, app.services.evidence_lab  # noqa
+import app.services.source_cards, app.services.lane_cells  # noqa
+from app.services import snapshots as S
+names = [s.name for s in S.registered() if s.warm_in_sweep]
+print("snapshots the sweeper warms:", ", ".join(names))
+print(f"{'snapshot':<16}{'seconds':>8}{'start MB':>10}{'end MB':>8}{'PEAK MB':>9}{'result KB':>11}  word")
+total = 0
+for n in names:
+    try:
+        p = subprocess.run([sys.executable, "-c", CHILD, n], capture_output=True, text=True, timeout=900)
+        line = [x for x in p.stdout.splitlines() if x.startswith("{")]
+        if not line:
+            print(f"{n:<16} no result - exit {p.returncode} - {(p.stderr or '').strip().splitlines()[-1][:120] if p.stderr.strip() else 'no error text'}")
+            continue
+        d = json.loads(line[-1])
+        total += d["peak"] - d["start"]
+        print(f"{n:<16}{d['s']:>8}{d['start']:>10}{d['end']:>8}{d['peak']:>9}{d['json_kb']:>11}  {d['word']}")
+    except subprocess.TimeoutExpired:
+        print(f"{n:<16} stopped after 900 s (no figure)")
+print(f"sum of (peak - start) over the snapshots: {total} MB  - what they would add if all ran at once and nothing was given back")
+print("== SW2 done ==")
+PY
+```
+
+**What it hides:** the sweep's own steps (they write, so they are not run here); a compute that writes prints FAILED and
+no figure (`macro-engine` did here); memory several snapshots hold TOGETHER in one process is the last line's sum, not
+a measurement. Tried here on a hand-made PostgreSQL 16 database; the `docker compose run` wrapper was not run here.

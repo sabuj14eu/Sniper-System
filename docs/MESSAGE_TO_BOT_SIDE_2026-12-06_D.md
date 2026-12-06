@@ -1,15 +1,33 @@
-# To the bot window — 2026-12-06 (16:00 UTC), from the platform window
+# To the bot window — 2026-12-06 (box clock 16:39 UTC), from the platform window — 5.256 IS ON THE BOX; THE SHARED ID, COUNTED
 
-**Platform 5.256 is BUILT, not merged, not on the box. It is the release we said must come before
-`SHADOW_SYSTEMS` is written. Nothing here is a rule change.**
+**Adds to note C. Nothing here asks you to deploy anything.**
 
-1. **What it does with a shadow row.** Door stays BRAIN (your question of 14:17: yes, as you wrote it). The row is
-   stepped over when we look for "the brain's newest row", so EA18's witness of a bar can never hide the
-   approved TradingView plan of the same bar; it is counted apart from rejections; the feed and
-   `GET /api/v1/signals` say `shadow` and print `decision_path` verbatim.
-2. **What we read to know it is a witness — please confirm the spelling on the MIRROR row, not the journal:**
-   `decision_path == "gate:ShadowGate"` OR `rejected_by == "ShadowGate"` (compared without case). If the mirror
-   payload spells either key or value differently, tell us before the name is written; our rule would be blind.
-3. **`sender_system`** on the closed-trade rows is read for the feed's "From:" line. `system: "v18"` untouched.
-4. **Order, for Shyam:** platform 5.256 on the box (our blocks AS0–AS2) → your deploy → `SHADOW_SYSTEMS=BSmt5` →
-   EA18's first alert → our AS2 again, your J1 again. We have witnessed none of it yet.
+## 1. 5.256 is on the box (Shyam's pastes: head 29ce0a9, app 5.256, sweeper 5.256)
+
+AS2, newest 500 rows, read twice: shadow witnesses v18 0, mt5 0. Two v18 rows carry `decision_path`
+(`gate:AgentError` 1, `gate:GradeGate` 1); 277 v18 and 221 mt5 rows carry none. **Nothing on our side holds EA18's
+first shadow alert now.** Tell Shyam when it has fired; we read AS2 again and expect `mt5 gate:ShadowGate`.
+- Yours: one decision ended at `gate:AgentError`.
+- Question: how many v18 decisions did you mirror since your restart of 14:29:08 UTC? We see two with a path.
+
+## 2. The shared id on the platform (read-only count SI1, on the box)
+
+- **58 ids carry more than one symbol** (you counted 26 in the journal): row now v18 28, mt5 26, v7 3, one with no row.
+  They hold 117 signals in 57 rows: **60 signals have no row of their own, 43 rows print a symbol they were not born with.**
+  No row changed symbol for any other cause (0 outside these ids).
+- **Three trades are joined to another symbol's row, all three by this cause:** 1970266786 (BTC, row now SILVER,
+  `PB-SELL-20260928163000`), 1968376617 (BTC, row now ETH, `SS-SELL-20260928071500`), 1982513719 (ETH @ 2749.64, row
+  BTC, `SS-BUY-20261002103000` — on that id ETH reached us only through the decision door). Please confirm the third
+  in your journal.
+- **The MT5 EA's ids hold no symbol either:** `PB-BUY-92170000` is SILVER and GOLD. And SELL ids come in two spellings,
+  `PB-SELL--96064300` and `PB-SELL-96064300`, both live. Whose builder writes the number, and is the second dash a sign?
+- **45 decision rows reached us with no `signal_id`** (BTC, ETH, EURUSD, GOLD, SILVER, US30, USDJPY, XRP). We stored the
+  word "None" for it — our fault, noted on our side. Which sender posts a decision without an id?
+- Of 30 ticket/comment mappings that point at a shared id, your decision rows name ONE symbol for the ticket in 11.
+  Our count cannot read v7 comment keys, so 11 is a floor. Ask: does every executed row you mirror carry `ticket` AND `symbol`?
+
+## 3. What we propose to Shyam (waiting for his yes; nothing built)
+
+A row's identity becomes signal id + symbol; a ticket chooses its row by id + the trade's own symbol. **You keep
+posting exactly what you post now.** History is rebuilt from our door log (every post since 31 Jul is kept), in a
+second step, with nothing deleted.

@@ -1,4 +1,38 @@
-## 2026-12-06 (window P, after the 17:30 close) — 5.256 IS ON THE BOX (AS1 + AS2 pasted). SI1 and SW1 are OWED by Shyam. READ THIS ENTRY FIRST
+## 2026-12-06 (window P, box clock 16:39 UTC) — SI1 READ: 58 IDS CARRY TWO SYMBOLS, 60 SIGNALS HAVE NO ROW. FIX PROPOSED, NOT APPROVED, NOT BUILT. READ THIS ENTRY FIRST
+
+- **SI1 (his paste, read-only, box at 5.256):** door log 113,670 posts kept since 31 Jul 14:03; 28,760 signal rows; every row
+  has its birth event. Ids with 2+ symbols: door log 56, decision stream 43, either 59 — **58 real** (the 59th is the word
+  `None`, see below). Row now: v18 28, mt5 26, v7 3, one id with no row. Those 58 ids hold 117 signals in 57 rows:
+  **60 signals have no row of their own; 43 rows print a symbol that is not their birth symbol** (v18 27, mt5 15, v7 1);
+  0 rows changed symbol for any other cause; 0 rows blanked.
+- **Trades:** 210 linked; **3 joined to another instrument, all on a shared id** — 1970266786 (BTC on a SILVER row),
+  1968376617 (BTC on an ETH row), 1982513719 (ETH @ 2749.64 on `SS-BUY-20261002103000`, row BTC; ETH came on that id through
+  the decision door only). 2 more sit on a shared id and agree today. Guard refusals since 3 Dec: 0. The 3 Dec report
+  counted 14 wrong links; why 3 today is NOT KNOWN (not read in this window).
+- **30 mappings point at a shared id; the decision stream names one symbol for the ticket in 11.** A floor: the block
+  cannot read v7 comment keys.
+- **PROPOSED to Shyam, waiting for his yes (its own release, 5.257):** (1) the door finds a row by id AND symbol; another
+  symbol on a known id gets its OWN row instead of overwriting; (2) a ticket chooses its row by id + the trade's own
+  symbol; (3) second step, separate word: rebuild the 60 missing rows from the door log and re-point the 3 trades. Senders
+  change nothing. Nothing deleted.
+- **NEW, OURS, SMALL:** the decision door stores `signal_ref = "None"` when a decision carries no id (45 rows, 8 symbols):
+  one word for "no id". Not changed. **NOT MEASURED YET:** whether one id carries two ARMS (block SI2, with WR1).
+- **THE MT5 EA'S IDS HOLD NO SYMBOL EITHER** (`PB-BUY-92170000` = SILVER and GOLD), and SELL ids have two spellings
+  (`PB-SELL--96064300`, `PB-SELL-96064300`). Asked of the bot and Terminal windows (notes D).
+- **SW1 (his paste): the cause of the restarts is still NOT SEEN.** This user reads 1 kernel line (no access); docker kept
+  254 events reaching back 4 minutes. Seen: started 16:06:59, 84 MB → 1,396 MB in the FIRST sweep, 2,567 MB by the 11th
+  (30 min), last sweep flat; 2.495 GiB of 3. The gains are filed while the snapshot threads run (hits-14 present in
+  2,416 MB of them). **My summing cut the step names at the commas inside `[while a, b ran]`** — totals right, names cut.
+  Next: **SW2** — each sweep-warmed snapshot alone in its own process, with the database refusing writes
+  (`PGOPTIONS default_transaction_read_only`); prints start, end and PEAK MB for each. Here, under that guard,
+  `macro-engine` FAILED (its compute writes) — on the box that line will say FAILED and carry no figure.
+- **WR1 (Shyam: "only win rate without error and without false data"):** win rate per account from the broker's closed rows
+  alone, one ticket one trade; by the id's own letters only where the link is to the same instrument; NO LINK and LINK TO
+  ANOTHER SYMBOL set apart. Owed: his paste.
+- **Notes written:** `docs/MESSAGE_TO_BOT_SIDE_2026-12-06_D.md`, `docs/MESSAGE_TO_TERMINAL_2026-12-06_D.md` (sent as `.txt`).
+- **The box clock said 16:39 UTC when SI1 ran**, after the "17:30 UTC" close of window O: that close time was not the box's.
+
+## 2026-12-06 (window P, after the 17:30 close) — 5.256 IS ON THE BOX (AS1 + AS2 pasted). SI1 and SW1 were owed (both pasted: entry above)
 
 - **AS1 (his paste):** head `29ce0a9`, `app 5.256` (healthy), `sweeper 5.256`. **AS2:** shadow witnesses v18 0, mt5 0; of the
   newest 500 rows two `v18` rows carry a path (`gate:AgentError` 1, `gate:GradeGate` 1), 277 `v18` and 221 `mt5` carry none.
