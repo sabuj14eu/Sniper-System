@@ -246,9 +246,16 @@ async def brain_signal(
     if not signal_id:
         raise HTTPException(422, "signal_id required")
 
-    sig = db.query(Signal).filter_by(signal_id=signal_id).first()
+    # v5.257 (identity-v1) — ONE SIGNAL = ARM + SIGNAL ID + SYMBOL. An id holds no symbol, so two symbols firing
+    # on one bar arrive under one id; the later post used to overwrite the earlier row in place (58 ids, 60 signals
+    # with no row of their own, counted on the box 6 Dec 2026). A post under a known id for ANOTHER arm or symbol
+    # now gets its own row; `sent_id` stays the sender's, verbatim, in the answer and in raw_payload.
+    from app.services import signal_identity
+
+    sent_id = signal_id
+    sig, signal_id, shares_with = signal_identity.locate(db, sent_id, payload)
     duplicate_of = None
-    if sig is None:
+    if sig is None and shares_with is None:
         # v3.3 (audit item 8): ingest idempotency by Pine identity. The brain
         # historically minted a RANDOM signal_id per delivery, so a restart or
         # TradingView retry re-sent the same Pine signal under a new id and
@@ -280,6 +287,11 @@ async def brain_signal(
     if created:
         sig = Signal(signal_id=signal_id)
         db.add(sig)
+    # what the sender is answered with: its own id (or, on a Pine re-delivery, the first-seen id, as since v3.3)
+    answer_id = sent_id if duplicate_of is None else signal_id
+    # v5.257 — `row` is added to the answer ONLY when this signal was stored under its own row key (the id was
+    # already held by another arm or symbol); every other answer is byte-for-byte what it was.
+    row_word = {"row": signal_id} if shares_with is not None else {}
     prev_status = None if created else sig.status
 
     # v3.2 (audit PLAT-P0-1): the brain sends Pine's own label ("BSv18",
@@ -339,6 +351,19 @@ async def brain_signal(
     db.flush()
     # v5.34 — if this mirror row names the executor's ticket, it is a
     # mapping too (same append-only contract as /brain/decision).
+    if created and shares_with is not None:
+        # Visible on BOTH timelines, once per new row: an id that names two signals is a fact a reader must see.
+        db.add(SignalEvent(
+            signal_id=sig.id, stage="shared_id",
+            detail=f"the sender's id {sent_id!r} was already stored for {shares_with.system} "
+                   f"{shares_with.symbol or '(no symbol)'}; this {sig.system} {sig.symbol} signal is kept as its "
+                   f"OWN row ({signal_identity.RULE}: one signal = arm + id + symbol) — nothing was overwritten",
+            payload={"sent_signal_id": sent_id, "row": sig.signal_id, "other_row": shares_with.signal_id}))
+        db.add(SignalEvent(
+            signal_id=shares_with.id, stage="shared_id",
+            detail=f"the sender's id {sent_id!r} arrived again for {sig.system} {sig.symbol}; that signal is kept "
+                   f"as its own row {sig.signal_id!r} ({signal_identity.RULE}) — this row was not changed",
+            payload={"sent_signal_id": sent_id, "row": shares_with.signal_id, "other_row": sig.signal_id}))
     if payload.get("ticket") and payload.get("executor_account"):
         from app.services.attribution import ingest_decision
 
@@ -416,10 +441,25 @@ async def brain_signal(
     db.commit()
 
     # Fan out Telegram alerts to users who opted in, on approved signals only.
-    if created and sig.status == "approved":
+    # v5.257 — and ONE watch-only message for a new MT5 sensor EA signal (Shyam's ask, 6 Dec 2026): its own
+    # Telegram switch (`sensor_watch`), its own first line, never the words of an approved plan.
+    from app.services.notify import sensor_watch_message
+
+    watch_text = sensor_watch_message(sig, payload, sent_id) if sig.status != "approved" else None
+    if watch_text and not created:
+        # ONE message per row, whichever post is the fire: the EA's journal writes several lines per signal and
+        # the first one stored need not be `fired`. A row that already has its watch record gets no second.
+        # The record must name THIS row's key: an event is tied to a row by number only, and the key is what
+        # says it is this signal's.
+        if any((e.payload or {}).get("telegram_event") == "sensor_watch"
+               and (e.payload or {}).get("row") == sig.signal_id for e in
+               db.query(SignalEvent).filter(SignalEvent.signal_id == sig.id,
+                                            SignalEvent.stage.like("telegram_%"))):
+            watch_text = None
+    if (created and sig.status == "approved") or watch_text:
         from app.models.user import User
 
-        event = "buy" if sig.direction == "BUY" else "sell"
+        event = "sensor_watch" if watch_text else ("buy" if sig.direction == "BUY" else "sell")
         recipients = db.query(User).filter_by(is_banned=False, is_suspended=False,
                                               approval_status="APPROVED").all()   # v5.223: approved accounts only
         # v5.239 (audit TG-02) — the record says what happened, per send. It
@@ -436,18 +476,25 @@ async def brain_signal(
                                detail=f"not alerted (no in-app alert, no Telegram) — {fresh['why']}",
                                payload={"recipients": len(recipients), "attempted": 0, "accepted": 0,
                                         "failed": 0, "not_attempted": len(recipients), "failures": {},
-                                        "freshness": fresh}))
+                                        "freshness": fresh, "telegram_event": event, "row": sig.signal_id}))
             db.commit()
-            return {"ok": True, "signal_id": signal_id, "stored": True}
-        outcomes = [notify_user(db, u.id, "trade_opened", f"{sig.direction} {sig.symbol}",
-                                format_signal_message(sig), telegram_event=event, commit=False)
-                    for u in recipients]
+            return {"ok": True, "signal_id": answer_id, "stored": True, **row_word}
+        if watch_text:
+            outcomes = [notify_user(db, u.id, "system", f"WATCH ONLY - NOT TRADED · {sig.direction} {sig.symbol}",
+                                    watch_text, telegram_event=event, commit=False)
+                        for u in recipients]
+        else:
+            outcomes = [notify_user(db, u.id, "trade_opened", f"{sig.direction} {sig.symbol}",
+                                    format_signal_message(sig), telegram_event=event, commit=False)
+                        for u in recipients]
         stage, detail, counts = telegram_fanout_record(len(recipients), outcomes)
-        db.add(SignalEvent(signal_id=sig.id, stage=stage, detail=f"{detail} · {fresh['why']}",
-                           payload={**counts, "freshness": fresh}))
+        db.add(SignalEvent(signal_id=sig.id, stage=stage,
+                           detail=(("WATCH ONLY message (sensor_watch) — " if watch_text else "")
+                                   + f"{detail} · {fresh['why']}"),
+                           payload={**counts, "freshness": fresh, "telegram_event": event, "row": sig.signal_id}))
         db.commit()
 
-    return {"ok": True, "signal_id": signal_id, "stored": True}
+    return {"ok": True, "signal_id": answer_id, "stored": True, **row_word}
 
 
 # v5.240 (audit TG-01) — the payload keys that carry a signal's OWN time, in

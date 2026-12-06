@@ -32,6 +32,8 @@ COPY cryptohunter ./cryptohunter
 COPY turning_point ./turning_point
 # v5.167 — the Stock Hunter verification runs its lifecycle tests inside the container (sqlite test db)
 COPY tests ./tests
+# v5.257 — /admin/engineering shows what the last window wrote down: the two record files ship with the build
+COPY docs/OPEN_ITEMS.md docs/CHANGELOG.md ./docs/
 
 # STATE IS NOT CONFIG AND MUST OUTLIVE THE IMAGE. Feed verification
 # results are what THIS MACHINE FOUND, and v5.68 wrote them to

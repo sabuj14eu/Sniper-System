@@ -40,7 +40,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.config import get_settings
 from app.deps import api_key_auth, api_user, api_user_write
-from app.models.trading import Candle, MT5Account, Signal, Trade, VPSStatus
+from app.models.trading import Candle, MT5Account, Signal, SignalEvent, Trade, VPSStatus
 from app.models.user import User, utcnow
 from app.services import analytics
 from app.services.market_time import aware
@@ -292,7 +292,13 @@ def signals(response: Response, limit: int = 50, system: str | None = None, door
         response.headers["X-Door-Scan"] = "cut" if read >= DOOR_SCAN and len(rows) < limit else "complete"
     else:
         rows = q.order_by(Signal.created_at.desc()).limit(limit).all()
+    from app.services import signal_identity as _si
     from app.services.signal_integrity import flags as _flags
+
+    _ids = [s.id for s in rows]
+    _shared = ({i for (i,) in db.query(SignalEvent.signal_id).filter(SignalEvent.signal_id.in_(_ids),
+                                                                     SignalEvent.stage == "shared_id")}
+               if _ids else set())
 
     def _label(s):
         rp = s.raw_payload if isinstance(s.raw_payload, dict) else {}
@@ -301,6 +307,10 @@ def signals(response: Response, limit: int = 50, system: str | None = None, door
     return [
         {
             "signal_id": s.signal_id, "system": s.system, "symbol": s.symbol, "tf": s.tf,
+            # v5.257 (identity-v1) — append-only. `signal_id` is the ROW's key and is unique; `sent_signal_id` is
+            # the id the sender wrote, verbatim. They differ only when one sender's id named two signals (another
+            # symbol or another arm on the same bar): each then has its own row and `shared_id` is true on both.
+            "sent_signal_id": _si.sent_id(s), "shared_id": s.id in _shared, "identity_rule": _si.RULE,
             "direction": s.direction, "entry": s.entry, "sl": s.sl, "tp1": s.tp1, "tp2": s.tp2,
             "rr": s.rr, "grade": s.grade, "status": s.status, "confidence": s.confidence,
             "council": s.council_votes, "created_at": s.created_at.isoformat(),
@@ -538,8 +548,9 @@ def trade_report(tr: TradeReport, db: Session = Depends(get_db), user: User = De
     if sig is not None:
         # A report that names a signal for ANOTHER symbol is not linked and not written on that signal's
         # timeline (attribution.link_allowed: canonical names; refused once, visibly).
-        from app.services.attribution import link_allowed
+        from app.services.attribution import choose_row, link_allowed
 
+        sig = choose_row(db, trade, sig, "reported signal_id")     # v5.257: one id can hold several rows
         if link_allowed(db, trade, sig, "reported signal_id"):
             trade.signal_id = sig.id
         else:

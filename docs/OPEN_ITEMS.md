@@ -1,3 +1,59 @@
+## 2026-12-06 (window P, late) — 5.257 BUILT ON SHYAM'S "APPROVED ALL": ROW IDENTITY, HIT-CHECK SPEED, FIVE CONTROL CHECKS, EA WATCH MESSAGE. NOT MERGED, NOT DEPLOYED. READ THIS ENTRY FIRST
+
+**State.** Branch `claude/cool-hopper-sy1nib`, version 5.257, full suite green. The box runs 5.256 (AS1 paste,
+head `29ce0a9`; the docs merge `edeca1e` needed no deploy). **Merge only on Shyam's word; then runbook
+BS0 → BS1 → BS2** (`docs/RUNBOOK_USER_APPROVAL_5223.md`, last section). What was built and why:
+`docs/CHANGELOG.md` 5.257.
+
+**Owed after the deploy (each is a paste, nothing else):**
+1. **BS2** about 20 minutes after BS1: the five checks, `snapshot hits-14 computed in N s` (before: 4741.1 s),
+   the sweeper's memory. The speed is MEASURED HERE ONLY (75.9 s → 5.4 s on 1,000 made-up signals, identical
+   report); the box's number is not known until this paste. If N is still over 600 s the next cut is the two
+   small per-signal reads in `check_signal` (`_executor_word`, `broker_word`), not measured as a cause yet.
+2. The first id shared AFTER the deploy: `shared_signal_ids` on /admin/engineering names it; open both rows and
+   check each prints its own symbol and levels. Until one arrives the identity fix is proven by tests only.
+3. The first `WATCH ONLY - NOT TRADED` message on Shyam's Telegram: does it read right, is it too many? Its
+   switch is on /telegram. NOT SEEN on a real phone yet.
+
+**My own error, recorded.** I told Shyam the hit-check fix was "read each symbol's bars once". The profile said
+that read was 2 % of the time and the market-state calculation, repeated per signal, was 97 %. The fix shipped
+is for the measured cause. Law for the next window: profile before naming a fix, even an approved one.
+
+**Still needing Shyam's separate word (the board now shows each, every sweep):**
+- rebuild the 60 signals that never got a row, from the door log (`webhook_logs`, every post since 31 Jul);
+- correct the 43 rows that print a symbol they were not born with;
+- re-point the 3 trades joined to another instrument (tickets 1970266786, 1968376617, 1982513719).
+  `trade_links` stays RED and `shared_signal_ids` AMBER until then. That is the honest board, not a fault of 5.257.
+
+**Telegram — what is and is not built.**
+- BUILT: the MT5 sensor EA's WATCH ONLY message (`sensor_watch`). The brain's approved message is unchanged.
+- NOT BUILT: the SignalMesh V18 indicator's message — waits for the Terminal window's answer on who sends it.
+- A HOLE, not changed: the approved message is sent only when a row is CREATED approved. A row first stored by
+  the EA's own journal and approved by the brain later sends none. It does not bite while the brain only
+  witnesses EA18 in shadow; it will the day the brain decides EA18 alerts. Fix it before that day (alert on the
+  first move to `approved`, under the same freshness rule) — Shyam's yes needed, it changes who gets alerted.
+- NOT KNOWN here: whether EA18 trades its own account. The message says "this message places no order", not
+  that nobody trades.
+
+**SHYAM'S DIRECTION, 6 Dec 2026 (his words, kept so they are not lost): "v18 AI bot I will use in future when I
+have money. Now I am poor."** and **"Fixing news, after, the brain should understand news, macro_score, then set
+trade like the AI brain."** Read as (my reading, to confirm with him and the bot window before any work):
+1. the AI council is paused for cost, not retired; nothing of it is removed;
+2. first the news feed must carry ACTUALS (it carries none: known since 5.136; only US releases mapped to FRED
+   get one on /macro) — a platform job, to be measured before it is built;
+3. then a NON-AI decision layer on the bot side that reads news + `macro_score` and sets trades by rule. That is
+   a new trading rule: the bot window's and Shyam's decision, under the Evidence Law (harness first) and the
+   Model Lab law. The platform's part is the evidence and the read models, never the decision.
+Nothing of 2 or 3 is started.
+
+**Also owed by the platform (bot notes G/H, not built):** draw "benched by decision" grey; show average win,
+average loss and net beside every win rate. **The 8 Dec question is answered by default:** v7 ignores the MT5
+sensor's PULLBACKs (watch first); a v7 trade and a v18 trade may share a `PB-` id since 18:46:44 UTC — 5.257
+keeps them as two rows.
+
+**Still NOT SEEN:** kernel proof of why the sweeper restarts; W4; AS2 after EA18's first shadow alert; the bot
+window's three questions (EA18 own trading, BS5 items corrected, time fields).
+
 ## 2026-12-06 (window P, after 18:58 UTC) — SHYAM ASKS FOR THREE TELEGRAM MESSAGES (EA V18, the brain's trade, the SignalMesh V18 indicator). NOT BUILT. READ THIS ENTRY FIRST, THEN THE SIX BELOW
 
 - **His words (via the bot window's note I, and directly):** TradingView's Pine will be closed; he wants a Telegram message

@@ -52,3 +52,55 @@ def link_allowed(db: Session, trade: Trade, sig: Signal, source: str, key: str =
         db.flush()
     log.warning("attribution refused: %s", detail)
     return False
+
+
+# v5.257 (identity-v1) — which arms a mapping source can speak for. The v18 account executes what the brain
+# decided, and the brain decides Pine alerts (arm v18) and EA18 alerts (arm mt5) alike; a v7 position comment is
+# v7's. Used ONLY to pick between rows of ONE sender's id on ONE instrument, never to make a link by itself.
+SOURCE_ARMS = {"v18_ticket": ("v18", "mt5"), "v7_comment": ("v7",)}
+
+
+def choose_row(db: Session, trade: Trade, sig: Signal, source: str) -> Signal:
+    """One sender's id can hold several rows since v5.257 (arm + id + symbol). The key still names the ID and
+    nothing else; this picks, among the rows of THAT id only, the row the trade belongs to:
+
+      1. the row of the trade's own instrument (canonical names) — the same test the veto below applies;
+      2. if two arms hold that instrument: the row whose own post carried this ticket, then the mapping's arm.
+
+    No row of the trade's instrument, or no single answer → the row the key named, exactly as before (the veto
+    then refuses another instrument, visibly). It never looks outside the id, so it can never make a link the key
+    did not name. Written once on the chosen row's timeline (`shared_id_join`)."""
+    from app.services import signal_identity as si
+
+    if not (trade.symbol or "").strip():
+        return sig
+    rows = si.rows_of(db, si.sent_id(sig))
+    if len(rows) < 2:
+        return sig
+    same = [r for r in rows if (r.symbol or "").strip() and same_instrument(trade.symbol, r.symbol)]
+    chosen, how = None, ""
+    if len(same) == 1:
+        chosen, how = same[0], "the only row of this id for the trade's instrument"
+    elif len(same) > 1:
+        tk = str(trade.ticket or "")
+        named = [r for r in same if tk and isinstance(r.raw_payload, dict)
+                 and str(r.raw_payload.get("ticket") or "") == tk]
+        arms = SOURCE_ARMS.get(source, ())
+        by_arm = [r for r in same if si._arm(r.system) in arms]
+        if len(named) == 1:
+            chosen, how = named[0], "the row whose own post carries this ticket"
+        elif any(r.id == sig.id for r in same) and si.is_derived(sig):
+            chosen, how = sig, "the row the mapping names"
+        elif len(by_arm) == 1:
+            chosen, how = by_arm[0], f"the only {'/'.join(arms)} row of this id for the instrument"
+    if chosen is None or chosen.id == sig.id:
+        return sig
+    detail = (f"ticket {trade.ticket or '(blank)'} is a {trade.symbol} position; {source} names the id "
+              f"{si.sent_id(sig)!r}, which holds {len(rows)} rows — joined to this one: {how} "
+              f"({si.RULE}; the key names the id, the row is the trade's own instrument)")
+    if (db.query(SignalEvent.id).filter(SignalEvent.signal_id == chosen.id, SignalEvent.stage == "shared_id_join",
+                                        SignalEvent.detail == detail).first()) is None:
+        db.add(SignalEvent(signal_id=chosen.id, stage="shared_id_join", detail=detail,
+                           payload={"source": source, "ticket": trade.ticket, "rows": [r.signal_id for r in rows]}))
+        db.flush()
+    return chosen

@@ -1753,6 +1753,34 @@ his desktop PowerShell (session 1). The Administrator password is typed at the p
 - **His tokens: half the month gone in two sessions.** One short answer, result lines only, no second full-suite run
   for a note he did not ask for.
 
+## 15an. WINDOW P, LATE — 6 DEC 2026: 5.257 BUILT ON SHYAM'S "APPROVED ALL", NOT MERGED, NOT DEPLOYED. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS
+
+**Where things are.** Box: 5.256 on `claude/quirky-davinci-8wvfxd` (head `29ce0a9` at AS1; `edeca1e` after the
+docs merge, no deploy needed). Work branch `claude/cool-hopper-sy1nib`: 5.257. Merge on Shyam's word only, then
+BS0 → BS1 → BS2 (runbook, last section). Witness the box with BS0 before handing BS1 over again — the head and
+version above are what was true when this was written.
+
+**What 5.257 is** (CHANGELOG 5.257 has the story): (1) one signal = arm + id + symbol — a second symbol or arm
+under a known id gets its own row `<id>~<arm>~<SYMBOL>`, the join picks the row of the trade's own instrument
+among the rows of that id; (2) the hit check's state-at-print is read from plain numbers, bit-identical report;
+(3) five report-only checks and the window record on /admin/engineering; (4) the `sensor_watch` Telegram message.
+
+**Laws this window paid for (add to the ones in §15am):**
+- **PROFILE BEFORE NAMING A FIX.** The fix I proposed and Shyam approved would have saved 2 %. The approval was
+  for the goal; the measurement chose the code.
+- **A FASTER PATH IS A SECOND IMPLEMENTATION OF THE RULE.** `market_state.compute` stays the rule;
+  `compute_series` must equal it bit for bit and a test holds both. Change one, change the other, or the test
+  fails — that is the point of it.
+- **A BOARD THAT IS RED FOR A KNOWN REASON IS STILL RIGHT.** `trade_links` will be RED on the box until Shyam
+  gives his word on the three trades. Do not soften the colour to make the page calm.
+- **Shyam cannot open `.md` files and other windows cannot read this branch:** blocks go to him as `.txt`, one
+  block per file; notes for other windows are given as a path on a branch they have, or pasted.
+- **His tokens are short** ("one month's tokens, 50 % gone in two sessions"): short answers, ask for result
+  lines only, no re-explaining.
+
+**Do not do without his word:** merge; rebuild the 60 rows; correct the 43; re-point the 3 trades; change which
+rows trigger the approved Telegram message; anything on the bot side.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

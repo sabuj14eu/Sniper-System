@@ -519,6 +519,12 @@ def email_test(request: Request, to: str = Form(...),
 # audit row — there is no deploy path, no SSH and no call into the boxes
 # from this platform, in any phase (Iron Rule 1).
 
+def _window_record() -> dict:
+    from app.services.control_checks import window_record
+
+    return window_record()
+
+
 @router.get("/engineering")
 def engineering_page(request: Request, inc: str = "",
                      db: Session = Depends(get_db),
@@ -534,6 +540,8 @@ def engineering_page(request: Request, inc: str = "",
                  schema=getattr(request.app.state, "schema", None),
                  # v5.28 (B9) — who has been writing each VPS row.
                  identity=_identity_board(db),
+                 # v5.257 — what the last window wrote down, as shipped in this build
+                 record=_window_record(),
                  msg=request.query_params.get("msg"))
 
 

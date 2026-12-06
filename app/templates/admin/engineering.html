@@ -14,6 +14,25 @@
   Failing checks open incidents; recovery resolves them. <b class="text-slate-400">Approving a fix here flips its
   status and writes an audit row — this platform has no deploy path, no SSH and no call into the boxes.</b></p>
 
+{# ══ THE WINDOW RECORD (v5.257) — what the last working window wrote down, read from the files this build
+   shipped with. A record at build time: a note written after the build is not here. ══ #}
+{% if record is defined and record %}
+<div id="window-record" class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 text-xs">
+  <div class="flex flex-wrap items-center gap-2 mb-1">
+    <b class="text-slate-300">📒 WHAT THE LAST WINDOW WROTE DOWN</b>
+    <span class="font-mono text-slate-600">docs/OPEN_ITEMS.md as shipped in build {{ record.version }} · newest first</span>
+  </div>
+  {% if record.release %}<div class="text-slate-400 mb-1"><span class="text-slate-500">this build:</span> {{ record.release }}</div>{% endif %}
+  {% if record.items %}
+  <ol class="list-decimal ml-5 space-y-0.5 text-slate-400">
+    {% for h in record["items"] %}<li>{{ h }}</li>{% endfor %}
+  </ol>
+  {% endif %}
+  {% if record.missing %}<div class="text-amber-400">NOT IN THIS BUILD: {{ record.missing | join(', ') }} — the record cannot be shown, which is not the same as nothing being open.</div>{% endif %}
+  <div class="text-[10px] text-slate-600 mt-1">headings only; the full entries are in the repository file. Written by the window, not measured by the platform — the health board below is what is measured.</div>
+</div>
+{% endif %}
+
 {# ══ SCHEMA GUARD (v5.26) — measured at startup against the models. ══ #}
 {% set sch = schema or {'state': 'UNCHECKED'} %}
 <div class="rounded-xl p-3 mb-4 text-xs border

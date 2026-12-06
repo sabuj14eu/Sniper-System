@@ -121,11 +121,14 @@ class Snapshot:
 
         db = SessionLocal()
         t0 = time.perf_counter()
+        with self.lock:
+            self.state["started_at"] = time.time()   # v5.257 — for the watcher `snapshot_cadence`
         try:
             value = one_shape(self.compute(db))
             at = time.time()
             with self.lock:
                 self.state["value"], self.state["at"], self.state["error"] = value, at, ""
+                self.state["took_s"] = round(time.perf_counter() - t0, 1)
             log.info("snapshot %s computed in %.1fs", self.name, time.perf_counter() - t0)
             try:
                 self.store(db, value, at)
@@ -218,7 +221,8 @@ class Snapshot:
     def reset(self) -> None:                     # tests only
         with self.lock:
             self.state.update({"at": None, "value": None, "running": False, "error": "", "db_checked": 0.0})
-            self.state.pop("failed_at", None)
+            for k in ("failed_at", "started_at", "took_s"):
+                self.state.pop(k, None)
 
 
 # ---- registry ------------------------------------------------------------

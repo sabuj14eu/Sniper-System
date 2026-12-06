@@ -84,4 +84,4 @@ def test_registry_and_settings_page_carry_the_event():
     from app.models.platform import NOTIFICATION_TYPES, TELEGRAM_EVENTS
 
     assert "session_cards" in TELEGRAM_EVENTS and "session_cards" in NOTIFICATION_TYPES
-    assert TELEGRAM_EVENTS.index("session_cards") == len(TELEGRAM_EVENTS) - 1        # append-only
+    assert TELEGRAM_EVENTS.index("session_cards") == 14        # append-only: its place never moves (5.257 appended `sensor_watch` after it)

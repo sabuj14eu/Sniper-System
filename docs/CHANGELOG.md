@@ -1,3 +1,133 @@
+## 5.257 — one signal is arm + id + symbol (a second symbol under one id no longer overwrites the first); the hit check's 79-minute compute; five control checks and the window record on /admin/engineering; a WATCH ONLY Telegram message for the MT5 sensor EA
+
+**No schema change. No migration. No frozen engine changed. No new route. Nothing deleted, nothing moved, no
+existing row rewritten. BEHAVIOUR CHANGED in four places, each approved by Shyam on 6 Dec 2026 ("Approved all"):**
+(1) where a mirrored signal is STORED when its id is already held by another arm or symbol; (2) which row of a
+shared id a trade is joined to; (3) how fast the hit check computes — its report is the same, byte for byte;
+(4) one new Telegram message, on by default, with its own switch. The platform still dispatches nothing (Iron
+Rule 1). Deploy: runbook **BS0–BS2**.
+
+### 1. ONE SIGNAL = ARM + SIGNAL ID + SYMBOL (`identity-v1`, `services/signal_identity.py`)
+
+**What was wrong.** A Pine id and an MT5 EA id hold no symbol (audit PINE-01, BS5-03). Two symbols firing on one
+bar arrive under ONE id. `signals.signal_id` is unique and the door looked a post up by the id alone, so the
+later post overwrote the earlier row in place: symbol, arm, entry, stop, target. Counted on the box on 6 Dec 2026
+(read-only blocks SI1 and SI2, both pasted): **58 ids carried more than one symbol, 19 ids were posted by two
+arms, 60 signals had no row of their own, 43 rows printed a symbol they were not born with (v18 27, mt5 15,
+v7 1), and 3 trades were joined to the row of another instrument** (tickets 1970266786, 1968376617, 1982513719).
+Since 2026-12-06 18:46:44 UTC a v7 trade and a v18 trade can also carry one `PB-` id on one symbol.
+
+**What changed.** A post finds its row by the id it sent AND its arm AND its symbol.
+- The FIRST identity under an id keeps the id as its row key, exactly as before.
+- A post under a known id for ANOTHER arm or symbol gets its OWN row, keyed `<sent id>~<arm>~<SYMBOL>`. Both
+  rows say so once on their timelines (stage `shared_id`). Nothing is overwritten.
+- A post that names no arm, or no symbol (a status update, an orphan close, `UNKNOWN`), cannot be told apart: it
+  goes where it went before. One instrument under two names (XAUUSD, GOLD) is one identity.
+- The sender's id stays verbatim in `raw_payload["signal_id"]` on every row and is what the door answers with.
+  The answer gains a `row` key ONLY when a row of its own was used; every other answer is unchanged.
+- `/api/v1/signals` appends `sent_signal_id`, `shared_id` (true on every row of a shared id) and `identity_rule`.
+- `DecisionEvent.signal_ref` written by the signal door is the row's key, so each decision points at its own row.
+
+**The join.** A mapping (account:ticket, or the v7 position comment) still names the ID and nothing else.
+`link_guard.choose_row` picks, among the rows of THAT id only: the row of the trade's own instrument; if two arms
+hold that instrument, the row whose own post carried the ticket, then the mapping's arm (`v18_ticket` speaks for
+v18 and mt5 — the brain decides both; `v7_comment` for v7). No single answer → the row the key named, as before,
+and the 3 Dec veto still refuses another instrument. It never looks outside the id, so it cannot make a link the
+key did not name. A chosen sibling row is written once on its timeline (`shared_id_join`).
+`services/attribution.py` still reads no symbol and no direction (held structurally by two tests). A mapping
+that arrives under the row key from one door and under the sent id from the other is one mapping, not a conflict.
+
+**NOT in this release (each needs Shyam's separate word):** the 60 signals that never got a row are not rebuilt
+(the door log holds every post since 31 Jul 2026); the 43 overwritten rows are not corrected; the 3 trades are
+not re-pointed. The board now shows all three counts every sweep (below).
+
+**Known limits, said plainly.** A post with no symbol under a shared id lands on the first row, whoever it was
+for. An id shared by two arms on one symbol where neither post carries the ticket and both arms can own the
+mapping is not decided: the row the key named is kept. `signal_ref` rows written by the DECISION door still
+carry the sent id (that door stores no signal row).
+
+### 2. THE HIT CHECK TOOK 79 MINUTES FOR A 10-MINUTE SNAPSHOT — and my first diagnosis of why was wrong
+
+**What was measured on the box (SW3, SW4, 6 Dec 2026).** `snapshot hits-14 computed in 4741.1s` against a 600 s
+life; 8,446 signals in its 14 days (NQ-EA 8,131); every megabyte the sweeper gained (to 2.3–2.6 GB of 3 GB) was
+gained while that thread was alive.
+
+**What I proposed, and what the profile said.** I told Shyam the fix was "read each symbol's bars once". Before
+writing it I profiled the unchanged code on a PostgreSQL copy with 1,000 made-up signals over 75 days of 15m
+bars for six symbols: **97 % of the time was `market_state.compute`, called once per signal for the
+state-at-print cut** (53,000 true-range calls through the candle objects per call). The per-signal candle read
+was 2 %. The fix I named would have saved 2 %.
+
+**What changed (`market_state.Series` / `compute_series`, `signal_hit_check._SymbolBars`).** One symbol's bars
+are turned into plain numbers once, with each bar's true range and log return worked out once; the state for a
+print is read from those numbers; prints inside one 15m bar share one answer; and the bars already read for the
+state cut also serve each signal's replay (only where that list is known to be complete: `until` is now —
+a finished soak window reads per signal as before).
+
+**NOT A NEW RULE.** `market_state.compute` (market-state-v1) is not touched and stays the rule.
+`compute_series` must return the same dict, key for key and bit for bit — the same floats added in the same
+order. `tests/test_hit_check_speed_5257.py` holds that on random series (five shapes, 100+ windows, every state),
+on windows cut out of a longer series, and on the whole report: every signal and candle the suite stores,
+replayed both ways, one report.
+
+**Measured here (PostgreSQL 16 copy, the same 1,000 signals, whole report hashed):** 75.9 s before, 5.4 s after
+(14×), the report's SHA-1 identical. With 8,400 made-up signals (the box's size): 20.6 s after, peak memory of
+the process 231 MB; the "before" at that size was not run here (about 640 s by proportion). **On the box: NOT
+MEASURED YET** — the box's number is the sweeper log line
+`snapshot hits-14 computed in N s` after the deploy (runbook BS2). Whether the memory falls with it is NOT KNOWN
+until that paste; the cause of the restarts themselves (kernel log) is still NOT SEEN. Whether NQ-EA belongs in
+the hit check at all is not decided and is not changed: the population is the same.
+
+### 3. /admin/engineering — five control checks, and what the last window wrote down
+
+Each of these was true on the box for days while the board was green, because no watcher looked
+(`services/control_checks.py`; report-only — none opens an incident, deletes, moves or repairs anything):
+
+| check | reads | colour |
+|---|---|---|
+| `shared_signal_ids` | ids that named two signals in 7 days; rows printing a symbol they were not born with | AMBER while overwritten rows exist |
+| `trade_links` | trades joined to a signal of another instrument, by ticket | RED while any exists |
+| `snapshot_cadence` | each sweep-warmed snapshot's compute time against its own life | AMBER over 1 life, RED over 3 |
+| `sweeper_memory` | the sweeping process against its container limit | AMBER 70 %, RED 85 % |
+| `signal_arms` | who posted in 24 h, how many, when last | AMBER for an arm name no page knows |
+
+`snapshot_cadence` and `sweeper_memory` read the process that runs them: true for the sweeper (which runs the
+board every sweep), UNKNOWN from a web worker (the "Run checks now" button) until the next sweep overwrites it.
+On the box today the honest board is expected to show `trade_links` RED (3 trades) and `shared_signal_ids` AMBER
+(43 rows): both are waiting for Shyam's word, and they stay coloured until then.
+
+**The window record.** The page now opens with the eight newest headings of `docs/OPEN_ITEMS.md` and the newest
+release heading of this file, **as shipped in the build** (the Dockerfile copies the two files; before, no doc
+was in the image). It is what the window WROTE, not a measurement, and the panel says so. A note written after a
+build shows after the next build.
+
+### 4. Telegram — one WATCH ONLY message per new MT5 sensor EA signal (`sensor_watch`)
+
+Shyam's ask (bot note I, 6 Dec 2026 18:58 UTC): see what the EA fires while nothing trades it. On a NEW `mt5` row
+that is a signal — the EA's own journal line `event: fired`, or the brain's shadow witness of an EA alert — with a
+side, an entry and a stop, every approved user with a verified bot gets one message whose first line is
+`WATCH ONLY - NOT TRADED`: side, symbol, sender `MT5 sensor EA (BSmt5)` with the label as sent, strategy, grade,
+timeframe, entry, SL, TP, the sender's id, and `received HH:MM UTC` from the PLATFORM's clock. One message per
+row, so one per arm + id + symbol, sent at the first post that is the fire (it need not be the first line the
+EA's journal stores); a re-post sends nothing. Like every alert it also writes an in-app notification. Stale or backfilled rows are not alerted and say why
+on the timeline (the same `alert_freshness` as the approved alert). It has its own switch on /telegram
+(`sensor_watch`, appended to `TELEGRAM_EVENTS`), **ON by default** like every event.
+
+**What the message does not claim.** "NOT TRADED" is the platform's own fact: this message places no order and
+the row is no approved plan. Whether the EA trades its own account is NOT KNOWN in this window (asked of the bot
+window, not answered) and the message does not say.
+
+**Not built:** the SignalMesh V18 indicator's own message (waits for the Terminal window: who sends it, so a
+signal is not sent twice). NQ-EA rows send nothing (580 a day). The brain's approved message is unchanged — and
+still sent only when the row is CREATED approved: a row first stored by the EA's journal and approved by the
+brain later sends no approved message. Recorded in OPEN_ITEMS; not changed here.
+
+### Tests
+
+`tests/test_identity_5257.py` (12), `tests/test_hit_check_speed_5257.py` (7), `tests/test_control_page_5257.py`
+(15). One existing assertion edited: `test_session_cards_5102` pinned `session_cards` as the LAST Telegram event;
+it now pins its position (14), since `sensor_watch` is appended after it.
+
 ## 5.256 — a shadow witness never hides the brain's plan and is never counted as a rejection; the brain's `decision_path` is printed verbatim
 
 **No schema change. No migration. No frozen engine changed. No new route. BEHAVIOUR CHANGED in which stored row

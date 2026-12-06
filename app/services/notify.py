@@ -285,3 +285,52 @@ def format_signal_message(sig, account_label: str = "") -> str:
     else:
         lines += ["", f"Time:\n{sig.created_at:%Y-%m-%d %H:%M} UTC"]
     return "\n".join(lines)
+
+
+WATCH_HEAD = "WATCH ONLY - NOT TRADED"
+WATCH_SENDER = "MT5 sensor EA (BSmt5)"
+
+
+def sensor_watch_message(sig, payload: dict, sent_id: str = "") -> str | None:
+    """v5.257 — the text of the ONE watch-only message for a new MT5 sensor EA signal, or None when this row is
+    not one. Shyam's ask of 6 Dec 2026 (bot note I): see on Telegram what the EA fires while nothing trades it.
+
+    Which rows: the EA arm only (`mt5`), and only a row that is a SIGNAL — the EA's own journal line saying it
+    fired (`event: fired`), or the brain's shadow witness of an EA alert (`decision_path: gate:ShadowGate`). A
+    row the brain DECIDED is not this message (an approved one has its own). It needs a side, an entry and a stop:
+    a journal line without levels is not a signal a reader can check.
+
+    What it says and what it does not: the first line is the platform's own fact — this message places no order
+    and this row is no approved plan. Whether the EA trades its own account is NOT known here and is not said.
+    `received` is the platform's clock, never the sender's stamp (some EAs stamp broker time)."""
+    from app.services import brain_door as bd
+
+    if sig.system != bd.EA_SYSTEM or not isinstance(payload, dict):
+        return None
+    door = bd.door(sig.system, payload)
+    shadow = bd.is_shadow(payload)
+    if door == bd.SELF_POSTED:
+        if str(payload.get("event") or "").strip().lower() != "fired":
+            return None
+    elif not (door == bd.BRAIN and shadow):
+        return None
+    if sig.direction not in ("BUY", "SELL") or not sig.symbol or sig.entry is None or sig.sl is None:
+        return None
+    label = str(payload.get("system") or "")[:40]
+    what = " · ".join(x for x in (str(payload.get("signal") or "")[:40] if payload.get("signal") not in
+                                  (None, "", sig.direction) else "",
+                                  f"grade {sig.grade}" if sig.grade else "", f"tf {sig.tf}" if sig.tf else "") if x)
+    lines = [WATCH_HEAD,
+             f"{'🟢' if sig.direction == 'BUY' else '🔴'} {sig.direction} {sig.symbol}",
+             f"Sender: {WATCH_SENDER}" + (f" — label as sent: {label}" if label else "")]
+    if what:
+        lines.append(what)
+    lines += ["", f"Entry: {sig.entry}", f"SL: {sig.sl}", f"TP: {sig.tp1 if sig.tp1 is not None else 'none sent'}"]
+    if sig.tp2:
+        lines.append(f"TP2: {sig.tp2}")
+    lines += ["", f"id: {sent_id or sig.signal_id}",
+              f"received {sig.created_at:%H:%M} UTC on {sig.created_at:%d %b} (platform clock)",
+              ("The brain witnessed this alert in shadow: not judged, not sent to any executor."
+               if shadow else "The EA's own journal line: judged by nobody on this platform."),
+              "This message places no order."]
+    return "\n".join(lines)
