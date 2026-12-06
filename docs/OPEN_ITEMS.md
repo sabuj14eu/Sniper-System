@@ -1,3 +1,19 @@
+## 2026-12-06 (17:00 UTC, window O) — Shyam ran AS0/AS1/AS2 BEFORE the merge (AS1 refused, as built); two things seen on the box
+
+- **AS0:** `app 5.255` (Up 3 hours), `sweeper 5.255` (**Up 29 minutes**). **AS1:** refused — "the branch does not
+  carry 5.256 yet"; nothing built or restarted. **AS2:** `ImportError: shadow_count` — the same cause (5.255 has
+  no such function), not a fault. PR 169 waits for his word to merge; then AS1 and AS2 again.
+- **THE SWEEPER RESTARTS BY ITSELF.** AR1 restarted both containers at about 12:30 UTC; at 15:17 the sweeper had
+  been up 29 minutes, and at 12:00 (AR0) 53 minutes beside an app up 2 days. `docker-compose.yml` restarts it
+  when it outgrows its memory limit (v5.236: "found at 2.3 GB and growing; why is not known yet"). Whether these
+  restarts are that limit is NOT WITNESSED — a read-only block (restart count, OOM flag, last log lines) was
+  handed to him. A sweep cut short every half hour or so is a finding if confirmed.
+- **ADMIN "Server status" SHOWS FIVE SEED ROWS, NOT SERVERS.** `contabo-app-1`, `contabo-brain`, `redis-1`,
+  `pg-primary`, `worker-1`, all "last heartbeat 2026-07-25 17:51 UTC": that minute is the seed run
+  (`scripts/quarantine_seed.SEED_RUN_MINUTE`), the names are `scripts/seed.py:160`, and no code path writes a
+  `ServerNode` heartbeat. The panel says STALE truthfully about rows that never were a server. Open choice, his:
+  remove the panel, or quarantine the five rows with the existing tool (moves rows — his word, live witness first).
+
 ## 2026-12-06 (16:30 UTC, window O) — bot window's 15:08 reply: the witness test is the PATH alone; ONE SIGNAL ROW PER ID LOSES A SYMBOL (code read, not counted)
 
 - **5.256 corrected before merge:** `is_shadow` reads `decision_path == gate:ShadowGate` only. `rejected_by:
