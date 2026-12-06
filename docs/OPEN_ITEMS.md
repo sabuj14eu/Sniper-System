@@ -30,6 +30,17 @@
   alone, one ticket one trade; by the id's own letters only where the link is to the same instrument; NO LINK and LINK TO
   ANOTHER SYMBOL set apart. Owed: his paste.
 - **Notes written:** `docs/MESSAGE_TO_BOT_SIDE_2026-12-06_D.md`, `docs/MESSAGE_TO_TERMINAL_2026-12-06_D.md` (sent as `.txt`).
+- **BOT WINDOW'S REPLY (their M1, read 16:34:57 UTC — their word, not seen here):** (1) since the 14:29:08 restart the
+  brain judged TWO signals and posted two rows: our two rows are all there is, the key reaches us. (2) One of them is a
+  SESSION CALL (`SC-SELL-20261206143001`): the caller writes `BSv18`, so our `v18` pool holds session calls — tell them
+  apart by the `SC-` id. (3) `gate:AgentError` = the brain's weekly AI budget is spent ($25.47 of $25.00); until Mon 7 Dec
+  00:00 UTC expect `gate:AgentError` and `grade_path` rows and NO council rows. (4) In their journal 26 ids are shared and
+  only two ever had a second row sent to the executor, both answered `duplicate_signal_id` (XRPUSD 28 Aug, SILVER 28 Sep):
+  two lost TRADES on their side; our 58 ids / 60 signals are lost RECORDS on ours — two counts of two different things.
+  (5) Gold: the bench refused 24 XAUUSD signals in 30 days; Shyam lifts it today; they send the restart second as boundary.
+  **Asked of us and NOT KNOWN in this window:** whether EA18's own trading is OFF, which BS5 items are corrected, which
+  time fields. The EA's code is not in this repo (audit EA-01/BS5-01..04, entry of 28 Nov below); the two-dash SELL id
+  is that audit's BS5-03/04, already named.
 - **The box clock said 16:39 UTC when SI1 ran**, after the "17:30 UTC" close of window O: that close time was not the box's.
 
 ## 2026-12-06 (window P, after the 17:30 close) — 5.256 IS ON THE BOX (AS1 + AS2 pasted). SI1 and SW1 were owed (both pasted: entry above)
