@@ -1,4 +1,192 @@
-## 2026-12-06 (17:30 UTC, window O) — CLOSE OF WINDOW O. 5.256 MERGED on Shyam's word, NOT DEPLOYED (AS1, AS2 owed). READ THIS ENTRY FIRST
+## 2026-12-06 (window P, after 18:58 UTC) — SHYAM ASKS FOR THREE TELEGRAM MESSAGES (EA V18, the brain's trade, the SignalMesh V18 indicator). NOT BUILT. READ THIS ENTRY FIRST, THEN THE SIX BELOW
+
+- **His words (via the bot window's note I, and directly):** TradingView's Pine will be closed; he wants a Telegram message
+  for every asset from EA V18, the brain's trade message, and the new SignalMesh V18 indicator's message, "so I monitor
+  what EA v18 and the v18 indicator do".
+- **What exists (code read, `webhooks.brain_signal` + `notify.format_signal_message`):** the platform sends Telegram for ONE
+  case — a NEW row whose status is `approved`, to each approved user's own bot and chat. An EA18 row (`SELF_POSTED`)
+  sends nothing. The Terminal's indicator fires do not reach our door. The brain's and v7's own lines are theirs.
+- **The bot window's shape for the EA18 message:** first line `WATCH ONLY - NOT TRADED`, sender "MT5 sensor EA (BSmt5)";
+  side, symbol, grade, tf, id, entry, SL, TP; "received HH:MM UTC" from OUR clock (its fire time is broker server time,
+  audit BS5-02); one message per signal id + symbol (per arm). Later, when EA18 posts to the brain, the two sides agree
+  who sends so he never gets two.
+- **PROPOSED, NOT built, his yes:** a release after 5.257 (it needs 5.257's identity, or one EA id shared by two symbols
+  sends one message for two signals). The chat is the one already in his Telegram settings on the platform; no token or
+  chat id goes in a note. A new event he can switch off. Freshness: a backfilled or replayed row sends nothing (the
+  existing `alert_freshness` rule).
+- **SHYAM, same hour: "News actual never feed"** (an event popup: BOE Gov Bailey Speaks and Sentix, both 14 h ahead,
+  Actual "—"). For those two the dash is right today (not released; a speech has no figure). His wider claim is TRUE
+  and known (handoff §13, v5.136): the calendar feed carries no actual; only US releases mapped to a FRED series get
+  one, on `/macro`. Sentix will still read "—" after 09:30 UTC. A source that carries actuals is a data-source
+  decision, his. Which screen drew the popup (ours or the Terminal's) is NOT KNOWN here. Not changed.
+- **Asked of the Terminal window (note E §7):** who sends the indicator's message — the Terminal itself, or us from a fire
+  it posts to our door. One sender per signal.
+
+## 2026-12-06 (window P, after 18:51 UTC) — THE REAL v7 BOUNDARY IS 18:46:44 UTC (bot note H). MERGED TO THE BOX'S BRANCH ON SHYAM'S WORD (docs only)
+
+- **Their note H (their word, witnessed on their box; `brother-developer` main `docs/MESSAGE_TO_UI_SIDE_2026-12-06_H.md`,
+  NOT read here):** v7 restarted 2026-12-06 18:46:44 UTC on code `a0e16f5` with `V7_PULLBACK_SYSTEMS=BSv18`; `/health`
+  shows `source_gate pine`, `pullback_systems ['BSV18']`, no open trade. From that second a `PB-` from BSv18 (grade A, A+,
+  B) can become a v7 order (route `pine_mirror`, the `PB-` id, a v7 ticket) — NOT witnessed, no `PB-` has arrived. `PB-`
+  from BSmt5 ignored ("BSMT5 non-trade type"); session calls ignored; SMART_SCALP "cell benched … by decision"; council
+  forwards refused; `LL-` unchanged. **18:12:06 UTC is not a trading boundary** (three notes in 40 minutes: F wrong, G
+  corrected it, H is the state).
+- **NOW TRUE: a v7 and a v18 trade can carry the same `PB-` id on the same symbol.** The platform keeps ONE row per id:
+  the second arm's post overwrites the first (SI2 already counted 6 rows that changed arm). **5.257 (arm + signal id +
+  symbol) is no longer only history repair; Shyam's yes is still NOT given.** v7 takes TP2 with its own stop engine, v18
+  does not: two populations, never pooled.
+- **Trial:** start 18:46:44 UTC, first READ 13 Dec; under 20 is luck; no "winner" on 7 days; never a win rate alone.
+- **Owed by the platform, NOT built:** "benched by decision" drawn grey; average win, average loss and net beside each
+  win rate; the admin control page (entry below).
+
+## 2026-12-06 (window P, after 18:36 UTC) — THE BOT WINDOW WITHDREW NOTE F: v7 DOES NOT TRADE PULLBACK; NO v4 TRIAL STARTED AT 18:12 (superseded by note H: entry above)
+
+- **Their note G (their word; `brother-developer` main `docs/MESSAGE_TO_UI_SIDE_2026-12-06_G.md`, NOT read here):** after
+  the source gate, `bot.py` has an older rule (C4, 1 Sept, "PULLBACK stays v18-only") that returns "ignored / BSV18
+  non-trade type" for every sensor type but SMART_SCALP. Since 18:12:06 UTC at v7: `PB-` and `SC-` ignored, `SS-` cell
+  benched, council forwards refused, `LL-` unchanged and the only thing traded. **18:12:06 UTC is NOT a trading boundary;
+  the entry below that calls it one is wrong on that point.** "ignored" rows may never reach us: absence means nothing.
+  Not yet seen on the box (their block Y1 counts the dropped PULLBACKs).
+- **Built on their side, OFF, NOT on the box:** `V7_PULLBACK_SYSTEMS` (senders whose PULLBACK v7 trades; `/health` gains
+  `pullback_systems`). `BSmt5` is not named by naming `BSv18`: the MT5 sensor is "watch first" at v7 by default, so the
+  8 Dec question is answered by default unless Shyam says otherwise.
+- **5.257:** the bot window says yes; its third reason (a v7 and a v18 trade sharing a `PB-` id) is not true today. The
+  first two (58 ids two symbols, 19 ids two arms) stand. **Shyam's yes is still NOT given.**
+- **WRONG IN THIS WINDOW, corrected:** I told Shyam a v4 trade would show on Sources card A4. No such trade can come until
+  `V7_PULLBACK_SYSTEMS` is on the box. Terminal note E §2 is rewritten.
+- **SHYAM ASKED FOR ONE ADMIN CONTROL PAGE: what is live, what is not, what has an error.** Exists today: `/admin/engineering`
+  (13 watchers). Not on it: shared ids, a snapshot that takes longer than its life, the sweeper's memory against its
+  limit, trades linked to another symbol, an arm name the platform does not know (`NQ-EA`), last post per sender, and the
+  five seed rows on `/admin/servers`. PROPOSED as watchers on that one page; NOT built; his yes.
+
+## 2026-12-06 (window P, after 18:16 UTC) — SW4 READ: THE SWEEPER'S CAUSE IS FOUND. v7 CHANGED AT 18:12:06 UTC. 5.257 WAITS FOR SHYAM'S YES (the v7 boundary is corrected in the entry above)
+
+- **SW4 (his paste):** `hits-14` was cold after the 5.256 deploy (16:08:30) and **computed once in 4,741.1 s (79 min)**,
+  ending 17:27:31; its life is 600 s. No failed compute logged. **Signals of the last 14 days by arm: `NQ-EA` 8,131,
+  `v18` 148, `mt5` 129, `v7` 38.** The hit check replays every print of every arm, three or more queries each: 96 % of
+  its work is `NQ-EA`. With SW3 (0 MB gained when no snapshot thread was alive) that is the sweeper's memory and time.
+  **Still NOT SEEN:** the kernel's own word on a restart.
+- **Proposed, NOT built, to measure before and after (compute seconds, process MB):** read each symbol's bars once and
+  serve every signal from them — no rule of the hit check changes. **Shyam's decision, not ours:** whether `NQ-EA`
+  plans belong in the 14-day hit check at all (it changes what `/hits` shows). `NQ-EA` is a FOURTH arm name on
+  `signals.system`; `normalize_system` knows three.
+- **BOT WINDOW, 18:16 UTC (their word; full note `brother-developer` main `docs/MESSAGE_TO_UI_SIDE_2026-12-06_F.md`, NOT
+  read here):** v7 restarted 2026-12-06 18:12:06 UTC with `V7_SOURCE_GATE=council → pine` and
+  `ASSET_GATE_BENCH_CELLS=SS:BUY:london → SS:*:*,SC:*:*` (Shyam's decision; code unchanged). From that second `PB-` from
+  the mirror can become a v7 order; `SS-`/`SC-` are `skipped`, "cell benched … by decision" — to be shown grey, refused
+  by decision; a council forward is refused. **A v7 and a v18 trade can now carry the same `PB-` id on the same symbol:
+  the join is arm + signal id + symbol** (what 5.257 proposes). Before that second, since 10 Oct, v7 traded no sensor
+  signal. Trial starts at the boundary; first READ 13 Dec; no "winner" on 7 days; never a win rate alone.
+- **OWED BY THE PLATFORM, NOT BUILT:** show `skipped … benched by decision` grey and not as an error (where v7 decisions
+  are rendered: not checked in this window); average win, average loss and net beside every win rate.
+- **The bot window could not read our notes** (`.txt` files, and this branch is not theirs). Notes D and the Terminal's
+  note E are on `claude/cool-hopper-sy1nib`; they are readable to another window only after a merge or a paste.
+- **5.257 (identity arm + id + symbol; join id + the trade's symbol): Shyam's yes NOT given.**
+
+## 2026-12-06 (window P, box clock 17:20 UTC) — SW3 READ: `hits-14` HAS NOT FINISHED ONCE IN 72 MINUTES; EVERY MB WAS GAINED WHILE IT AND `evidence-lab` WERE ALIVE (SW4 pasted: entry above)
+
+- **SW3 (his paste, the sweeper's own log since its start 16:06:59):** 25 sweeps; 84 MB → 1,396 MB in the first, about
+  1.8–2.3 GB from the third on, 2,605 MB at 17:20. **MB gained with no background thread alive: 0.** Gains while `hits-14`
+  was alive 3,633 MB, while `evidence-lab` was alive 3,631 MB (one gain counts for every thread alive: present, not proven
+  the cause; memory given back is not subtracted).
+- **Snapshot computes logged in those 72 minutes:** `evidence-lab` 3 (552–905 s, against its 600 s life: it starts again
+  as soon as it ends); `lane-cells` 6, `lane-cells-v2` 6, `macro-engine` 6; **`hits-14` 0; `source-cards` 0.** Whether
+  `hits-14` is still running or failing each time is NOT SEEN: SW3's filter did not match the "compute failed" line.
+  Block **SW4** (blocks file) reads that line and counts the signals of the last 14 days by arm. Owed: his paste.
+- **Code read (not measured):** `scripts.signal_hit_check.run(days=14, include_all=True)` checks EVERY print of every arm:
+  one candle query of 192 rows, plus the executor's and the broker's rows, PER SIGNAL, and then reads 74 days of 15m bars
+  per symbol a second time. With the MT5 EA posting, the population is no longer the few hundred prints it was built for.
+- **Direction, NOT built, to be measured before and after (compute seconds, process MB):** read each symbol's bars once
+  and serve every signal of that symbol from them; no rule of the hit check changes. Then, if memory still stays, run the
+  snapshot computes in a child process so the memory goes back when it ends.
+- **The restart cause itself is still NOT SEEN** (no kernel access for this user; docker keeps 4 minutes of events).
+
+## 2026-12-06 (window P, box clock 17:03 UTC) — WR1 + SI2 READ; SW2 REFUSED ITSELF (2,584 MB free on the box); SW3 pasted (entry above)
+
+- **WR1 — win rate from the broker's closed rows alone (his paste; one ticket one trade; receipt times 7 Aug – 4 Dec):**
+  **v18 account: 212 closed, 116 won, 96 lost = 54.7 %, net −501.60.** By the id's own letters, same-instrument links only:
+  `PB-` 101 trades 65.3 % net −92.91; `SS-` 42 trades 31.0 % net −314.58 (under 100); `SC-` 19 trades 84.2 % net +27.57
+  (luck); 44 August trades on old `symbol_side_date` ids (fourteen small lines, none judged); 3 NO LINK; 3 LINK TO ANOTHER
+  SYMBOL set apart. **v7 account: 157 closed, 49 won, 108 lost = 31.2 %, net −408.78**; all 157 carry NO stored link (the
+  v7 join is made at read time only, handoff 15k), so this block has no type split for v7. Agrees with W6 (102 / 43 / 44 /
+  19): one population read twice, not two witnesses.
+- **SI2 — ONE ID ALSO CARRIES TWO ARMS:** 19 ids were posted by two arms (the MT5 EA uses Pine's id format, e.g.
+  `SS-BUY-20261016124500`); **6 rows hold an arm that is not their birth arm** (mt5 → v18 5, v18 → mt5 1). So the proposed
+  identity is ARM + signal id + symbol, not id + symbol.
+- **SW2 refused, as built:** 2,584 MB available on the box, under its 3,500 MB floor; nothing ran. The box has less free
+  memory than the sweeper holds. **SW3** (blocks file) reads the sweeper's own log only: gains by step, by thread alive,
+  and each snapshot's compute seconds. Owed: his paste.
+
+## 2026-12-06 (window P, box clock 16:39 UTC) — SI1 READ: 58 IDS CARRY TWO SYMBOLS, 60 SIGNALS HAVE NO ROW. FIX PROPOSED, NOT APPROVED, NOT BUILT
+
+- **SI1 (his paste, read-only, box at 5.256):** door log 113,670 posts kept since 31 Jul 14:03; 28,760 signal rows; every row
+  has its birth event. Ids with 2+ symbols: door log 56, decision stream 43, either 59 — **58 real** (the 59th is the word
+  `None`, see below). Row now: v18 28, mt5 26, v7 3, one id with no row. Those 58 ids hold 117 signals in 57 rows:
+  **60 signals have no row of their own; 43 rows print a symbol that is not their birth symbol** (v18 27, mt5 15, v7 1);
+  0 rows changed symbol for any other cause; 0 rows blanked.
+- **Trades:** 210 linked; **3 joined to another instrument, all on a shared id** — 1970266786 (BTC on a SILVER row),
+  1968376617 (BTC on an ETH row), 1982513719 (ETH @ 2749.64 on `SS-BUY-20261002103000`, row BTC; ETH came on that id through
+  the decision door only). 2 more sit on a shared id and agree today. Guard refusals since 3 Dec: 0. The 3 Dec report
+  counted 14 wrong links; why 3 today is NOT KNOWN (not read in this window).
+- **30 mappings point at a shared id; the decision stream names one symbol for the ticket in 11.** A floor: the block
+  cannot read v7 comment keys.
+- **PROPOSED to Shyam, waiting for his yes (its own release, 5.257):** (1) the door finds a row by id AND symbol; another
+  symbol on a known id gets its OWN row instead of overwriting; (2) a ticket chooses its row by id + the trade's own
+  symbol; (3) second step, separate word: rebuild the 60 missing rows from the door log and re-point the 3 trades. Senders
+  change nothing. Nothing deleted.
+- **NEW, OURS, SMALL:** the decision door stores `signal_ref = "None"` when a decision carries no id (45 rows, 8 symbols):
+  one word for "no id". Not changed. **NOT MEASURED YET:** whether one id carries two ARMS (block SI2, with WR1).
+- **THE MT5 EA'S IDS HOLD NO SYMBOL EITHER** (`PB-BUY-92170000` = SILVER and GOLD), and SELL ids have two spellings
+  (`PB-SELL--96064300`, `PB-SELL-96064300`). Asked of the bot and Terminal windows (notes D).
+- **SW1 (his paste): the cause of the restarts is still NOT SEEN.** This user reads 1 kernel line (no access); docker kept
+  254 events reaching back 4 minutes. Seen: started 16:06:59, 84 MB → 1,396 MB in the FIRST sweep, 2,567 MB by the 11th
+  (30 min), last sweep flat; 2.495 GiB of 3. The gains are filed while the snapshot threads run (hits-14 present in
+  2,416 MB of them). **My summing cut the step names at the commas inside `[while a, b ran]`** — totals right, names cut.
+  Next: **SW2** — each sweep-warmed snapshot alone in its own process, with the database refusing writes
+  (`PGOPTIONS default_transaction_read_only`); prints start, end and PEAK MB for each. Here, under that guard,
+  `macro-engine` FAILED (its compute writes) — on the box that line will say FAILED and carry no figure.
+- **WR1 (Shyam: "only win rate without error and without false data"):** win rate per account from the broker's closed rows
+  alone, one ticket one trade; by the id's own letters only where the link is to the same instrument; NO LINK and LINK TO
+  ANOTHER SYMBOL set apart. Owed: his paste.
+- **Notes written:** `docs/MESSAGE_TO_BOT_SIDE_2026-12-06_D.md`, `docs/MESSAGE_TO_TERMINAL_2026-12-06_D.md` (sent as `.txt`).
+- **BOT WINDOW'S REPLY (their M1, read 16:34:57 UTC — their word, not seen here):** (1) since the 14:29:08 restart the
+  brain judged TWO signals and posted two rows: our two rows are all there is, the key reaches us. (2) One of them is a
+  SESSION CALL (`SC-SELL-20261206143001`): the caller writes `BSv18`, so our `v18` pool holds session calls — tell them
+  apart by the `SC-` id. (3) `gate:AgentError` = the brain's weekly AI budget is spent ($25.47 of $25.00); until Mon 7 Dec
+  00:00 UTC expect `gate:AgentError` and `grade_path` rows and NO council rows. (4) In their journal 26 ids are shared and
+  only two ever had a second row sent to the executor, both answered `duplicate_signal_id` (XRPUSD 28 Aug, SILVER 28 Sep):
+  two lost TRADES on their side; our 58 ids / 60 signals are lost RECORDS on ours — two counts of two different things.
+  (5) Gold: the bench refused 24 XAUUSD signals in 30 days; Shyam lifts it today; they send the restart second as boundary.
+  **Asked of us and NOT KNOWN in this window:** whether EA18's own trading is OFF, which BS5 items are corrected, which
+  time fields. The EA's code is not in this repo (audit EA-01/BS5-01..04, entry of 28 Nov below); the two-dash SELL id
+  is that audit's BS5-03/04, already named.
+- **The box clock said 16:39 UTC when SI1 ran**, after the "17:30 UTC" close of window O: that close time was not the box's.
+
+## 2026-12-06 (window P, after the 17:30 close) — 5.256 IS ON THE BOX (AS1 + AS2 pasted). SI1 and SW1 were owed (both pasted: entry above)
+
+- **AS1 (his paste):** head `29ce0a9`, `app 5.256` (healthy), `sweeper 5.256`. **AS2:** shadow witnesses v18 0, mt5 0; of the
+  newest 500 rows two `v18` rows carry a path (`gate:AgentError` 1, `gate:GradeGate` 1), 277 `v18` and 221 `mt5` carry none.
+  **First real `decision_path` seen on the box.** NOT SEEN: how many v18 decisions the brain mirrored since its 14:29:08 UTC
+  restart (AS2 prints no times; 6 Dec is a Sunday) — asked of the bot window in the note. `gate:AgentError` is theirs.
+- **The note for the bot window is written** (`docs/BLOCKS_2026-12-06_WINDOW_P.md`, top). Whether Shyam has carried it is
+  NOT KNOWN here. After EA18's first shadow alert: AS2 again (same file, last block).
+- **SI1 (same file) counts the shared signal id on the box, read-only** — ids with two symbols by two witnesses (the door
+  log `webhook_logs`, the decision stream), signals with no row of their own, rows whose symbol is not their birth symbol,
+  trades joined to another instrument and how many of those the shared id explains, and whether the decision stream names
+  the symbol of each ticket (id + ticket, the proposed join). **No fix is proposed before its numbers.** Known before it runs:
+  `scripts.integrity_report` counted 14 wrong links on 3 Dec; since 5.247 the link guard REFUSES a new one, so a BTC trade on
+  a row overwritten by SILVER is now left with no signal instead of a wrong one (D4 counts those).
+- **SW1 (same file) for the sweeper:** kernel OOM lines, docker events, and the sweeper's own `SWEEP MEMORY` lines summed by
+  step. Two traps of the 17:30 block, named: (1) AS1 made a NEW container, so `--filter container=$(docker compose ps -q
+  sweeper)` filters on the new id and the old run's `oom` can never match — SW1 filters by name; (2) the daemon keeps only
+  its newest events, so an empty answer is NOT SEEN, not "no kill" — SW1 prints the oldest event kept.
+- **A TEST THAT FAILS BY CHANCE (seen once here, 6 Dec):** `tests/test_registration_guard_5224.py`, case `pow: "999999999"`.
+  Under pytest the proof is 8 bits, so a fixed wrong answer passes it about 1 time in 256 and the test then sees 302, not 200.
+  First full run: 1 failed, stopped there; the file alone: 37 passed; second full run: 2692 passed, 50 skipped. Not a fault of
+  the guard on the box (its proof is larger). NOT CHANGED: a test is changed only when its assertion holds a mistake.
+- **Shyam could not open the `.md` blocks file.** The blocks went to him as plain `.txt`, one block per file. Send `.txt`.
+
+## 2026-12-06 (17:30 UTC, window O) — CLOSE OF WINDOW O. 5.256 MERGED on Shyam's word, NOT DEPLOYED (AS1, AS2 owed). (superseded at the top by window P)
 
 - **Owed on the box, in this order:** AS1 (update to 5.256), AS2 (witness count and paths). Blocks: runbook, last
   section. The live state AS1 depends on was witnessed at 15:17 UTC by its own refusal: branch

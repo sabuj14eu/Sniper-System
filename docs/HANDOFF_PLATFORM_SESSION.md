@@ -1736,6 +1736,23 @@ his desktop PowerShell (session 1). The Administrator password is typed at the p
   (SendUserFile) — he could not open the long runbook by its path. Ask for result lines, not whole pastes.
   He runs blocks before saying "merge": the guard in the update block is what protects that; keep it.
 
+## 15am. WINDOW P — 6 DEC 2026 (after 18:16 UTC): 5.256 ON THE BOX; THE SHARED ID AND THE SWEEPER ARE MEASURED; NOTHING BUILT. READ THIS ONE FIRST, THEN THE TOP FOUR ENTRIES OF OPEN_ITEMS
+
+- **Box (his pastes):** head `29ce0a9`, `app 5.256`, `sweeper 5.256`. A document: witness again before any command.
+- **Job 1 done.** Job 2 measured (58 ids two symbols, 19 ids two arms, 60 signals with no row, 3 wrong trade links);
+  the fix is 5.257 and **waits for Shyam's yes**. Job 3 cause found (`hits-14`, 79 min a compute, 8,131 `NQ-EA` rows);
+  the fix is proposed, not built. Job 4: WR1 gives the broker-row win rates; W4 still not pasted.
+- **This window's work is on `claude/cool-hopper-sy1nib` (docs only, no pull request).** The blocks are
+  `docs/BLOCKS_2026-12-06_WINDOW_P.md`; the notes are `MESSAGE_TO_BOT_SIDE_2026-12-06_D.md` and
+  `MESSAGE_TO_TERMINAL_2026-12-06_D.md` / `_E.md`.
+- **Laws paid for today:** (1) Shyam cannot open `.md`: send `.txt`, one block per file, and another window reads a
+  note only from a branch it has or from a paste. (2) A filter on a container id cannot see the container it replaced;
+  docker keeps minutes of events: print how far back a witness can see. (3) A block that needs memory checks the box's
+  free memory first and refuses (SW2 did, at 2,584 MB). (4) When a log label holds commas, do not split on commas.
+  (5) Count by arm before sizing any job: one arm was 96 % of the rows.
+- **His tokens: half the month gone in two sessions.** One short answer, result lines only, no second full-suite run
+  for a note he did not ask for.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
