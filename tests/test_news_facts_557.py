@@ -380,7 +380,7 @@ def test_the_desk_renders_what_the_service_says(db, user_client):
         svc = for_symbol(db, "OIL")
         top = svc["facts"][0]
 
-        page = user_client.get("/desk?symbol=OIL")
+        page = user_client.get("/desk/context?symbol=OIL")
         assert page.status_code == 200
         # v5.58 — the desk shows the COMPACT summary; the headlines moved
         # to /news. What must still agree is the impact and the direction.

@@ -1686,6 +1686,33 @@ his desktop PowerShell (session 1). The Administrator password is typed at the p
   the one to use. Do not mix them.
 - The list of decisions waiting on his word is in the top entry of OPEN_ITEMS, numbered 1-9.
 
+## 15ak. WINDOW O — 6 DEC 2026 (12:00 UTC): 5.255 BUILT, NOT MERGED, NOT DEPLOYED. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS
+
+- **Box last witnessed (Shyam's paste, 6 Dec):** `claude/quirky-davinci-8wvfxd`, head `ebfd1ed`, `app 5.254`.
+- **What Shyam asked, in his words:** "this website super slow so may be trade desk can splite some data to other
+  page"; then "TradingView senders will close very soon for subscription so you need to enable EA18 … make error
+  free and after done tell terminal side what need to do. we need Correct MT5 data → Correct SignalMesh candles →
+  Correct market structure → Correct signals."
+- **What was built (5.255):** the desk as three pages over one builder (`intel._desk_page`, `DESK_VIEWS`);
+  three reads that answer the same from fewer rows; rule `brain-door-v1` (`services/brain_door.py`) so that an
+  EA18 alert the brain decided is the brain's row and the EA's own journal line is not; Radar wording; the
+  signals API's `door=` filter. The platform cannot switch EA18 on and did not try: the sender is the EA.
+- **What is owed, in order:** merge (his button) → AR0 → AR1 → AR2 (the "after" numbers) → AR3 (doors of the
+  `mt5` rows). The notes to the Terminal window and the bot window are in `docs/MESSAGE_TO_*_2026-12-06.md`; he
+  relays them.
+- **Working laws this window earned:**
+  - **An arm is not a door.** `system == v18` meant "the brain's row" for a year and was about to mean "the
+    TradingView rows". When a word is used as a test, ask what else will be filed under it next month.
+  - **A page that is slow everywhere has no culprit to remove.** The profile showed twenty-five readers of
+    two to seven seconds each. The fix was to stop building what the first screen does not draw — and to keep the
+    old page (`view=full`) so before and after are measured on the same box in the same run.
+  - **A local database is not his box.** The index-walk gain was measured on a throwaway PostgreSQL with 8.5 M
+    rows. It is written down as NOT MEASURED until AR2 is pasted.
+  - **A note that names a key must be checked against the payload, not the function that computes it.** The
+    first draft of the Terminal note said `desk.plan` carried `signal_rule`; the public decision object copied a
+    fixed key list and did not. Found by reading the serializer before sending; the keys were then added.
+- **Not touched:** any engine, any threshold, any stored row, the bot side's repositories, the Terminal's code.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

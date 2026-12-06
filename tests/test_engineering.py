@@ -819,7 +819,8 @@ def test_desk_does_not_execute_the_heavy_evidence_aggregations(client):
 
     from app.routers import intel
 
-    src = inspect.getsource(intel.trade_desk)
+    # v5.255: the route is three thin pages over one builder — both are read
+    src = inspect.getsource(intel.trade_desk) + inspect.getsource(intel._desk_page)
     # the heavy names must not appear anywhere in the desk route
     for heavy in ("contamination_report", "distance_funnel", "far_bucket",
                   "mfe_mae_report", "sensor_versions", "birth_provenance",
@@ -852,7 +853,7 @@ def test_the_evidence_lab_renders_and_names_its_own_cost(user_client):
 
 
 def test_desk_still_renders_and_keeps_a_compact_evidence_line(user_client):
-    r = user_client.get("/desk")
+    r = user_client.get("/desk/evidence")
     assert r.status_code == 200
     assert "EVIDENCE" in r.text
     assert "View Evidence Lab" in r.text

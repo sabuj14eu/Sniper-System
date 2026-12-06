@@ -412,7 +412,7 @@ def test_the_desk_shows_evidence_and_direction_as_two_rows(db, user_client):
     s = SessionLocal()
     try:
         _track(s, "LINK", "t567")
-        page = user_client.get("/desk?symbol=LINK").text
+        page = user_client.get("/desk/context?symbol=LINK").text
 
         assert "₿ CRYPTO NEWS EVIDENCE" in page
         assert "NEWS EVIDENCE" in page and "TRADING DIRECTION" in page
@@ -435,7 +435,7 @@ def test_the_desk_distinguishes_no_coverage_from_no_evidence(db, user_client):
     s = SessionLocal()
     try:
         _track(s, "LTC", "t567b")
-        page = user_client.get("/desk?symbol=LTC").text
+        page = user_client.get("/desk/context?symbol=LTC").text
         # v5.68 — no crypto feed is verified from a box, so nothing can
         # arrive for LTC and the card says NO COVERAGE. Once a feed is
         # verified and delivers nothing, it reads NO CLASSIFIED EVIDENCE

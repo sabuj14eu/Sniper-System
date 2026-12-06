@@ -70,7 +70,7 @@ def test_the_desk_renders_the_state_and_the_hit_check_cuts_by_it(client, user_cl
             db.add(Candle(symbol="MSTATE", tf="1h", ts=now - timedelta(hours=i + 1),
                           open=100.0, high=101.0, low=99.0, close=100.5, volume=1, source="t581"))
         db.commit()
-        page = user_client.get("/desk?symbol=MSTATE").text
+        page = user_client.get("/desk/context?symbol=MSTATE").text
         assert "📶 MARKET STATE" in page and "UNKNOWN" in page and "fewer than" in page
         t0 = (now - timedelta(hours=6)).replace(minute=(now.minute // 15) * 15)
         r = client.post("/webhooks/brain/signal", headers=H, json={

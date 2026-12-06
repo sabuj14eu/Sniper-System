@@ -32,7 +32,7 @@ import hmac
 from datetime import datetime
 from math import isfinite
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -247,17 +247,56 @@ def trades(status: str = "", limit: int = 50, db: Session = Depends(get_db), use
     return out
 
 
+DOOR_SCAN = 2000     # newest candidate rows read for a `door=` filter (the EA journal writes several per signal)
+
+
 @router.get("/signals")
-def signals(limit: int = 50, system: str | None = None, db: Session = Depends(get_db),
-            user: User = Depends(api_user)):
+def signals(response: Response, limit: int = 50, system: str | None = None, door: str | None = None,
+            db: Session = Depends(get_db), user: User = Depends(api_user)):
     # v5.234 — `system` (optional, exact: v18, mt5, NQ-EA …). Without it the newest rows of EVERY sender come back
     # as before, and the NRTR EAs' several hundred plans a day fill the page: a reader that wants the brain's
     # signals asks for `system=v18` instead of taking whatever is newest and calling it the brain's.
+    #
+    # v5.255 — `door` (optional: brain | self_posted | unknown | other_sender; rule brain-door-v1). `system=v18`
+    # answers "the brain's signals" only while TradingView is the sender: the brain's decision on an EA18 alert
+    # is stored under the arm `mt5` (label `BSmt5`), beside the EA's own journal lines. A reader that wants
+    # every signal the brain decided, whoever sent the alert, asks `door=brain`; each row then says which
+    # calculator sent it (`sender`) and is never to be pooled with the other one. The door is read from each
+    # row's stored payload, so the filter runs over at most `DOOR_SCAN` of the newest candidate rows; the header
+    # `X-Door-Scan` says `complete` or `cut` (cut = older matching rows may exist beyond the rows read).
+    from app.services import brain_door as _bd
+    from app.services.brain_view import sender_tag as _sender_tag
+
+    limit = min(limit, 200)                      # as before; 0 still answers []
     q = db.query(Signal)
     if system:
         q = q.filter(Signal.system == system)
-    rows = q.order_by(Signal.created_at.desc()).limit(min(limit, 200)).all()
+    want = (door or "").strip().upper()
+    if want:
+        if want not in (_bd.BRAIN, _bd.SELF_POSTED, _bd.UNKNOWN, _bd.OTHER_SENDER):
+            raise HTTPException(400, "door must be one of: brain, self_posted, unknown, other_sender")
+        arms = (_bd.BRAIN_SYSTEM, _bd.EA_SYSTEM)
+        if want == _bd.BRAIN:
+            q = q.filter(Signal.system.in_(arms))
+        elif want == _bd.OTHER_SENDER:
+            q = q.filter(Signal.system.notin_(arms))
+        else:
+            q = q.filter(Signal.system == _bd.EA_SYSTEM)
+        rows, read = [], 0
+        for s in (q.order_by(Signal.created_at.desc()).limit(DOOR_SCAN) if limit > 0 else ()):
+            read += 1
+            if _bd.door(s.system, s.raw_payload) == want:
+                rows.append(s)
+                if len(rows) >= limit:
+                    break
+        response.headers["X-Door-Scan"] = "cut" if read >= DOOR_SCAN and len(rows) < limit else "complete"
+    else:
+        rows = q.order_by(Signal.created_at.desc()).limit(limit).all()
     from app.services.signal_integrity import flags as _flags
+
+    def _label(s):
+        rp = s.raw_payload if isinstance(s.raw_payload, dict) else {}
+        return str(rp["system"])[:40] if rp.get("system") not in (None, "") else None
 
     return [
         {
@@ -271,6 +310,12 @@ def signals(limit: int = 50, system: str | None = None, db: Session = Depends(ge
             # append-only, derived at read time, never stored: FUTURE_DATED, SENDER_CLOCK_SKEW, STOP_WRONG_SIDE,
             # BLANK_SYMBOL, BLANK_DIRECTION (services/signal_integrity). [] = none found; the row is as sent.
             "integrity_flags": _flags(s),
+            # v5.255 — append-only, read at request time from the row itself (brain-door-v1), never stored:
+            # `door` BRAIN | SELF_POSTED | UNKNOWN | OTHER_SENDER; `sender` names the calculator whose alert
+            # this is (TradingView Pine v18 / session caller / EA18 on MT5 (BSmt5) / MT5 EA journal / ...);
+            # `sender_label` is the `system` word the sender wrote, verbatim (null = the row stored none).
+            "door": _bd.door(s.system, s.raw_payload), "door_rule": _bd.RULE,
+            "sender": _sender_tag(s.system, s.signal_id, s.raw_payload), "sender_label": _label(s),
         }
         for s in rows
     ]

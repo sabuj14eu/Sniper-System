@@ -29,7 +29,11 @@ os.environ.setdefault("BB_COT_PULL_IN_APP", "false")
 SKIP_PREFIXES = ("/api/", "/webhooks", "/static", "/healthz", "/readyz", "/login", "/logout",
                  "/register", "/verify", "/reset", "/docs", "/redoc", "/openapi")
 EXTRA = ["/desk?symbol=GOLD", "/desk?symbol=LTC", "/desk?symbol=BTC", "/news?symbol=GOLD",
-         "/external?symbol=GOLD", "/hits?days=30", "/v7?days=30"]
+         "/external?symbol=GOLD", "/hits?days=30", "/v7?days=30",
+         # v5.255 — the desk is three pages; `view=full` is the old single page, kept so that before and after
+         # are measured on the SAME box in the SAME run (the 6 Dec "before" was 14 s GOLD, 62 s BTC).
+         "/desk/context?symbol=GOLD", "/desk/evidence?symbol=GOLD", "/desk?view=full&symbol=GOLD",
+         "/desk/context?symbol=BTC", "/desk/evidence?symbol=BTC", "/desk?view=full&symbol=BTC"]
 GATEWAY_S = 60.0
 
 

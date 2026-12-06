@@ -132,7 +132,7 @@ def test_a_brief_written_before_this_release_still_renders(client, user_client):
                           scenarios={}, news=[], current_scenario="RANGE",
                           narrative="", template_narrative="x"))
         s.commit()
-        page = user_client.get("/desk?symbol=OIL")
+        page = user_client.get("/desk/context?symbol=OIL")
         assert page.status_code == 200
         assert "Recorded events cited" in page.text
     finally:

@@ -15,7 +15,8 @@
   structural lookback change. Each says how far price is from the entry and <b>why the setup is or is not
   valid</b>. You place every order in MT5 — nothing here ever will.</p>
 
-<form method="get" action="/desk" class="flex flex-wrap items-center gap-2 mb-5">
+<form method="get" action="{{ desk_path }}" class="flex flex-wrap items-center gap-2 mb-2">
+  {% if desk_view_name == 'full' %}<input type="hidden" name="view" value="full">{% endif %}
   <label class="text-sm text-slate-400">Asset</label>
   <select name="symbol" onchange="this.form.submit()"
           class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
@@ -24,6 +25,24 @@
   <button class="bg-slate-800 hover:bg-slate-700 text-white rounded-lg px-3 py-2 text-sm">Show levels</button>
   <span class="text-xs text-slate-600">{{ symbols | length }} tracked markets · {{ now.strftime('%H:%M') }} UTC</span>
 </form>
+{# v5.255 — THE DESK IS THREE PAGES. This one builds only what its own sections draw; the other two are
+   built when they are opened. `desk_view_name` says which page this is. #}
+<nav id="desk-pages" class="flex flex-wrap items-center gap-2 mb-5 text-xs">
+  {% for key, href, label, what in (
+      ('first', '/desk?symbol=' ~ symbol, 'Plan & lanes', 'the price line, the production plan, New York and the four paper lanes'),
+      ('context', '/desk/context?symbol=' ~ symbol, 'Context', 'alignment, combined context, structure, bias, news, fact pack, trend, outlooks, the Brief, long-term position'),
+      ('evidence', '/desk/evidence?symbol=' ~ symbol, 'Evidence', 'each lane with its decision chain, the V1-beside-V2 verdict board, the v2 lanes')) %}
+  <a href="{{ href }}" title="{{ what }}"
+     class="rounded-lg px-3 py-1.5 border {{ 'border-sky-600 bg-sky-900/40 text-white font-semibold' if desk_view_name == key else 'border-slate-700 text-slate-300 hover:bg-slate-800' }}">{{ label }}</a>
+  {% endfor %}
+  <a href="/desk?symbol={{ symbol }}&view=full" title="every section in one request, as the page was until 5.254 — slow"
+     class="rounded-lg px-3 py-1.5 border {{ 'border-amber-600 bg-amber-900/30 text-amber-200 font-semibold' if desk_view_name == 'full' else 'border-slate-800 text-slate-500 hover:bg-slate-800' }}">All on one page (slow)</a>
+  <span class="text-[10px] text-slate-600">
+    {% if desk_view_name == 'first' %}This page builds the plan and the lanes only. Context and Evidence are built when you open them — nothing was removed.
+    {% elif desk_view_name == 'context' %}Context cards for {{ symbol }} — they explain, they never decide. The plan and the lanes are on the first page.
+    {% elif desk_view_name == 'evidence' %}Paper evidence for {{ symbol }} — a hypothesis generator, never a gate authority.
+    {% else %}Every section in one request: the page as it was until 5.254.{% endif %}</span>
+</nav>
 
 {# ══ 📰 THE ASSET HEADLINE CARD WAS REMOVED HERE (v5.60) ═══════════════
    It has been superseded, not deleted: `📅 NEXT EVENT` in
@@ -40,6 +59,7 @@
 
    The geopolitical-coverage notice it carried (`DOES NOT COVER`) lives
    on in the NEWS CONTEXT block, which is where a coverage gap belongs. ══ #}
+{% if show.context %}{# v5.255 — the context cards live on /desk/context #}
 {% include "dash/_alignment_card.html" %}
 {% include "dash/_combined_card.html" %}
 {% if panel %}
@@ -53,13 +73,14 @@
 {% include "dash/_bias_card.html" %}
 {% include "dash/_crypto_news_card.html" %}
 {% include "dash/_news_facts.html" %}
+{% endif %}
 
 {# ══ 🗺️ OUTLOOK CHIPS (v4.53) — the desk is the main page, so the
    standing weekly/monthly view (or its ABSENCE) is visible at the top
    without scrolling to Row 2. ABSENT, NEVER CARRIED FORWARD: an
    expired outlook with no successor is a GAP and renders as the loud
    state — never as the last opinion still standing. ══ #}
-{% if symbol %}
+{% if symbol and show.first %}
 <div class="flex flex-wrap items-center gap-2 mb-4 text-[11px]">
   {% if outlook.get('fault') %}
   <span class="px-2 py-0.5 rounded border border-rose-800 bg-rose-950 text-rose-300 font-semibold">outlook chips FAULT — {{ outlook.get('fault') }}</span>
@@ -80,7 +101,8 @@
    visibility must not depend on data it does not need — a lane that
    disappears with the candle table is the v4.33 mistake wearing a
    different hat. Peer in appearance, independent in existence. ══ #}
-{{ fact_pack(facts, symbol) }}
+{% if show.context %}{{ fact_pack(facts, symbol) }}{% endif %}
+{% if show.first %}
 {% set ny = mgmt.ny %}
 {% set pos = mgmt.positions[0] if mgmt.positions else None %}
 <div class="grid xl:grid-cols-4 md:grid-cols-2 gap-4 mb-4">
@@ -201,6 +223,7 @@
 </div>
 </div>
 
+{% endif %}
 {# ══ 📏 TREND CONTEXT (v4.38) — measurement, never a verdict.
 
    Grey ON PURPOSE: rendering context in verdict-green would be the
@@ -209,6 +232,7 @@
    candles every timeframe says UNKNOWN — insufficient history, which
    is the finding, not an absence. All lookups .get(): a missing key
    renders as a gap, never a 500. ══ #}
+{% if show.context %}
 <div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 mb-4">
   <div class="flex flex-wrap items-center gap-2 mb-1">
     <span class="text-xs font-semibold text-slate-300">📏 Trend context</span>
@@ -235,6 +259,7 @@
     not missing and is shown with its age.</div>
 </div>
 
+{% endif %}
 {# ══ 🗺️ ROW 2 — WEEKLY / MONTHLY OUTLOOK + SCENARIO MAP (v4.39).
 
    Human/bot-box AUTHORED, platform MEASURED. Three rules, visible in
@@ -257,6 +282,7 @@
    says a trade is good, and nothing on this page can act — so it
    travelled into the evidence cut by accident. A page that shows levels
    must say on itself that it cannot place them. #}
+{% if show.first %}
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs text-slate-500">
   <b class="text-slate-300">How to read this desk.</b>
   The 🟦 production plan is the only validated, executable one — it exists only when a confirmed brain
@@ -271,6 +297,7 @@
   Stale candles produce no levels at all (Freshness Law), and nothing on this page places, modifies or closes an order.
   <a href="/desk/legend" class="text-sky-400 hover:text-sky-300">📖 Every state this desk can show, rendered once →</a>
 </div>
+{% endif %}
 {% if ev_summary %}
 <div class="mb-4 rounded-xl p-3 border border-slate-800 bg-slate-900 flex items-center justify-between gap-3 flex-wrap">
   <div class="text-xs">
@@ -295,6 +322,7 @@
 </div>
 {% endif %}
 
+{% if show.context %}
 <div id="outlook-row" class="grid md:grid-cols-2 gap-4 mb-4">
   {% for horizon in ('weekly', 'monthly') %}
   {% set o = outlook.get(horizon, {}) %}
@@ -543,6 +571,7 @@
   {% endif %}
 </div>
 
+{% endif %}
 {% if not v %}
 <div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-sm text-slate-500">
   No candle data stored yet — the desk never invents levels.</div>
@@ -633,6 +662,7 @@
    warns that the structural reference predates the current move; it
    changes no BUY/SELL/WAIT, no level, no SL/TP, and is not evidence
    any distance is profitable. Old snapshots stay immutable rows. ══ #}
+{% if show.first or show.evidence %}
 {% set drift = v.get('drift', {}) %}
 {% if drift.get('state') == 'MOVED' %}
 <div class="bg-rose-950/60 border border-rose-700 rounded-xl p-3 mb-3 text-sm">
@@ -808,11 +838,14 @@
     {% for x in lane.chain.not_counted %}<div class="text-slate-500">· {{ x }}</div>{% endfor %}
     <div class="text-slate-600 mt-1">decision-chain-v1 · no voting between sources · an unvalidated input never creates, confirms or modifies a level or a verdict</div>
   </details>
+  {% else %}
+  <div class="text-[10px] mt-2 border-t border-slate-800 pt-1"><a href="/desk/evidence?symbol={{ symbol }}" class="text-sky-400 hover:text-sky-300">🔗 Decision chain for this lane → Evidence page</a></div>
   {% endif %}
 </div>
 {% endfor %}
 </div>
 
+{% endif %}
 {# 🧪 VERDICT BOARD (v5.203, verdict-board-v1) — evidence-verdict-v1 beside
    v2 for every engine and both setup classes of this asset, whether or not
    a lane holds a setup right now. The same cells the lanes' own "Measured
@@ -912,6 +945,7 @@
    asset, directly under it. Scenarios are decided by the deterministic
    engine from stored levels; AI only narrates already-validated facts and
    is rejected if it invents a number. It explains; it never permits. #}
+{% if show.context %}
 <div class="bg-slate-900 border border-indigo-700/40 rounded-xl p-4 mb-4">
   <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
     <h3 class="font-semibold text-white">🧠 {{ v.symbol }} — Daily Market Brief
@@ -1124,6 +1158,7 @@
   {% endif %}
 </div>
 
+{% endif %}
 {% endif %}
 
 {# v5.233 — the long-term position of the selected asset: context, NOT a forecast (position-card-v1) #}

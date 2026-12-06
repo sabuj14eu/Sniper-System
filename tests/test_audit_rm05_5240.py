@@ -99,7 +99,7 @@ def _nobody_client() -> TestClient:
 # ── the rendered pages ────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("path", [f"/desk?symbol={SYM}", f"/live?focus={SYM}"])
+@pytest.mark.parametrize("path", [f"/desk/context?symbol={SYM}", f"/live?focus={SYM}"])
 def test_each_user_sees_only_their_own_exposure(two_tenants, user_client, admin_client, path):
     mine = user_client.get(path)
     assert mine.status_code == 200
@@ -117,13 +117,13 @@ def test_each_user_sees_only_their_own_exposure(two_tenants, user_client, admin_
 def test_desk_combined_card_carries_only_the_readers_position(two_tenants, user_client, admin_client):
     """combined-context-v1 prints direction and entry (no account name): the
     desk card is the reader's own too."""
-    mine = user_client.get(f"/desk?symbol={SYM}").text
+    mine = user_client.get(f"/desk/context?symbol={SYM}").text
     assert f"OPEN BUY @ {MINE_ENTRY}" in mine and f"OPEN SELL @ {THEIRS_ENTRY}" not in mine
-    theirs = admin_client.get(f"/desk?symbol={SYM}").text
+    theirs = admin_client.get(f"/desk/context?symbol={SYM}").text
     assert f"OPEN SELL @ {THEIRS_ENTRY}" in theirs and f"OPEN BUY @ {MINE_ENTRY}" not in theirs
 
 
-@pytest.mark.parametrize("path", [f"/desk?symbol={SYM}", f"/live?focus={SYM}"])
+@pytest.mark.parametrize("path", [f"/desk/context?symbol={SYM}", f"/live?focus={SYM}"])
 def test_a_user_with_no_account_reads_unknown_and_nobody_elses_rows(two_tenants, path):
     """Two fresh reporters on the platform, neither this user's: no row, no
     name, no lots — and UNKNOWN, never the "NONE" that another tenant's fresh

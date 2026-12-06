@@ -60,7 +60,7 @@ def test_desk_and_live_render_the_combined_context(client, user_client):
         db.commit()
     finally:
         db.close()
-    r = user_client.get("/desk?symbol=CMBX")
+    r = user_client.get("/desk/context?symbol=CMBX")
     assert r.status_code == 200 and "COMBINED MARKET CONTEXT" in r.text and "COMBINED CONCLUSION" in r.text
     assert "COMBINED STATE: UNKNOWN" in r.text          # a symbol with three bars can count nothing
     r = user_client.get("/live")

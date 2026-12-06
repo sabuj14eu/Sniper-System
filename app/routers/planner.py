@@ -154,18 +154,24 @@ def build_plan(db: Session, symbol: str, now: datetime,
     # EAs write hundreds a day) hid the brain's standing plan the moment it arrived (box, 3 Dec: BTC `v18 approved
     # 17:48` under one `NQ-EA pending` row). brain_view fixed the same fault on 25 Nov (v5.234). The plan is the
     # BRAIN's newest row; another sender's newest row rides beside it under its own name, never in its place.
-    from app.services.brain_view import BRAIN_SYSTEM
+    # v5.255 — WHICH ROWS ARE THE BRAIN'S (brain-door-v1). "system == v18" was the whole answer while
+    # TradingView was the only sender the brain judged. The brain judges an EA18 (BSmt5) alert the same way and
+    # mirrors it under the arm `mt5`, where 5.254's filter would have filed it as "another sender" and left
+    # every symbol with no plan on the day EA18 becomes the sender. The brain's row is now read from what the
+    # row carries; the EA's OWN journal lines under the same arm stay another sender's. `plan_sender` names
+    # whose alert the brain decided, so an EA18 plan is never read as a TradingView one.
+    from app.services.brain_door import newest_brain_signal, newest_other_signal
+    from app.services.brain_view import sender_name
 
-    recent = (Signal.symbol == symbol, Signal.created_at >= now - timedelta(hours=48))
-    sig = (db.query(Signal).filter(*recent, Signal.system == BRAIN_SYSTEM)
-           .order_by(Signal.created_at.desc()).first())
-    other = (db.query(Signal.system, Signal.status, Signal.created_at).filter(*recent, Signal.system != BRAIN_SYSTEM)
-             .order_by(Signal.created_at.desc()).first())
+    recent = (Signal.created_at >= now - timedelta(hours=48),)
+    sig = newest_brain_signal(db, symbol, *recent)
+    other = newest_other_signal(db, symbol, *recent)
 
     plan = {"symbol": symbol, "snap": snap, "signal": sig, "why": [], "conflicts": [],
-            "signal_rule": "brain-rows-only-v1",
-            "other_sender_newest": ({"system": other[0], "status": other[1], "created_at": other[2]}
-                                    if other else None),
+            "signal_rule": "brain-rows-only-v2",
+            "plan_sender": (sender_name(sig.system, sig.signal_id, sig.raw_payload) if sig is not None else None),
+            "other_sender_newest": ({"system": other.system, "status": other.status, "created_at": other.created_at}
+                                    if other is not None else None),
             "gates": gate_trace(snap, sig, now)}
     trend, zone, news = snap.get("trend"), snap.get("zone"), snap.get("news")
 

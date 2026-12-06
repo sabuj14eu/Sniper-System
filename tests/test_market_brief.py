@@ -303,7 +303,7 @@ def test_the_desk_shows_the_brief_under_the_selected_asset(user_client, client):
     store_brief(db, "BRIEFDESK", kind="DAILY")
     db.close()
 
-    r = user_client.get("/desk?symbol=BRIEFDESK")
+    r = user_client.get("/desk/context?symbol=BRIEFDESK")
     assert r.status_code == 200
     body = r.text
     assert "Daily Market Brief" in body
@@ -326,7 +326,7 @@ def test_the_refresh_button_writes_a_brief_and_nothing_else(user_client, client)
 
     r = user_client.post("/desk/brief", data={"symbol": "BRIEFPOST"},
                          follow_redirects=False)
-    assert r.status_code == 303 and "/desk?symbol=BRIEFPOST" in r.headers["location"]
+    assert r.status_code == 303 and "/desk/context?symbol=BRIEFPOST" in r.headers["location"]
     db = SessionLocal()
     rows = db.query(MarketBrief).filter_by(symbol="BRIEFPOST").all()
     assert len(rows) == 1 and rows[0].symbol == "BRIEFPOST"

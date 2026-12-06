@@ -41,7 +41,7 @@ def test_alignment_carries_both_layers_and_the_desk_shows_the_line(db, user_clie
     a = evidence_alignment(db, "NEWSNOW", now=now)
     assert a["current"]["news"]["line"].startswith("NEWS STATE:")
     assert "kog" not in a["current"] and a["current"]["cot"] is None, "v5.110: no KOG layer; no COT contract for a test symbol"
-    page = user_client.get("/desk?symbol=NEWSNOW").text
+    page = user_client.get("/desk/context?symbol=NEWSNOW").text
     assert "NEWS STATE:" in page and "current evidence" in page and "not proven, never not known" in page
     db.query(Candle).filter(Candle.source == "t578").delete(synchronize_session=False)
     db.commit()

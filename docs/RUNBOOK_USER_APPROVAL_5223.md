@@ -1585,6 +1585,50 @@ cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-
 
 Correct: `Fast-forward`, both `running`, `app 5.254`, `sweeper 5.254`. Then AN3 (witness) and AO2 (plan states).
 
+## 5.255 — AR0 (read-only witness), AR1 (the update), AR2 (the timing, old page beside new), AR3 (which door the `mt5` rows came through). Witnessed 6 Dec: `app 5.254`, head `ebfd1ed`
+
+No schema change, no migration, moves no row. Order: merge the pull request, AR0, AR1, AR2, AR3.
+
+### AR0 — read-only: branch, head, version, both containers (run it right before AR1)
+
+```
+cd /srv/brotherbot && echo "branch: $(git rev-parse --abbrev-ref HEAD) | head: $(git log --oneline -1 | cut -c1-70) | uncommitted tracked files: $(git status --short --untracked-files=no | wc -l)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)" && echo "== AR0 done =="
+```
+
+Correct: `branch: claude/quirky-davinci-8wvfxd`, `uncommitted tracked files: 0`, both `running`, `app 5.254`,
+`sweeper 5.254`. Any other branch or a non-zero count: stop and paste it.
+
+### AR1 — the update to 5.255 (rebuilds `app` and `sweeper`; about five minutes; moves no row)
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.255"' app/version.py || { echo "the branch does not carry 5.255 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== AR1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: `Fast-forward`, both `running`, `app 5.255`, `sweeper 5.255`.
+
+### AR2 — the timing after the update (read-only; several minutes; the old page is timed beside the new ones)
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -m scripts.page_timing --only /desk,/radar,/live
+```
+
+Correct: a table. `/desk?symbol=GOLD`, `/desk?symbol=LTC`, `/desk?symbol=BTC` are the new first page;
+`/desk?view=full&symbol=GOLD` and `…BTC` are the old single page on the same box in the same run. Before (5.254):
+GOLD 14.1 s, LTC 22.1, BTC 62.2, `/desk` 23.4, `/radar` 11.9, `/live` 33.7. Paste the whole table.
+**What it hides:** it runs inside one fresh process, so every 60-second and 300-second cache is cold — a page in
+the browser is the same or faster. It does not time a page while the sweeper is mid-pass.
+
+### AR3 — which door the `mt5` rows came through (read-only; one SELECT; prints no secret). Run now, and again after EA18's first decided alert
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -c "from app.database import SessionLocal as S;from app.models.trading import Signal as G;from app.services.brain_door import door;from collections import Counter;db=S();c=Counter();f={};[(c.update([(door(s,rp),str(rp.get('system') if isinstance(rp,dict) else None))]),f.setdefault((door(s,rp),str(rp.get('system') if isinstance(rp,dict) else None)),str(t)[:16])) for s,rp,t in db.query(G.system,G.raw_payload,G.created_at).filter(G.system=='mt5').order_by(G.created_at.desc()).limit(20000)];print('newest mt5 rows read:',sum(c.values()),'(cut at 20000)');[print(str(n).rjust(7),k[0].ljust(12),'label',k[1].ljust(10),'newest',f[k]) for k,n in c.most_common()]"
+```
+
+Correct: one line per door and label with a count and the newest time, e.g. `SELF_POSTED label BS-MT5` (the EA's
+own journal) and, once EA18 sends through the brain, `BRAIN label BSmt5`. **A line `UNKNOWN label BSmt5` is a
+finding:** the brain's mirror did not write the two keys the rule reads — paste it. Needs 5.255 (on 5.254 it ends
+`ModuleNotFoundError: app.services.brain_door`, which means AR1 has not run).
+
 ## IF SOMETHING GOES WRONG
 
 - After S4 and before S5 nothing visible has changed; the columns are inert under the old code.
