@@ -1,3 +1,20 @@
+## 2026-12-06 (14:45 UTC, window O) — W5 READ: the traded PULLBACK is not the printed PULLBACK. OWED: W6
+
+- **W5 (docs/PERFORMANCE_READING_2026-12-06.md §10):** 57 of 94 losses closed beyond 1.2 × the PRINTED stop
+  (PULLBACK 28 of 36); PULLBACK wins average 0.58 against a printed RR1 of 0.92; live PF 0.84 against the
+  validated 1.30–1.45. W3's "grade B" loss was SMART_SCALP grade B (n 38, −401.07). SMART_SCALP on EURUSD +
+  USDJPY: 2 wins of 12, −324.60. PULLBACK earns on SILVER (+92.02, n 21) and loses on BTC (−116.36, n 20).
+- **W5's fault, ours:** it printed AVERAGES of R; one or a few BTC PULLBACK rows of September with a printed
+  stop distance near zero broke four of them (−1,300 R on a symbol that lost 32.91). And it measured against the
+  PRINT although `soak.py` / `exit_replay.py` already say the v18 placed stop is not the print.
+  **OWED: W6** (§11) — medians, against `exec_sl` / `exec_tp`, with `exit_reason`, and the broken rows by ticket.
+- **THE BROKEN ROWS ARE A DATA ITEM** whatever W6 shows: a v18 signal row whose entry and stop are nearly equal
+  is either a bad print or a scale fault on ingest. NOT KNOWN which. Do not correct or delete on this evidence.
+- **"I never see a plan" — measured:** READY stored 134 times; September 69 of 249 rounds, **November 8 of 180**,
+  December 4 of 36 (newest 4 Dec 08:00 UTC). The fall is in step with the masking fixed in 5.254; the cause is
+  NOT proven by a count.
+- Both notes of 14:00 UTC were corrected with this BEFORE Shyam passed them (`…_B.md`, same files).
+
 ## 2026-12-06 (14:00 UTC, window O) — 5.255 IS ON THE BOX (AR1 pasted). EA18 HAS NEVER SENT TO THE BRAIN (J1). W3 READ: the loss is payoff and SMART_SCALP
 
 - **Witnessed (Shyam's AR1 paste):** `app 5.255`, `sweeper 5.255`, head `aca3394`. AR2 (timing) and AR3 (doors) NOT pasted.

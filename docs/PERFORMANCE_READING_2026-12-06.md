@@ -193,3 +193,77 @@ well beyond −1 or many `losses beyond -1.2R` = losses run past the planned sto
 stop than the signal's). **What it hides:** lines under 5 trades; trades whose signal has no entry or stop
 (`withR` is the count that could be measured); R uses the SIGNAL's entry-to-stop distance, not the order's.
 Tested here on demo data only.
+
+## 10. W5 READ (Shyam's paste, 6 Dec ~14:30 UTC) — AND WHAT W5 GOT WRONG
+
+**W5's own fault first.** Its R columns are AVERAGES, and four of them are broken: PULLBACK `LOSS avgR −36.91`
+(sum −1290.5), BTC `−63.65` (sum −1308.8), NEW YORK `−36.7`, September `−53.53`. BTC lost 32.91 in money, so no
+trade lost 1,300 times its risk: one or a few BTC PULLBACK rows of September have a PRINTED entry-to-stop
+distance near zero (or on another price scale), and one such row moves an average by any amount. Those four
+averages are not readable. The COUNTS in the same lines are. W6 uses medians and lists the broken rows.
+
+**And a caveat this repository already knew and W5 did not use:** on the v18 arm the stop the executor PLACES is
+not the stop the signal PRINTS — "v18 stops are computed with an ATR pad and never equal Pine's print"
+(`services/soak.py`), "the council may widen it (ISO-19 review: 7 of 12 widened)" (`services/exit_replay.py`).
+W5 measured every trade against the PRINT. So "losses beyond −1.2R" below means beyond 1.2 times the printed
+stop — expected when the placed stop is wider, and not, by itself, slippage or a fault.
+
+**What W5 does establish (counts and money; n in every cell):**
+
+1. **Losses are larger than the printed risk in every signal type: 57 of 94 losses closed beyond 1.2 × the
+   printed stop distance** (PULLBACK 28 of 36, SMART_SCALP 18 of 30, type UNKNOWN 10 of 25, session caller 1 of
+   3). **Wins are smaller than the printed first target:** PULLBACK wins average 0.58 against a printed RR1 of
+   0.92, and 26 of its 66 wins are under 0.5. Together: the trade the account takes is a different trade from
+   the one the chart prints — wider stop, nearer exit. The printed PULLBACK needs 52 % to break even
+   (1 / 1.92); the traded one needs 68.6 %. It wins 64.7 %.
+2. **PULLBACK live against its own backtest.** Live profit factor 0.84 (66 × 9.49 against 36 × 20.73). The
+   validated backtest said 1.30–1.45 out of sample. IF the backtest's hit rate was like the live one, PF 1.30
+   needs an average win of about 0.71 of the average loss; live it is 0.46. Hit rate reproduced; payoff did not.
+   Whether the backtest used the placed stop and the live exit ladder is the question for the bot window.
+3. **The "grade B" loss of W3 was SMART_SCALP in disguise.** SMART_SCALP grade B: n 38, 10 wins, −401.07.
+   PULLBACK grade B: n 52, 71.2 % wins, −48.36; PULLBACK grade A: n 50, 58.0 % wins, −71.25. Inside PULLBACK
+   grade B wins MORE often than grade A (intervals overlap; not separated). Grade is not what loses.
+4. **Where PULLBACK earns and where it does not (money, by symbol):** SILVER n 21 **+92.02** (61.9 % against a
+   47.7 % break-even), XRP n 20 **+31.59**, USDJPY n 8 +92.69 (8 wins of 8 — counts only); BTC n 20 **−116.36**
+   (10 of 20 against 67.4 %), ETH n 16 −72.42, EURUSD n 7 −46.71, US30 n 7 −33.51. Only SILVER, XRP and BTC
+   reach the floor of 20, and only just.
+5. **Where SMART_SCALP's loss is:** EURUSD n 7 (1 win) −232.60, USDJPY n 5 (1 win) −92.00, ETH n 9 −77.68, BTC
+   n 9 **+87.06**, US30 n 7 +0.28. On the two FX pairs: 2 wins of 12, −324.60 — that is 87 % of SMART_SCALP's
+   loss and 65 % of the account's, from TWELVE trades. Twelve is luck by the Evidence Law. It is a flag, and
+   EURUSD's whole −274.63 is this cell plus a small PULLBACK loss.
+6. **London is broad, not one symbol.** EURUSD −227.74 (n 7), SILVER −156.50 (n 9, 2 wins), US30 −80.52 (n 9),
+   USDJPY −64.31 (n 7), ETH −43.48 (n 7), BTC +13.54 (n 8): five of six symbols lose in London, every cell
+   under 10. SILVER earns +182.82 in New York (11 of 14) and loses 156.50 in London (2 of 9).
+7. **USDJPY is positive in R (+2.3 over 18 measured) and negative in money (−85.52).** Its losers were larger
+   positions than its winners, or the two unmeasured rows carry it. A sizing question, not a signal question.
+8. **November is the only month near zero** (n 69, −5.14, +4.3 R on the print). December's five trades lost
+   96.53 — five trades.
+
+**"I never see any trade plan" — measured.** The recorder's rounds stored READY **134 times**: August 32 of
+172, September 69 of 249, October 21 of 198, **November 8 of 180**, December 4 of 36 (newest 4 Dec 08:00 UTC).
+So plans existed, and in November almost none did: about one round in twenty-three. He is describing what the
+record shows. The fall from 28 % to 4 % is in step with the masking error fixed in 5.254 (another sender's
+newer row hid the brain's plan), but WHY it fell is not proven by a count — the brain approving fewer signals
+would look the same.
+
+**Selection, disclosed:** about 110 cells have now been read on this one account. Everything above says where
+to look. None of it is a rule.
+
+## 11. W6 — R AGAINST THE STOP ACTUALLY PLACED (Linux box: vmi3221804; read-only; needs 5.254 or later)
+
+Uses the executor's own mirrored levels (`exec_sl`, `exec_tp`, on the mirror since 15 Sep 19:17 UTC) and its
+`exit_reason`. Medians throughout. Section A lists the rows that broke W5.
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -c "from statistics import median as md;from datetime import datetime;from app.database import SessionLocal as S;from app.models.trading import Signal as G,Trade as T;from app.services.source_cards import _account_trades as at,dedupe_by_ticket as dd,V18_LOGIN as L;from app.services.signal_senders import family as fam;from app.services.market_time import session_of as so;from app.services.soak import _executor_word as ew;db=S();cl=[t for t in dd(at(db,L)[0])[0] if t['status']=='closed'];sg={s.id:s for s in db.query(G).filter(G.id.in_([t['signal_row'] for t in cl if t['signal_row']]))};tr={x.id:x for x in db.query(T).filter(T.id.in_([t['id'] for t in cl]))};g=lambda t:sg.get(t['signal_row']);rp=lambda t:(g(t).raw_payload if g(t) is not None and isinstance(g(t).raw_payload,dict) else {});typ=lambda t:'NO LINK' if g(t) is None else fam(rp(t).get('type'),rp(t).get('signal'),g(t).signal_id.split('-')[0] if '-' in (g(t).signal_id or '') else None)[:14];ses=lambda t:so(datetime.fromisoformat(t['opened'])) if t.get('opened') else 'UNKNOWN';W={t['id']:(ew(db,g(t)) if g(t) is not None else {}) for t in cl};num=lambda v:float(v) if str(v or '').replace('.','',1).replace('-','',1).isdigit() else None;x=lambda t:tr.get(t['id']);sgn=lambda t:1 if str(t['direction']).upper()=='BUY' else -1;mv=lambda t:None if (x(t) is None or x(t).exit_price is None or not x(t).entry_price) else sgn(t)*(x(t).exit_price-x(t).entry_price);pr=lambda t:None if (g(t) is None or not g(t).entry or not g(t).sl or g(t).entry==g(t).sl) else abs(g(t).entry-g(t).sl);es=lambda t:num(W[t['id']].get('exec_sl'));et=lambda t:num(W[t['id']].get('exec_tp'));pl=lambda t:None if (es(t) is None or x(t) is None or not x(t).entry_price or es(t)==x(t).entry_price) else abs(x(t).entry_price-es(t));Rp=lambda t:None if (mv(t) is None or pr(t) is None) else mv(t)/pr(t);Rx=lambda t:None if (mv(t) is None or pl(t) is None) else mv(t)/pl(t);ra=lambda t:None if (pl(t) is None or pr(t) is None) else pl(t)/pr(t);tg=lambda t:None if (pl(t) is None or et(t) is None) else abs(et(t)-x(t).entry_price)/pl(t);hit=lambda t:tg(t) is not None and Rx(t) is not None and Rx(t)>=0.98*tg(t);m=lambda v:round(md(v),2) if v else None;grp=lambda key:(lambda d:([d.setdefault(str(key(t)),[]).append(t) for t in cl],d)[1])({});wn=lambda v:[t for t in v if t['net']>0];ls=lambda v:[t for t in v if t['net']<0];q=lambda title,key:(print('--',title),[print('   ',k[:20].ljust(20),'n',str(len(v)).rjust(4),'placed stop known',str(len([1 for t in v if pl(t) is not None])).rjust(4),'| placed/printed stop, median',m([ra(t) for t in v if ra(t) is not None]),'| target/stop as placed, median',m([tg(t) for t in v if tg(t) is not None]),'| PLACED: win median R',m([Rx(t) for t in wn(v) if Rx(t) is not None]),'loss median R',m([Rx(t) for t in ls(v) if Rx(t) is not None]),'wins that reached exec_tp',len([1 for t in wn(v) if hit(t)]),'of',len([1 for t in wn(v) if tg(t) is not None]),'losses beyond -1.2R',len([1 for t in ls(v) if Rx(t) is not None and Rx(t)<-1.2]),'of',len([1 for t in ls(v) if Rx(t) is not None]),'| PRINTED: win median R',m([Rp(t) for t in wn(v) if Rp(t) is not None]),'loss median R',m([Rp(t) for t in ls(v) if Rp(t) is not None])) for k,v in sorted(grp(key).items(),key=lambda z:-len(z[1])) if len(v)>=5]);p=lambda title,key:(print('--',title),[print('   ',k[:44].ljust(44),'n',str(len(v)).rjust(4),'W',str(len(wn(v))).rjust(3),'L',str(len(ls(v))).rjust(3),'| median R on placed stop',m([Rx(t) for t in v if Rx(t) is not None]),'| net',round(sum(t['net'] for t in v),2)) for k,v in sorted(grp(key).items(),key=lambda z:-len(z[1])) if len(v)>=3]);print('== W6 · account',L,'· closed',len(cl),'· placed stop known for',len([1 for t in cl if pl(t) is not None]),'· medians, so one broken row cannot move a line');print('-- A. rows whose result is beyond 5 times the PRINTED stop distance (the rows that broke the W5 averages)');[print('   ','ticket',t['ticket'],t['symbol'],t['direction'],(t.get('opened') or '')[:16],typ(t),'| printed entry',g(t).entry,'printed sl',g(t).sl,'| fill',x(t).entry_price,'exit',x(t).exit_price,'| exec_sl',W[t['id']].get('exec_sl') or 'not sent','| exit_reason',(W[t['id']].get('exit_reason') or 'not sent')[:30],'| net',t['net'],'| R printed',round(Rp(t),1)) for t in cl if Rp(t) is not None and abs(Rp(t))>5];q('B. by signal type',typ);q('C. by session at open',ses);q('D. by symbol',lambda t:t['symbol']);q('E. by month',lambda t:(t.get('opened') or '')[:7]);p('F. how the trade ended, in the executor own word (exit_reason), by signal type',lambda t:typ(t)+' · '+(W[t['id']].get('exit_reason') or 'not sent')[:26]);print('== W6 done ==')"
+```
+
+Correct: a first line naming how many of the 212 have a placed stop known; section A (may be empty — then
+the W5 averages were broken some other way and we say so); tables B–E; table F; `== W6 done ==`.
+**How to read it:** `placed/printed stop, median` above 1 = the stop is widened, by that factor.
+`target/stop as placed` is the payoff the account is really offered; its break-even is 1 / (1 + that number).
+`wins that reached exec_tp` low = wins are closed before the target. `losses beyond -1.2R` on the PLACED stop
+should be near zero; if it is not, that is slippage, gaps or a stop moved after entry — a finding.
+**What it hides:** trades before 15 Sep (no placed levels were mirrored) show under `placed stop known`;
+lines under 5 trades (under 3 in F); `exec_tp` is printed as sent — whether it is the first or the last target
+is the bot window's to say. Tested here on a hand-made database only, never on the box.

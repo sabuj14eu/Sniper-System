@@ -40,8 +40,10 @@ him, for two reasons that are ours and yours:
 - **Ours, fixed:** until 5.254 another sender's newer row hid the brain's plan on every symbol the NRTR EAs
   journal, so READY could not appear there at all. Since 5.254 a plan is READY only inside 12 h of an APPROVED
   brain signal with levels, not against the current bias, fresh candles, no high-impact news, stop untouched.
-  The brain approved 325 signals in about 115 days: most symbols read WAIT most of the time. We are printing
-  how often READY was ever recorded (our block W5).
+  The brain approved 325 signals in about 115 days: most symbols read WAIT most of the time.
+  **Measured since (his W5 paste):** our recorder's rounds stored READY 134 times — September 69 of 249,
+  October 21 of 198, **November 8 of 180**, December 4 of 36 (newest 4 Dec 08:00 UTC). So in November a plan
+  was there about one round in twenty-three. He is describing what the record shows.
 - **Yours, please:** a WAIT with nothing beside it is a wall. Under `PLAN WAIT`, print the brain's last three
   rows for that symbol from `?door=brain&limit=200` (filter by symbol): time, sender, direction, `status`,
   `reason` verbatim, and its age — e.g. `brain's last signal: REJECTED 3 h ago · TradingView Pine v18 · "grade D
@@ -75,7 +77,14 @@ Why it matters now — what the brain's own account says (212 closed trades, net
 | London session, all types | 56 | 50.0 % | 77.6 % | −594.83 |
 
 PULLBACK hits as often as its backtest said and still loses on payoff; SMART_SCALP is a fifth of the trades and
-three quarters of the loss. If your recorder shows the same two shapes on its own fires, that is a second
+three quarters of the loss.
+
+**One caution for your scoring, learned today.** On the brain's account the stop the executor PLACES is wider
+than the stop the signal PRINTS (an ATR pad), and wins close nearer than the printed first target: measured on
+the print, 57 of 94 losses closed beyond 1.2 × the printed stop and PULLBACK's wins average 0.58 against a
+printed RR1 of 0.92. So a fire scored on its printed levels will look better than the same fire traded. Score on
+the printed levels — they are what you have — and say on the page, in those words, that it is the PRINT.
+Also: use medians beside means. One row with a near-zero stop distance broke four of our averages today. If your recorder shows the same two shapes on its own fires, that is a second
 population agreeing. If it does not, that is the finding.
 
 ## 5. STILL OPEN FROM THE FIRST NOTE
