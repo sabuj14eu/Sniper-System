@@ -33,7 +33,9 @@ DOOR_WORDS = {
     "pine_mirror": "nginx mirror of the Pine alert",
     "council_forward": "brain council APPROVED, forwarded",
     "independent_bot": "v7 found it itself, no alert",
-    "council": "the six-agent council",
+    # v5.256 — a v18 row is the brain's decision; WHICH path decided (council, grade path, manage, a gate) is the
+    # row's own `decision_path`, printed beside it. The door word no longer says "council" for all of them.
+    "council": "decided by the brain",
     "no door": "EA journal posted straight to the platform",
     "brain": "decided by the brain (its mirror row) — an EA18 alert, not a TradingView one",
 }
@@ -56,7 +58,9 @@ def _aware(dt):
 def card(e: DecisionEvent, now: datetime) -> dict:
     """One verdict row -> the fields the page shows. Only facts the row carries."""
     p = e.raw_payload if isinstance(e.raw_payload, dict) else {}
-    sensor = p.get("sensor_system") or p.get("pine_system") or (p.get("system") if e.system != "v7" else None)
+    # v5.256 — `sender_system`: the sender's own word on the brain's closed-trade rows, whose `system` is fixed "v18"
+    sensor = (p.get("sender_system") or p.get("sensor_system") or p.get("pine_system")
+              or (p.get("system") if e.system != "v7" else None))
     door = p.get("route") or p.get("council_route") or ("council" if e.system == "v18" else None)
     if not door and e.system == "mt5":
         # v5.255 (brain-door-v1) — two doors share the arm: the brain's mirror of an EA18 alert, and the twin
@@ -65,6 +69,9 @@ def card(e: DecisionEvent, now: datetime) -> dict:
 
         d = _door(e.system, p)
         door = "brain" if d == BRAIN else "no door" if d == SELF_POSTED else None
+    from app.services import brain_door as _bd
+
+    path, shadow = _bd.decision_path(p), _bd.is_shadow(p)
     stance = p.get("stance") or ("TRADE" if e.status in ("accepted", "executed", "approved") else None)
     ts = _aware(e.event_time or e.created_at)
     age_min = int((now - ts).total_seconds() // 60) if ts else None
@@ -79,6 +86,8 @@ def card(e: DecisionEvent, now: datetime) -> dict:
         "sensor_words": SENDER_WORDS.get(str(sensor or "").upper(), sensor or "UNKNOWN"),
         "door": door or "UNKNOWN",
         "door_words": DOOR_WORDS.get(str(door or ""), "unregistered door" if door else "UNKNOWN"),
+        # the brain's own word, verbatim; None = the row carries none (older than the key, or not the brain's)
+        "decision_path": path, "shadow": shadow, "shadow_words": _bd.SHADOW_WORDS if shadow else "",
         "grade": p.get("grade") or "—",
         "entry": _num(p.get("entry")), "sl": _num(p.get("sl")),
         "tp": _num(p.get("tp") if p.get("tp") not in (None, "") else p.get("tp1")), "rr": _num(p.get("rr")),

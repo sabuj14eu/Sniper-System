@@ -1,3 +1,18 @@
+## 2026-12-06 (16:00 UTC, window O) — 5.256 BUILT (shadow-v1 + `decision_path`), NOT MERGED, NOT DEPLOYED
+
+- **What:** docs/CHANGELOG.md 5.256. A shadow witness is stepped over by the newest-brain-row readers and counted
+  apart; `decision_path`, `shadow`, `shadow_rule` on `GET /api/v1/signals`; the feed prints the path and no longer
+  says "council" for every brain row. Deploy: runbook AS0–AS2, after the pull request is merged on Shyam's word.
+- **ORDER THAT MUST HOLD:** 5.256 on the box → then the brain's `SHADOW_SYSTEMS=BSmt5`. The other way round, a
+  witness hides the approved Pine plan of the same bar on the planner, the brain view and the Radar.
+- **NOT WITNESSED:** no shadow row and no `decision_path` has ever arrived; every shape is the bot window's
+  description of 14:17 UTC. AS2 after the brain's restart is the first real read. If the mirror spells the two
+  keys differently, `is_shadow` is False and the masking returns — AS2 would show it as paths that are not
+  `gate:ShadowGate` on rows the brain says it only witnessed.
+- **STILL OPEN from the 15:00 entry, NOT in 5.256:** the S1 card reads `Signal.outcome`, which the brain never
+  writes (its closes arrive at the decision door); S2 pools both `mt5` doors in its tables (only the witness
+  count is apart); the two BTC tickets joined to another symbol's signal; `/live` 7.4 s; W4 not pasted.
+
 ## 2026-12-06 (15:00 UTC, window O) — W6 + K1 READ: PULLBACK's cause is the LATE MARKET ENTRY; AR2 and AR3 are in. NEXT: 5.256
 
 - **Reading: docs/PERFORMANCE_READING_2026-12-06.md §12–13.** PULLBACK as traded: stop 1.42 printed-risks from

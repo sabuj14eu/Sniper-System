@@ -1,4 +1,5 @@
-"""🚪 WHICH DOOR DID THIS ROW COME THROUGH — the brain's mirror, or the sender's own post (v5.255, brain-door-v1).
+"""🚪 WHICH DOOR DID THIS ROW COME THROUGH — the brain's mirror, or the sender's own post (v5.255, brain-door-v1;
+v5.256 adds the shadow witness, shadow-v1).
 
 WHY THIS EXISTS. Until 6 Dec 2026 the platform answered "is this the brain's row?" with one comparison:
 `system == "v18"`. That was true while TradingView was the only sender the brain judged. It stops being true the
@@ -29,6 +30,16 @@ A BRAIN row from EA18 is the brain's decision on ANOTHER CALCULATOR's alert. It 
 and it is NEVER counted with the TradingView rows: the sender is named on the row (`sender_name`), and every
 population cut stays by arm (`v18` vs `mt5`).
 
+SHADOW WITNESS (v5.256, shadow-v1). The brain can take a sender's alerts in SHADOW (its `SHADOW_SYSTEMS`): each
+alert is journaled and mirrored here and refused before any council spend and before any dispatch, with
+`decision_path: "gate:ShadowGate"` and `rejected_by: "ShadowGate"` (bot window, 6 Dec 2026 14:17 UTC). Such a row
+DID pass the brain's door, so its door stays BRAIN — and it is NOT a decision on merit. Read as an ordinary row it
+would do two false things: (1) stand as "the brain's newest row" for its symbol and HIDE an approved plan from
+another sender printed minutes earlier — the 5.254 masking again; (2) be counted as a rejection. So: `is_shadow`
+names it from what the row carries, the newest-row readers below step over it, and every count keeps it apart.
+`decision_path` is the brain's own word for who decided (council / grade_path / manage / gate:<Name> / unknown),
+passed through verbatim; a row without the key says None, never a guess.
+
 NOT A GATE. Display and read models only; nothing here sends, approves or routes anything (Iron Rule 1).
 """
 from __future__ import annotations
@@ -42,6 +53,11 @@ EA_JOURNAL_LABEL = "BS-MT5"
 # How many of the EA arm's newest rows are read to find one the brain decided. The EA's journal writes a handful
 # of event rows per signal; the caller is told when the read was cut (`scan_cut`).
 LOOK = 1000
+
+PATH_KEY, SHADOW_RULE = "decision_path", "shadow-v1"
+SHADOW_PATH, SHADOW_GATE = "gate:shadowgate", "shadowgate"          # compared lower-case; printed as sent
+SHADOW_WORDS = ("witnessed in SHADOW — journaled and mirrored, refused before the council and before any dispatch; "
+                "not a refusal on merit and never a plan")
 
 DOOR_WORDS = {
     BRAIN: "decided by the brain",
@@ -69,6 +85,34 @@ def door(system: str | None, raw_payload) -> str:
     return UNKNOWN
 
 
+def decision_path(raw_payload) -> str | None:
+    """The brain's own word for who decided this row, verbatim (trimmed, at most 64 characters). None when the
+    row carries no such key — an older row, or another sender's. Never inferred from the council object."""
+    rp = raw_payload if isinstance(raw_payload, dict) else {}
+    v = rp.get(PATH_KEY)
+    if v in (None, "") or isinstance(v, (dict, list, bool)):
+        return None
+    return str(v).strip()[:64] or None
+
+
+def is_shadow(raw_payload) -> bool:
+    """True when the row says the brain only WITNESSED it (shadow-v1): `decision_path` is gate:ShadowGate, or
+    `rejected_by` is ShadowGate. Either word alone is enough; both are the brain's. Pure; never raises."""
+    rp = raw_payload if isinstance(raw_payload, dict) else {}
+    if str(decision_path(rp) or "").lower() == SHADOW_PATH:
+        return True
+    return str(rp.get("rejected_by") or "").strip().lower() == SHADOW_GATE
+
+
+def _newest_decided(q):
+    """The first row of `q` (already newest-first) that is not a shadow witness. One row read while the newest
+    row is an ordinary one — the common case; a bounded walk only when it is a witness."""
+    first = q.first()
+    if first is None or not is_shadow(first.raw_payload):
+        return first
+    return next((r for r in q.limit(LOOK) if not is_shadow(r.raw_payload)), None)
+
+
 def is_brain_row(sig) -> bool:
     return sig is not None and door(getattr(sig, "system", None), getattr(sig, "raw_payload", None)) == BRAIN
 
@@ -80,12 +124,13 @@ def newest_brain_signal(db, symbol: str, *filters):
     from app.models.trading import Signal
 
     base = db.query(Signal).filter(Signal.symbol == symbol, *filters)
-    pine = base.filter(Signal.system == BRAIN_SYSTEM).order_by(Signal.created_at.desc()).first()
+    pine = _newest_decided(base.filter(Signal.system == BRAIN_SYSTEM).order_by(Signal.created_at.desc()))
     q = base.filter(Signal.system == EA_SYSTEM)
     if pine is not None:
         q = q.filter(Signal.created_at > pine.created_at)
     for row in q.order_by(Signal.created_at.desc()).limit(LOOK):
-        if door(row.system, row.raw_payload) == BRAIN:
+        # v5.256 — a shadow witness is never "the brain's newest row": it would hide the plan beneath it
+        if door(row.system, row.raw_payload) == BRAIN and not is_shadow(row.raw_payload):
             return row
     return pine
 
@@ -113,11 +158,14 @@ def newest_brain_signals(db, symbols) -> dict:
         stamp = stamps.get(sym)
         pine = (db.query(Signal).filter(Signal.symbol == sym, Signal.system == BRAIN_SYSTEM, Signal.created_at == stamp)
                 .order_by(Signal.id.desc()).first()) if stamp is not None else None
+        if pine is not None and is_shadow(pine.raw_payload):       # v5.256 — step over a witness, as the single read does
+            pine = _newest_decided(db.query(Signal).filter(Signal.symbol == sym, Signal.system == BRAIN_SYSTEM)
+                                   .order_by(Signal.created_at.desc()))
         q = db.query(Signal).filter(Signal.symbol == sym, Signal.system == EA_SYSTEM)
         if pine is not None:
             q = q.filter(Signal.created_at > pine.created_at)
         row = next((r for r in q.order_by(Signal.created_at.desc()).limit(LOOK)
-                    if door(r.system, r.raw_payload) == BRAIN), pine)
+                    if door(r.system, r.raw_payload) == BRAIN and not is_shadow(r.raw_payload)), pine)
         if row is not None:
             out[sym] = row
     return out

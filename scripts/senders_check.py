@@ -65,6 +65,10 @@ def main(argv=None) -> int:
                   f"{c['without_outcome']} · first {str(c['first'])[:10]} · last {str(c['last'])[:16]}")
             if c["statuses"]:
                 print("     status words: " + " · ".join(f"{w} {n}" for w, n in c["statuses"][:8]))
+            if c.get("id") in ("S1", "S2"):          # v5.256 — witnesses sit inside "rejected"; said apart
+                sh = c.get("shadow")
+                print("     shadow witnesses inside these rows (not refusals on merit): "
+                      + ("NOT COUNTED" if sh is None else str(sh)))
             for t in c["tables"]:
                 print(f"     -- {t['title']}")
                 for r in t["rows"][:14]:

@@ -316,6 +316,13 @@ def signals(response: Response, limit: int = 50, system: str | None = None, door
             # `sender_label` is the `system` word the sender wrote, verbatim (null = the row stored none).
             "door": _bd.door(s.system, s.raw_payload), "door_rule": _bd.RULE,
             "sender": _sender_tag(s.system, s.signal_id, s.raw_payload), "sender_label": _label(s),
+            # v5.256 — append-only, read from the row: `decision_path` is the brain's own word for who decided
+            # (council / grade_path / manage / gate:<Name> / unknown), verbatim, null when the row carries none —
+            # never inferred from the council object (a 0 / 0 council is not "the council said no"). `shadow`
+            # true = the brain only WITNESSED this alert (shadow-v1): not a refusal on merit, never a plan; count
+            # it apart from `rejected`.
+            "decision_path": _bd.decision_path(s.raw_payload), "shadow": _bd.is_shadow(s.raw_payload),
+            "shadow_rule": _bd.SHADOW_RULE,
         }
         for s in rows
     ]

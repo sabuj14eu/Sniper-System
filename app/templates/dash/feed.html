@@ -60,6 +60,8 @@
   </div>
   <div class="text-xs text-slate-300 mt-2">From: <b>{{ c.sensor_words }}</b></div>
   <div class="text-xs text-slate-300">Door: <code class="text-slate-200">{{ c.door }}</code> <span class="text-slate-500">({{ c.door_words }})</span></div>
+  {% if c.arm in ("v18", "mt5") and c.door in ("council", "brain") %}<div class="text-xs text-slate-300">Decided by: {% if c.decision_path %}<code class="text-slate-200">{{ c.decision_path }}</code> <span class="text-slate-500">(the brain's own word)</span>{% else %}<span class="text-slate-500">path not sent on this row — not guessed</span>{% endif %}</div>{% endif %}
+  {% if c.shadow %}<div class="text-xs text-amber-300 mt-1">SHADOW WITNESS — {{ c.shadow_words }}.</div>{% endif %}
   <div class="text-xs text-slate-400 mt-1">Grade <b class="text-slate-200">{{ c.grade }}</b> · tf {{ c.tf }} · id <code class="text-slate-300">{{ c.signal_id }}</code>
     {% if c.decision_id %}· decision <code class="text-slate-400">{{ c.decision_id }}</code>{% endif %}</div>
   <div class="font-mono text-xs text-slate-300 mt-2">

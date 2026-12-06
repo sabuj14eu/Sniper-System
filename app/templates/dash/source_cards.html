@@ -195,6 +195,7 @@
         {% call row('Last row') %}{{ c.last_label }}{% if c.last_age and c.last %} <span class="text-slate-500">· {{ c.last_age }} ago</span>{% endif %}{% endcall %}
       </dl>
       {% if c.statuses %}<p class="mt-2 text-[11px] text-slate-400">What became of them, in the row's own word: {% for word, n in c.statuses %}<span class="text-slate-200">{{ word }}</span> {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}.</p>{% endif %}
+      {% if c.shadow %}<p class="mt-2 text-[11px] text-amber-300 ss-shadow">Of the rows above, <b>{{ c.shadow }}</b> are SHADOW WITNESSES (the brain journaled and mirrored the alert and refused it before the council and before any dispatch). They sit inside the word "rejected" and are not refusals on merit.</p>{% elif c.shadow is none and c.id in ("S1", "S2") %}<p class="mt-2 text-[11px] text-slate-500">Shadow witnesses inside these rows: NOT COUNTED (the read was refused).</p>{% endif %}
       {% if c.note %}<p class="mt-2 text-[11px] text-slate-300">{{ c.note }}.</p>{% endif %}
       {% for t in c.tables %}
       <div class="ss-table mt-3 overflow-x-auto">

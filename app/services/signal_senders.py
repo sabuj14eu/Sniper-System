@@ -56,7 +56,10 @@ COSTS = ("UNKNOWN — a signal row carries a win or a loss, not what it paid or 
 SHAPE = {"id": "", "group": "S", "name": "", "technical": "", "born": UNKNOWN, "judged_by": UNKNOWN,
          "outcome_is": UNKNOWN, "costs": COSTS, "record": UNKNOWN, "see": "", "sent": 0, "first": None,
          "last": None, "days": 0, "statuses": [], "with_outcome": 0, "without_outcome": 0, "tables": [],
-         "state": "", "note": ""}
+         "state": "", "note": "",
+         # v5.256 — rows of this arm the brain only witnessed (shadow-v1). None = not counted: a card built
+         # before this key, another sender's card, or a refused read. Never shown as zero.
+         "shadow": None}
 ROW_SHAPE = {"label": "", "sent": 0, "filled": None, "no_fill": None, "running": None, "n": 0, "wins": 0,
              "losses": 0, "flat": 0, "win_rate": None, "ci": None, "avg_rr": None, "planned_be": None,
              "evidence": "UNPROVEN", "reading": "", "false_break": None, "unknown": None}
@@ -259,6 +262,26 @@ def build_brain_sender(rows: list[tuple], *, card_id: str, name: str, technical:
                        table("by instrument — each line its own sample", by_symbol)] if sent else []}
 
 
+def shadow_count(db: Session, system: str) -> int | None:
+    """v5.256 — rows of one arm the brain only WITNESSED (shadow-v1: `decision_path` gate:ShadowGate, or
+    `rejected_by` ShadowGate). They sit inside the status word `rejected` and are not refusals on merit. None when
+    the database refuses the read — NOT COUNTED, never zero."""
+    from sqlalchemy import or_
+
+    from app.models.trading import Signal
+    from app.services.brain_door import SHADOW_GATE, SHADOW_PATH
+
+    j = Signal.raw_payload
+    try:
+        return int(db.query(func.count(Signal.id))
+                   .filter(Signal.system == system,
+                           or_(func.lower(j["decision_path"].as_string()) == SHADOW_PATH,
+                               func.lower(j["rejected_by"].as_string()) == SHADOW_GATE)).scalar() or 0)
+    except Exception:                              # noqa: BLE001
+        db.rollback()
+        return None
+
+
 def _ea_grouped_rows(db: Session) -> list[tuple]:
     """(symbol, payload symbol, plan_kind, grade, payload tf, plan_status, payload status, payload outcome,
     account_mode, ea_version, magic, day, n, Σ planned RR, rows with an RR, first, last) — ONE grouped read. The EA posts
@@ -411,6 +434,10 @@ def compute(db: Session) -> dict:
                                record=("a forward record journaled by the EA event by event and mirrored here; its "
                                        "rows carry no planned reward-to-risk, so no break-even can be read")),
         ]
+        for c in cards:                            # v5.256 — S1 and S2 are the two arms the brain mirrors
+            arm = {"S1": SYSTEM_PINE, "S2": SYSTEM_MT5}.get(c.get("id"))
+            if arm:
+                c["shadow"] = shadow_count(db, arm)
         try:
             ea = _ea_grouped_rows(db)
         except Exception:                          # noqa: BLE001 — a dialect that refuses the grouped read

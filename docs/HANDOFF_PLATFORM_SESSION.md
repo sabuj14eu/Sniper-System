@@ -1720,7 +1720,8 @@ his desktop PowerShell (session 1). The Administrator password is typed at the p
 - **The day's work is `docs/PERFORMANCE_READING_2026-12-06.md`** (§12 is the conclusion): the brain account's
   loss is a late market entry on PULLBACK and a wrong signal on SMART_SCALP. Rule changes are Shyam's with the
   bot window. The platform's job is to measure and to carry the new keys.
-- **Next build: 5.256** (top entry of OPEN_ITEMS). It must reach the box before the brain witnesses EA18 in shadow.
+- **5.256 is BUILT on `claude/focused-cori-bo7vvs` (PR 169), NOT merged, NOT deployed** (16:00 UTC; top entry of
+  OPEN_ITEMS; runbook AS0–AS2). It must reach the box before the brain witnesses EA18 in shadow.
 - **Laws paid for today:** (1) an average of ratios dies on one row — print medians and list the outliers;
   (2) before measuring against a level, grep the repo for what it already knows about that level (`soak.py` and
   `exit_replay.py` said the v18 print is not the placement; W5 ignored it); (3) one account seen in two records
