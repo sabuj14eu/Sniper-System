@@ -14,6 +14,11 @@
   sends one message for two signals). The chat is the one already in his Telegram settings on the platform; no token or
   chat id goes in a note. A new event he can switch off. Freshness: a backfilled or replayed row sends nothing (the
   existing `alert_freshness` rule).
+- **SHYAM, same hour: "News actual never feed"** (an event popup: BOE Gov Bailey Speaks and Sentix, both 14 h ahead,
+  Actual "—"). For those two the dash is right today (not released; a speech has no figure). His wider claim is TRUE
+  and known (handoff §13, v5.136): the calendar feed carries no actual; only US releases mapped to a FRED series get
+  one, on `/macro`. Sentix will still read "—" after 09:30 UTC. A source that carries actuals is a data-source
+  decision, his. Which screen drew the popup (ours or the Terminal's) is NOT KNOWN here. Not changed.
 - **Asked of the Terminal window (note E §7):** who sends the indicator's message — the Terminal itself, or us from a fire
   it posts to our door. One sender per signal.
 
