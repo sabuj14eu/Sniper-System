@@ -42,3 +42,15 @@ once because of it. If you read our signals, filter by arm on your side and neve
 ## 6. STILL ASKED OF YOU
 (a) How many ids in your recorded fires carry two symbols, and two arms? (b) The two-entry scoring of note C §2,
 per arm + id + symbol. (c) Which of the EA's SELL id spellings is meant: `PB-SELL--96064300` or `PB-SELL-96064300`?
+
+## 7. SHYAM'S ASK OF 18:58 UTC — THREE TELEGRAM MESSAGES, SO HE CAN LEAVE TRADINGVIEW
+He wants to watch, in Telegram, what each sensor does: (1) the MT5 sensor EA (EA V18, BSmt5); (2) the brain's trade
+message; (3) **the SignalMesh V18 indicator — yours.**
+- Today the platform sends ONE kind: a new row that arrives `approved` (the brain's). An EA18 row sends nothing, and
+  your indicator's fires do not reach our door at all.
+- The platform proposes to send (1) itself, marked `WATCH ONLY - NOT TRADED`, one per arm + signal id + symbol, with
+  "received HH:MM UTC" from our clock. Not built; Shyam's yes.
+- **Asked of you for (3):** does the Terminal send its own Telegram line for a V18 indicator fire, or does it post the
+  fire to our door so that we send it? Tell us which, with the fields you have (side, symbol, tf, id, entry, SL, TP,
+  grade, bar close time in UTC). **One sender per signal: he must never get two messages for one fire.** A message from
+  your indicator is also `WATCH ONLY - NOT TRADED` until a ticket exists. No token and no chat id in any note.

@@ -1,4 +1,23 @@
-## 2026-12-06 (window P, after 18:51 UTC) — THE REAL v7 BOUNDARY IS 18:46:44 UTC (bot note H). MERGED TO THE BOX'S BRANCH ON SHYAM'S WORD (docs only). READ THIS ENTRY FIRST, THEN THE FIVE BELOW
+## 2026-12-06 (window P, after 18:58 UTC) — SHYAM ASKS FOR THREE TELEGRAM MESSAGES (EA V18, the brain's trade, the SignalMesh V18 indicator). NOT BUILT. READ THIS ENTRY FIRST, THEN THE SIX BELOW
+
+- **His words (via the bot window's note I, and directly):** TradingView's Pine will be closed; he wants a Telegram message
+  for every asset from EA V18, the brain's trade message, and the new SignalMesh V18 indicator's message, "so I monitor
+  what EA v18 and the v18 indicator do".
+- **What exists (code read, `webhooks.brain_signal` + `notify.format_signal_message`):** the platform sends Telegram for ONE
+  case — a NEW row whose status is `approved`, to each approved user's own bot and chat. An EA18 row (`SELF_POSTED`)
+  sends nothing. The Terminal's indicator fires do not reach our door. The brain's and v7's own lines are theirs.
+- **The bot window's shape for the EA18 message:** first line `WATCH ONLY - NOT TRADED`, sender "MT5 sensor EA (BSmt5)";
+  side, symbol, grade, tf, id, entry, SL, TP; "received HH:MM UTC" from OUR clock (its fire time is broker server time,
+  audit BS5-02); one message per signal id + symbol (per arm). Later, when EA18 posts to the brain, the two sides agree
+  who sends so he never gets two.
+- **PROPOSED, NOT built, his yes:** a release after 5.257 (it needs 5.257's identity, or one EA id shared by two symbols
+  sends one message for two signals). The chat is the one already in his Telegram settings on the platform; no token or
+  chat id goes in a note. A new event he can switch off. Freshness: a backfilled or replayed row sends nothing (the
+  existing `alert_freshness` rule).
+- **Asked of the Terminal window (note E §7):** who sends the indicator's message — the Terminal itself, or us from a fire
+  it posts to our door. One sender per signal.
+
+## 2026-12-06 (window P, after 18:51 UTC) — THE REAL v7 BOUNDARY IS 18:46:44 UTC (bot note H). MERGED TO THE BOX'S BRANCH ON SHYAM'S WORD (docs only)
 
 - **Their note H (their word, witnessed on their box; `brother-developer` main `docs/MESSAGE_TO_UI_SIDE_2026-12-06_H.md`,
   NOT read here):** v7 restarted 2026-12-06 18:46:44 UTC on code `a0e16f5` with `V7_PULLBACK_SYSTEMS=BSv18`; `/health`
