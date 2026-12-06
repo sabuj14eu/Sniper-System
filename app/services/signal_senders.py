@@ -263,20 +263,17 @@ def build_brain_sender(rows: list[tuple], *, card_id: str, name: str, technical:
 
 
 def shadow_count(db: Session, system: str) -> int | None:
-    """v5.256 — rows of one arm the brain only WITNESSED (shadow-v1: `decision_path` gate:ShadowGate, or
-    `rejected_by` ShadowGate). They sit inside the status word `rejected` and are not refusals on merit. None when
-    the database refuses the read — NOT COUNTED, never zero."""
-    from sqlalchemy import or_
-
+    """v5.256 — rows of one arm the brain only WITNESSED (shadow-v1: `decision_path` gate:ShadowGate). They sit
+    inside the status word `rejected` and are not refusals on merit. None when the database refuses the read —
+    NOT COUNTED, never zero."""
     from app.models.trading import Signal
-    from app.services.brain_door import SHADOW_GATE, SHADOW_PATH
+    from app.services.brain_door import SHADOW_PATH
 
     j = Signal.raw_payload
     try:
         return int(db.query(func.count(Signal.id))
                    .filter(Signal.system == system,
-                           or_(func.lower(j["decision_path"].as_string()) == SHADOW_PATH,
-                               func.lower(j["rejected_by"].as_string()) == SHADOW_GATE)).scalar() or 0)
+                           func.lower(j["decision_path"].as_string()) == SHADOW_PATH).scalar() or 0)
     except Exception:                              # noqa: BLE001
         db.rollback()
         return None

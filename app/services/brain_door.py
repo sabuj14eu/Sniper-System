@@ -32,7 +32,10 @@ population cut stays by arm (`v18` vs `mt5`).
 
 SHADOW WITNESS (v5.256, shadow-v1). The brain can take a sender's alerts in SHADOW (its `SHADOW_SYSTEMS`): each
 alert is journaled and mirrored here and refused before any council spend and before any dispatch, with
-`decision_path: "gate:ShadowGate"` and `rejected_by: "ShadowGate"` (bot window, 6 Dec 2026 14:17 UTC). Such a row
+`decision_path: "gate:ShadowGate"` (bot window, 6 Dec 2026 14:17 UTC; spelling confirmed on the mirror row 15:08
+UTC). `rejected_by: "ShadowGate"` is NOT the test: since 2 Sep a SHADOW SYMBOL (NVDA) row carries that word too,
+and that row WAS judged — its path is `council` or `grade_path`, its reason holds the verdict — and is only not
+dispatched. It stays an ordinary brain row here. One word, two facts; the path separates them. Such a row
 DID pass the brain's door, so its door stays BRAIN — and it is NOT a decision on merit. Read as an ordinary row it
 would do two false things: (1) stand as "the brain's newest row" for its symbol and HIDE an approved plan from
 another sender printed minutes earlier — the 5.254 masking again; (2) be counted as a rejection. So: `is_shadow`
@@ -55,7 +58,7 @@ EA_JOURNAL_LABEL = "BS-MT5"
 LOOK = 1000
 
 PATH_KEY, SHADOW_RULE = "decision_path", "shadow-v1"
-SHADOW_PATH, SHADOW_GATE = "gate:shadowgate", "shadowgate"          # compared lower-case; printed as sent
+SHADOW_PATH = "gate:shadowgate"                                     # compared lower-case; printed as sent
 SHADOW_WORDS = ("witnessed in SHADOW — journaled and mirrored, refused before the council and before any dispatch; "
                 "not a refusal on merit and never a plan")
 
@@ -96,12 +99,9 @@ def decision_path(raw_payload) -> str | None:
 
 
 def is_shadow(raw_payload) -> bool:
-    """True when the row says the brain only WITNESSED it (shadow-v1): `decision_path` is gate:ShadowGate, or
-    `rejected_by` is ShadowGate. Either word alone is enough; both are the brain's. Pure; never raises."""
-    rp = raw_payload if isinstance(raw_payload, dict) else {}
-    if str(decision_path(rp) or "").lower() == SHADOW_PATH:
-        return True
-    return str(rp.get("rejected_by") or "").strip().lower() == SHADOW_GATE
+    """True when the row says the brain only WITNESSED it (shadow-v1): `decision_path` is gate:ShadowGate.
+    `rejected_by: ShadowGate` alone is not enough — a shadow SYMBOL row carries it and was judged. Pure."""
+    return str(decision_path(raw_payload) or "").lower() == SHADOW_PATH
 
 
 def _newest_decided(q):

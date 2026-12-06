@@ -17,8 +17,10 @@ EA18 gets witnessed beside TradingView before anything depends on it.
   Under 5.255 its witness would be "the brain's newest row" for the symbol and the APPROVED Pine plan beneath it
   would read WAIT on the planner, the brain view and the Radar — the masking that 5.254 removed, back by another
   door. `tests/test_shadow_5256.py` fails on exactly that with the rule switched off.
-- **shadow-v1 (`services/brain_door.py`).** `is_shadow(row payload)`: `decision_path` is `gate:ShadowGate`, or
-  `rejected_by` is `ShadowGate` — either word, both the brain's. `newest_brain_signal` and `newest_brain_signals`
+- **shadow-v1 (`services/brain_door.py`).** `is_shadow(row payload)`: `decision_path` is `gate:ShadowGate` — the
+  spelling the bot window confirmed on the mirror row (15:08 UTC). `rejected_by: ShadowGate` is deliberately NOT
+  the test: a shadow SYMBOL row (NVDA since 2 Sep) carries it and WAS judged; it stays an ordinary brain row.
+  `newest_brain_signal` and `newest_brain_signals`
   step over such a row under BOTH arms (any sender can be named in the brain's list). The door does not change:
   the row did pass the brain's door. A symbol with nothing but witnesses has no brain plan.
 - **`decision_path` verbatim.** `brain_door.decision_path` returns the brain's own word (`council` · `grade_path`
@@ -36,7 +38,7 @@ EA18 gets witnessed beside TradingView before anything depends on it.
   keeps them out of its `rejected` cells and prints a `shadow witness` cell.
 - **NOT in this release (still open, said so in OPEN_ITEMS):** the S1 card reading closes from the decision
   door; S2 split fully by door; the two BTC tickets joined to another symbol's signal.
-- Tests: `tests/test_shadow_5256.py` (8). `tests/test_feed.py`: one pinned phrase follows the door word.
+- Tests: `tests/test_shadow_5256.py` (9). `tests/test_feed.py`: one pinned phrase follows the door word.
 
 ## 5.255 — the Trade Desk is three pages (the first builds only the plan and the lanes); an EA18 alert the brain decided is read as the brain's row
 

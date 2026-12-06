@@ -58,8 +58,13 @@ def test_the_path_is_the_brains_word_verbatim_and_never_guessed():
     for rp in ({}, None, "text", {"decision_path": ""}, {"decision_path": None}, {"decision_path": {"a": 1}},
                {"council": {"approve": 0, "total": 0}}):
         assert D.decision_path(rp) is None
-    assert D.is_shadow({"decision_path": "gate:ShadowGate"}) and D.is_shadow({"rejected_by": "ShadowGate"})
+    assert D.is_shadow({"decision_path": "gate:ShadowGate"})
     assert D.is_shadow({"decision_path": "GATE:shadowgate"})                 # compared lower-case
+    # a shadow SYMBOL row (NVDA since 2 Sep) carries rejected_by ShadowGate too, and WAS judged: its path is the
+    # council's or the grade path's, or absent on older rows. It is an ordinary brain row, never a witness.
+    for rp in ({"rejected_by": "ShadowGate", "decision_path": "council"},
+               {"rejected_by": "ShadowGate", "decision_path": "grade_path"}, {"rejected_by": "ShadowGate"}):
+        assert not D.is_shadow(rp)
     # an ordinary refusal is not a witness: another gate, the council, or no word at all
     for rp in ({"decision_path": "gate:NewsGate", "rejected_by": "NewsGate"}, {"decision_path": "council"},
                {"rejected_by": None}, {}, None, {"council": {"approve": 0, "total": 0}}):
@@ -117,6 +122,25 @@ def test_a_witness_under_the_v18_arm_is_stepped_over_too_and_alone_it_is_no_plan
             assert db.query(Signal).filter_by(signal_id="SH-PINE-WIT").one().system == "v18"
             assert D.newest_brain_signal(db, SYM).signal_id == "SH-PINE-OLD"
             assert D.newest_brain_signals(db, [SYM])[SYM].signal_id == "SH-PINE-OLD"
+        finally:
+            db.close()
+    finally:
+        _wipe()
+
+
+def test_a_judged_shadow_symbol_row_is_still_the_brains_newest_row(client):
+    """NVDA's shape: judged by the council, not dispatched, `rejected_by: ShadowGate`. It is the brain's verdict
+    on that symbol and must not be stepped over or called a witness."""
+    _wipe()
+    try:
+        _post(client, _mirror("SH-SYM-OLD"), age_min=20)
+        _post(client, _mirror("SH-SYM-NVDA", status="rejected", rejected_by="ShadowGate", decision_path="council",
+                              reason="SHADOW NVDA: council verdict APPROVE"))
+        db = SessionLocal()
+        try:
+            row = D.newest_brain_signal(db, SYM)
+            assert row.signal_id == "SH-SYM-NVDA" and not D.is_shadow(row.raw_payload)
+            assert D.newest_brain_signals(db, [SYM])[SYM].signal_id == "SH-SYM-NVDA"
         finally:
             db.close()
     finally:

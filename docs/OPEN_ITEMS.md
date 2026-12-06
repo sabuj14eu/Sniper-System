@@ -1,3 +1,22 @@
+## 2026-12-06 (16:30 UTC, window O) — bot window's 15:08 reply: the witness test is the PATH alone; ONE SIGNAL ROW PER ID LOSES A SYMBOL (code read, not counted)
+
+- **5.256 corrected before merge:** `is_shadow` reads `decision_path == gate:ShadowGate` only. `rejected_by:
+  ShadowGate` also sits on shadow-SYMBOL rows (NVDA since 2 Sep), which WERE judged; they stay ordinary brain rows.
+  **Left as it was, and said:** an NVDA row is stored `rejected` whatever the council's verdict was (the verdict
+  is in its `reason`), so every count of rejections holds council-APPROVE NVDA rows. Not changed in 5.256.
+- **NEW PLATFORM ITEM — the cause of the two "wrong symbol" tickets, by CODE READ (`webhooks.py` signal ingest):**
+  the platform keeps ONE row per `signal_id` and a later post with the same id OVERWRITES symbol, entry, stop and
+  target in place. The bot window says a Pine id carries no symbol (audit PINE-01): two symbols firing on one bar
+  share `PB-SELL-<bar time>`. Then the second symbol's mirror row replaces the first on the platform, and a BTC
+  trade stays joined to a row that now prints SILVER. Tickets 1968376617 and 1970266786 fit. **HOW MANY ids are
+  shared is NOT COUNTED** — the bot window's block L1 counts it in the journal; ours would be a count of v18
+  trades whose fill is far from the joined print. Nothing is to be corrected, deleted or re-keyed on this: the
+  key of a signal is a contract with both bots (append-only), and a fix is its own release with Shyam's word.
+- **Order agreed by the bot window:** our AS2 showing 5.256 → their deploy → `SHADOW_SYSTEMS=BSmt5` → EA18's first
+  alert. What must not happen before 5.256 is EA18's FIRST ALERT; the name in the list makes no row by itself.
+- **Session caller (their code read):** planned as a LIMIT away from price, dispatched as a MARKET order — our
+  0.08 target ÷ stop. Council-only since 1 Dec; has placed nothing since.
+
 ## 2026-12-06 (16:00 UTC, window O) — 5.256 BUILT (shadow-v1 + `decision_path`), NOT MERGED, NOT DEPLOYED
 
 - **What:** docs/CHANGELOG.md 5.256. A shadow witness is stepped over by the newest-brain-row readers and counted
@@ -6,9 +25,8 @@
 - **ORDER THAT MUST HOLD:** 5.256 on the box → then the brain's `SHADOW_SYSTEMS=BSmt5`. The other way round, a
   witness hides the approved Pine plan of the same bar on the planner, the brain view and the Radar.
 - **NOT WITNESSED:** no shadow row and no `decision_path` has ever arrived; every shape is the bot window's
-  description of 14:17 UTC. AS2 after the brain's restart is the first real read. If the mirror spells the two
-  keys differently, `is_shadow` is False and the masking returns — AS2 would show it as paths that are not
-  `gate:ShadowGate` on rows the brain says it only witnessed.
+  description of 14:17 UTC, its spelling confirmed by them at 15:08 UTC from their own builder and test. AS2
+  after EA18's first alert is the first real read on the box.
 - **STILL OPEN from the 15:00 entry, NOT in 5.256:** the S1 card reads `Signal.outcome`, which the brain never
   writes (its closes arrive at the decision door); S2 pools both `mt5` doors in its tables (only the witness
   count is apart); the two BTC tickets joined to another symbol's signal; `/live` 7.4 s; W4 not pasted.
