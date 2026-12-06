@@ -1,3 +1,92 @@
+## 2026-12-06 (window P, 23:18 UTC) — HC1: THE HIT CHECK REPLAYS EVERY NQ-EA PRINT TWO HOURS LATE. 5.257 IS ON THE BOX. READ THIS ENTRY FIRST
+
+**Witnessed (Shyam's HC1 paste, box, app 5.257, 8,150 NQ prints in 14 days, 13 symbols; the block is in
+`docs/BLOCKS_2026-12-06_WINDOW_P.md`, read-only, 159 s; its replay equals the page's on every row).**
+
+**The fault.** 8,134 of 8,150 NQ prints carry a fire time exactly **+2 h** after the platform heard them (audit
+EA-03 / DB-16, now measured: the EA stamps broker server time as UTC). `scripts/signal_hit_check.check_signal`
+starts its replay at `fired_at`, so the page looks at the market two hours after the print. On 1,848 of the 1,944
+DISAGREE rows the EA had already said its last word before the page's first bar opened.
+
+| same 7,457 prints (1m bars exist) | decided | win % | net R | AGREE | DISAGREE |
+|---|---|---|---|---|---|
+| page: 15m, clock as stored | 6,950 | 36.6 | -2193 | 3,248 | 1,704 |
+| 15m, clock -2 h | 7,159 | 48.7 | -683 | 4,592 | 559 |
+| 1m, clock as stored | 6,962 | 35.1 | -2407 | 3,420 | 1,882 |
+| 1m, clock -2 h | 7,196 | 51.1 | -425 | 5,123 | 341 |
+| the EA's own word | 5,495 | 49.7 | not stated | | |
+
+So the clock is the large error (12-16 points), bar size the small one (about 2). **Every NQ number on /dash/hits
+before this is fixed is a replay of the wrong two hours — do not read it.** The 43.7 % (status cancelled) against
+35.5 % (status closed) Shyam asked about is this artefact: with the clock corrected on 1m bars, EA-filled plans
+are 53.0 % (n 5,495) and never-filled plans 45.1 % (n 1,701); 1,737 of the 1,786 never-filled rows the page
+"decided" were filled on candles after the EA's order was already gone.
+
+**By plan kind, 1m bars, clock -2 h (decided / win % / net R; EA's own win %):** SCALP 3,174 / 56.1 / -200 (EA
+58.5) · M5 PULLBACK 1,161 / 48.5 / -35 (46.6) · SWING PULLBACK 316 / 51.6 / +10 (55.1) · RADAR 1,105 / 38.2 /
+-261 (32.5, of which 412 FALSE BREAK exits) · QML 1,072 / 51.6 / +33.5 (47.1) · SWING QML 309 / 55.0 / +31
+(48.4) · NY TRAP 59 — too small. These columns include never-filled plans; the EA's word does not.
+
+**By H1 (two rules, both the platform's own choice — the EA payload carries no H1 word):** pooled, AGAINST H1
+did better than WITH H1 under both: structure rule 54.3 % / -11 R (n 2,130) against 48.0 % / -212 R (n 1,805);
+EMA rule 54.5 % / +3 R against 49.1 % / -309 R; the EA's own word says the same (55.6 % against 48.9 %). The
+opposite of the v7 journal's counter-trend finding. ONE population (the EA's demo account), two witnesses of it:
+a note that may PROPOSE, never a justification (EVIDENCE AUTHORITY). Per kind the with/against cells of SWING
+PULLBACK, SWING QML and NY TRAP are under 100 decided.
+
+**NOT KNOWN:** what the 341 DISAGREE left on 1m bars are (387 FALSE BREAK exits sit in that set — the EA closes
+by its own rule, candles cannot see it; not counted apart); the R of a FALSE BREAK exit (the EA states no R);
+whether a never-filled plan's candle touch came while its order was still live (the split was made on the page's
+late clock only); why 390 `cancelled` rows carry no `plan_status`; the 4 prints stamped -46 h and 1 stamped +1 h.
+
+**Waiting for Shyam's word (nothing built):** (A) platform: the hit check starts a replay at the time the platform
+HEARD the print whenever the sender's fire time is later than that — a print cannot fire after it was heard, so no
+offset is guessed — and starts on the bar that opens AT the print, on 1m bars where they exist. A new labelled
+rule on the page, old numbers kept beside it. (B) EA / bot side: stamp UTC at the source (audit EA-03). (A) does
+not need (B).
+
+**After the merge, seen in the same paste:** app 5.257 · `hits-14` took 586 s (was 4,741 s; measured here 20 s —
+the box is 30x slower than my measurement and still fills its 600 s life: AMBER) · `evidence-lab` 628 s of 600 s ·
+sweeper 2,169 MB of 3,072 MB (71 %, AMBER) · `trade_links` RED: the 3 known tickets, still waiting for his word ·
+`shared_signal_ids` AMBER on the 43 old rows · `signal_arms` GREEN (NQ-EA 283 of 292 signals in 24 h).
+
+## 2026-12-06 (window P, after 21:35 UTC) — 5.257 MERGED ON SHYAM'S WORD (`dfd41c2`), NOT DEPLOYED; BOT NOTE J AND THE TERMINAL'S NOTE READ. READ THIS ENTRY FIRST, THEN THE ONE BELOW
+
+**State.** [#171](https://github.com/sabuj14eu/Sniper-System/pull/171) merged (GitHub's tests green). The box
+still runs 5.256 at `edeca1e` (Shyam's BS0, pasted). His first BS1 ran before the merge and refused, as built. **Owed:
+BS1, then BS2 twenty minutes later.**
+
+**The "before" reading (his BS2 on 5.256, twice):** `hits-14` computed in 4741.1 s, 4543.2 s, 4377.1 s (life 600 s);
+sweeper 2.686 GiB then 2.482 GiB of 3 GiB (89.5 %, 82.7 %); checks on the board 0 of 5 (they come with 5.257).
+
+**Telegram — two windows disagree, Shyam decides.** The Terminal (2.28.0, not witnessed) sends the V18 indicator
+and ZigZag lines and says the MT5 sensor EA line and the brain's trade line stay the platform's. The bot window
+(note J) asks to HOLD the EA line: with the Terminal's line it can be two or three messages per fire. Shyam asked
+for the EA line by name in this window, so it is in 5.257, ON by default, one switch on /telegram. **If he does
+not want it he unticks it; nothing else is needed.** Suggested by the Terminal, not built: put the sender's name
+on our second line so the three lines read apart on a phone.
+
+**Answered to both windows** (`docs/MESSAGE_TO_TERMINAL_AND_BOT_2026-12-06_F.md`; Shyam was handed the same text as a `.txt`):
+which key names the arm on `/api/v1/signals` (`system`, with `sent_signal_id` + `symbol`) and on `/api/v1/trades`
+(`account_login`, and `signal_id` = the row's unique key since 5.257).
+
+**From bot note J, recorded:**
+- The EA spells one SELL signal two ways (`PB-SELL--<n>` at placed/cancelled, `PB-SELL-<n>` at fill/close): an
+  off-by-one in the EA, not ours. The platform keeps them as two rows; no stored row is rewritten. Counts of EA
+  signals by id are too high by those pairs. The EA fix needs Shyam's word and a recompile (bot side).
+- The EA places its PULLBACK as a real resting LIMIT order on its own MT5 account (read from the repository file,
+  not the running one). So our message's "NOT TRADED" means: not by the brain, not by v7, not by this message.
+  The message already says only "This message places no order"; do not strengthen it.
+- Brain close rows (`kind: executor_outcome`, `system: "v18"`, sender in `sender_system` since today) are stored
+  in the decision stream by our code, not on a signal row. NOT witnessed on the box. **Before EA18 leaves shadow:**
+  check that no brain post to the SIGNAL door carries `system: "v18"` for an EA18-sent signal — under 5.257 it
+  would get its own v18 row instead of updating the mt5 row. If it does, the identity arm must be read from
+  `sender_system` (a new release, Shyam's yes).
+- NOT KNOWN: when TradingView ends (about 8 Dec per the bot note, about 20 Dec per the Terminal's).
+
+**Terminal's own faults it reported (theirs to fix, each needs Shyam's word):** `v18_parity.py`, the signal card and
+`linked_trade` join by signal id alone. No parity number from that script is to be used.
+
 ## 2026-12-06 (window P, late) — 5.257 BUILT ON SHYAM'S "APPROVED ALL": ROW IDENTITY, HIT-CHECK SPEED, FIVE CONTROL CHECKS, EA WATCH MESSAGE. NOT MERGED, NOT DEPLOYED. READ THIS ENTRY FIRST
 
 **State.** Branch `claude/cool-hopper-sy1nib`, version 5.257, full suite green. The box runs 5.256 (AS1 paste,

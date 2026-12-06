@@ -396,3 +396,402 @@ cd /srv/brotherbot && docker compose logs --no-log-prefix sweeper 2>&1 | grep -E
 ```
 
 **What it hides:** a compute still running prints no line at all; only a finished or failed one does.
+
+## HC1 — the hit check on the NQ families: clock, bar size, plan kind, H1, approved or not. Linux box: vmi3221804. Read-only
+
+Run on 5.257 or later (it stops below). About 160 s for 8,150 prints. Result of 6 Dec 23:18 UTC: `docs/OPEN_ITEMS.md`.
+
+```
+# HC1 - Linux box: vmi3221804 - READ-ONLY (SELECTs only, the database session is set read-only). Paste back everything it prints
+cd /srv/brotherbot && docker compose exec -T app python - <<'PY'
+import sys
+import time
+from bisect import bisect_left, bisect_right
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import or_, text
+
+from app.database import SessionLocal
+from app.models.platform import EngineeringCheck
+from app.models.trading import Candle, Signal
+from app.services.collector import resolve_detailed
+from app.services.ea_performance import _TERMINAL_LOSS, _TERMINAL_WIN, kind_of
+from app.services.market_time import aware
+from app.services.structure import HH_HL, LH_LL, UNKNOWN, classify
+from app.version import VERSION
+from scripts import signal_hit_check as H
+
+DAYS, HORIZON_H, SMALL = 14, 48, 100
+TFS = (("15m", 15), ("5m", 5), ("1m", 1))
+NEED = {"5m": 3, "1m": 12}                      # fine bars a 15m bucket must hold to count as covered
+KIND_NAME = {"PULLBACK": "M5 PULLBACK", "SWING PB": "SWING PULLBACK"}
+KIND_ORDER = ("SCALP", "M5 PULLBACK", "SWING PULLBACK", "RADAR", "QML", "SWING QML", "NY TRAP")
+APPROVED = ("approved", "executed", "closed")
+T0 = time.time()
+print(f"HC1 - HIT CHECK, NQ FAMILIES, {DAYS} DAYS - READ-ONLY - app version {VERSION}")
+if tuple(int(x) for x in VERSION.split(".")[:2]) < (5, 257):
+    print("STOPPED: this box runs a version below 5.257 - the hit check there takes over an hour. Nothing was read.")
+    sys.exit(0)
+
+
+class B:
+    __slots__ = ("ts", "high", "low", "close")
+
+    def __init__(self, ts, high, low, close):
+        self.ts, self.high, self.low, self.close = ts, high, low, close
+
+
+def twin(d, e, sl, tp, bars):
+    """Same rule as the lab's replay, but it also says WHICH bar filled and which bar ended it."""
+    fill = None
+    for i, c in enumerate(bars):
+        if fill is None:
+            if not (c.low <= e if d == "BUY" else c.high >= e):
+                continue
+            fill = i
+        hs = c.low <= sl if d == "BUY" else c.high >= sl
+        ht = c.high >= tp if d == "BUY" else c.low <= tp
+        if hs:
+            return "SL", fill, i, ht
+        if ht:
+            return "TP1", fill, i, False
+    return ("TIMEOUT" if fill is not None else "NO-FILL"), fill, None, False
+
+
+MISMATCH = Counter()
+
+
+def replay(d, e, sl, tp, bars, max_bars, ticket, start):
+    if not bars:
+        return {"candle_outcome": "OPEN" if NOW < start + timedelta(hours=HORIZON_H) else "NO_DATA", "r": None, "entry_touched": None, "fill": None, "end": None, "both": False, "bars": bars}
+    res = resolve_detailed(d, e, sl, tp, bars)
+    out, fill, end, both = twin(d, e, sl, tp, bars)
+    if out != res["outcome"]:
+        MISMATCH["twin"] += 1
+    outcome = res["outcome"]
+    full = len(bars) >= max_bars
+    if outcome == "TIMEOUT" and not full:
+        outcome = "OPEN"
+    if outcome == "NO-FILL" and not full and not ticket:
+        outcome = "OPEN"
+    return {"candle_outcome": outcome, "r": res["r"], "entry_touched": fill is not None, "fill": fill, "end": end,
+            "both": both, "bars": bars}
+
+
+def verdict(x, w2, ticket):
+    o = x["candle_outcome"]
+    if o == "NO_DATA":
+        return "NOT MEASURED"
+    if o in ("TP1", "SL") and x["both"]:
+        return "CANNOT SEPARATE"
+    if o == "OPEN":
+        return "OPEN"
+    if o == "NO-FILL" and ticket:
+        return "DISAGREE"
+    if o in ("NO-FILL", "TIMEOUT") and not w2:
+        return "ONE WITNESS"
+    return H.compare(o, w2, ticket)
+
+
+def cell(xs):
+    tp = [x["r"] for x in xs if x["candle_outcome"] == "TP1" and x["r"] is not None]
+    sl = sum(1 for x in xs if x["candle_outcome"] == "SL")
+    dec = len(tp) + sl
+    return {"n": len(xs), "dec": dec, "tp": len(tp), "sl": sl, "net": sum(tp) - sl,
+            "touched": sum(1 for x in xs if x["entry_touched"])}
+
+
+def show(c):
+    win = f"{100 * c['tp'] / c['dec']:5.1f}%" if c["dec"] else "   - "
+    return f"dec {c['dec']:>4} TP1 {c['tp']:>4} SL {c['sl']:>4} win {win} R {c['net']:>+8.2f}{'*' if c['dec'] < SMALL else ' '}"
+
+
+def ea_word(rows):
+    w = sum(1 for r in rows if r["plan_status"] in _TERMINAL_WIN)
+    lo = sum(1 for r in rows if r["plan_status"] in _TERMINAL_LOSS)
+    fb = sum(1 for r in rows if r["plan_status"] == "FALSE BREAK")
+    win = f"{100 * w / (w + lo):5.1f}%" if (w + lo) else "   - "
+    return f"EA says: dec {w + lo:>4} win {win}{'*' if (w + lo) < SMALL else ' '}(false break {fb})"
+
+
+def epoch(v):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        try:
+            t = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+            return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+    if v > 1e12:
+        v /= 1000.0
+    return datetime.fromtimestamp(v, tz=timezone.utc) if v > 1e9 else None
+
+
+db = SessionLocal()
+try:
+    if db.bind.dialect.name == "postgresql":
+        db.execute(text("SET TRANSACTION READ ONLY"))
+    now = NOW = H._now()
+    since = now - timedelta(days=DAYS)
+    sigs = (db.query(Signal).filter(Signal.created_at >= since, Signal.created_at <= now,
+                                    or_(Signal.system == "NQ-EA", Signal.signal_id.like("NQ:%")))
+            .order_by(Signal.created_at.asc()).all())
+    print(f"window {since:%d %b %H:%M} -> {now:%d %b %H:%M} UTC (by the time the platform first heard the print) | NQ prints: {len(sigs)}")
+    if not sigs:
+        print("STOPPED: no NQ print in the window.")
+        sys.exit(0)
+
+    # ---- 0. the clock: the EA's own fire time against the platform's receipt clock ----
+    gaps = Counter()
+    prompt = Counter()
+    for s in sigs:
+        if s.fired_at is None:
+            gaps["no fire time on the row"] += 1
+            continue
+        g = (aware(s.fired_at) - aware(s.created_at)).total_seconds()
+        k = round(g / 3600)
+        if abs(g - k * 3600) <= 300:
+            prompt[k] += 1
+            gaps[f"fire time is {k:+d} h from receipt (within 5 min)"] += 1
+        else:
+            gaps["not on a whole hour (heard late, or sent again later)"] += 1
+    K = prompt.most_common(1)[0][0] if prompt else 0
+    share = 100 * prompt[K] / sum(prompt.values()) if prompt else 0.0
+    print("\n== 0. CLOCK - the EA's fire time minus the time the platform heard it ==")
+    for name, n in gaps.most_common():
+        print(f"   {n:>6}  {name}")
+    print(f"   -> clock shift used for the FIXED CLOCK columns: {K:+d} h (seen on {share:.1f}% of the prints heard on time)"
+          + ("" if share >= 95 else "   WARNING: MIXED - do not trust the FIXED CLOCK columns"))
+    SHIFT = timedelta(hours=K)
+
+    # ---- load the bars once per symbol ----
+    syms = sorted({s.symbol for s in sigs if s.symbol})
+    first = since - timedelta(days=15)
+    feed, opened, cover, hours = {}, {}, {}, {}
+    sb = {}
+    for sym in syms:
+        sb[sym] = H._SymbolBars(db.query(Candle).filter(Candle.symbol == sym, Candle.tf == "15m", Candle.ts >= first,
+                                                        Candle.ts <= now).order_by(Candle.ts.asc()).all(), aware(first))
+        b15 = [b for b, t in zip(sb[sym].bars, sb[sym].opened_at) if t + timedelta(minutes=15) <= now]
+        feed[sym, "15m"], opened[sym, "15m"] = b15, [aware(b.ts) for b in b15]
+        for tf, mins in TFS[1:]:
+            rows = db.query(Candle.ts, Candle.high, Candle.low, Candle.close).filter(
+                Candle.symbol == sym, Candle.tf == tf, Candle.ts >= since - timedelta(days=1), Candle.ts <= now).order_by(Candle.ts.asc()).all()
+            fb = [B(aware(t), h, lo, c) for t, h, lo, c in rows if aware(t) + timedelta(minutes=mins) <= now]
+            feed[sym, tf], opened[sym, tf] = fb, [b.ts for b in fb]
+            per = Counter(int(b.ts.timestamp()) // 900 for b in fb)
+            bad, acc = [0], 0
+            for t in opened[sym, "15m"]:
+                acc += 0 if per.get(int(t.timestamp()) // 900, 0) >= NEED[tf] else 1
+                bad.append(acc)
+            cover[sym, tf] = bad
+        hb, grp = [], defaultdict(list)
+        for b, t in zip(b15, opened[sym, "15m"]):
+            grp[t.replace(minute=0, second=0, microsecond=0)].append(b)
+        for t in sorted(grp):
+            if len(grp[t]) == 4:
+                hb.append(B(t, max(x.high for x in grp[t]), min(x.low for x in grp[t]), grp[t][-1].close))
+        hours[sym] = (hb, [x.ts + timedelta(hours=1) for x in hb], {})
+
+    def after(sym, tf, start, n, inclusive):
+        o = opened[sym, tf]
+        i = bisect_left(o, start) if inclusive else bisect_right(o, start)
+        return feed[sym, tf][i:i + n]
+
+    def h1(sym, at):
+        hb, closed, memo = hours[sym]
+        hi = bisect_right(closed, at)
+        if hi not in memo:
+            win = hb[max(0, hi - 120):hi]
+            st = classify(win)["state"]
+            a = "UP" if st == HH_HL else "DOWN" if st == LH_LL else "UNKNOWN" if st == UNKNOWN else "NEUTRAL"
+            b = "UNKNOWN"
+            if len(win) >= 60:
+                e20 = e50 = win[0].close
+                for x in win[1:]:
+                    e20 += (x.close - e20) * 2 / 21
+                    e50 += (x.close - e50) * 2 / 51
+                c = win[-1].close
+                b = "UP" if (c > e50 and e20 > e50) else "DOWN" if (c < e50 and e20 < e50) else "NEUTRAL"
+            memo[hi] = (a, b)
+        return memo[hi]
+
+    def side(direction, trend):
+        if trend in ("NEUTRAL", "UNKNOWN"):
+            return trend.lower()
+        return "with" if (direction == "BUY") == (trend == "UP") else "against"
+
+    # ---- one record per NQ print ----
+    R = []
+    for s in sigs:
+        p = s.raw_payload or {}
+        r = H.check_signal(db, s, now, HORIZON_H, sb.get(s.symbol))
+        k = KIND_NAME.get(kind_of(p), kind_of(p))
+        s0 = aware(s.fired_at or s.created_at)
+        c0 = s0 - SHIFT if s.fired_at is not None else s0
+        ticket = bool(r["exec_ticket"] or r["broker_ticket"])
+        last = epoch(p.get("ts"))
+        rec = {"page": r, "kind": k, "status": s.status, "plan_status": str(p.get("plan_status") or ""), "event": str(p.get("event") or ""),
+               "w2": r["witness2"], "who": r["witness2_who"], "ticket": ticket, "s0": s0, "c0": c0,
+               "last": (last - SHIFT) if last else None, "levels": r["candle_outcome"] != "NO_LEVELS", "sym": s.symbol, "x": {}}
+        if rec["levels"] and s.symbol in sb:
+            for tf, mins in TFS:
+                mb = HORIZON_H * 60 // mins
+                rec["x"][tf, "stored"] = replay(s.direction, s.entry, s.sl, s.tp1, after(s.symbol, tf, s0, mb, False), mb, ticket, s0)
+                rec["x"][tf, "fixed"] = replay(s.direction, s.entry, s.sl, s.tp1, after(s.symbol, tf, c0, mb, True), mb, ticket, c0)
+            mine = rec["x"]["15m", "stored"]["candle_outcome"]
+            if mine != r["candle_outcome"]:
+                MISMATCH[f"page says {r['candle_outcome']}, this block's same replay says {mine}"] += 1
+            # is the fine feed there for the whole stretch this print needs?
+            o15 = opened[s.symbol, "15m"]
+            for tf, mins in TFS[1:]:
+                ends, whole = [], False
+                for v in ("stored", "fixed"):
+                    x = rec["x"][tf, v]
+                    if x["end"] is None:
+                        whole = True
+                    else:
+                        ends.append(x["bars"][x["end"]].ts)
+                i0 = max(0, bisect_right(o15, c0) - 1)
+                if whole or not ends:
+                    i1 = min(len(o15), bisect_right(o15, s0) + HORIZON_H * 4)
+                else:
+                    i1 = bisect_right(o15, max(ends))
+                bad = cover[s.symbol, tf]
+                rec["cov", tf] = bool(rec["x"][tf, "fixed"]["bars"]) and i1 > i0 and (bad[i1] - bad[i0] == 0)
+            ta, tb = h1(s.symbol, c0)
+            rec["h1a"], rec["h1b"] = side(s.direction, ta), side(s.direction, tb)
+        R.append(rec)
+
+    L = [r for r in R if r["x"]]
+    fam = Counter(H.family_of(r["page"]) for r in R)
+    print("\n== 1. WHO IS COUNTED ==")
+    print("   families: " + " | ".join(f"{k} {v}" for k, v in fam.most_common()))
+    print("   the page's verdicts on these prints, now: " + " | ".join(f"{k} {v}" for k, v in Counter(r["page"]["verdict"] for r in R).most_common()))
+    print(f"   prints with entry, SL and TP1 and candles to replay: {len(L)} of {len(R)}")
+
+    # ---- Q1 ----
+    D = [r for r in L if r["page"]["verdict"] == "DISAGREE"]
+    print(f"\n== Q1. THE DISAGREE ROWS (page rule: 15m bars, clock as stored) - {len(D)} now ==")
+    pair = Counter((r["page"]["candle_outcome"], r["w2"], r["who"] or "ticket only") for r in D)
+    for (co, w2, who), n in pair.most_common():
+        print(f"   {n:>6}  candles say {co:<8} | {who} says {w2 or 'nothing (a ticket exists)'}")
+    print(f"   -> candles SL while the second witness says TP: {sum(n for (co, w2, _), n in pair.items() if co == 'SL' and w2 == 'TP')}"
+          f" | candles TP1 while it says SL: {sum(n for (co, w2, _), n in pair.items() if co == 'TP1' and w2 == 'SL')}")
+    print("   the EA's own last word on these rows: " + " | ".join(f"{k or '(none)'} {v}" for k, v in Counter(r["plan_status"] for r in D).most_common(8)))
+
+    def one_bar(r):
+        x = r["x"]["15m", "stored"]
+        s = r["page"]
+        lo, hi = min(s["entry"], s["sl"], s["tp1"]), max(s["entry"], s["sl"], s["tp1"])
+        bars = x["bars"] if x["end"] is None else x["bars"][:x["end"] + 1]
+        return any(b.low <= lo and b.high >= hi for b in bars)
+
+    cs = [r for r in L if r["page"]["verdict"] == "CANNOT SEPARATE"]
+    print(f"   one 15m bar holds entry, SL and TP1: {sum(1 for r in D if one_bar(r))} of the {len(D)} DISAGREE rows")
+    print(f"   the fill and the end are in the same 15m bar: {sum(1 for r in D if r['x']['15m', 'stored']['end'] is not None and r['x']['15m', 'stored']['end'] == r['x']['15m', 'stored']['fill'])}")
+    print(f"   apart from these, the page already sets aside {len(cs)} NQ rows as CANNOT SEPARATE (first bar that touched a level touched both); "
+          f"one bar holds all three levels on {sum(1 for r in cs if one_bar(r))} of them")
+    over = sum(1 for r in D if r["last"] and r["x"]["15m", "stored"]["bars"] and r["last"] <= r["x"]["15m", "stored"]["bars"][0].ts)
+    print(f"   the EA's last word (fixed clock) came BEFORE the page's first replay bar opened: {over} of {len(D)}")
+    for tf, _ in TFS:
+        dd = [r for r in D if tf == "15m" or r.get(("cov", tf))]
+        vv = Counter(verdict(r["x"][tf, "fixed"], r["w2"], r["ticket"]) for r in dd)
+        print(f"   same rows, FIXED CLOCK, {tf:>3} bars ({len(dd)} rows with bars): " + " | ".join(f"{k} {v}" for k, v in vv.most_common()))
+
+    # ---- Q2 ----
+    print("\n== Q2. THE REPLAY AGAIN - 15m next to 5m and 1m (same prints on each line group; * = under 100 decided: too small) ==")
+    for tf, _ in TFS:
+        rows = [r for r in L if tf == "15m" or r.get(("cov", tf))]
+        print(f"   -- prints with {tf} bars for the whole stretch: {len(rows)} of {len(L)}")
+        labels = [("15m clock as stored (the page)", ("15m", "stored")), ("15m fixed clock", ("15m", "fixed"))]
+        if tf != "15m":
+            labels += [(f"{tf} clock as stored", (tf, "stored")), (f"{tf} fixed clock", (tf, "fixed"))]
+        for label, key in labels:
+            xs = [r["x"][key] for r in rows]
+            vv = Counter(verdict(r["x"][key], r["w2"], r["ticket"]) for r in rows)
+            print(f"      {label:<31} {show(cell(xs))} | never touched {sum(1 for x in xs if x['candle_outcome'] == 'NO-FILL'):>4}"
+                  f" | both in one bar {sum(1 for x in xs if x['both']):>4} | AGREE {vv['AGREE']:>4} DISAGREE {vv['DISAGREE']:>4}")
+        print(f"      {ea_word(rows)}")
+        if tf != "15m":
+            mv = Counter((r["x"]["15m", "stored"]["candle_outcome"], r["x"][tf, "fixed"]["candle_outcome"]) for r in rows)
+            print("      page result -> this result: " + " | ".join(f"{a}->{b} {n}" for (a, b), n in mv.most_common(9)))
+            early = sum(1 for r in rows if r["x"][tf, "fixed"]["end"] is not None and r["x"]["15m", "stored"]["bars"]
+                        and r["x"][tf, "fixed"]["bars"][r["x"][tf, "fixed"]["end"]].ts < r["x"]["15m", "stored"]["bars"][0].ts)
+            print(f"      ended on {tf} bars before the page's first replay bar even opened: {early}")
+
+    # ---- Q3 ----
+    kinds = [k for k in KIND_ORDER if any(r["kind"] == k for r in L)] + sorted({r["kind"] for r in L} - set(KIND_ORDER))
+
+    def line(label, rows):
+        fine = [r for r in rows if r.get(("cov", "1m"))]
+        return (f"   {label:<31} n {len(rows):>5} | page: {show(cell([r['x']['15m', 'stored'] for r in rows]))} | fixed clock 15m: "
+                f"{show(cell([r['x']['15m', 'fixed'] for r in rows]))} | fixed 1m (n {len(fine)}): {show(cell([r['x']['1m', 'fixed'] for r in fine]))} | {ea_word(rows)}")
+
+    print("\n== Q3. BY PLAN KIND AND BY H1 (H1 = the platform's structure rule on closed 1h bars built from the 15m feed, read at the fixed-clock print time) ==")
+    for k in kinds:
+        kr = [r for r in L if r["kind"] == k]
+        print(line(k + " - all", kr))
+        for a in ("with", "neutral", "against", "unknown"):
+            ar = [r for r in kr if r["h1a"] == a]
+            if ar or a != "unknown":
+                print(line(f"   {a} H1", ar))
+    print("   -- all kinds together, H1 by the structure rule, then by a second rule (close and EMA20 against EMA50 on 1h) --")
+    for name, key in (("structure", "h1a"), ("EMA", "h1b")):
+        for a in ("with", "neutral", "against", "unknown"):
+            ar = [r for r in L if r[key] == a]
+            if ar or a != "unknown":
+                print(line(f"{name}: {a} H1", ar))
+
+    # ---- Q4 ----
+    print("\n== Q4. 'APPROVED' ON THIS PAGE = the row's status is approved, executed or closed ==")
+    for st, n in Counter(r["status"] for r in R).most_common():
+        rows = [r for r in L if r["status"] == st]
+        print(f"   status {st or '(blank)':<10} n {n:>5} | page: {show(cell([r['x']['15m', 'stored'] for r in rows]))} | entry touched on candles {sum(1 for r in rows if r['x']['15m', 'stored']['entry_touched']):>5}"
+              f" | EA's last word: " + ", ".join(f"{k or '(none)'} {v}" for k, v in Counter(r["plan_status"] for r in rows).most_common(4)))
+    ap, na = [r for r in L if r["status"] in APPROVED], [r for r in L if r["status"] not in APPROVED]
+    print(line("APPROVED (EA says filled)", ap))
+    print(line("NOT APPROVED", na))
+    for k in kinds:
+        print(line(f"   {k}: approved", [r for r in ap if r["kind"] == k]))
+        print(line(f"   {k}: not approved", [r for r in na if r["kind"] == k]))
+    when = defaultdict(list)
+    for r in na:
+        x = r["x"]["15m", "stored"]
+        if x["candle_outcome"] not in ("TP1", "SL"):
+            continue
+        t = x["bars"][x["fill"]].ts
+        if r["last"] is None:
+            when["EA gave no time"].append(x)
+        elif t >= r["last"]:
+            when["candle fill AFTER the EA's last word (order already gone or never placed)"].append(x)
+        elif t + timedelta(minutes=15) <= r["last"]:
+            when["candle fill BEFORE the EA's last word"].append(x)
+        else:
+            when["same 15m bar as the EA's last word"].append(x)
+    print("   not-approved rows the page counts as decided - when did the candles 'fill' them?")
+    for name, xs in sorted(when.items(), key=lambda kv: -len(kv[1])):
+        print(f"      {name:<76} {show(cell(xs))}")
+
+    # ---- feeds and self-checks ----
+    print("\n== FEEDS AND SELF-CHECKS ==")
+    for sym in syms:
+        for tf, _ in TFS:
+            f = feed[sym, tf]
+            print(f"   {sym:<10} {tf:>3} closed bars {len(f):>6}" + (f" | {f[0].ts if tf != '15m' else aware(f[0].ts):%d %b %H:%M} -> {f[-1].ts if tf != '15m' else aware(f[-1].ts):%d %b %H:%M} UTC" if f else " | NONE"))
+    print("   this block's replay against the page's own, row by row: " + ("SAME on every row" if not MISMATCH else " | ".join(f"{k}: {v}" for k, v in MISMATCH.items())))
+    names = ("shared_signal_ids", "trade_links", "snapshot_cadence", "sweeper_memory", "signal_arms")
+    for c in db.query(EngineeringCheck).filter(EngineeringCheck.name.in_(names)).order_by(EngineeringCheck.name).all():
+        print(f"   check {c.status} | {c.name} | {(c.detail or '')[:200]}")
+    print(f"== HC1 done in {time.time() - T0:.0f} s - nothing was written ==")
+finally:
+    db.rollback()
+    db.close()
+PY
+```
+
+**What it hides:** one whole-hour shift is applied to every NQ row; H1 is the platform's rule, not the EA's; the
+under-100 mark is on decided trades; no spread or costs; the EA's net R is not shown (it states none).
+
