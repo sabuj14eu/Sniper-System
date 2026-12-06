@@ -1,4 +1,22 @@
-## 2026-12-06 (window P, box clock 17:03 UTC) — WR1 + SI2 READ; SW2 REFUSED ITSELF (2,584 MB free on the box); SW3 owed. READ THIS ENTRY FIRST, THEN THE ONE BELOW
+## 2026-12-06 (window P, box clock 17:20 UTC) — SW3 READ: `hits-14` HAS NOT FINISHED ONCE IN 72 MINUTES; EVERY MB WAS GAINED WHILE IT AND `evidence-lab` WERE ALIVE. READ THIS ENTRY FIRST, THEN THE TWO BELOW
+
+- **SW3 (his paste, the sweeper's own log since its start 16:06:59):** 25 sweeps; 84 MB → 1,396 MB in the first, about
+  1.8–2.3 GB from the third on, 2,605 MB at 17:20. **MB gained with no background thread alive: 0.** Gains while `hits-14`
+  was alive 3,633 MB, while `evidence-lab` was alive 3,631 MB (one gain counts for every thread alive: present, not proven
+  the cause; memory given back is not subtracted).
+- **Snapshot computes logged in those 72 minutes:** `evidence-lab` 3 (552–905 s, against its 600 s life: it starts again
+  as soon as it ends); `lane-cells` 6, `lane-cells-v2` 6, `macro-engine` 6; **`hits-14` 0; `source-cards` 0.** Whether
+  `hits-14` is still running or failing each time is NOT SEEN: SW3's filter did not match the "compute failed" line.
+  Block **SW4** (blocks file) reads that line and counts the signals of the last 14 days by arm. Owed: his paste.
+- **Code read (not measured):** `scripts.signal_hit_check.run(days=14, include_all=True)` checks EVERY print of every arm:
+  one candle query of 192 rows, plus the executor's and the broker's rows, PER SIGNAL, and then reads 74 days of 15m bars
+  per symbol a second time. With the MT5 EA posting, the population is no longer the few hundred prints it was built for.
+- **Direction, NOT built, to be measured before and after (compute seconds, process MB):** read each symbol's bars once
+  and serve every signal of that symbol from them; no rule of the hit check changes. Then, if memory still stays, run the
+  snapshot computes in a child process so the memory goes back when it ends.
+- **The restart cause itself is still NOT SEEN** (no kernel access for this user; docker keeps 4 minutes of events).
+
+## 2026-12-06 (window P, box clock 17:03 UTC) — WR1 + SI2 READ; SW2 REFUSED ITSELF (2,584 MB free on the box); SW3 pasted (entry above)
 
 - **WR1 — win rate from the broker's closed rows alone (his paste; one ticket one trade; receipt times 7 Aug – 4 Dec):**
   **v18 account: 212 closed, 116 won, 96 lost = 54.7 %, net −501.60.** By the id's own letters, same-instrument links only:

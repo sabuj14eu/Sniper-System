@@ -388,3 +388,11 @@ PY
 
 **What it hides:** a gain is filed under EVERY thread alive at that second, so the thread list says "present", never
 "cause"; memory given back is not subtracted; the log starts at the container's last start.
+
+## SW4 — is `hits-14` failing or still running, and how many signals it has to check. Linux box: vmi3221804. Read-only
+
+```
+cd /srv/brotherbot && docker compose logs --no-log-prefix sweeper 2>&1 | grep -E 'snapshot (hits-14|source-cards)|compute failed' | cut -c1-230 | tail -6; echo "lines above: hits-14 / source-cards / any failed compute (none printed = none logged)"; docker compose exec -T app python -c "from datetime import timedelta;from sqlalchemy import func;from app.database import SessionLocal as S;from app.models.trading import Signal as G;from app.models.user import utcnow;db=S();print('signals created in the last 14 days, by arm:',dict(db.query(G.system,func.count()).filter(G.created_at>=utcnow()-timedelta(days=14)).group_by(G.system).all()));print('== SW4 done ==')"
+```
+
+**What it hides:** a compute still running prints no line at all; only a finished or failed one does.
