@@ -34,6 +34,7 @@ RULE = "page-access-v1"
 # (path, also everything under it?) — GET
 _GET_EXACT = {
     "/desk", "/desk/legend", "/desk/macro", "/desk/news-state",   # Trade Desk and its read-only sub-pages
+    "/desk/context", "/desk/evidence",                            # v5.255: the same read-only sections /desk drew until 5.254, on their own pages
     "/v7",                                                        # v7 Desk
     "/live", "/feed", "/signals",                                 # Live, Signal Feed, Signal History
     "/chart", "/chart/candles.json", "/chart/levels.json",        # Chart; the Terminal's sign-in probe and forming bar

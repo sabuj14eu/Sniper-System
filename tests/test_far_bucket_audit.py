@@ -171,7 +171,7 @@ def test_ny_card_carries_refresh_identity_and_separation(client, user_client):
     assert "as_of" in ny and "last_closed_bar_ts" in ny
     # v5.11 — the session state is LIVE and stayed on the desk; only the
     # research moved. Both halves are asserted so neither can quietly go.
-    page = user_client.get("/desk").text
+    page = user_client.get("/desk?view=full&view=full").text
     assert "CURRENT SESSION STATE" in page
     assert "as of" in page
     assert "View Evidence Lab" in page         # and the research is reachable

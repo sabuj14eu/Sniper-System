@@ -1,3 +1,39 @@
+## 2026-12-06 (12:00 UTC, window O) — 5.255 BUILT, NOT MERGED, NOT DEPLOYED: the desk in three pages; EA18 rows the brain decided are read as the brain's
+
+- **Box last witnessed (Shyam's paste, 6 Dec):** branch `claude/quirky-davinci-8wvfxd`, head `ebfd1ed`, `app 5.254`.
+- **OWED — the gain as a number.** Before (5.254): `/desk?symbol=BTC` 62.2 s, `/live` 33.7, `/desk` 23.4,
+  `/desk?symbol=LTC` 22.1, `/desk?symbol=GOLD` 14.1, `/radar` 11.9, `/live/journal` 11.7, `/evidence-board` 11.2.
+  After: NOT MEASURED. Block AR2 times `/desk`, `/desk/context`, `/desk/evidence` and `/desk?view=full` (the old
+  page) in one run. Falsifier: if `/desk?symbol=GOLD` is not well under the `view=full` time in that same run, the
+  split did not buy what it was built for and the first page is profiled again.
+- **NOT EXPLAINED:** BTC 62 s on the old page (never profiled). **NOT ADDRESSED:** `/live` 33.7 s (AT RISK),
+  `/radar`, `/live/journal`, `/evidence-board`. Next read: `scripts.page_timing --profile /live`.
+- **SENDER TODAY (bot window, 6 Dec 11:15 UTC):** TradingView is the sender (15 `BSv18` + 8 `SC-` since 3 Dec); EA18
+  has sent nothing since 3 Dec. Shyam, 6 Dec: the TradingView subscription ends very soon. The bot window's rule:
+  EA18 is switched on after about 100 matched fires and the TradingView alerts are deleted in the same hour — never
+  two senders. **If the subscription ends before EA18 is on, the brain receives no alert at all. Whether to switch
+  before 100 matched fires is Shyam's decision, with the bot window; nothing on the platform decides it.**
+- **`brain-door-v1` rests on two keys the brain's mirror writes (`council` as an object, `executor_account`).**
+  Read from `brother-brain-v2/brain/src/platform_mirror.py` on 6 Dec, not from a stored row: no EA18 row the brain
+  decided has been seen by this window. Falsifier: after EA18's first decided alert, block AR3 must show its rows
+  as `BRAIN label BSmt5`; a line `UNKNOWN label BSmt5` means the mirror's shape is not what was read and the
+  planner shows no plan for those rows (the safe side, and a finding).
+- **NOT DONE — S2 card (`/sources`, `signal_senders`):** rows under `mt5` are one card, so the EA's journal lines
+  and EA18 alerts the brain decided are counted together there. Split by door before EA18's numbers are read.
+- **NOT DONE — Signal Feed:** a `v18` row's door still reads "the six-agent council"; the bot window says about
+  three of four Pine fills took the grade path. Which path decided a row is not stored on the platform's row.
+- **BIAS BOUNDARIES (bot window), recorded, NOT displayed:** AUDUSD GBPUSD NZDUSD USDCAD USDCHF LTC got a bias row
+  on 3 Dec; AAPL ANT ADA BNB DOT SOL EURGBP EURJPY GBPJPY US500 GER40 on 6 Dec 11:09 UTC (`source: market_engine`,
+  no council opinion). VIX: none. A lane row records the bias at its birth, so rows before these dates sit in the
+  UNKNOWN cell by construction; a with / against-bias cut for these symbols starts at its date and has n = 0 today.
+- **A test that failed on weekends — CLOSED in this release.**
+  `tests/test_data_health_5225.py::test_the_snapshot_holds_the_same_validators_numbers_as_the_orm_read` seeded its
+  30-bar hole 30 h before the wall clock; on a Sunday that is Saturday 06:15 UTC, where the validator counts no gap
+  while the market is shut. Proof: CI on the SAME commit `ebfd1ed` was green on Thu 3 Dec and red on Sun 6 Dec; the
+  same series ending Wed 9 Dec reads `gaps 1`. The seed now pins the hole to Tuesday-Thursday. The validator is
+  untouched. Suite with 5.255, run on a Sunday: 2683 passed, 50 skipped, 0 failed.
+- Notes written: `docs/MESSAGE_TO_TERMINAL_2026-12-06.md`, `docs/MESSAGE_TO_BOT_SIDE_2026-12-06.md`.
+
 ## 2026-12-04 (00:00 UTC, window N) — 5.254 MERGED, NOT DEPLOYED: the planner no longer lets an EA row hide the brain's plan
 
 - Box last witnessed: `app 5.252`, head `72b0af4`. 5.253 and 5.254 NOT SEEN on the box (one line: AQ1).

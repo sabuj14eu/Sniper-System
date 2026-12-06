@@ -122,14 +122,14 @@ def test_the_desk_and_the_chart_render_for_each_through_the_single_stock_branch(
     """Render the branch: v5.14 shipped a 500 on a single stock's page because every test rendered GOLD."""
     for tf in ("15m", "1h", "4h"):
         _bars(client, f"{symbol}.NAS-24", tf, base, 200)
-    desk = user_client.get(f"/desk?symbol={symbol}")
+    desk = user_client.get(f"/desk?view=full&view=full&symbol={symbol}")
     assert desk.status_code == 200, desk.text[:300]
     assert f"Evidence verdict — V1 beside V2 · {symbol}" in desk.text
     for lane in ("⚡ Scalp", "🟩 Intraday", "🕐 Session", "🟪 Swing"):
         assert lane in desk.text
     chart = user_client.get(f"/chart?symbol={symbol}")
     assert chart.status_code == 200, chart.text[:300]
-    j = client.get(f"/api/v1/market/desk?symbol={symbol}", headers=H).json()
+    j = client.get(f"/api/v1/market/desk?view=full&view=full&symbol={symbol}", headers=H).json()
     assert j["symbol"] == symbol and [ln["c"]["engine"] for ln in j["desk"]["lanes"]] == \
         ["scalp-v1", "auto-v1", "session-v1", "swing-v1"]
     assert all(not r["backed_off"] for r in j["verdict_board"]["rows"]), "no cell borrows another asset's depth"

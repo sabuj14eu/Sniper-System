@@ -34,6 +34,7 @@ from app.services.bar_clock import bar_age
 from app.services.market_time import (TF_MINUTES, aware, closed_only,
                                       market_reference_time)
 from app.services.precision import px_round
+from app.services.read_cache import ttl_cache as _ttl_cache
 from app.services.scanner import STALE_BARS, atr, structure_state
 
 SWING_TF = "4h"
@@ -289,20 +290,44 @@ def tf_candidate(db: Session, symbol: str, tf: str = SWING_TF,
             "distance": distance_note(last, entry, atr_val, order_type)}
 
 
+@_ttl_cache(60)
+def _setup_class_rounds(db: Session) -> dict:
+    """{(structure, side): [auto_r, ...]} over every EVALUATED round of the comparison lab, in row order.
+
+    v5.255 — WHY THIS EXISTS. `setup_class_history` loaded every evaluated `decision_records` row as a full
+    ORM object and filtered it in Python, and `desk_view` asked it once per lane that held a setup: the box's
+    profile of 6 Dec 2026 shows three calls and 3.4 s on one Trade Desk load, for three numbers out of one
+    table. Two columns are read here, once, and grouped; a worker keeps the answer for 60 seconds (the table
+    changes when a round is evaluated, at most once a sweep — `read_cache`'s own argument). Bypassed under
+    pytest like every `ttl_cache`. A round whose `auto_r` is NULL is left out, exactly as before."""
+    from app.models.trading import DecisionRecord
+
+    out: dict = {}
+    for call, r in (db.query(DecisionRecord.auto_call, DecisionRecord.auto_r)
+                    .filter(DecisionRecord.evaluated_at.isnot(None)).all()):
+        if r is None:
+            continue
+        c = call or {}
+        try:
+            out.setdefault((c.get("structure"), c.get("decision")), []).append(r)
+        except TypeError:                        # a list or dict where a word should be: it matched nothing before
+            continue
+    return out
+
+
 def setup_class_history(db: Session, structure: str, direction: str) -> dict:
     """What this exact setup class has actually DONE, from evaluated
     records. UNKNOWN at n=0 — the desk never implies an edge it has not
     measured (Evidence Law)."""
-    from app.models.trading import DecisionRecord
     from app.services.stats import sample_verdict
 
     key = f"{structure}-{direction}"
-    rows = (db.query(DecisionRecord)
-            .filter(DecisionRecord.evaluated_at.isnot(None)).all())
-    rs = [r.auto_r for r in rows
-          if (r.auto_call or {}).get("decision") == direction
-          and (r.auto_call or {}).get("structure") == structure
-          and r.auto_r is not None]
+    # v5.255 — the rounds are read ONCE and grouped (`_setup_class_rounds`), not once per lane. The same
+    # rows, the same order, the same sum: only the number of reads changed.
+    try:
+        rs = list(_setup_class_rounds(db).get((structure, direction), ()))
+    except TypeError:                            # an unhashable structure can equal no stored round
+        rs = []
     n = len(rs)
     return {"key": key, "n": n,
             "expectancy": round(sum(rs) / n, 2) if n else None,
@@ -1454,5 +1479,31 @@ def reference_drift(db: Session, symbol: str, ref_price: float | None,
 def tracked_symbols(db: Session) -> list[str]:
     """Every symbol with stored candles — the desk covers more than the
     8-asset core universe, because OIL/XRPUSD signals exist too."""
+    # v5.255 — the same list, read by WALKING the symbol index: "the smallest symbol above the last one",
+    # one index probe per symbol. `SELECT DISTINCT symbol` reads every row of the candle table to name about
+    # thirty symbols — 4.4 s on the box (profile of 6 Dec 2026), paid by the desk, the Radar, the brain view
+    # and the recorder alike. Nothing is cached, so no caller learns of a new symbol later than before; the
+    # old read stays below as `_tracked_symbols_distinct`, the witness a test compares this against.
+    from sqlalchemy import func
+
+    out: list[str] = []
+    cur = None
+    while len(out) < _SYMBOL_WALK_CAP:
+        q = db.query(func.min(Candle.symbol))
+        if cur is not None:
+            q = q.filter(Candle.symbol > cur)
+        nxt = q.scalar()
+        if nxt is None:
+            return sorted(set(out))
+        out.append(nxt)
+        cur = nxt
+    return _tracked_symbols_distinct(db)         # a walk that does not end is not trusted: the plain read answers
+
+
+_SYMBOL_WALK_CAP = 2000
+
+
+def _tracked_symbols_distinct(db: Session) -> list[str]:
+    """The read `tracked_symbols` used until v5.255, kept as its witness and its fallback."""
     rows = db.query(Candle.symbol).distinct().all()
     return sorted({r[0] for r in rows})

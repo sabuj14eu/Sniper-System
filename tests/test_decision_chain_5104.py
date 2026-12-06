@@ -62,7 +62,7 @@ def test_every_desk_lane_renders_its_chain(client, user_client):
         db.commit()
     finally:
         db.close()
-    r = user_client.get("/desk?symbol=CHNX")
+    r = user_client.get("/desk/evidence?symbol=CHNX")
     assert r.status_code == 200
     for lane in ("⚡ Scalp", "🟩 Intraday", "🕐 Session", "🟪 Swing"):
         assert f"DECISION CHAIN — {lane}" in r.text, lane

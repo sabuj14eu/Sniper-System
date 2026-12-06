@@ -1,3 +1,64 @@
+## 5.255 — the Trade Desk is three pages (the first builds only the plan and the lanes); an EA18 alert the brain decided is read as the brain's row
+
+**No schema change. No migration. No frozen engine changed. Two new GET routes (`/desk/context`, `/desk/evidence`).
+BEHAVIOUR CHANGED in which stored row is "the brain's plan" (display and read models only: the platform never
+trades and dispatches nothing): an `mt5` row that carries the brain's mirror keys can now be the plan. No such row
+has arrived since 3 Dec, so nothing on the box reads differently until EA18 sends.** Deploy: runbook **AR0–AR3**.
+
+**A. Speed (Shyam, 6 Dec: "this website super slow so may be trade desk can splite some data to other page").**
+- **Measured on the box that morning** (`scripts.page_timing`, app 5.254, head `ebfd1ed`): `/desk?symbol=BTC` 62.2 s
+  (504 at the gateway), `/live` 33.7, `/desk` 23.4, `/desk?symbol=LTC` 22.1, `/desk?symbol=GOLD` 14.1, `/radar` 11.9.
+  The profile of `/desk?symbol=GOLD` named no single culprit: about twenty-five read models per load.
+- **The desk is three pages over one builder (`intel._desk_page`):** `/desk` builds the plan state and the lanes
+  only; `/desk/context` the context cards (bias, alignment, market state, news, outlook, trend, fact pack, brief,
+  position); `/desk/evidence` the lanes with their decision chains, the evidence summary and the verdict board.
+  A read model is built only on a page that draws it. Nothing was removed: `/desk?view=full` is the old single
+  page, call for call. The brief and budget buttons return to `/desk/context`. Standard users reach the two new
+  pages (the same read-only sections they had on `/desk`).
+- **Three reads answer the same from fewer rows** (the old reads are kept as witnesses in the tests):
+  `desk.tracked_symbols` walks the symbol index instead of `SELECT DISTINCT symbol` over the candle table (4.4 s in
+  the profile; used by the desk, the Radar, the brain view and the recorder); `feed_diag._coverage` asks the unique
+  key for each symbol's newest stamp instead of grouping a whole timeframe (3.4 s); `desk.setup_class_history`
+  reads two columns once per minute instead of every evaluated round as an object once per lane (3.4 s, 3 calls).
+- **NOT MEASURED on the box yet.** Here, on a throwaway PostgreSQL 16 with 8.5 million candle rows: the DISTINCT
+  read 0.29 s against 0.07 ms per walk step; the grouped read 0.20 s against 0.08 ms per symbol. That box is not
+  his box. The gain is owed as a number: block **AR2** times old and new pages in one run.
+- **NOT explained:** why BTC took 62 s (not profiled). **NOT addressed:** `/live` 33.7 s, `/radar` 11.9 s beyond
+  the symbol read, `/live/journal`, `/evidence-board`.
+
+**B. Senders (Shyam, 6 Dec: TradingView's subscription ends soon; EA18 will be the sender).**
+- **The fault that was waiting:** "the brain's row" meant `system == v18`. The brain mirrors its decision on an
+  EA18 alert with `system: BSmt5`, which this platform files under the arm `mt5` — beside the EA's own journal
+  lines (`BS-MT5`, `kind: event`), which nobody decides. On switch day the planner (5.254), the brain view (5.234)
+  and the Radar would have shown NO brain plan beside brain-approved plans, captioned "not judged by the council".
+- **Rule `brain-door-v1` (`services/brain_door.py`):** the door is read from what the row carries. BRAIN = a `v18`
+  row, or an `mt5` row with the two keys only the brain's mirror writes (`council` as an object, and
+  `executor_account`) that is not an event. SELF_POSTED = `kind: event` or the label `BS-MT5` without those keys.
+  UNKNOWN = an `mt5` row of neither shape; it is called neither. OTHER_SENDER = every other arm.
+- **Read by it:** `planner.build_plan` (`signal_rule` is now `brain-rows-only-v2`; new append-only key
+  `plan_sender`), `brain_view` (plan, other senders, sender names), the Radar's decision column (it had the
+  any-sender fault 5.254 fixed in the planner: another sender's newer row stood there), the Signal Feed's door word.
+- **The Radar reads all its symbols' brain rows in one grouped query** (`brain_door.newest_brain_signals`). The
+  per-symbol form walks the whole table for a symbol that has other senders' rows and no `v18` row: 50 ms for
+  one such symbol against 18 ms for thirty symbols, on 433,000 rows here. Not measured on the box.
+- **Never merged:** `Signal.system` stays `v18` for TradingView rows and `mt5` for EA18 rows; the sender is named
+  on every row ("EA18 on MT5 (BSmt5)", "TradingView Pine v18", "session caller", "MT5 EA journal").
+- **API, append-only:** `GET /api/v1/signals` takes `door=brain|self_posted|unknown|other_sender` and every row
+  carries `door`, `door_rule`, `sender`, `sender_label`. `system=` is unchanged. The decision snapshot (and so
+  `/api/v1/market/snapshot` and `/market/desk`) carries `signal_rule` and `plan_sender`. A reader that asks `system=v18`
+  for "the brain's signals" goes silent on switch day; `door=brain` is that question. Header `X-Door-Scan`.
+- **Radar words (bot window, 6 Dec):** the page no longer says signals "pass the full council" (about three of four
+  Pine fills took the grade path); it says "decided by the brain". The bias column names its source; a
+  `market_engine` row reads "no council opinion on this row". The `council opinion` label is kept.
+- **NOT done:** the S2 sender card on `/sources` still counts both doors of `mt5` in one card; the feed's `v18`
+  door word still says "the six-agent council". Both in OPEN_ITEMS.
+- **The platform switches nothing on.** EA18 is switched on at the EA, by the bot side, on Shyam's word.
+- Tests written with the change: `tests/test_desk_split_5255.py` (13), `tests/test_brain_door_5255.py` (10); 48
+  older tests now ask the page that holds their section.
+- **A test's clock, fixed (test only):** `test_data_health_5225` seeded its data hole 30 h before the wall clock;
+  on a Sunday that is a Saturday, where no gap is counted. The same commit was green in CI on Thu 3 Dec and red
+  on Sun 6 Dec. The seed now pins the hole to Tuesday-Thursday; the validator is untouched.
+
 ## 5.254 — another sender's row no longer hides the brain's plan (the planner read the newest signal of ANY sender)
 
 **No schema change. No migration. No route change. No frozen engine changed. BEHAVIOUR CHANGED in the planner's

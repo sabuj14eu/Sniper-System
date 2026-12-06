@@ -143,7 +143,7 @@ def test_the_desk_renders_the_card_and_the_news_card_is_titled_news_direction(cl
         db.commit()
     finally:
         db.close()
-    r = user_client.get("/desk?symbol=ALGNX")
+    r = user_client.get("/desk/context?symbol=ALGNX")
     assert r.status_code == 200
     assert "EVIDENCE ALIGNMENT" in r.text and "📰 NEWS DIRECTION" in r.text
     assert "MEASURED BIAS" in r.text and "CURRENT PLAN" in r.text

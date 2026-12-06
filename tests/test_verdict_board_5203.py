@@ -154,7 +154,7 @@ def test_the_board_row_for_a_lanes_live_setup_is_that_lanes_own_why_row(cells):
 def test_the_desk_page_shows_the_box_under_the_lanes_with_every_row(user_client, client, cells):
     for tf in ("15m", "1h", "4h"):
         _bars(client, SYM, tf, 700.0)
-    r = user_client.get(f"/desk?symbol={SYM}")
+    r = user_client.get(f"/desk?view=full&symbol={SYM}")
     assert r.status_code == 200
     page = r.text
     assert 'id="verdict-board"' in page
@@ -179,7 +179,7 @@ def test_a_lane_holding_a_setup_is_marked_on_the_board(user_client, client, cell
     held = {(ln["c"]["engine"], f'{ln["c"]["structure"]}-{ln["c"]["decision"]}')
             for ln in j["desk"]["lanes"] if ln["c"]["decision"] in ("BUY", "SELL")}
     assert held, "the fixture must hold at least one setup, or this proves nothing"
-    page = user_client.get(f"/desk?symbol={SYM}").text
+    page = user_client.get(f"/desk?view=full&symbol={SYM}").text
     box = page[page.index('id="verdict-board"'):page.index("Daily Market Brief")]
     assert box.count("◀ this lane's setup now") == len(held)
     for engine, key in held:
@@ -218,7 +218,7 @@ def test_the_api_hands_out_the_same_board_the_page_shows(user_client, client, ce
     `verdict_board`, and its cells are the cells on the page."""
     for tf in ("15m", "1h", "4h"):
         _bars(client, SYM, tf, 700.0)
-    j = client.get(f"/api/v1/market/desk?symbol={SYM}", headers=H).json()
+    j = client.get(f"/api/v1/market/desk?view=full&symbol={SYM}", headers=H).json()
     b = j["verdict_board"]
     assert b["rule"] == "verdict-board-v1" and b["symbol"] == SYM and len(b["rows"]) == 8
     assert "fault" not in b and b["summary"]["cells"] == 8
@@ -227,7 +227,7 @@ def test_the_api_hands_out_the_same_board_the_page_shows(user_client, client, ce
     assert tick["change"] == "TICK WITHDRAWN" and isinstance(tick["lo_r"], float)
     # the lanes' own keys are untouched beside it (append-only)
     assert {"lanes", "plan", "snapshot", "freshness"} <= set(j["desk"]) and "verdict_board" not in j["desk"]
-    page = user_client.get(f"/desk?symbol={SYM}").text
+    page = user_client.get(f"/desk?view=full&symbol={SYM}").text
     box = page[page.index('id="verdict-board"'):page.index("Daily Market Brief")]
     for r in b["rows"]:
         cell = box[box.index(f'data-vboard-cell="{r["engine"]}:{r["key"]}"'):]

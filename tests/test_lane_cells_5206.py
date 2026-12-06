@@ -192,7 +192,7 @@ def test_the_recorders_symbol_list_is_not_cached_only_the_desk_pages_is():
     assert not hasattr(desk.tracked_symbols, "__wrapped__"), "tracked_symbols itself must stay uncached"
     assert hasattr(intel._desk_symbols, "__wrapped__"), "the desk page's list is the cached one"
     assert "tracked_symbols(db)" in (ROOT / "app/services/collector.py").read_text()
-    assert "_desk_symbols(db)" in inspect.getsource(intel.trade_desk)
+    assert "_desk_symbols(db)" in inspect.getsource(intel._desk_page)      # v5.255: the builder behind the three desk pages
 
 
 # ═══ v5.212 — a cell's word is its AGE, not the snapshot's scheduling word ═══

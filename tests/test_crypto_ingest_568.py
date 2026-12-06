@@ -425,7 +425,7 @@ def test_the_desk_shows_feed_health_and_says_nothing_can_arrive(db, user_client)
                          open=81000.0, high=81500.0, low=80500.0, close=81200.0,
                          volume=1, source="t568"))
         s.commit()
-        page = user_client.get("/desk?symbol=BTC").text
+        page = user_client.get("/desk/context?symbol=BTC").text
         assert "NO COVERAGE" in page
         assert "crypto feeds:" in page
         assert "nothing can arrive" in page

@@ -75,7 +75,7 @@ def test_identity_assertion_fails_closed_never_renders_another_asset(
         db.commit()
     finally:
         db.close()
-    page = user_client.get("/desk?symbol=OLIDSYM").text
+    page = user_client.get("/desk/context?symbol=OLIDSYM").text
     assert "OUTLOOK IDENTITY MISMATCH" in page
     assert "dollar view" not in page
 
@@ -96,7 +96,7 @@ def test_macro_legs_are_labelled_context_inputs(client, user_client):
         db.commit()
     finally:
         db.close()
-    page = user_client.get("/desk?symbol=OLCTX").text
+    page = user_client.get("/desk/context?symbol=OLCTX").text
     assert "CONTEXT INPUTS" in page
     assert "never the outlook itself" in page
 

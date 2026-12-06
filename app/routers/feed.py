@@ -35,6 +35,7 @@ DOOR_WORDS = {
     "independent_bot": "v7 found it itself, no alert",
     "council": "the six-agent council",
     "no door": "EA journal posted straight to the platform",
+    "brain": "decided by the brain (its mirror row) — an EA18 alert, not a TradingView one",
 }
 STANCE_TONE = {"TRADE": "emerald", "WAIT": "amber", "REJECT": "rose", "ERROR": "rose"}
 
@@ -58,7 +59,12 @@ def card(e: DecisionEvent, now: datetime) -> dict:
     sensor = p.get("sensor_system") or p.get("pine_system") or (p.get("system") if e.system != "v7" else None)
     door = p.get("route") or p.get("council_route") or ("council" if e.system == "v18" else None)
     if not door and e.system == "mt5":
-        door = "no door"          # the twin EA journals straight to the platform; no v7 gate ever saw it
+        # v5.255 (brain-door-v1) — two doors share the arm: the brain's mirror of an EA18 alert, and the twin
+        # EA's own journal line. Read from the row; a row that is neither shape says so.
+        from app.services.brain_door import BRAIN, SELF_POSTED, door as _door
+
+        d = _door(e.system, p)
+        door = "brain" if d == BRAIN else "no door" if d == SELF_POSTED else None
     stance = p.get("stance") or ("TRADE" if e.status in ("accepted", "executed", "approved") else None)
     ts = _aware(e.event_time or e.created_at)
     age_min = int((now - ts).total_seconds() // 60) if ts else None

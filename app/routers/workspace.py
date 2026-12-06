@@ -47,18 +47,17 @@ def _page(request: Request, name: str, user: User, active: str, **ctx):
 
 
 from app.services.market_time import current_session  # noqa: E402  (one session truth)
+from app.services.brain_view import sender_tag as _sender_tag  # noqa: E402  (one sender vocabulary)
 
 
 def latest_signals_by_symbol(db: Session, symbols: list[str]) -> dict[str, Signal]:
-    out: dict[str, Signal] = {}
-    for sym in symbols:
-        sig = (
-            db.query(Signal).filter(Signal.symbol == sym)
-            .order_by(Signal.created_at.desc()).first()
-        )
-        if sig:
-            out[sym] = sig
-    return out
+    """The newest BRAIN row per symbol (v5.255, brain-door-v1). The Radar's column is headed "Brain Truth — latest
+    decision"; until 5.254 this took the newest row of ANY sender, so an NRTR EA row (hundreds a day) or the MT5
+    EA's own journal line stood there as the brain's decision — the fault 5.234 fixed in the brain view and
+    5.254 in the planner, still here. A `v18` row, or an EA18 row the brain decided; nothing else."""
+    from app.services.brain_door import newest_brain_signals
+
+    return newest_brain_signals(db, symbols)
 
 
 def regime_of(bias: MarketBias | None) -> str:
@@ -154,6 +153,8 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
             "structure": canonical(snap.get("structure")),
             "retired": is_retired(sym),
             "signal": sig,
+            # v5.255 — whose alert the brain decided: TradingView's, the session caller's, or EA18's
+            "signal_sender": (_sender_tag(sig.system, sig.signal_id, sig.raw_payload) if sig else ""),
             "market": {"structure": snap.get("structure"),
                        "fresh": bool(snap.get("candle_fresh")),
                        "age_min": snap.get("candle_age_min"),

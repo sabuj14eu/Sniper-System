@@ -92,7 +92,10 @@ PLAN_STATUSES = ("pending", "approved", "executed")
 # "decided by the brain", not "judged by the council": the bot side read its journal on 25 Nov and found dispatch
 # modes council_live AND pinetrust_live (the brain's grade path, no council). Which one decided a row is the
 # brain's to say per row; this label does not guess it.
-SENDER_NAMES = {"v18": "Pine v18 alert — decided by the brain", "mt5": "MT5 EA sensor (BSmt5) — not judged by the council",
+SENDER_NAMES = {"v18": "Pine v18 alert — decided by the brain",
+                # v5.255 — the bare arm no longer answers for an `mt5` row (two doors share it): `sender_name`
+                # reads the row. This entry is what a caller WITHOUT the row gets, and it claims neither door.
+                "mt5": "MT5 EA (BSmt5 / BS-MT5) — whose decision it is depends on the row; see its door",
                 "NQ-EA": "NRTR EA (NQ-EA) — the EA's own plan, not judged by the council",
                 "v7": "v7 bot — its own gates, not the council"}
 # The session caller's calls are mirrored by the brain under v18 with ids `SC-…`. The first draft of this release
@@ -103,19 +106,45 @@ SENDER_NAMES = {"v18": "Pine v18 alert — decided by the brain", "mt5": "MT5 EA
 SESSION_CALLER_PREFIX = "SC-"
 
 
-def sender_name(system: str, signal_id: str = "") -> str:
+# v5.255 (brain-door-v1) — an `mt5` row is named by the door it came through, read from the row itself.
+MT5_SENDER_NAMES = {
+    "BRAIN": "EA18 on MT5 (BSmt5) — decided by the brain; not a TradingView alert, never counted with the Pine rows",
+    "SELF_POSTED": "MT5 EA journal (BS-MT5) — the EA's own record, posted straight to the platform; not decided by the brain",
+    "UNKNOWN": "MT5 EA row — door UNKNOWN: neither the brain's mirror keys nor the EA's journal shape",
+}
+_NO_PAYLOAD = object()
+
+
+def sender_tag(system: str, signal_id: str = "", raw_payload=None) -> str:
+    """Three or four words for a table cell: whose alert a brain row decided. The long form is `sender_name`."""
+    from app.services.brain_door import BRAIN, SELF_POSTED, door
+
+    if system == BRAIN_SYSTEM:
+        return "session caller" if str(signal_id or "").startswith(SESSION_CALLER_PREFIX) else "TradingView Pine v18"
+    if system == "mt5":
+        d = door(system, raw_payload)
+        return "EA18 on MT5 (BSmt5)" if d == BRAIN else "MT5 EA journal" if d == SELF_POSTED else "MT5 EA · door UNKNOWN"
+    return f"sender {system or 'UNKNOWN'}"
+
+
+def sender_name(system: str, signal_id: str = "", raw_payload=_NO_PAYLOAD) -> str:
     if system == BRAIN_SYSTEM and str(signal_id or "").startswith(SESSION_CALLER_PREFIX):
         return "session caller (id SC-) — decided by the brain; not a Pine alert"
+    if system == "mt5" and raw_payload is not _NO_PAYLOAD:
+        from app.services.brain_door import door
+
+        return MT5_SENDER_NAMES[door(system, raw_payload)]
     return SENDER_NAMES.get(system, f"sender {system or 'UNKNOWN'} — not the brain")
 
 
 def _plan(db: Session, symbol: str) -> dict:
     from app.models.trading import Signal
 
-    sig = (db.query(Signal)
-           .filter(Signal.symbol == symbol, Signal.system == BRAIN_SYSTEM,
-                   Signal.status.in_(PLAN_STATUSES))
-           .order_by(Signal.created_at.desc()).first())
+    # v5.255 — the brain's newest row is a `v18` row OR an EA18 row the brain decided (brain-door-v1); the
+    # sender is named on it, so an EA18 plan is never read as a TradingView one.
+    from app.services.brain_door import newest_brain_signal
+
+    sig = newest_brain_signal(db, symbol, Signal.status.in_(PLAN_STATUSES))
     if sig is None:
         return {"state": "NEVER_POSTED",
                 "note": "no brain plan has been mirrored for this symbol (rows of the EAs are not the brain's "
@@ -135,7 +164,8 @@ def _plan(db: Session, symbol: str) -> dict:
             "age_h": round(age_h, 1), "ttl_h": SIGNAL_TTL_H,
             "fired_at": sig.fired_at, "seen_at": sig.created_at,
             "tf": sig.tf or "",
-            "source": f"{sig.system} mirror", "sender": sender_name(sig.system, sig.signal_id),
+            "source": f"{sig.system} mirror", "sender": sender_name(sig.system, sig.signal_id, sig.raw_payload),
+            "door_rule": "brain-door-v1",
             "note": (f"EXPIRED — {age_h:.0f}h old against a {SIGNAL_TTL_H}h "
                      f"lifecycle; shown as history, never as a current plan"
                      if age_h > SIGNAL_TTL_H else "")}
@@ -153,9 +183,10 @@ def _other_plans(db: Session, symbol: str) -> dict:
               .order_by(Signal.created_at.desc()).limit(look).all())
     rows = []
     for system in sorted({r[0] for r in recent}):
-        sig = (db.query(Signal).filter(Signal.symbol == symbol, Signal.system == system,
-                                       Signal.status.in_(PLAN_STATUSES))
-               .order_by(Signal.created_at.desc()).first())
+        # v5.255 — a row the brain decided is the brain's plan above, never "another sender's" here
+        from app.services.brain_door import newest_other_signal
+
+        sig = newest_other_signal(db, symbol, Signal.status.in_(PLAN_STATUSES), system=system)
         if sig is None:
             continue
         from app.services.signal_integrity import birth, flags
@@ -163,7 +194,8 @@ def _other_plans(db: Session, symbol: str) -> dict:
         _born, age_h, ahead = birth(sig)
         risk = abs(sig.entry - sig.sl) if sig.entry is not None and sig.sl is not None else None
         reward = abs(sig.tp1 - sig.entry) if sig.entry is not None and sig.tp1 is not None else None
-        rows.append({"system": system, "sender": sender_name(system, sig.signal_id), "signal_id": sig.signal_id,
+        rows.append({"system": system, "sender": sender_name(system, sig.signal_id, sig.raw_payload),
+                     "signal_id": sig.signal_id,
                      "state": "STALE" if age_h > SIGNAL_TTL_H else "LIVE", "direction": sig.direction,
                      "entry": sig.entry, "sl": sig.sl, "tp1": sig.tp1, "tp2": sig.tp2, "rr": sig.rr,
                      # reward to the FIRST target over the risk, from the three prices themselves

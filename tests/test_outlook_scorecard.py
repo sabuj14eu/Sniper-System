@@ -168,7 +168,7 @@ def test_desk_renders_chips_scorecard_and_gap(client, user_client):
     _outlook("OSPAGE", horizon="weekly",
              scenarios=[{"when": "above", "level": 90.0, "reading": "acc"}])
     _dailies("OSPAGE", days=[9, 8, 7, 6, 5, 4], close=100.0)
-    page = user_client.get("/desk?symbol=OSPAGE").text
+    page = user_client.get("/desk?view=full&symbol=OSPAGE").text
     # Chips at the top: EXPIRED is loud, ABSENT is named.
     assert "weekly outlook EXPIRED — GAP, no successor" in page
     # v5.66 — the chip names its lane. "monthly outlook ABSENT" was
@@ -194,7 +194,7 @@ def test_desk_scorecard_fault_is_named_never_missing(client, user_client):
     original = ol.scorecard
     ol.scorecard = boom
     try:
-        page = user_client.get("/desk?symbol=OSFAULT").text
+        page = user_client.get("/desk/context?symbol=OSFAULT").text
         assert "could not grade expired outlooks" in page
         assert "scorecard on fire" in page
         assert "Outlook scorecard" in page       # the panel itself stays

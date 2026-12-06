@@ -230,7 +230,7 @@ def test_desk_and_live_show_the_behaviour_layer(client, user_client):
         db.commit()
     finally:
         db.close()
-    r = user_client.get("/desk?symbol=MBHX")
+    r = user_client.get("/desk/context?symbol=MBHX")
     assert r.status_code == 200 and "BEHAVIOUR" in r.text and "ENTRY MODEL" in r.text and "NO TRADE" in r.text
     r = user_client.get("/live")
     assert r.status_code == 200
@@ -298,5 +298,5 @@ def test_desk_shows_the_same_panel_as_live(client, user_client):
         db.commit()
     finally:
         db.close()
-    r = user_client.get("/desk?symbol=PNLX")
+    r = user_client.get("/desk/context?symbol=PNLX")
     assert r.status_code == 200 and "STRUCTURAL PANEL" in r.text and "the same read as /live" in r.text

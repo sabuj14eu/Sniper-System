@@ -6,7 +6,9 @@
    a reason nobody hovers is a reason nobody reads. #}
 <div class="text-[11px] text-slate-500 mb-2 max-w-4xl">
   <b class="text-slate-400">Two independent sources per row.</b>
-  <span class="text-amber-400/90">BRAIN BIAS</span> is the v18 council's pushed opinion — older than 24 market-clock
+  <span class="text-amber-400/90">BRAIN BIAS</span> is the bias row the brain pushed for the symbol; each row names its source
+  (<span class="font-mono">market_engine</span> = computed by the brain's market engine from closed candles, not a council
+  opinion; a council opinion, where a row carries one, is printed under the score with its own age) — older than 24 market-clock
   hours it is INVALID (Freshness Law), shown as STALE with its age, and the Zone goes STALE with it.
   <span class="text-emerald-400/90">LIVE MARKET</span> is structure this platform computes from its OWN stored closed
   candles. A row can honestly read <span class="font-mono">bias STALE 4d</span> +
@@ -16,11 +18,11 @@
 <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
 <table class="data w-full">
 <tr><th>Market</th>
-    <th title="BRAIN source: the v18 council's directional bias. Freshness Law: older than 24 market-clock hours is INVALID, not neutral">Brain bias</th>
+    <th title="BRAIN source: the bias row the brain pushed (its source is named on the row; market_engine rows carry no council opinion). Freshness Law: older than 24 market-clock hours is INVALID, not neutral">Brain bias</th>
     <th>Regime</th><th>Score</th>
     <th title="PLATFORM source: structure computed from stored closed candles. Independent of the brain's bias — live here means the market data is current">Live market</th>
     <th title="Market Truth — where price is, from bias">Zone</th>
-    <th title="Brain Truth — latest decision lifecycle">Decision</th>
+    <th title="Brain Truth — the newest row the BRAIN decided for this symbol (a TradingView Pine alert, a session call, or an EA18 alert; the sender is named under it). Rows of other senders — the NRTR EAs, v7, the MT5 EA's own journal — are not shown here">Decision</th>
     <th>Age</th>
     <th title="Execution Truth — your MT5 position">Position</th>
     <th title="v4.70 — the symbol × current-session CELL from the platform lane population (SHADOW, gates nothing). Not an entry verdict: ALLOW/BLOCK need a setup, and a radar row has none. UNKNOWN stays UNKNOWN with its n">Cell</th></tr>
@@ -33,7 +35,8 @@
       <div class="text-[9px] text-slate-600">retired {{ r.retired[0][:10] }} — by decision, not by silence · history kept</div>
       {% elif r.stale_h %}<span title="Freshness Law: bias older than 24 market-clock hours is INVALID — not neutral, not a zone">{{ badge('bias STALE · bias age ' ~ (r.stale_h / 24) | round | int ~ 'd', 'yellow') }}</span>
       <div class="text-[9px] text-slate-600">brain bias silent {{ (r.stale_h / 24) | round | int }}d — candles unaffected</div>
-      {% elif r.bias %}{{ badge(r.bias.trend|upper, 'green' if r.bias.trend=='bullish' else 'red' if r.bias.trend=='bearish' else 'slate') }}{% elif not r.bias_raw %}<span title="the v18 brain has never pushed a bias for this symbol; the row exists because this platform stores its candles. No zone and no score are inferred.">{{ badge('no brain bias', 'slate') }}</span>
+      {% elif r.bias %}{{ badge(r.bias.trend|upper, 'green' if r.bias.trend=='bullish' else 'red' if r.bias.trend=='bearish' else 'slate') }}
+      {% if r.source %}<div class="text-[9px] text-slate-600" title="the source the brain wrote on this bias row">source: {{ r.source }}{% if not r.council %} · no council opinion on this row{% endif %}</div>{% endif %}{% elif not r.bias_raw %}<span title="the v18 brain has never pushed a bias for this symbol; the row exists because this platform stores its candles. No zone and no score are inferred.">{{ badge('no brain bias', 'slate') }}</span>
       <div class="text-[9px] text-slate-600">tracked by candles only</div>{% else %}—{% endif %}</td>
   <td class="text-xs">{{ r.regime }}</td>
   <td>{% if r.score is not none %}
@@ -59,6 +62,7 @@
     <span class="{{ 'text-emerald-400' if r.signal.direction=='BUY' else 'text-rose-400' }} text-xs font-semibold">{{ r.signal.direction }}</span>
     {{ badge(r.lifecycle, 'green' if r.lifecycle in ('ACTIVE','EXECUTED') else 'red' if r.lifecycle=='REJECTED' else 'yellow' if r.lifecycle=='EXPIRED' else 'slate') }}
     {% if r.conflict %}<span title="Latest decision does not match the current market zone — decision may not be actionable now">⚠️</span>{% endif %}
+    {% if r.get('signal_sender') %}<div class="text-[9px] text-slate-600" title="whose alert the brain decided — senders are different calculators and are never counted together">{{ r.signal_sender }}</div>{% endif %}
     {% else %}<span class="text-slate-600 text-xs">NONE</span>{% endif %}</td>
   <td class="text-xs text-slate-500" title="decision age — when the platform mirrored the latest decision">{% if r.signal %}decision age: {{ r.signal.created_at|age }}{% else %}—{% endif %}</td>
   <td>{% if r.position %}{{ badge('OPEN', 'blue') }}{% else %}<span class="text-slate-600 text-xs">—</span>{% endif %}</td>

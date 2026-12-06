@@ -60,7 +60,7 @@ def test_reset_route_appends_the_audited_row(client, user_client):
 
     r = user_client.post("/desk/ai-budget-reset", data={"symbol": "GOLD"},
                          follow_redirects=False)
-    assert r.status_code == 303 and "/desk?symbol=GOLD" in r.headers["location"]
+    assert r.status_code == 303 and "/desk/context?symbol=GOLD" in r.headers["location"]
     db = SessionLocal()
     try:
         row = (db.query(AICall).filter_by(status="BUDGET_RESET")

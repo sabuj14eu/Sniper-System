@@ -110,7 +110,7 @@ def test_the_read_routes_hand_out_the_card_and_the_sender_cards(daily_rows, clie
 
 
 def test_the_desk_page_and_the_evidence_board_draw_the_card_with_no_control(daily_rows, user_client):
-    desk = user_client.get("/desk?symbol=PCTEST")
+    desk = user_client.get("/desk/context?symbol=PCTEST")
     assert desk.status_code == 200 and 'id="desk-position"' in desk.text and 'data-symbol="PCTEST"' in desk.text
     board = user_client.get("/evidence-board")
     assert board.status_code == 200 and 'id="positions"' in board.text and 'data-symbol="PCTEST"' in board.text
