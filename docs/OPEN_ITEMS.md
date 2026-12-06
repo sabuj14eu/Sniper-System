@@ -1,3 +1,24 @@
+## 2026-12-06 (15:00 UTC, window O) — W6 + K1 READ: PULLBACK's cause is the LATE MARKET ENTRY; AR2 and AR3 are in. NEXT: 5.256
+
+- **Reading: docs/PERFORMANCE_READING_2026-12-06.md §12–13.** PULLBACK as traded: stop 1.42 printed-risks from
+  the fill, target 0.42 of that, break-even 70.4 %, wins 64.7 % (n 102). Exits clean (66 TP, 34 SL; 0 of 36
+  losses beyond the placed stop). Our partial-close guess is WITHDRAWN. SMART_SCALP: offered 1.66, needs ~38 %,
+  wins 30.2 %. The bot window's journal (K1) agrees on both — ONE population seen twice, not two.
+- **The backtest behind "PULLBACK validated, PF 1.30–1.45" tested a touched LIMIT with one full target** (bot
+  window's code read) — not the market order v18 sends. The constitution line is the bot repos' to correct.
+- **DATA ITEM, NOT TOUCHED:** tickets 1968376617 and 1970266786 (BTC) are joined to signals that print ETH and
+  SILVER prices. Asked the bot window which `signal_id` its journal holds. Our join or the executor's ticket:
+  NOT KNOWN.
+- **FLAG:** the session caller as placed risks about 12 to make 1 (target ÷ stop 0.08, n 19).
+- **AR2:** `/desk?symbol=BTC` 62.2 s → 0.2 s, `/desk` 23.4 → 2.0, `/live` 33.7 → 7.4, `/radar` 11.9 → 5.3; all 19
+  pages under 20 s. Still slow: `/live` 7.4, `/desk/context` 6.4, `/radar` 5.3. **AR3:** 411 `mt5` rows, all SELF_POSTED.
+- **NEXT RELEASE 5.256 (NOT BUILT; must be on the box BEFORE `SHADOW_SYSTEMS` is written on the brain):** carry
+  `decision_path` and `sender_system` verbatim (feed, brain view, `GET /api/v1/signals`); count `gate:ShadowGate`
+  rows APART from refusals on merit everywhere a rejection is counted; the S1 card reads closes from the decision door.
+- **SHYAM'S DECISIONS, OPEN (the bot window's, not ours to make):** SMART_SCALP grade B recorded but not
+  executed; an entry guard for PULLBACK; the day EA18 starts sending in shadow; the brain's deploy.
+- Notes: `docs/MESSAGE_TO_BOT_SIDE_2026-12-06_C.md`, `docs/MESSAGE_TO_TERMINAL_2026-12-06_C.md`. W4 NOT pasted.
+
 ## 2026-12-06 (14:45 UTC, window O) — W5 READ: the traded PULLBACK is not the printed PULLBACK. OWED: W6
 
 - **W5 (docs/PERFORMANCE_READING_2026-12-06.md §10):** 57 of 94 losses closed beyond 1.2 × the PRINTED stop

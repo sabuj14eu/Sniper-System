@@ -1713,6 +1713,21 @@ his desktop PowerShell (session 1). The Administrator password is typed at the p
     fixed key list and did not. Found by reading the serializer before sending; the keys were then added.
 - **Not touched:** any engine, any threshold, any stored row, the bot side's repositories, the Terminal's code.
 
+## 15al. WINDOW O, LATER — 6 DEC 2026 (15:00 UTC): 5.255 IS ON THE BOX AND MEASURED. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS
+
+- **Box (his pastes, 6 Dec):** `app 5.255`, `sweeper 5.255`, head `aca3394`, branch `claude/quirky-davinci-8wvfxd`.
+  A document: witness again before any command. PR 169 (docs only) is open on `claude/focused-cori-bo7vvs`.
+- **The day's work is `docs/PERFORMANCE_READING_2026-12-06.md`** (§12 is the conclusion): the brain account's
+  loss is a late market entry on PULLBACK and a wrong signal on SMART_SCALP. Rule changes are Shyam's with the
+  bot window. The platform's job is to measure and to carry the new keys.
+- **Next build: 5.256** (top entry of OPEN_ITEMS). It must reach the box before the brain witnesses EA18 in shadow.
+- **Laws paid for today:** (1) an average of ratios dies on one row — print medians and list the outliers;
+  (2) before measuring against a level, grep the repo for what it already knows about that level (`soak.py` and
+  `exit_replay.py` said the v18 print is not the placement; W5 ignored it); (3) one account seen in two records
+  is one population; (4) a guess about exits is not a reading — the executor's `exit_reason` was on the row.
+- **Shyam said his usage limit runs out fast.** This window is long. Start the next one from this section;
+  put long blocks in a document once, not in chat twice; ask him for the result lines, not whole pastes.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

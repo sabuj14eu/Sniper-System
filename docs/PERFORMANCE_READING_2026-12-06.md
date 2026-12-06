@@ -267,3 +267,76 @@ should be near zero; if it is not, that is slippage, gaps or a stop moved after 
 **What it hides:** trades before 15 Sep (no placed levels were mirrored) show under `placed stop known`;
 lines under 5 trades (under 3 in F); `exec_tp` is printed as sent — whether it is the first or the last target
 is the bot window's to say. Tested here on a hand-made database only, never on the box.
+
+## 12. W6 AND THE BOT WINDOW'S K1 READ (6 Dec, 15:00 UTC) — THE CAUSE IS THE ENTRY
+
+**Our hypothesis of §7 was wrong and is withdrawn.** There is no partial close and no move to entry. W6 table F:
+PULLBACK ends `TP` 66 times and `SL` 34 times, nothing else; 54 of 65 wins reached the placed target; **0 of
+36 losses closed beyond 1.2 × the PLACED stop** (median loss −1.0 R). The exits are clean. The bot window's
+code read agrees: the v18 executor has no partial and no break-even path.
+
+**What W6 measured (placed stop known for 205 of 212; medians):**
+
+| Signal type | n | Stop distance, traded / printed | Target ÷ stop as traded | Break-even at that payoff | Wins |
+|---|---|---|---|---|---|
+| PULLBACK | 102 | 1.42 | 0.42 | 70.4 % | 64.7 % |
+| SMART_SCALP | 43 | 1.33 | 1.66 | 37.6 % | 30.2 % |
+| type UNKNOWN (August) | 44 | 1.14 | 1.09 | 47.8 % | 43.2 % |
+| session caller | 19 | 1.82 | **0.08** | 92.6 % | 84.2 % |
+
+**Reconciling 1.42 (ours) with 1.00 (the bot window's K1: placed stop EQUAL to the printed one on 89 of 132).**
+Both are right. K1 compares stop PRICES. W6 measures from the FILL. The stop is where the chart printed it; the
+ENTRY is not: v18 sends a MARKET order seconds or minutes after the bar closed, and by then price has moved
+toward the target. Median for PULLBACK: the fill stands 1.42 printed-risks from the stop, and the target is only
+0.42 of that away. The printed trade risked 1 to make 0.92 and needed 52 %. The traded one risks 1 to make 0.42
+and needs 70 %. Two PULLBACK "losses" closed at TP: the fill was already past the target.
+
+**So there are two different diseases:**
+- **PULLBACK: the signal is right, the entry is late.** Hit rate 64.7 % (platform, n 102) and 66.7 % (journal,
+  n 132, net +4.85 — it earns nothing at exactly its break-even).
+- **SMART_SCALP: the entry is acceptable, the signal is wrong.** It is offered 1.66 and needs about 38 %; it
+  wins 30.2 % (platform, 13 of 43) and 35.3 % (journal, 18 of 51). Journal: grade B on the grade path is the
+  whole loss, n 47, 31.9 %, −364.95; EURUSD + USDJPY 2 of 13, −345.20.
+
+**The backtest that "validated PULLBACK" tested another trade** (bot window, code read of
+`brain/pullback_backtest.py`): the session caller's rule, a LIMIT that must be touched, one full target, a loss
+of exactly −1 R, no spread. Not Pine's `PB-`, not a market order. The constitution's "PULLBACK validated, PF
+1.30–1.45" therefore does not describe the trade the account takes. That line is the bot repos' to correct.
+
+**K1 and W6 are ONE population seen twice** — the same account's trades in the brain's journal and in the
+broker rows. Their agreement proves the RECORD, not the edge. It is not "two independent populations".
+
+**New flags from W6 (flags, not findings):**
+- **The session caller risks about twelve to make one as placed** (target ÷ stop 0.08, n 19). 16 wins of 19
+  earned 27.57; its three losses were small and none was a full stop. One full stop costs about twelve wins.
+- **Two broker rows are joined to another symbol's signal:** ticket 1968376617 (BTC, filled 82,910.81) carries
+  a printed entry of 2,643.55, and ticket 1970266786 (BTC, filled 83,691.81) one of 61.511. Those are not BTC
+  prices. These two rows broke the W5 averages, and their signal TYPE is not to be trusted either. Whether
+  the join is ours or the executor answered with an existing ticket (the v5.74 shape) is NOT KNOWN. Nothing
+  is to be corrected or deleted on this.
+- **London wins are the smallest** (median 0.29 R as traded; New York 0.58). EURUSD wins: median 0.18 R.
+- **August was offered 0.95, every later month 0.46–0.49.** Confounded with the signal mix; not read further.
+- **Council against grade path, PULLBACK only (journal):** council 42 trades, 57.1 %, −52.74; grade path 90,
+  71.1 %, +57.59. Forty-two is counts. It is the first number on Shyam's question whether the council earns
+  its place, and it does not flatter the council.
+
+**What may NOT be concluded:** that PULLBACK filled at the printed entry would win 64.7 %. A limit at the print
+fills only when price comes back, and the trades that come back are not the same trades. That is a new
+behaviour to be measured (shadow, then one organ), never assumed.
+
+## 13. AR2 AND AR3 (his pastes, 6 Dec, box at 5.255)
+
+| Page | 5.254 | 5.255 |
+|---|---|---|
+| `/desk?symbol=BTC` | 62.2 s | 0.2 s |
+| `/live` | 33.7 s | 7.4 s |
+| `/desk` | 23.4 s | 2.0 s |
+| `/desk?symbol=LTC` | 22.1 s | 0.3 s |
+| `/desk?symbol=GOLD` | 14.1 s | 0.3 s |
+| `/radar` | 11.9 s | 5.3 s |
+
+19 pages, all 200, all under 20 s. The OLD whole page (`/desk?view=full&symbol=BTC`) answers in 3.8 s, so most
+of the gain is the read fixes and not the split. One run each, in-process, later pages warm: a measurement, not
+a guarantee. Still marked slow by the script: `/live` 7.4, `/desk/context?symbol=GOLD` 6.4, `/radar` 5.3.
+**AR3:** 411 `mt5` rows, all `SELF_POSTED`, label `BS-MT5`, newest 6 Dec 09:15 — the same answer as the brain's
+J1 from the other side: no EA18 alert has ever passed the brain.
