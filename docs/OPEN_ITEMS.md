@@ -1,4 +1,28 @@
-## 2026-12-06 (17:30 UTC, window O) — CLOSE OF WINDOW O. 5.256 MERGED on Shyam's word, NOT DEPLOYED (AS1, AS2 owed). READ THIS ENTRY FIRST
+## 2026-12-06 (window P, after the 17:30 close) — 5.256 IS ON THE BOX (AS1 + AS2 pasted). SI1 and SW1 are OWED by Shyam. READ THIS ENTRY FIRST
+
+- **AS1 (his paste):** head `29ce0a9`, `app 5.256` (healthy), `sweeper 5.256`. **AS2:** shadow witnesses v18 0, mt5 0; of the
+  newest 500 rows two `v18` rows carry a path (`gate:AgentError` 1, `gate:GradeGate` 1), 277 `v18` and 221 `mt5` carry none.
+  **First real `decision_path` seen on the box.** NOT SEEN: how many v18 decisions the brain mirrored since its 14:29:08 UTC
+  restart (AS2 prints no times; 6 Dec is a Sunday) — asked of the bot window in the note. `gate:AgentError` is theirs.
+- **The note for the bot window is written** (`docs/BLOCKS_2026-12-06_WINDOW_P.md`, top). Whether Shyam has carried it is
+  NOT KNOWN here. After EA18's first shadow alert: AS2 again (same file, last block).
+- **SI1 (same file) counts the shared signal id on the box, read-only** — ids with two symbols by two witnesses (the door
+  log `webhook_logs`, the decision stream), signals with no row of their own, rows whose symbol is not their birth symbol,
+  trades joined to another instrument and how many of those the shared id explains, and whether the decision stream names
+  the symbol of each ticket (id + ticket, the proposed join). **No fix is proposed before its numbers.** Known before it runs:
+  `scripts.integrity_report` counted 14 wrong links on 3 Dec; since 5.247 the link guard REFUSES a new one, so a BTC trade on
+  a row overwritten by SILVER is now left with no signal instead of a wrong one (D4 counts those).
+- **SW1 (same file) for the sweeper:** kernel OOM lines, docker events, and the sweeper's own `SWEEP MEMORY` lines summed by
+  step. Two traps of the 17:30 block, named: (1) AS1 made a NEW container, so `--filter container=$(docker compose ps -q
+  sweeper)` filters on the new id and the old run's `oom` can never match — SW1 filters by name; (2) the daemon keeps only
+  its newest events, so an empty answer is NOT SEEN, not "no kill" — SW1 prints the oldest event kept.
+- **A TEST THAT FAILS BY CHANCE (seen once here, 6 Dec):** `tests/test_registration_guard_5224.py`, case `pow: "999999999"`.
+  Under pytest the proof is 8 bits, so a fixed wrong answer passes it about 1 time in 256 and the test then sees 302, not 200.
+  First full run: 1 failed, stopped there; the file alone: 37 passed; second full run: 2692 passed, 50 skipped. Not a fault of
+  the guard on the box (its proof is larger). NOT CHANGED: a test is changed only when its assertion holds a mistake.
+- **Shyam could not open the `.md` blocks file.** The blocks went to him as plain `.txt`, one block per file. Send `.txt`.
+
+## 2026-12-06 (17:30 UTC, window O) — CLOSE OF WINDOW O. 5.256 MERGED on Shyam's word, NOT DEPLOYED (AS1, AS2 owed). (superseded at the top by window P)
 
 - **Owed on the box, in this order:** AS1 (update to 5.256), AS2 (witness count and paths). Blocks: runbook, last
   section. The live state AS1 depends on was witnessed at 15:17 UTC by its own refusal: branch

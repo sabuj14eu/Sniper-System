@@ -1,0 +1,205 @@
+# Window P — 6 Dec 2026 — the blocks (all READ-ONLY; Linux box: vmi3221804)
+
+Three blocks. None writes, builds, restarts or moves a row. Paste one at a time; paste back only the lines named.
+
+## NOTE FOR THE BOT WINDOW (copy as it is)
+
+```
+Platform, 6 Dec: 5.256 is ON THE BOX (Shyam's AS1 + AS2 pastes: head 29ce0a9, app 5.256, sweeper 5.256). AS2, newest 500 rows: shadow witnesses v18 0, mt5 0; two v18 rows carry decision_path (gate:AgentError 1, gate:GradeGate 1), 277 v18 and 221 mt5 rows carry none. Nothing on our side holds EA18's first shadow alert now. Tell Shyam when it has fired: we read AS2 again and expect `mt5 gate:ShadowGate` with the mt5 witness count above 0.
+Yours to look at, not ours: one decision ended at `gate:AgentError`. And a question: how many v18 decisions did you mirror since your restart of 14:29:08 UTC? We see two with a path; if you sent more, the key is not reaching us.
+```
+
+## SI1 — the shared signal id, counted (JOB 2). Linux box: vmi3221804. Read-only: SELECTs only, the session is rolled back
+
+```
+cd /srv/brotherbot && docker compose exec -T app python - <<'PY'
+from collections import Counter, defaultdict
+from sqlalchemy import func
+from app.database import SessionLocal
+from app.models.platform import WebhookLog
+from app.models.trading import DecisionEvent, Signal, SignalAttribution, SignalEvent, Trade
+from app.models.user import utcnow
+from app.routers.webhooks import canonical_symbol, normalize_system
+from app.services.link_guard import same_instrument
+
+DOOR = "/webhooks/brain/signal"
+BLANK = ("", "NONE", "NULL", "UNKNOWN")
+db = SessionLocal()
+
+
+def chunks(ids, n=500):
+    ids = sorted(ids)
+    return [ids[i:i + n] for i in range(0, len(ids), n)]
+
+
+def can(s):
+    s = str(s or "").strip()
+    return "" if s.upper() in BLANK else canonical_symbol(s)
+
+
+def day(t):
+    return f"{t:%Y-%m-%d %H:%M}" if t else "?"
+
+
+try:
+    print(f"SI1 - SHARED SIGNAL ID - READ-ONLY - {utcnow():%Y-%m-%d %H:%M} UTC - nothing is written")
+
+    # witness 1: the door log, every post as it was sent
+    log = defaultdict(dict)          # id -> symbol -> [posts, first, last, entry, system]
+    blank_posts, n_log, oldest = Counter(), 0, None
+    q = (db.query(WebhookLog.payload["signal_id"].as_string(), WebhookLog.payload["symbol"].as_string(),
+                  WebhookLog.payload["system"].as_string(), WebhookLog.payload["entry"].as_string(),
+                  WebhookLog.created_at)
+         .filter(WebhookLog.endpoint == DOOR).order_by(WebhookLog.id).yield_per(5000))
+    for sid, sym, system, entry, at in q:
+        n_log += 1
+        oldest = oldest or at
+        if not sid:
+            continue
+        c = can(sym)
+        if not c:
+            blank_posts[sid] += 1
+            continue
+        d = log[sid].setdefault(c, [0, at, at, entry, normalize_system(system or "v18")])
+        d[0] += 1
+        d[2] = at
+
+    # witness 2: the decision stream, one row per decision, never overwritten
+    dec = defaultdict(dict)          # id -> symbol -> rows
+    for ref, sym, n in (db.query(DecisionEvent.signal_ref, DecisionEvent.symbol, func.count())
+                        .filter(DecisionEvent.signal_ref != "").group_by(DecisionEvent.signal_ref, DecisionEvent.symbol)):
+        if can(sym):
+            dec[ref][can(sym)] = dec[ref].get(can(sym), 0) + n
+
+    in_log = {i for i, m in log.items() if len(m) > 1}
+    in_dec = {i for i, m in dec.items() if len(m) > 1}
+    shared = in_log | in_dec
+
+    rows = {s.signal_id: s for part in chunks(shared) for s in db.query(Signal).filter(Signal.signal_id.in_(part))}
+    n_signals = db.query(func.count(Signal.id)).scalar()
+
+    # the symbol each row was BORN with (its first alert_received event, payload verbatim)
+    born = {}
+    for rid, sym in (db.query(SignalEvent.signal_id, SignalEvent.payload["symbol"].as_string())
+                     .filter(SignalEvent.stage == "alert_received").order_by(SignalEvent.id.desc()).yield_per(5000)):
+        born[rid] = sym              # descending: the last one written here is the oldest event
+    now_sym = {rid: (sid, system, sym) for rid, sid, system, sym in
+               db.query(Signal.id, Signal.signal_id, Signal.system, Signal.symbol).yield_per(5000)}
+    moved, blanked, no_birth = Counter(), Counter(), 0
+    moved_ids = set()
+    for rid, (sid, system, sym) in now_sym.items():
+        if rid not in born:
+            no_birth += 1
+            continue
+        b, n = can(born[rid]), can(sym)
+        if b and n and b != n:
+            moved[normalize_system(system)] += 1
+            moved_ids.add(sid)
+        elif b and not n:
+            blanked[normalize_system(system)] += 1
+
+    # trades
+    linked = db.query(Trade, Signal).join(Signal, Signal.id == Trade.signal_id).all()
+    wrong = [(t, s) for t, s in linked if not same_instrument(t.symbol, s.symbol)]
+    wrong_shared = [(t, s) for t, s in wrong if s.signal_id in shared]
+    right_on_shared = [(t, s) for t, s in linked if s.signal_id in shared and same_instrument(t.symbol, s.symbol)]
+    refused = db.query(SignalEvent.signal_id).filter(SignalEvent.stage == "attribution_refused").all()
+    refused_shared = sum(1 for (rid,) in refused if now_sym.get(rid, ("",))[0] in shared)
+    maps = [m for part in chunks(shared) for m in db.query(SignalAttribution).filter(SignalAttribution.signal_id.in_(part))]
+
+    # can the decision stream name the symbol of each ticket mapped to a shared id? (the proposed join: id + ticket)
+    ticket_sym = {}
+    for part in chunks(shared):
+        for ref, sym, raw in db.query(DecisionEvent.signal_ref, DecisionEvent.symbol, DecisionEvent.raw_payload).filter(
+                DecisionEvent.signal_ref.in_(part)):
+            tk = str((raw or {}).get("ticket") or "") if isinstance(raw, dict) else ""
+            if tk:
+                ticket_sym.setdefault((ref, tk), set()).add(can(sym))
+    named = sum(1 for m in maps if len(ticket_sym.get((m.signal_id, m.key.partition(":")[2]), ())) == 1)
+
+    by_trade = defaultdict(list)
+    for t, s in linked:
+        if s.signal_id in shared:
+            by_trade[s.signal_id].append(t)
+
+    print(f"\nLIST - every id seen with more than one symbol ({len(shared)}; the first 60 are printed)")
+    for sid in sorted(shared)[:60]:
+        s = rows.get(sid)
+        seen = log.get(sid) or {}
+        parts = [f"{k} x{v[0]} {day(v[1])} entry {v[3]}" for k, v in sorted(seen.items(), key=lambda kv: kv[1][1])]
+        if not parts:
+            parts = [f"{k} x{v} (decision stream only)" for k, v in sorted(dec.get(sid, {}).items())]
+        row = f"row now: {s.system} {s.symbol or '(blank)'} entry {s.entry}" if s is not None else "NO ROW"
+        tr = "; ".join(f"ticket {t.ticket or '(blank)'} {t.symbol} @ {t.entry_price}" for t in by_trade.get(sid, [])) or "no trade"
+        print(f"   {sid} | {' / '.join(parts)} | {row} | {tr}")
+
+    sysn = Counter(normalize_system(rows[i].system) if i in rows else "no row" for i in shared)
+    pairs = sum(len(set(log.get(i, {})) | set(dec.get(i, {}))) for i in shared)
+    held = sum(1 for i in shared if i in rows)
+    print("\n== SI1 RESULT - paste from this line down ==")
+    print(f"reach: door log {n_log} posts, oldest {day(oldest)} | signals {n_signals} rows | rows with no birth event {no_birth}")
+    print(f"A1 ids posted with 2+ symbols, door log: {len(in_log)}")
+    print(f"A2 ids carrying 2+ symbols, decision stream: {len(in_dec)}")
+    print(f"A3 either witness: {len(shared)} | in both: {len(in_log & in_dec)} | by system of the row now: {dict(sysn)}")
+    print(f"B1 symbol+id pairs on those ids: {pairs} | rows that hold them: {held} | signals with NO row of their own: {pairs - held}")
+    print(f"B2 of the {held} rows: symbol now is NOT the symbol at birth: {sum(1 for i in shared if i in moved_ids)}")
+    print(f"C1 ALL signal rows whose symbol changed since birth: {sum(moved.values())} {dict(moved)} | on an id NOT in A3: {len(moved_ids - shared)}")
+    print(f"C2 ALL signal rows blanked since birth (had a symbol, hold none now): {sum(blanked.values())} {dict(blanked)}")
+    print(f"C3 ids that received a post with a blank symbol: {len(blank_posts)}")
+    print(f"D1 trades linked to a signal: {len(linked)} | to a signal of ANOTHER instrument: {len(wrong)} "
+          f"{dict(Counter(normalize_system(s.system) for _, s in wrong))}")
+    print(f"D2 of those {len(wrong)}: on a shared id: {len(wrong_shared)} | NOT on a shared id (another cause): {len(wrong) - len(wrong_shared)}")
+    print(f"D3 trades on a shared id whose symbol agrees with the row today: {len(right_on_shared)}")
+    print(f"D4 links the 3 Dec guard refused: {len(refused)} | on a shared id: {refused_shared}")
+    print(f"D5 ticket/comment mappings that point at a shared id: {len(maps)} | the decision stream names ONE symbol for the ticket: {named}")
+    print("== SI1 done ==")
+finally:
+    db.rollback()
+    db.close()
+PY
+```
+
+**Correct:** a LIST of ids (the bot window counted 26 in the brain's journal; ours may differ), then the block from
+`== SI1 RESULT` to `== SI1 done ==`. **Paste back only that last block (16 lines).** A traceback instead: paste its
+last five lines.
+
+**How to read it:** A1 = ids the door received with two symbols (every post is kept in the door log). B1 = how many
+signals have no row of their own. B2 = rows that today print another symbol than the one they were born with.
+C1 = the same over ALL rows, so a cause other than the shared id shows up. D1/D2 = trades joined to a signal of
+another instrument, and how many of those the shared id explains. D5 = whether the decision stream already names
+the right symbol for each ticket (if it does, the repair needs no guess).
+
+**What it hides:** an id shared and written back before the door log's oldest row (the `reach` line prints that
+date), with no decision row for the second symbol, is invisible. v7 ids that carry `EXCHANGE:SYMBOL:` in front are
+different ids and are never counted as shared. Trades with NO link are not judged (D4 counts only the links the
+3 Dec guard refused). The list stops at 60 ids; the counts are whole. Tried here on a hand-made SQLite and a
+hand-made PostgreSQL 16 database, never on the box.
+
+## SW1 — the sweeper: why it restarts, and which step gains the memory (JOB 3). Linux box: vmi3221804. Read-only
+
+```
+cd /srv/brotherbot && N=$(docker compose ps --format '{{.Name}}' sweeper) && echo "container: $N" && docker inspect -f 'started {{.State.StartedAt}} | restarts {{.RestartCount}} | limit bytes {{.HostConfig.Memory}}' "$N" && docker stats --no-stream --format 'memory now: {{.MemUsage}} ({{.MemPerc}})' "$N"; echo "-- kernel log, last 24 h --"; K=$(journalctl -k --since "24 hours ago" --no-pager 2>/dev/null); echo "kernel lines readable: $(printf '%s\n' "$K" | grep -c .)"; printf '%s\n' "$K" | grep -i -E 'out of memory|oom-kill|killed process' | tail -6 | cut -c1-200; echo "-- docker events (the daemon keeps only its newest) --"; E=$(docker events --since 24h --until "$(date +%s)" --format '{{.Time}} {{.Action}} {{.Actor.Attributes.name}} exit={{.Actor.Attributes.exitCode}}'); echo "events kept: $(printf '%s\n' "$E" | grep -c .) | oldest kept: $(date -u -d @"$(printf '%s\n' "$E" | head -1 | cut -d' ' -f1)" '+%F %T UTC' 2>/dev/null)"; printf '%s\n' "$E" | grep sweeper | grep -E ' (oom|die|start) ' | tail -8; echo "-- the sweeper's own memory lines since it started --"; M=$(docker compose logs --no-log-prefix sweeper 2>&1 | grep 'SWEEP MEMORY'); echo "sweeps logged: $(printf '%s\n' "$M" | grep -c .)"; printf '%s\n' "$M" | sed -n '1p;$p' | cut -c1-230; echo "MB gained, by step, all logged sweeps added:"; printf '%s\n' "$M" | awk -F'gained: ' '{n=split($2,a,", ");for(i=1;i<=n;i++) if(match(a[i],/ \+[0-9]+ MB$/)){s[substr(a[i],1,RSTART-1)]+=substr(a[i],RSTART+2,RLENGTH-5)}} END{for(k in s) print s[k]" MB · "k}' | sort -rn | head -8; echo "== SW1 done =="
+```
+
+**Correct:** the container name; its start time, restart count and limit (3221225472 = 3 GB); memory now; then
+three parts and `== SW1 done ==`. **Paste everything it prints** (about 25 lines).
+
+**How to read it:** a kernel line `Memory cgroup out of memory: Killed process … (python)` IS the proof that the
+limit ended a run. `kernel lines readable: 0` means this user cannot read the kernel log: then it proves nothing
+either way (NOT SEEN, not "no kill"). Docker keeps only its newest events: `oldest kept` says how far back that
+part can see; an `oom` or `die exit=137` line for the sweeper is a second witness. The last part adds up the
+sweeper's own `SWEEP MEMORY` lines: the step at the top of that list is where the memory is gained.
+
+**What it hides:** AS1 made a NEW sweeper container, so the memory lines start at AS1 — the 2.5 GB run of this
+afternoon is gone with the old container's log. The first lines after a start always show a gain (loading); the
+picture is clearer after an hour. If the sweeper has been up less than an hour, run SW1 now and once more later.
+Its docker and kernel parts were tried here against made-up output only, never on a real box.
+
+## AS2 — again, AFTER EA18's first shadow alert (the same block as before). Linux box: vmi3221804. Read-only
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -c "from collections import Counter;from app.database import SessionLocal as S;from app.models.trading import Signal as G;from app.services.signal_senders import shadow_count as c;from app.services.brain_door import decision_path as dp;db=S();print('shadow witnesses · v18:',c(db,'v18'),'· mt5:',c(db,'mt5'));rows=db.query(G.system,G.raw_payload).filter(G.system.in_(('v18','mt5'))).order_by(G.created_at.desc()).limit(500).all();n=Counter((s,dp(p) or 'no path on the row') for s,p in rows);[print('   ',k[0],k[1],v) for k,v in sorted(n.items())];print('== AS2 done · newest',len(rows),'rows read ==')"
+```
+
+**Correct after the alert:** a line `mt5 gate:ShadowGate` with a count, and `shadow witnesses · v18: 0 · mt5:` above 0.
+If the alert fired and `mt5` shows no such line, paste it: the witness is not reaching us.
