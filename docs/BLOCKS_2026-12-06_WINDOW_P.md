@@ -345,3 +345,46 @@ PY
 **What it hides:** the sweep's own steps (they write, so they are not run here); a compute that writes prints FAILED and
 no figure (`macro-engine` did here); memory several snapshots hold TOGETHER in one process is the last line's sum, not
 a measurement. Tried here on a hand-made PostgreSQL 16 database; the `docker compose run` wrapper was not run here.
+
+## SW3 — the sweeper's own log, read properly (SW2 refused itself: 2,584 MB free). Linux box: vmi3221804. Read-only
+
+```
+cd /srv/brotherbot && docker compose logs --no-log-prefix sweeper 2>&1 | grep -E 'SWEEP MEMORY|snapshot .* computed in' | docker compose exec -T app python -c "$(cat <<'PY'
+import io, re, sys
+from collections import Counter
+step, thread, alone, comp, mem = Counter(), Counter(), 0, {}, []
+for ln in io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8", errors="replace"):
+    m = re.search(r"snapshot (\S+) computed in ([\d.]+)s", ln)
+    if m:
+        comp.setdefault(m.group(1), []).append(float(m.group(2)))
+    m = re.search(r"SWEEP MEMORY (\d+) s . (\d+) MB -> (\d+) MB . gained: (.*)$", ln.rstrip())
+    if not m:
+        continue
+    mem.append((ln[:19], int(m.group(1)), int(m.group(2)), int(m.group(3))))
+    for label, mb in re.findall(r"(.+?) \+(\d+) MB(?:, |$)", m.group(4)):
+        s, _, rest = label.partition(" [while ")
+        step[s] += int(mb)
+        names = [x.strip() for x in rest.replace(" ran]", "").split(",") if x.strip()]
+        if not names:
+            alone += int(mb)
+        for n in names:
+            thread[n] += int(mb)
+print(f"SW3 - sweeps logged: {len(mem)}")
+for t, s, a, b in (mem if len(mem) <= 8 else mem[:4] + [("...", 0, 0, 0)] + mem[-4:]):
+    print(f"   {t} | {s:>4} s | {a:>5} MB -> {b:>5} MB" if t != "..." else "   ...")
+print("MB gained, by the sweep STEP running at that second:")
+for k, v in step.most_common(6):
+    print(f"   {v:>6} MB  {k}")
+print(f"MB gained while each background THREAD was alive (present, not proven the cause; one gain counts for every thread alive) - with no thread alive: {alone} MB")
+for k, v in thread.most_common(8):
+    print(f"   {v:>6} MB  {k}")
+print("snapshot computes logged (count, shortest, longest seconds):")
+for k, v in sorted(comp.items()):
+    print(f"   {k:<16} {len(v):>3}  {min(v):>7.1f}  {max(v):>7.1f}")
+print("== SW3 done ==")
+PY
+)"
+```
+
+**What it hides:** a gain is filed under EVERY thread alive at that second, so the thread list says "present", never
+"cause"; memory given back is not subtracted; the log starts at the container's last start.

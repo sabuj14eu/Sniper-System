@@ -1,4 +1,20 @@
-## 2026-12-06 (window P, box clock 16:39 UTC) — SI1 READ: 58 IDS CARRY TWO SYMBOLS, 60 SIGNALS HAVE NO ROW. FIX PROPOSED, NOT APPROVED, NOT BUILT. READ THIS ENTRY FIRST
+## 2026-12-06 (window P, box clock 17:03 UTC) — WR1 + SI2 READ; SW2 REFUSED ITSELF (2,584 MB free on the box); SW3 owed. READ THIS ENTRY FIRST, THEN THE ONE BELOW
+
+- **WR1 — win rate from the broker's closed rows alone (his paste; one ticket one trade; receipt times 7 Aug – 4 Dec):**
+  **v18 account: 212 closed, 116 won, 96 lost = 54.7 %, net −501.60.** By the id's own letters, same-instrument links only:
+  `PB-` 101 trades 65.3 % net −92.91; `SS-` 42 trades 31.0 % net −314.58 (under 100); `SC-` 19 trades 84.2 % net +27.57
+  (luck); 44 August trades on old `symbol_side_date` ids (fourteen small lines, none judged); 3 NO LINK; 3 LINK TO ANOTHER
+  SYMBOL set apart. **v7 account: 157 closed, 49 won, 108 lost = 31.2 %, net −408.78**; all 157 carry NO stored link (the
+  v7 join is made at read time only, handoff 15k), so this block has no type split for v7. Agrees with W6 (102 / 43 / 44 /
+  19): one population read twice, not two witnesses.
+- **SI2 — ONE ID ALSO CARRIES TWO ARMS:** 19 ids were posted by two arms (the MT5 EA uses Pine's id format, e.g.
+  `SS-BUY-20261016124500`); **6 rows hold an arm that is not their birth arm** (mt5 → v18 5, v18 → mt5 1). So the proposed
+  identity is ARM + signal id + symbol, not id + symbol.
+- **SW2 refused, as built:** 2,584 MB available on the box, under its 3,500 MB floor; nothing ran. The box has less free
+  memory than the sweeper holds. **SW3** (blocks file) reads the sweeper's own log only: gains by step, by thread alive,
+  and each snapshot's compute seconds. Owed: his paste.
+
+## 2026-12-06 (window P, box clock 16:39 UTC) — SI1 READ: 58 IDS CARRY TWO SYMBOLS, 60 SIGNALS HAVE NO ROW. FIX PROPOSED, NOT APPROVED, NOT BUILT
 
 - **SI1 (his paste, read-only, box at 5.256):** door log 113,670 posts kept since 31 Jul 14:03; 28,760 signal rows; every row
   has its birth event. Ids with 2+ symbols: door log 56, decision stream 43, either 59 — **58 real** (the 59th is the word
