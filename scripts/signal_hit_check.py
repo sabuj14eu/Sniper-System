@@ -153,13 +153,18 @@ def compare(candle_outcome: str, exec_end: str, exec_ticket: str) -> str:
     return DISAGREE
 
 
-def check_signal(db, sig: Signal, now: datetime, horizon_h: int) -> dict:
+def check_signal(db, sig: Signal, now: datetime, horizon_h: int, loaded=None) -> dict:
     start = aware(sig.fired_at or sig.created_at)
     max_bars = horizon_h * BARS_PER_H
-    rows = closed_only(
-        db.query(Candle).filter(Candle.symbol == sig.symbol, Candle.tf == FEED_TF,
-                                Candle.ts > start)
-        .order_by(Candle.ts.asc()).limit(max_bars).all(), FEED_TF, now)
+    # v5.257 — `loaded` is the symbol's bars already read once for the state-at-print cut (`_SymbolBars`): the
+    # first `max_bars` bars after the print are cut from it instead of being read again for every signal. Used
+    # only where that list is known to hold them (`run` decides); the read below is the rule and stays.
+    after = loaded.after(start, max_bars) if loaded is not None else None
+    if after is None:
+        after = (db.query(Candle).filter(Candle.symbol == sig.symbol, Candle.tf == FEED_TF,
+                                         Candle.ts > start)
+                 .order_by(Candle.ts.asc()).limit(max_bars).all())
+    rows = closed_only(after, FEED_TF, now)
     exhausted = len(rows) >= max_bars
     sources = sorted({r.source or "?" for r in rows})
     word = _executor_word(db, sig)
@@ -281,6 +286,55 @@ def _state_at(bars_sym: list, start: datetime, entry) -> tuple[str, dict, dict]:
     return st["state"], st, late_for_entry(st, entry)
 
 
+class _SymbolBars:
+    """v5.257 — one symbol's 15m bars for the state-at-print cut, with its numbers worked out ONCE.
+
+    `_state_at` asked `market_state.compute` for every signal; on 6 Dec 2026 `hits-14` took 4,741 s on the box
+    for 8,446 signals and a profile of this file put 97 % of the time there. The answer for a print depends only
+    on which bars had closed before it, so (a) prints inside one bar share one answer and (b) each answer is read
+    from plain numbers (`market_state.Series`) instead of 53,000 calls through the candle objects.
+
+    NOT A NEW RULE: `state_at` returns what `_state_at` returns for the same print (held by
+    tests/test_hit_check_speed_5257.py). If the numbers cannot be built (a bar with no price), `series` is None
+    and the caller uses `_state_at` as before."""
+
+    def __init__(self, bars: list, loaded_from: datetime | None = None):
+        from app.services.market_state import Series
+
+        self.bars = bars
+        self.loaded_from = loaded_from                   # the list holds every bar from here on (None = not said)
+        self.opened_at = [aware(b.ts) for b in bars]
+        self.closed_at = [t + timedelta(minutes=15) for t in self.opened_at]
+        self.memo: dict = {}
+        try:
+            self.series = Series(bars)
+        except (TypeError, ValueError):
+            self.series = None
+
+    def after(self, start: datetime, max_bars: int) -> list | None:
+        """The first `max_bars` bars that OPEN after `start` (the hit check's own read: `ts > start`, oldest
+        first), or None when this list cannot answer — the print is older than the first bar it holds."""
+        from bisect import bisect_right
+
+        if self.loaded_from is None or start < self.loaded_from:
+            return None
+        i = bisect_right(self.opened_at, start)
+        return self.bars[i:i + max_bars]
+
+    def state_at(self, start: datetime, entry) -> tuple[str, dict, dict]:
+        from bisect import bisect_right
+
+        from app.services.market_state import BASELINE_BARS, compute_series, late_for_entry
+
+        if self.series is None:
+            return _state_at(self.bars, start, entry)
+        hi = bisect_right(self.closed_at, start)             # the bars whose close is at or before the print
+        st = self.memo.get(hi)
+        if st is None:
+            st = self.memo[hi] = compute_series(self.series, max(0, hi - BASELINE_BARS), hi, start, "15m")
+        return st["state"], st, late_for_entry(st, entry)
+
+
 def run(db, now: datetime | None = None, days: int | None = None,
         horizon_h: int = DEFAULT_HORIZON_H, include_all: bool = False) -> dict:
     now = now or _now()
@@ -295,19 +349,24 @@ def run(db, now: datetime | None = None, days: int | None = None,
     sigs = q.all()
     if not include_all:
         sigs = [s for s in sigs if s.status in ("approved", "executed", "closed")]
-    rows = [check_signal(db, s, now, horizon_h) for s in sigs]
     # v5.81 — one candle read per symbol for the state-at-print cut
-    bars_by_sym: dict[str, list] = {}
-    for r, s in zip(rows, sigs):
+    # v5.257 — and that one read also serves each signal's own replay bars, where it holds them: the list stops
+    # at `until`, so it is complete for the replay only when nothing later can be a CLOSED bar (`until` is now).
+    # In a finished soak window bars after `until` exist and are read per signal, exactly as before.
+    bars_by_sym: dict[str, _SymbolBars] = {}
+    replay_from_list = aware(until) >= aware(now)
+    rows = []
+    for s in sigs:
         sym = s.symbol
         if sym not in bars_by_sym:
-            from app.services.market_state import BASELINE_BARS
-
-            bars_by_sym[sym] = (db.query(Candle)
-                                .filter(Candle.symbol == sym, Candle.tf == "15m",
-                                        Candle.ts >= since - timedelta(days=60), Candle.ts <= until)
-                                .order_by(Candle.ts.asc()).all())
-        state, st, late = _state_at(bars_by_sym[sym], r["printed_at"], s.entry)
+            first = since - timedelta(days=60)
+            bars_by_sym[sym] = _SymbolBars(db.query(Candle)
+                                           .filter(Candle.symbol == sym, Candle.tf == "15m",
+                                                   Candle.ts >= first, Candle.ts <= until)
+                                           .order_by(Candle.ts.asc()).all(), aware(first))
+        r = check_signal(db, s, now, horizon_h, bars_by_sym[sym] if replay_from_list else None)
+        rows.append(r)
+        state, st, late = bars_by_sym[sym].state_at(r["printed_at"], s.entry)
         r["market_state"] = state
         r["late"] = late.get("late")
         r["late_why"] = late.get("why", "")

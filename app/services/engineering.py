@@ -1010,6 +1010,11 @@ CHECKS = {
     "mt5_outside_witness": check_mt5_outside_witness,
     "approved_without_ticket": check_approved_without_ticket,
 }
+# v5.257 — the control checks (services/control_checks.py): shared signal ids, trade links, snapshot compute time,
+# the sweeping process's memory, who is posting. Report-only: none opens an incident.
+from app.services.control_checks import CHECKS as _CONTROL_CHECKS  # noqa: E402
+
+CHECKS.update(_CONTROL_CHECKS)
 
 
 # ── incident lifecycle ────────────────────────────────────────────────

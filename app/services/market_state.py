@@ -198,6 +198,158 @@ def compute(bars: list, now: datetime | None = None, tf: str = "15m",
         return out
 
 
+# ── THE SAME RULE OVER ONE SERIES, MANY TIMES (v5.257) ─────────────────
+# `compute` reads every number through the candle objects: about 53,000 true-range calls for one state. That is
+# nothing for one page. The hit check asks it once PER SIGNAL: measured on 6 Dec 2026, `hits-14` took 4,741 s on
+# the box for 8,446 signals, and a profile of the same code put 97 % of the time here. `Series` holds one
+# symbol's bars as plain numbers with the true range and the log return of every bar worked out ONCE;
+# `compute_series` is `compute` over a window of it.
+#
+# NOT A NEW RULE. market-state-v1 is `compute`, and it is not touched. `compute_series(Series(bars), lo, hi, now)`
+# must return what `compute(bars[lo:hi], now)` returns, key for key and bit for bit: the same floats added in the
+# same order. tests/test_hit_check_speed_5257.py holds that on random series; a change to one without the other
+# fails there.
+class Series:
+    __slots__ = ("ts", "o", "h", "l", "c", "tr", "ret", "n", "_a14", "_a100", "_rv")
+
+    def __init__(self, bars: list):
+        self.n = len(bars)
+        # the ATR and the realised volatility ENDING at one bar are the same numbers whichever window asks for
+        # them (the same slice, summed in the same order), so each is worked out once per bar
+        self._a14, self._a100, self._rv = {}, {}, {}
+        self.ts = [aware(b.ts) for b in bars]
+        self.o = [float(b.open) for b in bars]
+        self.h = [float(b.high) for b in bars]
+        self.l = [float(b.low) for b in bars]
+        self.c = [float(b.close) for b in bars]
+        # tr[j] is `_tr` for a bar that HAS a previous bar; `compute_series` never reads the first bar of a window
+        # through it (a window's first true range is high - low, and no measure uses it: MIN_BARS > 120)
+        self.tr = [self.h[0] - self.l[0] if self.n else 0.0] + [
+            max(self.h[j] - self.l[j], abs(self.h[j] - self.c[j - 1]), abs(self.l[j] - self.c[j - 1]))
+            for j in range(1, self.n)]
+        self.ret = [None] + [
+            math.log(self.c[j] / self.c[j - 1]) if self.c[j - 1] > 0 and self.c[j] > 0 else None
+            for j in range(1, self.n)]
+
+
+def compute_series(s: Series, lo: int, hi: int, now: datetime | None = None, tf: str = "15m") -> dict:
+    """`compute(bars[lo:hi], now, tf)` for the bars `s` was built from. Same keys, same values."""
+    now = aware(now) if now else datetime.now(timezone.utc)
+    n = hi - lo
+    out = {"rule": RULE, "tf": tf, "as_of": now, "state": UNKNOWN, "reason": "",
+           "bars": n, "baseline_bars": 0, "measures": {}, "impulse": None,
+           "extending": None, "authority": AUTHORITY, "thresholds": {
+               "p_high": P_HIGH, "p_disp": P_DISP, "p_extreme": P_EXTREME,
+               "min_bars": MIN_BARS, "late_bars": LATE_BARS, "late_atr": LATE_ATR}}
+    if n < MIN_BARS:
+        out["reason"] = f"{n} closed bars — fewer than {MIN_BARS}; the baseline cannot say"
+        return out
+    try:
+        H, L, C, TR, RET = s.h, s.l, s.c, s.tr, s.ret
+
+        def atr(period: int, end: int):
+            if end < period + 1:
+                return None
+            memo, j = (s._a14 if period == 14 else s._a100), lo + end
+            v = memo.get(j)
+            if v is None:
+                v = memo[j] = sum(TR[j - period:j]) / period
+            return v
+
+        def rvol(end: int, k: int = 32):
+            if end < k + 1:
+                return None
+            j = lo + end
+            if j in s._rv:
+                return s._rv[j]
+            rets = [r for r in RET[j - k:j] if r is not None]
+            if len(rets) < 8:
+                v = None
+            else:
+                m = sum(rets) / len(rets)
+                v = math.sqrt(sum((r - m) ** 2 for r in rets) / (len(rets) - 1))
+            s._rv[j] = v
+            return v
+
+        atr14, atr100 = atr(14, n), atr(100, n)
+        vintage = s.ts[hi - 1]
+        tr_all = TR[lo + 1:hi]
+        ratio_pop, rvol_pop, d8_pop, d20_pop, r4_pop = [], [], [], [], []
+        step = max(1, (n - 120) // 400)
+        for end in range(120, n, step):
+            a14, a100 = atr(14, end), atr(100, end)
+            if a14 and a100:
+                ratio_pop.append(a14 / a100)
+                c, c8, c20 = C[lo + end - 1], C[lo + end - 9], C[lo + end - 21]
+                d8_pop.append(abs(c - c8) / a14)
+                d20_pop.append(abs(c - c20) / a14)
+            rv = rvol(end)
+            if rv is not None:
+                rvol_pop.append(rv)
+            r4_pop.append(max(TR[lo + end - 4:lo + end]))
+        ratio = (atr14 / atr100) if (atr14 and atr100) else None
+        rng = TR[hi - 1]
+        rng4 = max(TR[hi - 4:hi])
+        rv_now = rvol(n)
+        c, c8, c20 = C[hi - 1], C[hi - 9], C[hi - 21]
+        d8 = abs(c - c8) / atr14 if atr14 else None
+        d20 = abs(c - c20) / atr14 if atr14 else None
+        hi20, lo20 = max(H[hi - 40:hi - 20]), min(L[hi - 40:hi - 20])
+        pen = sum(1 for x in C[hi - 20:hi] if x > hi20 or x < lo20)
+        p97_tr = sorted(tr_all)[int(0.97 * (len(tr_all) - 1))]
+        impulse = None
+        cands = [i for i in range(max(n - LATE_BARS, 1), n) if TR[lo + i] >= p97_tr]
+        if cands:
+            i = max(cands, key=lambda k: TR[lo + k])
+            j = lo + i
+            up = C[j] >= s.o[j]
+            after = C[j + 1:min(j + 4, hi)]
+            retrace = None
+            if after:
+                span = H[j] - L[j] or 1e-9
+                last_c = after[-1]
+                retrace = ((H[j] - last_c) / span) if up else ((last_c - L[j]) / span)
+            impulse = {"bar_ts": s.ts[j], "bars_ago": n - 1 - i, "direction": "UP" if up else "DOWN",
+                       "extreme": H[j] if up else L[j], "range": TR[j],
+                       "retrace": None if retrace is None else round(retrace, 2),
+                       "rejected": bool(retrace is not None and retrace >= 0.5)}
+        rng20_hi, rng20_lo = max(H[hi - 20:hi]), min(L[hi - 20:hi])
+        pos = (c - rng20_lo) / ((rng20_hi - rng20_lo) or 1e-9)
+        same_sign = (c - c8) * (c - c20) > 0
+        extending = bool(same_sign and (pos >= 0.8 or pos <= 0.2))
+        m = {
+            "atr14": atr14, "atr100": atr100, "atr_ratio": ratio,
+            "atr_ratio_pct": percentile_rank(ratio, ratio_pop) if ratio else None,
+            "range": rng, "range_pct": percentile_rank(rng, tr_all),
+            "range4": rng4, "range4_pct": percentile_rank(rng4, r4_pop),
+            "rvol": rv_now, "rvol_pct": percentile_rank(rv_now, rvol_pop) if rv_now is not None else None,
+            "disp8": d8, "disp8_pct": percentile_rank(d8, d8_pop) if d8 is not None else None,
+            "disp20": d20, "disp20_pct": percentile_rank(d20, d20_pop) if d20 is not None else None,
+            "penetration_20": pen, "close_pos_20": round(pos, 2), "vintage_ts": vintage,
+        }
+        out.update(measures=m, baseline_bars=len(tr_all), impulse=impulse, extending=extending)
+        hi_ = [x for x in (m["atr_ratio_pct"], m["range4_pct"], m["rvol_pct"]) if x is not None]
+        ext = [x for x in (m["range4_pct"], m["disp8_pct"]) if x is not None]
+        if ext and max(ext) >= P_EXTREME and (pen >= 3 or (impulse and impulse["rejected"])):
+            out["state"] = EXTREME
+            out["reason"] = (f"range4 p{m['range4_pct']} / disp8 p{m['disp8_pct']} at or above p{P_EXTREME:.0f} of "
+                             f"{len(tr_all)} baseline bars, penetration {pen}/20"
+                             + (", rejection after the impulse" if impulse and impulse["rejected"] else "")
+                             + " — an impulse; not a fresh trend until 1h structure changes")
+        elif (hi_ and max(hi_) >= P_HIGH) or (m["disp8_pct"] is not None and m["disp8_pct"] >= P_DISP):
+            out["state"] = HIGH
+            out["reason"] = (f"atr_ratio p{m['atr_ratio_pct']} · range4 p{m['range4_pct']} · rvol p{m['rvol_pct']} · "
+                             f"disp8 p{m['disp8_pct']} — expansion against this asset's own {len(tr_all)}-bar baseline")
+        else:
+            out["state"] = NORMAL
+            out["reason"] = (f"atr_ratio p{m['atr_ratio_pct']} · range4 p{m['range4_pct']} · rvol p{m['rvol_pct']} · "
+                             f"disp8 p{m['disp8_pct']} — all below p{P_HIGH:.0f}")
+        return out
+    except Exception as exc:                     # noqa: BLE001 — a state, never a crash
+        out["reason"] = f"fault: {type(exc).__name__}: {str(exc)[:100]}"
+        return out
+
+
 def late_for_entry(state: dict, entry: float | None) -> dict:
     """Is a print LATE — placed within LATE_ATR of an impulse extreme that
     happened ≤ LATE_BARS bars before it? A measurement on the print, so

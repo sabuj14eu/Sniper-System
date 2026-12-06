@@ -1672,3 +1672,51 @@ us): `shadow witnesses · v18: 0 · mt5: 0`; `v18` rows mirrored since that seco
 the brain). If NO `v18` line carries a path although signals arrived after 14:29 UTC, paste it — the key is not
 reaching us. `None` in place of a number = the database refused that read. After EA18's first alert,
 `mt5 gate:ShadowGate` appears and the `mt5` witness count rises with it.
+
+## 5.257 — BS0 (read-only witness), BS1 (the update), BS2 (read-only check, 20 minutes later)
+
+No schema change, no migration, moves no row, deletes nothing. Order: Shyam says merge, the pull request is
+merged, BS0, BS1, BS2. **Linux box: vmi3221804.** What changes on the box at BS1: a second symbol or arm under a
+known signal id gets its own row from then on; the hit check computes faster (same report); five checks and the
+window record appear on /admin/engineering; every approved user with a verified Telegram bot starts to receive
+the `WATCH ONLY - NOT TRADED` message for new MT5 sensor EA signals (switch on /telegram: "MT5 sensor EA — WATCH
+ONLY").
+
+### BS0 — read-only: branch, head, version, both containers (run it right before BS1)
+
+```
+cd /srv/brotherbot && echo "branch: $(git rev-parse --abbrev-ref HEAD) | head: $(git log --oneline -1 | cut -c1-70) | uncommitted tracked files: $(git status --short --untracked-files=no | wc -l)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)" && echo "== BS0 done =="
+```
+
+Correct: `branch: claude/quirky-davinci-8wvfxd`, `uncommitted tracked files: 0`, both `running`, `app 5.256`,
+`sweeper 5.256`. Any other branch or a non-zero count: stop and paste it.
+
+### BS1 — the update to 5.257 (rebuilds `app` and `sweeper`; about five minutes; moves no row)
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.257"' app/version.py || { echo "the branch does not carry 5.257 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== BS1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+Correct: `Fast-forward`, both `running`, `app 5.257`, `sweeper 5.257`. If it prints `the branch does not carry
+5.257 yet`: the pull request is not merged; nothing was built or restarted.
+
+### BS2 — read-only, about 20 minutes after BS1: the five checks, the hit check's new time, the sweeper's memory
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -c "from app.database import SessionLocal as S;from app.models.platform import EngineeringCheck as E;db=S();names=('shared_signal_ids','trade_links','snapshot_cadence','sweeper_memory','signal_arms');rows=db.query(E).filter(E.name.in_(names)).order_by(E.name).all();[print(c.status,'|',c.name,'|',(c.detail or '')[:420]) for c in rows];print('== checks on the board:',len(rows),'of 5 ==')" && echo "-- hits-14 in the sweeper log since its start (the AFTER number):" && { docker compose logs sweeper 2>&1 | grep -E "snapshot hits-14 (computed|compute failed)" | tail -3 | sed 's/^[^|]*| //' ; echo "lines above: $(docker compose logs sweeper 2>&1 | grep -cE 'snapshot hits-14 (computed|compute failed)')"; } && echo "-- sweeper memory now:" && docker stats --no-stream --format "{{.Name}} | {{.MemUsage}} | {{.MemPerc}}" $(docker compose ps -q sweeper) && echo "== BS2 done =="
+```
+
+Correct: five lines `STATUS | name | detail`, then `== checks on the board: 5 of 5 ==`; then one to three lines
+`snapshot hits-14 computed in N s` — **N is the AFTER number** (before: 4741.1 s; its life is 600 s); then the
+sweeper's memory; then `== BS2 done ==`. Paste everything (about 12 lines).
+
+How to read it: `trade_links` RED naming three tickets and `shared_signal_ids` AMBER with 43 rows are the
+EXPECTED honest reading — both wait for Shyam's word and nothing in 5.257 moves them. `snapshot_cadence` names
+any snapshot slower than its own life. `lines above: 0` for hits-14 means its first compute after the restart has
+not finished yet: NOT SEEN, not "fast" — run BS2 again later.
+
+What it hides: the checks are the last ones the sweeper wrote (one sweep old at most); `docker compose logs`
+holds only this container's log, so the number is since BS1; the memory line is one instant, not the peak.
+The Python line was tried here on a PostgreSQL 16 copy under a read-only session; the docker parts were not
+run on a real box.
+

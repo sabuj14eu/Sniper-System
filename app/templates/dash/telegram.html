@@ -107,7 +107,8 @@
                      'monthly_report':'Monthly report','news_alert':'News alerts','system_alert':'System alerts',
                      'subscription_reminder':'Subscription reminders',
                      'live_opportunity':'⚡ Live opportunity (NEAR / AT ZONE / invalidated)',
-                     'session_cards':'🎴 Session cards (NY / Asia / London — 1–3 pending orders, once per session)'} %}
+                     'session_cards':'🎴 Session cards (NY / Asia / London — 1–3 pending orders, once per session)',
+                     'sensor_watch':'👁 MT5 sensor EA — WATCH ONLY (one message per new EA signal; not traded, not a plan)'} %}
     {% for key, label in labels.items() %}
       {{ toggle(key, tg.events.get(key, True) if tg else True, label) }}
     {% endfor %}

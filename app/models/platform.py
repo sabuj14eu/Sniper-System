@@ -16,6 +16,7 @@ TELEGRAM_EVENTS = [
     "news_alert", "system_alert", "subscription_reminder",
     "live_opportunity",   # v5.82 — proximity alerts from the live board (append-only)
     "session_cards",      # v5.102 — the session's 1–3 pending-order cards (append-only)
+    "sensor_watch",       # v5.257 — WATCH ONLY: a new MT5 sensor EA signal, traded by nobody here (append-only)
 ]
 
 NOTIFICATION_TYPES = [
