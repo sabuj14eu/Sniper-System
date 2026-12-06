@@ -1,3 +1,21 @@
+## 2026-12-06 (14:00 UTC, window O) — 5.255 IS ON THE BOX (AR1 pasted). EA18 HAS NEVER SENT TO THE BRAIN (J1). W3 READ: the loss is payoff and SMART_SCALP
+
+- **Witnessed (Shyam's AR1 paste):** `app 5.255`, `sweeper 5.255`, head `aca3394`. AR2 (timing) and AR3 (doors) NOT pasted.
+- **Bot window, 12:33 UTC:** the mirror always writes `council` `{approve,total}` and `executor_account` (their
+  test holds our rule); closed-trade rows arrive as fixed `system: v18` with no sender (asked: add `sender_system`,
+  leave `system`); new key `decision_path` after the brain's next restart. **J1 (13:49 UTC): 0 EA18 alerts ever
+  journaled by the brain.** Matched fires 0; about 17 days to 100 at the present rate.
+- **NEXT PLATFORM RELEASE (not built):** pass `decision_path` verbatim on the feed, the brain view and
+  `GET /api/v1/signals`; the S1 sender card reads `Signal.outcome`, which the brain never writes — its closes
+  arrive at the decision door (`kind: executor_outcome`), so S1 shows 0 of 768 where an answer exists.
+- **W3 (docs/PERFORMANCE_READING_2026-12-06.md §7):** PULLBACK 64.7 % wins against a 68.6 % break-even (average
+  win 0.46 of average loss), −119.61 over 102; SMART_SCALP 13 of 43, −371.63; London −594.83 over 56; EURUSD
+  5.68 / −32.58. Overlapping cuts, post-hoc, money not R. **OWED: W5** (each trade in R; type × grade, symbol ×
+  type, symbol × session; whether READY was ever recorded) and **W4** (`signal_hit_check --days 120 --all`, running).
+- **Shyam, 6 Dec: "I never see any trade plan ever for any asset. This must have error."** Until 5.254 another
+  sender's row hid the plan (an error, fixed). Whether READY has been recorded since: W5's last table. NOT KNOWN.
+- Notes written: `docs/MESSAGE_TO_BOT_SIDE_2026-12-06_B.md`, `docs/MESSAGE_TO_TERMINAL_2026-12-06_B.md`.
+
 ## 2026-12-06 (13:00 UTC, window O) — 5.255 MERGED on Shyam's word (`aca3394`), NOT DEPLOYED. PERFORMANCE: no source is above its break-even
 
 - Box last witnessed (AR0, 6 Dec ~12:25 UTC): `claude/quirky-davinci-8wvfxd`, `ebfd1ed`, `app 5.254`, `sweeper 5.254`.

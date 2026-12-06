@@ -81,9 +81,10 @@ either of them wins.** Those are two questions.
    as approved ones, the filter removes trades without removing losers. Owner: bot window.
 4. **v7 `auto-live-v1`**: −480.88 over 61, interval wholly below. Under 100, so not judged by the law; pausing
    it meanwhile is a risk decision, Shyam's.
-5. **The outcome word on Pine signal rows** (bot window): 0 of 768. CLAUDE.md records BOT-P0-1 as closed on
-   19 Aug. Either the word arrives where the card does not read it, or it stopped. Until it is there, no page
-   can say PULLBACK against SMART_SCALP without the trade link.
+5. **The S1 card reads the wrong place (platform's own item, corrected 6 Dec 14:00 UTC).** 0 of 768 Pine rows
+   carry `Signal.outcome`. The brain's closed-trade rows arrive at the DECISION door (`kind: executor_outcome`),
+   not on the signal row, so the card shows nothing where an answer exists. Not a bot-side fault. W3 reads the
+   same answer through the trade link.
 
 **NOT to do on this evidence:** hand-reweight grades (anti-predictive, on trial by journal); raise targets;
 read the A7 line "WITH-TREND 4 of 23" as "trend trades lose" (n 23, interval contains its break-even, and
@@ -109,3 +110,86 @@ cd /srv/brotherbot && docker compose exec -T app python -m scripts.signal_hit_ch
 ```
 
 Correct: per family, an `approved` cell and a `rejected` cell with their counts. Research evidence, no costs.
+
+## 7. W3 READ (Shyam's paste, 6 Dec ~13:50 UTC, box at 5.255): WHERE THE BRAIN ACCOUNT'S LOSS IS
+
+212 closed trades on 52901228, net −501.60. **These cuts overlap — the same trades are in several lines. Never
+add two lines.** About sixty cells were read and the worst are quoted here: that is a "best of N" reading, a
+hypothesis generator, and the money figures mix symbols with different lot sizes (W5 removes that).
+
+| Cut | n | Wins | Win rate (interval) | Break-even | Avg win / avg loss | Net |
+|---|---|---|---|---|---|---|
+| PULLBACK (`PB-`) | 102 | 66 | 64.7 % (55.1–73.3) | 68.6 % | 9.49 / −20.73 | −119.61 |
+| SMART_SCALP (from id) | 43 | 13 | 30.2 % (18.6–45.1) | 42.8 % | 39.16 / −29.36 | −371.63 |
+| type UNKNOWN (August, no `pine_ver`) | 44 | 19 | 43.2 % (29.7–57.8) | 44.8 % | 14.98 / −12.14 | −18.84 |
+| session caller | 19 | 16 | 84.2 % | 67.6 % | 2.83 / −5.90 | +27.57 |
+| LONDON session, all types | 56 | 28 | 50.0 % (37.3–62.7) | 77.6 % | 8.61 / −29.86 | −594.83 |
+| NEW YORK, all types | 79 | 42 | 53.2 % | 51.3 % | 19.89 / −20.96 | +59.94 |
+| ASIA, all types | 47 | 31 | 66.0 % | 56.7 % | 6.00 / −7.85 | +60.61 |
+| PULLBACK · LONDON | 30 | 19 | 63.3 % (45.5–78.1) | 80.0 % | 7.37 / −29.47 | −184.27 |
+| PULLBACK · NEW YORK | 37 | 24 | 64.9 % | 58.5 % | 13.79 / −19.46 | +77.92 |
+| PULLBACK · ASIA | 23 | 17 | 73.9 % | 50.5 % | 5.97 / −6.08 | +65.02 |
+| EURUSD | 19 | 9 | 47.4 % | 85.2 % | 5.68 / −32.58 | −274.63 |
+| USDJPY | 20 | 13 | 65.0 % | 74.8 % | 11.06 / −32.75 | −85.52 |
+| ETH | 33 | 15 | 45.5 % | 61.5 % | 11.38 / −18.15 | −156.09 |
+| grade B | 118 | 59 | 50.0 % (41.1–58.9) | 58.8 % | 18.72 / −26.69 | −470.56 |
+| grade A | 87 | 53 | 60.9 % | 62.0 % | 6.32 / −10.31 | −15.48 |
+
+**What this says, in order of how sure it is:**
+
+1. **PULLBACK's hit rate is what the backtest said it would be (64.7 % live; 60–73 % validated; Asia best, as
+   validated).** It still loses, because its average win is 0.46 of its average loss. The ladder's first step
+   alone is 0.67. So wins are, on average, SMALLER than a full TP1. To earn nothing at 64.7 % the average win
+   has to be 11.31 (it is 9.49), or the average loss 17.40 (it is 20.73). **The signal is not the problem; what
+   happens to the trade after entry is.** A partial close at TP1 with the rest stopped at entry would produce
+   exactly this shape; that is a HYPOTHESIS until W5 prints each trade in R.
+2. **SMART_SCALP is one fifth of the trades and three quarters of the loss** (13 wins of 43, −371.63 of −501.60).
+   Its interval still touches its break-even (45.1 against 42.8), so on this account alone it is not judged.
+   **A second, separate population agrees:** EA18's own journal, SMART_SCALP 10 wins of 30 (card S2). And the
+   constitution already holds it "on trial by journal" with anti-predictive grades. Two populations agreeing is
+   the standard this repository set for proposing a change.
+3. **London and the two FX pairs lose three to six times what they win per trade.** London, EURUSD, USDJPY and
+   SMART_SCALP overlap, so which one is the cause is NOT KNOWN: W5 cuts symbol × session and symbol × type.
+   An average loss of −32 on EURUSD beside an average win of 5.68 is not a strategy result, it is a sizing or
+   an exit result — to be read in R before anyone blames the pair.
+4. **Grade B carries −470.56, grade A −15.48.** Confounded with signal type (W5: type × grade). Not to be
+   acted on alone; the constitution found grades anti-predictive on SMART_SCALP.
+
+**What would have happened is not evidence:** "without SMART_SCALP the account is at about −130" and "without
+London it is at about +93" are in-sample subtractions after looking. They say where to test, not what to expect.
+
+## 8. HIS QUESTIONS OF 6 DEC, ANSWERED PLAINLY
+
+- **"On X they write 75 % win rate."** His own table has an 84 % line (the session caller) that earned 27.57,
+  and a 64.7 % line that lost 119.61. A win rate with no payoff beside it says nothing; anyone can show 90 %
+  with a far stop and a near target. This system prints the break-even beside every rate. That is why it looks
+  worse than a screenshot, and why it can be fixed.
+- **"The brain's own performance is not good, so how can it judge others?"** A fair question with a measurable
+  answer: W4 replays APPROVED and REJECTED prints on closed candles. If rejected prints do as well as approved
+  ones, the filter removes trades without removing losers. The bot window's new `decision_path` key will then
+  split council decisions from grade-path decisions.
+- **"I never see a trade plan for any asset."** Two facts. Until 5.254 (on the box since about 4–6 Dec) another
+  sender's newer row hid the brain's plan on every symbol the NRTR EAs journal — that WAS an error and is
+  fixed. Since then a plan is READY only inside 12 h of an APPROVED brain signal that is not against the
+  current bias, with fresh candles, no high-impact news and its stop untouched; the brain approved 325 signals
+  in about 115 days over a dozen symbols, so most symbols read WAIT most of the time. Whether READY was EVER
+  recorded is the last table of W5.
+- **"V3 new engine, 20/50 moving averages."** `lane-live-v3`: 37 trades, −112.58, November −111.70 and
+  December −0.88. Too few to judge either way.
+
+## 9. W5 — THE NEXT READ-ONLY BLOCK (Linux box: vmi3221804; needs nothing but 5.254 or later; writes nothing)
+
+Each trade's result in units of its own planned risk (R), so symbols and lot sizes stop mixing; the confounder
+cuts; and how often any recorded round ever saw READY.
+
+```
+cd /srv/brotherbot && docker compose exec -T app python -c "from collections import Counter;from datetime import datetime;from app.database import SessionLocal as S;from app.models.trading import Signal as G,Trade as T,DecisionRecord as D;from app.services.source_cards import _account_trades as at,dedupe_by_ticket as dd,outcome_stats as st,V18_LOGIN as L;from app.services.signal_senders import family as fam;from app.services.market_time import session_of as so;db=S();cl=[t for t in dd(at(db,L)[0])[0] if t['status']=='closed'];sg={s.id:s for s in db.query(G).filter(G.id.in_([t['signal_row'] for t in cl if t['signal_row']]))};tr={x.id:x for x in db.query(T).filter(T.id.in_([t['id'] for t in cl]))};g=lambda t:sg.get(t['signal_row']);rp=lambda t:(g(t).raw_payload if g(t) is not None and isinstance(g(t).raw_payload,dict) else {});typ=lambda t:'NO LINK' if g(t) is None else fam(rp(t).get('type'),rp(t).get('signal'),g(t).signal_id.split('-')[0] if '-' in (g(t).signal_id or '') else None)[:14];ses=lambda t:so(datetime.fromisoformat(t['opened'])) if t.get('opened') else 'UNKNOWN';R=lambda t:(lambda s,x:None if (s is None or x is None or not s.entry or not s.sl or x.exit_price is None or not x.entry_price or s.entry==s.sl) else (1 if str(t['direction']).upper()=='BUY' else -1)*(x.exit_price-x.entry_price)/abs(s.entry-s.sl))(g(t),tr.get(t['id']));P=lambda t:(lambda s:None if (s is None or not s.entry or not s.sl or not s.tp1 or s.entry==s.sl) else abs(s.tp1-s.entry)/abs(s.entry-s.sl))(g(t));m=lambda v:round(sum(v)/len(v),2) if v else None;grp=lambda key:(lambda d:([d.setdefault(str(key(t)),[]).append(t) for t in cl],d)[1])({});q=lambda title,key:(print('--',title),[print('   ',k[:30].ljust(30),'n',str(len(v)).rjust(4),'withR',str(len([1 for t in v if R(t) is not None])).rjust(4),'| WIN avgR',m([R(t) for t in v if t['net']>0 and R(t) is not None]),'LOSS avgR',m([R(t) for t in v if t['net']<0 and R(t) is not None]),'| planned RR1',m([P(t) for t in v if P(t) is not None]),'| wins under 0.5R',len([1 for t in v if t['net']>0 and R(t) is not None and R(t)<0.5]),'| losses beyond -1.2R',len([1 for t in v if t['net']<0 and R(t) is not None and R(t)<-1.2]),'| sumR',m([R(t) for t in v if R(t) is not None]) and round(sum([R(t) for t in v if R(t) is not None]),1),'| avg lots',m([tr[t['id']].lots or 0 for t in v if t['id'] in tr]),'| net',round(sum(t['net'] for t in v),2)) for k,v in sorted(grp(key).items(),key=lambda x:-len(x[1])) if len(v)>=5]);p=lambda title,key:(print('--',title),[print('   ',k[:34].ljust(34),'n',str(s['n']).rjust(4),'W',str(s['wins']).rjust(3),'L',str(s['losses']).rjust(3),'WR',str(s['win_rate']).rjust(5),'BE',s['break_even'],'avgW',s['avg_win'],'avgL',s['avg_loss'],'net',s['net']) for k,s in sorted(((k,st([t['net'] for t in v],'money')) for k,v in grp(key).items()),key=lambda x:-x[1]['n']) if s['n']>=5]);print('== W5 · account',L,'· closed',len(cl),'· R = (exit - entry) in units of the signal entry-to-stop distance; lines with 5 or more trades');q('R by signal type',typ);q('R by symbol',lambda t:t['symbol']);q('R by session at open',ses);q('R by month',lambda t:(t.get('opened') or '')[:7]);p('money: signal type x grade',lambda t:typ(t)+' · grade '+str((g(t).grade or '-') if g(t) is not None else '-'));p('money: symbol x signal type',lambda t:t['symbol']+' · '+typ(t));p('money: symbol x session',lambda t:t['symbol']+' · '+ses(t));print('-- plan status stored by each recorded round (decision_records.bot_call), by month');c=Counter(((r[1].isoformat()[:7] if r[1] else '?'),str((r[0] or {}).get('status'))) for r in db.query(D.bot_call,D.created_at).all());[print('   ',k[0],str(k[1]).ljust(12),n) for k,n in sorted(c.items())];lr=[r[1] for r in db.query(D.bot_call,D.created_at).all() if (r[0] or {}).get('status')=='READY'];print('    rounds that recorded READY:',len(lr),'| newest:',max(lr).isoformat()[:16] if lr else 'none ever');print('== W5 done ==')"
+```
+
+Correct: four R tables (by type, symbol, session, month) with `WIN avgR`, `LOSS avgR`, `planned RR1`, `wins
+under 0.5R`, `losses beyond -1.2R`; three money tables; the plan-status table by month; `== W5 done ==`.
+**How to read it:** `WIN avgR` well under `planned RR1` = wins are closed before TP1 (management). `LOSS avgR`
+well beyond −1 or many `losses beyond -1.2R` = losses run past the planned stop (slippage, gap or a wider
+stop than the signal's). **What it hides:** lines under 5 trades; trades whose signal has no entry or stop
+(`withR` is the count that could be measured); R uses the SIGNAL's entry-to-stop distance, not the order's.
+Tested here on demo data only.
