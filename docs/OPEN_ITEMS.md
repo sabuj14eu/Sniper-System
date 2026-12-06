@@ -1,4 +1,24 @@
-## 2026-12-06 (window P, after 18:16 UTC) — SW4 READ: THE SWEEPER'S CAUSE IS FOUND. v7 CHANGED AT 18:12:06 UTC. 5.257 WAITS FOR SHYAM'S YES. READ THIS ENTRY FIRST, THEN THE THREE BELOW
+## 2026-12-06 (window P, after 18:36 UTC) — THE BOT WINDOW WITHDREW NOTE F: v7 DOES NOT TRADE PULLBACK; NO v4 TRIAL STARTED. READ THIS ENTRY FIRST, THEN THE FOUR BELOW
+
+- **Their note G (their word; `brother-developer` main `docs/MESSAGE_TO_UI_SIDE_2026-12-06_G.md`, NOT read here):** after
+  the source gate, `bot.py` has an older rule (C4, 1 Sept, "PULLBACK stays v18-only") that returns "ignored / BSV18
+  non-trade type" for every sensor type but SMART_SCALP. Since 18:12:06 UTC at v7: `PB-` and `SC-` ignored, `SS-` cell
+  benched, council forwards refused, `LL-` unchanged and the only thing traded. **18:12:06 UTC is NOT a trading boundary;
+  the entry below that calls it one is wrong on that point.** "ignored" rows may never reach us: absence means nothing.
+  Not yet seen on the box (their block Y1 counts the dropped PULLBACKs).
+- **Built on their side, OFF, NOT on the box:** `V7_PULLBACK_SYSTEMS` (senders whose PULLBACK v7 trades; `/health` gains
+  `pullback_systems`). `BSmt5` is not named by naming `BSv18`: the MT5 sensor is "watch first" at v7 by default, so the
+  8 Dec question is answered by default unless Shyam says otherwise.
+- **5.257:** the bot window says yes; its third reason (a v7 and a v18 trade sharing a `PB-` id) is not true today. The
+  first two (58 ids two symbols, 19 ids two arms) stand. **Shyam's yes is still NOT given.**
+- **WRONG IN THIS WINDOW, corrected:** I told Shyam a v4 trade would show on Sources card A4. No such trade can come until
+  `V7_PULLBACK_SYSTEMS` is on the box. Terminal note E §2 is rewritten.
+- **SHYAM ASKED FOR ONE ADMIN CONTROL PAGE: what is live, what is not, what has an error.** Exists today: `/admin/engineering`
+  (13 watchers). Not on it: shared ids, a snapshot that takes longer than its life, the sweeper's memory against its
+  limit, trades linked to another symbol, an arm name the platform does not know (`NQ-EA`), last post per sender, and the
+  five seed rows on `/admin/servers`. PROPOSED as watchers on that one page; NOT built; his yes.
+
+## 2026-12-06 (window P, after 18:16 UTC) — SW4 READ: THE SWEEPER'S CAUSE IS FOUND. v7 CHANGED AT 18:12:06 UTC. 5.257 WAITS FOR SHYAM'S YES (the v7 boundary is corrected in the entry above)
 
 - **SW4 (his paste):** `hits-14` was cold after the 5.256 deploy (16:08:30) and **computed once in 4,741.1 s (79 min)**,
   ending 17:27:31; its life is 600 s. No failed compute logged. **Signals of the last 14 days by arm: `NQ-EA` 8,131,

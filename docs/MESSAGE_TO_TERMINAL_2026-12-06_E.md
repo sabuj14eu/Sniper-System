@@ -8,21 +8,24 @@ reads the market and the system on, not a helper beside TradingView. Everything 
 trust needs correct identity, correct time, and no number that is false.
 
 ## 1. IDENTITY: ARM + SIGNAL ID + SYMBOL. NEVER THE ID ALONE
-Counted on the box today: 58 ids carry two symbols, 19 ids are posted by two arms. Since 18:12:06 UTC a v7 trade and
-a v18 trade can also carry the SAME `PB-` id on the same symbol (bot window). Key every fire, score, join and row by
+Counted on the box today: 58 ids carry two symbols, 19 ids are posted by two arms. (That a v7 and a v18 trade can share a `PB-` id is NOT true yet: see §2.) Key every fire, score, join and row by
 arm + signal id + symbol. Until our 5.257 is on the box (Shyam's yes is not given), a `/signals` row for a shared id
 can print the other symbol's levels: read the symbol inside `raw_payload`.
 
-## 2. v7 FROM 2026-12-06 18:12:06 UTC (bot window's boundary; no signal has arrived yet, NOT witnessed)
-- `source_gate: pine` on v7's status is INTENDED, not drift.
-- `PB-` from the mirror can become a v7 order. `SS-` and `SC-` are `skipped`, "cell benched … by decision": show them
-  grey, refused by decision, never as an error or an alarm.
-- Never show v7 healthy from `/health` or from a note. Only a ticket says it trades; the first is not witnessed.
-- Before that second, since 10 Oct, v7 traded no sensor signal: every v7 trade of Oct–Dec is an `AL-` or `LL-` id.
+## 2. v7 — CORRECTED 18:36 UTC (the bot window withdrew its note F; its note G stands)
+- **v7 does NOT trade PULLBACK. No v4 trial started at 18:12:06 UTC; that second is not a trading boundary.** After the
+  source gate an older rule (1 Sept: "PULLBACK stays v18-only") answers "ignored / BSV18 non-trade type" for every
+  sensor type except SMART_SCALP.
+- At v7 since 18:12:06 UTC: `PB-` and `SC-` rows are ignored (no order); `SS-` rows are "cell benched … by decision"
+  (show grey, refused by decision, never an alarm); council forwards are refused; `LL-` (lane-live-v3) is unchanged and
+  is the only thing v7 trades. `source_gate: pine` on its status is intended.
+- "ignored" rows may never reach us or you: their absence means nothing. Expect NO v7 order from a `PB-` row until
+  `V7_PULLBACK_SYSTEMS` (built, OFF, not on the box) is deployed; the bot window sends that second.
+- Never show v7 healthy from `/health` or from a note. Only a ticket says it trades.
 
 ## 3. HOW A RESULT IS SHOWN
 - Never a win rate alone: average win, average loss and net beside it, and n. Under 20 trades is luck; about 100 to judge.
-- No engine is labelled "winner" on a 7-day number. The v7 trial's first READ is 13 Dec; it is a read, not a verdict.
+- No engine is labelled "winner" on a 7-day number. There is no v7 trial running (§2).
 - Shadow rows (`decision_path: gate:ShadowGate`) are witnessed fires, not refusals. `gate:AgentError` this weekend is
   the brain's weekly AI budget, not a fault of the signal. `SC-` ids inside the `v18` pool are session calls.
 
