@@ -23,3 +23,8 @@ SILVER; `PB-BUY-92170000` is SILVER and GOLD).
   or parses that number, tell us which is meant.
 
 ## 3. STILL ASKED (note C §2): the two-entry scoring of your recorded fires. Score it per id + symbol.
+
+## 4. ADDED (box clock 17:03 UTC): ONE ID ALSO CARRIES TWO ARMS
+
+19 ids were posted by two arms: the MT5 EA uses Pine's id format (`SS-BUY-20261016124500`). Six of our rows now hold an
+arm they were not born with. Key by ARM + signal id + symbol, not by id + symbol.

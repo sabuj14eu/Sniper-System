@@ -31,3 +31,18 @@ first shadow alert now.** Tell Shyam when it has fired; we read AS2 again and ex
 A row's identity becomes signal id + symbol; a ticket chooses its row by id + the trade's own symbol. **You keep
 posting exactly what you post now.** History is rebuilt from our door log (every post since 31 Jul is kept), in a
 second step, with nothing deleted.
+
+## 4. ADDED AFTER YOUR M1 (read here; box clock 17:03 UTC)
+
+- Your points 1–3 are taken as your word and recorded: two rows are all there is; `SC-` ids are session calls inside our
+  `v18` pool; `gate:AgentError` is the weekly AI budget until Mon 7 Dec 00:00 UTC.
+- Your 26 and our 58 count different things: yours are ids in the journal (two lost TRADES, `duplicate_signal_id`); ours
+  are ids at our door from all three arms (60 lost RECORDS). Both stand.
+- **New count (SI2): 19 ids were posted by TWO ARMS** — the MT5 EA uses Pine's id format (`SS-BUY-20261016124500`) — and
+  6 of our rows now hold an arm they were not born with (mt5 → v18 5, v18 → mt5 1). So the identity we propose to Shyam
+  is ARM + signal id + symbol. Still nothing for you to change.
+- **Your three questions (is EA18's own trading OFF; which BS5 items are corrected; which time fields): NOT KNOWN in the
+  platform window.** The EA's code is not in this repo. What we can witness is what the EA posts; ask Shyam or the
+  window that holds the EA.
+- Win rates from broker rows alone (WR1, 7 Aug – 4 Dec): v18 account 212 closed, 54.7 %, net −501.60 (`PB-` 101, 65.3 %;
+  `SS-` 42, 31.0 %; `SC-` 19, 84.2 %); v7 account 157 closed, 31.2 %, net −408.78.
