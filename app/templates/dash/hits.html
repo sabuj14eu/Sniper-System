@@ -6,7 +6,7 @@
 <h1 class="text-2xl font-bold text-white mb-1">🎯 Hit check — did the printed entry, SL and TP1 really get hit?</h1>
 {% include "dash/_snapshot_state.html" %}
 {% if snap_ready %}
-<p class="text-sm text-slate-500 mb-3">{{ rep.period }} · {{ rep.since_label }} → {{ rep.until_label }} UTC · feed {{ rep.feed_tf }} closed bars · horizon {{ rep.horizon_h }}h in bars · {{ 'all prints' if rep.include_all else 'approved prints' }} · n={{ rep.n }} ({{ rep.evidence }})</p>
+<p class="text-sm text-slate-500 mb-3">{{ rep.period }} · {{ rep.since_label }} → {{ rep.until_label }} UTC · feed {{ '1m / 5m / ' if rep.rule else '' }}{{ rep.feed_tf }} closed bars · horizon {{ rep.horizon_h }}h in bars · {{ 'all prints' if rep.include_all else 'approved prints' }} · n={{ rep.n }} ({{ rep.evidence }})</p>
 {% set t = rep.totals %}
 <div class="bg-slate-900 border border-emerald-700/50 rounded-xl p-3 mb-3 text-sm text-slate-100">
   <b>TOTALS</b> · printed levels <b>{{ t.printed }}</b> · entries touched <b>{{ t.entry_touched }}</b> · never touched <b>{{ t.never_touched }}</b> · SL hit <b class="text-rose-300">{{ t.sl }}</b> · TP1 hit <b class="text-emerald-300">{{ t.tp1 }}</b> · TP2 hit <b class="text-emerald-300">{{ t.tp2 }}</b> (of {{ t.tp2_printed }} prints with a TP2) · still open {{ t.open }} · not measured {{ t.not_measured }}
@@ -17,9 +17,19 @@
   AGREE · DISAGREE · ONE WITNESS · CANNOT SEPARATE · NOT MEASURED · OPEN. NO-FILL = printed entry never touched (limit semantics). A ticket beside NO-FILL is a market fill away from the print — read it.
   <div class="mt-1 text-slate-500">candles: {% for k, v in rep.by_outcome.items()|sort %}{{ k }} {{ v }} · {% endfor %} verdict: {% for k, v in rep.by_verdict.items()|sort %}{{ k }} {{ v }} · {% endfor %}</div>
 </div>
+{% if rep.rule %}
+{# v5.258 — hit-replay-v2: which clock and which bars; the old rule's numbers stay beside the new ones #}
+<div id="hit-rule" class="bg-slate-900 border border-sky-700/50 rounded-xl p-3 mb-4 text-xs text-slate-300">
+  <b class="text-sky-300">RULE {{ rep.rule }}</b> — each print is replayed from <b>the sender's fire time, unless that is later than the time the platform heard it</b> (a print cannot fire after it was heard; then the heard time is used and nothing is subtracted from the stamp), over <b>the finest closed bars that are there for the whole stretch</b>: 1m, else 5m, else 15m.
+  <div class="mt-1">clock: fire time <b>{{ rep.clock.FIRED }}</b> · heard time <b>{{ rep.clock.HEARD }}</b> · <span class="{{ 'text-amber-300' if rep.clock.fire_time_after_heard else '' }}">fire time AFTER the platform heard it: <b>{{ rep.clock.fire_time_after_heard }}</b>{% for k, v in rep.clock.ahead_by_h.items()|sort %} · {{ k }}: {{ v }}{% endfor %}</span></div>
+  <div class="mt-1">bars used: {% for k, v in rep.replay_tfs.items()|sort %}{{ k }} <b>{{ v }}</b> · {% endfor %}{% if not rep.fine_feeds %}<span class="text-slate-500">1m / 5m are read only in the rolling-days view</span>{% endif %}</div>
+  <div class="mt-1 text-slate-500">OLD RULE {{ rep.old_rule }} (15m bars from the sender's fire time), same prints — candles: {% for k, v in rep.old.by_outcome.items()|sort %}{{ k }} {{ v }} · {% endfor %} verdict: {% for k, v in rep.old.by_verdict.items()|sort %}{{ k }} {{ v }} · {% endfor %} rows whose candle outcome changed: <b>{{ rep.old.rows_whose_candle_outcome_changed }}</b>. The two right-hand columns of the table are the old rule on the same rows.</div>
+  <div class="mt-1 text-slate-500">cuts: <b>approved</b> = the row's status is approved, executed or closed (for the EA arms: the EA says the order FILLED) · <b>rejected</b> = status rejected · <b>never filled</b> = status pending or cancelled: the sender says no order filled, so a TP1 or SL here is the candles touching a plan that was never a trade.</div>
+</div>
+{% endif %}
 <div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl mb-4">
 <table class="w-full text-xs">
-  <thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left p-2">family</th><th class="text-left p-2">cut</th><th class="text-right p-2">n</th><th class="text-right p-2">touched</th><th class="text-right p-2">no-fill</th><th class="text-right p-2">decided</th><th class="text-right p-2">TP1</th><th class="text-right p-2">TP2</th><th class="text-right p-2">SL</th><th class="text-right p-2">late</th><th class="text-right p-2">win%</th><th class="text-right p-2">net R</th><th class="text-left p-2">law</th></tr></thead>
+  <thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left p-2">family</th><th class="text-left p-2">cut</th><th class="text-right p-2">n</th><th class="text-right p-2">touched</th><th class="text-right p-2">no-fill</th><th class="text-right p-2">decided</th><th class="text-right p-2">TP1</th><th class="text-right p-2">TP2</th><th class="text-right p-2">SL</th><th class="text-right p-2">late</th><th class="text-right p-2">win%</th><th class="text-right p-2">net R</th><th class="text-right p-2 text-slate-600">old win%</th><th class="text-right p-2 text-slate-600">old net R</th><th class="text-left p-2">law</th></tr></thead>
   <tbody>
   {% for fam, cuts in rep.cells.items() %}{% for cut, c in cuts.items() %}{% if c.n %}
   <tr class="border-t border-slate-800 {{ 'bg-slate-800/40' if cut == 'all' else '' }}">
@@ -28,6 +38,8 @@
     <td class="p-2 text-right text-emerald-300">{{ c.tp1 }}</td><td class="p-2 text-right text-emerald-300">{{ c.tp2 }}</td><td class="p-2 text-right text-rose-300">{{ c.sl }}</td><td class="p-2 text-right">{{ c.late }}</td>
     <td class="p-2 text-right font-bold">{{ c.win_pct if c.win_pct is not none else '·' }}</td>
     <td class="p-2 text-right font-mono {{ 'text-emerald-300' if c.net_r > 0 else 'text-rose-300' if c.net_r < 0 else '' }}">{{ '%+.2f'|format(c.net_r) }}</td>
+    <td class="p-2 text-right text-slate-500">{{ c.old.win_pct if c.old and c.old.win_pct is not none else '·' }}</td>
+    <td class="p-2 text-right font-mono text-slate-500">{{ '%+.2f'|format(c.old.net_r) if c.old else '·' }}</td>
     <td class="p-2 text-[10px] text-slate-500">{{ c.law }}</td>
   </tr>{% endif %}{% endfor %}{% endfor %}
   </tbody>
@@ -38,10 +50,10 @@
   <thead class="text-[10px] uppercase text-slate-500"><tr><th class="text-left p-1">signal</th><th class="text-left p-1">sym</th><th class="text-left p-1">dir</th><th class="text-left p-1">status</th><th class="text-left p-1">session</th><th class="text-right p-1">entry</th><th class="text-right p-1">sl</th><th class="text-right p-1">tp1</th><th class="text-right p-1">bars</th><th class="text-left p-1">candles</th><th class="text-right p-1">R</th><th class="text-left p-1">exec</th><th class="text-left p-1">close@</th><th class="text-left p-1">broker</th><th class="text-left p-1">verdict</th><th class="text-left p-1">state@print</th></tr></thead>
   <tbody>
   {% for r in rep.rows|reverse %}
-  <tr class="border-t border-slate-800" title="{{ r.note }}">
+  <tr class="border-t border-slate-800" title="{{ r.note }}{% if r.clock_note %} · {{ r.clock_note }}{% endif %}">
     <td class="p-1 font-mono text-slate-300">{{ r.signal_id[:26] }}</td><td class="p-1">{{ r.symbol }}</td><td class="p-1">{{ r.direction }}</td><td class="p-1 text-slate-400">{{ r.status }}</td><td class="p-1 text-slate-500">{{ r.session }}</td>
-    <td class="p-1 text-right font-mono">{{ r.entry or '·' }}</td><td class="p-1 text-right font-mono">{{ r.sl or '·' }}</td><td class="p-1 text-right font-mono">{{ r.tp1 or '·' }}</td><td class="p-1 text-right">{{ r.bars }}</td>
-    <td class="p-1 font-bold {{ {'TP1':'text-emerald-300','SL':'text-rose-300'}.get(r.candle_outcome, 'text-slate-300') }}">{{ r.candle_outcome }}</td>
+    <td class="p-1 text-right font-mono">{{ r.entry or '·' }}</td><td class="p-1 text-right font-mono">{{ r.sl or '·' }}</td><td class="p-1 text-right font-mono">{{ r.tp1 or '·' }}</td><td class="p-1 text-right">{{ r.bars }}{% if r.replay_tf %} <span class="text-slate-500">{{ r.replay_tf }}</span>{% endif %}</td>
+    <td class="p-1 font-bold {{ {'TP1':'text-emerald-300','SL':'text-rose-300'}.get(r.candle_outcome, 'text-slate-300') }}">{{ r.candle_outcome }}{% if r.old and r.old.candle_outcome != r.candle_outcome %} <span class="font-normal text-slate-500" title="hit-replay-v1: 15m bars from the sender's fire time">(old {{ r.old.candle_outcome }})</span>{% endif %}{% if r.clock_ahead_s %} <span class="font-normal text-amber-300" title="{{ r.clock_note }}">⏱</span>{% endif %}</td>
     <td class="p-1 text-right font-mono">{{ '%+.2f'|format(r.r) if r.r is not none else '·' }}</td>
     <td class="p-1">{{ r.exec_end or '·' }}{% if r.exec_ticket %} <span class="text-slate-500">{{ r.exec_ticket[:10] }}</span>{% endif %}</td>
     <td class="p-1 text-slate-400">{{ r.close_at or '·' }}</td>

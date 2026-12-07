@@ -1,3 +1,52 @@
+## 2026-12-07 (window P, after 00:00 UTC) — 5.258 BUILT ON SHYAM'S WORD ("build A" + the 3 trades), NOT MERGED, NOT DEPLOYED. READ THIS ENTRY FIRST
+
+**His words, 6 Dec late:** "build A: make the hit check start at the time the platform heard the print and use 1m
+bars where they exist. The 3 trades joined to the wrong instrument (trade_links is red). make all good not false
+then tell to terminal". [#172](https://github.com/sabuj14eu/Sniper-System/pull/172) (the HC1 record) is merged
+(`9cf9b54`), nothing to deploy for it.
+
+**Built (CHANGELOG 5.258):**
+1. **hit-replay-v2** — the hit check starts at the sender's fire time unless that is later than the time the
+   platform heard the print (then the heard time; no offset guessed), on 1m bars, else 5m, else 15m, whichever is
+   there for the whole stretch. The old rule's answer stays beside the new one on every row and cell. A new cut
+   "never filled (pending / cancelled)". Two batched reads replace two reads per print: 8,000 made-up prints 20 s
+   → 8.1 s here.
+2. **`scripts.repair_trade_links`** — plans (read-only, prints a digest) and, only with `--apply <digest> --actor`,
+   corrects the trades joined to another instrument: RE-POINT when the same id holds one row of the trade's own
+   instrument, else UNLINK (mapping kept; the trade joins its own row by itself the day that row exists).
+
+**Order, each step on the box only after the one before is read back:** his word "merge" → BT0 (witness) → BT1
+(update) → BT2 twenty minutes later (read-only: the new hit-check numbers, the stage seconds, THE REPAIR PLAN) →
+I read BT2 back → BT3 (the apply, with the digest BT2 printed). **BT3 is never handed over before BT2's paste.**
+
+**NOT KNOWN until BT2:**
+- the box's NQ numbers under the new rule. HC1's nearest reading was 51.1 % / -425 R on 1m bars from the stamp
+  minus 2 h; the built rule starts at the heard time (a few seconds later) and may differ a little;
+- how long `hits-14` takes on the box now (586 s on 5.257 against 20 s here — the sweeper's log now carries
+  `hit check stages: …`; read it before naming any further cut);
+- what the repair will do with each of the three: RE-POINT needs a row of the trade's own instrument under the
+  same id, and on 6 Dec there was none for any of them (SI1), so expect three UNLINKs. BT2 also prints what the
+  door log and the decision stream still hold for each trade's own instrument — that is the evidence for the
+  next step.
+
+**After BT3, still open (each needs its own word):** the three trades will stand with NO signal until their own
+rows exist — rebuilding the 60 signals that never got a row (from `webhook_logs`) is not built; correcting the 43
+rows that print a symbol they were not born with is not built. `shared_signal_ids` stays AMBER on those.
+
+**EA / bot side, not ours, recorded:** the NQ-EA stamps `fired_at` (and `ts`) in broker server time as UTC (+2 h
+now, +3 h in summer). The platform no longer depends on it for the hit check; `Signal.fired_at` still stores the
+stamp as sent (append-only), so ANY other reader of `fired_at` on an EA row is two hours ahead: `alert_freshness`
+(documented there), the session cut of other pages, `birth_provenance`. A list of those readers is NOT MADE yet.
+
+**For the Terminal (told, 7 Dec, as a `.txt` to Shyam):** nothing to change. `/api/v1/signals` gives `created_at`
+(the heard time), not the EA's stamp. After BT3 the three tickets on `/api/v1/trades` carry `signal_id: null`
+until their own rows exist.
+
+**Findings HC1 left that nobody has acted on (numbers, not rules — rule changes are Shyam's with the bot window):**
+RADAR 38.2 % / -261 R on 1m (n 1,105), the EA closing 412 of 881 as FALSE BREAK; SCALP 56.1 % but -200 R (the
+average win is under 1 R); AGAINST H1 better than WITH H1 under two rules and in the EA's own word (one
+population — a note, not a justification).
+
 ## 2026-12-06 (window P, 23:18 UTC) — HC1: THE HIT CHECK REPLAYS EVERY NQ-EA PRINT TWO HOURS LATE. 5.257 IS ON THE BOX. READ THIS ENTRY FIRST
 
 **Witnessed (Shyam's HC1 paste, box, app 5.257, 8,150 NQ prints in 14 days, 13 symbols; the block is in

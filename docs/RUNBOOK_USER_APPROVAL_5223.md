@@ -1720,3 +1720,74 @@ holds only this container's log, so the number is since BS1; the memory line is 
 The Python line was tried here on a PostgreSQL 16 copy under a read-only session; the docker parts were not
 run on a real box.
 
+## 5.258 — BT0 (read-only witness), BT1 (the update), BT2 (read-only: the new hit check and THE REPAIR PLAN), BT3 (the repair)
+
+No schema change, no migration. BT1 moves no row. **BT3 changes three trade links and is written only after BT2's
+paste has been read back** — it needs the digest BT2 prints. Order: Shyam says merge, the pull request is merged,
+BT0, BT1, BT2 twenty minutes later, BT3. **Linux box: vmi3221804.**
+
+**BT0 — read-only.** Correct: branch `claude/quirky-davinci-8wvfxd`, uncommitted tracked files 0, both running,
+app 5.257, sweeper 5.257, `== BT0 done ==`.
+
+```
+cd /srv/brotherbot && echo "branch: $(git rev-parse --abbrev-ref HEAD) | head: $(git log --oneline -1 | cut -c1-70) | uncommitted tracked files: $(git status --short --untracked-files=no | wc -l)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)" && echo "== BT0 done =="
+```
+
+**BT1 — the update, about 5 minutes.** Correct: Fast-forward, both running, app 5.258, sweeper 5.258. If it says
+"the branch does not carry 5.258 yet": not merged, nothing was built.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.258"' app/version.py || { echo "the branch does not carry 5.258 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 90 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper && echo "== BT1 done · the versions: ==" && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T sweeper python -c "import app; print('sweeper', app.__version__)"; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+**BT2 — read-only, about 20 minutes after BT1.** Correct: `app version 5.258`; the hit-check lines with
+`rule hit-replay-v2` (if it says no snapshot yet, wait 10 minutes and run it again); the TRADE LINK REPAIR plan
+with one block per trade and a `plan digest`; then the sweeper's `hit check stages` line(s); `== BT2 done ==`.
+What it hides: it shows the stored snapshot, not a fresh compute; the log grep covers the last 40 minutes only.
+
+```
+cd /srv/brotherbot && docker compose exec -T app python - <<'PY'
+import time
+
+from app.database import SessionLocal
+from app.services import trade_link_repair as R
+from app.services.hits_snapshot import HITS
+from app.version import VERSION
+
+db = SessionLocal()
+try:
+    print("BT2 - READ-ONLY - app version", VERSION)
+    got = HITS.load(db)
+    if got is None:
+        print("hit check: no snapshot from this version stored yet - the sweeper has not finished its first compute. Run BT2 again in 10 minutes.")
+    elif not got[1].get("rule"):
+        print("hit check: the stored snapshot has no rule on it - not 5.258's. Run BT2 again in 10 minutes.")
+    else:
+        at, rep = got
+        print(f"hit check snapshot: {int((time.time() - at) / 60)} min old | rule {rep['rule']} | prints {rep['n']}")
+        print("   clock:", rep["clock"])
+        print("   bars used:", rep["replay_tfs"])
+        print("   verdicts, new rule:", dict(sorted(rep["by_verdict"].items())))
+        print("   verdicts, old rule:", dict(sorted(rep["old"]["by_verdict"].items())), "| rows whose candle outcome changed:", rep["old"]["rows_whose_candle_outcome_changed"])
+        nq = [cuts for fam, cuts in rep["cells"].items() if fam.startswith("NQ:")]
+        for cut in ("all", "approved", "never filled (pending / cancelled)"):
+            cs = [c[cut] for c in nq if cut in c]
+            tp, sl = sum(c["tp1"] for c in cs), sum(c["sl"] for c in cs)
+            otp, osl = sum(c["old"]["tp1"] for c in cs), sum(c["old"]["sl"] for c in cs)
+            pct = lambda a, b: f"{100 * a / (a + b):.1f}%" if a + b else "-"
+            print(f"   NQ families, {cut:<34} n {sum(c['n'] for c in cs):>5} | new: decided {tp + sl:>5} win {pct(tp, sl):>6} net R {sum(c['net_r'] for c in cs):>+9.2f}"
+                  f" | old: decided {otp + osl:>5} win {pct(otp, osl):>6} net R {sum(c['old']['net_r'] for c in cs):>+9.2f}")
+    print()
+    print(R.as_text(R.plan(db)))
+    print("READ-ONLY: nothing was changed.")
+finally:
+    db.rollback()
+    db.close()
+PY
+cd /srv/brotherbot && docker compose logs --no-log-prefix --since 40m sweeper 2>&1 | grep -E "hit check stages|snapshot hits-14 (computed|compute failed)" | tail -4; echo "== BT2 done =="
+```
+
+**BT3 — the repair. NOT WRITTEN HERE ON PURPOSE:** it is `python -m scripts.repair_trade_links --apply <digest>
+--actor shyam` inside the app container, with the digest from BT2's paste, handed over only after that paste is
+read. A digest that no longer matches the rows refuses and changes nothing.
+

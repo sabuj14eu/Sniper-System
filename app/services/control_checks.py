@@ -112,7 +112,8 @@ def check_trade_links(db: Session) -> tuple[str, str, list]:
         named = "; ".join(f"ticket {tk or '(blank)'} {ts} is on the {ss} row {sid}" for tk, ts, sid, ss in wrong[:6])
         return "RED", (f"{len(wrong)} of {len(linked)} linked trade(s) are joined to a signal of ANOTHER instrument: "
                        f"{named}{' …' if len(wrong) > 6 else ''} — not moved by any release; re-pointing needs "
-                       f"Shyam's word{tail}"), []
+                       f"Shyam's word (v5.258: `scripts.repair_trade_links` reads out the plan and corrects exactly "
+                       f"that plan when told){tail}"), []
     return "GREEN", f"{len(linked)} trade(s) linked, each to a signal of its own instrument{tail}", []
 
 

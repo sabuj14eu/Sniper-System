@@ -205,7 +205,10 @@ def attribution(db: Session, w: dict) -> dict:
             "absent": bool(trades) and not attributed}
 
 
-def _executor_word(db: Session, sig) -> dict:
+_ASK = object()
+
+
+def _executor_word(db: Session, sig, newest=_ASK) -> dict:
     """What the brain's mirror says the EXECUTOR did with this decision
     (since 6 Sep: `ticket`, `executor_account`; since 11 Sep:
     `executor_status`, `executor_reason`). Read from the signal row's own
@@ -217,10 +220,15 @@ def _executor_word(db: Session, sig) -> dict:
            # (append-only fields, live on the mirror since 15 Sep 19:17Z)
            "exec_sl": "", "exec_tp": "", "close_price": "", "deal_ticket": ""}
     sources = [sig.raw_payload or {}]
-    ev = (db.query(DecisionEvent).filter(DecisionEvent.signal_ref == sig.signal_id)
-          .order_by(DecisionEvent.id.desc()).first())
-    if ev is not None:
-        sources.append(ev.raw_payload or {})
+    # v5.258 — `newest` is the newest decision row's payload for this id when the caller already read it for many
+    # signals at once (the hit check: 8,000 single reads were over half its time); None = that id has no decision
+    # row. Left out, the row is read here exactly as before.
+    if newest is _ASK:
+        ev = (db.query(DecisionEvent).filter(DecisionEvent.signal_ref == sig.signal_id)
+              .order_by(DecisionEvent.id.desc()).first())
+        newest = None if ev is None else (ev.raw_payload or {})
+    if newest is not None:
+        sources.append(newest or {})
     for p in sources:
         for key, field in (("ticket", "ticket"), ("executor_account", "account"),
                            ("executor_status", "status"), ("executor_reason", "reason"),

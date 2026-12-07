@@ -313,9 +313,11 @@ def test_the_window_record_reads_the_shipped_headings(tmp_path):
 def test_the_record_files_ship_in_the_image_and_show_on_the_page(admin_client):
     from pathlib import Path
 
+    from app.version import VERSION
+
     assert "COPY docs/OPEN_ITEMS.md docs/CHANGELOG.md ./docs/" in Path("Dockerfile").read_text()
     rec = C.window_record()
-    assert rec["missing"] == [] and len(rec["items"]) == C.RECORD_ITEMS and rec["release"].startswith("5.257")
+    assert rec["missing"] == [] and len(rec["items"]) == C.RECORD_ITEMS and rec["release"].startswith(VERSION)     # the newest release heading is the running version
     r = admin_client.get("/admin/engineering")
     assert r.status_code == 200 and 'id="window-record"' in r.text
     import html
