@@ -1,3 +1,30 @@
+## 5.260 — Stock Hunter: the daily backfill (and R2) can no longer take the box down — date slices, a memory ceiling, a page guard, per-symbol isolation
+
+**No schema change. No migration. No production rule, threshold, gate, cost or lifecycle change.** Research and
+data-loading paths only; the scanner's provider path is byte-for-byte unchanged (a test runs it over 200 pages).
+
+**The evidence (Shyam's paste, 2026-12-07).** S3 (`--days 1260`) stored batches 1–2 then stopped with no output.
+`dmesg`: the kernel OOM-killed the backfill's python inside `brotherbot-stockhunter-1` at 22:48:22 (anon-rss
+3.0 GB), and five minutes later the **signalmesh-terminal uvicorn** (3.0 GB) — a live service paid for a research
+job. Box: 11 GB RAM, ~7 GB in normal use, no swap. The brain (brother-brain.service) was not hit. A local run of
+one 200-symbol batch peaks at ~305 MB, so 3 GB is NOT explained by the normal path; an abnormal page volume from
+the provider is the likeliest cause and is NOT proven — the guard below turns it into a named, recorded anomaly
+instead of a guess.
+
+- **Date slices.** Each batch is fetched in windows of `--chunk-days` (default 120) and upserted + committed per
+  slice; nothing accumulates across slices (`del` + `gc.collect()`). Insert-ignore, as before.
+- **Memory ceiling.** After every slice the process reads its own RSS; above `--max-rss-mb` (default 1200) it
+  stops cleanly: manifest `INCOMPLETE`, a `MEMORY_CEILING` failed-batch entry, exit code 1. It never waits for the
+  kernel to choose a victim. R2 (`collect`) checks the same ceiling every 50 symbols and raises `MemoryCeiling`.
+- **Page guard** (`alpaca.aggregates_many(max_bars=…)`, used only by the backfill): more bars than the window can
+  hold (+10 %) raises `TOO_MANY_BARS` naming the heaviest symbols; a repeated page token raises `PAGE_LOOP`.
+- **Isolation.** On either, the slice is retried symbol by symbol; the clean ones are stored, the bad one is
+  recorded in `anomalies` / `anomalous_symbols` and the run reads `INCOMPLETE` — nothing fabricated, nothing hidden.
+- **Status honesty.** `COMPLETE` only with no failed batch and no anomaly; the exit code follows it.
+- Manifest ids gain a 4-hex suffix (two runs in one second collided in the tests).
+- Tests: `tests/test_stock_hunter_5259.py` (memory ceiling, R2 ceiling, the page guard both ways, isolation);
+  `tests/test_stock_hunter_5192.py` now runs the backfill in 2-day slices.
+
 ## 5.259 — Stock Hunter R2: regime H — the seven Group D scans as STANDALONE DAILY PLANS over the backfilled history, beside a control; and as PRE-FILTERS on B0 (regime L)
 
 **No schema change. No migration. No production rule, threshold, gate, cost, cap, family or lifecycle rule

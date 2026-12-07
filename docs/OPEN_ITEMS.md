@@ -1,3 +1,33 @@
+## 2026-12-07 (window Q, ~22:30 UTC) — S3 WAS OOM-KILLED, AND TOOK THE TERMINAL WITH IT; 5.260 BUILT (memory-safe backfill), NOT MERGED, NOT DEPLOYED
+
+- **Correction to the entry below:** the cause is now KNOWN. `dmesg` (his paste): the backfill python in
+  `brotherbot-stockhunter-1` OOM-killed at 22:48:22 (anon-rss 3.0 GB); **signalmesh-terminal's uvicorn OOM-killed at
+  22:53:27 (3.0 GB)**. The re-run with `--batch 50` was stopped by him (exit 130). After: 4.9 GB available, app
+  healthy, stockhunter restarted (Up 30 min), brother-brain untouched (active since 6 Dec 17:51 CET).
+- **TERMINAL SIDE (finding, not fixed here):** its uvicorn held 3.0 GB when chosen. Whether that is its normal size
+  or a leak is NOT KNOWN — it needs a memory reading over a day on that side.
+- **Dead manifests:** `bf1d-20261207-210758` and the `--batch 50` run's manifest stay `RUNNING` with no finish time.
+- **5.260** (see CHANGELOG): date slices, RSS ceiling 1200 MB, page guard, per-symbol isolation. The 3 GB is still
+  unexplained by the normal path (~305 MB per batch locally); if it was an abnormal page volume, the re-run will name
+  the symbol in `anomalous_symbols` instead of dying.
+
+## 2026-12-07 (window Q, ~21:30 UTC) — 5.259 DEPLOYED (S1 witnessed: app + stockhunter 5.259, head 6058a32); S3 INTERRUPTED after batch 2/9; DISK MEASURED
+
+- **S3 (backfill --days 1260):** batches 1–2 stored (174,629 + 175,199 rows; 1d bars 804,464 → 1,154,292 — the
+  arithmetic matches exactly), then the run ended with no MANIFEST line and no error in the paste. No kernel kill in
+  3 h, 3.8 GB available, no swap. Cause NOT KNOWN (a dropped terminal is the likeliest; not inferred). Manifest
+  `bf1d-20261207-210758` stays `RUNNING` with no finish time — it is a dead run, not a running one; the re-run writes
+  its own manifest. Re-run is insert-ignore, so batches 1–2 cost calls, not rows. Re-run detached from the terminal.
+- **Disk (his paste):** 193 GB, 108 GB free (45 %). Database 9.2 GB — sh_candidates 1.9 GB (no retention; research
+  ledger), sh_bars 1.8 GB (5m pruned at 400 d), metal_telemetry 1.6 GB (pruned), candles 1.1 GB (1m pruned at 90 d),
+  ch_candidates 0.8 GB, lane_observations 0.6 GB, webhook_logs 0.3 GB / 1.0 M rows. Docker: images 27 GB (5.5
+  reclaimable), build cache 8.5 GB (6.1 reclaimable), volumes 20 GB. Container log sizes: NOT READ (need sudo).
+  Free space went 123 → 108 GB between 2 Dec (after a builder prune) and 7 Dec: mostly rebuilds, not data.
+- **Proposed, each for his yes:** (1) weekly cron: `docker builder prune --filter until=168h` + `docker image prune`
+  (dangling only); (2) docker log rotation in docker-compose.yml once the log sizes are read; (3) NO automatic
+  deletion of evidence/ledger tables (sh_candidates, ch_candidates, lane_observations, webhook_logs) — a retention
+  for any of them is its own decision, table by table.
+
 ## 2026-12-07 (window Q) — STOCK HUNTER R2 BUILT (5.259): Group D standalone daily plans in regime H + the pre-filters; NOT MERGED, NOT DEPLOYED, NOT RUN
 
 **His words, 7 Dec:** "Can you make performance more then 60% + win rate?" then "You have permission to do anything

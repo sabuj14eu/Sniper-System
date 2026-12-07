@@ -268,11 +268,14 @@ def test_the_daily_backfill_records_gaps_and_never_touches_a_stored_bar(client, 
         feed = "sip"
 
         def aggregates_many(self, symbols, tf, start, end):
-            assert tf == "1d" and to_et(start).date() == days[0]
+            # 5.260: the backfill asks in date slices; each call must stay inside the requested window
+            assert tf == "1d" and days[0] <= to_et(start).date() <= days[-1] and to_et(end).date() <= days[-1]
             out = {}
             for sym in symbols:
                 rows = []
                 for d in days:
+                    if not (to_et(start).date() <= d <= to_et(end).date()):
+                        continue
                     if sym == "BFB" and d == days[2]:
                         continue                                   # a hole the provider did not return
                     if sym == "IWM" and d < days[3]:
@@ -286,7 +289,7 @@ def test_the_daily_backfill_records_gaps_and_never_touches_a_stored_bar(client, 
     # dry run: nothing written
     assert bf.main(["--days", "5", "--extra", "IWM", "--dry-run"]) == 0
     assert db.query(ShDataManifest).count() == 0
-    assert bf.main(["--days", "5", "--extra", "IWM"]) == 0
+    assert bf.main(["--days", "5", "--extra", "IWM", "--chunk-days", "2"]) == 0      # three slices: 2 + 2 + 1 days
     m = db.query(ShDataManifest).order_by(ShDataManifest.id.desc()).first()
     assert m.status == "COMPLETE" and m.kind == "daily_backfill" and m.source == "fake-alpaca" and m.fingerprint and m.git_commit
     per = m.received["per_symbol"]

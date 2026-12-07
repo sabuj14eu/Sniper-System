@@ -377,7 +377,12 @@ class AlpacaProvider:
                                         "verdict": "NOT on this plan (or refused)" if exc.kind == "AUTH" else f"{exc.kind}"}
         return out
 
-    def aggregates_many(self, symbols: list[str], tf: str, start: datetime, end: datetime) -> dict[str, list[Bar]]:
+    def aggregates_many(self, symbols: list[str], tf: str, start: datetime, end: datetime,
+                        max_bars: int | None = None) -> dict[str, list[Bar]]:
+        """`max_bars` (5.260, used by the daily backfill only; None = the scanner's unchanged behaviour): stop the
+        call with TOO_MANY_BARS once more bars arrived than the request can hold, or PAGE_LOOP when a page token
+        comes back a second time. On 2026-12-07 one backfill call grew to 3.0 GB and the kernel killed it and a
+        live service; a call that returns the impossible is refused while it is still small."""
         timeframe = {"5m": "5Min", "1d": "1Day"}[tf]
         end = self._clip(end)
         if tf == "1d":
@@ -396,6 +401,8 @@ class AlpacaProvider:
             params = {"symbols": ",".join(batch), "timeframe": timeframe, "start": _iso(start), "end": _iso(end),
                       "limit": PAGE_LIMIT, "feed": self.feed, "adjustment": "split", "sort": "asc"}
             token = None
+            seen_tokens: set[str] = set()
+            got = 0
             for _page in range(200):
                 if token:
                     params["page_token"] = token
@@ -405,7 +412,17 @@ class AlpacaProvider:
                         b = _bar(sym, tf, r)
                         if b is not None:
                             out.setdefault(sym, []).append(b)
+                            got += 1
                 token = (j or {}).get("next_page_token")
+                if max_bars is not None:
+                    if got > max_bars:
+                        heavy = sorted(((len(v), k) for k, v in out.items() if k in batch), reverse=True)[:3]
+                        raise ProviderError("TOO_MANY_BARS", f"{got} bars after {_page + 1} pages > {max_bars} possible for {len(batch)} "
+                                            f"symbols; most: {', '.join(f'{k} {n}' for n, k in heavy)}", "/v2/stocks/bars")
+                    if token and token in seen_tokens:
+                        raise ProviderError("PAGE_LOOP", f"page token returned twice after {_page + 1} pages, {got} bars", "/v2/stocks/bars")
+                    if token:
+                        seen_tokens.add(token)
                 if not token:
                     break
         return out
