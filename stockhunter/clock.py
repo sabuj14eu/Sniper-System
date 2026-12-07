@@ -66,6 +66,15 @@ def _observed(d: date, new_year: bool = False) -> date | None:
     return d
 
 
+# One-off full-day closures, by exchange notice, that no yearly rule produces. A day the provider has no bar for
+# across the whole market is a closure, not 1,639 data holes (5.261: 2025-01-09 read as a hole in every symbol
+# listed before it, and the R2 universe would have dropped ~20 sessions after it). Add a date only on the
+# exchange's own notice, with its reason.
+SPECIAL_CLOSURES: dict[date, str] = {
+    date(2025, 1, 9): "National Day of Mourning, President Jimmy Carter (NYSE + Nasdaq closed)",
+}
+
+
 def nyse_holidays(year: int) -> set[date]:
     days = {
         _observed(date(year, 1, 1), new_year=True),
@@ -73,12 +82,13 @@ def nyse_holidays(year: int) -> set[date]:
         _nth_weekday(year, 2, 0, 3),           # Presidents
         _easter(year) - timedelta(days=2),     # Good Friday
         _last_weekday(year, 5, 0),             # Memorial
-        _observed(date(year, 6, 19)),          # Juneteenth
+        _observed(date(year, 6, 19)) if year >= 2022 else None,   # Juneteenth: first NYSE holiday in 2022 (open 2021-06-18)
         _observed(date(year, 7, 4)),           # Independence
         _nth_weekday(year, 9, 0, 1),           # Labor
         _nth_weekday(year, 11, 3, 4),          # Thanksgiving
         _observed(date(year, 12, 25)),         # Christmas
     }
+    days |= {d for d in SPECIAL_CLOSURES if d.year == year}
     return {d for d in days if d is not None}
 
 

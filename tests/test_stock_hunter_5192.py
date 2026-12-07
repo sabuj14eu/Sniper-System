@@ -287,8 +287,9 @@ def test_the_daily_backfill_records_gaps_and_never_touches_a_stored_bar(client, 
 
     monkeypatch.setattr("stockhunter.provider.make_provider", lambda s: FakeProvider())
     # dry run: nothing written
+    before = db.query(ShDataManifest).count()                    # other tests may have written manifests first
     assert bf.main(["--days", "5", "--extra", "IWM", "--dry-run"]) == 0
-    assert db.query(ShDataManifest).count() == 0
+    assert db.query(ShDataManifest).count() == before
     assert bf.main(["--days", "5", "--extra", "IWM", "--chunk-days", "2"]) == 0      # three slices: 2 + 2 + 1 days
     m = db.query(ShDataManifest).order_by(ShDataManifest.id.desc()).first()
     assert m.status == "COMPLETE" and m.kind == "daily_backfill" and m.source == "fake-alpaca" and m.fingerprint and m.git_commit

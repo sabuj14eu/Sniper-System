@@ -1,3 +1,16 @@
+## 2026-12-07 (window Q, ~23:30 UTC) — 5.260 DEPLOYED + S3 DONE CLEAN; CALENDAR FAULT FOUND IN THE MANIFEST → 5.261 BUILT, NOT MERGED
+
+- **5.260 witnessed:** head 7d2b7d5, app + stockhunter 5.260, all running.
+- **S3 (backfill --days 1260, detached):** COMPLETE, manifest `bf1d-20261207-225218-7c4f`, 1,134,767 inserted, 0
+  rejected, no anomaly, process peak 133 MB, NO new kernel kill (the three in dmesg are the earlier ones: two python
+  backfills at 22:44 and 22:48, the Terminal uvicorn at 22:53 — box clock). So the FIRST S3 was also OOM-killed;
+  the entry below's "cause NOT KNOWN" is now known.
+- **`symbols_complete: 0` was the calendar, not the data:** 2025-01-09 (Carter closure) missing in 1,639 symbols;
+  SPY/QQQ have no bar that day. 5.261 adds it as a special closure (and Juneteenth from 2022). Must be DEPLOYED
+  BEFORE S4, or R2 drops ~20 sessions after 2025-01-09 as calendar holes.
+- **Why the 3 GB is still unexplained:** with slices, nothing tripped the page guard and memory stayed ~130 MB. The
+  old path held a whole 5-year batch at once; that is the likeliest cause, not proven.
+
 ## 2026-12-07 (window Q, ~22:30 UTC) — S3 WAS OOM-KILLED, AND TOOK THE TERMINAL WITH IT; 5.260 BUILT (memory-safe backfill), NOT MERGED, NOT DEPLOYED
 
 - **Correction to the entry below:** the cause is now KNOWN. `dmesg` (his paste): the backfill python in
