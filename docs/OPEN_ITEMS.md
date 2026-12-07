@@ -1,3 +1,16 @@
+## 2026-12-07 (window Q, ~22:30 UTC) — S3 WAS OOM-KILLED, AND TOOK THE TERMINAL WITH IT; 5.260 BUILT (memory-safe backfill), NOT MERGED, NOT DEPLOYED
+
+- **Correction to the entry below:** the cause is now KNOWN. `dmesg` (his paste): the backfill python in
+  `brotherbot-stockhunter-1` OOM-killed at 22:48:22 (anon-rss 3.0 GB); **signalmesh-terminal's uvicorn OOM-killed at
+  22:53:27 (3.0 GB)**. The re-run with `--batch 50` was stopped by him (exit 130). After: 4.9 GB available, app
+  healthy, stockhunter restarted (Up 30 min), brother-brain untouched (active since 6 Dec 17:51 CET).
+- **TERMINAL SIDE (finding, not fixed here):** its uvicorn held 3.0 GB when chosen. Whether that is its normal size
+  or a leak is NOT KNOWN — it needs a memory reading over a day on that side.
+- **Dead manifests:** `bf1d-20261207-210758` and the `--batch 50` run's manifest stay `RUNNING` with no finish time.
+- **5.260** (see CHANGELOG): date slices, RSS ceiling 1200 MB, page guard, per-symbol isolation. The 3 GB is still
+  unexplained by the normal path (~305 MB per batch locally); if it was an abnormal page volume, the re-run will name
+  the symbol in `anomalous_symbols` instead of dying.
+
 ## 2026-12-07 (window Q, ~21:30 UTC) — 5.259 DEPLOYED (S1 witnessed: app + stockhunter 5.259, head 6058a32); S3 INTERRUPTED after batch 2/9; DISK MEASURED
 
 - **S3 (backfill --days 1260):** batches 1–2 stored (174,629 + 175,199 rows; 1d bars 804,464 → 1,154,292 — the

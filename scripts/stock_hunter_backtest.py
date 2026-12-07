@@ -36,6 +36,7 @@ def main(argv=None) -> int:
     ap.add_argument("--spend-holdout", action="store_true", help="with --variant: spend the FINAL HOLDOUT once for that experiment id")
     ap.add_argument("--allow-after-23x5", action="store_true",
                     help="regime H: read daily bars after the 23/5 start (2026-12-06) — ONLY after the box has shown what those bars are")
+    ap.add_argument("--max-rss-mb", type=int, default=1200, help="regime H: stop (NOT RUNNABLE) before holding more memory than this")
     ap.add_argument("--json", action="store_true", help="print the JSON after the markdown")
     ap.add_argument("--note", default="", help="a sentence stored on the run rows")
     a = ap.parse_args(argv)
@@ -96,11 +97,15 @@ def main(argv=None) -> int:
             db.close()
             return 3
         try:
-            col = collect(db, reg, vids, d_from=d_from, d_to=as_of.astimezone(ET).date(), allow_after_23x5=a.allow_after_23x5)      # one pass over the history, shared by every cost pass
+            col = collect(db, reg, vids, d_from=d_from, d_to=as_of.astimezone(ET).date(), allow_after_23x5=a.allow_after_23x5,
+                          max_rss_mb=a.max_rss_mb)      # one pass over the history, shared by every cost pass
         except NotImplementedError as exc:
             print(f"NOT RUNNABLE: {exc}", file=sys.stderr)
             db.close()
             return 3
+        from stockhunter.research.daily import rss_mb
+        print(f"collected: {sum(len(v) for v in col.trades.values())} plans over {len(vids)} variants, control {len(col.control)}, "
+              f"process memory {rss_mb()} MB", flush=True)
         for cp in passes:
             res = run_h(db, reg, vids, cp, d_from=d_from, d_to=as_of.astimezone(ET).date(), spend_holdout=a.spend_holdout,
                         note=a.note, collected=col)

@@ -57,7 +57,25 @@ DIRECTIONS = ("ALL", "BUY", "SELL")
 # the run says otherwise AFTER the box has shown the new bars (`allow_after_23x5`). Unwitnessed is never "unchanged".
 LAST_SESSION_BEFORE_23X5 = date(2026, 12, 4)
 FIRST_SESSION_AFTER_23X5 = date(2026, 12, 7)
-CONTROL_SAMPLE_ONE_IN = 10      # H0 is a deterministic 1-in-10 sample of admitted name-days (sha1 of symbol|date)
+CONTROL_SAMPLE_ONE_IN = 10
+# 5.260: the box has 11 GB, ~7 GB in normal use and no swap; on 2026-12-07 a 3 GB research job got the kernel to
+# kill it AND a live service. A run checks its own memory and stops itself (NOT RUNNABLE) before that point.
+MAX_RSS_MB_DEFAULT = 1200
+
+
+class MemoryCeiling(NotImplementedError):
+    """Raised when the run would hold more memory than its ceiling — reported as NOT RUNNABLE, never a result."""
+
+
+def rss_mb() -> int | None:
+    try:
+        with open("/proc/self/status") as fh:
+            for line in fh:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) // 1024
+    except OSError:
+        return None
+    return None      # H0 is a deterministic 1-in-10 sample of admitted name-days (sha1 of symbol|date)
 SURVIVORSHIP = "universe from today's admitted list, filtered per day by the frozen rule; delistings absent (survivorship bias)"
 
 
@@ -419,7 +437,8 @@ class Collected:
 
 
 def collect(db: Session, reg: dict, variant_ids: list[str], d_from: date | None = None, d_to: date | None = None,
-            symbols: list[str] | None = None, with_control: bool = True, allow_after_23x5: bool = False) -> Collected:
+            symbols: list[str] | None = None, with_control: bool = True, allow_after_23x5: bool = False,
+            max_rss_mb: int = MAX_RSS_MB_DEFAULT) -> Collected:
     """One pass over the symbols: series -> per-day universe -> scans -> plans -> replay. Variants share the
     pass; the control (H0) is the same plan on every admitted name-day after the warm-up."""
     fixed = reg["groups"]["D"]["fixed"]
@@ -449,9 +468,14 @@ def collect(db: Session, reg: dict, variant_ids: list[str], d_from: date | None 
     blocked = {vid: 0 for vid in variant_ids}
     control: list[DTrade] = []
     with_hist = eligible = 0
-    for sym in symbols:
+    for n_sym, sym in enumerate(symbols):
         if sym == bench:
             continue
+        if n_sym % 50 == 0:
+            rss = rss_mb()
+            if rss is not None and rss > max_rss_mb:
+                raise MemoryCeiling(f"process memory {rss} MB above the ceiling {max_rss_mb} MB after {n_sym} of {len(symbols)} symbols "
+                                    "— stopped before the kernel would kill it or a live service; nothing was written")
         bars = load_daily(db, sym, d_to)
         if len(bars) < warm + 1:
             continue

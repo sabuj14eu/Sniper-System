@@ -1838,6 +1838,9 @@ cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-
 the scanner and the backfill do not share the provider's minute budget):**
 `cd /srv/brotherbot && df -h / | tail -1 && docker compose exec -T stockhunter python -m scripts.stock_hunter_backfill_daily --days 1260 --extra SPY,QQQ,IWM && df -h / | tail -1`
 
+**5.260:** do NOT run S3 on 5.259 — it was OOM-killed at 3 GB and the kernel also killed the Terminal. From 5.260
+the backfill works in 120-day slices and stops itself at 1200 MB RSS (`INCOMPLETE`, `MEMORY_CEILING`, exit 1).
+
 **S4 — R2, the seven standalone daily plans beside the control, all four cost passes (≈ 10–20 min; capped before
 the 23/5 start; writes research rows only):**
 `cd /srv/brotherbot && docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --group D --regime H --cost-pass all --note "R2 first run"`

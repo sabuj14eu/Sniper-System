@@ -324,3 +324,124 @@ def test_a_benchmark_calendar_hole_inside_the_window_is_never_admitted():
     i = len(s.bars) - 1
     assert admitted_at(s, i, universe_rule(), idx, cal) in (True, False)     # without the hole rule it could pass
     assert admitted_at(s, i, universe_rule(), idx, cal, frozenset({d[15]})) is False
+
+
+# ── 5.260: the backfill that the kernel killed on the box ────────────────────────────────────────────
+
+def test_the_backfill_stops_cleanly_at_its_memory_ceiling(client, monkeypatch):
+    """2026-12-07: the whole-batch loop reached 3.0 GB and the kernel killed it and a live uvicorn. Now the
+    process stops itself, records INCOMPLETE with the reason, and keeps what it stored."""
+    import scripts.stock_hunter_backfill_daily as bf
+    from sqlalchemy import func
+
+    from stockhunter.clock import ET, to_et, trading_days_back
+    from stockhunter.models import ShDataManifest, ShUniverse
+    from stockhunter.provider.base import Bar
+    from tests.test_stock_hunter_5162 import _db
+
+    db = _db()
+    today = datetime.now(timezone.utc).astimezone(ET).date()
+    days = trading_days_back(today, 4)
+    newest = db.query(func.max(ShUniverse.session_date)).scalar()
+    sd = max(days[-1], newest + timedelta(days=1)) if newest else days[-1]
+    db.add(ShUniverse(session_date=sd, symbol="MEMA", admitted=True, name="A"))
+    db.commit()
+
+    class P:
+        name, feed = "fake", "sip"
+
+        def aggregates_many(self, symbols, tf, start, end):
+            return {s: [Bar(s, "1d", datetime.combine(d, time(0, 0), tzinfo=ET).astimezone(timezone.utc), 10, 11, 9, 10.5, 1e6, None, None)
+                        for d in days if to_et(start).date() <= d <= to_et(end).date()] for s in symbols}
+
+    monkeypatch.setattr("stockhunter.provider.make_provider", lambda s: P())
+    monkeypatch.setattr(bf, "_rss_mb", lambda: 99_999)
+    assert bf.main(["--days", "4", "--extra", "", "--chunk-days", "2", "--max-rss-mb", "500"]) == 1
+    m = db.query(ShDataManifest).order_by(ShDataManifest.id.desc()).first()
+    assert m.status == "INCOMPLETE" and any(f["kind"] == "MEMORY_CEILING" for f in m.received["failed_batches"])
+    assert m.received["per_symbol"]["MEMA"]["incomplete_fetch"] is True
+    db.query(ShUniverse).filter(ShUniverse.symbol == "MEMA").delete(synchronize_session=False)
+    db.commit()
+    db.close()
+
+
+def test_regime_h_stops_itself_at_its_memory_ceiling(client, monkeypatch):
+    import stockhunter.research.daily as daily
+    from stockhunter.research.registry import load_registry
+    from tests.test_stock_hunter_5162 import _db
+
+    db = _db()
+    reg = copy.deepcopy(load_registry())
+    reg["groups"]["D"]["fixed"]["relative_strength"]["benchmark"] = "R2BENCH"
+    monkeypatch.setattr(daily, "rss_mb", lambda: 5000)
+    with pytest.raises(daily.MemoryCeiling):
+        daily.collect(db, reg, ["D7_SURFERS_STANDALONE"], symbols=["R2UPA"], max_rss_mb=1200)
+    db.close()
+
+
+def test_a_download_that_returns_the_impossible_is_refused_while_small_and_the_scanner_path_is_unchanged():
+    """5.260: the backfill call that grew to 3.0 GB. With max_bars the Alpaca download stops on a repeated page token
+    or on more bars than the request can hold; without it (the scanner) the loop is as before."""
+    import httpx
+
+    from stockhunter.provider.alpaca import AlpacaProvider
+    from stockhunter.provider.base import ProviderError
+
+    calls = {"n": 0}
+
+    def looping(request):
+        calls["n"] += 1
+        bar = {"t": "2026-12-01T05:00:00Z", "o": 1, "h": 2, "l": 0.5, "c": 1.5, "v": 10}
+        return httpx.Response(200, json={"bars": {"LOOP": [bar] * 100}, "next_page_token": "same-token"})
+
+    p = AlpacaProvider("k", "s", client=httpx.Client(transport=httpx.MockTransport(looping)), sleep=lambda s_: None)
+    start, end = datetime(2026, 12, 1, tzinfo=timezone.utc), datetime(2026, 12, 2, tzinfo=timezone.utc)
+    with pytest.raises(ProviderError) as e:
+        p.aggregates_many(["LOOP"], "1d", start, end, max_bars=10_000)
+    assert e.value.kind == "PAGE_LOOP" and calls["n"] == 2                       # refused on the second page
+    calls["n"] = 0
+    with pytest.raises(ProviderError) as e:
+        p.aggregates_many(["LOOP"], "1d", start, end, max_bars=150)
+    assert e.value.kind == "TOO_MANY_BARS" and "LOOP" in e.value.detail
+    calls["n"] = 0
+    out = p.aggregates_many(["LOOP"], "1d", start, end)                         # the scanner's call: no guard, as before
+    assert calls["n"] == 200 and len(out["LOOP"]) == 20_000
+
+
+def test_the_backfill_isolates_an_anomalous_symbol_and_keeps_the_rest(client, monkeypatch):
+    import scripts.stock_hunter_backfill_daily as bf
+    from sqlalchemy import func
+
+    from stockhunter.clock import ET, to_et, trading_days_back
+    from stockhunter.models import ShBar, ShDataManifest, ShUniverse
+    from stockhunter.provider.base import Bar, ProviderError
+    from tests.test_stock_hunter_5162 import _db
+
+    db = _db()
+    today = datetime.now(timezone.utc).astimezone(ET).date()
+    days = trading_days_back(today, 4)
+    newest = db.query(func.max(ShUniverse.session_date)).scalar()
+    sd = max(days[-1], newest + timedelta(days=1)) if newest else days[-1]
+    for sym in ("ANOK", "ANBAD"):
+        db.add(ShUniverse(session_date=sd, symbol=sym, admitted=True, name=sym))
+    db.query(ShBar).filter(ShBar.symbol.in_(("ANOK", "ANBAD"))).delete(synchronize_session=False)
+    db.commit()
+
+    class P:
+        name, feed = "fake", "sip"
+
+        def aggregates_many(self, symbols, tf, start, end, max_bars=None):
+            if "ANBAD" in symbols:
+                raise ProviderError("TOO_MANY_BARS", "ANBAD 99999", "/v2/stocks/bars")
+            return {s: [Bar(s, "1d", datetime.combine(d, time(0, 0), tzinfo=ET).astimezone(timezone.utc), 10, 11, 9, 10.5, 1e6, None, None)
+                        for d in days if to_et(start).date() <= d <= to_et(end).date()] for s in symbols}
+
+    monkeypatch.setattr("stockhunter.provider.make_provider", lambda s: P())
+    assert bf.main(["--days", "4", "--extra", ""]) == 1
+    m = db.query(ShDataManifest).order_by(ShDataManifest.id.desc()).first()
+    assert m.status == "INCOMPLETE" and [x["symbol"] for x in m.received["anomalous_symbols"]] == ["ANBAD"]
+    assert db.query(ShBar).filter(ShBar.symbol == "ANOK", ShBar.tf == "1d").count() == 4     # the honest symbol is stored
+    assert db.query(ShBar).filter(ShBar.symbol == "ANBAD").count() == 0
+    db.query(ShUniverse).filter(ShUniverse.symbol.in_(("ANOK", "ANBAD"))).delete(synchronize_session=False)
+    db.commit()
+    db.close()
