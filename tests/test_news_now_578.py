@@ -71,7 +71,8 @@ def test_hit_check_counts_touches_tp2_and_sessions_with_the_population_stated(cl
         assert row["session"] in ("ASIA", "LONDON", "NEW YORK", "WEEKEND")
         t = rep["totals"]
         assert t["printed"] >= 1 and t["tp2"] >= 1 and t["entry_touched"] >= 1
-        assert "closed 15m candles" in rep["population"] and "London 07–13" in rep["population"]
+        # v5.258 (hit-replay-v2) — the population now names the finest feed that is there and which clock starts it
+        assert "1m, else 5m, else 15m" in rep["population"] and "heard" in rep["population"] and "London 07–13" in rep["population"]
         text = as_text(rep)
         assert "TOTALS — printed levels" in text and "POPULATION —" in text and "TP2" in text
         assert any(k in rep["cells"]["ALL"] for k in ("LONDON", "NEW YORK", "ASIA"))

@@ -1,3 +1,64 @@
+## 5.258 — the hit check replays a print from the right time on the finest bars (hit-replay-v2); the three wrongly joined trades get a repair command that runs only on a read plan
+
+**No schema change. No migration. No frozen engine changed (`resolve_detailed` is untouched). No new route.
+BEHAVIOUR CHANGED in one read model, approved by Shyam on 6 Dec 2026 ("build A"): what /hits and
+`scripts.signal_hit_check` report. The old rule's numbers stay beside the new ones. One command can change rows
+(three trade links) and only when a person runs it with the digest of a plan they have read — also his word,
+same day. The platform still dispatches nothing (Iron Rule 1). Deploy: runbook **BT0–BT3**.**
+
+### 1. hit-replay-v2 (`scripts/signal_hit_check.py`)
+
+**What was wrong, measured on the box (HC1, 6 Dec 23:18 UTC, 8,150 NQ-EA prints in 14 days).** 8,134 carried a
+fire time exactly 2 h AFTER the platform heard them (the EA stamps broker server time as UTC: audit EA-03 /
+DB-16), and the hit check started every replay at that stamp. On 1,848 of the 1,944 DISAGREE rows the EA had said
+its last word before the page's first bar opened. Same 7,457 prints: the page 36.6 % wins / -2193 R; 1m bars from
+the corrected time 51.1 % / -425 R; the EA's own word 49.7 %. The "43.7 % not approved against 35.5 % approved"
+on the page was this artefact.
+
+**The rule now.**
+- **Clock** (`replay_clock`): the sender's fire time, unless it is LATER than the time the platform heard the
+  print — a print cannot fire after it was heard — then the heard time. "Later" means by more than 60 s (`CLOCK_JITTER_S`: two honest
+  clocks differ by a moment; the EA's stamps are whole hours out). Nothing is subtracted from the stamp; no
+  offset is guessed. A fire time long BEFORE the hearing (a late delivery) is left as the sender wrote it.
+- **Bars**: the finest closed feed that is there for the WHOLE stretch the print needs — 1m, else 5m, else 15m
+  (`_SymbolBars.covered`: every closed 15m bar from the print to the deciding bar, or the whole horizon when
+  nothing decided, must hold at least 12 closed 1m bars / 3 closed 5m bars). A hole sends the row to the next
+  coarser feed; it is never read as "nothing happened". Fine bars are held as plain numbers (`_FineBars`,
+  `_Slice`) and fed to the same frozen `resolve_detailed`; a test holds the two readings equal on random markets.
+  Fine feeds are read in the rolling-days view only (the page); the soak-window view keeps 15m bars.
+- Unchanged: bars that OPEN after the print (`ts > start`), 48 h counted in bars of the feed used, entry touched
+  = fill, same-bar SL-first, CANNOT SEPARATE, every verdict rule, no costs.
+
+**What a reader sees.** Each row: `rule`, `clock` (FIRED / HEARD), `clock_note`, `clock_ahead_s`, `fired_at`,
+`heard_at`, `replay_tf`, and `old` = hit-replay-v1's own answer for that row. Each cell: `old` (decided, TP1, SL,
+win %, net R). The report: `rule`, `clock` (how many stamps were after the hearing, by whole hours),
+`replay_tfs`, `old` totals and how many rows changed outcome. /hits shows the rule box, the clock counts and two
+"old" columns. A new cut **never filled (pending / cancelled)**: prints whose sender says no order filled — they
+were in neither "approved" (status approved / executed / closed; for the EA arms: the EA says it FILLED) nor
+"rejected", and a TP1 or SL there is the candles touching a plan that was never a trade.
+
+**Speed, measured here on 8,000 made-up prints (PostgreSQL 16): 20 s on 5.257 → 8.1 s**, with the new replays
+included. A profile put over half the time in two single reads per print (`_executor_word`, `broker_word`); they
+are now two reads for everyone (`_Words`), and a test holds the whole report equal to the one-by-one reading.
+NOT MEASURED on the box, where 5.257 took 586 s against my 20 s — the hit check now writes its stage seconds to
+the sweeper's log (`hit check stages: … second witness … bars … replay … state …`) so the next reading is a
+witness.
+
+### 2. The trades joined to another instrument (`services/trade_link_repair.py`, `scripts/repair_trade_links.py`)
+
+`trade_links` has been RED since it was built: three trades on the box sit on a row that prints another
+instrument (joined on a shared id before 5.257). The command, per such trade: **RE-POINT** when the same sender's
+id holds exactly one row of the trade's own instrument; else **UNLINK** — the trade stands with no signal (the
+truth the platform holds), the bot's mapping is kept, and when the trade's own row exists the ordinary heartbeat
+joins it there by itself (tested). `plan` reads only and prints a digest; `--apply <digest> --actor <who>` does
+exactly that plan or refuses. Each change is written on the timeline of the row it leaves (`attribution_removed`
+/ `attribution_moved`) and joins, and in the audit log. This is an explicit, owner-ordered exception to
+attribution-v1's "SET, never cleared"; it makes no link the shipped key did not name.
+
+### Tests
+`tests/test_hit_replay_v2_5258.py` (9), `tests/test_trade_link_repair_5258.py` (3). One wording pin updated
+(`test_news_now_578`: the population line now names the feeds and the clock).
+
 ## 5.257 — one signal is arm + id + symbol (a second symbol under one id no longer overwrites the first); the hit check's 79-minute compute; five control checks and the window record on /admin/engineering; a WATCH ONLY Telegram message for the MT5 sensor EA
 
 **No schema change. No migration. No frozen engine changed. No new route. Nothing deleted, nothing moved, no

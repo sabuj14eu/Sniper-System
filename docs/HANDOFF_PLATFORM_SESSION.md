@@ -1781,6 +1781,35 @@ among the rows of that id; (2) the hit check's state-at-print is read from plain
 **Do not do without his word:** merge; rebuild the 60 rows; correct the 43; re-point the 3 trades; change which
 rows trigger the approved Telegram message; anything on the bot side.
 
+## 15ao. WINDOW P, LAST — 7 DEC 2026: 5.257 ON THE BOX; 5.258 BUILT ("build A" + the trade-link repair), NOT MERGED. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS
+
+**Where things are.** Box: 5.257 on `claude/quirky-davinci-8wvfxd` (witnessed in HC1, 6 Dec 23:18 UTC; head
+`9cf9b54` after a docs merge — witness it again with BT0, this line is only what was true then). Work branch
+`claude/cool-hopper-sy1nib`: 5.258. Order: merge on his word → BT0 → BT1 → BT2 → read it back → BT3 (runbook,
+last section).
+
+**What HC1 found (the block is kept in `docs/BLOCKS_2026-12-06_WINDOW_P.md`, its numbers in OPEN_ITEMS):** the hit
+check replayed every NQ-EA print two hours late, because the EA stamps broker time as UTC and the page believed
+it. 36.6 % on the page, 51.1 % on 1m bars from the right time, 49.7 % in the EA's own word. A "finding" on the
+page (not-approved prints win more) was the artefact.
+
+**Laws this cost (add to §15an):**
+- **A SENDER'S CLOCK IS A CLAIM. THE HEARING IS A FACT.** Where the two can be compared, compare them before
+  using the claim: a print stamped after it was heard is wrong whatever the cause. The audit had named this fault
+  (EA-03 / DB-16) and one function carried a comment about it; the hit check, three files away, still believed
+  the stamp. A known fault that is only written down where it was found is not known where it bites.
+- **ASK WHAT THE REPLAY CANNOT SEE.** A 15m bar hides the first quarter of an hour after a print; most M1/M5
+  plans are over inside it. A page of 8,000 confident verdicts was a page about the wrong two hours.
+- **WHEN A NUMBER LOOKS LIKE A FINDING, CHECK THE INSTRUMENT FIRST.** "Not approved wins more" was about to be
+  read as evidence about the EA's cancel rule.
+- **"APPROVED" WAS ONE WORD CARRYING TWO FACTS** (the council approved it / the EA says it filled), and a third
+  group (never filled) sat in neither cut. The cut now exists by name.
+- **A REPAIR THAT MOVES ROWS IS TWO COMMANDS:** one that reads out the plan with a digest, one that does exactly
+  that digest. The second is never written before the first's paste is read.
+
+**Do not do without his word:** merge; BT3 before BT2 is read back; rebuild the 60 rows; correct the 43; anything
+on the bot or EA side (the EA's clock is theirs).
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

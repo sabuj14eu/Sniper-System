@@ -222,6 +222,6 @@ def test_version_and_changelog_name_the_release():
 
     text = (ROOT / "docs" / "CHANGELOG.md").read_text()
     # 5.186/5.187 (Signal Feed) and 5.188 (Turning Point P1) sit above 5.185 now; 5.185 is still named in the log.
-    assert VERSION == "5.257" and text.lstrip().startswith("## 5.257") and "## 5.185 — CRYPTO HUNTER" in text
+    assert VERSION == "5.258" and text.lstrip().startswith("## 5.258") and "## 5.185 — CRYPTO HUNTER" in text
     assert "ch_" in text.split("## 5.184")[0]             # the schema note names the new tables
     assert (ROOT / "docs" / "CRYPTO_HUNTER_PLAN.md").exists() and (ROOT / "docs" / "CRYPTO_HUNTER_BINANCE.md").exists() and (ROOT / "docs" / "CRYPTO_HUNTER_HANDOFF.md").exists()
