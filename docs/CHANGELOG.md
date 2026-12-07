@@ -31,8 +31,12 @@ plan entered the next session, where the delay is irrelevant and costs are a few
   experiment id and only for a CANDIDATE. SPY market regime per session (design §6) as a descriptive cut.
 - **Group D pre-filters** (`D*_PREFILTER`, regime L): a B0 signal is kept when its symbol passed the scan at the
   last completed day BEFORE the signal's session (`PrefilterCache`), else excluded with the reason.
-- **`stats.block_bootstrap`**: a resample's mean is now summed from per-session totals instead of a pooled list —
-  the same draws, the same interval (a test holds it equal to the 5.192 code); H cells carry 10⁴–10⁵ trades.
+- **`stats.block_bootstrap`**: a resample's mean is now summed from per-session totals instead of a pooled list
+  (H cells carry 10⁴–10⁵ trades). Same draws, but NOT bit-equal — adding in another order moves a mean by ~1e-17,
+  and on 3-decimal R values that used to decide whether an exactly-zero mean counted as "≤ 0" (the independent
+  review found p moving in 7 of 400 cases). A resample mean within 1e-9 of 0 now counts as 0, so the result no
+  longer depends on summation order; a test holds the new code equal to the 5.192 pooling under that rule on 400
+  random 3-decimal cases. R1's recorded numbers could differ only in such exact-zero cases.
 - CLI: `--group D` (regime L: the pre-filters) · `--group D --regime H --cost-pass all` (one pass over the
   history, shared by the four cost passes) · `--variant D6_ALARM_STANDALONE --regime H --spend-holdout`.
 - Measured here on 300 made-up symbols × 1,000 sessions: one pass 66 s, the statistics ≈ 60 s per cost pass,
@@ -40,7 +44,7 @@ plan entered the next session, where the delay is irrelevant and costs are a few
 - **D4 TIGHTEST is expected to be empty or near it**: registered as "an intersection" of scans 1–3, and scans 2
   and 3 together need the day's volume above its 20-day average AND under half its 50-day average. Locked wording
   (design §11.1 decision 3); reported as INCONCLUSIVE n=0, not edited.
-- Tests `tests/test_stock_hunter_5259.py` (11).
+- Tests `tests/test_stock_hunter_5259.py` (13).
 
 **23/5 (checked 2026-12-07, before the merge, at Shyam's request).** Nasdaq and NYSE Arca opened a 21:00–04:00
 New York overnight session on Sunday 2026-12-06 (public: Nasdaq, Morgan Lewis, Databento). What Alpaca's `1Day`
@@ -56,7 +60,10 @@ the change so the next release is built on what the box holds. Recorded in OPEN_
 **Review fixes before the merge:** a plan whose symbol has no bar on its time-stop session is OPEN, never marked
 to an earlier close; today's unfinished daily bar is never read; the B0 drawdown criterion is stated as NOT applied
 in regime H (it was described as applied in a comment — wrong, corrected); exchange days with no benchmark bar
-are counted on the report. Tests 8 → 11.
+are counted on the report. **Independent review (second model, same day) found three more, all fixed:** an OPEN
+plan caused by one missing bar blocked its symbol to the end of the history (17 of 25 later trades vanished in its
+case — now blocked only to the time-stop session); the bootstrap sentence above; and a benchmark-calendar hole
+inside a 20-session window let a stock with its own gap pass (such a window is now never admitted). Tests → 13.
 
 **Data.** Every scan needs 260 completed days before its first scan day (registered). The 5.192 backfill fetched
 300, so the sample would be ~60 sessions — too thin to separate anything. The deploy runbook therefore runs the

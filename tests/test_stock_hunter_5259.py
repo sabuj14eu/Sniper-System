@@ -66,17 +66,29 @@ def test_the_faster_bootstrap_draws_the_same_interval():
         for v, b in zip(values, blks):
             by.setdefault(b, []).append(v)
         keys = sorted(by)
+        if len(keys) < 2:
+            return None, None, None                                # the 5.192 guard: one session gives no interval
         r = random.Random(seed)
         means = []
         for _ in range(resamples):
             picked = [keys[r.randrange(len(keys))] for _ in keys]
             pool = [v for k in picked for v in by[k]]
-            means.append(sum(pool) / len(pool))
+            m = sum(pool) / len(pool)
+            means.append(0.0 if abs(m) < 1e-9 else m)             # the 5.259 zero tolerance, applied to the old pooling
         means.sort()
         return (round(means[int(0.025 * (len(means) - 1))], 3), round(means[int(0.975 * (len(means) - 1))], 3),
                 round(max(sum(1 for m in means if m <= 0) / len(means), 1.0 / (len(means) + 1)), 4))
 
     assert block_bootstrap(vals, blocks, 500, 11) == pooled(vals, blocks, 500, 11)
+    # the review's case: R values at 3 decimals (as net_r is) where a resample mean is exactly 0 in arithmetic
+    v4, b4 = [0.2, 0.2, -0.3, -0.1], [date(2026, 1, 2), date(2026, 1, 2), date(2026, 1, 3), date(2026, 1, 1)]
+    assert block_bootstrap(v4, b4, 200, 0) == pooled(v4, b4, 200, 0)
+    for case in range(400):
+        r = random.Random(case)
+        ds = [date(2026, 1, 1) + timedelta(days=i) for i in range(r.randint(2, 6))]
+        vv = [round(r.choice([-1.0, -0.5, 0.0, 0.5, 1.0, 2.0, r.uniform(-1, 2)]), 3) for _ in range(r.randint(2, 12))]
+        bb = [r.choice(ds) for _ in vv]
+        assert block_bootstrap(vv, bb, 200, case) == pooled(vv, bb, 200, case), case
 
 
 # ── the standalone plan on daily bars ────────────────────────────────────────────────────────────────
@@ -284,3 +296,31 @@ def test_regime_h_stops_before_the_23x5_start_unless_told_and_says_so(client):
     ok, why = PrefilterCache(db, reg).passes("R2UPA", date(2026, 12, 8), 7)
     assert not ok and "23/5" in why
     db.close()
+
+
+def test_a_missing_time_stop_bar_blocks_the_symbol_only_until_that_session():
+    """Review finding 1: an OPEN plan caused by ONE missing bar used to block the symbol to the end of the history."""
+    from stockhunter.research.daily import replay
+    from stockhunter.research.registry import load_registry
+
+    plan = load_registry()["groups"]["D"]["fixed"]["standalone_plan"]
+    d = _sessions(20)
+    rows = [(d[0], 100, 101, 99, 100.5)] + [(d[k], 101, 101.5, 100.2, 101.2) for k in range(1, 20) if k != 5]   # d[5] missing
+    s = _series(rows)
+    t = replay("X", s, 0, plan, {x: k for k, x in enumerate(d)}, d)
+    assert t.exit_kind == "OPEN" and t.exit_date is None and t.hold_end == d[5]
+    assert (t.exit_date or t.hold_end or d[-1]) == d[5]                      # the busy rule collect() applies
+
+
+def test_a_benchmark_calendar_hole_inside_the_window_is_never_admitted():
+    """Review finding 3: with a benchmark hole, a 20-session window spans 21 exchange days; UNKNOWN is not admitted."""
+    from stockhunter.research.daily import admitted_at, universe_rule
+
+    d = _sessions(30)
+    cal = [x for k, x in enumerate(d) if k != 15]                            # the benchmark has no bar on d[15]
+    rows = [(x, 50, 51, 49, 50.5, 2_000_000) for k, x in enumerate(d) if k != 20]   # the stock misses d[20] instead
+    s = _series(rows)
+    idx = {x: k for k, x in enumerate(cal)}
+    i = len(s.bars) - 1
+    assert admitted_at(s, i, universe_rule(), idx, cal) in (True, False)     # without the hole rule it could pass
+    assert admitted_at(s, i, universe_rule(), idx, cal, frozenset({d[15]})) is False

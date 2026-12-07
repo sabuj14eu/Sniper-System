@@ -6,6 +6,7 @@ import random
 import statistics
 from datetime import date
 
+ZERO_EPS = 1e-9          # a resample mean this close to 0 IS 0 (floating-point order must not decide a p-value)
 LUCK, EARLY, OK = "LUCK — n<20", "EARLY — judge at ~100", "SAMPLE OK"
 
 
@@ -26,8 +27,10 @@ def block_bootstrap(values: list[float], blocks: list[date], resamples: int, see
         return None, None, None
     rng = random.Random(seed)
     # 5.259: a resample's pooled mean is (sum of the picked blocks' sums) / (sum of their counts) — the same
-    # number as pooling the values, without building the pool; the draws (and so the interval) are unchanged.
-    # Regime H cells carry 10^4-10^5 trades, where pooling 2,000 times was minutes per cell.
+    # draws as pooling the values, without building the pool (regime H cells carry 10^4-10^5 trades). NOT bit-equal:
+    # adding in another order moves a mean by ~1e-17, which used to decide whether an exactly-zero mean counted as
+    # "<= 0" (review, 2026-12-07: 7 of 400 cases moved p). So a mean within ZERO_EPS of 0 now counts as 0 —
+    # an order-independent rule — and the interval is rounded after the same tolerance.
     sums = [sum(by_block[k]) for k in keys]
     counts = [len(by_block[k]) for k in keys]
     means = []
@@ -37,7 +40,8 @@ def block_bootstrap(values: list[float], blocks: list[date], resamples: int, see
             j = rng.randrange(len(keys))
             tot += sums[j]
             cnt += counts[j]
-        means.append(tot / cnt)
+        m = tot / cnt
+        means.append(0.0 if abs(m) < ZERO_EPS else m)
     means.sort()
     lo = means[int(0.025 * (len(means) - 1))]
     hi = means[int(0.975 * (len(means) - 1))]

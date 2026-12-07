@@ -90,6 +90,7 @@ class DTrade:
     gross_r: float | None = None
     tp1_reached: bool = False
     stop_and_target_same_bar: bool = False
+    hold_end: date | None = None   # the time-stop session; an OPEN plan occupies the symbol until then, not forever
     regime: str = ""
     net_r: float | None = None
     cost_r: float | None = None
@@ -266,7 +267,8 @@ def scans_at(s: Series, i: int, fixed: dict, spy: Series | None) -> dict[int, bo
     return out
 
 
-def admitted_at(s: Series, i: int, rule: dict, calendar_idx: dict[date, int], calendar: list[date]) -> bool:
+def admitted_at(s: Series, i: int, rule: dict, calendar_idx: dict[date, int], calendar: list[date],
+                holes: frozenset = frozenset()) -> bool:
     """The frozen universe rule on the 20 sessions ending at bar i: every session present, last close >= min
     price, average dollar volume and shares over the window above the rule."""
     n = int(rule.get("min_bars_in_window", rule.get("min_days", 20)))
@@ -276,6 +278,10 @@ def admitted_at(s: Series, i: int, rule: dict, calendar_idx: dict[date, int], ca
     if k is None or k < n - 1:
         return False
     if s.bars[i - n + 1].d != calendar[k - n + 1]:          # a missing session inside the window: not admitted
+        return False
+    # the calendar is the benchmark's sessions. An exchange day the benchmark has no bar for (`holes`) inside the
+    # window means the window cannot be checked against the exchange: UNKNOWN is never admitted.
+    if holes and any(calendar[k - n + 1] < h < calendar[k] for h in holes):
         return False
     if s.bars[i].close < float(rule.get("min_price", 5.0)):
         return False
@@ -311,6 +317,7 @@ def replay(symbol: str, s: Series, i: int, plan_fixed: dict, calendar_idx: dict[
     t.gap = e.open > t.entry
     t.fill = e.open if t.gap else t.entry
     last_session = calendar[min(k + hold, len(calendar) - 1)]
+    t.hold_end = last_session
     complete = k + hold < len(calendar)
 
     def close_at(kind: str, d: date, price: float) -> DTrade:
@@ -434,6 +441,8 @@ def collect(db: Session, reg: dict, variant_ids: list[str], d_from: date | None 
     calendar = [b.d for b in spy_bars]                      # the benchmark's sessions ARE the calendar
     cal_idx = {d: k for k, d in enumerate(calendar)}
     tags = regime_tags(spy)
+    span = [calendar[0] + timedelta(days=x) for x in range((calendar[-1] - calendar[0]).days + 1)]
+    holes = frozenset(x for x in span if is_trading_day(x) and x not in cal_idx)
     if symbols is None:
         _, symbols = today_list(db)
     trades: dict[str, list[DTrade]] = {vid: [] for vid in variant_ids}
@@ -454,7 +463,7 @@ def collect(db: Session, reg: dict, variant_ids: list[str], d_from: date | None 
             d = bars[i].d
             if d_from and d < d_from:
                 continue
-            if not admitted_at(s, i, rule, cal_idx, calendar):
+            if not admitted_at(s, i, rule, cal_idx, calendar, holes):
                 continue
             eligible += 1
             hits = scans_at(s, i, fixed, spy) if specs else {}
@@ -469,7 +478,7 @@ def collect(db: Session, reg: dict, variant_ids: list[str], d_from: date | None 
                     continue
                 t.regime = tags.get(d, "UNKNOWN")
                 trades[vid].append(t)
-                busy[vid] = t.exit_date or calendar[-1]
+                busy[vid] = t.exit_date or t.hold_end or calendar[-1]
             if with_control and _in_control_sample(sym, d):
                 if busy_c is not None and cal_idx.get(d, -1) + 1 < len(calendar) and calendar[cal_idx[d] + 1] <= busy_c:
                     continue
@@ -478,12 +487,10 @@ def collect(db: Session, reg: dict, variant_ids: list[str], d_from: date | None 
                     continue
                 t.regime = tags.get(d, "UNKNOWN")
                 control.append(_slim(t))
-                busy_c = t.exit_date or calendar[-1]
-    span = [calendar[0] + timedelta(days=k) for k in range((calendar[-1] - calendar[0]).days + 1)] if calendar else []
-    holes = [x for x in span if is_trading_day(x) and x not in cal_idx]
+                busy_c = t.exit_date or t.hold_end or calendar[-1]
     return Collected(trades=trades, blocked=blocked, control=control, calendar=calendar,
                      symbols_read=len(symbols), symbols_with_history=with_hist, eligible_name_days=eligible,
-                     capped_at_23x5=capped, d_to=d_to, calendar_holes=[x.isoformat() for x in holes])
+                     capped_at_23x5=capped, d_to=d_to, calendar_holes=[x.isoformat() for x in sorted(holes)])
 
 
 def _slim(t: DTrade) -> DTrade:
