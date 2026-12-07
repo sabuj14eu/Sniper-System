@@ -16,7 +16,7 @@ from stockhunter.research.costs import cost_per_share
 from stockhunter.research.ledger import TradeRecord
 from stockhunter.research.simulate import SimResult, simulate
 
-L_GROUPS = ("B", "E")
+L_GROUPS = ("B", "D", "E")      # D: the seven scans as PRE-FILTERS on B0's signals (5.259); D standalone is regime H
 
 
 @dataclass
@@ -87,8 +87,17 @@ def evaluate(records: list[TradeRecord], group: str | None, spec: dict | None, c
     buffer_r: float | None = 0.1
     if group == "E" and spec.get("kind") == "invalidation_buffer":
         buffer_r = spec.get("buffer_r")
-    elif group not in (None, "B", "E"):
-        raise NotImplementedError(f"group {group} needs the replay engine over history (regime H, R2) — not built")
+    elif group == "D" and spec.get("use") != "prefilter":
+        raise NotImplementedError(f"{spec.get('id')} is a standalone daily plan — run it with --regime H (R2)")
+    elif group not in (None, "B", "D", "E"):
+        raise NotImplementedError(f"group {group} needs the replay engine over history (regime H) — not built")
+    pre = None
+    if group == "D":
+        if db is None:
+            raise ValueError("Group D pre-filters need the database for the daily series")
+        from stockhunter.research.daily import PrefilterCache
+
+        pre = PrefilterCache(db, reg)
     fixed_b = ((reg.get("groups") or {}).get("B") or {}).get("fixed") or {}
     out: list[Row] = []
     for rec in records:
@@ -111,6 +120,10 @@ def evaluate(records: list[TradeRecord], group: str | None, spec: dict | None, c
                 kept, why = False, f"UNAVAILABLE — {vals['closes']} closes, need {vals['need']}"
             elif cls != spec["class"] and not (spec["class"] == "PARTIAL" and cls == "ALIGNED"):
                 kept, why = False, f"{cls}"
+        elif group == "D":
+            ok, why_d = pre.passes(rec.symbol, rec.session_date, int(spec["scan"]))
+            if not ok:
+                kept, why = False, why_d
         sim = simulate(rec.plan, rec.bars, rec.session_over, buffer_r=buffer_r) if kept else None
         row = Row(rec=rec, sim=sim, kept=kept, why_not=why)
         if sim is not None and sim.resolved and sim.gross_r is not None:

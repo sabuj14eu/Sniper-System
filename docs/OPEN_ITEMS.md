@@ -1,3 +1,24 @@
+## 2026-12-07 (window Q) — STOCK HUNTER R2 BUILT (5.259): Group D standalone daily plans in regime H + the pre-filters; NOT MERGED, NOT DEPLOYED, NOT RUN
+
+**His words, 7 Dec:** "Can you make performance more then 60% + win rate?" then "You have permission to do anything
+for improve performance. so update then give command." Answered: a win-rate target is not pursued (R1: the 0.5 R
+buffer bought 24 → 35 % wins and the mean did not move); the work owed since 5.193 — R2 — is built instead.
+- **Built:** `stockhunter/research/daily.py`, harness/CLI routing, `report.markdown_h`, the control H0, Group D
+  pre-filters; CHANGELOG 5.259. 5.258 (hit-replay-v2) rides in the same update — it was merged on his word.
+- **Order on the box, each pasted back before the next:** S0 witness (branch, head, version, disk, the 1d bar
+  count) → S1 update → S2 backfill dry-run → S3 backfill `--days 1260` → S4 `--group D --regime H --cost-pass all`
+  → S5 `--group D` (pre-filters, regime L). Nothing in S1–S5 changes a production rule.
+- **NOT KNOWN until S4:** whether any scan clears the control. The honest expectation is NO EDGE / INCONCLUSIVE
+  for most; that is a result. A CANDIDATE spends its holdout only on a separate, explicit `--spend-holdout` line,
+  and even ROBUST is a research verdict — wiring a daily plan into the live hunter is a new, approved release.
+- **23/5 — OPEN, needs the box's eyes (S0 prints it):** Nasdaq / NYSE Arca overnight session since Sun 2026-12-06
+  21:00 New York. Unknown: what Alpaca's `1Day` bar spans now and which date it lands on in `sh_bars` (keyed by the
+  04:00 stamp's New York date); whether 5m bars outside 04:00–20:00 now exist; what the live hunter's clock row
+  (`REGULAR 09:30-16:00 · witnesses AGREE`) does overnight. R2 is capped at 2026-12-04 until this is read; the live
+  hunter is unchanged. If the daily bar changed, the fix is a release of its own (store the raw stamp + convert per
+  bar, CLAUDE.md CLOCK law), never an offset.
+- **Watch:** `sh_bars` grows by ~2.2 M daily rows with the deeper backfill (S0 prints the disk before it).
+
 ## 2026-12-07 (window P, after 00:00 UTC) — 5.258 BUILT ON SHYAM'S WORD ("build A" + the 3 trades), NOT MERGED, NOT DEPLOYED. READ THIS ENTRY FIRST
 
 **His words, 6 Dec late:** "build A: make the hit check start at the time the platform heard the print and use 1m

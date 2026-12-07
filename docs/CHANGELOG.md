@@ -1,3 +1,75 @@
+## 5.259 — Stock Hunter R2: regime H — the seven Group D scans as STANDALONE DAILY PLANS over the backfilled history, beside a control; and as PRE-FILTERS on B0 (regime L)
+
+**No schema change. No migration. No production rule, threshold, gate, cost, cap, family or lifecycle rule
+changes** (config `d019b23500e2` untouched; the 5.184 pin test holds). Research tables only (`sh_research_runs`,
+`sh_research_holdout_spends`, both from 5.192). Nothing here writes a signal, an alert or a card, and nothing
+reaches an executor (a test reads the module for it). Shyam, 2026-12-07: "You have permission to do anything for
+improve performance" — answered with the work the R1 reading named, not with a threshold moved toward a win rate.
+
+**Why this, and not "60 % win rate".** R1 (5.193) already showed the win rate can be bought without moving the
+money: E1_BUFFER_0_5 lifts wins 24 → 35 % and the mean stays where it was. The loss is TIMING and COSTS — a
+5-minute setup on bars 15 minutes old enters after the move (0.25–0.50 ATR away: −0.15 R, interval below 0;
+filled 1–2 bars late: −0.25 R) and pays 0.12–0.21 R per trade against +0.06 R gross. The seven-day report of
+2026-12-07 says the same (−0.072 R after costs, n=268). Design §11.3 point 3 names the structural answer: a daily
+plan entered the next session, where the delay is irrelevant and costs are a few percent of R. This is that test.
+
+- **`stockhunter/research/daily.py`** (new): completed `1d` bars per symbol (one symbol in memory at a time); the
+  universe rebuilt PER DAY by the frozen rule (`config/stock_universe.yaml`: every one of 20 sessions present,
+  close ≥ $5, 20-day dollar volume ≥ $20 M, shares ≥ 500 k) over today's admitted list — **survivorship bias,
+  printed on every report**; the seven scans exactly as registry v2 words them (`groups.D.fixed`, no threshold
+  search; a scan that cannot be evaluated is False — UNKNOWN is never a pass); the registered plan: BUY STOP at the
+  scan day's high, stop at its low, TP1 1 R recorded, exit at 2 R, filled on the NEXT session only, five-session
+  time stop marked to the close, one plan per symbol at a time (BLOCKED-OVERLAP counted).
+- **Control H0**: the same plan on every admitted name-day (a deterministic 1-in-10 sample by sha1 of
+  symbol|date), no scan. **A CANDIDATE must also clear it** (validation interval above H0's mean), so "the scan
+  helps" is measured against "any name, same plan", never against zero — and H0 carries the same survivorship.
+- **Daily-bar convention, disclosed:** a daily bar cannot order stop and target, so the STOP is taken first and
+  the count is reported (dropping such bars as AMBIGUOUS, the intraday rule, would drop mostly losing days and
+  flatter the result). A gap through the stop exits at the open, worse than the stop.
+- Same ruler as R1: 60/20/20 by session with a 1-session embargo (a trade closing in the next slice belongs to
+  neither), block bootstrap by session, Holm over all 40 × 3, the verdict rules, the holdout spent once per
+  experiment id and only for a CANDIDATE. SPY market regime per session (design §6) as a descriptive cut.
+- **Group D pre-filters** (`D*_PREFILTER`, regime L): a B0 signal is kept when its symbol passed the scan at the
+  last completed day BEFORE the signal's session (`PrefilterCache`), else excluded with the reason.
+- **`stats.block_bootstrap`**: a resample's mean is now summed from per-session totals instead of a pooled list
+  (H cells carry 10⁴–10⁵ trades). Same draws, but NOT bit-equal — adding in another order moves a mean by ~1e-17,
+  and on 3-decimal R values that used to decide whether an exactly-zero mean counted as "≤ 0" (the independent
+  review found p moving in 7 of 400 cases). A resample mean within 1e-9 of 0 now counts as 0, so the result no
+  longer depends on summation order; a test holds the new code equal to the 5.192 pooling under that rule on 400
+  random 3-decimal cases. R1's recorded numbers could differ only in such exact-zero cases.
+- CLI: `--group D` (regime L: the pre-filters) · `--group D --regime H --cost-pass all` (one pass over the
+  history, shared by the four cost passes) · `--variant D6_ALARM_STANDALONE --regime H --spend-holdout`.
+- Measured here on 300 made-up symbols × 1,000 sessions: one pass 66 s, the statistics ≈ 60 s per cost pass,
+  peak 68 MB. On random-walk data every scan read NO EDGE at H0's level — the answer a correct engine gives.
+- **D4 TIGHTEST is expected to be empty or near it**: registered as "an intersection" of scans 1–3, and scans 2
+  and 3 together need the day's volume above its 20-day average AND under half its 50-day average. Locked wording
+  (design §11.1 decision 3); reported as INCONCLUSIVE n=0, not edited.
+- Tests `tests/test_stock_hunter_5259.py` (13).
+
+**23/5 (checked 2026-12-07, before the merge, at Shyam's request).** Nasdaq and NYSE Arca opened a 21:00–04:00
+New York overnight session on Sunday 2026-12-06 (public: Nasdaq, Morgan Lewis, Databento). What Alpaca's `1Day`
+bar now spans, and which date it is stamped with, is NOT witnessed: the provider keys a daily bar by the New York
+date of its 04:00 stamp (`alpaca._bar`), and a bar stamped at the overnight start (20:00/21:00 the evening before)
+would land on the PREVIOUS date — a parallel, wrong series (the CLOCK law). So: **regime H stops at 2026-12-04
+(the last session before the change) unless `--allow-after-23x5` is given**, which is for after the box has shown
+the new bars; a pre-filter that needs a daily bar after the change reads UNAVAILABLE. Every report prints the last
+session read and whether it was capped. **The live hunter is not changed** (its clock still says 04:00–20:00; it
+is frozen, and changing it on a news article is a guess) — the read-only S0 block prints the stored bars around
+the change so the next release is built on what the box holds. Recorded in OPEN_ITEMS.
+
+**Review fixes before the merge:** a plan whose symbol has no bar on its time-stop session is OPEN, never marked
+to an earlier close; today's unfinished daily bar is never read; the B0 drawdown criterion is stated as NOT applied
+in regime H (it was described as applied in a comment — wrong, corrected); exchange days with no benchmark bar
+are counted on the report. **Independent review (second model, same day) found three more, all fixed:** an OPEN
+plan caused by one missing bar blocked its symbol to the end of the history (17 of 25 later trades vanished in its
+case — now blocked only to the time-stop session); the bootstrap sentence above; and a benchmark-calendar hole
+inside a 20-session window let a stock with its own gap pass (such a window is now never admitted). Tests → 13.
+
+**Data.** Every scan needs 260 completed days before its first scan day (registered). The 5.192 backfill fetched
+300, so the sample would be ~60 sessions — too thin to separate anything. The deploy runbook therefore runs the
+same backfill script deeper (`--days 1260`, ~5 years, free plan, insert-ignore: no stored bar is touched, every
+gap recorded in `sh_data_manifests`) before the run.
+
 ## 5.258 — the hit check replays a print from the right time on the finest bars (hit-replay-v2); the three wrongly joined trades get a repair command that runs only on a read plan
 
 **No schema change. No migration. No frozen engine changed (`resolve_detailed` is untouched). No new route.
