@@ -1791,3 +1791,59 @@ cd /srv/brotherbot && docker compose logs --no-log-prefix --since 40m sweeper 2>
 --actor shyam` inside the app container, with the digest from BT2's paste, handed over only after that paste is
 read. A digest that no longer matches the rows refuses and changes nothing.
 
+
+## 5.259 — Stock Hunter R2. S0 (read-only witness + the 23/5 bars), S1 (the update), S2–S5 (research runs, read-only for production)
+
+No schema change, no migration, no production rule moves. 5.258 (hit-replay-v2) rides in the same update if the
+box is still on 5.257 — its BT2/BT3 stay as written above. Order: Shyam merges the pull request, S0, read back, S1,
+read back, then S2 → S5 one at a time, each pasted back. **Linux box: vmi3221804.**
+
+**S0 — read-only.** Shows: branch, head, uncommitted tracked files (want 0), the four services, the versions,
+the disk, the daily-bar store, and what the store holds around the 23/5 start (SPY daily bars since 1 Dec with
+their New York time stamps; SPY 5-minute bars since 6 Dec counted by New York hour — hours 20–03 would mean
+overnight bars are arriving). Changes nothing.
+
+```
+cd /srv/brotherbot && echo "branch: $(git rev-parse --abbrev-ref HEAD) | head: $(git log --oneline -1 | cut -c1-70) | uncommitted tracked files: $(git status --short --untracked-files=no | wc -l)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper stockhunter db && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T stockhunter python -c "import app; print('stockhunter', app.__version__)" && df -h / | tail -1 && docker compose exec -T stockhunter python - <<'PY'
+from collections import Counter
+from datetime import datetime, timezone
+from sqlalchemy import func
+from app.database import SessionLocal
+from stockhunter.clock import ET
+from stockhunter.models import ShBar
+db = SessionLocal()
+n, lo, hi = db.query(func.count(ShBar.id), func.min(ShBar.ts), func.max(ShBar.ts)).filter(ShBar.tf == "1d").one()
+print("1d bars:", n, "| first", lo, "| last", hi, "| symbols", db.query(func.count(func.distinct(ShBar.symbol))).filter(ShBar.tf == "1d").scalar())
+for b in db.query(ShBar).filter(ShBar.symbol == "SPY", ShBar.tf == "1d", ShBar.ts >= datetime(2026, 12, 1, tzinfo=timezone.utc)).order_by(ShBar.ts):
+    print("SPY 1d", b.ts.astimezone(ET).strftime("%a %Y-%m-%d %H:%M ET"), "o", b.open, "h", b.high, "l", b.low, "c", b.close, "v", int(b.volume or 0), "|", b.source, "| stored", b.ingested_at)
+rows = db.query(ShBar.ts).filter(ShBar.symbol == "SPY", ShBar.tf == "5m", ShBar.ts >= datetime(2026, 12, 6, tzinfo=timezone.utc)).all()
+print("SPY 5m since 6 Dec by New York date+hour:", sorted(Counter(r[0].astimezone(ET).strftime("%m-%d %H") for r in rows).items()))
+db.rollback(); db.close()
+print("READ-ONLY: nothing was changed.")
+PY
+echo "== S0 done =="
+```
+
+**S1 — the update (NOT handed over before S0's paste is read).** Builds app, sweeper and stockhunter; the
+stockhunter restart drops at most one scan cycle. Correct: Fast-forward, all running, versions 5.259.
+
+```
+cd /srv/brotherbot && { [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ -z "$(git status --short --untracked-files=no)" ] && echo "head before: $(git log --oneline -1 | cut -c1-70)" && git pull --ff-only && { grep -q 'VERSION = "5.259"' app/version.py || { echo "the branch does not carry 5.259 yet - its pull request is not merged; nothing was built or restarted"; false; }; } && docker compose build --no-cache app && docker compose build sweeper stockhunter && docker compose up -d app sweeper stockhunter && sleep 120 && echo "head after: $(git log --oneline -1 | cut -c1-70)" && docker compose ps --format "{{.Service}} | {{.State}} | {{.Status}}" app sweeper stockhunter && docker compose exec -T app python -c "import app; print('app', app.__version__)" && docker compose exec -T stockhunter python -c "import app; print('stockhunter', app.__version__)" && echo "== S1 done =="; } || { echo "STOPPED - a check refused or a step failed; nothing after it ran. Paste everything above."; }
+```
+
+**S2 — backfill plan, no provider call, nothing written:**
+`cd /srv/brotherbot && docker compose exec -T stockhunter python -m scripts.stock_hunter_backfill_daily --days 1260 --extra SPY,QQQ,IWM --dry-run`
+
+**S3 — the deeper daily backfill (insert-ignore; gaps recorded, nothing fabricated; best after 16:00 New York so
+the scanner and the backfill do not share the provider's minute budget):**
+`cd /srv/brotherbot && df -h / | tail -1 && docker compose exec -T stockhunter python -m scripts.stock_hunter_backfill_daily --days 1260 --extra SPY,QQQ,IWM && df -h / | tail -1`
+
+**S4 — R2, the seven standalone daily plans beside the control, all four cost passes (≈ 10–20 min; capped before
+the 23/5 start; writes research rows only):**
+`cd /srv/brotherbot && docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --group D --regime H --cost-pass all --note "R2 first run"`
+
+**S5 — the seven scans as pre-filters on B0's intraday signals (regime L, light pass):**
+`cd /srv/brotherbot && docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --group D --cost-pass s5_c0 --note "D pre-filters"`
+
+**Not here on purpose:** `--spend-holdout` (only for a variant whose validation verdict reads CANDIDATE, once,
+after the reading) and `--allow-after-23x5` (only after S0 shows what the daily bars are since the change).

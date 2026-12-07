@@ -347,3 +347,12 @@ NO EDGE / INCONCLUSIVE throughout; **E3_WITH_TREND is a no-op on this ledger** b
 already require the daily trend to match — the registry entry stays (the count stays honest) and the result is
 "identical to B0 by construction". The cells that separate all describe timing (distance to entry, bars to
 entry, hour of day), which is the case for R2 (regime H, Group D standalone daily plans) before A and C.
+
+### 11.6 R2 built (5.259, 2026-12-07) — regime H for Group D standalone, the control H0, the pre-filters
+`stockhunter/research/daily.py`. Three choices made in the build, each disclosed on every report and none a
+search over thresholds: (1) **a control population H0** — the registered plan on every admitted name-day (1-in-10
+deterministic sample) — and a CANDIDATE must clear H0's mean, not only zero, because the survivorship bias of
+§2.2(a) lifts every long-only population alike; (2) **stop first inside a daily bar**, counted, instead of the
+intraday AMBIGUOUS exclusion, which on daily bars would discard mostly losing days; (3) **gaps exit at the open**.
+Scan 4 is the registered intersection of scans 1–3 and is expected to be (near) empty; it is reported, not
+reworded. Splits, embargo, bootstrap, Holm (40 × 3) and the holdout rule are R1's, unchanged.

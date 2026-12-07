@@ -25,11 +25,19 @@ def block_bootstrap(values: list[float], blocks: list[date], resamples: int, see
     if len(keys) < 2:
         return None, None, None
     rng = random.Random(seed)
+    # 5.259: a resample's pooled mean is (sum of the picked blocks' sums) / (sum of their counts) — the same
+    # number as pooling the values, without building the pool; the draws (and so the interval) are unchanged.
+    # Regime H cells carry 10^4-10^5 trades, where pooling 2,000 times was minutes per cell.
+    sums = [sum(by_block[k]) for k in keys]
+    counts = [len(by_block[k]) for k in keys]
     means = []
     for _ in range(resamples):
-        picked = [keys[rng.randrange(len(keys))] for _ in keys]
-        pool = [v for k in picked for v in by_block[k]]
-        means.append(sum(pool) / len(pool))
+        tot = cnt = 0
+        for _k in keys:
+            j = rng.randrange(len(keys))
+            tot += sums[j]
+            cnt += counts[j]
+        means.append(tot / cnt)
     means.sort()
     lo = means[int(0.025 * (len(means) - 1))]
     hi = means[int(0.975 * (len(means) - 1))]
