@@ -899,6 +899,29 @@ queries are W14's. NOT tested: the docker lines. Part 3 reads the read secret in
 4. Part 4: connections per client. More clients or a few more connections than at 18:48 (33 of 100) is expected
    (door posts now open and close their own); anything near 100 is a finding.
 
+## D4 READ-BACK (his paste, read at 2026-12-08 20:49 UTC; the paste carries no clock of its own)
+
+```
+[+] Building 1/1
+ ✔ brotherbot-sweeper  Built                                                                                       0.0s
+[+] Running 3/3
+ ✔ Container brotherbot-db-1       Healthy                                                                         5.0s
+ ✔ Container brotherbot-app-1      Started                                                                         5.5s
+ ✔ Container brotherbot-sweeper-1  Started                                                                         5.6s
+app 5.267  sweeper 5.267  head a45231a
+```
+
+- **The last line is the expected line, word for word.** App and sweeper both answer 5.267 from inside their own
+  containers; the checkout's head is `a45231a` (the merge of pull request 181). Both containers were started again.
+- **WHEN:** not on the paste. Between the first P1 (20:24:14 UTC, still 5.265) and 20:49 UTC, when it was read here.
+  The second P1 prints each container's uptime, which dates the restart.
+- **NOT SEEN on this paste:** the lines above the build tail — the branch check, `running 5.265`, the
+  `app log kept: N lines` line, the pull. The chain is joined with `&&`, so the last line could not print unless
+  each of them succeeded; that is inference from the block's shape, not a witness. Whether
+  `$HOME/applog-before-5.267.log` holds the old log is read from the file itself when it is needed.
+- **WHAT THIS DOES NOT SAY:** that the stall is gone. A version line is not a verdict. That is P1's job: 20 minutes
+  after the restart at the Terminal's rate, then again after a night.
+
 ## P1 READ-BACK, FIRST PASTE (box clock 2026-12-08 20:24:14 UTC) — RUN BEFORE D4: THE BOX IS STILL ON 5.265. THE "BEFORE" PICTURE
 
 His message opened with the words `app 5.267  sweeper 5.267  head a45231a give me update command after` and then
