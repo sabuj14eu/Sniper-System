@@ -1,3 +1,37 @@
+## 2026-12-08 (~10:30 UTC) — HANDOFF: THE BOX IS OUT OF MEMORY; S4 (R2) NEVER RAN. READ THIS ENTRY FIRST
+
+**Witnessed (his paste, 2026-12-08):** head 458be08, app + stockhunter **5.261**, 0 uncommitted. `sh_research_runs`
+regime H = 0 rows — **S4 has never run.** (My chained command put the whole update+S4 group in the background with
+one `&`; the update finished, S4 never started. Give S4 as its OWN command, never chained.)
+
+**THE REAL PROBLEM — memory (11.7 GB RAM, no swap), container by container at the time of the paste:**
+| process | memory | state |
+|---|---|---|
+| signalmesh-terminal uvicorn (`--workers 1`, port 8090, NOT this repo) | **4.35 GB after 12.5 h** | was OOM-killed at 3.0 GB on 7 Dec 22:53 (box clock); growing ~0.3 GB/h → a leak, cause not read |
+| brotherbot-sweeper (`app.sweeper_proc`) | **2.63 GB of its 3 GB cap after 24 min** | **restarts=10**; memcg-killed at 3.1 GB at 10:13 and 10:58 (box clock, container `db8ee5be…`) — the 5.236 cap working as designed, the growth itself NOT explained |
+| app | 1.1 GB | fine |
+| stockhunter (scanner) | 345 MB | fine; the 5.260 backfill peaked 133 MB |
+| everything else | < 0.4 GB each | fine |
+Available memory at the paste: **~1.5 GB**. Anything big started now (S4) risks the kernel killing a live service.
+
+**Order of work for the next window (each needs Shyam's yes; LIVE BEFORE COMMAND applies):**
+1. **Sweeper:** grows 0 → 2.6 GB in ~24 min and is killed every ~45 min. Diagnose what it loads (read
+   `app/sweeper_proc.py` header + the incident of 1 Dec; look for a query that loads whole tables / an unbounded
+   cache). Findings first, then a fix.
+2. **Terminal (signalmesh-terminal):** leak on that side — hand to the Terminal session with this evidence; do not
+   edit it from here.
+3. **Swap file (4 GB)** as a safety net — a box change, proposed, not done.
+4. **Then S4 alone** (detached, own command): `docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest
+   --group D --regime H --cost-pass all --note "R2 first run"` → log; then S5. R2 can answer NO EDGE; the holdout is
+   spent only on a CANDIDATE, once, with his yes.
+
+**Already settled (do not redo):** 5.260 backfill: COMPLETE, manifest `bf1d-20261207-225218-7c4f`, 1,134,767 bars.
+5.261: 2025-01-09 Carter closure added to the calendar (was a "hole" in 1,639 symbols). Why performance is poor: data
+15 min late + costs (R1, 5.193); a higher win rate alone does not move the money (E1_BUFFER_0_5: 24 → 35 % wins,
+same mean). **Test note:** `tests/test_control_page_5257.py::test_a_new_ea_signal_sends_one_watch_only_message_and_a_repost_sends_none`
+fails on 2026-12-08 ~10:25 UTC on the UNCHANGED base too (2 messages vs 1; it passed in the full run at ~23:00 UTC) —
+time-of-day dependent, not from 5.260/5.261; find why before trusting that test. Still waiting on him: weekly docker prune cron (yes/no); docker log sizes (sudo) for log rotation.
+
 ## 2026-12-07 (window Q, ~23:30 UTC) — 5.260 DEPLOYED + S3 DONE CLEAN; CALENDAR FAULT FOUND IN THE MANIFEST → 5.261 BUILT, NOT MERGED
 
 - **5.260 witnessed:** head 7d2b7d5, app + stockhunter 5.260, all running.
