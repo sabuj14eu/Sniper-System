@@ -1,3 +1,106 @@
+## 5.268 — the Global Stress Monitor: its engine, `GET /api/v1/market/stress`, and the page `/stress` under EVIDENCE — one word per market module (NORMAL / ELEVATED / CRITICAL), and UNKNOWN where nobody looked
+
+**No schema change. No migration. Display only: nothing here is a signal or a gate, nothing reaches an executor,
+and no engine, lane or desk reads it** (a test parses the source tree and fails if one starts to). New:
+`app/services/stress_monitor.py`, one route in `app/routers/api_v1.py`, the page `app/routers/stress_page.py` +
+`dash/stress.html` with its line in the EVIDENCE menu, one step in the sweep, one switch (`BB_STRESS_PULL_IN_APP`,
+default on).
+
+**Why.** Shyam's proposal of 8 Dec 2026: six modules (Metals, Forex, Bonds, Crypto, Oil, Equities), the indicators
+he named for each, three outputs — NORMAL "No unusual stress detected.", ELEVATED "Market pressure increasing.",
+CRITICAL "Exceptional market dislocation." — shown as a small box per asset on the Terminal. His split the same day:
+the platform makes the engine (a named source per indicator, the store, the word per asset); the Terminal window
+draws the box from this route; the bot side writes no code for it.
+
+**What is measured today, and what is not.** Eleven indicators were named. A free, official, machine-readable
+source is wired for FOUR, all from FRED:
+
+| module | indicator | source | state in 5.268 |
+|---|---|---|---|
+| Equities | VIX | FRED `VIXCLS` | wired |
+| Equities | credit spreads | FRED `BAMLH0A0HYM2` (ICE BofA US High Yield OAS) | wired |
+| Bonds | repo | FRED `SOFR` minus `IORB` | wired |
+| Bonds | MOVE | — | NO SOURCE: proprietary (ICE BofA), not on FRED |
+| Oil | spreads | FRED `DCOILBRENTEU` minus `DCOILWTICO` (Brent − WTI) | wired |
+| Oil | inventory | — | NO SOURCE: the EIA's API needs a key |
+| Metals | COMEX stocks | — | NO SOURCE: daily spreadsheets, no API |
+| Metals | lease rates | — | NO SOURCE: no free official series |
+| Forex | FX funding stress | — | NO SOURCE: cross-currency basis is dealer quotes |
+| Crypto | funding | — | NO SOURCE YET: public on exchange futures APIs; the box's reach to them is not tested |
+| Crypto | liquidations | — | NO SOURCE: aggregator APIs need a key |
+
+**"Most of data you have already in system … do not make any false data" (Shyam, during the build).** Read
+against the tables: the system stores NONE of the seven sourceless indicators — no COMEX stock, no lease rate, no
+funding rate, no liquidation count, no MOVE, no crude inventory, no cross-currency basis (the CFTC rows on
+`/external` are positions, not warehouse stocks). Nothing stands in for one under its name. What the system does
+hold is PRICE, so each module also carries ONE reading the platform ADDED, marked `added: true` and named for what
+it is — the 20-day realised volatility of a reference instrument, ranked against its own record like every other:
+
+| module | added reading | from |
+|---|---|---|
+| Metals | `GOLD_VOL` | candle table, GOLD 1d, closed bars |
+| Forex | `EURUSD_VOL` | candle table, EURUSD 1d |
+| Crypto | `BTC_VOL` | candle table, BTC 1d |
+| Equities | `US100_VOL` | candle table, US100 1d |
+| Bonds | `YIELD_VOL` (basis points a day; NOT the MOVE index, which is implied) | macro store, `DGS10` |
+| Oil | `WTI_VOL` | macro store, `DCOILWTICO` |
+
+The four candle names were chosen for having no contract roll (the broker's VIX, DXY and US10Y are dated
+contracts; a roll day is one large false return that would hold a 20-day window up for a month). A candle reading
+uses closed daily bars of ONE feed (the one holding the newest bar; a second feed stamped at another hour would
+halve every return), gives NO word when its 20-day window spans a hole of more than 5 days or holds a date with
+two bars (`GAP_IN_WINDOW` — two bars on one date is the wrong-clock parallel series), and counts the holes and
+double dates in its history (`detail`), the other feed's bars left out and any close of zero.
+
+So 17 indicators are registered: 11 he named (4 wired) and 6 added. A module's word can therefore stand on an
+added reading alone — Metals on GOLD's volatility, with COMEX and lease rates blind — and SILVER then reads the
+METALS word decided by `GOLD_VOL`: the answer names the `driver`. UNKNOWN's sentence is "Not measured. This is not
+Normal". A module is never NORMAL because nothing was read (Freshness Law: missing is not low). Every answer
+carries `coverage` ("1 of 3 indicators measured") and the names it is blind to; `display` joins the word and the
+coverage so a reader cannot print one without the other. **The worst of k:** a module standing on three readings
+says ELEVATED more often than one standing on one; said on every answer.
+
+**The page.** `/stress`, in the EVIDENCE menu: six cards (word, sentence, coverage, driver, oldest reading), then
+per module every indicator with its source, state, word, value, date, age against its limit, percentile and the
+size of the record it was ranked against; NO SOURCE rows by name with the reason; the platform's readings carry an
+"added by the platform" mark. No form, no button. UNKNOWN is grey and never NORMAL's colour. Not on the standard
+users' allow-list (admin and full access only) — opening it further is his decision.
+
+**The rule (`stress-rule-v1`).** An indicator's newest observation is ranked against its own stored history: `pct`
+= the share of earlier observations strictly below it (for Brent − WTI: strictly nearer the history's median, so a
+gap abnormal in either direction counts). `pct >= 90` → ELEVATED, `pct >= 99` → CRITICAL, else NORMAL. A module's
+word is the worst word among its MEASURED indicators. No word is given — the indicator is unmeasured — when fewer
+than 250 earlier observations are stored, when the newest one is older than its limit (7 days; 12 for the oil
+prices, which FRED receives weekly), or when no row is stored. **90, 99, 250 and the ten-year window are this
+release's own choices, not measured against any outcome**; they are on every answer (`thresholds`) and change only
+under a new rule name. "Unusual" means unusual against the window printed beside the number (`history_from`, `n`).
+
+**The store and the pull.** `macro_observations`, the macro engine's append-only table (a corrected value is a new
+row). The sweeper pulls the module's own five series every 6 hours in its own thread with `macro_sources`' fetcher,
+keeps ten years on the first fetch, and writes one receipt row (`/stress/sources`). WTI is already pulled by the
+macro registry and is read, not pulled twice. A series that fails is named with its HTTP word on the indicator
+(`fetch`, `why`).
+
+**The route.** `GET /api/v1/market/stress` behind the read secret or an API key, like the other market routes; a
+plain `def` (5.267: no query on the event loop); a worker re-reads the store at most every 120 s (`computed_at`).
+`symbols=XAUUSD,EURUSD,BTCUSD` answers name by name: the stored name, its module, the module's word, `display`,
+`coverage`. A name with no module answers UNKNOWN with that reason, never a default.
+
+**Not tested from here, said plainly.** How deep and how whole the box's daily series of GOLD, EURUSD, BTC and
+US100 are is NOT KNOWN here (US100 1d was 3,705 bars on 8 Dec, block W12; the other three were not read) — block P2
+prints them. The five FRED ids could not be asked from the build container (no route to
+FRED). The first pull on the box is their test: a wrong id reads `NO_DATA` with `SOURCE_UNAVAILABLE: HTTP 404` on
+its indicator and the module says UNKNOWN or stands on its other indicator. The data is DAILY and one to eight days
+old: this is not an intraday alarm, and the answer says so.
+
+**Tests.** `tests/test_stress_monitor_5268.py`, 58: his modules and sentences word for word; the percentile and the
+two thresholds; UNKNOWN for an empty store, a stale reading, a short history, half a spread, a refused series; the
+worst measured indicator decides and the coverage travels with the word; a corrected value is the one read; the
+pull stores, repeats without adding, and writes its receipt; the route's door, verbs and per-name answers; the
+added readings (calm is NORMAL, a violent fortnight CRITICAL, a forming bar never read, a hole in the window gives
+no word, an old hole is counted, a second feed is left out, none uses a dated contract, none wears a proposed
+name); the page rendered empty and with rows, with no form on it; nothing that decides imports the module.
+
 ## 5.267 — no database query waits on the event loop any more: the 30-second stalls of 8 Dec (18:20–18:27 UTC) and the `QueuePool limit` errors behind the Internal Server Error
 
 **No schema change. No migration. No pool number changed. Nothing here writes a row it did not write before or

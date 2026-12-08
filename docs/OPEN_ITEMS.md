@@ -1,3 +1,50 @@
+## 2026-12-08 (window S, 22:30 UTC) — 5.268 BUILT: THE GLOBAL STRESS MONITOR (ENGINE, ROUTE, PAGE UNDER EVIDENCE). NOT ON THE BOX — D5 GIVEN, P2 WRITTEN. 5.267'S OVERNIGHT PROOF IS STILL OWED. READ THIS ENTRY FIRST
+
+- **HIS ORDER (one message, then one more during the build):** the proposal (six modules, the indicators per
+  module, three outputs, a small box per asset on the Terminal); the split — platform makes the engine, Terminal
+  draws the box, the bot side writes nothing; "please finish then marge then give commmand for update live box and
+  wright for terminal". Then: "do not make any false data. most of data you have already in system. you can make
+  menu under evidence menu one page also". **His word for the merge is in that first message**; this entry travels
+  in the pull request it covers — read on the base branch, it is merged.
+- **BUILT (5.268, CHANGELOG):** `services/stress_monitor.py`, `GET /api/v1/market/stress` (`?symbols=`), the page
+  `/stress` in the EVIDENCE menu, a pull step in the sweep. No schema change, no migration. Display only; a test
+  fails if anything that decides imports it.
+- **WHAT "ALREADY IN SYSTEM" TURNED OUT TO BE — read against the tables, not assumed:** the system stores NONE of
+  the seven indicators that have no free source (COMEX stocks, lease rates, FX funding, MOVE, crypto funding,
+  liquidations, oil inventories). Nothing stands in for one under its name. What it holds is price: so each module
+  carries ONE added reading, marked `added` — 20-day realised volatility of GOLD, EURUSD, BTC, US100 (candle
+  table) and of the 10-year yield and WTI (macro store). 17 indicators: 11 named (4 wired from FRED: VIX, HY credit
+  spread, SOFR − IORB, Brent − WTI) + 6 added.
+- **MY CHOICES, NOT MEASURED AGAINST ANY OUTCOME — his to change, only as a new rule name:** ELEVATED from the 90th
+  percentile of an indicator's own record, CRITICAL from the 99th; 250 earlier observations needed; ten years kept;
+  a module's word = the worst measured reading; one reference instrument per module; no dated contract.
+- **NOT TESTED / NOT KNOWN:** (1) the five FRED ids against FRED (no route from the build container) — P2 is their
+  test; (2) how deep and whole the box's daily series of GOLD, EURUSD, BTC are (US100: 3,705 bars in W12) — P2's
+  third table; (3) whether FRED carries more than three years of the credit spread.
+- **THE BOX:** `app 5.267  sweeper 5.267  head a45231a` as last read at 21:09:27 UTC (P1). **D5** (update, app and
+  sweeper) and **P2** (read-only proof, 15 minutes or more after D5) are in `docs/BLOCKS_2026-12-08_WINDOW_S.md`;
+  D5's output: NOT SEEN. **D5 restarts the app: 5.267's clean run then ends at the restart.** D5 prints, before the
+  restart, the QueuePool and SLOW PAGE counts of that whole run and keeps the log
+  (`$HOME/applog-before-5.268.log`); the overnight proof (P1 + S1 on 9 Dec) is then read on 5.268, which contains
+  5.267 unchanged. **P1 ALONE HIDES THE NIGHT:** it reads `--since 2h`. On 9 Dec the proof is P1 AND S1 (S1 counts
+  the whole container log).
+- **THE TERMINAL NOTE** (the box's contract: UNKNOWN is not Normal; coverage beside the word; the date; no answer
+  is not a word) is in the same blocks file, given to him in chat. Received by the Terminal window: NOT SEEN.
+- **OPEN FOR THE STRESS MONITOR, each with its falsifier:**
+  - a FRED id is wrong — finding if P2 shows `NO_DATA … HTTP 404` on a `named` line;
+  - an added reading is distorted by a second feed or holes — finding if P2's third table shows two feeds for one
+    name, or the page shows `GAP_IN_WINDOW` / a hole count that the candle repair list does not explain;
+  - the words are noise — NOT KNOWN until measured: no outcome has been compared with them. If he ever wants them
+    judged, that is an Evidence Lab question (do ELEVATED days differ from NORMAL days, out of sample, n in each
+    cell), and CANNOT SEPARATE is a full answer. Until then no bot reads them;
+  - sources he could give: an EIA key (inventories), a funding-rate host the box can reach (the probe is not
+    written), COMEX / MOVE / lease rates have no free source known to this window;
+  - `/stress` is closed to standard users (allow-list); opening it is his decision.
+- **JOBS 1–5 OF HIS OPENING PROMPT — state, unchanged by this build:** JOB 1 S1's output NOT SEEN, P1 + S1 owed
+  on 9 Dec; JOB 2 broker link of 52834417 NOT WITNESSED since 18:33 (W13 owed), repair dry run after; JOB 3 S4's 96
+  rows unread (block not yet written by this window); JOB 4 sweeper memory — D5's own lines print it with the
+  restart count before the restart; JOB 5 not started (needs his yes, one at a time).
+
 ## 2026-12-08 (window R, 21:36 UTC) — HE ASKED "NO MORE UPDATE? I GIVE THE RESULT TO THE NEW WINDOW?" — YES TO BOTH. OPENING PROMPT REWRITTEN AS §P (§O WAS STALE). READ THIS ENTRY FIRST
 
 - **NO UPDATE IS OWED:** the box runs 5.267 at `a45231a`; everything after it on the base and on pull request 183

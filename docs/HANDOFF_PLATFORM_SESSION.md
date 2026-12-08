@@ -1887,6 +1887,36 @@ Read the paste, not the first line.
 moving the async routes; anything on the bot, EA or Terminal side; `_INSTRUMENT_KIND["US10Y"]` (it is on every
 market response). **Never:** a win-rate target for the hunters.
 
+## 15aq. WINDOW S — 8 DEC 2026 (22:30 UTC): 5.268 (THE STRESS MONITOR) BUILT AND MERGED ON HIS WORD, NOT ON THE BOX. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS. Blocks: `docs/BLOCKS_2026-12-08_WINDOW_S.md`
+
+**Where things are (each line says when it was witnessed — witness it again before any command).**
+- **Box** `vmi3221804`, `/srv/brotherbot` on `claude/quirky-davinci-8wvfxd`: `app 5.267  sweeper 5.267  head a45231a`
+  (P1, 21:09:27 UTC). Nothing from this window has run on the box.
+- **5.268** = the Global Stress Monitor: engine `services/stress_monitor.py`, route `GET /api/v1/market/stress`,
+  page `/stress` (EVIDENCE menu). Display only. No migration. **D5** (update) and **P2** (proof) are in the blocks
+  file; D5's output NOT SEEN.
+- **5.267's proof is NOT finished**: P1 + S1 on 9 Dec after a night (P1 alone reads only the last 2 hours). If D5
+  runs first, the night is read on 5.268; D5 prints 5.267's QueuePool / SLOW PAGE counts before it restarts.
+- **Jobs 2–5 of prompt §P are untouched** (broker link W13; the repair dry run; S4's rows; the sweeper's curve;
+  the four optional items). The Terminal and the bot window still owe their answers to the notes of 8 Dec.
+
+**What the window learned (add to §6).**
+- **"WE ALREADY HAVE THE DATA" IS A CLAIM ABOUT TABLES — READ THEM.** He said most of the stress data is already in
+  the system. Read against the models: none of the seven sourceless indicators is stored; price is. The honest
+  build was to add what price can say under ITS OWN name (`GOLD_VOL`, `added: true`), not to fill `COMEX` with it.
+  A proxy that wears the name of the thing it replaces is false data even when every number in it is real.
+- **A WORD WITH NO READING BEHIND IT IS UNKNOWN, AND THE READER MUST BE FORCED TO SEE HOW MANY READINGS THERE ARE.**
+  `display` = word + coverage in one string, so a box cannot print NORMAL without "1 of 3".
+- **A DATED CONTRACT IS NOT A PRICE HISTORY.** The broker's VIX, DXY and US10Y roll; a roll day is one false return
+  and a 20-day window carries it for a month. The added readings use only names with no roll.
+- **TWO TEST RUNS ON ONE TEST DATABASE SPOIL BOTH.** Running the new test file while the full suite ran deleted
+  `test_brotherbot.db` under it (the `client` fixture removes the file): a tail of false failures. The spoiled run
+  was thrown away and the suite run again alone. Never start a second pytest in this repository while one runs.
+- **THE FULL SUITE IS THE GATE, READ FROM ITS EXIT CODE** — as §6 already says; this window's count is in the commit.
+
+**Do not do without his word:** D5 or any restart; a threshold of `stress-rule-v1`; opening `/stress` to standard
+users; any read of a stress word by a bot, lane or desk; everything §15ap already lists.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

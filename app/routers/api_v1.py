@@ -1103,6 +1103,26 @@ def market_instruments(names: str | None = None, db: Session = Depends(get_db),
     })
 
 
+@router.get("/market/stress")
+def market_stress(symbols: str | None = None, db: Session = Depends(get_db),
+                  who: str = Depends(api_or_brain)):
+    """v5.268 — the Global Stress Monitor (`services/stress_monitor`): one word per market module —
+    NORMAL, ELEVATED, CRITICAL, or UNKNOWN when nothing is measured — with every indicator's named
+    source, value, date and percentile behind it. `symbols=A,B,C` answers the word each asked name
+    reads. DISPLAY ONLY: not a signal, not a gate; no bot reads it for a trade. Read-only.
+    """
+    from app.services import stress_monitor
+
+    asked = [n.strip() for n in (symbols or "").split(",") if n.strip()]
+    if len(asked) > stress_monitor.MAX_SYMBOLS:
+        raise HTTPException(400, f"at most {stress_monitor.MAX_SYMBOLS} symbols in one request")
+    return _jsonable({
+        "as_of": utcnow().isoformat(),
+        "read_only": True,
+        **stress_monitor.answer(db, asked or None),
+    })
+
+
 @router.get("/market/snapshot")
 def market_snapshot(symbol: str, db: Session = Depends(get_db),
                     who: str = Depends(api_or_brain)):
