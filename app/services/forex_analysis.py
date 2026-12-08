@@ -5,8 +5,8 @@ Shyam, 2026-10-08: "you did not update forex, metal and crypto page".
 `NRTR_QML_ForexScalper.mq5` (the forex EA built on the metal engine with
 its own asset layer — currency strength, oil / gold / bond / DXY
 witnesses, the MT5 calendar news guard, home sessions, session tilt,
-smart exit, a portfolio cap with same-currency exposure; DEMO, on the
-Windows box) POSTs the same snapshot the metal EA sends — plus
+smart exit, a portfolio cap with same-currency exposure; on the
+Windows box, DEMO or LIVE by its own `account_mode`, 5.264) POSTs the same snapshot the metal EA sends — plus
 `asset_class: forex`, `pair_class: MAJOR | CROSS | EXOTIC`, `base`,
 `quote`, `pip`, the class profile and a `strength` block — to
 `POST /webhooks/forex/telemetry`. Stored VERBATIM in the same
@@ -21,7 +21,7 @@ and two extra sections (PAIR PROFILE, CURRENCY STRENGTH): not a signal,
 not a gate, not a threshold, not cross-asset (a EURUSD snapshot says
 nothing about GBPUSD; the EA's own strength and witness readings are
 shown as the EA's words, never used by the platform). Freshness, the
-two clocks and the DEMO flag are `metal_analysis.quality`, untouched.
+two clocks and the account-mode flag are `metal_analysis.quality`, untouched.
 """
 from __future__ import annotations
 
@@ -32,7 +32,6 @@ from sqlalchemy.orm import Session
 from app.models.trading import MetalTelemetry
 from app.services.market_time import aware
 from app.services.metal_analysis import (
-    LABEL,
     UNKNOWN,
     _rows,
     _sec,
@@ -146,13 +145,15 @@ def board(db: Session, selected: str = "", now: datetime | None = None) -> dict:
     symbols = symbols_reporting(db)
     selected = selected.upper() if selected.upper() in symbols else symbols[0]
     views = {s: view_forex(latest_row(db, s), s, now) for s in symbols}
-    return {"rule": RULE, "label": LABEL, "source": SOURCE, "symbols": symbols, "selected": selected,
+    acct = views[selected]["account"]            # 5.264: the account is what the newest snapshot says it is
+    return {"rule": RULE, "label": acct["label"], "account": acct, "source": SOURCE, "symbols": symbols,
+            "selected": selected,
             "view": views[selected], "views": views,
             "counts": {s: count_rows(db, s) for s in symbols}, "now": now,
             "swing_cards": swing_cards(db, now),
             "title": "💱 FOREX ANALYSIS", "path": "/forex", "door": "/webhooks/forex/telemetry",
-            "witness": "The NRTR forex EA (any currency pair) on a <b>DEMO</b> MT5",
+            "witness": f"The NRTR forex EA (any currency pair) on {acct['on']}",
             "tabs": [{"symbol": s, "label": f"{(views[s]['broker_symbol'] or s)} · {s}"} for s in symbols],
-            "authority": ("a DEMO EA's own observed state, stored verbatim and displayed — it creates, confirms and "
+            "authority": (f"{acct['whose']} own observed state, stored verbatim and displayed — it creates, confirms and "
                           "modifies nothing: no signal, no level, no gate, no threshold; the lanes, council, planner "
                           "and executor never read it, and a pair's snapshot says nothing about any other pair")}

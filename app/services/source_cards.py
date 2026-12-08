@@ -80,6 +80,15 @@ LIVE_TWINS = {"scalp-v1": (ENGINE_LANELIVE,), "auto-v1": (ENGINE_AUTOLIVE, ENGIN
 # what was DECLARED, with who said it and when, marked NOT MEASURED — and withdraws a declared pause
 # the moment a decision row from that engine arrives after it (a dry engine posts nothing).
 ARM_KEY = "engine_arm"
+# 5.265 — THE GATE'S WORD IS NOT THE PULLBACK SWITCH'S WORD EITHER. Card A4 (v7 trading Pine's raw mirror) needs
+# two facts: `source_gate=pine` (the door is open) AND Pine's sender in v7's PULLBACK switch. On 8 Dec 2026 the
+# switch was empty in the running bot from 05:04 to 13:18 UTC and the card said ARMED all that time, because it
+# read the gate alone. The bot now sends the switch as `pullback_systems` (v7 main 6becc8f, live 15:11:18 UTC,
+# bot notes D and E of 8 Dec): a sorted list of upper-cased senders; [] = nobody's; "UNKNOWN" = the bot could
+# not read it; key absent = a bot older than the key — "UNKNOWN, not OFF and not ARMED" (their words). `paused`
+# beside an armed switch means "on, but stopped by the pause".
+PULLBACK_KEY, PAUSE_KEY = "pullback_systems", "paused"
+NOT_REPORTED = "NOT REPORTED"          # the key is not in the heartbeat at all — never a default value
 DECLARED_ARM = {
     ENGINE_AUTOLIVE: {"word": "PAUSED", "at": "2026-11-21T22:40:00+00:00",
                       "source": "the bot side's record of Shyam's paste on the box (AUTO_LIVE_ARM=0): the "
@@ -917,6 +926,31 @@ def engine_state(card: dict, engines, arm) -> dict:
                                    f"({ARM_KEY} absent), so this word is a quotation and can be out of date"}
 
 
+def pine_mirror_state(gate: dict) -> tuple[str, str]:
+    """Card A4 once the gate says `pine`: (state, note) from the heartbeat's PULLBACK switch and pause.
+    ARMED only when a LIST names Pine's sender. Nothing here is inferred from a trade, a clock or a document."""
+    systems, pause = gate.get(PULLBACK_KEY, NOT_REPORTED), gate.get(PAUSE_KEY, NOT_REPORTED)
+    head = "the heartbeat reports source_gate=pine"
+    if isinstance(systems, str) and systems == NOT_REPORTED:
+        return ("GATE OPEN — PULLBACK SWITCH NOT REPORTED",
+                f"{head} and does not carry {PULLBACK_KEY}: whether v7 trades Pine's PULLBACK is not known — "
+                "not OFF and not ARMED (a bot from before v7 6becc8f, 8 Dec 2026 15:11 UTC)")
+    if not isinstance(systems, list):
+        return ("GATE OPEN — PULLBACK SWITCH UNKNOWN",
+                f"{head}, {PULLBACK_KEY}={systems!r}: the bot did not give a list, so the switch is not known")
+    listed = sorted(str(s).upper() for s in systems)
+    said = f"{head}, {PULLBACK_KEY}={listed}"
+    if SENSOR_PINE.upper() not in listed:
+        return ("GATE OPEN — PULLBACK OFF",
+                said + (": v7 trades nobody's PULLBACK" if not listed else f": {SENSOR_PINE.upper()} is not among them")
+                + " — the door is open and nothing of Pine's is taken through it")
+    if isinstance(pause, str) and pause == NOT_REPORTED:
+        return "ARMED", said + "; the heartbeat carries no `paused` key, so a pause is not known"
+    if pause is True or str(pause).strip().lower() in ("true", "1", "yes"):
+        return "ARMED — STOPPED BY v7's PAUSE", said + f", paused={pause!r}: the switch is on and v7's own pause stops it"
+    return "ARMED", said + f", paused={pause!r}"
+
+
 def gate_words(card: dict, gate: dict, brain: dict) -> dict:
     """STATE NOW. For a v7 door: the heartbeat's `source_gate`, inside its staleness window — ARMED or
     REFUSED BY THE GATE; anything but a fresh, named word is UNKNOWN. The brain's own executor is not
@@ -937,7 +971,12 @@ def gate_words(card: dict, gate: dict, brain: dict) -> dict:
     if slot == "A2":
         state = "ARMED" if mode == "council" else "REFUSED BY THE GATE"
     elif slot == "A4":
-        state = "ARMED" if mode == "pine" else "REFUSED BY THE GATE"
+        if mode != "pine":
+            state = "REFUSED BY THE GATE"
+        else:                                     # 5.265 — the gate is open; the PULLBACK switch decides the word
+            state, note = pine_mirror_state(gate)
+            return {"state": state, "state_from": f"the v7 heartbeat's source_gate and {PULLBACK_KEY}",
+                    "heartbeat": v7_hb, "state_note": note}
     elif card.get("route") == "independent_bot":
         return {**engine_state(card, engines, gate.get(ARM_KEY)), "heartbeat": v7_hb}
     elif slot == "A5":
@@ -960,8 +999,10 @@ def page(db: Session, now: datetime) -> dict:
     from app.services.v7_view import status as v7_status
 
     gate = gate_state(db)
-    if gate.get("state") == "MEASURED":           # the same fresh heartbeat, one more key; stale stays UNKNOWN
-        gate = {**gate, ARM_KEY: (v7_status(db).get("payload") or {}).get(ARM_KEY)}
+    if gate.get("state") == "MEASURED":           # the same fresh heartbeat, more of its keys; stale stays UNKNOWN
+        hb = v7_status(db).get("payload") or {}
+        gate = {**gate, ARM_KEY: hb.get(ARM_KEY), PULLBACK_KEY: hb.get(PULLBACK_KEY, NOT_REPORTED),
+                PAUSE_KEY: hb.get(PAUSE_KEY, NOT_REPORTED)}
     out = {"rule": RULE, "join_rule": JOIN_RULE, "now": now, "gate": gate, "law": EVIDENCE_LAW,
            "ready": bool(ctx.get("snap_ready")), "snap_state": ctx.get("snap_state"),
            "snap_error": ctx.get("snap_error", ""), "snap_age": _age_label(ctx.get("snap_age_s")),

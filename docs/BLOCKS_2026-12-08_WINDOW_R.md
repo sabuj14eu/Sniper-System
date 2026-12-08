@@ -236,7 +236,7 @@ The deploy line is written from this paste, after the merge, never before.
 last six sweeps: 2,359 → 2,308 MB, 37–75 s — **the BEFORE figure of 5.262: about 2,310–2,360 MB after every sweep.**
 Terminal **690.7 MiB** (420.7 at 11:19:09): +270 MiB in 46 minutes, 0.35 GiB an hour — the third point on the same line.
 
-## D1 — deploy 5.262 (app AND sweeper). Linux box: vmi3221804. Handed over 12:17 UTC after W7 and the merge (`5b3a2b5`)
+## D1 — deploy 5.262 (app AND sweeper). SUPERSEDED BY D2 — NEVER RUN (his word, 13:25 UTC). Handed over 12:17 UTC after W7 and the merge (`5b3a2b5`)
 
 ```
 cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && git pull --ff-only && grep -q 'VERSION = "5.262"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)"
@@ -247,19 +247,177 @@ failed step stops the line. No migration (5.262 changes no schema). The sweeper 
 layers the app's build has just made; that it holds the new code is PROVEN by its own version print, not assumed.
 Stock Hunter and Crypto Hunter are not rebuilt and stay on 5.261 — nothing of theirs changed.
 
-## W8 — the AFTER of 5.262. Linux box: vmi3221804. Read-only (ONE line). Paste about 20 minutes after D1
+## D2 — deploy 5.262 + 5.263 together (app AND sweeper). Linux box: vmi3221804. Handed over 13:52 UTC after the merge (`b73e541`)
+
+```
+cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && docker compose exec -T app python -c "import app,sys; print('running', app.__version__); sys.exit(0 if app.__version__ in ('5.261','5.263') else 1)" < /dev/null && git pull --ff-only && grep -q 'VERSION = "5.263"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)"
+```
+
+**Correct output:** first `running 5.261`; the last line reads `app 5.263  sweeper 5.263  head b73e541`.
+**THE WITNESS IT STANDS ON IS THIN, AND THAT IS WRITTEN HERE ON PURPOSE:** his words were "after togeter marge and give
+command". The last paste of the box is W7 of 12:05 UTC; he was asked to paste W7 again before this line and had not
+when it was handed over. What the law wants witnessed, the line checks itself before it changes anything: the branch
+by name, the RUNNING version (it stops unless the app says 5.261, or 5.263 on a second run), a fast-forward-only
+pull, and the version in the file. It does not show WHO else changed the box since 12:05 — only a paste does.
+No migration: neither release changes a schema. Stock Hunter and Crypto Hunter stay on 5.261.
+
+**Read back (his paste, ~14:20 UTC):** `brotherbot-sweeper Built` · db Healthy · app Started · sweeper Started ·
+**`app 5.263  sweeper 5.263  head b73e541`** — the line's correct output. The paste begins at the end of the build.
+
+## W8 — the AFTER of 5.262 (and 5.263). Linux box: vmi3221804. Read-only (ONE line). Paste about 20 minutes after D2
 
 ```
 cd /srv/brotherbot && echo "== W8: after 5.262 ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)" ; free -m | sed -n 2p ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' brotherbot-sweeper-1 brotherbot-app-1 signalmesh-terminal < /dev/null ; docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}}' brotherbot-sweeper-1 brotherbot-app-1 signalmesh-terminal < /dev/null | cut -c1-110 ; echo "-- sweeps --" ; docker compose logs --no-log-prefix --since 90m sweeper 2>&1 < /dev/null | grep -E 'SWEEP MEMORY' | tail -6 | cut -c1-230 ; echo "-- snapshots --" ; docker compose logs --no-log-prefix --since 90m sweeper 2>&1 < /dev/null | grep -E 'snapshot (evidence-lab|hits-14) computed' | tail -6 | cut -c1-160 ; echo "-- faults (0 lines = none) --" ; docker compose logs --no-log-prefix --since 90m sweeper 2>&1 < /dev/null | grep -E 'evidence section .* failed|compute failed|warm failed|computed but not stored|Traceback' | tail -6 | cut -c1-200 ; echo "-- terminal cache --" ; curl -s -m 20 http://127.0.0.1:8090/api/terminal/health | grep -o '"cache":{[^}]*}' ; echo "== W8 done =="
 ```
 
-**Correct output:** `== W8 done ==` at the end; versions 5.262; under `-- faults --` NO line.
+**Correct output:** `== W8 done ==` at the end; versions 5.263 (5.262 when the block was written, before D2); under `-- faults --` NO line.
 **The rule, written before the paste:** the fix is PROVEN on the box if the sweeper stands under about 1 GB after at
 least one `snapshot evidence-lab computed in` line and its `SWEEP MEMORY` figures are flat; scratch said 516 MB
 high-water and 13 s for the lab alone, and the sweeper also holds hits-14 and the rest, so 600–900 MB is the honest
 expectation, NOT a promise. Above 2 GB after an evidence-lab compute = the fix did not do it; say so. An
 `evidence section … failed` line = a section reads a column it no longer selects; that is a fault of 5.262 and is
 fixed before anything else.
+
+## W8 READ-BACK (his paste, box clock 2026-12-08 14:54:54 UTC) — 5.262 IS PROVEN ON THE BOX BY THE RULE ABOVE
+
+| | Before (W1–W7, this morning) | After (W8) |
+|---|---|---|
+| sweeper memory | 2,310–2,360 MB after every sweep, killed at its 3 GB cap | **736 MiB**; `SWEEP MEMORY` 737 → 737 → 736 → 729 → 756 → 756 MB |
+| sweeper restarts | 11 (last kill 11:23:58 UTC) | **0** since it started 14:08:26 UTC (46 minutes) |
+| `evidence-lab` compute | 511–560 s | 156.3 · 151.3 · 157.8 s (three runs: 14:26, 14:39, 14:52 UTC) |
+| fault lines | — | **none** (no `evidence section … failed`, no Traceback) |
+| box memory available | 894 MB (10:56 UTC) | 5,567 MB — NOT all of it is 5.262: the Terminal process also restarted at 11:03 |
+| versions | 5.261 | head `b73e541`, app 5.263, sweeper 5.263 |
+
+- **By the rule written before the paste: PROVEN.** Under 1 GB after three `evidence-lab` computes, figures flat, inside
+  the 600–900 MB that was expected. The scratch figure for the lab alone was 516 MB / 13 s; on the box it shares the
+  process with hits-14 and the rest and takes about 155 s — slower than scratch, three times faster than before.
+- **What 46 minutes cannot say:** a slow creep. The last two sweeps stand 20 MB above the first four (737 → 756 MB,
+  the step came with the 14:52 lab run). W10 prints the last three sweeps again; a figure still near 750 MB then is
+  flat, a figure that keeps stepping is a finding.
+- **The restart was 14:08:26 UTC**, not "about 14:20" as this file said from the time of his paste. Corrected where
+  it was stated as a fact (the bot-window addition, the W9 table).
+- **The Terminal, fifth measurement:** 1.721 GiB at 14:54:54 UTC, cache entries 1,718. Since 12:05:09 (690.7 MiB):
+  +1,072 MiB in 2.83 h = **0.37 GiB an hour**, the same slope a third time; entries +972 since 11:19 = 270 an hour,
+  never falling. At this slope it stands at 4.5 GiB about **22:30 UTC tonight** (the 14:30 note said "about 00:00").
+  Restarts still 2. Theirs to fix; the line for them is below.
+
+**Line for the Terminal window after W8 (copy as it is):**
+
+```text
+Addition from the platform window, 8 Dec 14:55 UTC — your memory, fifth measurement: 1.721 GiB at 14:54:54 UTC, cache entries 1,718 (hits 143,544, misses 108,503). Since 12:05:09 UTC (690.7 MiB) that is +1,072 MiB in 2.83 h = 0.37 GiB an hour, the same slope as before the restart. Entries rose from 746 (11:19 UTC) to 1,718 and never fell. At this slope you are at 4.5 GiB about 22:30 UTC tonight, not 00:00 as the 14:30 note said. One correction to that note: the platform's 5.262 + 5.263 went live at 14:08:26 UTC, not "about 14:20". Our sweeper now stands at 736 MiB (was 2.3 GB): the box has 5.5 GB available at this minute, so you have room today, not a fix.
+```
+
+## W10 — before 5.264, before the swap file, before S4. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W10: before 5.264, before swap, before S4 ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  uncommitted files: $(git status --short | wc -l)" ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)" ; echo "-- memory and swap --" ; free -m | sed -n '1p;2p;3p' ; echo "swap devices: $(sed 1d /proc/swaps | wc -l)" ; echo "swappiness $(cat /proc/sys/vm/swappiness)" ; echo "fstab swap lines: $(grep -c -i swap /etc/fstab)" ; ls -la /swapfile 2>&1 | cut -c1-120 ; echo "root filesystem: $(findmnt -no FSTYPE,SOURCE /)" ; df -h / | sed -n 2p ; echo "-- containers --" ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' < /dev/null ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null ; echo "-- sweeper, last 3 sweeps --" ; docker compose logs --no-log-prefix --since 30m sweeper 2>&1 < /dev/null | grep -E 'SWEEP MEMORY' | tail -3 | cut -c1-120 ; echo "-- hunters: what runs inside --" ; docker compose top stockhunter cryptohunter < /dev/null 2>&1 | cut -c1-200 ; echo "-- EA snapshot table --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select pg_size_pretty(pg_total_relation_size('metal_telemetry')) as on_disk, count(*) as snapshots, min(received_at) as oldest, max(received_at) as newest from metal_telemetry;" < /dev/null ; echo "-- terminal cache --" ; curl -s -m 20 http://127.0.0.1:8090/api/terminal/health | grep -o '"cache":{[^}]*}' ; echo "== W10 done =="
+```
+
+**Correct output:** `== W10 done ==` at the end. Tested here: the shell syntax, every memory / swap / disk line (on this
+machine), the table-size query on a throwaway database. NOT tested here: the docker lines (no docker here) — they are
+the same shapes W8 ran clean, except `docker compose top`, which is new.
+**How to read it, written before the paste:**
+1. `branch claude/quirky-davinci-8wvfxd  head b73e541  uncommitted files: 0`, `app 5.263  sweeper 5.263` = the box is
+   where D2 left it and a deploy line for 5.264 can be written against it. Anything else: no deploy line; say what moved.
+2. `swap devices: 0`, `fstab swap lines: 0`, `/swapfile` "No such file", root filesystem `ext4`, about 100 GB free =
+   a plain 4 GB swap file is the right proposal. A device already there, or a filesystem that is not ext4/xfs = the
+   proposal changes; nothing is handed over.
+3. Sweeper's last three sweeps near 750 MB = flat a second time. Over 1 GB = a creep; a finding before S4.
+4. `docker compose top stockhunter cryptohunter` = what already runs in the hunters. A `stock_hunter_backtest`
+   process there = S4 (or something like it) is ALREADY running; a second one is not started.
+5. `on_disk` of `metal_telemetry` — the number nobody has read. Only a number; no retention is changed on it.
+
+## W10 READ-BACK (his paste, box clock 2026-12-08 15:16:41 UTC)
+
+| Rule written before the paste | The paste | Reading |
+|---|---|---|
+| 1. branch, head, 0 uncommitted, 5.263 | `claude/quirky-davinci-8wvfxd`, `b73e541`, app 5.263, sweeper 5.263, **uncommitted files: 1** | the one file is the same count W2 named this morning (`deploy-5.235.log`, untracked); D2 pulled over it. W10 printed the count, not the name — my block's thin spot. The deploy line stops by itself (`--ff-only`) if it is anything that matters |
+| 2. no swap, ext4, room | swap devices 0, fstab 0, no `/swapfile`, ext4 on `/dev/sda1`, 107 G free, swappiness 60 | **a plain 4 GB swap file is the right proposal** (SW1 below) |
+| 3. sweeper near 750 MB = flat | 785.5 MiB; `SWEEP MEMORY` 803 → 803 → 802 MB | **NOT flat: it steps.** 737 MB (14:44–14:50) → 756 (14:52) → 803 (15:11–15:14): +66 MB in 30 minutes, each step at an Evidence Lab run. Under 1 GB, so by the rule it does not stop S4; over a day at that pace it would reach the 3 GB cap and be restarted. One more reading decides plateau or leak (W11, then tomorrow) |
+| 4. what runs in the hunters | stockhunter `python -m stockhunter.run` (up 15 h), cryptohunter `python -m cryptohunter.run` (up **6 weeks**, since 22 Oct, "unhealthy") | **no backtest is running: S4 has still never run.** Crypto Hunter's container was last created on 22 Oct: it runs that day's code, and its "unhealthy" is the false label 5.225 switched off "when the container is next recreated" — it never was. Recreating it is a change of what Crypto Hunter runs: his decision, not handed over |
+| 5. `metal_telemetry` on disk | **1,586 MB**, 332,172 snapshots, oldest 7 Oct | 4.8 kB a snapshot. The count is 86 LOWER than W9's 332,258 forty-three minutes earlier, so pruning is at work; whether the table has stopped growing is not shown by two readings |
+
+Also in the paste: 5,441 MB available; app 940 MiB; **Terminal 1.808 GiB**, cache entries 1,794 (sixth measurement — since
+12:05:09 UTC that is 0.36 GiB an hour, unchanged); `brotherbot-db-1` 417 MiB; the other projects' containers on this box
+(not ours) hold about 570 MiB together.
+
+## THE BOT WINDOW'S NOTES D AND E (brother-developer main `dd0d054`, read ~15:20 UTC)
+
+- **`pullback_systems` is in v7's heartbeat**: v7 main `6becc8f`, live from 15:11:18 UTC; a sorted list of upper-cased
+  senders, `[]` = nobody's, `"UNKNOWN"` = could not be read, absent = a bot older than the key ("UNKNOWN, not OFF and
+  not ARMED"). `paused: true` beside it = "on, but stopped by the pause". → **5.265** reads it on card A4.
+- **Asked of us:** confirm the first heartbeat ROW stored at our door after 15:11:18 UTC carries the key. **NOT YET
+  WITNESSED** — W11 below prints it.
+- **From the EA source (the design, not the compiled file on the VPS):** the EAs read only our answer's STATUS, never its
+  body; the telemetry payload's `label` is fixed text "DEMO" and `account_mode` is the true field (5.264 reads that one);
+  a post answered later than 3,000 ms counts as failed and is sent again — that is the 94 repeats later than 5 s. The 23
+  repeats INSIDE 5 s are not explained by it; the bot window reads the sensor's own event files (their block Z6).
+- "POST failed" is printed at 1, 10 and every 100 failures in a row: few lines can stand for many. Times come with Z6.
+- The 05:04 UTC restart was of systemd services on `vmi3221804`; Docker was not among them — agrees with our containers
+  staying up.
+
+## D3 — deploy 5.264 + 5.265 together (app AND sweeper). Linux box: vmi3221804. Witness: W10 (15:16:41 UTC)
+
+```
+cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && docker compose exec -T app python -c "import app,sys; print('running', app.__version__); sys.exit(0 if app.__version__ in ('5.263','5.265') else 1)" < /dev/null && git pull --ff-only && grep -q 'VERSION = "5.265"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)"
+```
+
+**Correct output:** `running 5.263` → the pull → two builds → app and sweeper Started → last line
+`app 5.265  sweeper 5.265  head <the merge commit>`. The line is D2's shape with the two version words moved; it stops
+by itself if the checkout is on another branch, if the app runs anything but 5.263 (or already 5.265), if the pull is not
+a fast-forward, or if the file is not 5.265. No migration. Stock Hunter and Crypto Hunter are NOT rebuilt.
+**New in this deploy and not testable here:** `memswap_limit: 3g` on the sweeper in `docker-compose.yml`. If Compose
+refused the key, the first `docker compose build` would stop the line before any container is touched; the running
+5.263 would stay up and the paste would show the refusal.
+
+## SW1 — the 4 GB swap file (item 3 of his order). Linux box: vmi3221804. NEEDS sudo. His paste is his yes
+
+```
+cd / && echo "== SW1: 4 GB swap file ==" ; [ "$(sed 1d /proc/swaps | wc -l)" = "0" ] && [ ! -e /swapfile ] && sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile && echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab > /dev/null ; echo "-- after --" ; echo "swap devices: $(sed 1d /proc/swaps | wc -l)" ; cat /proc/swaps ; free -m | sed -n '1p;3p' ; echo "fstab: $(grep -n swap /etc/fstab)" ; ls -la /swapfile 2>&1 ; echo "== SW1 done =="
+```
+
+**Correct output:** `-- after --`, `swap devices: 1`, a `/swapfile` line of 4194300 kB in `/proc/swaps`, `Swap: 4095 0 4095`,
+`fstab: N:/swapfile none swap sw 0 0`, the file `-rw------- root root 4294967296`. Tested here end to end on a 64 MB
+scratch file (fallocate, chmod, mkswap, swapon, the fstab line into a scratch file). It does nothing if a swap device or
+`/swapfile` already exists, so a second paste is harmless.
+**What it is and is not:** a net under the box — with swap the kernel slows before it kills. It fixes no leak: the
+Terminal still grows 0.36 GiB an hour. `swappiness` stays 60 (not touched: its own decision if ever). To undo:
+`sudo swapoff /swapfile`, remove the fstab line, delete the file.
+
+## W11 — the AFTER of D3 (and of SW1), and the bot window's question. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W11: after 5.265 ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)" ; free -m | sed -n '1p;2p;3p' ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' brotherbot-sweeper-1 brotherbot-app-1 signalmesh-terminal < /dev/null ; docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}} memory={{.HostConfig.Memory}} memory+swap={{.HostConfig.MemorySwap}}' brotherbot-sweeper-1 < /dev/null ; echo "-- sweeps --" ; docker compose logs --no-log-prefix --since 60m sweeper 2>&1 < /dev/null | grep -E 'SWEEP MEMORY' | tail -4 | cut -c1-200 ; echo "-- faults (0 lines = none) --" ; docker compose logs --no-log-prefix --since 60m sweeper 2>&1 < /dev/null | grep -E 'evidence section .* failed|compute failed|warm failed|computed but not stored|Traceback' | tail -6 | cut -c1-200 ; echo "-- v7 heartbeat at our door (the bot window's question) --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select (select max(created_at) from brain_artifacts where kind in ('v7_heartbeat','v7_status','v7_state') and created_at > '2026-12-08 00:00+00' and not (payload::jsonb ? 'pullback_systems')) as last_row_without_key, (select min(created_at) from brain_artifacts where kind in ('v7_heartbeat','v7_status','v7_state') and created_at > '2026-12-08 00:00+00' and payload::jsonb ? 'pullback_systems') as first_row_with_key;" -c "select created_at as newest_v7_heartbeat, payload::jsonb->'pullback_systems' as pullback_systems, payload::jsonb->>'source_gate' as source_gate, payload::jsonb->>'paused' as paused from brain_artifacts where kind in ('v7_heartbeat','v7_status','v7_state') order by created_at desc limit 1;" < /dev/null ; echo "-- card A4 and the EA pages, as the app reads them now --" ; docker compose exec -T app python -c 'from app.database import SessionLocal; from app.services.routes import gate_state; from app.services.v7_view import status; from app.services import source_cards as sc, metal_analysis as m; db = SessionLocal(); hb = status(db).get("payload") or {}; g = {**gate_state(db), sc.PULLBACK_KEY: hb.get(sc.PULLBACK_KEY, sc.NOT_REPORTED), sc.PAUSE_KEY: hb.get(sc.PAUSE_KEY, sc.NOT_REPORTED)}; w = sc.gate_words({"slot": "A4", "route": "pine_mirror", "engine": ""}, g, {}); print("card A4:", w["state"]); print("  note:", w["state_note"]); print("  " + w["heartbeat"]); rows = [(s, m.latest_row(db, s)) for s in ("GOLD", "BTC", "EURUSD")]; [print("EA page", s, "->", m.account_words(r.account_mode if r else None, has_row=r is not None)["word"]) for s, r in rows]; db.close()' < /dev/null ; echo "-- terminal cache --" ; curl -s -m 20 http://127.0.0.1:8090/api/terminal/health | grep -o '"cache":{[^}]*}' ; echo "== W11 done =="
+```
+
+**Correct output:** `== W11 done ==`; versions 5.265; the sweeper line `memory=3221225472 memory+swap=3221225472` (the cap
+and the cap-with-swap are the same number: 5.265's compose line arrived); no fault line.
+**How to read it, written before the paste:**
+1. `first_row_with_key` at or just after 15:11:18 UTC and `last_row_without_key` just before = the bot window's key
+   arrives at OUR door. Empty `first_row_with_key` = it does not; card A4 then honestly says NOT REPORTED.
+2. `card A4:` — `ARMED` only if the newest heartbeat lists BSV18 and is not paused; the note prints what the heartbeat
+   said. Any `GATE OPEN — …` word with a list that names BSV18 would be a fault of 5.265.
+3. `EA page GOLD / BTC / EURUSD -> LIVE — REAL MONEY` = 5.264 reads the EAs' own word.
+4. Sweeper after its restart: a new curve. Under about 800 MB after the first lab run is where it stood before.
+Tested here: shell syntax; the two heartbeat queries on a throwaway database (a row without the key, two with); the
+Python line against the test database. NOT tested here: the docker lines.
+
+## S4 — Stock Hunter research run R2, as its OWN command (item 4 of his order). Linux box: vmi3221804. After SW1 and W11
+
+```
+cd /srv/brotherbot && echo "== S4: Stock Hunter research run R2 (group D, regime H) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "swap devices: $(sed 1d /proc/swaps | wc -l)  available MB: $(free -m | awk '/^Mem:/{print $7}')  backtests already running: $(docker compose top stockhunter < /dev/null 2>&1 | grep -c stock_hunter_backtest)  stockhunter version: $(docker compose exec -T stockhunter python -c 'import app; print(app.__version__)' < /dev/null)" ; [ "$(sed 1d /proc/swaps | wc -l)" -ge 1 ] && [ "$(free -m | awk '/^Mem:/{print $7}')" -ge 3000 ] && [ "$(docker compose top stockhunter < /dev/null 2>&1 | grep -c stock_hunter_backtest)" = "0" ] && [ "$(docker compose exec -T stockhunter python -c 'import app; print(app.__version__)' < /dev/null)" = "5.261" ] && docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --group D --regime H --cost-pass all --note "R2 first run" < /dev/null ; echo "exit code $?" ; echo "== S4 done =="
+```
+
+**It checks the box itself before it starts** and starts nothing unless all four hold: a swap device exists (his order:
+swap first), at least 3,000 MB available, no backtest already running in the container, Stock Hunter on 5.261 (the image
+whose script was read: `scripts/stock_hunter_backtest.py` is byte-identical from `458be08` to `b73e541`). The first line
+it prints shows the four values. `exit code 1` with nothing after that line = a check refused; nothing ran.
+**What it does:** every registered Group D standalone plan over the daily history, all four cost passes, rows written to
+the `sh_research_*` tables only. It does NOT spend the final holdout (no `--spend-holdout`). The script stops itself
+(NOT RUNNABLE) before holding more than 1,200 MB. How long it takes is NOT known — it has never run. Not chained, not in
+the background: the window must stay open until `== S4 done ==`.
+**Not a promise:** "NO EDGE" is a full result (Quant Lab Law). No win-rate target exists or is built.
 
 ## W9 — what the bot window asked us to count (notes A–C of 8 Dec). Linux box: vmi3221804. Read-only (ONE line)
 
@@ -280,6 +438,83 @@ tested here on a throwaway database with made-up rows; the log line's `awk` on t
 5. `bars_0751_to_0811` — 21 for a symbol that traded all through = the first outage's hole was healed by the re-push.
 6. The key NAMES of v7's newest heartbeat (no values). `pullback_systems` among them = card A4 can READ the v4 switch.
 The last section counts what the app answered to the EAs since the app started: anything but 200 is a refusal of ours.
+
+## W9 READ-BACK (his paste, box clock 2026-12-08 14:33:39 UTC)
+
+| Table | What the paste says | Read by the rule written above |
+|---|---|---|
+| 1 senders, 3 days | NQ-EA 9,472 posts (3,375 distinct id+symbol+status) · BS-MT5 160 (43) · BSv18 21 (21) · BSv7 8 (8) | the MT5 sensor posted; Pine's two senders post each event once |
+| 2 same post again within 5 s | NQ-EA 2,567 · BS-MT5 23 (first 6 Dec 02:01:27, last 8 Dec 13:02:49 UTC) | **the row exists: the same MT5-sensor post did reach us again inside 5 s, 23 times.** WHY is not in the paste — see below |
+| 3 EA account mode | Crypto **real** 152,423 kept, newest 17 s · Forex **real** 136,910, 37 s · Metal **real** 42,793, 38 s · demo: 126 + 6 kept, newest 10 Oct | all three EAs run on real money and are arriving; the pages' fixed "DEMO" is false → **5.264** |
+| 4 telemetry stored per hour, 8 Dec | no hour missing 00–14 UTC. Crypto 420–472 an hour, forex 391–474, metal 123–143 (hour 00 about half: the app restarted 00:20; hour 14 was 33 minutes old) | no hole the size of an outage. Forex 08–11 UTC is 391–409 beside 431–474 — thinner, cause NOT known |
+| 5 bars 07:51–08:11 | 21 of 21 for 27 symbols · 18 for 2 (example ADA) · 14 for 1 (AAPL) | **the first outage's 1-minute hole is healed for 27 symbols.** ADA-type and AAPL: whether they print every minute at that hour is NOT known |
+| 6 v7 heartbeat keys | 28 key names; `source_gate`, `engine_arm`, `independent_engines`, `trade_mode` are there; **`pullback_systems` is NOT** | card A4 cannot read the v4 switch today. Asked of the bot window (below) |
+| app log since restart | crypto 200 ×177 · forex 200 ×156 · metal 200 ×50 | since the restart (14:08:26 UTC by W8; written here as "~14:20" until W8 gave the time) our door refused no telemetry post. Before it the log went with the old container: NOT SEEN |
+
+**Table 2, said straight.** My rule said "a row = the doubled sensor reaches us twice". The row is there, so the same
+post does arrive again. But the paste carries a second sender nobody has called doubled (NQ-EA) with the same
+pattern at a higher share (2,567 of 9,472 = 27 %; BS-MT5 23 of 160 = 14 %), and a sensor that sent EVERY event twice
+would show near half its posts as "again" (about 80 of 160), not 23. Also 160 posts make only 43 distinct
+id+symbol+status: 117 repeats, of which 94 arrive LATER than 5 s — a re-send habit of the sensor itself would look
+exactly like that. **Verdict: repeats PROVEN, cause CANNOT SEPARATE from this side** (second process vs the sensor's
+own re-send). By the door's code a repeat does not make a second Signal row (one row per id; `duplicate_ingest` is
+recorded) — that is code read, not counted on the box. My rule was too simple; that is my error, not the paste's.
+
+**Not measured:** the size of `metal_telemetry` (332,126 kept rows with a whole JSON snapshot each).
+
+## ADDITION FOR THE BOT WINDOW — after W9 (copy as it is)
+
+```text
+ADDITION FOR THE BOT WINDOW — from the platform window, 8 Dec 2026, after W9 (box clock 14:33 UTC).
+Answers to what your notes A, B, C asked us to count. Nothing on the VPS or in your repos was touched from here.
+
+1. ASKED OF YOU (small, append-only): put `pullback_systems` in v7's heartbeat.
+   The newest v7 heartbeat (14:31:58 UTC) has 28 keys. `source_gate`, `engine_arm`, `independent_engines`,
+   `trade_mode` are there; `pullback_systems` is not. So the platform's Sources card "v7 · raw Pine mirror" can
+   only read `source_gate`, and it said ARMED from 05:04 to 13:18 UTC today while your v4 switch was empty.
+   When the key is in the heartbeat (same value /health gives), tell us the commit and the time it went live;
+   the card will then READ it. We will not type your ON/OFF times into the platform by hand.
+
+2. THE DOUBLED C:\MT5_sensor — counted at our signal door, three days:
+     BS-MT5: 160 posts, 43 distinct (id + symbol + status); the same post again within 5 s: 23 times
+             (first 6 Dec 02:01:27 UTC, last 8 Dec 13:02:49 UTC).
+     NQ-EA (for comparison): 9,472 posts, 3,375 distinct; again within 5 s: 2,567 times.
+   So repeats are real, but we cannot say the second process is the cause: a sensor sending every event twice
+   would repeat about 80 of 160, not 23, and 94 of its repeats come later than 5 s. Verdict here: CANNOT SEPARATE.
+   What would separate it is on your side: does the sensor re-send the same status by design, and does each of
+   the two processes send? (By our door's code a repeat makes no second signal row. Read, not counted.)
+   Nothing is asked to be stopped.
+
+3. THE NRTR EAs ON C:\MT5_real — what they tell us about themselves:
+     CryptoScalper  account_mode real   152,423 snapshots kept   newest 17 s old
+     ForexScalper   account_mode real   136,910                   newest 37 s old
+     MetalScalper   account_mode real    42,793                   newest 38 s old
+   (demo snapshots: 132 kept, the newest from 10 Oct.) All three are arriving. Our three pages said "DEMO" in a
+   fixed header; release 5.264 (built, not merged, not on the box) makes them say LIVE — REAL MONEY from the EA's
+   own word, as Shyam decided.
+   Two things we could not see, if you know them:
+     a) does the EA read the BODY of our answer, or only the HTTP status? (We kept the answer's `label` key
+        exactly as it was and only added a key, in case it does.)
+     b) does the EA's own payload still carry label "ANALYSIS ONLY - DEMO" on the real account?
+
+4. "NQ telemetry: POST failed" IN THE REAL TERMINAL'S LOG — not a refusal of ours, as far as we can see:
+   every hour of 8 Dec has stored snapshots (crypto 420-472 an hour, forex 391-474, metal 123-143), and since
+   the app's restart at 14:08:26 UTC every telemetry post was answered 200 (177 + 156 + 50). The app's log
+   before 14:08 is gone with the old container, so earlier refusals are NOT SEEN, not excluded. Forex is a
+   little thinner 08-11 UTC (391-409). To match them we need only the TIMES of a few "POST failed" lines from
+   the Experts log (UTC or VPS clock, say which). No payloads, no account details.
+
+5. THE FIRST OUTAGE (07:51-08:11 UTC): its 1-minute hole is healed, 27 symbols have 21 of 21 bars.
+   The second outage's hole (09:53-09:58 UTC, 26 symbols, 5-6 bars each) is still open; repair is planned from
+   9 Dec with mt5_repair.py, dry run first, apply only on Shyam's word with a fresh backup.
+
+6. YOUR ALARM IS LOUD NOW: 5.262 + 5.263 are on the box since 14:08:26 UTC. When a reporter says "MT5
+   running, not connected to its broker", the engineering board goes RED and opens an incident, with the MT5
+   login in the line. Not yet seen firing: it needs an outage.
+
+Still open from you, no hurry: C:\MT5_real writes 190-340 MB of Journal a day. It is a real-money terminal; we
+hand over nothing for it without a witness of it and Shyam's word.
+```
 
 ## ANSWER TO THE BOT WINDOW'S NOTES A, B, C (copy as it is)
 
@@ -361,7 +596,80 @@ session closes) can have happened.
 pushes no candle (every symbol's newest bar is frozen; which of its settings keeps it silent is NOT READ). It could. Two sources would
 have kept the charts alive this morning; it also means two writers of the same bars. Not proposed until asked.
 
-## NOTE FOR THE TERMINAL WINDOW (copy as it is) — REPLACES the note of 10:30 UTC
+## NOTE FOR THE TERMINAL WINDOW — 14:30 UTC, ONE NOTE, REPLACES EVERY EARLIER ONE (copy as it is). Given to Shyam in chat 14:30 UTC
+
+```text
+NOTE FOR THE TERMINAL WINDOW — from the platform window, 8 Dec 2026, 14:30 UTC.
+This replaces every earlier note of today. Nothing in your repository was edited from here.
+
+1. "TERMINAL NOT UPDATE DATA" THIS MORNING WAS NOT YOUR FAULT.
+   The platform's own candles froze because the MT5 terminal that feeds them (account 52834417, Windows VPS)
+   lost its broker connection. Proven from the terminal's Journal:
+     07:51:15 -> 08:11:03 UTC   (20 min)
+     09:52:20 -> 11:38:52 UTC   (1 h 46 min)
+   Cause: the broker's access server, not the VPS, not the platform, not you. The reporter kept posting the same
+   frozen bars and the platform answered 200. Your adapter reached the platform in 0.13 s with 0 errors.
+   State now: candles are current again since 11:39 UTC. 5m, 15m and 1h are whole. The 1-minute series has a hole
+   of five or six bars per symbol (09:53-09:58 UTC, 26 symbols) and a 09:52 bar holding only 20 seconds of ticks;
+   repair is planned from 9 Dec. If a chart of yours looks odd in those minutes, that is why.
+
+2. WHAT IS YOURS IN IT — the screen gave no sign.
+   For 106 minutes the newest bar was up to an hour and a half old and nothing on the chart said so.
+   Asked: when the last closed bar is older than a few of its own timeframes on an open market, say it in words
+   on the chart (Freshness Law: stale data must never look like a valid reading). Do you already have that, and
+   did it show? Not seen from here.
+   Also: bars stored half-formed during the outage were later overwritten under the SAME bar time. Your cache key
+   is ...:{last bar time}:{n} — same key, different prices. The 15 s life covers it; say if anything of yours keeps
+   a bar longer.
+
+3. SHYAM'S TRADING PANEL — he reads it as "Trading not refresh".
+   For silver it shows SMART SCALP SELL SS-SELL-20261201213000 (15m bar 1 Dec 21:30 UTC, BACKFILL, "take profit 1
+   hit, then stop loss", closed 6.7 d ago) while "price now" reads 45.081 from the 13:30 UTC 1-minute bar.
+   So the price refreshes; the idea is a week old and finished. Asked:
+     a) is that truly the newest idea your indicator copy has for silver, or did the recorder stop adding new ones
+        (the card says: recorded 51 LIVE, 60 BACKFILL, all instruments)?
+     b) should a finished, week-old BACKFILL idea be the first thing the panel shows, or should it say
+        "no current idea" above it? He takes the top card as "now".
+
+4. YOUR MEMORY — measured four times on the box (UTC):
+     7 Dec 21:52:52  started (after the kernel killed the process at 3.0 GB)
+     8 Dec 10:56:23  4.546 GiB after 13.06 h                     = 0.35 GiB an hour
+     8 Dec 11:03:41  THE PROCESS DIED; Docker restarted it 11:03:43 (restarts 1 -> 2). Killer not seen
+                     (dmesg unreadable); the box had 894 MB available seven minutes earlier, no swap.
+     8 Dec 11:10:16  348.2 MiB, cache entries 683
+     8 Dec 11:19:09  420.7 MiB, cache entries 746 (hits 10,200, misses 7,474)
+     8 Dec 12:05:09  690.7 MiB                                   = +270 MiB in 46 min, 0.35 GiB an hour again
+   Same slope before and after the restart. Cache entries rise and never fall; about one miss in ten makes a new
+   key, and a new key stays for ever.
+   Read in your code (branch claude/vibrant-albattani-kxhfwv, 7675020, 2.30.1), NOT measured as the cause:
+   adapter/signalmesh_terminal/cache.py — TTLCache._store never loses an entry; routes.py puts the newest bar's
+   time in the key (smc:, studies:, swing:, zigzag:, strategies:), so every new closed bar makes new keys.
+   At this rate you are back at 4.5 GiB about 00:00 UTC tonight.
+
+5. ASKED OF YOU, your decision how:
+     a) drop expired cache entries on write, or cap the store; put `entries` and the process RSS in
+        /api/terminal/health, before and after, so the fix is a measurement;
+     b) a mem_limit on your container — today it has none, so your leak is paid by the whole box;
+     c) the staleness words of point 2;
+     d) the two answers of point 3.
+   The check afterwards (open route): GET /api/terminal/health -> adapter.cache.entries, read twice a few hours
+   apart with docker stats. Flat entries + flat memory = fixed. Flat entries + rising memory = the cache was not
+   the leak; look at the recorder's series, the notifier, the journal reads.
+
+6. FOR YOUR INFORMATION — the platform changed today (5.262 + 5.263, deployed about 14:20 UTC):
+     - the sweeper's memory fix (ours, not yours): it was dying at its own 3 GB cap, 11 times;
+     - the platform's board now goes RED when an MT5 terminal reports "running, not connected to its broker".
+   No route you read changed. /api/v1/sources/senders may answer slower or older than usual today: its snapshot
+   is not yet warmed by the sweeper (known, next on our list).
+   One more fact for your labels: the terminal C:\MT5_real on that VPS is a LIVE, real-money account (Shyam's
+   decision of 8 Dec: it keeps running). Anything of yours that says "demo" for the NRTR EAs is wrong for it.
+```
+
+**One line to add after W9 (optional):** all three NRTR EAs report `account_mode: real` (newest 17–38 s old at 14:33 UTC);
+the platform's `/metal`, `/crypto`, `/forex` header changes from DEMO to LIVE in 5.264 (built, not merged). No route
+the Terminal reads changes.
+
+## NOTE FOR THE TERMINAL WINDOW of ~11:40 UTC — SUPERSEDED by the 14:30 note above (kept as the record)
 
 From the platform window, 2026-12-08 ~11:40 UTC. Nothing in your repository was edited from here.
 

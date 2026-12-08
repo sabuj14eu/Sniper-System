@@ -314,7 +314,9 @@ def test_state_comes_from_the_heartbeat_and_a_stale_heartbeat_is_unknown():
     assert "2 min" in gate_words(card("A2"), council, brain)["heartbeat"]
     pine = {**council, "mode": "pine", "independent_engines": "NOT REPORTED"}
     assert gate_words(card("A2"), pine, brain)["state"] == "REFUSED BY THE GATE"
-    assert gate_words(card("A4"), pine, brain)["state"] == "ARMED"
+    # 5.265 — the gate alone no longer arms A4: this heartbeat carries no pullback_systems, so the word says so
+    assert gate_words(card("A4"), pine, brain)["state"] == "GATE OPEN — PULLBACK SWITCH NOT REPORTED"
+    assert gate_words(card("A4"), {**pine, "pullback_systems": ["BSV18"]}, brain)["state"] == "ARMED"
     assert gate_words(card("A3", engine="auto-live-v1"), pine, brain)["state"] == "UNKNOWN"
     stale = {"state": "STALE", "mode": "UNKNOWN", "age_s": 9000, "at": NOW, "note": "old"}
     for slot in ("A2", "A3", "A4", "A5"):

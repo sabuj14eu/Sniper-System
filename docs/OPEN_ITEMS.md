@@ -1,4 +1,109 @@
-## 2026-12-08 (window R, 13:45 UTC) — D1 NOT RUN (his word). BOT NOTES A, B, C READ. 5.263 BUILT (board RED on "no broker"), NOT MERGED. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, ~15:35 UTC) — W10 READ. BOT NOTES D, E READ. 5.265 BUILT (card A4 reads `pullback_systems`; sweeper cap stays 3 GB under swap). D3, SW1, W11, S4 WRITTEN. READ THIS ENTRY FIRST
+
+- **His word (~15:18 UTC, with the W10 paste and the bot window's reply):** "After update all and Marge sir then give
+  final" — merge 5.264 + 5.265, then the final commands. The merge commit is in the entry above this one once done.
+- **W10 (15:16:41 UTC), read-back in the blocks file.** Box where D2 left it (`b73e541`, 5.263, one untracked file as
+  this morning). No swap, ext4, 107 G free. 5,441 MB available. No backtest running — S4 has still never run.
+- **FINDING — the sweeper is not flat, it steps:** 737 → 756 → 803 MB in 30 minutes, each step at an Evidence Lab run.
+  5.262 took it from 2.3 GB to 0.8 GB (PROVEN); whether 0.8 GB is a plateau is NOT proven. Read again in W11 and on
+  9 Dec. Its 3 GB cap is the net either way.
+- **FINDING — Crypto Hunter's container is from 22 Oct** (up 6 weeks): it runs that day's code and still wears the
+  "unhealthy" label 5.225 switched off for the next recreate. Nothing was read of what it does. Recreating it needs
+  his word and its own witness. **Stock Hunter** runs 5.261 (up 15 h).
+- **`metal_telemetry`: 1,586 MB on disk, 332,172 snapshots.** Pruning is at work (count fell by 86 in 43 minutes);
+  growth over days not measured.
+- **5.265 built:** card A4 says ARMED only when the gate is `pine` AND the heartbeat's `pullback_systems` names BSV18,
+  and says so when v7 is paused. `memswap_limit: 3g` on the sweeper so the swap file does not turn its cap into 6 GB.
+  The compose key is NOT tested with Docker (none here).
+- **OPEN — is the bot window's key arriving at our door?** Their question; W11 prints the first row with it.
+- **OPEN — cards A2, A3, A7 do not read `paused`.** Whether v7's loss pause stops every door: asked of the bot window.
+- **OPEN — the 23 MT5-sensor repeats inside 5 s:** the bot window's block Z6. The 94 later ones are the EA's retry
+  (3,000 ms timeout), by its source.
+- **OPEN — the Terminal:** 1.808 GiB at 15:16, 0.36 GiB an hour, theirs. 4.5 GiB about 22:30 UTC.
+- **The order from here:** D3 → SW1 → W11 pasted back → S4 as its own command → 9 Dec: the 1-minute repair of 8 Dec
+  (dry run first), the sweeper's curve read again, `source-cards` in the sweeper.
+
+## 2026-12-08 (window R, ~15:15 UTC) — W8 PASTED: 5.262 IS PROVEN ON THE BOX (sweeper 736 MiB, 0 restarts, 3 lab runs, no fault). 5.264 WAITS FOR HIS WORD. W10 HANDED OVER.
+
+- **CLOSED — "the sweeper grows" (item 1 of his order of this morning).** Proof: W8, box clock 14:54:54 UTC, read
+  back in `docs/BLOCKS_2026-12-08_WINDOW_R.md` against the rule written before the paste. Before: 2,310–2,360 MB
+  after every sweep, 11 kills at the 3 GB cap. After: 736 MiB, `SWEEP MEMORY` 729–756 MB over six sweeps, 0 restarts
+  since 14:08:26 UTC, `evidence-lab` computed three times in 151–158 s (was 511–560 s), no fault line.
+  **What 46 minutes cannot say: a slow creep** (737 → 756 MB across the 14:52 lab run). W10 reads it a second time.
+- **The restart of D2 was 14:08:26 UTC**, not "about 14:20" (that was the minute of his paste). Corrected in the
+  bot-window addition and the W9 table.
+- **OPEN — the Terminal's leak is unchanged and is theirs:** 1.721 GiB at 14:54:54, 0.37 GiB an hour for the third
+  time, cache entries 1,718 and never falling; 4.5 GiB about 22:30 UTC tonight. The box has 5,567 MB available now
+  (it had 894 MB this morning), so the sweeper is no longer the one starving it. A line for the Terminal window is in
+  the blocks file. Whether it was sent: NOT SEEN.
+- **5.264 (EA pages say LIVE — REAL MONEY):** on PR 180, CI green on `122c7ed`, not merged — his word of ~15:25 UTC: "Bot will reply soon
+  then you can marge". So: merge AFTER the bot window's reply is in and read, not before. The reply is NOT in yet.
+- **W10 handed over (read-only, ONE line):** the witness for three things at once — the 5.264 deploy line, the 4 GB
+  swap proposal (item 3 of his order; needs sudo and his yes), and S4 (item 4; as its OWN command, never chained).
+  None of the three commands is written before W10 is pasted and read back.
+- **Order after W10:** his word on 5.264 → deploy line → swap proposal with the exact lines → S4 → 1-minute repair of
+  8 Dec (from 9 Dec, dry run first) → `source-cards` in the sweeper → card A4 when the bot window's heartbeat carries
+  `pullback_systems`.
+
+## 2026-12-08 (window R, ~15:10 UTC) — W9 PASTED AND READ. 5.264 BUILT (EA pages say LIVE — REAL MONEY), NOT MERGED, NOT ON THE BOX. (W8 has since come: entry above)
+
+- **W9 (box clock 14:33:39 UTC), read-back in the blocks file.** All three NRTR EAs report `account_mode: real`
+  (332,126 kept snapshots, newest 17–38 s old); demo rows end 10 Oct. Telemetry stored every hour of 8 Dec; every
+  telemetry post since the restart (14:08:26 UTC, W8) answered 200. The first outage's 1-minute hole (07:51–08:11) is healed for
+  27 symbols. v7's heartbeat has NO `pullback_systems` key.
+- **5.264 — BUILT on PR 180's branch, waits for Shyam's word to merge.** `/metal`, `/crypto`, `/forex` read the
+  account word from the newest snapshot: LIVE — REAL MONEY / DEMO / NOT STATED / NOT KNOWN. No schema change, no
+  migration. The door's answer keeps `label` as it was and adds `account_word`. Deploy line only after a fresh
+  read-only witness of the box (LIVE BEFORE COMMAND) — none is written yet.
+- **OPEN — the MT5 sensor's repeated posts.** 23 of 160 BS-MT5 posts arrived again within 5 s, 117 repeats in all on
+  43 distinct id+symbol+status. Cause CANNOT SEPARATE from this side (second `C:\MT5_sensor` process vs the sensor's
+  own re-send). Asked of the bot window. My pre-written rule for that table was too simple (my error).
+- **OPEN — card A4 on `/sources`** said ARMED 05:04–13:18 UTC while v4 was off. It can only be fixed by READING
+  `pullback_systems`; the bot window is asked to add the key to the heartbeat (append-only). Nothing built here
+  until it is there.
+- **OPEN — the EAs' "POST failed" lines.** Not a refusal seen at our door; the app log before the 14:08:26 UTC restart is gone.
+  Needs the times from the Experts log (asked of the bot window).
+- **OPEN, NOT MEASURED — `metal_telemetry` keeps 332,126 whole snapshots.** Size on disk not read; retention as
+  designed in 5.105+ not re-read today. A read-only size line belongs in the next witness.
+- **NOT SEEN:** whether the note for the bot window and the note for the Terminal window were sent.
+- **Order after this:** W8 (proves or disproves 5.262) → his word on 5.264 → witness → deploy line → 1-minute repair
+  of 8 Dec (from 9 Dec, dry run first) → `source-cards` in the sweeper → swap 4 GB (his yes, sudo) → S4 as its OWN
+  command. Stock Hunter and Crypto Hunter stay on their 5.261 images until then; no win-rate target is built for
+  them (Quant Lab Law).
+
+## 2026-12-08 (window R, ~14:25 UTC) — 5.262 + 5.263 ARE ON THE BOX: D2 WITNESSED (`app 5.263  sweeper 5.263  head b73e541`). W8 OWED — THE FIX IS NOT YET PROVEN.
+
+- **Witnessed (his paste of D2's end):** `brotherbot-sweeper Built`, db Healthy, app and sweeper Started, last line
+  `app 5.263  sweeper 5.263  head b73e541`. The paste starts at the end of the build; the line's first print
+  (`running 5.261`) is NOT in it. Minute of the restart: NOT in the paste (handed over 13:52, pasted back ~14:20 UTC).
+- **NOT PROVEN YET: the sweeper's memory on the box.** W8 (blocks file), about 20 minutes after the restart; the rule
+  is written above the block. Before: 2,310–2,360 MB after every sweep, 11 restarts.
+- **5.263 is live:** the next "running, not connected to its broker" heartbeat turns `check_heartbeats` RED. NOT seen
+  firing — it needs an outage.
+- **Then:** W9 (handed over with W8) → 5.264 (EA pages read `account_mode`) → card A4 (after the bot window's answer on
+  `pullback_systems`) → the 1-minute repair of 8 Dec (from 9 Dec) → `source-cards` in the sweeper → swap → S4.
+- Stock Hunter and Crypto Hunter were not rebuilt: 5.261 images, on purpose.
+
+## 2026-12-08 (window R, 13:55 UTC) — 5.263 MERGED ON SHYAM'S WORD ("after togeter marge and give command", `b73e541`). D2 HANDED OVER (5.262 + 5.263), NOT WITNESSED.
+
+- **Merged** PR #179 after CI was green on `89cacab` (method "merge"). The box's branch holds 5.263; **the box itself
+  is on 5.261 as far as anything pasted says (W7, 12:05 UTC).** A merged PR is not a deployed release.
+- **D2 replaces D1** (blocks file). It was handed over WITHOUT a fresh paste of the box — he asked for the command;
+  the line checks branch, running version, fast-forward and file version itself. Written down as the thin spot it is.
+- **Owed, in order:** D2's last line pasted back (`app 5.263  sweeper 5.263  head b73e541`) → W8 about 20 minutes
+  later (the rule for PROVEN / NOT is above the block) → W9 (the bot window's counts) → the answer to the bot window
+  sent (blocks file; NOT SEEN whether sent) → 5.264 (EA pages read `account_mode`: LIVE / DEMO / NOT STATED) after W9
+  → card A4 after the bot window says whether the heartbeat carries `pullback_systems`.
+- **SHYAM, 13:45 UTC, a Terminal card:** silver SMART SCALP SELL `SS-SELL-20261201213000`, BACKFILL, finished ("take
+  profit 1 hit, then stop loss"), 6.7 days old, shown while price now reads 45.081 from the 13:30 UTC 1-minute bar;
+  his words "Trading not refresh. Now silver 45". **Read from the card: the PRICE refreshes (our candles are current
+  again); the IDEA is the Terminal's own indicator copy and is old.** Whether that is its newest silver idea or its
+  recorder stopped: NOT KNOWN here — a line for the Terminal window was given to him. Not ours to change.
+- Unchanged and still open: the 1-minute repair of 8 Dec (from 9 Dec, dry run first) · `source-cards` warmed in the
+  sweeper · swap 4 GB (sudo, his yes) · S4 as its OWN command · 36 trades in 14 days with no signal (NOT EXPLAINED) ·
+  the Terminal's memory (0.35 GiB an hour, three readings; their fix) · weekly docker prune / log rotation (his yes).
+
+## 2026-12-08 (window R, 13:45 UTC) — D1 NOT RUN (his word). BOT NOTES A, B, C READ. 5.263 BUILT (board RED on "no broker"), NOT MERGED
 
 - **Shyam, 13:25 UTC: "i did not update your last command in box".** The box is still on 5.261 with the sweeper at its
   cap. D1 is unchanged, but its witness (W7, 12:05 UTC) is now old: **W7 again, then D1, then W8.** If 5.263 is merged

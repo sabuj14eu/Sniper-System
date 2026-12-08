@@ -1,3 +1,91 @@
+## 5.265 — card A4 on `/sources` reads v7's PULLBACK switch from the heartbeat: the gate alone no longer says ARMED; the sweeper's 3 GB cap stays 3 GB when the host gets swap
+
+**No schema change. No migration. Nothing here writes a row or reaches an executor.** One card reads two more keys of a
+heartbeat row it already reads. One line in `docker-compose.yml` keeps an existing limit where it is.
+
+**The evidence.** On 8 Dec 2026 card A4 ("v7 · raw Pine mirror") said **ARMED from 05:04 to 13:18 UTC** while v7 traded
+nobody's PULLBACK (the bot window's notes A–C: a box auto-upgrade restarted `sniper-bot` at 05:04:22 UTC with the switch
+empty; it was set again at 13:18:47). The card read `source_gate=pine` — the door is open — and printed a word that
+needs a second fact. W9 (14:33 UTC) showed the heartbeat had no key for that second fact. The bot window added it:
+`pullback_systems`, v7 main `6becc8f`, live from **15:11:18 UTC** (their notes D and E; witnessed by them in v7's stored
+heartbeat at 15:13:19 UTC as `['BSV18']`). Its arrival at THIS platform's door is not yet witnessed — block W11 reads it.
+
+**What changed — `source_cards.gate_words`, card A4 only, and only when the gate says `pine`:**
+
+| the heartbeat says | card A4 says |
+|---|---|
+| `pullback_systems` is a list that names BSV18, `paused` false | **ARMED** |
+| the same, `paused` true | **ARMED — STOPPED BY v7's PAUSE** |
+| the same, no `paused` key | **ARMED**, and the note says a pause is not known |
+| a list without BSV18 (`[]` = nobody's) | **GATE OPEN — PULLBACK OFF** |
+| the key is absent (a bot from before 15:11 UTC, 8 Dec) | **GATE OPEN — PULLBACK SWITCH NOT REPORTED** — not OFF, not ARMED |
+| anything that is not a list (`"UNKNOWN"`, null) | **GATE OPEN — PULLBACK SWITCH UNKNOWN** |
+
+The gate still outranks the switch (`source_gate=council` → REFUSED BY THE GATE whatever the switch says) and a stale
+heartbeat still outranks both (UNKNOWN). The state line names both keys as its source and the note prints what the
+heartbeat said. `page()` takes the two keys from the SAME fresh heartbeat it already reads for `engine_arm`.
+
+**One older assertion changed**, because it pinned the fault: `test_source_cards_5217` expected ARMED from the gate
+alone; it now expects NOT REPORTED for that heartbeat and ARMED once the list names BSV18.
+
+**Not changed, written down.** Cards A2, A3, A7 do not read `paused` — whether v7's loss pause stops every door is the
+bot window's to say. Card A6's v7 cells still follow the gate alone. `/api/v1/sources/senders` (the Terminal's route)
+carries group S only; nothing it serves moved.
+
+**`docker-compose.yml`: `memswap_limit: 3g` on the sweeper.** The cap of 5.236 (`mem_limit: 3g`) was set on a host with
+no swap, so it meant 3 GB in all. A swap file is proposed for the box (Shyam's order of 8 Dec, item 3). With swap on the
+host and no `memswap_limit`, Docker lets a capped container use as much swap again as its memory: the cap would become
+6 GB without anyone deciding it. Equal values = the sweeper gets no swap and its cap stays where it was set. No effect
+while the host has no swap. **Not tested with Docker here** (none in this environment); the key is the Compose
+Specification's own. If Compose refused it, `docker compose build` would stop the deploy line before any container is
+touched.
+
+**Proof.** `tests/test_source_card_a4_pullback_5265.py` (seven tests; the six that carry the card were watched failing on
+5.264 first); `/sources` rendered with four heartbeats and card A4 read each time.
+
+## 5.264 — the EA pages say which account the EA runs on: LIVE — REAL MONEY when the EA says `real`, never a fixed "DEMO"
+
+**No schema change. No migration. No threshold moved. Nothing here writes a row or reaches an executor.** Words on
+three pages are now read from a column those pages already read. The pages stay ANALYSIS ONLY — NOT A TRADE SIGNAL.
+
+**The evidence (Shyam's paste of block W9, box clock 2026-12-08 14:33:39 UTC).** `metal_telemetry`, by EA and
+`account_mode`: CryptoScalper **real** 152,423 kept (newest 17 s old), ForexScalper **real** 136,910 (37 s),
+MetalScalper **real** 42,793 (38 s); **demo** 126 + 6 kept, the newest from 10 Oct 2026 (58 days old), none for
+metals. So every snapshot the three pages have drawn for weeks came from a real-money account — under a header that
+read `MODE: ANALYSIS ONLY — DEMO`, a label `ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL`, plans marked `OBSERVED FROM
+DEMO EA`, a witness sentence "on a DEMO MT5" and a footer "the witness must be a DEMO account". The truth was on
+the page only as one small red note. Shyam's decision of 8 Dec 2026 (relayed in the bot window's note C): that
+terminal keeps running on real money — **show it as LIVE**.
+
+**Why it said DEMO (code read).** The words were constants: `LABEL`, `OBSERVED`, two strings in each board, three
+lines of `dash/metal.html`. One word carried two facts — "this page is analysis only" (true, a property of the
+platform) and "the EA is on a demo account" (a reading, and false).
+
+**What changed.**
+- `metal_analysis.account_words(account_mode, has_row)` — the one place the account's words are made:
+  `real` → **LIVE — REAL MONEY**, `demo` → **DEMO** (word for word as before), any other value → **ACCOUNT MODE NOT
+  STATED**, no snapshot → **ACCOUNT NOT KNOWN**. Nothing is inferred from a server name, a balance or a missing key.
+- `/metal`, `/crypto`, `/forex`: the header reads `MODE: ANALYSIS ONLY · ACCOUNT: <word>` (rose when LIVE); the
+  label, the plans' and swing cards' provenance, the witness and authority sentences follow the newest snapshot of
+  the symbol shown. The red note now reads "REAL ACCOUNT IS REPORTING — real money, LIVE by the owner's decision of
+  8 Dec 2026; every figure below is a real account's". The section "DEMO EA / MT5 STATUS" is "EA / MT5 STATUS".
+- The law text "the witness must be a DEMO account · there is no automatic path from DEMO to REAL" is removed from
+  the footer by that decision; in its place: "the account (DEMO or LIVE) is the EA's own statement in each
+  snapshot · this page sends nothing to any account".
+- The telemetry doors' answer: **`label` keeps its value** (the sender is an EA on real money whose source was not
+  read from here — append-only); a new key `account_word` is added beside it.
+
+**Not changed, on purpose.** `quality()` (FRESH / STALE / UNKNOWN, the two clocks), every section's rows, the door's
+refusals, retention, and the fact that no lane, council, planner, slot or executor reads this table. With no
+snapshot the page used to say DEMO; it now says ACCOUNT NOT KNOWN — `tests/test_metal_analysis_5105.py` carries
+that one changed expectation and the renamed section title.
+
+**Not seen.** Whether the EAs' own payload `label` still says "DEMO" on the real account (the page shows it only in
+the raw fold-out, verbatim). Whether the EA reads the door's answer at all.
+
+**Proof.** `tests/test_ea_account_mode_5264.py` (four tests, all watched failing on 5.263 first); the page was
+rendered with a `real` snapshot and its account lines read.
+
 ## 5.263 — a terminal that runs is not a terminal that is connected: the board goes RED when a reporter says its MT5 has no broker
 
 **No schema change. No migration. No threshold moved.** One watcher reads one more field of a row it already reads;
