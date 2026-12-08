@@ -47,6 +47,11 @@ session on the loop uses the engine without a pool; ONE transaction keeps ONE co
 and continues in a thread (measured through the pool's own count — a first version of this change failed exactly
 there); a closed session chooses again; what the loop side writes the thread side reads; `db.bind` still answers. Full `pytest -q`: 2809 passed, 50 skipped.
 
+**One older test made certain (test only).** `test_registration_guard_5224 … [pow-<lambda>1]` posted the fixed
+text "999999999" as a wrong proof against a random nonce; at the tests' 8-bit proof that text is VALID for one nonce
+in 256, and one of two CI runs of the same commit failed on it (8 Dec, `assert 302 == 200`). The case now builds a
+proof checked to be wrong for its own ticket. The guard's code is not touched.
+
 **Deploy:** app and sweeper, the usual shape, no migration. After it: `QueuePool limit` lines per 10 minutes in the
 app's log should be 0 with the Terminal reading at its usual rate — that count is the proof, not the version print.
 
