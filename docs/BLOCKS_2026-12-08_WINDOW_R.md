@@ -1,0 +1,346 @@
+# Blocks of 2026-12-08, window R — the box is out of memory; "the Terminal does not update"
+
+Every block here is READ-ONLY. Nothing in this file updates, restarts, deletes or writes a row.
+Paste one block, paste its whole output back, then the next step is written from what it shows.
+
+## W1 — one witness for the whole question. Linux box: vmi3221804. Read-only
+
+What it reads, in order: (1) the platform checkout and version, (2) memory by container and the restart
+counts, (3) the sweeper's own memory lines and which snapshot computes finished, (4) the database: how many
+lane rows the Evidence Lab loads, and WHETHER DATA IS STILL ARRIVING (candles, signals, trades, posts),
+(5) the Terminal: its checkout, its version, how many entries its cache holds, whether it can reach the
+platform, its last error lines.
+
+It loads nothing heavy: five SQL aggregates in the database container, one `curl` to the Terminal's own health
+route, log reads. The database session is set read-only before the first query.
+
+```
+cd /srv/brotherbot && echo "== 1. PLATFORM CHECKOUT ==" ; git rev-parse --abbrev-ref HEAD ; git log -1 --format='%h %ci %s' | cut -c1-110 ; echo "uncommitted files: $(git status --porcelain | wc -l)" ; docker compose exec -T app python -c "import app; print('app version', app.__version__)" ; echo "== 2. MEMORY ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; free -m | sed -n 1,3p ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' ; docker inspect -f '{{.Name}} restarts={{.RestartCount}} started={{.State.StartedAt}} oomkilled={{.State.OOMKilled}}' $(docker compose ps -q sweeper) signalmesh-terminal ; echo "== 3. SWEEPER LOG (since its last start) ==" ; docker compose logs --no-log-prefix sweeper 2>&1 | grep -E 'SWEEP MEMORY' | tail -6 | cut -c1-280 ; docker compose logs --no-log-prefix sweeper 2>&1 | grep -E 'snapshot .* (computed in|compute failed)|hit check stages|sweeper process started' | tail -16 | cut -c1-200 ; echo "== 4. DATABASE (read-only session) =="
+docker compose exec -T db psql -U brotherbot -d brotherbot -X -q -P pager=off <<'SQL'
+set default_transaction_read_only = on;
+\echo -- A. lane_observations: rows the Evidence Lab loads as whole objects --
+select count(*) as all_rows,
+       count(*) filter (where engine not in ('auto-v2','scalp-v2','session-v2','swing-v2') and decision <> 'WAIT' and entry_dist_atr is not null) as lab_rows,
+       round(avg(pg_column_size(context)) filter (where decision <> 'WAIT')) as context_bytes,
+       round(avg(pg_column_size(macro)) filter (where decision <> 'WAIT')) as macro_bytes,
+       pg_size_pretty(pg_total_relation_size('lane_observations')) as table_size
+from lane_observations;
+\echo -- B. lab rows added per day, last 7 days --
+select created_at::date as day, count(*) as lab_rows_added from lane_observations
+where created_at > now() - interval '7 days' and engine not in ('auto-v2','scalp-v2','session-v2','swing-v2') and decision <> 'WAIT' and entry_dist_atr is not null
+group by 1 order by 1;
+\echo -- C. candles: newest bar by timeframe and source (is data still arriving?) --
+select tf, source, count(distinct symbol) as symbols, max(ts) as newest_bar, date_trunc('second', now() - max(ts)) as age
+from candles where ts > now() - interval '2 days' and tf in ('1m','15m') group by tf, source order by tf, newest_bar desc;
+\echo -- D. signals heard, by sender --
+select system, count(*) filter (where created_at > now() - interval '24 hours') as last_24h, max(created_at) as newest, date_trunc('second', now() - max(created_at)) as age
+from signals where created_at > now() - interval '7 days' group by system order by system;
+\echo -- E. trades --
+select count(*) as trades, max(open_time) as newest_open, max(updated_at) as newest_update,
+       count(*) filter (where signal_id is null and open_time > now() - interval '14 days') as no_signal_14d from trades;
+\echo -- F. posts received in the last hour, by door --
+select endpoint, count(*) as posts, max(created_at) as newest, min(status_code) as min_status, max(status_code) as max_status
+from webhook_logs where created_at > now() - interval '1 hour' group by endpoint order by posts desc limit 10;
+\echo -- G. database clock --
+select now() as db_now_utc;
+SQL
+echo "== 5. TERMINAL ==" ; git -C /srv/signalmesh-terminal rev-parse --abbrev-ref HEAD ; git -C /srv/signalmesh-terminal log -1 --format='%h %ci %s' | cut -c1-110 ; curl -s -m 20 -o /tmp/smt_health.json -w 'terminal health route: http=%{http_code} seconds=%{time_total}\n' http://127.0.0.1:8090/api/terminal/health ; docker compose exec -T app python -c "import json,sys; d=json.load(sys.stdin); a=d.get('adapter') or {}; u=d.get('upstream') or {}; print('terminal version', a.get('version'), '| cache', a.get('cache')); print('terminal says the platform is:', {k: u.get(k) for k in ('reachable','ok','state','note')})" < /tmp/smt_health.json ; docker exec signalmesh-terminal python -c "import httpx,time; from signalmesh_terminal.config import get_settings; u=get_settings().signalmesh_url.rstrip('/'); t=time.time(); r=httpx.get(u+'/readyz', timeout=20); print('platform /readyz seen from inside the terminal:', r.status_code, round(time.time()-t,2), 's')" ; echo "terminal error-like log lines, last 60 min: $(docker logs --since 60m signalmesh-terminal 2>&1 | grep -ciE 'error|traceback|timeout|unreachable|exception')" ; docker logs --since 60m signalmesh-terminal 2>&1 | grep -iE 'error|traceback|timeout|unreachable|exception' | sed -E 's/\?[^ "]*//' | tail -6 | cut -c1-220 ; rm -f /tmp/smt_health.json ; echo "== W1 done =="
+```
+
+**Correct output:** five headed sections ending in `== W1 done ==`. No password is asked. If `psql` prints
+`ERROR: cannot execute ... in a read-only transaction`, that is the guard working and a fault in this block —
+paste it.
+
+**How each line is read (written BEFORE the paste, so the reading cannot be bent to fit it):**
+
+- **4A `lab_rows`** — measured here on 8 Dec with made-up rows of the recorder's shape (753 bytes of context):
+  one Evidence Lab compute peaks at **12.1 MB per 1,000 lab rows** (45,000 → 633 MB, 90,000 → 1,178 MB,
+  180,000 → 2,270 MB; a straight line) and the process keeps over 80 % of the peak afterwards. So
+  `lab_rows × 12.1 / 1000` MB is the sweeper's predicted peak from this one snapshot. If that lands between
+  about 2,000 and 3,100 MB, the Evidence Lab alone explains the kills. If it lands under 1,000 MB, it does NOT,
+  and the cause is something else (then section 3's thread names say what was alive).
+  `context_bytes` far from 753 scales the figure.
+- **4B** — how fast the figure grows. The table gains rows every closed bar, so the peak rises every day; this
+  is why 6 Dec stood at 1.8–2.6 GB and 8 Dec is killed at 3.1 GB with no code change to the lab.
+- **4C** — the answer to "the Terminal does not update". `age` of the newest `1m` bar per source: a few minutes
+  = data is arriving and the fault is in the Terminal or between it and the platform; hours = the SENDER (the MT5
+  reporter on the Windows side, or the crypto feed) stopped, and neither the platform nor the Terminal lost it.
+- **4D / 4E / 4F** — the same question for signals, trades and every door: which sender went quiet, and when.
+- **5 `cache`** — `entries` is how many answers the Terminal's cache holds. Its cache never removes an entry
+  (code read, `adapter/signalmesh_terminal/cache.py`), and five of its study routes put the newest bar's time
+  in the key, so a new closed bar makes new entries for ever. Tens of thousands of entries = that is the 4.35 GB.
+  A few hundred = it is not, and the Terminal session must look elsewhere.
+- **5 `/readyz seen from inside the terminal`** — over 2 s or a failure = the Terminal is waiting on a slow
+  platform (the box has no memory left); under 0.5 s = the road is clear.
+
+**What it hides:** the sweeper's log starts at the container's last start (about 45 minutes back); a compute
+still running prints no line; `docker stats` is one instant; 4C sees the last two days only; the Terminal's
+`entries` counts answers, not bytes.
+
+
+## W1 WAS AT FAULT — sections 4 and 5 never came back (his paste, 8 Dec 10:56 UTC box clock). Use W2 and W3
+
+W1 was THIRTY lines (a here-document for the SQL). Pasted into a terminal, the lines after the first were typed
+ahead while the first was still running, and his paste back shows them printed between the outputs; it stops at the
+header of section 4. Likeliest reason, NOT proven: `docker compose exec -T` in section 1 forwards the terminal's
+input and swallowed part of the here-document. The stray lines that reached the shell are SQL words; none of them
+is a command that can write (each is a syntax error or "command not found" to bash). **Law for this file from here:
+ONE PHYSICAL LINE per block, no here-document, and every `docker … exec` that does not need input gets
+`< /dev/null`.**
+
+## W2 — the database half again, and the one uncommitted file. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W2: 1. the uncommitted file ==" ; git status --porcelain | cut -c1-120 ; echo "== W2: 2. disk and swap ==" ; df -h / | tail -1 ; echo "swap devices: $(swapon --show --noheadings | wc -l)" ; echo "== W2: 3. database (the session refuses every write) ==" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select 'A lane rows' as q, count(*) as all_rows, count(*) filter (where engine not in ('auto-v2','scalp-v2','session-v2','swing-v2') and decision <> 'WAIT' and entry_dist_atr is not null) as lab_rows, round(avg(pg_column_size(context)) filter (where decision <> 'WAIT')) as context_bytes, round(avg(pg_column_size(macro)) filter (where decision <> 'WAIT')) as macro_bytes, pg_size_pretty(pg_total_relation_size('lane_observations')) as table_size from lane_observations" -c "select 'B lab rows per day' as q, created_at::date as day, count(*) as lab_rows_added from lane_observations where created_at > now() - interval '7 days' and engine not in ('auto-v2','scalp-v2','session-v2','swing-v2') and decision <> 'WAIT' and entry_dist_atr is not null group by 2 order by 2" -c "select 'C candles' as q, tf, source, count(distinct symbol) as symbols, max(ts) as newest_bar, date_trunc('second', now() - max(ts)) as age from candles where ts > now() - interval '2 days' and tf in ('1m','15m') group by tf, source order by tf, newest_bar desc" -c "select 'D signals' as q, system, count(*) filter (where created_at > now() - interval '24 hours') as last_24h, max(created_at) as newest, date_trunc('second', now() - max(created_at)) as age from signals where created_at > now() - interval '7 days' group by system order by system" -c "select 'E trades' as q, count(*) as trades, max(open_time) as newest_open, max(updated_at) as newest_update, count(*) filter (where signal_id is null and open_time > now() - interval '14 days') as no_signal_14d from trades" -c "select 'F posts last hour' as q, endpoint, count(*) as posts, max(created_at) as newest, min(status_code) as min_status, max(status_code) as max_status from webhook_logs where created_at > now() - interval '1 hour' group by endpoint order by posts desc limit 10" -c "select 'G clock' as q, now() as db_now_utc, current_setting('default_transaction_read_only') as read_only" < /dev/null ; echo "== W2 done =="
+```
+
+**Correct output:** three headed sections ending `== W2 done ==`; the last table reads `read_only | on`.
+Tested here on 8 Dec against the real schema (empty tables) with the same SQL.
+**Reading rules: the ones written under W1 for 4A–4F, unchanged.** Section 1 prints the NAME of the file git
+sees as changed (W1 counted 1; the handoff of the same morning counted 0). Section 2 is what a swap file needs
+before its command may be written: free disk, and that no swap exists.
+
+## W3 — the Terminal half again. Linux box: vmi3221804. Read-only (ONE line). PASTE BEFORE ANY TERMINAL RESTART
+
+```
+cd /srv/signalmesh-terminal && echo "== W3: 1. terminal checkout ==" ; git rev-parse --abbrev-ref HEAD ; git log -1 --format='%h %ci %s' | cut -c1-110 ; echo "== W3: 2. memory now ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; free -m | sed -n 2p ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' signalmesh-terminal brotherbot-sweeper-1 < /dev/null ; echo "== W3: 3. terminal health ==" ; curl -s -m 20 -o /tmp/smt_health.json -w 'health route: http=%{http_code} seconds=%{time_total}\n' http://127.0.0.1:8090/api/terminal/health ; docker exec -i signalmesh-terminal python -c "import json,sys; d=json.load(sys.stdin); a=d.get('adapter') or {}; u=d.get('upstream') or {}; print('terminal version', a.get('version'), '| cache', a.get('cache')); print('terminal says the platform is:', {k: u.get(k) for k in ('reachable','ok','state','note')})" < /tmp/smt_health.json ; docker exec signalmesh-terminal python -c "import httpx,time; from signalmesh_terminal.config import get_settings; u=get_settings().signalmesh_url.rstrip('/'); t=time.time(); r=httpx.get(u+'/readyz', timeout=20); print('platform /readyz seen from inside the terminal:', r.status_code, round(time.time()-t,2), 's')" < /dev/null ; echo "== W3: 4. terminal log, last 60 min ==" ; echo "error-like lines: $(docker logs --since 60m signalmesh-terminal 2>&1 | grep -ciE 'error|traceback|timeout|unreachable|exception')" ; docker logs --since 60m signalmesh-terminal 2>&1 | grep -iE 'error|traceback|timeout|unreachable|exception' | sed -E 's/\?[^ "]*//' | tail -6 | cut -c1-220 ; rm -f /tmp/smt_health.json ; echo "== W3 done =="
+```
+
+**Correct output:** four headed sections ending `== W3 done ==`. `cache` prints `entries`.
+**Why before a restart:** a restart empties the cache, and `entries` is the evidence for or against the leak read
+in the code. Reading rules: the ones under W1 for section 5, unchanged.
+
+## W4 — when each container last started, the reporter's posts, the newest bar per symbol. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W4: 1. containers: when each last started ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker inspect -f '{{.Name}} created={{.Created}} started={{.State.StartedAt}} last_stop={{.State.FinishedAt}} last_exit={{.State.ExitCode}} restarts={{.RestartCount}}' signalmesh-terminal brotherbot-sweeper-1 brotherbot-app-1 < /dev/null | cut -c1-220 ; free -m | sed -n 2p ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' signalmesh-terminal brotherbot-sweeper-1 brotherbot-app-1 < /dev/null ; curl -s -m 20 http://127.0.0.1:8090/api/terminal/health | grep -o '"cache":{[^}]*}' ; echo "== W4: 2. kernel kills today (empty = none readable) ==" ; (dmesg -T 2>/dev/null || echo "dmesg NOT readable by this user") | grep -iE 'killed process|NOT readable' | tail -6 | cut -c1-200 ; echo "== W4: 3. the MT5 reporter's posts (/api/v1/heartbeat...) in the app's own log, per 10 minutes: time, route, status, count ==" ; docker compose logs -t --no-log-prefix --since 200m app 2>&1 | grep -E '"POST /api/v1/heartbeat' | awk '{ b=substr($1,12,4) "0"; r="?"; if (match($0,/POST [^ ?"]+/)) r=substr($0,RSTART+5,RLENGTH-5); s="?"; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) s=substr($0,RSTART+RLENGTH-3,3); c[b " " r " " s]++ } END { for (k in c) print k, c[k] }' | sort ; echo "== W4: 4. newest bar, counted by symbol (how many symbols stop at each minute) ==" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select tf, newest_bar, count(*) as symbols, min(symbol) as example from (select symbol, tf, max(ts) as newest_bar from candles where ts > now() - interval '1 day' and tf in ('1m','15m','1h') group by symbol, tf) x group by tf, newest_bar order by tf, newest_bar desc limit 18" -c "select now() as db_now_utc" < /dev/null ; echo "== W4 done =="
+```
+
+**Read back (his paste, box clock 2026-12-08 11:19:09 UTC):**
+- `signalmesh-terminal` stopped 11:03:41 and started 11:03:43 UTC, `restarts` 1 → 2: the process DIED and Docker's
+  restart policy brought it back (`last_exit` means nothing while a container runs). Who killed it: NOT SEEN — `dmesg`
+  is not readable by this user. Before: 4.546 GiB at 10:56. After: 348.2 MiB / 683 entries at 11:10:16 (W3), 420.7 MiB /
+  746 entries at 11:19:09.
+- Memory 4,621 MB available (the Terminal's 4.5 GiB came back). Sweeper **2.765 GiB of 3**, restarts 10. app 1.159 GiB.
+- The reporter's posts never stopped: about 1,470 `/api/v1/heartbeat/candles` every 10 minutes from 08:00 to 11:19, every
+  one answered 200. **So the bars stopped while the posts went on.**
+- Newest bar: 1m 09:52 (27 symbols), 09:51 (2), 09:49 (1) · 15m 09:45 (30) · 1h 09:00 (30). Database clock 11:19:17 UTC.
+
+## W5 — what each reporter says about its own MT5 terminal. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W5: what the reporter says about its MT5 terminal ==" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select user_id, internet_ok as mt5_connected_to_broker, mt5_running, latency_ms, ea_version, updated_at, date_trunc('second', now() - updated_at) as age from vps_status order by updated_at desc nulls last limit 6" -c "select login, server, status, last_heartbeat_at, date_trunc('second', now() - last_heartbeat_at) as age from mt5_accounts where last_heartbeat_at > now() - interval '7 days' order by last_heartbeat_at desc limit 8" -c "select tf, max(ts) as newest_bar, date_trunc('second', now() - max(ts)) as age from candles where ts > now() - interval '1 day' and tf in ('1m','15m') group by tf order by tf" < /dev/null ; echo "== W5 done =="
+```
+
+**Read back (his paste, 2026-12-08 11:22:36 UTC):**
+
+| reporter (platform user) | MT5 login | connected to broker | MT5 running | latency | heartbeat age |
+|---|---|---|---|---|---|
+| 14 | 52901228 (v18) | **t** | t | 188 ms | 26 s |
+| 4 | 52834417 (v7) | **f** | t | 312 ms | 1 min 16 s |
+
+Both `ICMarketsEU-Demo`, both `reporter-1.12.1`, both accounts `active`. The login of each row is matched by the
+heartbeat times of the two tables (11:22:10 / 11:21:21 in both); the heartbeat row itself carries no login.
+Newest bar 15m 09:45 (1 h 37 min old), 1m 09:52 (1 h 30 min old).
+**The cause of "terminal not update data", two witnesses:** the reporter of 52834417 says its terminal is running and
+NOT connected to the broker (`vps_status.internet_ok`, which the reporter fills from MT5's own `terminal_info().connected`),
+and the candles froze at 09:49–09:52 while that same reporter went on posting. A terminal with no broker connection
+returns the bars it already has; the reporter re-sends them every minute and the platform answers 200. Candles are
+pushed by this reporter only; the 52901228 reporter is connected and pushes none. **WHY it disconnected: NOT KNOWN** —
+that is in the terminal's Journal on the Windows VPS.
+
+## WIN1 — the Windows VPS. PowerShell. Read-only (ONE line). Not tested here; RAN CLEAN on the VPS (his paste, ~11:42 UTC)
+
+```
+"== WIN1: 1. MT5 terminals running =="; Get-Process terminal64 -ErrorAction SilentlyContinue | Select-Object Id,SessionId,StartTime,Path | Format-Table -AutoSize; "== WIN1: 2. services =="; Get-Service | Where-Object { $_.Name -match 'Reporter|Sniper|Executor' } | Format-Table Name,Status -AutoSize; "== WIN1: 3. today's Journal of each terminal, last 15 lines =="; Get-ChildItem "$env:APPDATA\MetaQuotes\Terminal\*\logs\$(Get-Date -Format yyyyMMdd).log" -ErrorAction SilentlyContinue | ForEach-Object { "--- " + $_.FullName; Get-Content $_.FullName -Tail 15 }; "== WIN1 done =="
+```
+
+**Correct output:** two `terminal64` lines (one per account), the services with `Running`, then one Journal block per
+terminal. It starts nothing, stops nothing and writes nothing. The Journal holds login numbers and server names, never a
+password. **Section 3 empty** = the terminals keep their data somewhere else (another Windows account, or portable
+mode): say so, do not read it as "no errors".
+**What to look for in the Journal of 52834417, near 09:53 UTC (the Journal prints the VPS's own clock):**
+`connection to ICMarketsEU-Demo lost` followed by nothing = network or broker side · `authorization … failed` /
+`Invalid account` = the login was refused (a demo account that expired or was disabled reads like this) ·
+no line at all since the morning = the terminal is frozen.
+
+**Read back (his paste; the Journal prints the VPS clock, which is UTC+1 — the loss reads 10:52:20 there and the
+candles froze at 09:52 UTC; the last line reads 12:39:33 and this window's clock was 11:43 UTC):**
+- **52834417: `connection to ICMarketsEU-Demo lost` 09:52:20 UTC → `authorized … through Access Server UK - Demo`
+  11:38:52 UTC (ping 84 ms). 1 h 46 min 32 s.** No `authorization failed` line between: the login was NOT refused, the
+  demo has NOT expired. Then `terminal synchronized: 1 positions, 0 orders`, `trading has been enabled`.
+  Who or what brought it back: NOT SEEN. Why 106 minutes: NOT KNOWN.
+- **The position it carried through the outage:** USTEC sell 1 lot, order #2155083748, filled 09:15:05 UTC at 26695.60;
+  stop moved at 09:46:06 UTC from 26724.01 to 26691.00 (below the entry of a sell — past break-even), target 26608.00.
+  Still open at the reconnect. For 106 minutes only the broker's own stop and target stood over it.
+- The reconnect line of 52834417 names a previous successful authorization today at 10:11:03 (which clock that line
+  uses is NOT KNOWN), so this terminal had connected at least once more today than the 15 lines show.
+- **52901228 dropped too: lost 05:47:13 UTC, authorized 06:01:55 UTC through `Access Server - NY.01` — 14 min 42 s.**
+  Its previous successful authorization (7 Dec 21:57:10) came from a DIFFERENT address than the other terminal's line
+  names — an IPv6 one. The addresses are deliberately not copied into this file. Shyam: was that you (phone, home PC)?
+- Two terminals, two drops, different minutes, both back by themselves, each through another access server and each
+  followed by `scanning network for access points`. That reads as the route between the VPS and the broker's access
+  points, NOT as a login fault. It does not separate "the VPS's network" from "the broker's access servers".
+- **Five `terminal64` processes, two Journals.** `C:\MT5_v18` (session 0), `C:\Program Files\MetaTrader 5 IC Markets EU`
+  (session 0), `C:\MT5_sensor` TWICE (session 0 since 18 Oct and session 1 since 24 Nov — one folder, two processes),
+  `C:\MT5_real` (session 1 since 20 Nov). Section 3 printed today's Journal for 52834417 and 52901228 only; the other
+  three have no Journal for today in that profile or keep it elsewhere — NOT SEEN, and not "no errors". Which account
+  `C:\MT5_real` holds is NOT SEEN; the constitution says ALL DEMO. All four services `Running`.
+
+## W6 — after the reconnect: is the feed back, and what hole did it leave. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W6: after the reconnect ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select user_id, internet_ok as mt5_connected_to_broker, mt5_running, latency_ms, date_trunc('second', now() - updated_at) as age from vps_status where updated_at > now() - interval '1 day' order by user_id" -c "select tf, newest_bar, count(*) as symbols, min(symbol) as example from (select symbol, tf, max(ts) as newest_bar from candles where ts > now() - interval '1 day' and tf in ('1m','5m','15m','1h') group by symbol, tf) x group by tf, newest_bar order by tf, newest_bar desc limit 24" -c "select bars_0953_to_1138, first_bar_after_0952, count(*) as symbols, min(symbol) as example from (select symbol, count(*) filter (where ts >= '2026-12-08 09:53+00' and ts < '2026-12-08 11:39+00') as bars_0953_to_1138, min(ts) filter (where ts > '2026-12-08 09:52+00') as first_bar_after_0952 from candles where tf = '1m' and ts >= '2026-12-08 09:00+00' group by symbol) x group by 1, 2 order by 1, 2 limit 30" -c "select tf, count(*) as bars_0945_to_1145, count(distinct symbol) as symbols from candles where tf in ('5m','15m','1h') and ts >= '2026-12-08 09:45+00' and ts < '2026-12-08 11:45+00' group by tf order by tf" < /dev/null ; echo "== W6 done =="
+```
+
+**Correct output:** four tables, then `== W6 done ==`. Tested here on a throwaway database with made-up rows.
+**How to read it:** table 1 — user 4 must read `t` with an age under two minutes. Table 2 — every timeframe's newest
+bar within one bar of the box clock, 30 symbols on it (fewer on a line = those symbols' markets are shut or thin).
+Table 3 — the 1-minute hole: a symbol that traded all through has **106** bars from 09:53 to 11:38 and its first bar
+after 09:52 is 09:53. The reporter sends the newest 100 bars a cycle, so the expected reading is a first bar near
+10:00 and about 99 bars — **a hole of some minutes, per symbol, that only a backfill closes** — and the 09:52 bar
+itself (20 seconds of ticks, stored as closed) stays wrong until then. If table 3 reads 106 everywhere, there is
+no hole and no backfill is owed. Table 4 — 5m 24 bars, 15m 8, 1h 2 for each symbol that traded all through.
+
+**Read back (his paste, box clock 2026-12-08 11:45:53 UTC):**
+- User 4 (52834417): connected `t`, MT5 running, heartbeat 49 s old. **The feed is back.** User 14: `t`, 141 ms.
+- Newest closed bar: 1m 11:44 (29 symbols; VIX 11:42), 5m 11:40, 15m 11:30, 1h 10:00 — each the newest bar that can
+  be closed at 11:45:53. 5m 720 bars, 15m 240, 1h 30 in 09:45–11:45 for 30 symbols: **5m, 15m and 1h are whole**, and
+  the 15m 09:45 and 1h 09:00 bars stored while forming were sent again inside the 100-bar window.
+  (My reading rule said "1h 2 per symbol"; it is 1 — the 11:00 bar was still forming. My error, not the data's.)
+- **The 1-minute hole, measured:** 19 symbols start again at 09:59 (100 bars to 11:38), 7 at 09:58 (101), DOT at 09:54,
+  ADA at 09:55; AAPL (76 bars) and VIX (88) start at 09:53 — thin symbols, their 100 bars reach further back.
+  **So 26 symbols miss 09:53 to 09:57 or 09:58 — five or six one-minute bars each, about 150 bars in all** — and the
+  09:52 bar of 27 symbols was stored with 20 seconds of ticks in it and is outside what the reporter sends again.
+- **`latency_ms` 31,422 for user 4** — that figure is the reporter's stopwatch around its account heartbeat (the MT5
+  account read plus one POST to the platform). 31 seconds, once; it was 312 ms at 11:21. NOT EXPLAINED. One reading.
+- **The repair, NOT written today on purpose:** `mt5_repair.py` sets a window of whole UTC days to what MT5 holds and
+  was built and proven on PAST days. 8 Dec is not over; what it does to a day still being written was never tested.
+  On 9 Dec the README's R2 dry run with `--from 2026-12-08 --to 2026-12-08 --tfs 1m` is the tested path: it changes
+  nothing and prints what it would set. The apply needs a fresh backup and his word, as always.
+
+## W7 — the witness before 5.262 is deployed. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W7: before 5.262 ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  changed-or-untracked files $(git status --porcelain | wc -l)" ; echo "remote head $(git ls-remote origin refs/heads/claude/quirky-davinci-8wvfxd | cut -c1-7)" ; echo "app version $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; echo "sweeper version $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)" ; free -m | sed -n 2p ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' brotherbot-sweeper-1 brotherbot-app-1 signalmesh-terminal < /dev/null ; docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}}' brotherbot-sweeper-1 signalmesh-terminal < /dev/null | cut -c1-110 ; docker compose logs --no-log-prefix --since 40m sweeper 2>&1 < /dev/null | grep -E 'SWEEP MEMORY|snapshot evidence-lab computed' | tail -6 | cut -c1-230 ; echo "== W7 done =="
+```
+
+**Correct output:** branch `claude/quirky-davinci-8wvfxd`; head `458be08` (or `094c752` if someone pulled — that
+commit is the handoff text only); `remote head` = what a pull would bring; app and sweeper version `5.261`; the
+sweeper's memory and its last `SWEEP MEMORY` / `snapshot evidence-lab computed in` lines — the BEFORE of the fix.
+The deploy line is written from this paste, after the merge, never before.
+
+## NOTE FOR THE BOT WINDOW — the Windows side (copy as it is)
+
+From the platform window, 2026-12-08 ~11:40 UTC. Nothing on the Windows VPS or the bot box was touched from here.
+
+**UPDATE 11:50 UTC — WIN1 was pasted (read back above this note). The terminal came back by itself at 11:38:52 UTC;
+points 1 and 2 of "Asked of you" are answered. Still yours: point 3 (what v7 missed 09:52–11:39 UTC; the open USTEC
+sell #2155083748), why two terminals dropped on one morning, `C:\MT5_sensor` running twice, and `C:\MT5_real`.**
+
+**Witnessed on the platform's box (Shyam's pastes W4 and W5, 11:19–11:22 UTC):**
+- The MT5 terminal of **52834417** (v7's account, `ICMarketsEU-Demo`) is RUNNING and **NOT CONNECTED to the broker**.
+  Its own reporter (`reporter-1.12.1`, platform user 4, heartbeat 76 s old) says so: `internet_ok = false`, which the
+  reporter fills from `terminal_info().connected`. `mt5_running = true`.
+- The terminal of **52901228** (v18's account, same broker server) IS connected (latency 188 ms). So the broker's
+  server answers. Whether the two terminals share one VPS is not in the platform's data; if they do, the VPS has a
+  network too and the fault is in the one terminal — its login, its session, or the window itself. NOT proven which.
+- The platform's candles stopped at **09:49–09:52 UTC** (1m), 09:45 (15m), 09:00 (1h) for all 30 symbols. The reporter
+  kept posting about 1,470 candle requests every 10 minutes, all answered 200: it is re-sending the bars the terminal
+  already had. Candles reach the platform only from this reporter.
+- **NOT KNOWN: why it disconnected**, and whether the terminal shows it (bottom-right corner of the terminal: the
+  connection bars and the kB counter; red with "No connection" or "Invalid account").
+
+**What this means on your side, yours to verify from tickets, not from here:** a terminal with no broker connection
+cannot place, modify or close an order. From about 09:53 UTC v7's executor on 52834417 has had no live price; whether anything
+was open then is NOT SEEN from here. Any signal v7 accepted since then has no ticket. Stops and take-profits already at the
+broker still work — they live on the broker's server — but nothing the bot manages itself (break-even moves, trailing,
+session closes) can have happened.
+
+**Asked of you:**
+1. Read the terminal's Journal on the Windows VPS for the minute it dropped (block WIN1 in
+   `Sniper-System · docs/BLOCKS_2026-12-08_WINDOW_R.md` prints it read-only; it is NOT tested — use your own if you
+   have one that is).
+2. Reconnect the terminal of 52834417. If it asks for a login, Shyam types the password INTO THE TERMINAL ONLY — never
+   into a chat, a note or a command line. If the account reads "Invalid account" the demo may have expired: that is a
+   new account and a routing decision, and it is Shyam's, not ours.
+3. After it is connected: what did v7 miss between 09:53 UTC and the reconnect — signals accepted with no ticket, open
+   positions whose management did not run. Tickets are the truth.
+4. Tell the platform window the minute it reconnected. The reporter then sends the newest 100 bars of each timeframe:
+   15m and 1h heal by themselves, the 15m 09:45 and 1h 09:00 bars (stored while still forming) are overwritten by the
+   closed ones, and **the 1-minute series keeps a hole for everything older than 100 minutes** until a backfill is run.
+   The platform window writes that line after it has seen the reconnect, not before.
+
+**A decision for Shyam, not taken:** today every candle depends on one terminal. The 52901228 reporter is connected and
+pushes no candle (every symbol's newest bar is frozen; which of its settings keeps it silent is NOT READ). It could. Two sources would
+have kept the charts alive this morning; it also means two writers of the same bars. Not proposed until asked.
+
+## NOTE FOR THE TERMINAL WINDOW (copy as it is) — REPLACES the note of 10:30 UTC
+
+From the platform window, 2026-12-08 ~11:40 UTC. Nothing in your repository was edited from here.
+
+**1. "Terminal not update data" is NOT your fault.** The platform's own candles stopped at 09:49–09:52 UTC (1m), 09:45
+(15m), 09:00 (1h) because the MT5 terminal that feeds them (52834417, Windows VPS) lost its broker connection. Your
+adapter reached the platform in 0.13 s with 0 errors in its log (W3). You are showing what the platform has.
+**What is yours in it:** the screen gave no sign that the newest bar was an hour and a half old. A chart whose last
+closed bar is older than a few of its own timeframes, on a symbol whose market is open, should say so in words on the
+chart — the Freshness Law, "stale data must never become a valid positive signal". Do you already have that, and did
+it show? NOT SEEN from here.
+**Also:** the 15m 09:45 and 1h 09:00 bars were stored while still forming (the reporter's clock said closed, the
+terminal had no newer tick). When the feed returns the platform overwrites them with the closed bars under the SAME
+bar time. Your cache key is `…:{last bar time}:{n}` — same key, different prices. The 15 s life covers it; say if
+anything of yours keeps a bar longer than that.
+
+**2. Your memory — measured now, not only read.**
+
+| box clock (UTC) | what | memory | cache entries |
+|---|---|---|---|
+| 7 Dec 21:52:52 | started (after the kernel's kill at 3.0 GB) | | |
+| 8 Dec 10:56:23 | 13.06 h later | **4.546 GiB** | not read |
+| 8 Dec 11:03:41 | **the process died**, Docker restarted it at 11:03:43 (`restarts` 1 → 2) | | emptied |
+| 8 Dec 11:10:16 | 6.5 min after the start | 348.2 MiB | 683 |
+| 8 Dec 11:19:09 | 15.4 min after the start | 420.7 MiB | 746 (hits 10,200 · misses 7,474) |
+
+- 0.35 GiB an hour over the 13 hours. Who ended the process at 11:03: NOT SEEN (`dmesg` is not readable by that user);
+  the box had 894 MB available seven minutes earlier and no swap.
+- Between the last two reads: +63 entries and +72.5 MiB in 8.9 minutes. That is about 1.15 MiB an entry and about
+  0.49 GiB an hour — the same size of slope as the 13 hours. **Two points are not a line**; they do say the entry
+  count rises and never falls, and that memory rises with it.
+- 7,474 misses and 746 entries since the start: about one miss in ten made a NEW key, and a new key stays for ever.
+- Read in your code (branch `claude/vibrant-albattani-kxhfwv`, head `7675020`, 2.30.1): `adapter/signalmesh_terminal/cache.py`
+  — `TTLCache._store` never loses an entry; `routes.py` puts the newest bar's time in the key (`smc:`, `studies:`,
+  `swing:`, `zigzag:`, `strategies:`), so every new closed bar of every symbol and timeframe asked for makes new keys.
+
+**Asked of you, your decision how:**
+1. Drop expired entries on write, or cap the store — and print `entries` and the process RSS in `/api/terminal/health`
+   before and after, so the fix is a measurement.
+2. A `mem_limit` on your container. Today it has none, so your leak is paid by the whole box: on 7 Dec the kernel
+   killed you, on 8 Dec the box was down to 894 MB available with you at 4.5 GiB. (The platform's sweeper dies at its
+   OWN 3 GB cap — that one is ours and is being fixed; it is not yours.)
+3. The staleness words of point 1.
+
+**The read that checks it afterwards (open route, no login):** `GET /api/terminal/health` → `adapter.cache.entries`,
+read twice a few hours apart with `docker stats`. Flat entries with flat memory = fixed. Flat entries with rising
+memory = the cache was not the leak; look at the recorder's series, the notifier, the journal reads.
+
+## THE PLATFORM / UI SIDE — what this window owes, in order
+
+1. **5.262 — Evidence Lab reads columns, not whole rows (IN BUILD, on his "Please fix" of 8 Dec).** Cause confirmed by
+   the rule written before the paste: 191,375 lab rows × 12.1 MB per 1,000 = 2,316 MB predicted, 2.15–2.77 GiB seen.
+   Nothing changes on a page; the sweeper stops being killed. Deploy line only after a fresh read-only witness.
+2. **The board said nothing for 90 minutes, and would have said the wrong thing after — PROPOSED, NOT BUILT.**
+   - `engineering.check_heartbeats` reads `mt5_running` and `ea_running`. It does NOT read `internet_ok`. Row 4 this
+     morning: fresh heartbeat, MT5 running, not connected → by the code the check stays GREEN (the board itself was
+     NOT read this morning). That is Iron Rule 5 again: the
+     reporter answered, so the board believed.
+   - `engineering.check_candle_freshness` turns AMBER at 90 minutes of open time and RED at 240. It is honest, but
+     late, and it names "reporter", not the terminal.
+   - The only place `internet_ok` is shown is `/dash/vps` ("Internet ✗"). The word is wrong too: the VPS had internet;
+     the terminal had no broker.
+   - **Proposed as 5.263, small:** (a) `check_heartbeats` — a FRESH heartbeat that reports `internet_ok = false` is RED,
+     "MT5 52834417 running, NOT CONNECTED to its broker — it cannot trade and its candles are frozen"; (b) the label on
+     `/dash/vps` reads "Broker connection" in place of "Internet"; (c) nothing else: no threshold moves. Needs his yes —
+     it adds a RED that opens an incident.
+3. **`source-cards` is never warmed by the sweeper (code read) — after 5.262, never before.**
+4. **After the reconnect is witnessed (W5 again: `t`, and bars minutes old):** the backfill line for the 1-minute hole.
+5. Swap file 4 GB (107 GB free, no swap — witnessed in W2; needs sudo and his yes). Then S4 as its OWN command.

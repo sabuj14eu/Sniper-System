@@ -75,6 +75,29 @@ def sample_strength(n: int) -> str:
 FILLED_OUTCOMES = ("TP1", "SL", "TIMEOUT")
 
 
+def _cols(*names: str) -> list:
+    """5.262 — A SECTION ASKS FOR THE COLUMNS IT READS, NEVER FOR THE ROW.
+
+    Every section below used to run `db.query(LaneObservation)….all()`: one full ORM object per lab row, with its
+    `context`, `macro` and `wait_reasons` JSON parsed and held, to read three to nine scalars from it. Measured at
+    12.1 MB per 1,000 rows; with 191,375 lab rows on the box that was the sweeper's 2.2-2.5 GB against a 3 GB cap,
+    and ten restarts (8 Dec 2026). The same query over plain columns returns light rows that answer the SAME names
+    (`r.outcome`, `r.entry_dist_atr`, …), so no line of arithmetic below changed and no number moved —
+    `tests/test_evidence_lab_memory_5262.py` holds the output of the old code and compares.
+
+    The WHERE clauses are untouched and no ORDER BY was added, so the database is asked for the same rows in the same
+    way: old query and new get the identical plan. (The ORDER of the rows was never promised and still is not: on a
+    table this size Postgres starts an unfiltered scan wherever the last one stopped, and runs the far-bucket query
+    on parallel workers. Every count and every rounded figure came out the same either way at 191,250 rows; what
+    moves with it is the listing order of `distance_consistency`'s mismatches. With the scan order pinned, old code
+    and new returned byte-identical output.)
+
+    A section that needs another column adds its NAME to its own list; one that needs `context` must stream it
+    (`yield_per`) and is named in that test's MAY_READ_CONTEXT — today none does.
+    """
+    return [getattr(LaneObservation, n) for n in names]
+
+
 def _read_model(fn):
     """RENDER THE REASON, NEVER THE ABSENCE (standing rule, 2026-08-20):
     a read model may not raise — a page section that can fail must render
@@ -105,7 +128,7 @@ def distance_funnel(db: Session, engine: str | None = None) -> dict:
     stated. Unlike `desk.fill_rate_by_distance` (kept unchanged for its
     callers), this includes PENDING rows so censoring is visible instead
     of silently absent."""
-    q = (db.query(LaneObservation)
+    q = (db.query(*_cols("symbol", "created_at", "entry_dist_atr", "outcome", "outcome_r"))
          .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.decision != "WAIT",
                  LaneObservation.entry_dist_atr.isnot(None)))
@@ -188,7 +211,7 @@ def contamination_report(db: Session, engine: str | None = None) -> dict:
     clean survivors: filtering the sample after seeing the pooled result
     is a different experiment, and the honest verdict when the deciding
     cell thins below the Evidence-Law floor is CANNOT SEPARATE."""
-    q = (db.query(LaneObservation)
+    q = (db.query(*_cols("symbol", "created_at", "evaluated_at", "decision", "bias", "entry_dist_atr"))
          .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.decision != "WAIT",
                  LaneObservation.entry_dist_atr.isnot(None)))
@@ -281,7 +304,7 @@ def distance_consistency(db: Session, engine: str | None = None) -> dict:
     and report every row where the arithmetic does not reproduce. The
     page renders this loudly: a table with mismatches in it is showing
     contradictory numbers and must say so, not average over it."""
-    q = (db.query(LaneObservation)
+    q = (db.query(*_cols("id", "symbol", "engine", "tf", "bar_ts", "entry", "last_close", "atr", "entry_dist_atr"))
          .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.decision != "WAIT",
                  LaneObservation.entry_dist_atr.isnot(None)))
@@ -421,7 +444,7 @@ _FAR_LO = 3.0  # the >3 ATR bucket's lower bound, from DIST_BUCKETS
 
 
 def _far_rows(db: Session, engine: str | None = None):
-    q = (db.query(LaneObservation)
+    q = (db.query(*_cols("id", "symbol", "engine", "created_at", "decision", "bias", "entry_dist_atr", "outcome", "outcome_r"))
          .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.decision != "WAIT",
                  LaneObservation.entry_dist_atr.isnot(None),
@@ -523,7 +546,7 @@ def news_cut(db: Session) -> dict:
     lesson (ANTI-predictive) says the answer may surprise, which is
     precisely why it is measured before anyone touches the news gate.
     Missing news state is UNKNOWN, never assumed low (Freshness Law)."""
-    q = (db.query(LaneObservation)
+    q = (db.query(*_cols("symbol", "created_at", "news", "entry_dist_atr", "outcome", "outcome_r"))
          .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.decision != "WAIT",
                  LaneObservation.entry_dist_atr.isnot(None)))
@@ -568,7 +591,7 @@ def mfe_mae_report(db: Session, engine: str | None = None) -> dict:
     a management rule against stored bars is the BACKTEST HARNESS'S job
     (bot-side, stage 6, one organ per week) — a managed-vs-unmanaged
     expectancy computed casually is hindsight wearing a lab coat."""
-    q = (db.query(LaneObservation)
+    q = (db.query(*_cols("outcome", "mae_r", "mfe_r"))
          .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.outcome.in_(FILLED_OUTCOMES),
                  LaneObservation.outcome_r.isnot(None)))
@@ -637,7 +660,7 @@ def birth_provenance(db: Session, engine: str | None = None) -> dict:
     replayed?" is answered by looking, not by arguing. Counts and one
     division per bucket — no bucket is repaired, deleted or preferred.
     """
-    q = (db.query(LaneObservation)
+    q = (db.query(*_cols("created_at", "bar_ts", "entry_dist_atr", "outcome", "outcome_r"))
          .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES))
          .filter(LaneObservation.decision != "WAIT",
                  LaneObservation.entry_dist_atr.isnot(None)))

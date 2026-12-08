@@ -1046,7 +1046,11 @@ def distance_confounders(db: Session, engine: str | None = None) -> dict:
     from app.models.trading import LaneObservation
     from app.services.stats import sample_verdict
 
-    q = (db.query(LaneObservation)
+    # 5.262 — the columns this reads, not the row: a full LaneObservation per lab row (its context/macro JSON
+    # parsed and held) cost 12.1 MB per 1,000 rows. Same names, same WHERE, same numbers — see
+    # tests/test_evidence_lab_memory_5262.py.
+    L = LaneObservation
+    q = (db.query(L.decision, L.bias, L.entry_dist_atr, L.outcome, L.outcome_r)
          .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES),
                  LaneObservation.decision != "WAIT",
                  LaneObservation.evaluated_at.isnot(None),
@@ -1141,7 +1145,11 @@ def fill_rate_by_distance(db: Session, engine: str | None = None) -> list[dict]:
     from app.models.trading import LaneObservation
     from app.services.stats import sample_verdict
 
-    q = (db.query(LaneObservation)
+    # 5.262 — the columns this reads, not the row: a full LaneObservation per lab row (its context/macro JSON
+    # parsed and held) cost 12.1 MB per 1,000 rows. Same names, same WHERE, same numbers — see
+    # tests/test_evidence_lab_memory_5262.py.
+    L = LaneObservation
+    q = (db.query(L.engine, L.entry_dist_atr, L.outcome, L.outcome_r)
          .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES),
                  LaneObservation.decision != "WAIT",
                  LaneObservation.evaluated_at.isnot(None),
