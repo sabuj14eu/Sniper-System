@@ -1,0 +1,67 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 🌡️ STRESS MONITOR (v5.268, stress-monitor-v1). READ-ONLY: no form, no button, no input. Every word, number and
+   date comes from `stress_monitor.answer` (stored rows); the only text typed here is labels. UNKNOWN is drawn in
+   its own grey and is never given NORMAL's colour. #}
+{% set tone = {'NORMAL': 'border-emerald-700 text-emerald-300', 'ELEVATED': 'border-amber-600 text-amber-300',
+               'CRITICAL': 'border-red-600 text-red-300', 'UNKNOWN': 'border-slate-600 text-slate-400'} %}
+{% macro num(x) %}{% if x is none %}<span class="text-slate-600">—</span>{% else %}{{ x }}{% endif %}{% endmacro %}
+<div class="max-w-6xl">
+  <h1 class="text-xl font-black text-white">🌡️ Global Stress Monitor</h1>
+  <p class="mt-1 text-xs text-slate-400">{{ p.rule }} · {{ p.word_rule }} · <b id="stress-coverage" class="text-slate-200">{{ p.coverage }}</b> · read from the store at {{ p.computed_at[:19] }} UTC</p>
+
+  <div id="stress-authority" class="mt-3 rounded-lg border border-slate-700 bg-slate-900/60 p-3 text-[11px] text-slate-300">
+    <b class="text-slate-100">Display only.</b> {{ p.authority }}
+    <span class="block mt-1">{{ p.means }}</span>
+    <span class="block mt-1 text-slate-400">ELEVATED from the {{ p.thresholds.elevated_pct | int }}th percentile, CRITICAL from the {{ p.thresholds.critical_pct | int }}th; a reading needs {{ p.thresholds.min_n }} earlier observations; at most {{ p.thresholds.history_years }} years are kept. These numbers are the platform's choice for a display and are measured against no outcome.</span>
+  </div>
+
+  <div class="mt-4 grid gap-3 md:grid-cols-3">
+    {% for m in p.modules %}
+    <div class="stress-module rounded-xl border {{ tone[m.word] }} bg-slate-900/60 p-3" data-module="{{ m.module }}" data-word="{{ m.word }}">
+      <div class="flex items-baseline justify-between gap-2">
+        <span class="text-sm font-black text-white">{{ m.label }}</span>
+        <span class="stress-word text-sm font-black">{{ m.word }}</span>
+      </div>
+      <div class="mt-1 text-[11px] text-slate-300">{{ m.text }}</div>
+      <div class="mt-1 text-[11px] text-slate-400"><b class="stress-cover">{{ m.coverage }}</b>{% if m.driver %} · decided by <code>{{ m.driver }}</code>{% endif %}{% if m.as_of %} · oldest reading {{ m.as_of }}{% endif %}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% for m in p.modules %}
+  <h2 class="mt-6 text-sm font-black text-white">{{ m.label }} — <span class="{{ tone[m.word].split(' ')[1] }}">{{ m.display }}</span></h2>
+  <div class="mt-2 overflow-x-auto">
+  <table class="w-full text-[11px]">
+    <thead class="text-left text-slate-500"><tr>
+      <th class="py-1 pr-3">Indicator</th><th class="pr-3">Source</th><th class="pr-3">State</th><th class="pr-3">Word</th>
+      <th class="pr-3 text-right">Value</th><th class="pr-3">As of</th><th class="pr-3 text-right">Age (days)</th>
+      <th class="pr-3 text-right">Percentile</th><th class="pr-3 text-right">Ranked against</th>
+    </tr></thead>
+    <tbody>
+    {% for i in m.indicators %}
+    <tr class="stress-ind border-t border-slate-800 align-top" data-key="{{ i.key }}" data-state="{{ i.state }}">
+      <td class="py-1 pr-3 text-slate-200">{{ i.name }}{% if i.added %} <span class="stress-added rounded border border-sky-700 px-1 text-[10px] text-sky-300">added by the platform</span>{% endif %}
+        {% if i.means %}<span class="block text-slate-500">{{ i.means }}</span>{% endif %}</td>
+      <td class="pr-3 text-slate-400">{% if i.source %}{{ i.source }}{% else %}<b class="text-slate-500">NO SOURCE</b>{% endif %}</td>
+      <td class="pr-3 {{ 'text-slate-200' if i.state == 'MEASURED' else 'text-slate-500' }}">{{ i.state | replace('_', ' ') }}</td>
+      <td class="pr-3">{% if i.word %}<b class="{{ tone[i.word].split(' ')[1] }}">{{ i.word }}</b>{% else %}<span class="text-slate-500">no word</span>{% endif %}</td>
+      <td class="pr-3 text-right text-slate-200">{% if i.value is not none %}{{ '%.4g' | format(i.value) }} {{ i.unit or '' }}{% else %}{{ num(none) }}{% endif %}</td>
+      <td class="pr-3 text-slate-300">{{ num(i.as_of) }}</td>
+      <td class="pr-3 text-right text-slate-300">{{ num(i.age_days) }}{% if i.fresh_days and i.age_days is not none %}<span class="text-slate-600"> / {{ i.fresh_days }}</span>{% endif %}</td>
+      <td class="pr-3 text-right text-slate-200">{{ num(i.pct) }}</td>
+      <td class="pr-3 text-right text-slate-400">{% if i.n %}{{ i.n }} obs from {{ i.history_from }}{% else %}{{ num(none) }}{% endif %}</td>
+    </tr>
+    {% if i.why %}<tr class="stress-why"><td colspan="9" class="pb-1 pl-3 text-slate-500">↳ {{ i.why }}</td></tr>{% endif %}
+    {% if i.detail and (i.detail.history_gaps or i.detail.other_source_bars or i.detail.bad_closes or i.detail.double_days) %}
+    <tr class="stress-detail"><td colspan="9" class="pb-1 pl-3 text-slate-500">↳ in this reading's record: {{ i.detail.history_gaps or 0 }} hole(s) of more than 5 days{% if i.detail.double_days %}; {{ i.detail.double_days }} date(s) with two bars{% endif %}{% if i.detail.other_source_bars %}; {{ i.detail.other_source_bars }} bar(s) of another feed left out{% endif %}{% if i.detail.bad_closes %}; {{ i.detail.bad_closes }} bar(s) with a close of zero or less left out{% endif %}</td></tr>
+    {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endfor %}
+
+  <p class="mt-6 text-[11px] text-slate-500">Held by the system and NOT used here: the CFTC positioning rows (<a class="underline" href="/external">Positioning (COT)</a>) are positions, not warehouse stocks; the broker's VIX, DXY and US10Y series are dated contracts, whose roll days would read as false volatility.</p>
+</div>
+{% endblock %}
