@@ -1,3 +1,23 @@
+## 2026-12-08 (window R, ~18:55 UTC) — W14 READ: THE POOL SHORTAGE WAS ONE BURST (18:20–18:29 UTC), OVER BY ITSELF, NOT CAUSED BY THE BROKER CUT; CAUSE NOT KNOWN; W15 HANDED OVER. THE BROKER CUT OF 17:56 STANDS. READ THIS ENTRY FIRST
+
+- **W14 (box clock 18:48:32 UTC, read-back in the blocks file):** `QueuePool limit` lines per 10 minutes: 5 at 17:00,
+  11 at 17:20, 1,073 at 18:20, none after 18:30. At 18:48: 33 connections of 100, all idle, no lock, no 5xx,
+  `/readyz` 200. Small bursts BEFORE 17:56 = not caused by the outage. Nothing was restarted, no number changed.
+- **OPEN, OURS — why 15 connections a worker were all held at 18:20.** The database cannot say after the fact.
+  **W15** (read-only) reads the app's log minute by minute, the first slow pages, the sweeper's sweep times, the
+  database's log and Stock Hunter's research rows. **It must be pasted before about 20:15 UTC** (2-hour log window).
+  If it is not pasted in time: the same reading with a longer `--since` still works while the container's log holds
+  those lines — the app container has not been restarted since 16:09 UTC.
+- **A READER ASKS `GET /api/v1/market/candles` ABOUT 2 TIMES A SECOND** (1,260 per 10 minutes at 18:38–18:48), by
+  its routes the Terminal. Normal or not: W15 part 1. If it is the steady rate, it is 126 requests a minute against
+  60 connections — worth a line to the Terminal window whatever W15 says, but only after W15.
+- **Two reporter trade posts got 500 at about 18:2x UTC.** Whether the reporter sent them again: NOT KNOWN — to check
+  against the trade journal on 9 Dec (a trade row missing on our side is a hole in the mirror, never in the account).
+- **S4 (item 4 of his order): W15 part 6 will finally say whether it ran** (`sh_research_runs` rows of today).
+- **W14b was written but never given in chat** — superseded by W15. Recorded so nobody waits for its output.
+- The ~18:44 entry below stands for everything else: the broker cut (his hands, bot window to be told), INC-0071,
+  the two code findings (default pool; the middleware's session on the event loop), 5.266 not to deploy yet.
+
 ## 2026-12-08 (window R, ~18:44 UTC) — W13 READ: TWO FAULTS AT ONCE. (1) 52834417 HAS NO BROKER SINCE ~17:56 UTC — CONFIRMED, HIS HANDS. (2) OUR APP RUNS OUT OF DATABASE CONNECTIONS — OURS, CAUSE NOT KNOWN, W14 + W14b HANDED OVER. READ THIS ENTRY FIRST
 
 - **CONFIRMED (two witnesses, W13 at 18:33:05 UTC, read-back in the blocks file):** the reporter of 52834417 (user 4)

@@ -768,7 +768,98 @@ container names in part 4 (if they do not contain `brotherbot`, part 4 prints no
    path. Third: connections against the server's own maximum, and locks waiting.
 4. Part 4: memory and processor of our containers now.
 
-## W14b — which pages are slow (the app's own SLOW PAGE lines). Linux box: vmi3221804. Read-only (ONE line)
+## W14 READ-BACK (his paste; box clock 2026-12-08 18:48:32 UTC) — ONE BURST AT 18:20–18:29, OVER; NOT CAUSED BY THE OUTAGE
+
+```
+== W14: why the app runs out of database connections ==
+box clock 2026-12-08 18:48:32 UTC
+-- 1. QueuePool errors in the app's log per 10 minutes, last 4 hours (when did it start) --
+      5 17:00
+     11 17:20
+   1073 18:20
+-- 2. requests per route in the last 10 minutes, top 15 --
+1470 POST /api/v1/heartbeat/candles 200
+1260 GET /api/v1/market/candles 200
+226 POST /api/v1/heartbeat/trade 200
+70 POST /webhooks/crypto/telemetry 200
+66 POST /webhooks/forex/telemetry 200
+53 POST /webhooks/brain/signal 200
+38 GET /readyz 200
+20 POST /webhooks/metal/telemetry 200
+17 POST /api/v1/heartbeat/vps 200
+17 POST /api/v1/heartbeat/account 200
+9 GET /api/v1/news/state 200
+6 POST /webhooks/brain/scenario 200
+6 GET /api/v1/positioning/cot 200
+6 GET /api/v1/news/facts 200
+6 GET /api/v1/market/desk 200
+-- 3. the database's own view of its connections --
+ client_addr | state | connections | longest_in_state | oldest_transaction
+-------------+-------+-------------+------------------+--------------------
+ 172.19.0.3  | idle  |          20 | 00:00:20         |
+ 172.19.0.5  | idle  |           1 | 00:00:23         |
+ 172.19.0.6  | idle  |           5 | 00:00:47         |
+ 172.19.0.8  | idle  |           1 | 00:00:10         |
+(4 rows)
+
+ pid | client_addr | state | wait | xact_age | query_age | query_start_of_text
+-----+-------------+-------+------+----------+-----------+---------------------
+(0 rows)
+
+ connections_all_databases | max_connections | locks_waiting
+---------------------------+-----------------+---------------
+                        33 | 100             |             0
+(1 row)
+
+-- 4. containers: memory and processor now --
+brotherbot-sweeper-1  0.01%  746.9MiB / 3GiB
+brotherbot-app-1  5.09%  1.104GiB / 11.68GiB
+brotherbot-stockhunter-1  0.00%  349.5MiB / 11.68GiB
+brotherbot-cryptohunter-1  0.00%  210.6MiB / 11.68GiB
+brotherbot-db-1  1.60%  384.8MiB / 11.68GiB
+brotherbot-redis-1  0.84%  3.223MiB / 11.68GiB
+== W14 done ==
+```
+
+**Read against the rules written before the paste:**
+1. **When:** lines with `QueuePool limit` per 10 minutes — 5 at 17:00, 11 at 17:20, **1,073 at 18:20**, none in 18:30
+   or 18:40. (W13 counted 547 at 18:33 with a narrower pattern: each fault writes about two such lines.) **The two
+   small bursts are BEFORE the broker cut of 17:56, so the shortage is not caused by the outage.** What the outage
+   may add to it is not shown either way.
+2. **Who asks, 18:38–18:48:** `POST heartbeat/candles` 1,470 and `heartbeat/trade` 226 (the reporter, normal);
+   **`GET /api/v1/market/candles` 1,260 = about 2 a second — a reader, by its routes the Terminal.** Its rate before
+   and during the burst is NOT in this paste. No 5xx in the top 15; `/readyz` 38 of 38 are 200.
+3. **The database now:** 33 connections of 100; 20 idle from one client, 5 from another, 1 and 1; nothing active,
+   nothing `idle in transaction`, no lock waiting. The pool is healthy at 18:48. **pg_stat_activity cannot say what
+   held the connections at 18:20** — the rule "idle in transaction = our code holds one" found nothing to read.
+4. **Containers:** app 1.1 GiB at 5 % processor; sweeper 747 MiB of 3 GiB (2 h 39 m after D3: 609 → 747; the plateau
+   question stays for 9 Dec); db 385 MiB.
+**Verdict: a burst, over by itself, cause NOT KNOWN.** Nothing was restarted. W14b was written to the repo but never
+given in chat; W15 below carries its reading and replaces it.
+
+## W15 — the minutes around the burst, from the app's own log. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W15: what happened in the app between 18:15 and 18:32 UTC ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "-- 1. per 10 minutes, last 2 hours: time, all requests, GET market/candles, answers 5xx, QueuePool lines, SLOW PAGE lines --" ; docker compose logs -t --no-log-prefix --since 2h app 2>&1 < /dev/null | awk '{ b=substr($1,12,4) "0"; seen[b]=1; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) { t[b]++; if (substr($0,RSTART+RLENGTH-3,1)=="5") e[b]++; if (index($0,"GET /api/v1/market/candles")) m[b]++ } if (index($0,"QueuePool limit")) q[b]++; if (index($0,"SLOW PAGE")) s[b]++ } END { for (b in seen) printf "%s  all=%d  market_candles=%d  5xx=%d  queuepool=%d  slow=%d\n", b, t[b], m[b], e[b], q[b], s[b] }' | sort ; echo "-- 2. the same per MINUTE, 18:15 to 18:32 --" ; docker compose logs -t --no-log-prefix --since 2h app 2>&1 < /dev/null | awk '{ b=substr($1,12,5); if (b < "18:15" || b > "18:32") next; seen[b]=1; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) { t[b]++; if (substr($0,RSTART+RLENGTH-3,1)=="5") e[b]++; if (index($0,"GET /api/v1/market/candles")) m[b]++ } if (index($0,"QueuePool limit")) q[b]++; if (index($0,"SLOW PAGE")) s[b]++ } END { for (b in seen) printf "%s  all=%d  market_candles=%d  5xx=%d  queuepool=%d  slow=%d\n", b, t[b], m[b], e[b], q[b], s[b] }' | sort ; echo "-- 3. the first 30 SLOW PAGE lines from 18:10 on, in time order --" ; docker compose logs -t --no-log-prefix --since 2h app 2>&1 < /dev/null | awk '{ if (substr($1,12,5) >= "18:10" && match($0,/SLOW PAGE [0-9.]+s [A-Z]+ [^ ]+ -> [0-9]+/)) print substr($1,12,8), substr($0,RSTART,RLENGTH) }' | head -30 ; echo "-- 4. the sweeper's sweeps, last 75 minutes: time, seconds, memory --" ; docker compose logs -t --no-log-prefix --since 75m sweeper 2>&1 < /dev/null | awk '{ if (match($0,/(SWEEP MEMORY|SLOW SWEEP).*/)) print substr($1,12,8), substr($0,RSTART,90) }' | tail -45 ; echo "-- 5. the database's own log, last 75 minutes: faults, checkpoints, autovacuum --" ; docker compose logs -t --no-log-prefix --since 75m db 2>&1 < /dev/null | grep -E 'FATAL|ERROR|PANIC|checkpoint|autovacuum|too many' | cut -c12-190 | tail -14 ; echo "-- 6. Stock Hunter: a backtest running now, and research rows written in the last day --" ; echo "backtests running: $(docker compose top stockhunter < /dev/null 2>&1 | grep -c stock_hunter_backtest)" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select \"group\", regime, cost_pass, status, count(*) as rows, min(written_at) as first_written, max(written_at) as last_written from sh_research_runs where written_at > now() - interval '1 day' group by 1, 2, 3, 4 order by 6" < /dev/null ; echo "== W15 done =="
+```
+
+**Correct output:** six parts, `== W15 done ==`. Tested here: shell syntax; parts 1–5 on made-up log lines; the query
+of part 6 on a throwaway table. NOT tested: the docker lines. **It reads 2 hours of log: paste before about 20:15 UTC
+or the 18:20 minutes are outside its window.**
+**How to read it, written before the paste:**
+1. Part 1: `market_candles` per 10 minutes. About the same in 18:20 as in 18:10 and 18:40 = the Terminal did not
+   cause the burst by asking more. Several times higher in 18:20 (or in 17:00 and 17:20) = a reader's burst did.
+2. Part 2: the minute `queuepool` first rises, and what `all` and `market_candles` did in the minute BEFORE it. A
+   minute where `all` drops while `queuepool` rises = the workers were stalled, not flooded.
+3. Part 3: the FIRST slow pages. A page slow before the first QueuePool minute, or far above 30 s, is a suspect; a
+   page at about 30 s with `-> 500` is a victim (it waited 30 s for a connection and was refused).
+4. Part 4: a sweep much longer than its neighbours at 18:20 = the database itself was slow then (the sweeper has its
+   own pool; it shares only the database with the app).
+5. Part 5: a checkpoint or an autovacuum on a big table at 18:20, or a FATAL / `too many` line.
+6. Part 6: `backtests running` 1, or research rows written about 18:20 = S4 was working the database at that time.
+   Rows of today = S4 RAN (item 4 of his order); no row of today and 0 running = it did not run or wrote nothing.
+
+## W14b — SUPERSEDED BY W15 (never given in chat; kept as the record). Which pages are slow. Linux box: vmi3221804. Read-only (ONE line)
 
 ```
 cd /srv/brotherbot && echo "== W14b: which pages took 10 s or more in the last 90 minutes (the app's own SLOW PAGE lines) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "-- count, longest seconds, method and path --" ; docker compose logs --no-log-prefix --since 90m app 2>&1 < /dev/null | awk '{ if (match($0,/SLOW PAGE [0-9.]+s [A-Z]+ [^ ]+/)) { split(substr($0,RSTART,RLENGTH),a," "); k=a[4] " " a[5]; s=a[3]+0; c[k]++; if (s>m[k]) m[k]=s } } END { n=0; for (k in c) { printf "%d  %.1f  %s\n", c[k], m[k], k; n++ } if (n==0) print "none" }' | sort -rn | head -20 ; echo "-- SLOW PAGE lines per 10 minutes, last 4 hours --" ; docker compose logs -t --no-log-prefix --since 4h app 2>&1 < /dev/null | grep 'SLOW PAGE' | awk '{ print substr($1,12,4) "0" }' | sort | uniq -c ; echo "== W14b done =="
