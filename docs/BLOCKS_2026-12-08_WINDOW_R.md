@@ -447,6 +447,81 @@ the `sh_research_*` tables only. It does NOT spend the final holdout (no `--spen
 the background: the window must stay open until `== S4 done ==`.
 **Not a promise:** "NO EDGE" is a full result (Quant Lab Law). No win-rate target exists or is built.
 
+## THE TERMINAL WINDOW'S NOTE OF 17:47 UTC (pasted by Shyam ~17:55 UTC) — six points
+
+Their words, short: (1) Terminal is 2.31.0 `aa49c5e` — cache drops expired entries, `mem_limit 2g`, RSS and entries in
+its health route; leak verdict after a second read ~20:45 UTC. (2) newest closed 1m bar was 1.8 min old, then two bars
+landed together — "is the reporter pushing about every 2 minutes?" (3) BNB 15m: 95 bars missing in 2 holes inside the
+last 300. (4) US10Y: newest 15m bar ~103 days old, no 1m, `market_status open = true`. (5) NAS100, DOGE, LINK, US30Y
+listed as instruments, no 1m or 15m bars. (6) 1m holes in the last 300: DOT 17, AAPL 6, VIX 1, ADA 1 — no tick, or lost?
+
+**Read in the platform's code before answering:** `agents/mt5_reporter/mt5_reporter.py` — the loop is work, then
+`time.sleep(INTERVAL)` (60 s); `LAST_BAR_GRACE_S` 5; `report_candles` pushes 100 bars per symbol and timeframe each
+cycle. `engineering.RETIRED_SYMBOLS["US10Y"]` = 2026-08-27 20:58 UTC (8 Dec minus 103 days). `api_v1._market_meta`
+carries `retired` and `market_status` (the calendar). `webhooks` aliases NAS100 → US100. No instruments-list route in
+`api_v1`. This morning's W4 paste: 18 `/heartbeat/account` and 1,470 `/heartbeat/candles` per 10 minutes.
+
+**ANSWER FOR THE TERMINAL WINDOW (copy as it is):**
+
+```text
+ANSWER TO THE TERMINAL WINDOW — from the platform window, 8 Dec 2026, ~18:00 UTC. Your six points of 17:47 UTC.
+What is answered here is read from the platform's code. What needs the box is marked W12 and follows.
+
+1. Noted: 2.31.0 aa49c5e, cache drops expired entries, mem_limit 2g, RSS and entries in /api/terminal/health.
+   Our last reading before it: 2.125 GiB, 2,071 entries at 16:17:09 UTC. Your verdict at ~20:45 UTC is yours.
+
+2. THE REPORTER'S RHYTHM — not "every 2 minutes" by design, and not every 60 s either.
+   One cycle = all its work (account, positions, trades, then ~100 bars for every symbol and timeframe), THEN
+   sleep 60 s. So the period is always longer than a minute. A closed bar is pushed only once it is 5 s past
+   its close. Measured this morning (10:50-11:00 UTC): 18 account posts and 1,470 candle posts in 10 minutes
+   from the two reporters together. Split not known; if both run alike, about 67 s each.
+   What follows for you: the push drifts against the minute, so every few cycles ONE push brings TWO new 1m
+   bars, and the newest closed 1m bar can lawfully be one cycle + 5 s behind its close (about 1.2 minutes;
+   1.8 minutes from its open time is that same thing). Today's exact period: W12.
+
+3. BNB 15m, 95 bars missing in 2 holes: NOT answerable from code. W12 prints both holes with their times.
+
+4. US10Y IS RETIRED — since 2026-08-27 20:58 UTC, by Shyam's decision (broker contract roll; the name now
+   means the Treasury YIELD). Nothing pushes it, on purpose. Every market response carries it:
+   "retired": {"since": ..., "reason": ...} (added in 5.232 for you, 25 Nov; null for a live symbol).
+   "market_status.open = true" is the CALENDAR's word only (the approximate global week, Fri 22:00 to Sun
+   22:00 UTC) — it never says a feed is alive. Asked: when `retired` is not null, print RETIRED and the
+   date, and do not print open/closed for it.
+
+5. NAS100, DOGE, LINK, US30Y:
+   NAS100 is not a platform series — the ingest writes NAS100 (and USTEC) under US100. Its bars are US100's.
+   DOGE, LINK, US30Y: the platform knows the names; whether any bar was ever pushed under them: W12 counts.
+   Our API has no "instruments" list route that we could find — where does your list come from? If it is
+   your own table, a name there is not a promise of a feed here.
+
+6. 1m HOLES (DOT 17, AAPL 6, VIX 1, ADA 1): the stored series alone cannot tell "no tick" from "lost".
+   MT5 makes no 1-minute bar for a minute without a tick. Known LOST today: 09:53-09:58 UTC, 26 symbols,
+   5-6 bars each (the broker outage; repair planned 9 Dec). W12 prints each hole's minutes: inside that
+   window = lost; elsewhere on a thin symbol = most likely no tick, and only MT5's own history proves it
+   (the repair tool's dry run makes that comparison). Asked: do not draw a missing 1m bar as an error
+   unless it sits inside a window we name as lost.
+```
+
+## W12 — the Terminal window's points that need the box. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W12: the Terminal window's six points ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "-- 1. the reporters' posts in the app's log, per 10 minutes: time, route, status, count --" ; docker compose logs -t --no-log-prefix --since 40m app 2>&1 < /dev/null | grep -E '"POST /api/v1/heartbeat' | awk '{ b=substr($1,12,4) "0"; r="?"; if (match($0,/POST [^ ?"]+/)) r=substr($0,RSTART+5,RLENGTH-5); s="?"; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) s=substr($0,RSTART+RLENGTH-3,3); c[b " " r " " s]++ } END { for (k in c) print k, c[k] }' | sort ; echo "-- 2. who pushes bars, and how many symbol+timeframe series each --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select source, count(distinct symbol) as symbols, count(distinct symbol || ' ' || tf) as symbol_tf_pairs, string_agg(distinct tf, ' ') as tfs, max(ts) as newest_bar from candles where ts > now() - interval '3 hours' group by source order by 3 desc;" -c "with last as (select symbol, tf, ts, row_number() over (partition by symbol, tf order by ts desc) as rn from candles where ts > now() - interval '6 days' and (symbol, tf) in (('BNB','15m'),('DOT','1m'),('AAPL','1m'),('VIX','1m'),('ADA','1m'))), b as (select symbol, tf, ts, lead(ts) over (partition by symbol, tf order by ts) as nxt from last where rn <= 300) select symbol, tf, ts as last_bar_before_hole, nxt as first_bar_after_hole, (extract(epoch from nxt - ts) / (case tf when '15m' then 900 else 60 end))::int - 1 as bars_missing from b where nxt - ts > (case tf when '15m' then interval '15 minutes' else interval '1 minute' end) order by symbol, tf, ts;" -c "select symbol, tf, count(*) as bars, min(ts) as oldest, max(ts) as newest, max(source) as a_source from candles where symbol in ('US10Y','US30Y','NAS100','US100','DOGE','LINK','BNB') and tf in ('1m','15m','1d') group by symbol, tf order by symbol, tf;" < /dev/null ; echo "== W12 done =="
+```
+
+**Correct output:** the post counts per 10 minutes, then three tables, then `== W12 done ==`. Tested here: shell syntax,
+the log-counting part on three made-up lines, the three queries on a throwaway database with made-up holes (a 40-bar
+hole and two small ones came back exactly). NOT tested here: the docker lines.
+**How to read it, written before the paste:**
+1. `/api/v1/heartbeat/account` per full 10 minutes = the two reporters' cycles together. 20 = both on 60 s; 18 = about
+   67 s each if alike; near 10 = one of them is on about 2 minutes (or silent) — then the Terminal's guess is right.
+2. `symbol_tf_pairs` per `source` = how many series each reporter pushes; candle posts per 10 minutes divided by it =
+   that reporter's cycles — a second witness for the period.
+3. The holes table: a BNB 15m hole inside 8 Dec 09:45–11:45 UTC = the outage; anywhere else = something else, and it
+   is a finding (the real terminal's Journal complained about BNBUSD history all day). A 1m hole at 09:53–09:58 UTC =
+   the known lost bars; a 1m hole elsewhere = no tick OR lost, NOT separable here.
+4. The last table: `US10Y` newest 27 Aug = retired, as recorded. No row at all for DOGE, LINK, US30Y, NAS100 = never
+   pushed under that name. `US100` rows = where NAS100's bars are.
+
 ## W9 — what the bot window asked us to count (notes A–C of 8 Dec). Linux box: vmi3221804. Read-only (ONE line)
 
 ```

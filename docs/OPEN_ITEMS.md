@@ -1,4 +1,21 @@
-## 2026-12-08 (window R, ~16:25 UTC) — 5.265 IS ON THE BOX, THE SWAP FILE IS ON, W11 READ: EVERY RULE MET. S4 STARTED OR NOT: NOT KNOWN. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, ~18:05 UTC) — THE TERMINAL WINDOW'S SIX POINTS (17:47 UTC): THREE ANSWERED FROM CODE, W12 HANDED OVER FOR THE REST. S4 STILL NOT WITNESSED. READ THIS ENTRY FIRST
+
+- **Their note and our answer are in the blocks file, copy-ready.** Terminal is 2.31.0 `aa49c5e` (cache drops expired
+  entries, `mem_limit 2g`); their leak verdict comes after a read at ~20:45 UTC. Theirs.
+- **Answered from code:** (2) the reporter's cycle is work + 60 s sleep, so over a minute; 18 account posts per 10
+  minutes from both reporters this morning; two 1m bars in one push is the drift of that, not a fault. (4) US10Y is
+  RETIRED since 2026-08-27 20:58 UTC and every market response says so in `retired`; `market_status.open` is the
+  calendar only. (5) NAS100 is stored as US100.
+- **OPEN — needs W12 (read-only, not yet pasted):** today's real push period; where BNB's two 15m holes (95 bars) are;
+  the minutes of the 1m holes of DOT 17, AAPL 6, VIX 1, ADA 1; whether DOGE, LINK, US30Y ever had a bar.
+- **OPEN — "no tick or lost" cannot be decided from the stored series.** Only MT5's own history can: the repair
+  tool's dry run (9 Dec, README R2 ceremony) is that comparison. Until then only 09:53–09:58 UTC is KNOWN lost.
+- **FOUND, NOT FIXED — the platform has no route that lists its instruments.** The Terminal shows names (NAS100, DOGE,
+  LINK, US30Y) for which this platform may hold no series. Where its list comes from: asked of them. If a list route
+  is wanted here, it is a small new read route — his decision, not built.
+- **S4:** still no output seen. Everything else of the ~16:25 entry below stands.
+
+## 2026-12-08 (window R, ~16:25 UTC) — 5.265 IS ON THE BOX, THE SWAP FILE IS ON, W11 READ: EVERY RULE MET. S4 STARTED OR NOT: NOT KNOWN.
 
 - **WITNESSED (his paste; W11 box clock 16:17:09 UTC), read-back in the blocks file:** `app 5.265  sweeper 5.265  head
   7e64752`; swap 4,095 MB on and in fstab; the sweeper's `memory` and `memory+swap` are both 3,221,225,472 (its cap is
