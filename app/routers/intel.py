@@ -967,7 +967,8 @@ def metal_page(request: Request, symbol: str = "",
                db: Session = Depends(get_db),
                user: User = Depends(current_user)):
     """🥇 METAL ANALYSIS (v5.105) — the NRTR Gold/Silver EA's own observed
-    state, displayed. ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL. The page
+    state, displayed. ANALYSIS ONLY — NOT A TRADE SIGNAL (DEMO or LIVE is the
+    EA's own `account_mode`, 5.264). The page
     reads `services/metal_analysis` and nothing else reads it: no lane,
     council, planner, slot or executor. Renders with telemetry absent
     (every row UNKNOWN) rather than inventing a value."""
@@ -985,7 +986,8 @@ def crypto_page(request: Request, symbol: str = "",
                 user: User = Depends(current_user)):
     """🪙 CRYPTO ANALYSIS (v5.107) — the NRTR crypto EA's own observed
     state, one tab per coin that reports (BTC / ETH / LTC always, every
-    altcoin that has spoken). ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL.
+    altcoin that has spoken). ANALYSIS ONLY — NOT A TRADE SIGNAL; the
+    account (DEMO or LIVE) is the EA's own `account_mode` (5.264).
     Reads `services/crypto_analysis` and nothing else reads it. Renders
     with telemetry absent (every row UNKNOWN) rather than inventing a
     value."""
@@ -1003,8 +1005,9 @@ def forex_page(request: Request, symbol: str = "",
                user: User = Depends(current_user)):
     """💱 FOREX ANALYSIS (v5.115) — the NRTR forex EA's own observed
     state, one tab per pair that reports (the seven USD majors always,
-    every cross or exotic that has spoken). ANALYSIS ONLY — DEMO — NOT A
-    TRADE SIGNAL. Reads `services/forex_analysis` and nothing else reads
+    every cross or exotic that has spoken). ANALYSIS ONLY — NOT A TRADE
+    SIGNAL; the account (DEMO or LIVE) is the EA's own `account_mode`
+    (5.264). Reads `services/forex_analysis` and nothing else reads
     it. Renders with telemetry absent (every row UNKNOWN) rather than
     inventing a value."""
     from app.services.forex_analysis import board

@@ -1,3 +1,46 @@
+## 5.264 — the EA pages say which account the EA runs on: LIVE — REAL MONEY when the EA says `real`, never a fixed "DEMO"
+
+**No schema change. No migration. No threshold moved. Nothing here writes a row or reaches an executor.** Words on
+three pages are now read from a column those pages already read. The pages stay ANALYSIS ONLY — NOT A TRADE SIGNAL.
+
+**The evidence (Shyam's paste of block W9, box clock 2026-12-08 14:33:39 UTC).** `metal_telemetry`, by EA and
+`account_mode`: CryptoScalper **real** 152,423 kept (newest 17 s old), ForexScalper **real** 136,910 (37 s),
+MetalScalper **real** 42,793 (38 s); **demo** 126 + 6 kept, the newest from 10 Oct 2026 (58 days old), none for
+metals. So every snapshot the three pages have drawn for weeks came from a real-money account — under a header that
+read `MODE: ANALYSIS ONLY — DEMO`, a label `ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL`, plans marked `OBSERVED FROM
+DEMO EA`, a witness sentence "on a DEMO MT5" and a footer "the witness must be a DEMO account". The truth was on
+the page only as one small red note. Shyam's decision of 8 Dec 2026 (relayed in the bot window's note C): that
+terminal keeps running on real money — **show it as LIVE**.
+
+**Why it said DEMO (code read).** The words were constants: `LABEL`, `OBSERVED`, two strings in each board, three
+lines of `dash/metal.html`. One word carried two facts — "this page is analysis only" (true, a property of the
+platform) and "the EA is on a demo account" (a reading, and false).
+
+**What changed.**
+- `metal_analysis.account_words(account_mode, has_row)` — the one place the account's words are made:
+  `real` → **LIVE — REAL MONEY**, `demo` → **DEMO** (word for word as before), any other value → **ACCOUNT MODE NOT
+  STATED**, no snapshot → **ACCOUNT NOT KNOWN**. Nothing is inferred from a server name, a balance or a missing key.
+- `/metal`, `/crypto`, `/forex`: the header reads `MODE: ANALYSIS ONLY · ACCOUNT: <word>` (rose when LIVE); the
+  label, the plans' and swing cards' provenance, the witness and authority sentences follow the newest snapshot of
+  the symbol shown. The red note now reads "REAL ACCOUNT IS REPORTING — real money, LIVE by the owner's decision of
+  8 Dec 2026; every figure below is a real account's". The section "DEMO EA / MT5 STATUS" is "EA / MT5 STATUS".
+- The law text "the witness must be a DEMO account · there is no automatic path from DEMO to REAL" is removed from
+  the footer by that decision; in its place: "the account (DEMO or LIVE) is the EA's own statement in each
+  snapshot · this page sends nothing to any account".
+- The telemetry doors' answer: **`label` keeps its value** (the sender is an EA on real money whose source was not
+  read from here — append-only); a new key `account_word` is added beside it.
+
+**Not changed, on purpose.** `quality()` (FRESH / STALE / UNKNOWN, the two clocks), every section's rows, the door's
+refusals, retention, and the fact that no lane, council, planner, slot or executor reads this table. With no
+snapshot the page used to say DEMO; it now says ACCOUNT NOT KNOWN — `tests/test_metal_analysis_5105.py` carries
+that one changed expectation and the renamed section title.
+
+**Not seen.** Whether the EAs' own payload `label` still says "DEMO" on the real account (the page shows it only in
+the raw fold-out, verbatim). Whether the EA reads the door's answer at all.
+
+**Proof.** `tests/test_ea_account_mode_5264.py` (four tests, all watched failing on 5.263 first); the page was
+rendered with a `real` snapshot and its account lines read.
+
 ## 5.263 — a terminal that runs is not a terminal that is connected: the board goes RED when a reporter says its MT5 has no broker
 
 **No schema change. No migration. No threshold moved.** One watcher reads one more field of a row it already reads;

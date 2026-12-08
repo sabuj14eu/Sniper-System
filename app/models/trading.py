@@ -1723,10 +1723,10 @@ class InstrumentSpec(Base):
 
 class MetalTelemetry(Base):
     """v5.105 — 🥇 METAL ANALYSIS: one heartbeat snapshot from the NRTR
-    Gold/Silver EA (`NRTR_QML_MetalScalper`, a DEMO data witness on the
-    Windows box). The payload is stored VERBATIM, append-only, under the
+    Gold/Silver EA (`NRTR_QML_MetalScalper`, a data witness on the
+    Windows box; DEMO or LIVE is what its `account_mode` says, 5.264). The payload is stored VERBATIM, append-only, under the
     platform's own receipt clock; every field the page shows is read from
-    it and labelled OBSERVED. ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL:
+    it and labelled OBSERVED. ANALYSIS ONLY — NOT A TRADE SIGNAL:
     no reader of this table is a planner, a council, a lane, a slot or an
     executor (tests over the import graph), and nothing here is ever a
     level, a gate or a threshold of the platform's own."""

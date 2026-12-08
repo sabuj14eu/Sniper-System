@@ -130,9 +130,10 @@ def test_the_page_renders_with_telemetry_absent_and_says_unknown_not_a_value(cli
         page = user_client.get(f"/metal?symbol={sym}")
         assert page.status_code == 200
         text = page_content(page.text)
-        assert "ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL" in text and "NOT A TRADE SIGNAL" in text
+        # 5.264: with no snapshot the account is NOT KNOWN — the page no longer says DEMO on nobody's word
+        assert "ANALYSIS ONLY — ACCOUNT NOT KNOWN — NOT A TRADE SIGNAL" in text and "NOT A TRADE SIGNAL" in text
         assert "DATA: <b>UNKNOWN</b>" in text and f"NO TELEMETRY RECEIVED for {sym}" in text
-        assert "OBSERVED FROM DEMO EA" in text
+        assert "OBSERVED FROM EA (ACCOUNT NOT KNOWN)" in text and "DEMO EA" not in text
     v = view(None, "GOLD", datetime.now(timezone.utc))
     assert v["quality"]["state"] == "UNKNOWN" and v["has_data"] is False and v["plans"] == [] and v["raw_json"] == ""
     by_title = {s["title"]: {r["k"]: r["v"] for r in s["rows"]} for s in v["sections"]}
@@ -224,7 +225,7 @@ def test_a_fresh_snapshot_is_shown_as_the_eas_words_with_provenance(client, user
         assert by_title["OBSERVED EA STATE"]["EA banner"].startswith("SCALP BUY NOW")
         assert by_title["M5 REGIME / STRUCTURE"]["reasons"] == "none", "an explicitly empty reason list is a fact, not silence"
         assert by_title["OBSERVED EA STATE"]["EA final reason"] == "none"
-        assert by_title["DEMO EA / MT5 STATUS"]["account mode"] == "DEMO" and by_title["DEMO EA / MT5 STATUS"]["EA version"] == "1.6.0"
+        assert by_title["EA / MT5 STATUS"]["account mode"] == "DEMO" and by_title["EA / MT5 STATUS"]["EA version"] == "1.6.0"
         assert by_title["EA RECORD (its loaded history)"]["scalp"] == "94 done · 60 won · 34 lost · n<100 = early"
         assert len(v["plans"]) == 2 and all(p["provenance"] == "OBSERVED FROM DEMO EA" for p in v["plans"])
         assert v["plans"][0]["slot"] == "QML M5" and v["plans"][0]["entry"] == "4147.5" and v["plans"][0]["placed"] == "yes"

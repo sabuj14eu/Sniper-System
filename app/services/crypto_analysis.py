@@ -4,7 +4,7 @@ rule `crypto-analysis-v1`).
 Shyam, 2026-10-03, after the metal page: "you need to make another 4 page
 for BTC, ETH, LTCUSD and any best altcoin". One page, every coin that
 reports as a tab: `NRTR_QML_CryptoScalper.mq5` (the metal EA's derived
-twin, DEMO, on the Windows box) POSTs the same snapshot the metal EA
+twin, on the Windows box; DEMO or LIVE is its own `account_mode`, 5.264) POSTs the same snapshot the metal EA
 sends — plus `asset_class: crypto` and `coin: BTC | ETH | LTC | ALT` —
 to `POST /webhooks/crypto/telemetry`. Stored VERBATIM in the same
 `metal_telemetry` table under a canonical coin ticker (BTC, ETH, LTC,
@@ -17,8 +17,8 @@ this module IS the metal read model with a different canonical symbol
 and one extra section (COIN PROFILE / BTC LEAD): not a signal, not a
 gate, not a threshold, not cross-asset (a BTC snapshot says nothing
 about ETH, and the EA's own BTC-lead reading is shown as the EA's word,
-never used by the platform). Freshness, the two clocks and the DEMO flag
-are `metal_analysis.quality`, untouched.
+never used by the platform). Freshness, the two clocks and the account-mode
+flag are `metal_analysis.quality`, untouched.
 """
 from __future__ import annotations
 
@@ -29,7 +29,6 @@ from sqlalchemy.orm import Session
 from app.models.trading import MetalTelemetry
 from app.services.market_time import aware
 from app.services.metal_analysis import (
-    LABEL,
     UNKNOWN,
     _rows,
     _sec,
@@ -127,13 +126,15 @@ def board(db: Session, selected: str = "", now: datetime | None = None) -> dict:
     symbols = symbols_reporting(db)
     selected = selected.upper() if selected.upper() in symbols else symbols[0]
     views = {s: view_crypto(latest_row(db, s), s, now) for s in symbols}
-    return {"rule": RULE, "label": LABEL, "source": SOURCE, "symbols": symbols, "selected": selected,
+    acct = views[selected]["account"]            # 5.264: the account is what the newest snapshot says it is
+    return {"rule": RULE, "label": acct["label"], "account": acct, "source": SOURCE, "symbols": symbols,
+            "selected": selected,
             "view": views[selected], "views": views,
             "counts": {s: count_rows(db, s) for s in symbols}, "now": now,
             "swing_cards": swing_cards(db, now),
             "title": "🪙 CRYPTO ANALYSIS", "path": "/crypto", "door": "/webhooks/crypto/telemetry",
-            "witness": "The NRTR crypto EA (BTC / ETH / LTC / altcoins) on a <b>DEMO</b> MT5",
+            "witness": f"The NRTR crypto EA (BTC / ETH / LTC / altcoins) on {acct['on']}",
             "tabs": [{"symbol": s, "label": f"{(views[s]['broker_symbol'] or (s + 'USD'))} · {s}"} for s in symbols],
-            "authority": ("a DEMO EA's own observed state, stored verbatim and displayed — it creates, confirms and "
+            "authority": (f"{acct['whose']} own observed state, stored verbatim and displayed — it creates, confirms and "
                           "modifies nothing: no signal, no level, no gate, no threshold; the lanes, council, planner "
                           "and executor never read it, and a coin's snapshot says nothing about any other coin")}

@@ -298,6 +298,83 @@ tested here on a throwaway database with made-up rows; the log line's `awk` on t
 6. The key NAMES of v7's newest heartbeat (no values). `pullback_systems` among them = card A4 can READ the v4 switch.
 The last section counts what the app answered to the EAs since the app started: anything but 200 is a refusal of ours.
 
+## W9 READ-BACK (his paste, box clock 2026-12-08 14:33:39 UTC)
+
+| Table | What the paste says | Read by the rule written above |
+|---|---|---|
+| 1 senders, 3 days | NQ-EA 9,472 posts (3,375 distinct id+symbol+status) · BS-MT5 160 (43) · BSv18 21 (21) · BSv7 8 (8) | the MT5 sensor posted; Pine's two senders post each event once |
+| 2 same post again within 5 s | NQ-EA 2,567 · BS-MT5 23 (first 6 Dec 02:01:27, last 8 Dec 13:02:49 UTC) | **the row exists: the same MT5-sensor post did reach us again inside 5 s, 23 times.** WHY is not in the paste — see below |
+| 3 EA account mode | Crypto **real** 152,423 kept, newest 17 s · Forex **real** 136,910, 37 s · Metal **real** 42,793, 38 s · demo: 126 + 6 kept, newest 10 Oct | all three EAs run on real money and are arriving; the pages' fixed "DEMO" is false → **5.264** |
+| 4 telemetry stored per hour, 8 Dec | no hour missing 00–14 UTC. Crypto 420–472 an hour, forex 391–474, metal 123–143 (hour 00 about half: the app restarted 00:20; hour 14 was 33 minutes old) | no hole the size of an outage. Forex 08–11 UTC is 391–409 beside 431–474 — thinner, cause NOT known |
+| 5 bars 07:51–08:11 | 21 of 21 for 27 symbols · 18 for 2 (example ADA) · 14 for 1 (AAPL) | **the first outage's 1-minute hole is healed for 27 symbols.** ADA-type and AAPL: whether they print every minute at that hour is NOT known |
+| 6 v7 heartbeat keys | 28 key names; `source_gate`, `engine_arm`, `independent_engines`, `trade_mode` are there; **`pullback_systems` is NOT** | card A4 cannot read the v4 switch today. Asked of the bot window (below) |
+| app log since restart | crypto 200 ×177 · forex 200 ×156 · metal 200 ×50 | since ~14:20 UTC our door refused no telemetry post. Before 14:20 the log went with the old container: NOT SEEN |
+
+**Table 2, said straight.** My rule said "a row = the doubled sensor reaches us twice". The row is there, so the same
+post does arrive again. But the paste carries a second sender nobody has called doubled (NQ-EA) with the same
+pattern at a higher share (2,567 of 9,472 = 27 %; BS-MT5 23 of 160 = 14 %), and a sensor that sent EVERY event twice
+would show near half its posts as "again" (about 80 of 160), not 23. Also 160 posts make only 43 distinct
+id+symbol+status: 117 repeats, of which 94 arrive LATER than 5 s — a re-send habit of the sensor itself would look
+exactly like that. **Verdict: repeats PROVEN, cause CANNOT SEPARATE from this side** (second process vs the sensor's
+own re-send). By the door's code a repeat does not make a second Signal row (one row per id; `duplicate_ingest` is
+recorded) — that is code read, not counted on the box. My rule was too simple; that is my error, not the paste's.
+
+**Not measured:** the size of `metal_telemetry` (332,126 kept rows with a whole JSON snapshot each).
+
+## ADDITION FOR THE BOT WINDOW — after W9 (copy as it is)
+
+```text
+ADDITION FOR THE BOT WINDOW — from the platform window, 8 Dec 2026, after W9 (box clock 14:33 UTC).
+Answers to what your notes A, B, C asked us to count. Nothing on the VPS or in your repos was touched from here.
+
+1. ASKED OF YOU (small, append-only): put `pullback_systems` in v7's heartbeat.
+   The newest v7 heartbeat (14:31:58 UTC) has 28 keys. `source_gate`, `engine_arm`, `independent_engines`,
+   `trade_mode` are there; `pullback_systems` is not. So the platform's Sources card "v7 · raw Pine mirror" can
+   only read `source_gate`, and it said ARMED from 05:04 to 13:18 UTC today while your v4 switch was empty.
+   When the key is in the heartbeat (same value /health gives), tell us the commit and the time it went live;
+   the card will then READ it. We will not type your ON/OFF times into the platform by hand.
+
+2. THE DOUBLED C:\MT5_sensor — counted at our signal door, three days:
+     BS-MT5: 160 posts, 43 distinct (id + symbol + status); the same post again within 5 s: 23 times
+             (first 6 Dec 02:01:27 UTC, last 8 Dec 13:02:49 UTC).
+     NQ-EA (for comparison): 9,472 posts, 3,375 distinct; again within 5 s: 2,567 times.
+   So repeats are real, but we cannot say the second process is the cause: a sensor sending every event twice
+   would repeat about 80 of 160, not 23, and 94 of its repeats come later than 5 s. Verdict here: CANNOT SEPARATE.
+   What would separate it is on your side: does the sensor re-send the same status by design, and does each of
+   the two processes send? (By our door's code a repeat makes no second signal row. Read, not counted.)
+   Nothing is asked to be stopped.
+
+3. THE NRTR EAs ON C:\MT5_real — what they tell us about themselves:
+     CryptoScalper  account_mode real   152,423 snapshots kept   newest 17 s old
+     ForexScalper   account_mode real   136,910                   newest 37 s old
+     MetalScalper   account_mode real    42,793                   newest 38 s old
+   (demo snapshots: 132 kept, the newest from 10 Oct.) All three are arriving. Our three pages said "DEMO" in a
+   fixed header; release 5.264 (built, not merged, not on the box) makes them say LIVE — REAL MONEY from the EA's
+   own word, as Shyam decided.
+   Two things we could not see, if you know them:
+     a) does the EA read the BODY of our answer, or only the HTTP status? (We kept the answer's `label` key
+        exactly as it was and only added a key, in case it does.)
+     b) does the EA's own payload still carry label "ANALYSIS ONLY - DEMO" on the real account?
+
+4. "NQ telemetry: POST failed" IN THE REAL TERMINAL'S LOG — not a refusal of ours, as far as we can see:
+   every hour of 8 Dec has stored snapshots (crypto 420-472 an hour, forex 391-474, metal 123-143), and since
+   the app's restart at about 14:20 UTC every telemetry post was answered 200 (177 + 156 + 50). The app's log
+   before 14:20 is gone with the old container, so earlier refusals are NOT SEEN, not excluded. Forex is a
+   little thinner 08-11 UTC (391-409). To match them we need only the TIMES of a few "POST failed" lines from
+   the Experts log (UTC or VPS clock, say which). No payloads, no account details.
+
+5. THE FIRST OUTAGE (07:51-08:11 UTC): its 1-minute hole is healed, 27 symbols have 21 of 21 bars.
+   The second outage's hole (09:53-09:58 UTC, 26 symbols, 5-6 bars each) is still open; repair is planned from
+   9 Dec with mt5_repair.py, dry run first, apply only on Shyam's word with a fresh backup.
+
+6. YOUR ALARM IS LOUD NOW: 5.262 + 5.263 are on the box since about 14:20 UTC. When a reporter says "MT5
+   running, not connected to its broker", the engineering board goes RED and opens an incident, with the MT5
+   login in the line. Not yet seen firing: it needs an outage.
+
+Still open from you, no hurry: C:\MT5_real writes 190-340 MB of Journal a day. It is a real-money terminal; we
+hand over nothing for it without a witness of it and Shyam's word.
+```
+
 ## ANSWER TO THE BOT WINDOW'S NOTES A, B, C (copy as it is)
 
 From the platform window (R), 2026-12-08 13:40 UTC. Your notes A, B, C read on `brother-developer` main `ef20950`.
@@ -378,7 +455,80 @@ session closes) can have happened.
 pushes no candle (every symbol's newest bar is frozen; which of its settings keeps it silent is NOT READ). It could. Two sources would
 have kept the charts alive this morning; it also means two writers of the same bars. Not proposed until asked.
 
-## NOTE FOR THE TERMINAL WINDOW (copy as it is) — REPLACES the note of 10:30 UTC
+## NOTE FOR THE TERMINAL WINDOW — 14:30 UTC, ONE NOTE, REPLACES EVERY EARLIER ONE (copy as it is). Given to Shyam in chat 14:30 UTC
+
+```text
+NOTE FOR THE TERMINAL WINDOW — from the platform window, 8 Dec 2026, 14:30 UTC.
+This replaces every earlier note of today. Nothing in your repository was edited from here.
+
+1. "TERMINAL NOT UPDATE DATA" THIS MORNING WAS NOT YOUR FAULT.
+   The platform's own candles froze because the MT5 terminal that feeds them (account 52834417, Windows VPS)
+   lost its broker connection. Proven from the terminal's Journal:
+     07:51:15 -> 08:11:03 UTC   (20 min)
+     09:52:20 -> 11:38:52 UTC   (1 h 46 min)
+   Cause: the broker's access server, not the VPS, not the platform, not you. The reporter kept posting the same
+   frozen bars and the platform answered 200. Your adapter reached the platform in 0.13 s with 0 errors.
+   State now: candles are current again since 11:39 UTC. 5m, 15m and 1h are whole. The 1-minute series has a hole
+   of five or six bars per symbol (09:53-09:58 UTC, 26 symbols) and a 09:52 bar holding only 20 seconds of ticks;
+   repair is planned from 9 Dec. If a chart of yours looks odd in those minutes, that is why.
+
+2. WHAT IS YOURS IN IT — the screen gave no sign.
+   For 106 minutes the newest bar was up to an hour and a half old and nothing on the chart said so.
+   Asked: when the last closed bar is older than a few of its own timeframes on an open market, say it in words
+   on the chart (Freshness Law: stale data must never look like a valid reading). Do you already have that, and
+   did it show? Not seen from here.
+   Also: bars stored half-formed during the outage were later overwritten under the SAME bar time. Your cache key
+   is ...:{last bar time}:{n} — same key, different prices. The 15 s life covers it; say if anything of yours keeps
+   a bar longer.
+
+3. SHYAM'S TRADING PANEL — he reads it as "Trading not refresh".
+   For silver it shows SMART SCALP SELL SS-SELL-20261201213000 (15m bar 1 Dec 21:30 UTC, BACKFILL, "take profit 1
+   hit, then stop loss", closed 6.7 d ago) while "price now" reads 45.081 from the 13:30 UTC 1-minute bar.
+   So the price refreshes; the idea is a week old and finished. Asked:
+     a) is that truly the newest idea your indicator copy has for silver, or did the recorder stop adding new ones
+        (the card says: recorded 51 LIVE, 60 BACKFILL, all instruments)?
+     b) should a finished, week-old BACKFILL idea be the first thing the panel shows, or should it say
+        "no current idea" above it? He takes the top card as "now".
+
+4. YOUR MEMORY — measured four times on the box (UTC):
+     7 Dec 21:52:52  started (after the kernel killed the process at 3.0 GB)
+     8 Dec 10:56:23  4.546 GiB after 13.06 h                     = 0.35 GiB an hour
+     8 Dec 11:03:41  THE PROCESS DIED; Docker restarted it 11:03:43 (restarts 1 -> 2). Killer not seen
+                     (dmesg unreadable); the box had 894 MB available seven minutes earlier, no swap.
+     8 Dec 11:10:16  348.2 MiB, cache entries 683
+     8 Dec 11:19:09  420.7 MiB, cache entries 746 (hits 10,200, misses 7,474)
+     8 Dec 12:05:09  690.7 MiB                                   = +270 MiB in 46 min, 0.35 GiB an hour again
+   Same slope before and after the restart. Cache entries rise and never fall; about one miss in ten makes a new
+   key, and a new key stays for ever.
+   Read in your code (branch claude/vibrant-albattani-kxhfwv, 7675020, 2.30.1), NOT measured as the cause:
+   adapter/signalmesh_terminal/cache.py — TTLCache._store never loses an entry; routes.py puts the newest bar's
+   time in the key (smc:, studies:, swing:, zigzag:, strategies:), so every new closed bar makes new keys.
+   At this rate you are back at 4.5 GiB about 00:00 UTC tonight.
+
+5. ASKED OF YOU, your decision how:
+     a) drop expired cache entries on write, or cap the store; put `entries` and the process RSS in
+        /api/terminal/health, before and after, so the fix is a measurement;
+     b) a mem_limit on your container — today it has none, so your leak is paid by the whole box;
+     c) the staleness words of point 2;
+     d) the two answers of point 3.
+   The check afterwards (open route): GET /api/terminal/health -> adapter.cache.entries, read twice a few hours
+   apart with docker stats. Flat entries + flat memory = fixed. Flat entries + rising memory = the cache was not
+   the leak; look at the recorder's series, the notifier, the journal reads.
+
+6. FOR YOUR INFORMATION — the platform changed today (5.262 + 5.263, deployed about 14:20 UTC):
+     - the sweeper's memory fix (ours, not yours): it was dying at its own 3 GB cap, 11 times;
+     - the platform's board now goes RED when an MT5 terminal reports "running, not connected to its broker".
+   No route you read changed. /api/v1/sources/senders may answer slower or older than usual today: its snapshot
+   is not yet warmed by the sweeper (known, next on our list).
+   One more fact for your labels: the terminal C:\MT5_real on that VPS is a LIVE, real-money account (Shyam's
+   decision of 8 Dec: it keeps running). Anything of yours that says "demo" for the NRTR EAs is wrong for it.
+```
+
+**One line to add after W9 (optional):** all three NRTR EAs report `account_mode: real` (newest 17–38 s old at 14:33 UTC);
+the platform's `/metal`, `/crypto`, `/forex` header changes from DEMO to LIVE in 5.264 (built, not merged). No route
+the Terminal reads changes.
+
+## NOTE FOR THE TERMINAL WINDOW of ~11:40 UTC — SUPERSEDED by the 14:30 note above (kept as the record)
 
 From the platform window, 2026-12-08 ~11:40 UTC. Nothing in your repository was edited from here.
 

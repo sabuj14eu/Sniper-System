@@ -1,4 +1,30 @@
-## 2026-12-08 (window R, ~14:25 UTC) — 5.262 + 5.263 ARE ON THE BOX: D2 WITNESSED (`app 5.263  sweeper 5.263  head b73e541`). W8 OWED — THE FIX IS NOT YET PROVEN. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, ~15:10 UTC) — W9 PASTED AND READ. 5.264 BUILT (EA pages say LIVE — REAL MONEY), NOT MERGED, NOT ON THE BOX. W8 STILL OWED. READ THIS ENTRY FIRST
+
+- **W9 (box clock 14:33:39 UTC), read-back in the blocks file.** All three NRTR EAs report `account_mode: real`
+  (332,126 kept snapshots, newest 17–38 s old); demo rows end 10 Oct. Telemetry stored every hour of 8 Dec; every
+  telemetry post since the ~14:20 restart answered 200. The first outage's 1-minute hole (07:51–08:11) is healed for
+  27 symbols. v7's heartbeat has NO `pullback_systems` key.
+- **5.264 — BUILT on PR 180's branch, waits for Shyam's word to merge.** `/metal`, `/crypto`, `/forex` read the
+  account word from the newest snapshot: LIVE — REAL MONEY / DEMO / NOT STATED / NOT KNOWN. No schema change, no
+  migration. The door's answer keeps `label` as it was and adds `account_word`. Deploy line only after a fresh
+  read-only witness of the box (LIVE BEFORE COMMAND) — none is written yet.
+- **OPEN — the MT5 sensor's repeated posts.** 23 of 160 BS-MT5 posts arrived again within 5 s, 117 repeats in all on
+  43 distinct id+symbol+status. Cause CANNOT SEPARATE from this side (second `C:\MT5_sensor` process vs the sensor's
+  own re-send). Asked of the bot window. My pre-written rule for that table was too simple (my error).
+- **OPEN — card A4 on `/sources`** said ARMED 05:04–13:18 UTC while v4 was off. It can only be fixed by READING
+  `pullback_systems`; the bot window is asked to add the key to the heartbeat (append-only). Nothing built here
+  until it is there.
+- **OPEN — the EAs' "POST failed" lines.** Not a refusal seen at our door; the app log before 14:20 UTC is gone.
+  Needs the times from the Experts log (asked of the bot window).
+- **OPEN, NOT MEASURED — `metal_telemetry` keeps 332,126 whole snapshots.** Size on disk not read; retention as
+  designed in 5.105+ not re-read today. A read-only size line belongs in the next witness.
+- **NOT SEEN:** whether the note for the bot window and the note for the Terminal window were sent.
+- **Order after this:** W8 (proves or disproves 5.262) → his word on 5.264 → witness → deploy line → 1-minute repair
+  of 8 Dec (from 9 Dec, dry run first) → `source-cards` in the sweeper → swap 4 GB (his yes, sudo) → S4 as its OWN
+  command. Stock Hunter and Crypto Hunter stay on their 5.261 images until then; no win-rate target is built for
+  them (Quant Lab Law).
+
+## 2026-12-08 (window R, ~14:25 UTC) — 5.262 + 5.263 ARE ON THE BOX: D2 WITNESSED (`app 5.263  sweeper 5.263  head b73e541`). W8 OWED — THE FIX IS NOT YET PROVEN.
 
 - **Witnessed (his paste of D2's end):** `brotherbot-sweeper Built`, db Healthy, app and sweeper Started, last line
   `app 5.263  sweeper 5.263  head b73e541`. The paste starts at the end of the build; the line's first print
