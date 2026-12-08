@@ -29,7 +29,9 @@
   {{ stat('Latency', vps.latency_ms|round|int ~ ' ms', tone='bad' if live and vps.latency_ms > 200 else '') }}
 </div>
 <div class="flex flex-wrap gap-3 mb-6">
-  {{ flag('Internet ' + ('✓' if vps.internet_ok else '✗'), vps.internet_ok) }}
+  {# 5.263 — the only sender is the MT5 reporter and it sends terminal_info().connected: the TERMINAL's link to its
+     broker, not the VPS's internet. On 8 Dec the VPS had internet all morning and this read "Internet ✗". #}
+  {{ flag('Broker connection ' + ('✓' if vps.internet_ok else '✗'), vps.internet_ok) }}
   {{ flag('EA ' + ('running' if vps.ea_running else 'stopped'), vps.ea_running) }}
   {{ flag('MT5 ' + ('running' if vps.mt5_running else 'stopped'), vps.mt5_running) }}
   {{ flag('Auto-reconnect ' + ('on' if vps.auto_reconnect else 'off'), vps.auto_reconnect, 'yellow') }}

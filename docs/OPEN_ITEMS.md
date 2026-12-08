@@ -1,4 +1,51 @@
-## 2026-12-08 (window R, ~11:50 UTC) — WIN1 PASTED: 52834417 CAME BACK BY ITSELF AT 11:38:52 UTC AFTER 1 h 46 min. NOT A LOGIN FAULT. FEED BACK (W6); A SMALL 1-MINUTE HOLE IS OPEN. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, 13:45 UTC) — D1 NOT RUN (his word). BOT NOTES A, B, C READ. 5.263 BUILT (board RED on "no broker"), NOT MERGED. READ THIS ENTRY FIRST
+
+- **Shyam, 13:25 UTC: "i did not update your last command in box".** The box is still on 5.261 with the sweeper at its
+  cap. D1 is unchanged, but its witness (W7, 12:05 UTC) is now old: **W7 again, then D1, then W8.** If 5.263 is merged
+  before D1 is run, D1's version check stops it — a new line is owed then.
+- **Bot window's notes A, B, C (`brother-developer` main `ef20950`, `docs/MESSAGE_TO_UI_SIDE_2026-12-08_{A,B,C}.md`), READ:**
+  - USTEC sell #2155083748 closed at its target 11:39:30 UTC, +88.30. v7 logged NOTHING about the outage; `/health`
+    said ok. "Your card is the alarm — keep it loud."
+  - **Three outages on 8 Dec, the broker's access servers:** UK-Demo 07:51:15–08:11:03 and 09:52:20–11:38:52 UTC
+    (52834417 and the MT5 sensor's login together); NY.01 05:47:13–06:01:55 UTC (52901228 alone).
+  - **`C:\MT5_real` is the LIVE account (13132434, `ICMarketsEU-MT5-5`), the three NRTR EAs. SHYAM'S DECISION OF
+    8 DEC, relayed by the bot window: "keep it running, yes" — show it as LIVE, never demo.** Owed since 11 Oct; given.
+  - `C:\MT5_sensor` runs twice and its account is logged in twice; its signals reach only US, not v7 or the brain.
+  - **v4 (v7 trades Pine's PULLBACK): ON 6 Dec 18:46:44 → 8 Dec 05:04:22 UTC · OFF → 13:18:47 · ON from 13:18:47
+    UTC.** 4 arrived, 3 passed, 2 stopped by v7's loss pause, 1 traded (EURUSD buy +22.56). First read 13 Dec.
+    The off was theirs (an undo line of their own block removed the `.env` line; the box's automatic upgrade
+    restarted v7 at 05:04 UTC).
+- **5.263 BUILT on his "so you work for UI" and the bot window's ask; NOT MERGED — the merge is his word.**
+  `check_heartbeats`: fresh heartbeat, MT5 running, `internet_ok = false` → RED, names the login. `/vps` says
+  "Broker connection". No threshold moved. Six tests, three watched failing first. Limit in the CHANGELOG.
+- **FOUND, code read — card A4 on `/sources` was WRONG for eight hours today:** it reads `source_gate` only and said
+  ARMED 05:04–13:18 UTC while v4's switch was empty. NOT fixed: asked the bot window whether the heartbeat carries
+  `pullback_systems` (W9 prints the key names). A hand-typed window is not built — it would go stale the same way.
+- **FOUND, code read — the three EA pages say "ANALYSIS ONLY — DEMO" in a fixed header** (`metal.html`, one template
+  for metal, crypto, forex; `LABEL`, `OBSERVED`, the witness lines) and flag a `real` snapshot only in a red note.
+  **5.264 PROPOSED:** the header reads the EA's own `account_mode`. Not built until W9 shows what arrives.
+- **OWED:** W9 (blocks file: doubled sensor posts, the EAs' `account_mode`, telemetry per hour, the 07:51 hole, the
+  heartbeat's keys) · the answer to the bot window (blocks file, copy-ready) · `C:\MT5_real`'s Journal of 190–340 MB
+  a day (BNBUSD / ADAUSD history error; EA source is in the public NRTR repo, NOT read) — nothing handed over for a
+  real-money terminal without a witness of it.
+
+## 2026-12-08 (window R, 12:20 UTC) — 5.262 MERGED ON SHYAM'S WORD ("yes marge", `5b3a2b5`), DEPLOY LINE D1 HANDED OVER, NOT WITNESSED
+
+- **Merged** PR #178 into `claude/quirky-davinci-8wvfxd` after CI was green on `0f23e05` (method "merge").
+- **Witness before the line (W7, 12:05:09 UTC):** box on `458be08`, app + sweeper 5.261; sweeper killed again (restarts
+  11, 11:23:58 UTC) and back at 2.26 GiB; its sweeps end at 2,310–2,360 MB — the BEFORE figure. Terminal 690.7 MiB,
+  still 0.35 GiB an hour.
+- **D1 (deploy, app and sweeper) is in `docs/BLOCKS_2026-12-08_WINDOW_R.md`. NOT WITNESSED: whether he ran it, and what
+  it printed.** A merged PR is not a deployed release.
+- **Owed after D1:** W8 (same file), about 20 minutes later — the rule that decides PROVEN / NOT is written above the
+  block, before the paste.
+- **Then, in order:** 5.263 (board RED on "not connected to broker") — asked twice, NOT answered; his "yes marge" was
+  taken as the merge only · `source-cards` warmed in the sweeper · the 1-minute repair of 8 Dec (from 9 Dec, dry run
+  first) · swap 4 GB (sudo, his yes) · S4 as its OWN command.
+- **He was told to send:** the bot note + its 11:50 update to the Bot window; the Terminal note + the third memory
+  reading to the Terminal window. Whether they were sent: NOT SEEN.
+
+## 2026-12-08 (window R, ~11:50 UTC) — WIN1 PASTED: 52834417 CAME BACK BY ITSELF AT 11:38:52 UTC AFTER 1 h 46 min. NOT A LOGIN FAULT. FEED BACK (W6); A SMALL 1-MINUTE HOLE IS OPEN
 
 - **Witnessed (the terminal's own Journal, VPS clock = UTC+1):** lost 09:52:20 UTC, authorized again 11:38:52 UTC, no
   refused login between; synchronized with 1 position, trading enabled. 52901228 dropped too, 05:47:13–06:01:55 UTC.

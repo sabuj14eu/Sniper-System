@@ -1,3 +1,39 @@
+## 5.263 — a terminal that runs is not a terminal that is connected: the board goes RED when a reporter says its MT5 has no broker
+
+**No schema change. No migration. No threshold moved.** One watcher reads one more field of a row it already reads;
+one label on one page says what the field is. Nothing here writes a row or reaches an executor.
+
+**The evidence (Shyam's pastes of 8 Dec 2026: blocks W4, W5, WIN1, W6; the bot window's notes A–C).** The MT5 terminal
+of 52834417 (v7) lost its broker at 09:52:20 UTC and came back by itself at 11:38:52. For 106 minutes its reporter
+posted every minute — `mt5_running = true`, `internet_ok = false` — about 1,470 candle posts every 10 minutes were
+answered 200 with the same frozen bars, v7 held an open USTEC sell it could not manage, and v7 itself logged nothing
+("your card is the alarm — please keep it loud", note A). The same morning 52834417 was also off 07:51–08:11 UTC and
+52901228 (v18) 05:47–06:02 UTC. The board said nothing each time.
+
+**Why it said nothing (code read).** `engineering.check_heartbeats` judged a fresh row by `mt5_running` and
+`ea_running` only: that row reads "1 reporting, terminals up", GREEN. `check_candle_freshness` is honest but turns
+AMBER at 90 minutes of open time. `internet_ok` was drawn in one place, `/vps`, as "Internet ✓/✗" — and the only
+sender of that field is the MT5 reporter, which fills it from `terminal_info().connected`: the TERMINAL's link to its
+broker. The VPS had internet all morning.
+
+**What changed.**
+- `check_heartbeats`: a FRESH heartbeat that reports MT5 running and `internet_ok = false` is **RED** —
+  "user N (MT5 login) MT5 running, NOT CONNECTED TO ITS BROKER" — and opens the incident "heartbeat fresh, terminal
+  has no broker connection" with what it means (no order can be placed, modified or closed; its candles stop while
+  its posts answer 200; read the terminal's Journal). MT5 not running keeps its own words and is not said twice. A
+  STALE row is judged as stale, never by what it last said about its broker.
+- `/vps`: the flag reads "Broker connection ✓/✗".
+- Three older test fixtures built a healthy reporter without stating the flag (the model's default is false; every
+  real reporter sends it). They now state `internet_ok=True`. No assertion of theirs changed.
+
+**Known limit, written down, not solved here.** The heartbeat row keeps the LAST word only: a drop shorter than a
+reporter cycle (60 s) may never be seen, and one that happens to be caught opens an incident that the next GREEN run
+closes. There is no "disconnected since" on the row, so no grace period is applied — a grace period would be a
+threshold, and none was asked for. The incident's own history is the record of how long it lasted.
+
+**Proof.** `tests/test_broker_connection_5263.py` (six tests; the three that carry the new behaviour were watched
+failing on 5.262 first).
+
 ## 5.262 — the Evidence Lab reads columns, not whole rows: 2,403 MB → 516 MB at 191,250 lab rows (measured off the box), and not one number changes
 
 **No schema change. No migration. No rule, threshold, floor, bucket, verdict or wording change.** Nine queries ask

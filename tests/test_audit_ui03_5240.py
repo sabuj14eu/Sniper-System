@@ -157,7 +157,7 @@ def test_page_and_engineering_board_agree_on_the_same_row(user_client, age_min, 
     minute outside it neither does — the page is never green where the
     board is not."""
     with _only_row(updated_at=_ago(minutes=age_min), ea_running=True,
-                   mt5_running=True) as (db, uid, _):
+                   mt5_running=True, internet_ok=True) as (db, uid, _):
         block = _monitor(user_client.get("/vps").text)
         status, summary, _ = check_heartbeats(db)
 
