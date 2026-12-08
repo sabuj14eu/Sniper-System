@@ -10,6 +10,10 @@
      window's `pullback_systems` arrives at our door, what card A4 and the three EA pages say now.
   4. **S4** — its own command, after SW1 and W11. It checks swap, 3,000 MB available, no second backtest and Stock
      Hunter 5.261 by itself and starts nothing otherwise. Its run time is NOT known.
+- **MY ERROR, 15:57 UTC:** the S4 line I typed into the chat was NOT the tested one in the blocks file — it carried an
+  extra `--plan` call inside the version check, never run anywhere. Corrected in chat at ~16:00 UTC with the tested
+  line, word for word from `docs/BLOCKS_2026-12-08_WINDOW_R.md`. Steps 1–3 in chat were compared with their files and
+  are identical. If S4's paste ever shows the `--plan` form, that is the one he ran; by the script it writes nothing.
 - **Owed to the bot window after W11:** the answer to "does the first row after 15:11:18 UTC carry the key" — with the
   two timestamps W11 prints — and our question whether v7's loss pause stops every door (cards A2, A3, A7).
 - **For 9 Dec:** the 1-minute repair of 8 Dec (dry run first, apply on his word with a fresh backup); the sweeper's
