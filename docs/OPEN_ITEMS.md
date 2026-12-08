@@ -1,3 +1,65 @@
+## 2026-12-08 (window R, ~11:00 UTC) — SWEEPER CAUSE REPRODUCED OFF THE BOX (the Evidence Lab's whole-table loads); TERMINAL LEAK READ IN ITS CODE; "THE TERMINAL DOES NOT UPDATE" NOT YET WITNESSED. Nothing built, nothing run on the box. READ THIS ENTRY FIRST
+
+**Shyam, 8 Dec:** the order of the entry below (sweeper → Terminal → swap → S4), then: "He maybe broken my signalmesh
+data so check what he did all over system. terminal not update data."
+
+**1. SWEEPER — MEASURED HERE, NOT ON THE BOX (scratch Postgres 16, the real schema, made-up `lane_observations` rows
+of the recorder's shape, 753 bytes of context; scripts were throw-away):**
+- One `evidence_lab.lab(db)` compute: 45,000 lab rows → peak 633 MB; 90,000 → 1,178 MB; 180,000 → 2,270 MB. A straight
+  line: **12.1 MB per 1,000 lab rows.** After the compute, with the session closed and the collector run, the process
+  still holds over 80 % of the peak (540 / 995 / 1,850 MB): Python does not hand it back.
+- Why: nine sections (`evidence_integrity` ×7, `desk` ×2) each do `db.query(LaneObservation)….all()` — EVERY non-WAIT
+  row as a whole object with its `context`, `macro` and `wait_reasons` JSON — and the snapshot's life is 600 s, so it
+  starts again as soon as it ends (SW3, 6 Dec: 552–905 s per compute). The table gains rows at every closed bar, so the
+  peak rises every day with no code change: 1.8–2.6 GB on 6 Dec, the 3 GB cap on 8 Dec.
+- One load of 180,000 rows, four ways (peak over the idle process): whole objects **+2,026 MB**; the same without the
+  three JSON columns +1,025 MB; plain columns (tuples) **+225 MB**; whole objects streamed 2,000 at a time +50 MB.
+- **NOT KNOWN: the box's `lab_rows`.** Block **W1** (`docs/BLOCKS_2026-12-08_WINDOW_R.md`) prints it; its reading rule is
+  written there before the paste (2,000–3,100 MB predicted = this is the cause; under 1,000 MB = it is not).
+- `hits-14` after 5.258 holds its fine bars as number arrays; its memory was NOT measured here. Section 3 of W1
+  prints whether it finishes and in how many seconds.
+- **PROPOSED, NOT BUILT (his yes):** the nine sections read the columns they use as plain rows (or stream), numbers
+  proven identical section by section against the present code on one database before and after; then, if the cap is
+  still met, snapshot computes in a child process. No threshold, floor or rule of any section changes.
+
+**2. TERMINAL (`sabuj14eu/DESKTOPINTERFACE`, deployed branch `claude/vibrant-albattani-kxhfwv`, head `7675020`, 2.30.1)
+— CODE READ, NOT MEASURED, NOT EDITED:** `adapter/signalmesh_terminal/cache.py` `TTLCache` never removes an entry (an
+expired one is only replaced under the SAME key). `routes.py` builds keys with the newest bar's time in them:
+`smc:{sym}:{tf}:{last bar}:{n}`, `studies:…:{last bar}:{n}:{day}`, and `swing:` / `zigzag:` / `strategies:` on that same
+key. Every closed bar of every symbol and timeframe a reader (or the chart-read route, five timeframes a call) asks for
+leaves its analyses in memory for ever. `GET /api/terminal/health` prints `cache.entries` with no login: W1 reads it.
+Hand to the Terminal session: evict expired entries on write (or cap the store), measure `entries` and RSS before and
+after. `--workers 1`, no memory limit on its container: it can take the whole box (it was the kernel's choice on 7 Dec).
+
+**3. "HE MAYBE BROKEN MY DATA" — what windows P and Q did, from the record (6–8 Dec), and what each could touch:**
+| what | where it writes | could it stop data updating? |
+|---|---|---|
+| 5.257 (deployed 6 Dec): one signal = arm + id + symbol | `signals`: a post under a known id for another arm/symbol gets its OWN row; `/api/v1/signals` gains `sent_signal_id`, `shared_id` (append-only) | no row deleted or renamed; a reader that joins on `signal_id` sees NEW row keys for shared ids — the Terminal was told (note E) |
+| 5.257: WATCH ONLY Telegram for a new EA signal | notifications | no |
+| 5.258 (7 Dec): hit-replay-v2 | the `hits-14` snapshot row only | no |
+| 5.258: `scripts.repair_trade_links --apply` (BT3) | `trades.signal_id` of three tickets | **whether BT3 was ever run is NOT in the record**; W1 4E counts trades with no signal |
+| 5.259–5.261: Stock Hunter R2, backfill, calendar | `sh_bars` (1,134,767 daily rows inserted, insert-ignore), `sh_*` | no platform or Terminal table |
+| the first two backfill runs (7 Dec 22:44, 22:48 box clock) | took 3 GB each | **yes, indirectly: the kernel killed the Terminal's uvicorn at 22:53**; it restarted by itself |
+| deploys 5.257–5.261 | rebuild + restart of `app`, `sweeper`, `stockhunter` | seconds of refused posts each time; a sender that does not retry loses them |
+| BOT WINDOW, 6 Dec (their repos' `main`, read from the commit list only, not from the box) | brain: shadow by sender, `decision_path`, performance memory (default off), restarted 16:51:24 UTC; v7: source gate `council → pine` 18:12:06 UTC, `V7_PULLBACK_SYSTEMS=BSv18` 18:46:44 UTC | changes WHICH signals become trades, not whether data arrives; their notes speak of "after TradingView ends" — if the TradingView alerts have stopped, v18 signals stop at the source. W1 4D prints each sender's newest signal and its age |
+Nothing added in 5.257–5.261 deletes a row or rewrites a candle, a signal or a journal row: the diffs of `webhooks.py`
+and `api_v1.py` were read line by line, and every added line of `29ce0a9..458be08` (app, scripts, stockhunter) was
+searched for a delete, truncate or bulk update — none. The one writer of an existing row is
+`trade_link_repair.apply` (three tickets' `signal_id`, only with a digest and an actor). **That is the code; what the
+box holds is W1's to say** — 4C/4D/4E/4F print the newest candle, signal, trade and post per sender with its age.
+The likeliest cause of "does not update", NOT witnessed: a box with ~1.5 GB free and no swap, a Terminal at 4.35 GB and
+a sweeper killed every 45 minutes (its snapshots — macro-engine, source-cards, hits — die with it and are served stale).
+
+**4. SWAP (4 GB) — proposed, not done, needs sudo and his yes; written only after W1 is read.** It is a net under the
+box, not a fix: with swap the kernel slows before it kills. The two leaks above stay leaks.
+
+**5. S4 — NOT RUN, and not handed over until W1 shows free memory.** Its own command, never chained.
+
+**ASKED AND REFUSED AGAIN (his words: "update win rate performance if possible"):** no win-rate target is built. R1
+(5.193): E1_BUFFER_0_5 moved wins 24 → 35 % and the mean did not move. What can raise performance honestly is S4/S5
+(R2) finding a plan that clears its control out of sample — or saying NO EDGE. Crypto Hunter: nothing of it was read in
+this window.
+
 ## 2026-12-08 (~10:30 UTC) — HANDOFF: THE BOX IS OUT OF MEMORY; S4 (R2) NEVER RAN. READ THIS ENTRY FIRST
 
 **Witnessed (his paste, 2026-12-08):** head 458be08, app + stockhunter **5.261**, 0 uncommitted. `sh_research_runs`
