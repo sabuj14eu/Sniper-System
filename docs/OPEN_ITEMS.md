@@ -1,4 +1,22 @@
-## 2026-12-08 (window R, ~15:35 UTC) — W10 READ. BOT NOTES D, E READ. 5.265 BUILT (card A4 reads `pullback_systems`; sweeper cap stays 3 GB under swap). D3, SW1, W11, S4 WRITTEN. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, ~15:47 UTC) — 5.264 + 5.265 MERGED ON SHYAM'S WORD (`7e64752`). D3, SW1, W11, S4 HANDED OVER — NONE WITNESSED YET. READ THIS ENTRY FIRST
+
+- **Merged:** PR 180 into `claude/quirky-davinci-8wvfxd`, merge commit `7e64752`, CI green on `1c0294b`. His words:
+  "Bot will reply soon then you can marge", then, with the bot window's reply and the W10 paste, "After update all and
+  Marge sir then give final".
+- **The box is still on 5.263 (`b73e541`)** until D3 is pasted. Nothing below is witnessed:
+  1. **D3** — deploy 5.264 + 5.265 (app and sweeper). Witness it rests on: W10, 15:16:41 UTC.
+  2. **SW1** — the 4 GB swap file (sudo). His paste is his yes. Rests on W10 (no swap, ext4, 107 G free).
+  3. **W11** — read-only after-check: versions, the sweeper's new curve and its `memory+swap` figure, whether the bot
+     window's `pullback_systems` arrives at our door, what card A4 and the three EA pages say now.
+  4. **S4** — its own command, after SW1 and W11. It checks swap, 3,000 MB available, no second backtest and Stock
+     Hunter 5.261 by itself and starts nothing otherwise. Its run time is NOT known.
+- **Owed to the bot window after W11:** the answer to "does the first row after 15:11:18 UTC carry the key" — with the
+  two timestamps W11 prints — and our question whether v7's loss pause stops every door (cards A2, A3, A7).
+- **For 9 Dec:** the 1-minute repair of 8 Dec (dry run first, apply on his word with a fresh backup); the sweeper's
+  curve read again (737 → 756 → 803 MB in 30 minutes before D3 — plateau or leak is NOT decided); `source-cards` warmed
+  in the sweeper; Crypto Hunter's container of 22 Oct (his decision whether it is recreated).
+
+## 2026-12-08 (window R, ~15:35 UTC) — W10 READ. BOT NOTES D, E READ. 5.265 BUILT (card A4 reads `pullback_systems`; sweeper cap stays 3 GB under swap). D3, SW1, W11, S4 WRITTEN.
 
 - **His word (~15:18 UTC, with the W10 paste and the bot window's reply):** "After update all and Marge sir then give
   final" — merge 5.264 + 5.265, then the final commands. The merge commit is in the entry above this one once done.
