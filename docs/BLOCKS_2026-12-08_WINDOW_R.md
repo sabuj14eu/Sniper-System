@@ -403,6 +403,34 @@ and the cap-with-swap are the same number: 5.265's compose line arrived); no fau
 Tested here: shell syntax; the two heartbeat queries on a throwaway database (a row without the key, two with); the
 Python line against the test database. NOT tested here: the docker lines.
 
+## D3, SW1, W11 READ-BACK (his paste of ~16:20 UTC; W11's box clock 2026-12-08 16:17:09 UTC)
+
+- **D3 — WITNESSED:** sweeper Built, db Healthy, app and sweeper Started, last line `app 5.265  sweeper 5.265  head
+  7e64752`. The paste starts at the end of the build. Compose accepted `memswap_limit` (proof in W11).
+- **SW1 — WITNESSED:** `swap devices: 1`, `/swapfile file 4194300 0 -2`, `Swap: 4095 0 4095`, `fstab: 4:/swapfile none
+  swap sw 0 0`, the file `-rw------- root root 4294967296` (box wall clock 17:16 = 16:16 UTC). Item 3 of his order is
+  done. `swappiness` not touched (60).
+- **W11, by the rules written before the paste:**
+
+| Rule | The paste | Reading |
+|---|---|---|
+| versions 5.265 | head `7e64752`, app 5.265, sweeper 5.265 | ✔ |
+| `memory=3221225472 memory+swap=3221225472` | exactly that; started 16:09:56 UTC, restarts 0 | ✔ **the sweeper's cap is 3 GB in all, swap or not** — the one line of 5.265 that could not be tested here works |
+| no fault line | none | ✔ |
+| 1. the bot window's key at OUR door | `last_row_without_key` 15:08:07 · `first_row_with_key` **15:12:18.978** UTC; newest row 16:16:27: `["BSV18"]`, `pine`, `paused false` | ✔ **the first heartbeat row stored after 15:11:18 UTC carries the key.** No row at all between 15:08:07 and 15:12:18 — the bot's restart |
+| 2. `card A4:` | `ARMED` — "source_gate=pine, pullback_systems=['BSV18'], paused=False", heartbeat 60 s old | ✔ the word now rests on both facts |
+| 3. EA pages | GOLD, BTC, EURUSD → `LIVE — REAL MONEY` | ✔ 5.264 reads the EAs' own word |
+| 4. the sweeper's new curve | 587.6 MiB seven minutes after start; `SWEEP MEMORY` 85 → 624, then 604 → 609 MB | too young to read: one or two lab runs at most. **Plateau or leak stays NOT decided** — read again on 9 Dec |
+
+Also: 5,627 MB available, swap 0 used. App 626 MiB. **Terminal 2.125 GiB**, cache entries 2,071 (seventh measurement:
++0.32 GiB in the last hour, 0.35 GiB an hour since 12:05 UTC — unchanged; 4.5 GiB about 23:00 UTC).
+
+**S4 — NOT WITNESSED.** His message ends "now" and the S4 line — the form with the extra `--plan` call that I had typed
+into chat at 15:57 and corrected at ~16:00. No output of it is in the paste, so whether it was started, refused or
+finished is NOT KNOWN. Read in the script: `--plan` makes the same `init_db()` call the run itself makes, reads, prints
+"nothing written" and returns; inside that line its output is thrown away. So that form runs the same S4 after one
+harmless read. Asked for: the output from `== S4:` to `== S4 done ==`.
+
 ## S4 — Stock Hunter research run R2, as its OWN command (item 4 of his order). Linux box: vmi3221804. After SW1 and W11
 
 ```

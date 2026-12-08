@@ -1,4 +1,29 @@
-## 2026-12-08 (window R, ~15:47 UTC) — 5.264 + 5.265 MERGED ON SHYAM'S WORD (`7e64752`). D3, SW1, W11, S4 HANDED OVER — NONE WITNESSED YET. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, ~16:25 UTC) — 5.265 IS ON THE BOX, THE SWAP FILE IS ON, W11 READ: EVERY RULE MET. S4 STARTED OR NOT: NOT KNOWN. READ THIS ENTRY FIRST
+
+- **WITNESSED (his paste; W11 box clock 16:17:09 UTC), read-back in the blocks file:** `app 5.265  sweeper 5.265  head
+  7e64752`; swap 4,095 MB on and in fstab; the sweeper's `memory` and `memory+swap` are both 3,221,225,472 (its cap is
+  still 3 GB in all); no fault line; card A4 `ARMED` from `source_gate=pine` + `pullback_systems=['BSV18']` +
+  `paused=False`; `/metal`, `/crypto`, `/forex` read `LIVE — REAL MONEY`.
+- **CLOSED — his order of this morning, items 1–3:** (1) why the sweeper grows — found, fixed in 5.262, proven by W8;
+  (2) the Terminal leak handed to the Terminal window with seven measurements; (3) the 4 GB swap file — on (SW1).
+- **CLOSED — the bot window's question (note E):** the first v7 heartbeat row stored at our door after 15:11:18 UTC is
+  15:12:18.978 UTC and carries `pullback_systems`; the last row without it is 15:08:07. Proof: W11. The line for the
+  bot window is in chat; whether it was sent: NOT SEEN.
+- **CLOSED — card A4 said ARMED while v4 was off** (5.265, witnessed above). **CLOSED — the EA pages said DEMO**
+  (5.264, witnessed above).
+- **OPEN — item 4, S4.** His message ends with the S4 line (the `--plan` form of 15:57, which runs the same S4 after
+  one harmless read) and no output. Started, refused or finished: NOT KNOWN. Nothing is concluded until the output
+  from `== S4:` to `== S4 done ==` is pasted. If it ran, its rows are in `sh_research_runs` (regime H was 0 rows).
+- **OPEN — the sweeper's curve:** before D3 it stepped 737 → 756 → 803 MB in 30 minutes; after D3 it is 7 minutes
+  old (609 MB). Read on 9 Dec with its restart count: a figure near 800 MB after a night is a plateau.
+- **OPEN — the Terminal:** 2.125 GiB at 16:17, 0.35 GiB an hour, 4.5 GiB about 23:00 UTC. Theirs. The box now has
+  5.6 GB available and 4 GB of swap, so tonight it slows before anything is killed.
+- **OPEN, unchanged:** the 1-minute hole of 8 Dec 09:53–09:58 UTC (repair from 9 Dec, dry run first); `source-cards`
+  warmed in the sweeper; Crypto Hunter's container of 22 Oct (his decision); cards A2/A3/A7 and `paused` (asked of the
+  bot window); the 23 sensor repeats inside 5 s (their Z6); the EAs' "POST failed" times (their Z6); `metal_telemetry`
+  1,586 MB (growth over days not measured); weekly docker prune / log rotation (his yes).
+
+## 2026-12-08 (window R, ~15:47 UTC) — 5.264 + 5.265 MERGED ON SHYAM'S WORD (`7e64752`). D3, SW1, W11, S4 HANDED OVER — NONE WITNESSED YET. (all three since witnessed: entry above)
 
 - **Merged:** PR 180 into `claude/quirky-davinci-8wvfxd`, merge commit `7e64752`, CI green on `1c0294b`. His words:
   "Bot will reply soon then you can marge", then, with the bot window's reply and the W10 paste, "After update all and
