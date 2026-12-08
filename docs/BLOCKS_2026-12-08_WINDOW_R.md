@@ -403,6 +403,34 @@ and the cap-with-swap are the same number: 5.265's compose line arrived); no fau
 Tested here: shell syntax; the two heartbeat queries on a throwaway database (a row without the key, two with); the
 Python line against the test database. NOT tested here: the docker lines.
 
+## D3, SW1, W11 READ-BACK (his paste of ~16:20 UTC; W11's box clock 2026-12-08 16:17:09 UTC)
+
+- **D3 — WITNESSED:** sweeper Built, db Healthy, app and sweeper Started, last line `app 5.265  sweeper 5.265  head
+  7e64752`. The paste starts at the end of the build. Compose accepted `memswap_limit` (proof in W11).
+- **SW1 — WITNESSED:** `swap devices: 1`, `/swapfile file 4194300 0 -2`, `Swap: 4095 0 4095`, `fstab: 4:/swapfile none
+  swap sw 0 0`, the file `-rw------- root root 4294967296` (box wall clock 17:16 = 16:16 UTC). Item 3 of his order is
+  done. `swappiness` not touched (60).
+- **W11, by the rules written before the paste:**
+
+| Rule | The paste | Reading |
+|---|---|---|
+| versions 5.265 | head `7e64752`, app 5.265, sweeper 5.265 | ✔ |
+| `memory=3221225472 memory+swap=3221225472` | exactly that; started 16:09:56 UTC, restarts 0 | ✔ **the sweeper's cap is 3 GB in all, swap or not** — the one line of 5.265 that could not be tested here works |
+| no fault line | none | ✔ |
+| 1. the bot window's key at OUR door | `last_row_without_key` 15:08:07 · `first_row_with_key` **15:12:18.978** UTC; newest row 16:16:27: `["BSV18"]`, `pine`, `paused false` | ✔ **the first heartbeat row stored after 15:11:18 UTC carries the key.** No row at all between 15:08:07 and 15:12:18 — the bot's restart |
+| 2. `card A4:` | `ARMED` — "source_gate=pine, pullback_systems=['BSV18'], paused=False", heartbeat 60 s old | ✔ the word now rests on both facts |
+| 3. EA pages | GOLD, BTC, EURUSD → `LIVE — REAL MONEY` | ✔ 5.264 reads the EAs' own word |
+| 4. the sweeper's new curve | 587.6 MiB seven minutes after start; `SWEEP MEMORY` 85 → 624, then 604 → 609 MB | too young to read: one or two lab runs at most. **Plateau or leak stays NOT decided** — read again on 9 Dec |
+
+Also: 5,627 MB available, swap 0 used. App 626 MiB. **Terminal 2.125 GiB**, cache entries 2,071 (seventh measurement:
++0.32 GiB in the last hour, 0.35 GiB an hour since 12:05 UTC — unchanged; 4.5 GiB about 23:00 UTC).
+
+**S4 — NOT WITNESSED.** His message ends "now" and the S4 line — the form with the extra `--plan` call that I had typed
+into chat at 15:57 and corrected at ~16:00. No output of it is in the paste, so whether it was started, refused or
+finished is NOT KNOWN. Read in the script: `--plan` makes the same `init_db()` call the run itself makes, reads, prints
+"nothing written" and returns; inside that line its output is thrown away. So that form runs the same S4 after one
+harmless read. Asked for: the output from `== S4:` to `== S4 done ==`.
+
 ## S4 — Stock Hunter research run R2, as its OWN command (item 4 of his order). Linux box: vmi3221804. After SW1 and W11
 
 ```
@@ -418,6 +446,641 @@ the `sh_research_*` tables only. It does NOT spend the final holdout (no `--spen
 (NOT RUNNABLE) before holding more than 1,200 MB. How long it takes is NOT known — it has never run. Not chained, not in
 the background: the window must stay open until `== S4 done ==`.
 **Not a promise:** "NO EDGE" is a full result (Quant Lab Law). No win-rate target exists or is built.
+
+## THE TERMINAL WINDOW'S NOTE OF 17:47 UTC (pasted by Shyam ~17:55 UTC) — six points
+
+Their words, short: (1) Terminal is 2.31.0 `aa49c5e` — cache drops expired entries, `mem_limit 2g`, RSS and entries in
+its health route; leak verdict after a second read ~20:45 UTC. (2) newest closed 1m bar was 1.8 min old, then two bars
+landed together — "is the reporter pushing about every 2 minutes?" (3) BNB 15m: 95 bars missing in 2 holes inside the
+last 300. (4) US10Y: newest 15m bar ~103 days old, no 1m, `market_status open = true`. (5) NAS100, DOGE, LINK, US30Y
+listed as instruments, no 1m or 15m bars. (6) 1m holes in the last 300: DOT 17, AAPL 6, VIX 1, ADA 1 — no tick, or lost?
+
+**Read in the platform's code before answering:** `agents/mt5_reporter/mt5_reporter.py` — the loop is work, then
+`time.sleep(INTERVAL)` (60 s); `LAST_BAR_GRACE_S` 5; `report_candles` pushes 100 bars per symbol and timeframe each
+cycle. `engineering.RETIRED_SYMBOLS["US10Y"]` = 2026-08-27 20:58 UTC (8 Dec minus 103 days). `api_v1._market_meta`
+carries `retired` and `market_status` (the calendar). `webhooks` aliases NAS100 → US100. No instruments-list route in
+`api_v1`. This morning's W4 paste: 18 `/heartbeat/account` and 1,470 `/heartbeat/candles` per 10 minutes.
+
+**ANSWER FOR THE TERMINAL WINDOW (copy as it is):**
+
+```text
+ANSWER TO THE TERMINAL WINDOW — from the platform window, 8 Dec 2026, ~18:00 UTC. Your six points of 17:47 UTC.
+What is answered here is read from the platform's code. What needs the box is marked W12 and follows.
+
+1. Noted: 2.31.0 aa49c5e, cache drops expired entries, mem_limit 2g, RSS and entries in /api/terminal/health.
+   Our last reading before it: 2.125 GiB, 2,071 entries at 16:17:09 UTC. Your verdict at ~20:45 UTC is yours.
+
+2. THE REPORTER'S RHYTHM — not "every 2 minutes" by design, and not every 60 s either.
+   One cycle = all its work (account, positions, trades, then ~100 bars for every symbol and timeframe), THEN
+   sleep 60 s. So the period is always longer than a minute. A closed bar is pushed only once it is 5 s past
+   its close. Measured this morning (10:50-11:00 UTC): 18 account posts and 1,470 candle posts in 10 minutes
+   from the two reporters together. Split not known; if both run alike, about 67 s each.
+   What follows for you: the push drifts against the minute, so every few cycles ONE push brings TWO new 1m
+   bars, and the newest closed 1m bar can lawfully be one cycle + 5 s behind its close (about 1.2 minutes;
+   1.8 minutes from its open time is that same thing). Today's exact period: W12.
+
+3. BNB 15m, 95 bars missing in 2 holes: NOT answerable from code. W12 prints both holes with their times.
+
+4. US10Y IS RETIRED — since 2026-08-27 20:58 UTC, by Shyam's decision (broker contract roll; the name now
+   means the Treasury YIELD). Nothing pushes it, on purpose. Every market response carries it:
+   "retired": {"since": ..., "reason": ...} (added in 5.232 for you, 25 Nov; null for a live symbol).
+   "market_status.open = true" is the CALENDAR's word only (the approximate global week, Fri 22:00 to Sun
+   22:00 UTC) — it never says a feed is alive. Asked: when `retired` is not null, print RETIRED and the
+   date, and do not print open/closed for it.
+
+5. NAS100, DOGE, LINK, US30Y:
+   NAS100 is not a platform series — the ingest writes NAS100 (and USTEC) under US100. Its bars are US100's.
+   DOGE, LINK, US30Y: the platform knows the names; whether any bar was ever pushed under them: W12 counts.
+   Our API has no "instruments" list route that we could find — where does your list come from? If it is
+   your own table, a name there is not a promise of a feed here.
+
+6. 1m HOLES (DOT 17, AAPL 6, VIX 1, ADA 1): the stored series alone cannot tell "no tick" from "lost".
+   MT5 makes no 1-minute bar for a minute without a tick. Known LOST today: 09:53-09:58 UTC, 26 symbols,
+   5-6 bars each (the broker outage; repair planned 9 Dec). W12 prints each hole's minutes: inside that
+   window = lost; elsewhere on a thin symbol = most likely no tick, and only MT5's own history proves it
+   (the repair tool's dry run makes that comparison). Asked: do not draw a missing 1m bar as an error
+   unless it sits inside a window we name as lost.
+```
+
+## W12 — the Terminal window's points that need the box. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W12: the Terminal window's six points ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "-- 1. the reporters' posts in the app's log, per 10 minutes: time, route, status, count --" ; docker compose logs -t --no-log-prefix --since 40m app 2>&1 < /dev/null | grep -E '"POST /api/v1/heartbeat' | awk '{ b=substr($1,12,4) "0"; r="?"; if (match($0,/POST [^ ?"]+/)) r=substr($0,RSTART+5,RLENGTH-5); s="?"; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) s=substr($0,RSTART+RLENGTH-3,3); c[b " " r " " s]++ } END { for (k in c) print k, c[k] }' | sort ; echo "-- 2. who pushes bars, and how many symbol+timeframe series each --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select source, count(distinct symbol) as symbols, count(distinct symbol || ' ' || tf) as symbol_tf_pairs, string_agg(distinct tf, ' ') as tfs, max(ts) as newest_bar from candles where ts > now() - interval '3 hours' group by source order by 3 desc;" -c "with last as (select symbol, tf, ts, row_number() over (partition by symbol, tf order by ts desc) as rn from candles where ts > now() - interval '6 days' and (symbol, tf) in (('BNB','15m'),('DOT','1m'),('AAPL','1m'),('VIX','1m'),('ADA','1m'))), b as (select symbol, tf, ts, lead(ts) over (partition by symbol, tf order by ts) as nxt from last where rn <= 300) select symbol, tf, ts as last_bar_before_hole, nxt as first_bar_after_hole, (extract(epoch from nxt - ts) / (case tf when '15m' then 900 else 60 end))::int - 1 as bars_missing from b where nxt - ts > (case tf when '15m' then interval '15 minutes' else interval '1 minute' end) order by symbol, tf, ts;" -c "select symbol, tf, count(*) as bars, min(ts) as oldest, max(ts) as newest, max(source) as a_source from candles where symbol in ('US10Y','US30Y','NAS100','US100','DOGE','LINK','BNB') and tf in ('1m','15m','1d') group by symbol, tf order by symbol, tf;" < /dev/null ; echo "== W12 done =="
+```
+
+**Correct output:** the post counts per 10 minutes, then three tables, then `== W12 done ==`. Tested here: shell syntax,
+the log-counting part on three made-up lines, the three queries on a throwaway database with made-up holes (a 40-bar
+hole and two small ones came back exactly). NOT tested here: the docker lines.
+**How to read it, written before the paste:**
+1. `/api/v1/heartbeat/account` per full 10 minutes = the two reporters' cycles together. 20 = both on 60 s; 18 = about
+   67 s each if alike; near 10 = one of them is on about 2 minutes (or silent) — then the Terminal's guess is right.
+2. `symbol_tf_pairs` per `source` = how many series each reporter pushes; candle posts per 10 minutes divided by it =
+   that reporter's cycles — a second witness for the period.
+3. The holes table: a BNB 15m hole inside 8 Dec 09:45–11:45 UTC = the outage; anywhere else = something else, and it
+   is a finding (the real terminal's Journal complained about BNBUSD history all day). A 1m hole at 09:53–09:58 UTC =
+   the known lost bars; a 1m hole elsewhere = no tick OR lost, NOT separable here.
+4. The last table: `US10Y` newest 27 Aug = retired, as recorded. No row at all for DOGE, LINK, US30Y, NAS100 = never
+   pushed under that name. `US100` rows = where NAS100's bars are.
+
+## W12 READ-BACK (his paste of ~18:10 UTC; box clock 2026-12-08 18:08:57 UTC)
+
+```
+== W12: the Terminal window's six points ==
+box clock 2026-12-08 18:08:57 UTC
+-- 1. the reporters' posts in the app's log, per 10 minutes: time, route, status, count --
+17:20 /api/v1/heartbeat/account 200 1
+17:20 /api/v1/heartbeat/candles 200 210
+17:20 /api/v1/heartbeat/trade 200 23
+17:20 /api/v1/heartbeat/vps 200 1
+17:30 /api/v1/heartbeat/account 200 17
+17:30 /api/v1/heartbeat/candles 200 1470
+17:30 /api/v1/heartbeat/trade 200 226
+17:30 /api/v1/heartbeat/vps 200 17
+17:40 /api/v1/heartbeat/account 200 17
+17:40 /api/v1/heartbeat/candles 200 1449
+17:40 /api/v1/heartbeat/trade 200 226
+17:40 /api/v1/heartbeat/vps 200 17
+17:50 /api/v1/heartbeat/account 200 17
+17:50 /api/v1/heartbeat/candles 200 1491
+17:50 /api/v1/heartbeat/trade 200 218
+17:50 /api/v1/heartbeat/vps 200 17
+18:00 /api/v1/heartbeat/account 200 14
+18:00 /api/v1/heartbeat/candles 200 1260
+18:00 /api/v1/heartbeat/trade 200 196
+18:00 /api/v1/heartbeat/vps 200 14
+-- 2. who pushes bars, and how many symbol+timeframe series each --
+    source    | symbols | symbol_tf_pairs |       tfs        |       newest_bar
+--------------+---------+-----------------+------------------+------------------------
+ mt5:52834417 |      30 |             150 | 15m 1h 1m 30m 5m | 2026-12-08 17:55:00+00
+(1 row)
+
+ symbol | tf  |  last_bar_before_hole  |  first_bar_after_hole  | bars_missing
+--------+-----+------------------------+------------------------+--------------
+ AAPL   | 1m  | 2026-12-08 12:52:00+00 | 2026-12-08 12:54:00+00 |            1
+ AAPL   | 1m  | 2026-12-08 13:15:00+00 | 2026-12-08 13:17:00+00 |            1
+ AAPL   | 1m  | 2026-12-08 13:41:00+00 | 2026-12-08 13:43:00+00 |            1
+ AAPL   | 1m  | 2026-12-08 14:13:00+00 | 2026-12-08 14:15:00+00 |            1
+ ADA    | 1m  | 2026-12-08 13:58:00+00 | 2026-12-08 14:00:00+00 |            1
+ BNB    | 15m | 2026-12-04 21:45:00+00 | 2026-12-04 22:45:00+00 |            3
+ BNB    | 15m | 2026-12-04 22:45:00+00 | 2026-12-05 22:00:00+00 |           92
+ DOT    | 1m  | 2026-12-08 12:43:00+00 | 2026-12-08 12:45:00+00 |            1
+ DOT    | 1m  | 2026-12-08 12:45:00+00 | 2026-12-08 12:47:00+00 |            1
+ DOT    | 1m  | 2026-12-08 13:08:00+00 | 2026-12-08 13:10:00+00 |            1
+ DOT    | 1m  | 2026-12-08 13:17:00+00 | 2026-12-08 13:19:00+00 |            1
+ DOT    | 1m  | 2026-12-08 13:25:00+00 | 2026-12-08 13:30:00+00 |            4
+ DOT    | 1m  | 2026-12-08 13:43:00+00 | 2026-12-08 13:45:00+00 |            1
+ DOT    | 1m  | 2026-12-08 14:09:00+00 | 2026-12-08 14:12:00+00 |            2
+ DOT    | 1m  | 2026-12-08 14:25:00+00 | 2026-12-08 14:27:00+00 |            1
+ DOT    | 1m  | 2026-12-08 16:40:00+00 | 2026-12-08 16:42:00+00 |            1
+ DOT    | 1m  | 2026-12-08 16:58:00+00 | 2026-12-08 17:00:00+00 |            1
+ DOT    | 1m  | 2026-12-08 17:06:00+00 | 2026-12-08 17:08:00+00 |            1
+ VIX    | 1m  | 2026-12-08 13:19:00+00 | 2026-12-08 13:21:00+00 |            1
+(19 rows)
+
+ symbol | tf  | bars  |         oldest         |         newest         |         a_source
+--------+-----+-------+------------------------+------------------------+--------------------------
+ BNB    | 15m |  7567 | 2026-09-19 11:45:00+00 | 2026-12-08 17:45:00+00 | mt5:52834417
+ BNB    | 1d  |  1891 | 2021-06-14 21:00:00+00 | 2026-12-06 22:00:00+00 | mt5:52834417
+ BNB    | 1m  | 51009 | 2026-11-02 00:00:00+00 | 2026-12-08 17:55:00+00 | mt5:52834417
+ US100  | 15m | 17987 | 2026-03-08 22:00:00+00 | 2026-12-08 17:45:00+00 | mt5:52901228
+ US100  | 1d  |  3705 | 2012-08-05 21:00:00+00 | 2026-12-06 22:00:00+00 | mt5:52834417
+ US100  | 1m  | 87069 | 2026-09-09 18:09:00+00 | 2026-12-08 17:55:00+00 | mt5:52901228
+ US10Y  | 15m |  1664 | 2026-08-03 22:00:00+00 | 2026-08-27 20:30:00+00 | mt5:52834417
+ US10Y  | 1d  |   587 | 2025-01-08 21:00:00+00 | 2026-12-04 00:00:00+00 | us-treasury-par-yield-v1
+(8 rows)
+
+== W12 done ==
+```
+
+**Read against the rules written before the paste:**
+1. **Push rhythm — about 61 s, not 2 minutes.** Account posts: 17 per full 10 minutes from both reporters together
+   (this morning's count was 18). Candle posts: 1,470 / 1,449 / 1,491 per full 10 minutes, and
+   one reporter pushes 150 series, so **9.7–9.9 candle cycles per 10 minutes = one cycle about every 61 s.** The other
+   reporter therefore makes about 7 account posts per 10 minutes; it pushed no candle in these 3 hours.
+2. **Only `mt5:52834417` pushed a bar in the last 3 hours:** 30 symbols × 5 timeframes (1m 5m 15m 30m 1h) = 150.
+3. **BNB 15m — NOT today's outage.** 4 Dec 21:45 → 22:45 UTC (3 bars) and 4 Dec 22:45 → 5 Dec 22:00 UTC (92 bars) =
+   the Terminal's 95. Friday 22:00 to Saturday 22:00 UTC. Other crypto have no such hole (the Terminal's own count).
+   Broker session break for BNBUSD, or lost bars: **NOT KNOWN** — only MT5's history can say.
+4. **The 1m holes — none inside this morning's outage (09:52–11:39 UTC), no two symbols miss the same minute.** DOT 15 bars
+   in 11 holes, AAPL 4, ADA 1, VIX 1, all between 12:44 and 17:07 UTC. `report_candles` re-sends the newest 100 bars
+   of every series each cycle, so a hole that persists is a minute for which MT5 returned no bar — "no tick" is the
+   reading the push design allows; it is ONE witness. Verdict: **CANNOT SEPARATE** until MT5's history is compared
+   (repair dry run, 9 Dec). The Terminal counted DOT 17 / AAPL 6 at 17:47; we count 15 / 4 at 18:08 — NOT explained.
+5. **Table 3:** US10Y 15m ends 2026-08-27 20:30 (retired, as recorded); US10Y 1d is `us-treasury-par-yield-v1` to
+   4 Dec (the yield — a different instrument under one name, series-identity-v1). **No row at all** for DOGE, LINK,
+   US30Y, NAS100. US100 has 1m, 15m, 1d. BNB 15m since 19 Sep (7,567), 1m since 2 Nov (51,009).
+6. **FINDING NOT ASKED FOR — the newest 1m bar is 17:55:00 at 18:08:57, for BNB (24/7) and US100 alike, while the
+   18:00 bucket already holds 1,260 candle posts.** Posts continue, bars stop: the pattern of this morning's broker
+   outage. A 15m newest of 17:45 is normal at 18:08; a 1m newest 13 minutes old is not. **ONE witness** — W13 below
+   reads the second (`vps_status.internet_ok`, which the reporter fills from MT5's `terminal_info().connected`) and
+   whether the board opened its incident. That would be the first live firing of 5.263.
+
+## W13 — "DATA UPSTREAM DOWN": the broker link, or our app? Linux box: vmi3221804. Read-only (ONE line)
+
+Written after W12's finding 6; widened at 18:28 UTC after Shyam wrote (his message reached this window between 18:17 and 18:27 UTC) that the Terminal shows **DATA UPSTREAM DOWN ·
+EXEC DISABLED** on our assets and he saw **Internal Server Error** (which page gave that error: NOT SAID).
+
+```
+cd /srv/brotherbot && echo "== W13: DATA UPSTREAM DOWN - is it the broker link, or our app? ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "-- 1. our containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null ; echo "-- 2. answers 500-599 from the app in the last 30 minutes: route, status, count --" ; docker compose logs --no-log-prefix --since 30m app 2>&1 < /dev/null | grep -E 'HTTP/1\.[01]" 5[0-9][0-9]' | awk '{ r="?"; if (match($0,/(GET|POST|PUT|DELETE) [^ ?"]+/)) r=substr($0,RSTART,RLENGTH); s="?"; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) s=substr($0,RSTART+RLENGTH-3,3); c[r " " s]++ } END { n=0; for (k in c) { print k, c[k]; n++ } if (n==0) print "none" }' | sort ; echo "-- 3. error names in the app's log, last 30 minutes --" ; docker compose logs --no-log-prefix --since 30m app 2>&1 < /dev/null | grep -E '^[A-Za-z_.]*(Error|Exception)' | cut -c1-160 | sort | uniq -c | sort -rn | head -8 ; echo "-- 4. the reporters, the bars, the incidents --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select user_id, internet_ok as mt5_connected_to_broker, mt5_running, latency_ms, updated_at, date_trunc('second', now() - updated_at) as age from vps_status order by updated_at desc nulls last limit 6" -c "select tf, count(distinct symbol) as symbols, max(ts) as newest_bar, date_trunc('second', now() - max(ts)) as age from candles where ts > now() - interval '1 day' and tf in ('1m','15m') group by tf order by tf" -c "select date_trunc('minute', ts) as minute_utc, count(distinct symbol) as symbols_with_a_1m_bar from candles where tf = '1m' and ts > now() - interval '75 minutes' group by 1 order by 1" -c "select public_id, severity, status, check_name, left(title, 60) as title, detected_at, resolved_at from incidents where detected_at > now() - interval '12 hours' or resolved_at is null order by detected_at desc limit 12" < /dev/null ; echo "== W13 done =="
+```
+
+**Correct output:** the box clock, the containers, parts 2 and 3 (each may be `none` / empty), four tables,
+`== W13 done ==`. Tested here: shell syntax; parts 2 and 3 on made-up log lines; the four queries on a throwaway
+database with made-up rows. NOT tested here: the docker lines.
+**How to read it, written before the paste:**
+1. Part 1: `app`, `db`, `sweeper` must say `Up`. `Restarting` or a missing `app` = the fault is ours.
+2. Part 2: a route with status 500 = OUR app answered Internal Server Error on that route — a fault of ours, and part 3
+   names the error. `none` = the app answered no 5xx in 30 minutes; then the Internal Server Error he saw is not from
+   this app (the Terminal's own server, or nginx in front).
+3. Table 1: a row with `age` under 2 minutes and `mt5_connected_to_broker = f` = that MT5 terminal has no broker NOW:
+   the data is down at the Windows side, exactly as this morning. `t` on every fresh row = connected now.
+4. Table 2: `1m` newest bar older than about 3 minutes while table 1 is fresh = bars are not arriving.
+5. Table 3: symbols with a 1m bar, minute by minute for 75 minutes. A run of missing minutes marks the start and the
+   end of a gap to the minute. Minutes with a few symbols less = quiet instruments, not a gap.
+6. Table 4: an incident `heartbeat fresh, terminal has no broker connection` detected today = 5.263 fired. No such row
+   while table 1 says `f` = 5.263 did NOT fire, and that is a fault of ours to find.
+
+## W13 READ-BACK (his paste; box clock 2026-12-08 18:33:05 UTC) — TWO SEPARATE FAULTS
+
+```
+== W13: DATA UPSTREAM DOWN - is it the broker link, or our app? ==
+box clock 2026-12-08 18:33:05 UTC
+-- 1. our containers --
+app  Up 2 hours (healthy)
+cryptohunter  Up 6 weeks (unhealthy)
+db  Up 7 weeks (healthy)
+redis  Up 7 weeks
+stockhunter  Up 18 hours
+sweeper  Up 2 hours
+-- 2. answers 500-599 from the app in the last 30 minutes: route, status, count --
+GET /chart/levels.json 500 2
+GET /desk 500 1
+GET /readyz 500 18
+POST /api/v1/heartbeat/trade 500 2
+-- 3. error names in the app's log, last 30 minutes --
+    547 sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.m
+-- 4. the reporters, the bars, the incidents --
+ user_id | mt5_connected_to_broker | mt5_running | latency_ms |          updated_at           |        age
+---------+-------------------------+-------------+------------+-------------------------------+-------------------
+      14 | t                       | t           |        204 | 2026-12-08 18:32:48.614448+00 | 00:00:28
+       4 | f                       | t           |        328 | 2026-12-08 18:32:16.684867+00 | 00:01:00
+       2 | t                       | t           |         18 | 2026-07-25 17:51:22.904937+00 | 136 days 00:41:54
+       1 | t                       | t           |         18 | 2026-07-25 17:51:22.766493+00 | 136 days 00:41:54
+       3 | f                       | f           |          0 |                               |
+(5 rows)
+
+ tf  | symbols |       newest_bar       |   age
+-----+---------+------------------------+----------
+ 15m |      30 | 2026-12-08 17:45:00+00 | 00:48:17
+ 1m  |      30 | 2026-12-08 17:55:00+00 | 00:38:17
+(2 rows)
+
+       minute_utc       | symbols_with_a_1m_bar
+------------------------+-----------------------
+ 2026-12-08 17:19:00+00 |                    30
+ 2026-12-08 17:20:00+00 |                    30
+ 2026-12-08 17:21:00+00 |                    30
+ 2026-12-08 17:22:00+00 |                    30
+ 2026-12-08 17:23:00+00 |                    30
+ 2026-12-08 17:24:00+00 |                    30
+ 2026-12-08 17:25:00+00 |                    30
+ 2026-12-08 17:26:00+00 |                    30
+ 2026-12-08 17:27:00+00 |                    30
+ 2026-12-08 17:28:00+00 |                    30
+ 2026-12-08 17:29:00+00 |                    30
+ 2026-12-08 17:30:00+00 |                    30
+ 2026-12-08 17:31:00+00 |                    30
+ 2026-12-08 17:32:00+00 |                    30
+ 2026-12-08 17:33:00+00 |                    30
+ 2026-12-08 17:34:00+00 |                    30
+ 2026-12-08 17:35:00+00 |                    30
+ 2026-12-08 17:36:00+00 |                    30
+ 2026-12-08 17:37:00+00 |                    30
+ 2026-12-08 17:38:00+00 |                    30
+ 2026-12-08 17:39:00+00 |                    30
+ 2026-12-08 17:40:00+00 |                    30
+ 2026-12-08 17:41:00+00 |                    30
+ 2026-12-08 17:42:00+00 |                    30
+ 2026-12-08 17:43:00+00 |                    30
+ 2026-12-08 17:44:00+00 |                    30
+ 2026-12-08 17:45:00+00 |                    30
+ 2026-12-08 17:46:00+00 |                    30
+ 2026-12-08 17:47:00+00 |                    30
+ 2026-12-08 17:48:00+00 |                    30
+ 2026-12-08 17:49:00+00 |                    30
+ 2026-12-08 17:50:00+00 |                    30
+ 2026-12-08 17:51:00+00 |                    30
+ 2026-12-08 17:52:00+00 |                    30
+ 2026-12-08 17:53:00+00 |                    30
+ 2026-12-08 17:54:00+00 |                    30
+ 2026-12-08 17:55:00+00 |                    28
+(37 rows)
+
+ public_id | severity |  status  |    check_name    |                       title                        |          detected_at          |          resolved_at
+-----------+----------+----------+------------------+----------------------------------------------------+-------------------------------+-------------------------------
+ INC-0071  | HIGH     | OPEN     | heartbeats       | heartbeat fresh, terminal has no broker connection | 2026-12-08 17:57:23.38497+00  |
+ INC-0070  | MED      | RESOLVED | candle_freshness | candle feed slow                                   | 2026-12-08 11:18:15.857271+00 | 2026-12-08 11:41:30.619455+00
+(2 rows)
+
+== W13 done ==
+```
+
+**Read against the rules written before the paste:**
+1. **Containers:** app, db, sweeper Up. (`cryptohunter … unhealthy` is the false label of 5.225, recorded before.)
+2. **FAULT ONE, OURS — the app runs out of database connections.** 547 lines of `sqlalchemy.exc.TimeoutError:
+   QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00` in 30 minutes. Answers 500:
+   `/readyz` 18, `/chart/levels.json` 2, `/desk` 1, `POST /api/v1/heartbeat/trade` 2. **This is the Internal Server
+   Error he saw.** WHY it runs out, and WHEN it began (with the outage, or before): **NOT KNOWN** — W11 at 16:17 UTC
+   printed no fault line, so it began after that. Two reporter trade posts were REFUSED with 500; whether the reporter
+   sent them again: NOT KNOWN.
+3. **FAULT TWO, THE WINDOWS SIDE — CONFIRMED by two witnesses: 52834417's terminal has no broker.** `user 4`:
+   `mt5_connected_to_broker = f`, `mt5_running = t`, row 1 minute old. All 30 symbols have a 1m bar through 17:54;
+   28 at 17:55; none after. At 18:33 the newest 1m bar is 38 minutes old. **The cut is at about 17:56 UTC.**
+4. **5.263 FIRED LIVE, its first time:** `INC-0071 HIGH OPEN heartbeats — heartbeat fresh, terminal has no broker
+   connection`, detected 17:57:23 UTC, about a minute after the cut. (This morning's outage got only INC-0070
+   `candle feed slow`, MED, at 11:18 — 86 minutes late. That was the gap 5.263 closed.)
+5. `user 14` (the other terminal): connected, 28 s old.
+
+**From the code, not from the box (read after the paste):** the app runs 4 workers (`Dockerfile`), each with
+SQLAlchemy's default pool (`database.py` sets none): 5 + 10 overflow = 15 connections a worker, 60 in all, and a
+request that cannot get one waits 30 s and then fails with exactly this error. The `maintenance_gate` middleware
+opens a session ON THE EVENT LOOP for every page that is not `/admin`, `/api/`, `/static`, `/webhooks`: when a
+worker's pool is empty, that call blocks the whole worker for up to 30 s. That explains how a shortage becomes a
+stall; it does NOT say what holds the 15 connections. No number is changed on this reading.
+
+## W14 — why the app runs out of database connections. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W14: why the app runs out of database connections ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "-- 1. QueuePool errors in the app's log per 10 minutes, last 4 hours (when did it start) --" ; docker compose logs -t --no-log-prefix --since 4h app 2>&1 < /dev/null | grep 'QueuePool limit' | awk '{ print substr($1,12,4) "0" }' | sort | uniq -c ; echo "-- 2. requests per route in the last 10 minutes, top 15 --" ; docker compose logs --no-log-prefix --since 10m app 2>&1 < /dev/null | awk '{ if (match($0,/"(GET|POST|PUT|DELETE) [^ ?"]+/)) { r=substr($0,RSTART+1,RLENGTH-1); s="?"; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) s=substr($0,RSTART+RLENGTH-3,3); c[r " " s]++ } } END { for (k in c) print c[k], k }' | sort -rn | head -15 ; echo "-- 3. the database's own view of its connections --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select client_addr, state, count(*) as connections, max(date_trunc('second', now() - state_change)) as longest_in_state, max(date_trunc('second', now() - xact_start)) as oldest_transaction from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() group by client_addr, state order by client_addr, state" -c "select pid, client_addr, state, wait_event_type as wait, date_trunc('second', now() - xact_start) as xact_age, date_trunc('second', now() - query_start) as query_age, left(regexp_replace(query, '\s+', ' ', 'g'), 120) as query_start_of_text from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and state <> 'idle' order by xact_start nulls last limit 15" -c "select (select count(*) from pg_stat_activity) as connections_all_databases, (select setting from pg_settings where name = 'max_connections') as max_connections, (select count(*) from pg_locks where not granted) as locks_waiting" < /dev/null ; echo "-- 4. containers: memory and processor now --" ; docker stats --no-stream --format '{{.Name}}  {{.CPUPerc}}  {{.MemUsage}}' < /dev/null | grep -E 'brotherbot' ; echo "== W14 done =="
+```
+
+**Correct output:** the box clock, four parts, `== W14 done ==`. Tested here: shell syntax; parts 1 and 2 on made-up
+log lines; the three queries on a throwaway database with two held-open sessions. NOT tested: the docker lines; the
+container names in part 4 (if they do not contain `brotherbot`, part 4 prints nothing — that is not a finding).
+**How to read it, written before the paste:**
+1. Part 1: the first 10-minute bucket with errors is when it began. At or after 17:50 = it began with the outage
+   (then the question is what the outage changes in our load). Earlier = it has nothing to do with the outage.
+2. Part 2: the routes asked most in 10 minutes. `heartbeat/candles` near 1,470 and `heartbeat/trade` near 226 are
+   normal. A market or page route in the hundreds or thousands = a reader is hammering us (the Terminal retrying).
+3. Part 3, first table: connections per client and state. `idle in transaction` with an old `oldest_transaction` =
+   our code holds a connection while doing something that is not the database (the classic cause). Many `active`
+   with a long `longest_in_state` = slow queries. Second table: the start of each such query — it names the code
+   path. Third: connections against the server's own maximum, and locks waiting.
+4. Part 4: memory and processor of our containers now.
+
+## W14 READ-BACK (his paste; box clock 2026-12-08 18:48:32 UTC) — ONE BURST AT 18:20–18:29, OVER; NOT CAUSED BY THE OUTAGE
+
+```
+== W14: why the app runs out of database connections ==
+box clock 2026-12-08 18:48:32 UTC
+-- 1. QueuePool errors in the app's log per 10 minutes, last 4 hours (when did it start) --
+      5 17:00
+     11 17:20
+   1073 18:20
+-- 2. requests per route in the last 10 minutes, top 15 --
+1470 POST /api/v1/heartbeat/candles 200
+1260 GET /api/v1/market/candles 200
+226 POST /api/v1/heartbeat/trade 200
+70 POST /webhooks/crypto/telemetry 200
+66 POST /webhooks/forex/telemetry 200
+53 POST /webhooks/brain/signal 200
+38 GET /readyz 200
+20 POST /webhooks/metal/telemetry 200
+17 POST /api/v1/heartbeat/vps 200
+17 POST /api/v1/heartbeat/account 200
+9 GET /api/v1/news/state 200
+6 POST /webhooks/brain/scenario 200
+6 GET /api/v1/positioning/cot 200
+6 GET /api/v1/news/facts 200
+6 GET /api/v1/market/desk 200
+-- 3. the database's own view of its connections --
+ client_addr | state | connections | longest_in_state | oldest_transaction
+-------------+-------+-------------+------------------+--------------------
+ 172.19.0.3  | idle  |          20 | 00:00:20         |
+ 172.19.0.5  | idle  |           1 | 00:00:23         |
+ 172.19.0.6  | idle  |           5 | 00:00:47         |
+ 172.19.0.8  | idle  |           1 | 00:00:10         |
+(4 rows)
+
+ pid | client_addr | state | wait | xact_age | query_age | query_start_of_text
+-----+-------------+-------+------+----------+-----------+---------------------
+(0 rows)
+
+ connections_all_databases | max_connections | locks_waiting
+---------------------------+-----------------+---------------
+                        33 | 100             |             0
+(1 row)
+
+-- 4. containers: memory and processor now --
+brotherbot-sweeper-1  0.01%  746.9MiB / 3GiB
+brotherbot-app-1  5.09%  1.104GiB / 11.68GiB
+brotherbot-stockhunter-1  0.00%  349.5MiB / 11.68GiB
+brotherbot-cryptohunter-1  0.00%  210.6MiB / 11.68GiB
+brotherbot-db-1  1.60%  384.8MiB / 11.68GiB
+brotherbot-redis-1  0.84%  3.223MiB / 11.68GiB
+== W14 done ==
+```
+
+**Read against the rules written before the paste:**
+1. **When:** lines with `QueuePool limit` per 10 minutes — 5 at 17:00, 11 at 17:20, **1,073 at 18:20**, none in 18:30
+   or 18:40. (W13 counted 547 at 18:33 with a narrower pattern: each fault writes about two such lines.) **The two
+   small bursts are BEFORE the broker cut of 17:56, so the shortage is not caused by the outage.** What the outage
+   may add to it is not shown either way.
+2. **Who asks, 18:38–18:48:** `POST heartbeat/candles` 1,470 and `heartbeat/trade` 226 (the reporter, normal);
+   **`GET /api/v1/market/candles` 1,260 = about 2 a second — a reader, by its routes the Terminal.** Its rate before
+   and during the burst is NOT in this paste. No 5xx in the top 15; `/readyz` 38 of 38 are 200.
+3. **The database now:** 33 connections of 100; 20 idle from one client, 5 from another, 1 and 1; nothing active,
+   nothing `idle in transaction`, no lock waiting. The pool is healthy at 18:48. **pg_stat_activity cannot say what
+   held the connections at 18:20** — the rule "idle in transaction = our code holds one" found nothing to read.
+4. **Containers:** app 1.1 GiB at 5 % processor; sweeper 747 MiB of 3 GiB (2 h 39 m after D3: 609 → 747; the plateau
+   question stays for 9 Dec); db 385 MiB.
+**Verdict: a burst, over by itself, cause NOT KNOWN.** Nothing was restarted. W14b was written to the repo but never
+given in chat; W15 below carries its reading and replaces it.
+
+## W15 — the minutes around the burst, from the app's own log. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W15: what happened in the app between 18:15 and 18:32 UTC ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "-- 1. per 10 minutes, last 2 hours: time, all requests, GET market/candles, answers 5xx, QueuePool lines, SLOW PAGE lines --" ; docker compose logs -t --no-log-prefix --since 2h app 2>&1 < /dev/null | awk '{ b=substr($1,12,4) "0"; seen[b]=1; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) { t[b]++; if (substr($0,RSTART+RLENGTH-3,1)=="5") e[b]++; if (index($0,"GET /api/v1/market/candles")) m[b]++ } if (index($0,"QueuePool limit")) q[b]++; if (index($0,"SLOW PAGE")) s[b]++ } END { for (b in seen) printf "%s  all=%d  market_candles=%d  5xx=%d  queuepool=%d  slow=%d\n", b, t[b], m[b], e[b], q[b], s[b] }' | sort ; echo "-- 2. the same per MINUTE, 18:15 to 18:32 --" ; docker compose logs -t --no-log-prefix --since 2h app 2>&1 < /dev/null | awk '{ b=substr($1,12,5); if (b < "18:15" || b > "18:32") next; seen[b]=1; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) { t[b]++; if (substr($0,RSTART+RLENGTH-3,1)=="5") e[b]++; if (index($0,"GET /api/v1/market/candles")) m[b]++ } if (index($0,"QueuePool limit")) q[b]++; if (index($0,"SLOW PAGE")) s[b]++ } END { for (b in seen) printf "%s  all=%d  market_candles=%d  5xx=%d  queuepool=%d  slow=%d\n", b, t[b], m[b], e[b], q[b], s[b] }' | sort ; echo "-- 3. the first 30 SLOW PAGE lines from 18:10 on, in time order --" ; docker compose logs -t --no-log-prefix --since 2h app 2>&1 < /dev/null | awk '{ if (substr($1,12,5) >= "18:10" && match($0,/SLOW PAGE [0-9.]+s [A-Z]+ [^ ]+ -> [0-9]+/)) print substr($1,12,8), substr($0,RSTART,RLENGTH) }' | head -30 ; echo "-- 4. the sweeper's sweeps, last 75 minutes: time, seconds, memory --" ; docker compose logs -t --no-log-prefix --since 75m sweeper 2>&1 < /dev/null | awk '{ if (match($0,/(SWEEP MEMORY|SLOW SWEEP).*/)) print substr($1,12,8), substr($0,RSTART,90) }' | tail -45 ; echo "-- 5. the database's own log, last 75 minutes: faults, checkpoints, autovacuum --" ; docker compose logs -t --no-log-prefix --since 75m db 2>&1 < /dev/null | grep -E 'FATAL|ERROR|PANIC|checkpoint|autovacuum|too many' | cut -c12-190 | tail -14 ; echo "-- 6. Stock Hunter: a backtest running now, and research rows written in the last day --" ; echo "backtests running: $(docker compose top stockhunter < /dev/null 2>&1 | grep -c stock_hunter_backtest)" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select \"group\", regime, cost_pass, status, count(*) as rows, min(written_at) as first_written, max(written_at) as last_written from sh_research_runs where written_at > now() - interval '1 day' group by 1, 2, 3, 4 order by 6" < /dev/null ; echo "== W15 done =="
+```
+
+**Correct output:** six parts, `== W15 done ==`. Tested here: shell syntax; parts 1–5 on made-up log lines; the query
+of part 6 on a throwaway table. NOT tested: the docker lines. **It reads 2 hours of log: paste before about 20:15 UTC
+or the 18:20 minutes are outside its window.**
+**How to read it, written before the paste:**
+1. Part 1: `market_candles` per 10 minutes. About the same in 18:20 as in 18:10 and 18:40 = the Terminal did not
+   cause the burst by asking more. Several times higher in 18:20 (or in 17:00 and 17:20) = a reader's burst did.
+2. Part 2: the minute `queuepool` first rises, and what `all` and `market_candles` did in the minute BEFORE it. A
+   minute where `all` drops while `queuepool` rises = the workers were stalled, not flooded.
+3. Part 3: the FIRST slow pages. A page slow before the first QueuePool minute, or far above 30 s, is a suspect; a
+   page at about 30 s with `-> 500` is a victim (it waited 30 s for a connection and was refused).
+4. Part 4: a sweep much longer than its neighbours at 18:20 = the database itself was slow then (the sweeper has its
+   own pool; it shares only the database with the app).
+5. Part 5: a checkpoint or an autovacuum on a big table at 18:20, or a FATAL / `too many` line.
+6. Part 6: `backtests running` 1, or research rows written about 18:20 = S4 was working the database at that time.
+   Rows of today = S4 RAN (item 4 of his order); no row of today and 0 running = it did not run or wrote nothing.
+
+## W15 READ-BACK (his paste; box clock 2026-12-08 18:59:24 UTC) — THE STALL, MINUTE BY MINUTE; S4 RAN
+
+```
+== W15: what happened in the app between 18:15 and 18:32 UTC ==
+box clock 2026-12-08 18:59:24 UTC
+-- 1. per 10 minutes, last 2 hours: time, all requests, GET market/candles, answers 5xx, QueuePool lines, SLOW PAGE lines --
+16:50  all=246  market_candles=68  5xx=0  queuepool=0  slow=0
+17:00  all=5542  market_candles=3044  5xx=1  queuepool=5  slow=8
+17:10  all=5650  market_candles=3112  5xx=0  queuepool=0  slow=17
+17:20  all=6347  market_candles=3572  5xx=1  queuepool=11  slow=11
+17:30  all=6250  market_candles=3477  5xx=0  queuepool=0  slow=0
+17:40  all=6675  market_candles=3461  5xx=0  queuepool=0  slow=1
+17:50  all=5474  market_candles=2674  5xx=0  queuepool=0  slow=0
+18:00  all=6410  market_candles=3700  5xx=0  queuepool=0  slow=0
+18:10  all=5630  market_candles=2772  5xx=0  queuepool=0  slow=0
+18:20  all=2273  market_candles=1227  5xx=23  queuepool=1073  slow=407
+18:30  all=2975  market_candles=989  5xx=0  queuepool=0  slow=0
+18:40  all=3313  market_candles=1289  5xx=0  queuepool=0  slow=1
+18:50  all=3310  market_candles=1282  5xx=0  queuepool=0  slow=0
+-- 2. the same per MINUTE, 18:15 to 18:32 --
+18:15  all=663  market_candles=300  5xx=0  queuepool=0  slow=0
+18:16  all=590  market_candles=252  5xx=0  queuepool=0  slow=0
+18:17  all=392  market_candles=254  5xx=0  queuepool=0  slow=0
+18:18  all=489  market_candles=152  5xx=0  queuepool=0  slow=0
+18:19  all=740  market_candles=374  5xx=0  queuepool=0  slow=0
+18:20  all=481  market_candles=456  5xx=0  queuepool=28  slow=29
+18:21  all=48  market_candles=41  5xx=5  queuepool=180  slow=62
+18:22  all=48  market_candles=43  5xx=4  queuepool=146  slow=60
+18:23  all=55  market_candles=33  5xx=6  queuepool=322  slow=69
+18:24  all=195  market_candles=52  5xx=3  queuepool=156  slow=47
+18:25  all=305  market_candles=218  5xx=3  queuepool=69  slow=53
+18:26  all=321  market_candles=166  5xx=2  queuepool=106  slow=71
+18:27  all=173  market_candles=64  5xx=0  queuepool=66  slow=16
+18:28  all=312  market_candles=84  5xx=0  queuepool=0  slow=0
+18:29  all=335  market_candles=70  5xx=0  queuepool=0  slow=0
+18:30  all=165  market_candles=5  5xx=0  queuepool=0  slow=0
+18:31  all=234  market_candles=84  5xx=0  queuepool=0  slow=0
+18:32  all=548  market_candles=281  5xx=0  queuepool=0  slow=0
+-- 3. the first 30 SLOW PAGE lines from 18:10 on, in time order --
+18:20:33 SLOW PAGE 31.3s GET /api/v1/market/candles -> 200
+18:20:33 SLOW PAGE 31.0s GET /api/v1/market/candles -> 200
+18:20:33 SLOW PAGE 31.4s GET /api/v1/market/candles -> 200
+18:20:33 SLOW PAGE 30.9s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 32.2s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 31.7s POST /webhooks/crypto/telemetry -> 200
+18:20:34 SLOW PAGE 32.0s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 32.1s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 32.3s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 31.9s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 32.0s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 30.8s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 31.9s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 30.7s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 30.7s GET /api/v1/market/candles -> 200
+18:20:35 SLOW PAGE 30.6s GET /api/v1/market/candles -> 200
+18:20:37 SLOW PAGE 32.3s GET /api/v1/market/candles -> 200
+18:20:37 SLOW PAGE 33.0s GET /api/v1/market/candles -> 200
+18:20:37 SLOW PAGE 31.8s GET /api/v1/market/candles -> 200
+18:20:38 SLOW PAGE 32.9s GET /api/v1/market/candles -> 200
+18:20:38 SLOW PAGE 31.9s GET /api/v1/market/candles -> 200
+18:20:38 SLOW PAGE 31.6s GET /api/v1/market/candles -> 200
+18:20:39 SLOW PAGE 32.6s GET /api/v1/market/snapshot -> 200
+18:20:46 SLOW PAGE 30.6s GET /api/v1/market/candles -> 200
+18:20:46 SLOW PAGE 30.7s GET /api/v1/market/candles -> 200
+18:20:46 SLOW PAGE 30.3s GET /api/v1/market/candles -> 200
+18:20:46 SLOW PAGE 30.8s GET /api/v1/market/candles -> 200
+18:20:46 SLOW PAGE 30.8s GET /api/v1/market/candles -> 200
+18:20:47 SLOW PAGE 30.5s GET /api/v1/market/candles -> 200
+18:21:04 SLOW PAGE 61.1s POST /webhooks/crypto/telemetry -> 200
+-- 4. the sweeper's sweeps, last 75 minutes: time, seconds, memory --
+17:44:49 SWEEP MEMORY 37 s · 748 MB -> 748 MB · gained: nothing over 1 MB
+17:46:56 SWEEP MEMORY 67 s · 748 MB -> 751 MB · gained: live_opps.sweep +3 MB
+17:48:41 SWEEP MEMORY 44 s · 751 MB -> 751 MB · gained: nothing over 1 MB
+17:50:50 SWEEP MEMORY 70 s · 751 MB -> 751 MB · gained: nothing over 1 MB
+17:52:27 SWEEP MEMORY 36 s · 751 MB -> 751 MB · gained: nothing over 1 MB
+17:54:00 SWEEP MEMORY 33 s · 751 MB -> 751 MB · gained: nothing over 1 MB
+17:55:52 SWEEP MEMORY 52 s · 751 MB -> 754 MB · gained: snapshots.warm_all [while hits-14 ran] +3 M
+17:57:34 SWEEP MEMORY 42 s · 764 MB -> 764 MB · gained: nothing over 1 MB
+17:59:18 SWEEP MEMORY 44 s · 764 MB -> 764 MB · gained: nothing over 1 MB
+18:01:43 SWEEP MEMORY 84 s · 764 MB -> 764 MB · gained: nothing over 1 MB
+18:03:42 SWEEP MEMORY 60 s · 764 MB -> 764 MB · gained: nothing over 1 MB
+18:05:28 SWEEP MEMORY 46 s · 764 MB -> 764 MB · gained: nothing over 1 MB
+18:07:20 SWEEP MEMORY 52 s · 764 MB -> 777 MB · gained: engineering.run_checks [while hits-14 ran]
+18:08:58 SWEEP MEMORY 37 s · 786 MB -> 786 MB · gained: nothing over 1 MB
+18:10:42 SWEEP MEMORY 44 s · 786 MB -> 786 MB · gained: nothing over 1 MB
+18:12:26 SWEEP MEMORY 45 s · 786 MB -> 786 MB · gained: nothing over 1 MB
+18:14:07 SWEEP MEMORY 40 s · 786 MB -> 786 MB · gained: nothing over 1 MB
+18:16:07 SWEEP MEMORY 60 s · 786 MB -> 786 MB · gained: nothing over 1 MB
+18:18:42 SWEEP MEMORY 95 s · 786 MB -> 799 MB · gained: engineering.run_checks [while hits-14 ran]
+18:20:27 SWEEP MEMORY 46 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:22:19 SWEEP MEMORY 52 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:24:11 SWEEP MEMORY 52 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:25:49 SWEEP MEMORY 38 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:27:38 SWEEP MEMORY 48 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:29:18 SWEEP MEMORY 40 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:31:05 SWEEP MEMORY 47 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:32:35 SWEEP MEMORY 30 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:34:13 SWEEP MEMORY 38 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:35:41 SWEEP MEMORY 28 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:37:09 SWEEP MEMORY 28 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:38:44 SWEEP MEMORY 35 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:40:12 SWEEP MEMORY 28 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:41:43 SWEEP MEMORY 31 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:43:53 SWEEP MEMORY 70 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:46:06 SWEEP MEMORY 74 s · 767 MB -> 767 MB · gained: nothing over 1 MB
+18:48:05 SWEEP MEMORY 59 s · 767 MB -> 767 MB · gained: nothing over 1 MB
+18:49:47 SWEEP MEMORY 41 s · 767 MB -> 767 MB · gained: nothing over 1 MB
+18:51:39 SWEEP MEMORY 52 s · 767 MB -> 767 MB · gained: nothing over 1 MB
+18:53:18 SWEEP MEMORY 40 s · 767 MB -> 767 MB · gained: nothing over 1 MB
+18:55:06 SWEEP MEMORY 48 s · 767 MB -> 794 MB · gained: snapshots.warm_all [while hits-14 ran] +26
+18:56:52 SWEEP MEMORY 46 s · 816 MB -> 816 MB · gained: nothing over 1 MB
+18:58:26 SWEEP MEMORY 34 s · 816 MB -> 816 MB · gained: nothing over 1 MB
+-- 5. the database's own log, last 75 minutes: faults, checkpoints, autovacuum --
+18:28:31.013325368Z 2026-12-08 18:28:31.012 UTC [28] LOG:  checkpoint starting: time
+18:28:32.256666902Z 2026-12-08 18:28:32.254 UTC [28] LOG:  checkpoint complete: wrote 10 buffers (0.1%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.917 s, sync=0.299 s, t
+18:33:31.346851439Z 2026-12-08 18:33:31.342 UTC [28] LOG:  checkpoint starting: time
+18:33:39.896736096Z 2026-12-08 18:33:39.896 UTC [28] LOG:  checkpoint complete: wrote 57 buffers (0.3%); 0 WAL file(s) added, 0 removed, 0 recycled; write=8.258 s, sync=0.258 s, t
+18:38:32.002707193Z 2026-12-08 18:38:31.991 UTC [28] LOG:  checkpoint starting: time
+18:38:32.233727778Z 2026-12-08 18:38:32.231 UTC [28] LOG:  checkpoint complete: wrote 2 buffers (0.0%); 0 WAL file(s) added, 0 removed, 2 recycled; write=0.016 s, sync=0.130 s, to
+18:43:31.337603119Z 2026-12-08 18:43:31.333 UTC [28] LOG:  checkpoint starting: time
+18:43:52.263759808Z 2026-12-08 18:43:52.262 UTC [28] LOG:  checkpoint complete: wrote 6 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=20.635 s, sync=0.262 s, t
+18:48:31.360434016Z 2026-12-08 18:48:31.358 UTC [28] LOG:  checkpoint starting: time
+18:48:44.734057166Z 2026-12-08 18:48:44.733 UTC [28] LOG:  checkpoint complete: wrote 128 buffers (0.8%); 0 WAL file(s) added, 0 removed, 1 recycled; write=13.202 s, sync=0.099 s,
+18:53:31.814207685Z 2026-12-08 18:53:31.812 UTC [28] LOG:  checkpoint starting: time
+18:53:35.493580934Z 2026-12-08 18:53:35.492 UTC [28] LOG:  checkpoint complete: wrote 38 buffers (0.2%); 0 WAL file(s) added, 0 removed, 1 recycled; write=3.574 s, sync=0.063 s, t
+18:58:31.542142501Z 2026-12-08 18:58:31.541 UTC [28] LOG:  checkpoint starting: time
+18:58:34.756749539Z 2026-12-08 18:58:34.755 UTC [28] LOG:  checkpoint complete: wrote 33 buffers (0.2%); 0 WAL file(s) added, 0 removed, 1 recycled; write=3.123 s, sync=0.068 s, t
+-- 6. Stock Hunter: a backtest running now, and research rows written in the last day --
+backtests running: 0
+ group | regime | cost_pass |  status  | rows |         first_written         |         last_written
+-------+--------+-----------+----------+------+-------------------------------+-------------------------------
+ D     | H      | s5_c0     | COMPLETE |   24 | 2026-12-08 16:23:39.207799+00 | 2026-12-08 16:46:18.355553+00
+ D     | H      | s5_c05    | COMPLETE |   24 | 2026-12-08 16:24:05.870292+00 | 2026-12-08 16:46:45.079605+00
+ D     | H      | s10_c0    | COMPLETE |   24 | 2026-12-08 16:24:32.374448+00 | 2026-12-08 16:47:13.53514+00
+ D     | H      | s10_c05   | COMPLETE |   24 | 2026-12-08 16:24:59.318127+00 | 2026-12-08 16:47:41.352338+00
+(4 rows)
+
+== W15 done ==
+```
+
+**Read against the rules written before the paste:**
+1. **The Terminal did not ask MORE in the burst — it had been asking much all along.** `market_candles` per 10
+   minutes: 2,674–3,700 from 17:00 to 18:19 (about 5 a second; the log window opens at 16:59, so "since when" is NOT
+   KNOWN), 1,227 in the burst, **989–1,289 since 18:28**. On 1 Dec it was 171 a minute (1,710 per 10). What halved it
+   at 18:27 is theirs to say.
+2. **The onset is 18:20:02, and the workers were STALLED, not flooded** (rule 2): all answers per minute 392–740 before,
+   then **48, 48, 55** at 18:21–18:23 with four workers, back to 312 at 18:28. `queuepool` per minute 28 → 180 → 146
+   → 322 → 156 → 69 → 106 → 66 → 0.
+3. **The first slow pages are VICTIMS, all of one kind:** 22 requests finish inside 18:20:33–18:20:38, each after
+   30.6–33.0 s, each answered 200. A request that itself waited 30 s for a connection is refused (500); these were
+   answered, so they waited somewhere else — for a worker that answered nobody for 30 s. `POST
+   /webhooks/crypto/telemetry` 31.7 s, then 61.1 s (two stalls in a row). No page is slow BEFORE 18:20:33.
+4. **The database was not slow:** the sweeper's sweeps through the burst took 46, 52, 52, 38, 48 s — its usual 28–95.
+5. **The database's log:** only checkpoints, small. THIN SPOT OF THE BLOCK: `tail -14` shows 18:28 onwards only, so a
+   FATAL line at 18:20 would not be in this paste. Not read.
+6. **S4 RAN AND COMPLETED** — item 4 of his order of this morning: group D, regime H, four cost passes × 24 rows = 96
+   rows, all `COMPLETE`, written 16:23:39 → 16:47:41 UTC; no backtest running now. It ended 93 minutes before the
+   burst: not its cause. What the rows SAY (the verdicts) is not read yet.
+7. **Also in the paste:** small stalls before the big one — slow lines 8 / 17 / 11 / 1 in 17:00 / 17:10 / 17:20 / 17:40,
+   with 5 and 11 QueuePool lines. The sweeper's memory 748 → 816 MB in 75 minutes, with falls (804 → 790 → 767).
+8. **NOT explained:** 1,073 QueuePool lines are about 540 refused waits, but only 23 answers 5xx are in the access
+   log. Where the other waits' answers went (callers that had hung up, or an error caught and answered 200) is not
+   read. If any were caught and answered 200, that is a second fault.
+
+**THE CAUSE — reproduced here on a throwaway Postgres with the box's own numbers (pool 5 + 10, one worker):**
+
+| the load | before 5.267 | with 5.267 |
+|---|---|---|
+| 60 ordinary requests, each holding a session 0.3 s | 2.1 s, 60 × 200 | 2.1 s, 60 × 200 |
+| the same + ONE `GET /readyz` after 0.15 s | **31.9 s**; `/readyz` 500; 16 of the 60 → 500; 17 QueuePool lines | 2.1 s, all 200 |
+| the same 60 + 30 posts to an `async` route that queries, 0.05 s apart | **over 120 s, three runs**: 5–15 of 90 answered 200, the rest 500 or the caller gave up at 120 s | 2.2–2.4 s, all 200 |
+
+A query made ON THE EVENT LOOP waits, when the worker's 15 connections are all out, for one to come back. The
+threads give a connection back in a request's teardown — and the teardown is scheduled by the loop that is
+waiting. So nothing moves until the pool's 30 s timeout, the worker answers nobody meanwhile, and the next such
+query starts it again. Two places query on the loop: the `maintenance_gate` middleware (every ordinary page and
+`/readyz`, which Docker asks every 30 s) and about thirty `async def` routes — the three EA telemetry doors (156
+posts per 10 minutes), `/webhooks/brain/signal` (53) among them. What empties the 15 for an instant: a batch of
+the Terminal's candle reads. The same error text is in the 1 Dec entries (13 and 52 lines), read then as the
+sweep's doing.
+
+## NOTE FOR THE TERMINAL WINDOW — after W15 (copy as it is)
+
+```
+FROM THE PLATFORM WINDOW — 8 Dec 2026, read on the box 18:59:24 UTC (block W15)
+1. Our API stalled from 18:20:02 to about 18:27 UTC. Our fault: a database call on the event loop waiting for a connection only that loop could free. Cause reproduced, fix built (platform 5.267), NOT yet on the box. In those minutes we answered about 50 requests a minute instead of about 600.
+2. Separately, MT5 52834417 has no broker since about 17:56 UTC (its reporter says so; no 1m bar after 17:55). Still so at 18:33. So your DATA UPSTREAM DOWN has two causes tonight: stale bars from 17:56, and our stall 18:20-18:27.
+3. Your GET /api/v1/market/candles, counted in our log: 2,674 to 3,700 per 10 minutes from 16:59 to 18:19 (about 5 a second); 989 to 1,289 per 10 minutes since 18:28. On 1 Dec it was 171 a minute. Question: what changed on your side at about 18:27, and what was deployed before 17:00?
+4. Question: how many requests do you hold in flight to us at once, at most? Your batches are what empties a worker's 15 connections for an instant. 5.267 makes that instant harmless, but please tell us the number and the steady rate you intend.
+5. As told before: 5.266 adds GET /api/v1/market/instruments (?names=A,B,C). Also not yet on the box.
+```
+
+## NOTE FOR THE BOT WINDOW — after W13 and W15 (copy as it is)
+
+```
+FROM THE PLATFORM WINDOW — 8 Dec 2026, read on the box 18:33:05 and 18:59:24 UTC (blocks W13, W15)
+1. MT5 52834417 has no broker since about 17:56 UTC: its reporter posts internet_ok=false with MT5 running; all 30 symbols have a 1m bar through 17:54, none after 17:55. Platform incident INC-0071 opened 17:57:23 UTC. Still so at 18:33. v7 cannot manage a position on that terminal until it is back. Reconnecting is at the Windows terminal (Shyam).
+2. Our app stalled 18:20:02 to about 18:27 UTC (our fault, fix built as 5.267, not yet on the box). Two POST /api/v1/heartbeat/trade got 500 from us, and posts to /webhooks/brain/signal and the EA telemetry doors waited 30 to 60 s. Question: does the reporter send a trade post again after a 500 or a timeout? Does the brain send a mirror post again? If not, tell us which ids went out in those minutes and we compare.
+```
+
+## W14b — SUPERSEDED BY W15 (never given in chat; kept as the record). Which pages are slow. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W14b: which pages took 10 s or more in the last 90 minutes (the app's own SLOW PAGE lines) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "-- count, longest seconds, method and path --" ; docker compose logs --no-log-prefix --since 90m app 2>&1 < /dev/null | awk '{ if (match($0,/SLOW PAGE [0-9.]+s [A-Z]+ [^ ]+/)) { split(substr($0,RSTART,RLENGTH),a," "); k=a[4] " " a[5]; s=a[3]+0; c[k]++; if (s>m[k]) m[k]=s } } END { n=0; for (k in c) { printf "%d  %.1f  %s\n", c[k], m[k], k; n++ } if (n==0) print "none" }' | sort -rn | head -20 ; echo "-- SLOW PAGE lines per 10 minutes, last 4 hours --" ; docker compose logs -t --no-log-prefix --since 4h app 2>&1 < /dev/null | grep 'SLOW PAGE' | awk '{ print substr($1,12,4) "0" }' | sort | uniq -c ; echo "== W14b done =="
+```
+
+**Correct output:** count, longest seconds, method and path per slow page (or `none`), then the lines per 10 minutes.
+Tested here on made-up lines. A request that waited 30 s for a connection shows here as about 30 s — so a page at
+30.x s is a VICTIM of the shortage; a page well above 30 s, or one slow BEFORE the errors began, is a suspect.
+
+## ANSWER FOR THE TERMINAL WINDOW — after W12 (copy as it is)
+
+```
+FROM THE PLATFORM WINDOW — 8 Dec 2026, read on the box 18:08:57 UTC (block W12), answers your note of 17:47 UTC
+2. Push rhythm: about 61 s, not 2 minutes. 1,449 to 1,491 candle posts per 10 minutes over 150 series (30 symbols x 5 timeframes) = 9.7 to 9.9 cycles. Two 1m bars landing together = one cycle crossing a minute edge.
+3. BNB 15m: both holes are one stretch. 4 Dec 21:45 -> 22:45 UTC (3 bars) and 4 Dec 22:45 -> 5 Dec 22:00 UTC (92 bars) = 95. Friday 22:00 to Saturday 22:00 UTC. Not today's outage. Broker break for BNBUSD or lost bars: NOT KNOWN; only MT5's own history can say.
+4. US10Y: retired 2026-08-27 20:58 UTC. Every market response carries it in `retired`; `market_status` is the calendar only and never knew a symbol. Its 15m series ends 27 Aug 20:30. Its 1d bars (to 4 Dec) come from another source (us-treasury-par-yield-v1) and are the YIELD, a different instrument.
+5. DOGE, LINK, US30Y, NAS100: no row at all, any of 1m / 15m / 1d. NAS100 is an ingest alias: its bars are under US100 (1m, 15m, 1d present).
+6. 1m holes in our last 300 bars (all 8 Dec, UTC): DOT 15 bars in 11 holes (12:44, 12:46, 13:09, 13:18, 13:26-13:29, 13:44, 14:10-14:11, 14:26, 16:41, 16:59, 17:07); AAPL 4 (12:53, 13:16, 13:42, 14:14); ADA 1 (13:59); VIX 1 (13:20). None is inside a known outage, and no two symbols miss the same minute. The reporter re-sends the newest 100 bars of every series each cycle, so a hole that stays is a minute MT5 had no bar for when asked: "no tick" as far as our side can see. Second witness = MT5's history (repair dry run, 9 Dec). Your DOT 17 / AAPL 6 against our 15 / 4: windows 20 minutes apart; the difference is NOT explained.
+7. NEW, not yet confirmed: at 18:08:57 the newest 1m bar was 17:55:00 (BNB and US100 alike) while candle posts went on at the normal rate. That is this morning's outage pattern (posts continue, bars stop). ONE witness so far; block W13 reads the second (the reporter's own `internet_ok`).
+8. NEW route, in platform 5.266 (built, NOT yet on the box): GET /api/v1/market/instruments — every name we hold bars for, per timeframe and source, with `retired`, `market_status` and the alias map. `?names=NAS100,DOGE,LINK` answers your own list name by name: `held` true / false, `stored_as`, `is_alias`. A name absent from the list has NO series here. Same key as the other market routes.
+```
 
 ## W9 — what the bot window asked us to count (notes A–C of 8 Dec). Linux box: vmi3221804. Read-only (ONE line)
 

@@ -1810,6 +1810,70 @@ page (not-approved prints win more) was the artefact.
 **Do not do without his word:** merge; BT3 before BT2 is read back; rebuild the 60 rows; correct the 43; anything
 on the bot or EA side (the EA's clock is theirs).
 
+## 15ap. CLOSE OF WINDOW R — 8 DEC 2026 (19:44 UTC): THE BOX IS AT 5.265 WITH SWAP; 5.266 + 5.267 ARE BUILT, NOT MERGED, NOT ON THE BOX. READ THIS ONE FIRST, THEN THE TOP FOUR ENTRIES OF OPEN_ITEMS. The next prompt is `docs/NEXT_WINDOW_PROMPTS.md` §O
+
+**Where things are (each line says when it was witnessed — witness it again before any command).**
+- **Box** `vmi3221804`, `/srv/brotherbot` on `claude/quirky-davinci-8wvfxd`: `app 5.265  sweeper 5.265  head 7e64752`
+  (W11, 16:17 UTC). Swap 4,095 MB on, in fstab. Sweeper capped at 3 GB in all (`memswap_limit`). App container up
+  since 16:09 UTC and not restarted since (W13, 18:33).
+- **Work branch** `claude/magical-einstein-3ol5ek`, last code commit `b257b97` (this handoff is one docs commit on top), **draft pull request 181**: 5.266 (instruments
+  route), 5.267 (the stall fix), one test made certain. `pytest -q`: 2809 passed, 50 skipped. **Not merged.**
+- **MT5 52834417 lost its broker at about 17:56 UTC** and was still cut at 18:33 (W13). Later: NOT WITNESSED.
+- **The app stalled 18:20:02 → about 18:27 UTC** and recovered by itself. Nothing was restarted.
+
+**What this window did, in the order of Shyam's morning order.**
+1. *Why the sweeper grows* — found, fixed in 5.262 (Evidence Lab read whole rows), proven by W8: 2,310–2,360 MB →
+   736 MiB. Plateau or slow climb is NOT decided: 609 MB after a restart, 748–816 MB three hours later, with falls.
+2. *The Terminal's leak* — handed to the Terminal window with measurements; it runs 2.31.0 `aa49c5e` and owes its
+   own verdict.
+3. *Swap* — a 4 GB file, on (SW1).
+4. *S4* — **it ran**: group D, regime H, 96 rows `COMPLETE`, 16:23–16:47 UTC (W15). What the rows say is not read.
+Beside the order: 5.263 (the board is RED when a reporter is fresh and its terminal has no broker — **fired live**
+at 17:57:23 as INC-0071, a minute after the cut); 5.264 (the EA pages read `account_mode`: LIVE — REAL MONEY);
+5.265 (card A4 reads v7's `pullback_systems` and `paused`); 5.266 (`GET /api/v1/market/instruments`); 5.267.
+
+**The stall, in four sentences.** A database query made ON THE EVENT LOOP waits, when a worker's 15 connections are
+out for an instant, for a connection that the threads return in a request's teardown — which that same loop must
+schedule. So nothing moves for 30 s, and the next such query starts it again. The loop queried in two places: the
+`maintenance_gate` middleware (every page, and `/readyz`) and about thirty `async def` routes (EA telemetry, the
+brain's mirror doors). 5.267 moves the gate's read into a thread and gives a transaction that begins on the loop a
+connection from an engine with no pool; the thirty routes themselves are NOT moved (recorded as the next release).
+
+**The order from here.** Merge 181 on his word → witness the box → the update block (app and sweeper, D3's shape) →
+the proof (QueuePool lines per 10 minutes = 0 at the Terminal's usual rate; the instruments route answers) → W13
+again for the broker → on 9 Dec the repair dry run for every hole in the list (OPEN_ITEMS) → S4's rows read.
+
+**Laws this window paid for (add to §6).**
+- **A QUERY ON THE EVENT LOOP IS A LOCK ON THE WORKER.** On 1 Dec this file's own entry said "a 40 ms read that takes
+  165 s is WAITING, not working", found the same `QueuePool limit` lines, and stopped at the sweep. The same error
+  text coming back after its named cause is fixed means the cause was not the whole cause.
+- **REPRODUCE, THEN NAME; AND ONE CONFIRMED CAUSE IS NOT ALL OF THEM.** The gate reproduced the stall and was
+  fixed first; only the second reproduction showed the doors did the same and worse. Run the reproduction again
+  AFTER the fix, with the other suspects in it.
+- **MEASURE THE INVARIANT, NOT THROUGH A HELPER.** The first version of 5.267's engine choice put one transaction
+  on two connections. The test that should have caught it asked the session for its bind — and asking was what
+  made the choice stick. The pool's own count caught it.
+- **TWO FAULTS AT ONE MOMENT ARE STILL TWO.** "DATA UPSTREAM DOWN" and "Internal Server Error" arrived in one
+  sentence. W14's count per 10 minutes put the first pool errors at 17:00, before the cut of 17:56: separate.
+- **A BLOCK GIVEN IN CHAT IS THE TESTED FILE, WORD FOR WORD.** The S4 line typed from memory at 15:57 was not the
+  tested one. Print it from the file.
+- **A TIME IS READ FROM THE CLOCK — AGAIN.** Three times written from feel this evening were ten minutes off.
+- **A `tail` HIDES THE HEAD.** W15 showed the database's log from 18:28 only; a fault at 18:20 could not be in it.
+  Say what the command cannot show, before the paste.
+- **A FIXED "WRONG" VALUE AGAINST A RANDOM INPUT IS SOMETIMES RIGHT.** A test's wrong proof was valid for one nonce
+  in 256 and failed one CI run. Wrong by construction, never by odds.
+- **THE LIST OF WHAT WE HOLD IS THE TABLE, NOT A CONFIGURED WISH** (5.266): a reader shown a name with no series
+  could only infer from silence.
+
+**Open with the other windows (notes in `docs/BLOCKS_2026-12-08_WINDOW_R.md`; sent or not: NOT SEEN).** Terminal:
+the answer to its six points (after W12) and the note after W15 — why its candle reads fell from about 3,000 to
+about 1,200 per 10 minutes at 18:27, since when it asks 5 a second, how many requests it holds in flight. Bot: the
+broker cut; whether the reporter and the brain re-send after a 500 or a timeout; cards A2/A3/A7 and `paused`; Z6.
+
+**Do not do without his word:** merge; any update or restart on the box; a pool number; the repair's apply step;
+moving the async routes; anything on the bot, EA or Terminal side; `_INSTRUMENT_KIND["US10Y"]` (it is on every
+market response). **Never:** a win-rate target for the hunters.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

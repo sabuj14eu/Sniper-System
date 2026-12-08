@@ -1,4 +1,192 @@
-## 2026-12-08 (window R, ~15:35 UTC) — W10 READ. BOT NOTES D, E READ. 5.265 BUILT (card A4 reads `pullback_systems`; sweeper cap stays 3 GB under swap). D3, SW1, W11, S4 WRITTEN. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, 19:44 UTC) — HANDOFF WRITTEN FOR THE NEXT WINDOW. READ THIS ENTRY FIRST, THEN THE THREE BELOW IT
+
+- **The handoff is `docs/HANDOFF_PLATFORM_SESSION.md` §15ap; the paste-ready opening prompt is
+  `docs/NEXT_WINDOW_PROMPTS.md` §O.** Box at 5.265 (witnessed 16:17 UTC); 5.266 + 5.267 in draft pull request 181,
+  last code commit `b257b97` (the handoff is one docs commit on top), `pytest -q` 2809 passed / 50 skipped — **not merged, not on the box.**
+- **OPEN, in order:** his word to merge 181 → a fresh read-only witness → the update block → the proof (QueuePool
+  lines per 10 minutes = 0) → is 52834417 connected again (cut ~17:56 UTC, last seen cut 18:33) → 9 Dec: one repair
+  dry run for all the holes listed below → S4's 96 rows read → the sweeper's curve.
+- **CLOSED since the entry below:** one CI run of `03ef131` failed on `test_registration_guard_5224 … [pow-<lambda>1]`
+  (`assert 302 == 200`). Not this pull request's: the test's fixed "wrong" proof is valid for one nonce in 256 at the
+  tests' 8-bit size. The case now builds a proof checked to be wrong (`b257b97`); the guard's code is untouched.
+  Proof: the test file's docstring and CHANGELOG 5.267.
+- **A scheduled check-in of this window on pull request 181 fires at 20:49 UTC into this window only.** The next
+  window does not inherit it.
+
+## 2026-12-08 (window R, ~19:21 UTC) — THE STALL OF 18:20–18:27 UTC: CAUSE FOUND AND REPRODUCED, FIX BUILT AS 5.267 (NOT MERGED, NOT ON THE BOX). S4 RAN AND COMPLETED. THE BROKER CUT OF 17:56 STANDS. READ THIS ENTRY FIRST
+
+- **CAUSE (W15 + a reproduction, both in the blocks file):** a database query made ON THE EVENT LOOP — the
+  `maintenance_gate` middleware (every page and `/readyz`) and about thirty `async def` routes (the EA telemetry
+  doors, `/webhooks/brain/signal`) — waits, when a worker's 15 connections are out for an instant, for a connection
+  that only that same loop can give back. Nothing moves for 30 s, then it repeats. On the box: answers fell from about
+  600 a minute to 48 for three minutes. Reproduced: 60 requests 2.1 s; with one `/readyz` 31.9 s; with 30 door posts
+  over 120 s.
+- **BUILT — 5.267, two changes, no pool number touched:** (1) the gate reads its flag in a worker thread; (2) a
+  transaction that begins on the event loop takes its connection from a second engine with no pool
+  (`database.loop_engine`), so it cannot wait on what the threads hold; thread sessions use the pool as before.
+  The same loads then take 2.1–2.4 s, every answer 200. 10 new tests; full `pytest -q`: 2809 passed, 50 skipped.
+  **On the branch (PR 181, draft) together with 5.266. NOT merged — his word. NOT on the box.** Deploy: app AND
+  sweeper are rebuilt as usual (the sweeper imports `database.py`; it runs no event loop, so nothing changes for it).
+- **WHAT 5.267 DOES NOT DO (recorded, not built):** the thirty `async def` routes still run their queries on the
+  loop, so a slow query in one still holds its worker for that query's length (milliseconds today). Moving them
+  into threads is the complete cure and its own release. The pool stays 5 + 10 a worker by default — unchanged,
+  and no longer the thing that decides a stall.
+- **CLOSED — item 4 of his order of this morning, S4:** it ran and completed — group D, regime H, 96 rows `COMPLETE`
+  in `sh_research_runs`, 16:23:39 → 16:47:41 UTC (W15 part 6). **OPEN:** what the rows say. Nothing is concluded from
+  them until they are read (a block for that is owed; NO EDGE is a full result).
+- **OPEN — the broker cut:** 52834417 without its broker since ~17:56 UTC, still so at 18:33 (W13). His hands. The 1m
+  bars from 17:56 to the reconnect join the 9 Dec repair list. **Whether it is back: NOT WITNESSED since 18:33.**
+- **OPEN — asked of the Terminal window (note in the blocks file):** why its candle reads fell from about 3,000 to
+  about 1,200 per 10 minutes at 18:27; since when it asks 5 a second (1 Dec: 171 a minute); how many requests it
+  holds in flight. **Asked of the bot window (note in the blocks file):** does the reporter re-send a trade post
+  after a 500, does the brain re-send a mirror post — two trade posts got 500 and door posts waited 30–60 s.
+- **NOT EXPLAINED:** about 540 refused waits, 23 answers 5xx. If errors were caught and answered 200, that is a
+  second fault — to read in the tracebacks (`docker compose logs app`, while the container still holds them).
+- **MY ERRORS this evening, recorded:** W15's `tail -14` hides database-log lines before 18:28; W14b was written and
+  never given; the first version of change (2) chose the engine twice in one transaction (two connections) — caught
+  by measuring the pool's own count before any commit, now a test.
+
+## 2026-12-08 (window R, ~18:55 UTC) — W14 READ: THE POOL SHORTAGE WAS ONE BURST (18:20–18:29 UTC), OVER BY ITSELF, NOT CAUSED BY THE BROKER CUT; CAUSE NOT KNOWN; W15 HANDED OVER. THE BROKER CUT OF 17:56 STANDS. READ THIS ENTRY FIRST
+
+- **W14 (box clock 18:48:32 UTC, read-back in the blocks file):** `QueuePool limit` lines per 10 minutes: 5 at 17:00,
+  11 at 17:20, 1,073 at 18:20, none after 18:30. At 18:48: 33 connections of 100, all idle, no lock, no 5xx,
+  `/readyz` 200. Small bursts BEFORE 17:56 = not caused by the outage. Nothing was restarted, no number changed.
+- **OPEN, OURS — why 15 connections a worker were all held at 18:20.** The database cannot say after the fact.
+  **W15** (read-only) reads the app's log minute by minute, the first slow pages, the sweeper's sweep times, the
+  database's log and Stock Hunter's research rows. **It must be pasted before about 20:15 UTC** (2-hour log window).
+  If it is not pasted in time: the same reading with a longer `--since` still works while the container's log holds
+  those lines — the app container has not been restarted since 16:09 UTC.
+- **A READER ASKS `GET /api/v1/market/candles` ABOUT 2 TIMES A SECOND** (1,260 per 10 minutes at 18:38–18:48), by
+  its routes the Terminal. Normal or not: W15 part 1. If it is the steady rate, it is 126 requests a minute against
+  60 connections — worth a line to the Terminal window whatever W15 says, but only after W15.
+- **Two reporter trade posts got 500 at about 18:2x UTC.** Whether the reporter sent them again: NOT KNOWN — to check
+  against the trade journal on 9 Dec (a trade row missing on our side is a hole in the mirror, never in the account).
+- **S4 (item 4 of his order): W15 part 6 will finally say whether it ran** (`sh_research_runs` rows of today).
+- **W14b was written but never given in chat** — superseded by W15. Recorded so nobody waits for its output.
+- The ~18:44 entry below stands for everything else: the broker cut (his hands, bot window to be told), INC-0071,
+  the two code findings (default pool; the middleware's session on the event loop), 5.266 not to deploy yet.
+
+## 2026-12-08 (window R, ~18:44 UTC) — W13 READ: TWO FAULTS AT ONCE. (1) 52834417 HAS NO BROKER SINCE ~17:56 UTC — CONFIRMED, HIS HANDS. (2) OUR APP RUNS OUT OF DATABASE CONNECTIONS — OURS, CAUSE NOT KNOWN, W14 + W14b HANDED OVER. READ THIS ENTRY FIRST
+
+- **CONFIRMED (two witnesses, W13 at 18:33:05 UTC, read-back in the blocks file):** the reporter of 52834417 (user 4)
+  says `internet_ok = false` with MT5 running; 1m bars for all 30 symbols stop after 17:54–17:55 UTC. The Terminal's
+  "DATA UPSTREAM DOWN · EXEC DISABLED" is this. **Reconnecting is at the Windows MT5 terminal — his hands.** Until
+  then v7 cannot manage a position on that terminal: **the bot window must be told** (line given in chat; sent or not:
+  NOT SEEN). When it is back: the 1m bars from 17:56 UTC to the reconnect are a second hole for the 9 Dec repair.
+- **PROVEN LIVE — 5.263:** INC-0071 HIGH OPEN `heartbeat fresh, terminal has no broker connection`, 17:57:23 UTC.
+- **OPEN, OURS, CAUSE NOT KNOWN — the app's database pool is exhausted:** 547 `QueuePool limit of size 5 overflow 10
+  reached … timeout 30.00` lines in 30 minutes; 500s on `/readyz` (18), `/chart/levels.json` (2), `/desk` (1) and
+  `POST /api/v1/heartbeat/trade` (2 — two reporter posts refused). Began after 16:17 UTC (W11 was clean). **W14**
+  (when it began, who asks what, what the database's connections are doing) and **W14b** (the app's SLOW PAGE lines)
+  are handed over, read-only. **Nothing is restarted and no pool number is changed before they are read** — a
+  restart would clear the evidence and a bigger pool is a threshold moved as a side effect.
+- **FOUND IN THE CODE, NOT FIXED:** `database.py` sets no pool size (default 5 + 10 per worker, 4 workers), and the
+  `maintenance_gate` middleware opens a session on the event loop for every ordinary page, so an empty pool blocks
+  the whole worker for up to 30 s. How a shortage becomes a stall — not what causes the shortage.
+- **5.266 (instruments route) — DO NOT DEPLOY while the pool is short.** Its count takes one more connection for one
+  pass over the candle table. It stays on the branch (PR 181, draft), not merged.
+- Everything in the ~18:30 entry below stands.
+
+## 2026-12-08 (window R, ~18:30 UTC) — W12 READ; A POSSIBLE THIRD BROKER OUTAGE FROM ~17:56 UTC (ONE WITNESS, W13 HANDED OVER); 5.266 BUILT, NOT MERGED, NOT ON THE BOX. READ THIS ENTRY FIRST
+
+- **URGENT, NOT CONFIRMED — the newest 1m bar was 17:55:00 at box clock 18:08:57**, for BNB (24/7) and US100 alike,
+  while candle posts went on at the normal rate (1,260 in the first nine minutes of the 18:00 bucket). Posts continue,
+  bars stop = this morning's pattern (52834417 without its broker). ONE witness. **W13** (blocks file, read-only, one
+  line) reads the second: `vps_status.internet_ok`, 1m bars minute by minute, and whether the board opened
+  `heartbeat fresh, terminal has no broker connection` — the first live test of 5.263. If W13 says cut off: the bot
+  window must know (v7 cannot manage a position on that terminal), and the fix is at the terminal, his hands.
+- **HIS WORDS (reached this window between 18:17 and 18:27 UTC): the Terminal shows "DATA UPSTREAM DOWN · EXEC DISABLED" on our assets while TradingView is
+  fine, and he saw "Internal Server Error".** The first fits the finding above. The second is NOT placed: which page
+  answered it is not said. W13 was widened to read our containers, the app's 5xx answers by route and the error
+  names. Nothing is concluded and nothing is restarted before that paste.
+- **W12, read-back in the blocks file. Answers for the Terminal window are there, copy-ready (8 points).** Push rhythm
+  about 61 s (150 series, 9.7–9.9 cycles per 10 minutes). BNB 15m's 95 missing bars are Friday 4 Dec 22:00 → Saturday
+  5 Dec 22:00 UTC, not today. The 1m holes (DOT 15, AAPL 4, ADA 1, VIX 1) are outside the outage and never the same
+  minute twice: no-tick is the reading the push design allows; **CANNOT SEPARATE** until MT5's history is compared.
+  DOGE, LINK, US30Y, NAS100: no row at all; NAS100's bars are US100's.
+- **BUILT on his word ("Make what is need") — 5.266, `GET /api/v1/market/instruments`** (`services/instruments.py`):
+  the candle table's own symbols with timeframes, sources, `retired`, `market_status`, the alias map, and
+  `?names=A,B` answering a reader's list name by name. Read-only, no schema change, a 300 s snapshot not warmed by the
+  sweeper. 21 tests + a real run on a throwaway Postgres. **On the branch (PR 181, draft). NOT merged — his word.
+  NOT on the box — no deploy line until merged and a fresh read-only witness.**
+- **FOUND, NOT FIXED — one name, two statements:** `api_v1._INSTRUMENT_KIND["US10Y"]` says "DATED FUTURES CONTRACT
+  price … never label this a yield" on every market response, while since 5.157 (series-identity-v1) `US10Y` MEANS the
+  Treasury yield and its 1d series IS the yield. Changing a block every reader gets is his decision.
+- **FOUND, NOT FIXED — an order-dependent test:** `tests/test_control_page_5257.py::
+  test_a_new_ea_signal_sends_one_watch_only_message_and_a_repost_sends_none` passes alone (15 of 15) and in the full
+  `pytest -q` (2799 passed, 50 skipped, finished 8 Dec 18:27 UTC), and FAILS when run after the docs-reading test files in
+  one partial run — with and without this release's changes, so it is older than 5.266. Some earlier test leaves
+  state it reads. Not looked into.
+- **OPEN for 9 Dec, added by W12:** the repair tool's dry run should also cover BNB 15m for 4–5 Dec and the 1m minutes
+  listed in the read-back (DOT, AAPL, ADA, VIX) — that is the second witness for "no tick or lost".
+- **OPEN, unchanged:** S4's output (never seen); the sweeper's curve (9 Dec); the Terminal's leak verdict (~20:45 UTC,
+  theirs); where the Terminal's instrument list comes from (asked); everything in the ~16:25 entry below.
+
+## 2026-12-08 (window R, ~18:05 UTC) — THE TERMINAL WINDOW'S SIX POINTS (17:47 UTC): THREE ANSWERED FROM CODE, W12 HANDED OVER FOR THE REST. S4 STILL NOT WITNESSED. READ THIS ENTRY FIRST
+
+- **Their note and our answer are in the blocks file, copy-ready.** Terminal is 2.31.0 `aa49c5e` (cache drops expired
+  entries, `mem_limit 2g`); their leak verdict comes after a read at ~20:45 UTC. Theirs.
+- **Answered from code:** (2) the reporter's cycle is work + 60 s sleep, so over a minute; 18 account posts per 10
+  minutes from both reporters this morning; two 1m bars in one push is the drift of that, not a fault. (4) US10Y is
+  RETIRED since 2026-08-27 20:58 UTC and every market response says so in `retired`; `market_status.open` is the
+  calendar only. (5) NAS100 is stored as US100.
+- **OPEN — needs W12 (read-only, not yet pasted):** today's real push period; where BNB's two 15m holes (95 bars) are;
+  the minutes of the 1m holes of DOT 17, AAPL 6, VIX 1, ADA 1; whether DOGE, LINK, US30Y ever had a bar.
+- **OPEN — "no tick or lost" cannot be decided from the stored series.** Only MT5's own history can: the repair
+  tool's dry run (9 Dec, README R2 ceremony) is that comparison. Until then only 09:53–09:58 UTC is KNOWN lost.
+- **FOUND, NOT FIXED — the platform has no route that lists its instruments.** The Terminal shows names (NAS100, DOGE,
+  LINK, US30Y) for which this platform may hold no series. Where its list comes from: asked of them. If a list route
+  is wanted here, it is a small new read route — his decision, not built.
+- **S4:** still no output seen. Everything else of the ~16:25 entry below stands.
+
+## 2026-12-08 (window R, ~16:25 UTC) — 5.265 IS ON THE BOX, THE SWAP FILE IS ON, W11 READ: EVERY RULE MET. S4 STARTED OR NOT: NOT KNOWN.
+
+- **WITNESSED (his paste; W11 box clock 16:17:09 UTC), read-back in the blocks file:** `app 5.265  sweeper 5.265  head
+  7e64752`; swap 4,095 MB on and in fstab; the sweeper's `memory` and `memory+swap` are both 3,221,225,472 (its cap is
+  still 3 GB in all); no fault line; card A4 `ARMED` from `source_gate=pine` + `pullback_systems=['BSV18']` +
+  `paused=False`; `/metal`, `/crypto`, `/forex` read `LIVE — REAL MONEY`.
+- **CLOSED — his order of this morning, items 1–3:** (1) why the sweeper grows — found, fixed in 5.262, proven by W8;
+  (2) the Terminal leak handed to the Terminal window with seven measurements; (3) the 4 GB swap file — on (SW1).
+- **CLOSED — the bot window's question (note E):** the first v7 heartbeat row stored at our door after 15:11:18 UTC is
+  15:12:18.978 UTC and carries `pullback_systems`; the last row without it is 15:08:07. Proof: W11. The line for the
+  bot window is in chat; whether it was sent: NOT SEEN.
+- **CLOSED — card A4 said ARMED while v4 was off** (5.265, witnessed above). **CLOSED — the EA pages said DEMO**
+  (5.264, witnessed above).
+- **OPEN — item 4, S4.** His message ends with the S4 line (the `--plan` form of 15:57, which runs the same S4 after
+  one harmless read) and no output. Started, refused or finished: NOT KNOWN. Nothing is concluded until the output
+  from `== S4:` to `== S4 done ==` is pasted. If it ran, its rows are in `sh_research_runs` (regime H was 0 rows).
+- **OPEN — the sweeper's curve:** before D3 it stepped 737 → 756 → 803 MB in 30 minutes; after D3 it is 7 minutes
+  old (609 MB). Read on 9 Dec with its restart count: a figure near 800 MB after a night is a plateau.
+- **OPEN — the Terminal:** 2.125 GiB at 16:17, 0.35 GiB an hour, 4.5 GiB about 23:00 UTC. Theirs. The box now has
+  5.6 GB available and 4 GB of swap, so tonight it slows before anything is killed.
+- **OPEN, unchanged:** the 1-minute hole of 8 Dec 09:53–09:58 UTC (repair from 9 Dec, dry run first); `source-cards`
+  warmed in the sweeper; Crypto Hunter's container of 22 Oct (his decision); cards A2/A3/A7 and `paused` (asked of the
+  bot window); the 23 sensor repeats inside 5 s (their Z6); the EAs' "POST failed" times (their Z6); `metal_telemetry`
+  1,586 MB (growth over days not measured); weekly docker prune / log rotation (his yes).
+
+## 2026-12-08 (window R, ~15:47 UTC) — 5.264 + 5.265 MERGED ON SHYAM'S WORD (`7e64752`). D3, SW1, W11, S4 HANDED OVER — NONE WITNESSED YET. (all three since witnessed: entry above)
+
+- **Merged:** PR 180 into `claude/quirky-davinci-8wvfxd`, merge commit `7e64752`, CI green on `1c0294b`. His words:
+  "Bot will reply soon then you can marge", then, with the bot window's reply and the W10 paste, "After update all and
+  Marge sir then give final".
+- **The box is still on 5.263 (`b73e541`)** until D3 is pasted. Nothing below is witnessed:
+  1. **D3** — deploy 5.264 + 5.265 (app and sweeper). Witness it rests on: W10, 15:16:41 UTC.
+  2. **SW1** — the 4 GB swap file (sudo). His paste is his yes. Rests on W10 (no swap, ext4, 107 G free).
+  3. **W11** — read-only after-check: versions, the sweeper's new curve and its `memory+swap` figure, whether the bot
+     window's `pullback_systems` arrives at our door, what card A4 and the three EA pages say now.
+  4. **S4** — its own command, after SW1 and W11. It checks swap, 3,000 MB available, no second backtest and Stock
+     Hunter 5.261 by itself and starts nothing otherwise. Its run time is NOT known.
+- **MY ERROR, 15:57 UTC:** the S4 line I typed into the chat was NOT the tested one in the blocks file — it carried an
+  extra `--plan` call inside the version check, never run anywhere. Corrected in chat at ~16:00 UTC with the tested
+  line, word for word from `docs/BLOCKS_2026-12-08_WINDOW_R.md`. Steps 1–3 in chat were compared with their files and
+  are identical. If S4's paste ever shows the `--plan` form, that is the one he ran; by the script it writes nothing.
+- **Owed to the bot window after W11:** the answer to "does the first row after 15:11:18 UTC carry the key" — with the
+  two timestamps W11 prints — and our question whether v7's loss pause stops every door (cards A2, A3, A7).
+- **For 9 Dec:** the 1-minute repair of 8 Dec (dry run first, apply on his word with a fresh backup); the sweeper's
+  curve read again (737 → 756 → 803 MB in 30 minutes before D3 — plateau or leak is NOT decided); `source-cards` warmed
+  in the sweeper; Crypto Hunter's container of 22 Oct (his decision whether it is recreated).
+
+## 2026-12-08 (window R, ~15:35 UTC) — W10 READ. BOT NOTES D, E READ. 5.265 BUILT (card A4 reads `pullback_systems`; sweeper cap stays 3 GB under swap). D3, SW1, W11, S4 WRITTEN.
 
 - **His word (~15:18 UTC, with the W10 paste and the bot window's reply):** "After update all and Marge sir then give
   final" — merge 5.264 + 5.265, then the final commands. The merge commit is in the entry above this one once done.

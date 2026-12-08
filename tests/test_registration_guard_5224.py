@@ -127,6 +127,18 @@ def _fresh_ticket_fields(age):
     return {"ticket": t["ticket"], "pow": reg_guard.solve_pow(t["nonce"], t["pow_bits"]), "answer": str(t["a"] + t["b"])}
 
 
+def _wrong_proof_fields():
+    """A real ticket with a proof CHECKED to be wrong for its nonce.
+
+    This case used to post the fixed text "999999999" against a random nonce. The tests run the proof at 8 bits
+    (conftest), so that text is a VALID proof for one nonce in 256 — the form then registers the "bot" and the test
+    fails with 302. It did, in CI, on 8 Dec 2026 (one of two runs of the same commit). A wrong answer has to be
+    wrong by construction, not by odds."""
+    t = reg_guard.issue_ticket(now=time.time() - 30)
+    wrong = next(str(n) for n in range(999_999_999, 0, -1) if not reg_guard.pow_ok(t["nonce"], str(n), t["pow_bits"]))
+    return {"ticket": t["ticket"], "pow": wrong, "answer": str(t["a"] + t["b"])}
+
+
 @pytest.mark.parametrize("reason, breakage", [
     ("no_ticket", lambda: {"ticket": ""}),                                   # the old bots: a bare form post
     ("honeypot", lambda: {"website": "http://cheap-pills.example"}),
@@ -136,7 +148,7 @@ def _fresh_ticket_fields(age):
     ("too_fast", lambda: _fresh_ticket_fields(0)),
     ("ticket_expired", lambda: _fresh_ticket_fields(reg_guard.TICKET_MAX_AGE_S + 60)),
     ("pow", lambda: {"pow": ""}),                                            # a client that never ran the page's script
-    ("pow", lambda: {"pow": "999999999"}),
+    ("pow", lambda: _wrong_proof_fields()),                                  # a proof that is WRONG for this ticket
 ])
 def test_a_bot_signature_creates_nothing_and_mails_nobody(mails, reason, breakage):
     email = f"bot-{secrets.token_hex(4)}@real-mail.org"

@@ -1080,6 +1080,29 @@ def _public_snapshot(ds: dict, who: str) -> dict:
     return {k: v for k, v in ds.items() if not str(k).startswith("_")}
 
 
+@router.get("/market/instruments")
+def market_instruments(names: str | None = None, db: Session = Depends(get_db),
+                       who: str = Depends(api_or_brain)):
+    """v5.266 — the names this platform holds a series for (`services/instruments`).
+
+    Asked by the Terminal window, 8 Dec 2026: it listed NAS100, DOGE, LINK and US30Y and found no
+    bar for any of them, and no route said why. The list is the candle table grouped; a name absent
+    from it has no series here; an alias is answered with the name it is stored under; a retired
+    name carries its record. `names=A,B,C` answers the reader's own list name by name. Read-only.
+    """
+    from app.services import instruments
+
+    asked = [n.strip() for n in (names or "").split(",") if n.strip()]
+    if len(asked) > instruments.MAX_NAMES:
+        raise HTTPException(400, f"at most {instruments.MAX_NAMES} names in one request")
+    return _jsonable({
+        "as_of": utcnow().isoformat(),
+        "price_source": PRICE_SOURCE,
+        "read_only": True,
+        **instruments.answer(db, asked or None, _instrument_kind),
+    })
+
+
 @router.get("/market/snapshot")
 def market_snapshot(symbol: str, db: Session = Depends(get_db),
                     who: str = Depends(api_or_brain)):
