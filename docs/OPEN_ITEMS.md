@@ -1,4 +1,49 @@
-## 2026-12-08 (window R, ~11:15 UTC) — W1 PASTED IN PART (sections 1–3; 4 and 5 NOT SEEN — my block's fault). 894 MB AVAILABLE. hits-14 IS FIXED; evidence-lab 511–560 s; W2 + W3 owed. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, ~11:45 UTC) — "TERMINAL NOT UPDATE DATA": THE MT5 TERMINAL OF 52834417 IS NOT CONNECTED TO ITS BROKER (two witnesses). SWEEPER CAUSE CONFIRMED, 5.262 IN BUILD. READ THIS ENTRY FIRST
+
+**The candles (W4 + W5, his pastes, box clock 11:19–11:22 UTC):**
+- Newest bar for all 30 symbols: 1m 09:49–09:52 UTC, 15m 09:45, 1h 09:00. The reporter's posts never stopped (about
+  1,470 `/api/v1/heartbeat/candles` every 10 minutes, all 200).
+- Reporter of **52834417** (v7's account, platform user 4, `reporter-1.12.1`, heartbeat 76 s old): `mt5_running = t`,
+  **`internet_ok = f`** — its terminal runs and is NOT connected to `ICMarketsEU-Demo`. Reporter of 52901228 (user 14):
+  connected, 188 ms; it pushes no candles.
+- So the platform and the Terminal show what they were given; the source froze. **WHY the terminal dropped: NOT KNOWN**
+  (its Journal on the Windows VPS). v7 cannot place or manage an order on a terminal with no broker — the bot window's
+  to verify from tickets.
+- The 15m 09:45 and 1h 09:00 bars were stored while still forming; the upsert overwrites them when the feed returns.
+  **The 1-minute series will keep a hole** older than 100 minutes before the reconnect — a backfill line is owed AFTER
+  the reconnect is witnessed (W5 again).
+- **Nothing was deleted by the previous windows** (entry of ~11:00 below). The data is late, not broken.
+
+**The sweeper (W2):** `lab_rows` = **191,375**, `context` 690 B a row, about 3,300 new lab rows each weekday. By the
+rule written before the paste: 191,375 × 12.1 MB per 1,000 = 2,316 MB; seen 2.15–2.77 GiB. **CAUSE CONFIRMED** — the
+Evidence Lab's nine whole-table loads. It grows about 40 MB a weekday, so the 3 GB cap was always going to be reached.
+Sweeper at 11:19: 2.765 GiB of 3. **5.262 (column reads, golden test) is in build on his "Please fix"; not on the box.**
+
+**The Terminal's memory (W3 + W4):** 4.546 GiB at 10:56 → the process DIED 11:03:41, restarted by Docker 11:03:43
+(`restarts` 1 → 2; killer NOT SEEN, `dmesg` unreadable) → 348.2 MiB / 683 cache entries at 11:10:16 → 420.7 MiB / 746
+at 11:19:09. Entries rise and do not fall. It reaches the platform in 0.13 s, 0 errors in its log. Box 4,621 MB
+available after its restart — **the same climb has started again; at 0.35 GiB an hour it is back at 4.5 GiB in about 13 hours.**
+
+**Also from W2:** the one uncommitted file on the box is `deploy-5.235.log` (untracked, harmless). Disk 107 GB free,
+swap devices 0. **36 trades in 14 days carry no signal — NOT EXPLAINED, open.** Whether BT3 (trade-link repair
+`apply`) ever ran: NOT in any record read.
+
+**Notes written, copy-ready (`docs/BLOCKS_2026-12-08_WINDOW_R.md`):** for the BOT WINDOW (Windows side: read the
+Journal, reconnect, what v7 missed, tell us the minute), for the TERMINAL WINDOW (not their fault; say stale on the
+chart; cache eviction + `mem_limit`, with the measured table), and THE PLATFORM / UI SIDE. Block WIN1 (Windows,
+read-only) is NOT TESTED.
+
+**PROPOSED, NOT BUILT — needs his yes (5.263):** `engineering.check_heartbeats` reads `mt5_running` and `ea_running`
+and never `internet_ok`, so this morning's row is GREEN by the code; `check_candle_freshness` goes AMBER only at 90
+minutes. Proposed: a fresh heartbeat reporting `internet_ok = false` is RED and names the MT5 login; the `/dash/vps`
+label "Internet" becomes "Broker connection" (the VPS had internet; the terminal had no broker). No threshold moves.
+
+**Order from here:** (1) bot window reconnects 52834417 → W5 again → backfill line · (2) 5.262 reviewed, pushed,
+deploy line after a fresh witness · (3) 5.263 if yes · (4) `source-cards` warmed in the sweeper, after 5.262 ·
+(5) swap 4 GB (sudo, his yes) · (6) S4 as its OWN command. Still awaiting his yes from the handoff: weekly docker
+prune / log rotation.
+
+## 2026-12-08 (window R, ~11:15 UTC) — W1 PASTED IN PART (sections 1–3; 4 and 5 NOT SEEN — my block's fault). 894 MB AVAILABLE. hits-14 IS FIXED; evidence-lab 511–560 s; W2 + W3 owed (both since pasted — entry above)
 
 **Witnessed (his paste, box clock 2026-12-08 10:56:23 UTC):**
 - Checkout `claude/quirky-davinci-8wvfxd`, head `458be08`, app 5.261. **Uncommitted files: 1** (the handoff of the
