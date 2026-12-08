@@ -1,4 +1,23 @@
-## 2026-12-08 (window R, 13:45 UTC) — D1 NOT RUN (his word). BOT NOTES A, B, C READ. 5.263 BUILT (board RED on "no broker"), NOT MERGED. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, 13:55 UTC) — 5.263 MERGED ON SHYAM'S WORD ("after togeter marge and give command", `b73e541`). D2 HANDED OVER (5.262 + 5.263), NOT WITNESSED. READ THIS ENTRY FIRST
+
+- **Merged** PR #179 after CI was green on `89cacab` (method "merge"). The box's branch holds 5.263; **the box itself
+  is on 5.261 as far as anything pasted says (W7, 12:05 UTC).** A merged PR is not a deployed release.
+- **D2 replaces D1** (blocks file). It was handed over WITHOUT a fresh paste of the box — he asked for the command;
+  the line checks branch, running version, fast-forward and file version itself. Written down as the thin spot it is.
+- **Owed, in order:** D2's last line pasted back (`app 5.263  sweeper 5.263  head b73e541`) → W8 about 20 minutes
+  later (the rule for PROVEN / NOT is above the block) → W9 (the bot window's counts) → the answer to the bot window
+  sent (blocks file; NOT SEEN whether sent) → 5.264 (EA pages read `account_mode`: LIVE / DEMO / NOT STATED) after W9
+  → card A4 after the bot window says whether the heartbeat carries `pullback_systems`.
+- **SHYAM, 13:45 UTC, a Terminal card:** silver SMART SCALP SELL `SS-SELL-20261201213000`, BACKFILL, finished ("take
+  profit 1 hit, then stop loss"), 6.7 days old, shown while price now reads 45.081 from the 13:30 UTC 1-minute bar;
+  his words "Trading not refresh. Now silver 45". **Read from the card: the PRICE refreshes (our candles are current
+  again); the IDEA is the Terminal's own indicator copy and is old.** Whether that is its newest silver idea or its
+  recorder stopped: NOT KNOWN here — a line for the Terminal window was given to him. Not ours to change.
+- Unchanged and still open: the 1-minute repair of 8 Dec (from 9 Dec, dry run first) · `source-cards` warmed in the
+  sweeper · swap 4 GB (sudo, his yes) · S4 as its OWN command · 36 trades in 14 days with no signal (NOT EXPLAINED) ·
+  the Terminal's memory (0.35 GiB an hour, three readings; their fix) · weekly docker prune / log rotation (his yes).
+
+## 2026-12-08 (window R, 13:45 UTC) — D1 NOT RUN (his word). BOT NOTES A, B, C READ. 5.263 BUILT (board RED on "no broker"), NOT MERGED
 
 - **Shyam, 13:25 UTC: "i did not update your last command in box".** The box is still on 5.261 with the sweeper at its
   cap. D1 is unchanged, but its witness (W7, 12:05 UTC) is now old: **W7 again, then D1, then W8.** If 5.263 is merged
