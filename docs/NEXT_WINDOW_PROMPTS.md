@@ -1198,3 +1198,39 @@ is the truth, and name anything your own command hides. Never ask for a password
 I say merge; no pull request watching. Anything that deletes or moves real rows, or touches the bot side, needs
 my word first.
 ```
+
+## O. PLATFORM — after the stall of 8 Dec: put 5.267 on the box and prove it, then the broker cut, S4's rows, the sweeper (written 2026-12-08 19:44 UTC, box at 5.265, 5.266 + 5.267 in draft pull request 181) — paste this as the first message of a new window. Of §N, jobs 1–3 are done; job 4 stands
+
+```
+You are the platform window for SignalMesh (sabuj14eu/Sniper-System). I am Shyam. Before anything else read, in
+this order: CLAUDE.md; docs/HANDOFF_PLATFORM_SESSION.md section 15ap, then 1, 2, 6, 7; the top four entries of
+docs/OPEN_ITEMS.md; in docs/BLOCKS_2026-12-08_WINDOW_R.md the read-backs of W13, W14 and W15.
+
+My goal: correct MT5 data -> correct candles -> correct market structure -> correct signals -> a system I can
+trust. Save my tokens: short answers, one block per step, ask me for result lines only.
+
+JOB 1 - pull request 181 (platform 5.267 the stall fix + 5.266 the instruments route). If it is not merged, ask
+me. After my "merge": witness the box read-only first (branch, head, running version), then give me the update
+block for app and sweeper (the shape of D3 in the blocks file), then the proof block: QueuePool lines in the
+app's log per 10 minutes must be 0 while the Terminal reads at its usual rate, and
+/api/v1/market/instruments must answer. Read my paste back. The version print is not the proof.
+JOB 2 - is MT5 52834417 connected to its broker again? It was cut at about 17:56 UTC on 8 Dec and still cut at
+18:33. Read it with block W13. When it is back, the 1-minute bars missing from 17:56 to the reconnect, the hole
+of 8 Dec 09:53-09:58 UTC, BNB 15m of 4-5 Dec and the listed single minutes go into ONE dry run of the repair
+tool (README R2 ceremony). Apply only on my word, with a fresh backup.
+JOB 3 - Stock Hunter S4 ran on 8 Dec (group D, regime H, 96 rows). Give me a read-only block that prints what
+the rows say and read it to me plainly. NO EDGE is a full result. No win-rate target is ever built.
+JOB 4 - the sweeper's memory: read it again with its restart count. About 800 MB after a night is a plateau.
+JOB 5 - only after 1 to 4, and only on my yes: move the async routes' database work off the event loop (its own
+release), and find where about 540 refused waits went when only 23 answers were errors.
+The Terminal window and the bot window each owe an answer to a note of 8 Dec (both notes are in the blocks
+file). If I paste a reply, read it against the note.
+
+How I work: one paste per step, name the box, every Linux block starts with cd /srv/brotherbot, ONE physical
+line, say what correct output looks like, and give me the tested file word for word. Witness the live state
+before any command. Nothing false: say NOT SEEN or NOT KNOWN when that is the truth, read every time from the
+clock, and name anything your own command hides. Never ask for a password or key in chat. Merge only when I say
+merge. Anything that deletes or moves real rows, restarts a service, or touches the bot or Terminal side needs
+my word first.
+```
+

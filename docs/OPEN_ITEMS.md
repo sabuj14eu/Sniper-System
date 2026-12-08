@@ -1,3 +1,18 @@
+## 2026-12-08 (window R, 19:44 UTC) — HANDOFF WRITTEN FOR THE NEXT WINDOW. READ THIS ENTRY FIRST, THEN THE THREE BELOW IT
+
+- **The handoff is `docs/HANDOFF_PLATFORM_SESSION.md` §15ap; the paste-ready opening prompt is
+  `docs/NEXT_WINDOW_PROMPTS.md` §O.** Box at 5.265 (witnessed 16:17 UTC); 5.266 + 5.267 in draft pull request 181,
+  last code commit `b257b97` (the handoff is one docs commit on top), `pytest -q` 2809 passed / 50 skipped — **not merged, not on the box.**
+- **OPEN, in order:** his word to merge 181 → a fresh read-only witness → the update block → the proof (QueuePool
+  lines per 10 minutes = 0) → is 52834417 connected again (cut ~17:56 UTC, last seen cut 18:33) → 9 Dec: one repair
+  dry run for all the holes listed below → S4's 96 rows read → the sweeper's curve.
+- **CLOSED since the entry below:** one CI run of `03ef131` failed on `test_registration_guard_5224 … [pow-<lambda>1]`
+  (`assert 302 == 200`). Not this pull request's: the test's fixed "wrong" proof is valid for one nonce in 256 at the
+  tests' 8-bit size. The case now builds a proof checked to be wrong (`b257b97`); the guard's code is untouched.
+  Proof: the test file's docstring and CHANGELOG 5.267.
+- **A scheduled check-in of this window on pull request 181 fires at 20:49 UTC into this window only.** The next
+  window does not inherit it.
+
 ## 2026-12-08 (window R, ~19:21 UTC) — THE STALL OF 18:20–18:27 UTC: CAUSE FOUND AND REPRODUCED, FIX BUILT AS 5.267 (NOT MERGED, NOT ON THE BOX). S4 RAN AND COMPLETED. THE BROKER CUT OF 17:56 STANDS. READ THIS ENTRY FIRST
 
 - **CAUSE (W15 + a reproduction, both in the blocks file):** a database query made ON THE EVENT LOOP — the
