@@ -899,6 +899,71 @@ queries are W14's. NOT tested: the docker lines. Part 3 reads the read secret in
 4. Part 4: connections per client. More clients or a few more connections than at 18:48 (33 of 100) is expected
    (door posts now open and close their own); anything near 100 is a finding.
 
+## P1 READ-BACK, FIRST PASTE (box clock 2026-12-08 20:24:14 UTC) — RUN BEFORE D4: THE BOX IS STILL ON 5.265. THE "BEFORE" PICTURE
+
+His message opened with the words `app 5.267  sweeper 5.267  head a45231a give me update command after` and then
+this paste. The paste itself says 5.265: the first words are the EXPECTED line from chat, not a line the box printed.
+D4 was given a second time at 20:27 UTC, word for word from its tested file. **D4's output: NOT SEEN.**
+
+```
+== P1: is 5.267 doing its work ==
+box clock 2026-12-08 20:24:14 UTC
+app 5.265  sweeper 5.265  head 7e64752
+-- 1. our containers --
+app  Up 4 hours (healthy)
+cryptohunter  Up 6 weeks (unhealthy)
+db  Up 7 weeks (healthy)
+redis  Up 7 weeks
+stockhunter  Up 20 hours
+sweeper  Up 4 hours
+-- 2. per 10 minutes since the app started: all requests, GET market/candles, answers 5xx, QueuePool lines, SLOW PAGE lines --
+18:20  all=1610  market_candles=647  5xx=5  queuepool=345  slow=177
+18:30  all=2975  market_candles=989  5xx=0  queuepool=0  slow=0
+18:40  all=3313  market_candles=1289  5xx=0  queuepool=0  slow=1
+18:50  all=3379  market_candles=1337  5xx=0  queuepool=0  slow=0
+19:00  all=5747  market_candles=3185  5xx=0  queuepool=0  slow=0
+19:10  all=5622  market_candles=2681  5xx=0  queuepool=0  slow=0
+19:20  all=5583  market_candles=2727  5xx=0  queuepool=0  slow=0
+19:30  all=5626  market_candles=2852  5xx=0  queuepool=0  slow=0
+19:40  all=5534  market_candles=2540  5xx=0  queuepool=0  slow=0
+19:50  all=5714  market_candles=2721  5xx=0  queuepool=0  slow=0
+20:00  all=6384  market_candles=3850  5xx=1  queuepool=11  slow=27
+20:10  all=5426  market_candles=2404  5xx=0  queuepool=0  slow=2
+20:20  all=2256  market_candles=1088  5xx=0  queuepool=0  slow=0
+-- 3. the new route, asked from inside the app --
+instruments route: http 404 state None count None age_s None
+-- 4. the database's connections now --
+ client_addr | state | connections | longest_in_state
+-------------+-------+-------------+------------------
+ 172.19.0.3  | idle  |          20 | 00:00:23
+ 172.19.0.5  | idle  |           1 | 00:00:10
+ 172.19.0.6  | idle  |           5 | 00:00:56
+ 172.19.0.8  | idle  |           1 | 00:00:24
+(4 rows)
+
+ connections_all_databases | max_connections
+---------------------------+-----------------
+                        33 | 100
+(1 row)
+
+== P1 done ==
+```
+
+**Read against the rules written before the paste:**
+1. `app 5.265  sweeper 5.265  head 7e64752`, app and sweeper `Up 4 hours` = **D4 has not run.** (That line is also the
+   fresh read-only witness D4 depends on: the head and the version are what D4 expects.)
+2. **The stall came back on the old code at 20:00–20:09 UTC:** `queuepool=11  slow=27  5xx=1`, in the bucket with the
+   most candle reads of the evening (`market_candles=3850`). Small, like 17:00 and 17:20. So the dirty buckets
+   known on 5.265 are 17:00, 17:10, 17:20, 17:40, 18:20, 20:00 and 20:10 (2 slow) — 7 of the 21 between 16:59 and
+   20:24. That is the rate 5.267 has to beat.
+3. **The Terminal's candle reads went back up at 19:00:** 989–1,337 per 10 minutes from 18:30 to 18:59, then
+   2,404–3,850. Why it fell at 18:27 and rose at 19:00 is theirs to say (the note after W15 asks).
+4. Part 3: `http 404` — the route does not exist in 5.265. **My reading rules had no line for 404**; it means "the
+   old code answers", nothing else.
+5. Part 4: 33 connections of 100, all idle — the same picture as 18:48.
+6. The `18:20` line (`all=1610 … queuepool=345`) is a PARTIAL bucket: the 2-hour window opened at 18:24. W15 has the
+   whole one (2,273 / 1,073).
+
 ## W15 READ-BACK (his paste; box clock 2026-12-08 18:59:24 UTC) — THE STALL, MINUTE BY MINUTE; S4 RAN
 
 ```

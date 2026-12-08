@@ -1,3 +1,14 @@
+## 2026-12-08 (window R, 20:27 UTC) — P1 PASTED BEFORE D4 (20:24:14 UTC): THE BOX IS STILL ON 5.265; THE STALL CAME BACK ON THE OLD CODE AT 20:00. D4 GIVEN AGAIN. READ THIS ENTRY FIRST
+
+- **WITNESSED (P1, box clock 20:24:14 UTC, read-back in the blocks file):** `app 5.265  sweeper 5.265  head 7e64752`,
+  app up 4 hours — **D4 had not run.** His message began with the expected line from chat ("app 5.267 …") and asked
+  for the update command; the paste is what the box said. D4 given again at 20:27 UTC. **D4's output: NOT SEEN.**
+- **THE "BEFORE" PICTURE, now on record:** on 5.265 the stall recurred at 20:00–20:09 UTC (11 QueuePool lines, 27
+  slow requests, one 5xx) in the bucket with the most candle reads (3,850). Dirty 10-minute buckets on 5.265: 7 of
+  21 between 16:59 and 20:24. After D4, P1 must show none — and again after a night.
+- **The Terminal's candle reads:** about 1,000–1,300 per 10 minutes 18:30–18:59, back to 2,400–3,850 from 19:00.
+- **OPEN, in order:** D4 (his paste of its last line) → P1 again 20 minutes later → the entries below.
+
 ## 2026-12-08 (window R, 20:10 UTC) — PULL REQUEST 181 MERGED ON HIS WORD (`a45231a`): 5.266 + 5.267 ARE ON THE BASE BRANCH, NOT YET ON THE BOX. D4 GIVEN, P1 WRITTEN. READ THIS ENTRY FIRST
 
 - **Merged 20:09 UTC** on Shyam's "yes marge then give update command": `claude/quirky-davinci-8wvfxd` is at
