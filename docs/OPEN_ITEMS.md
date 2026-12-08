@@ -14,6 +14,14 @@
   `--from 2026-12-08 --to 2026-12-08 --tfs 1m` by the README's R2 ceremony (the tool is proven on past days only —
   not run on a day still being written), then the apply on his word with a fresh backup.
 - **One reading NOT EXPLAINED:** user 4's heartbeat round trip was 31,422 ms at 11:45 (312 ms at 11:21).
+- **5.262 IS BUILT AND PUSHED (`515bd1f`, PR #178, draft) — NOT MERGED, NOT DEPLOYED.** The nine Evidence Lab loads
+  select only the columns they read. Scratch Postgres, 191,250 lab rows: high-water **2,403 MB → 516 MB**, lab
+  132 s → 13 s. 56 outputs against a golden file written by the old code: identical. Full suite 2761 passed.
+  No schema change. **NOT KNOWN: the box's own figure** — read from `SWEEP MEMORY` and `snapshot evidence-lab
+  computed in` after the deploy. Order: his word to merge → W7 (read-only, blocks file) → deploy line for app AND
+  sweeper (each service builds its own image) → the same two log lines read again.
+  A decision left alone and written in the CHANGELOG: the row ORDER of two listings was never fixed on Postgres
+  (pre-existing; counts and figures identical) — no ORDER BY was added.
 - **The case for 5.263 is stronger, still not approved:** v18's terminal was off its broker for 15 minutes this
   morning and nothing on the board said so either.
 

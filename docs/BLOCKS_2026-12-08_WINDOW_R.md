@@ -219,6 +219,17 @@ no hole and no backfill is owed. Table 4 — 5m 24 bars, 15m 8, 1h 2 for each sy
   On 9 Dec the README's R2 dry run with `--from 2026-12-08 --to 2026-12-08 --tfs 1m` is the tested path: it changes
   nothing and prints what it would set. The apply needs a fresh backup and his word, as always.
 
+## W7 — the witness before 5.262 is deployed. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W7: before 5.262 ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  changed-or-untracked files $(git status --porcelain | wc -l)" ; echo "remote head $(git ls-remote origin refs/heads/claude/quirky-davinci-8wvfxd | cut -c1-7)" ; echo "app version $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; echo "sweeper version $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)" ; free -m | sed -n 2p ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' brotherbot-sweeper-1 brotherbot-app-1 signalmesh-terminal < /dev/null ; docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}}' brotherbot-sweeper-1 signalmesh-terminal < /dev/null | cut -c1-110 ; docker compose logs --no-log-prefix --since 40m sweeper 2>&1 < /dev/null | grep -E 'SWEEP MEMORY|snapshot evidence-lab computed' | tail -6 | cut -c1-230 ; echo "== W7 done =="
+```
+
+**Correct output:** branch `claude/quirky-davinci-8wvfxd`; head `458be08` (or `094c752` if someone pulled — that
+commit is the handoff text only); `remote head` = what a pull would bring; app and sweeper version `5.261`; the
+sweeper's memory and its last `SWEEP MEMORY` / `snapshot evidence-lab computed in` lines — the BEFORE of the fix.
+The deploy line is written from this paste, after the merge, never before.
+
 ## NOTE FOR THE BOT WINDOW — the Windows side (copy as it is)
 
 From the platform window, 2026-12-08 ~11:40 UTC. Nothing on the Windows VPS or the bot box was touched from here.
