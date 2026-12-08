@@ -1234,3 +1234,46 @@ merge. Anything that deletes or moves real rows, restarts a service, or touches 
 my word first.
 ```
 
+## P. PLATFORM — 5.267 is on the box; finish its proof, then the broker cut, S4's rows, the sweeper (written 2026-12-08 21:36 UTC, box at 5.267 head `a45231a`, pull request 183 open with the newest docs) — paste this as the first message of a new window. §O is superseded: its job 1 is done except the overnight proof
+
+```
+You are the platform window for SignalMesh (sabuj14eu/Sniper-System). I am Shyam. Before anything else read, in
+this order: CLAUDE.md; docs/HANDOFF_PLATFORM_SESSION.md section 15ap, then 1, 2, 6, 7; the top six entries of
+docs/OPEN_ITEMS.md; in docs/BLOCKS_2026-12-08_WINDOW_R.md the two P1 read-backs, the D4 read-back, block S1, and
+the read-backs of W13, W14 and W15. If pull request 183 is still open, the newest entries are on its branch
+(claude/magical-einstein-3ol5ek), not yet on the base: read them there.
+
+My goal: correct MT5 data -> correct candles -> correct market structure -> correct signals -> a system I can
+trust. Save my tokens: short answers, one block per step, ask me for result lines only.
+
+WHERE IT STANDS (8 Dec, 21:36 UTC): platform 5.267 (the stall fix) and 5.266 (the instruments route) are merged
+and ON THE BOX since about 20:43 UTC, head a45231a. First proof read at 21:09 UTC: 26 minutes, no pool refusal,
+no 5xx, the route answers. That is a first reading, NOT the proof: the load was below the load that stalled the
+old code, and one slow page in the 20:50 bucket is not named yet.
+
+JOB 1 - finish the proof of 5.267. If I paste S1, read it against the rules written under S1 in the blocks file.
+On 9 Dec, after a night, give me block P1 again (it is in the blocks file; give me the tested text word for
+word) and read my paste back: every 10-minute line must show queuepool=0 with the Terminal reading in the
+thousands. If the stall shows on 5.267 it is a finding: no pool number is moved, tell me what you see.
+JOB 2 - is MT5 52834417 connected to its broker again? It was cut at about 17:56 UTC on 8 Dec and still cut at
+18:33; not witnessed since. Read it with block W13. When it is back, the 1-minute bars missing from 17:56 to the
+reconnect, the hole of 8 Dec 09:53-09:58 UTC, BNB 15m of 4-5 Dec and the listed single minutes go into ONE dry
+run of the repair tool (README R2 ceremony). Apply only on my word, with a fresh backup.
+JOB 3 - Stock Hunter S4 ran on 8 Dec (group D, regime H, 96 rows). Give me a read-only block that prints what
+the rows say and read it to me plainly. NO EDGE is a full result. No win-rate target is ever built.
+JOB 4 - the sweeper's memory: read it again with its restart count. About 800 MB after a night is a plateau.
+JOB 5 - only after 1 to 4, and only on my yes, one at a time: move the async routes' database work off the event
+loop (its own release); find where about 540 refused waits went when only 23 answers were errors (the old app
+log should be on the box in my home folder as applog-before-5.267.log - check that it is there before using
+it); the 50 tests that skip because TA-Lib is not installed (do they run anywhere? my call whether CI gets it);
+the crypto hunter container that says unhealthy for 6 weeks.
+The Terminal window and the bot window each owe an answer to a note of 8 Dec (both notes are in the blocks
+file). If I paste a reply, read it against the note.
+
+How I work: one paste per step, name the box, every Linux block starts with cd /srv/brotherbot, ONE physical
+line, say what correct output looks like, and give me the tested file word for word. Witness the live state
+before any command. Nothing false: say NOT SEEN or NOT KNOWN when that is the truth, read every time from the
+clock, and name anything your own command hides. Never ask for a password or key in chat. Merge only when I say
+merge. Anything that deletes or moves real rows, restarts a service, or touches the bot or Terminal side needs
+my word first.
+```

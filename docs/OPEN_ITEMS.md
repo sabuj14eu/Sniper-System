@@ -1,3 +1,15 @@
+## 2026-12-08 (window R, 21:36 UTC) — HE ASKED "NO MORE UPDATE? I GIVE THE RESULT TO THE NEW WINDOW?" — YES TO BOTH. OPENING PROMPT REWRITTEN AS §P (§O WAS STALE). READ THIS ENTRY FIRST
+
+- **NO UPDATE IS OWED:** the box runs 5.267 at `a45231a`; everything after it on the base and on pull request 183
+  is docs.
+- **THE NEW WINDOW:** `docs/NEXT_WINDOW_PROMPTS.md` §P, given to him in chat at 21:36 UTC. §O said "put 5.267 on
+  the box"; that is done, so §O is superseded. `docs/HANDOFF_PLATFORM_SESSION.md` §15ap carries an added paragraph
+  with the state of 21:36 UTC.
+- **WHAT THE NEW WINDOW INHERITS UNSEEN:** S1's output (the one slow page); P1 after a night; whether MT5 52834417
+  is connected again; S4's rows.
+- **TRAP FOR THE NEW WINDOW:** while pull request 183 is open, the newest entries (this one, the 182 merge, the
+  skip answer) are on `claude/magical-einstein-3ol5ek`, not on the base. §P says so. Asked him whether to merge 183.
+
 ## 2026-12-08 (window R, 21:22 UTC) — PULL REQUEST 182 MERGED ON HIS WORD (`efee482`, DOCS ONLY). THE BOX RUNS 5.267 AT `a45231a` AND NEEDS NO UPDATE FOR IT. S1 GIVEN IN CHAT. READ THIS ENTRY FIRST, THEN THE ONE BELOW
 
 - **DONE (21:21 UTC):** pull request 182 merged at head `7f82916` → merge commit `efee482` on
