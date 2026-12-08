@@ -1,3 +1,38 @@
+## 2026-12-08 (window R, ~11:15 UTC) — W1 PASTED IN PART (sections 1–3; 4 and 5 NOT SEEN — my block's fault). 894 MB AVAILABLE. hits-14 IS FIXED; evidence-lab 511–560 s; W2 + W3 owed. READ THIS ENTRY FIRST
+
+**Witnessed (his paste, box clock 2026-12-08 10:56:23 UTC):**
+- Checkout `claude/quirky-davinci-8wvfxd`, head `458be08`, app 5.261. **Uncommitted files: 1** (the handoff of the
+  same morning said 0). Which file: NOT SEEN — W2 prints its name.
+- **Memory: 11,960 MB total, 894 MB available, no swap.** Terminal **4.546 GiB**, started 2026-12-07 21:52:52 UTC,
+  restarts=1 → 13.06 h → **0.35 GiB an hour**, still climbing. Sweeper 2.282 GiB of 3, restarts=10, started 09:58:07
+  UTC (the "10:58 box clock" kill of the entry below was CET; the box's `date -u` is UTC). app 1.13 GiB, db 645 MiB,
+  stockhunter 345 MiB, cryptohunter 218 MiB. Other projects on the same box (taksunuspa, lokaldowoz, balispa): 0.56 GiB
+  together, each small. At the Terminal's rate the 894 MB is gone in about two and a half hours, sooner at a sweeper peak.
+- **Sweeper, 58 minutes without a kill:** 2,148 → 2,468 → 2,339 MB over six sweeps; the last four gained nothing.
+  Sweeps take 54–148 s. Every gain was filed while `evidence-lab` and `hits-14` were alive.
+- **`hits-14` IS FIXED by 5.258:** 8,469 signals in 226.4 s and 177.4 s (it was 4,741 s on 6 Dec). Its stages: bars
+  43–113 s, replay 47–54 s, state 52–66 s. Proof: this paste. It finishes inside its 600 s life.
+- **`evidence-lab`: 560.3 s and 511.2 s** against a 600 s life — it is alive almost all the time, and it is the one
+  long compute left. That fits the cause measured off the box (entry below); **it is still not PROVEN: `lab_rows`
+  did not come back.** By the measured line (12.1 MB per 1,000 rows) 2,150–2,470 MB would be about 170,000–197,000
+  lab rows; W2 4A prints the real figure, and the rule written before the paste decides.
+- **What the paste cut:** the snapshot list is the last 16 lines (from 10:21 UTC); the first 23 minutes of the
+  container are not in it.
+
+**SECOND FINDING, CODE READ (not on the box):** `source-cards` is registered with `warm_in_sweep=True`, but its
+module (`app/services/source_cards.py`) is imported only by routers (`routers/source_cards.py`, `api_v1.py`). The
+sweeper process never imports it, so the snapshot never exists there and is never warmed — which is why the sweeper's
+log showed 0 `source-cards` computes on 6 Dec and shows none today. It is computed in a WEB worker, on a request, and
+only when the row is older than twice its life (20 minutes). `/api/v1/sources/senders`, which the Terminal's
+Performance tab reads, is served from it (`source_cards.page` → `CARDS.cached`). NOT measured: how stale it gets, or what it costs the web worker. Proposed, not built: import it in
+the sweeper's warm step beside `hits_snapshot` — AFTER the Evidence Lab's memory is cut, never before (it would add
+a compute to a process at its cap).
+
+**W1's fault and the law it left** are in the blocks file: one physical line per block.
+
+**ORDER NOW (each his yes):** W2 → W3 → Terminal restart as RELIEF (its window's call and his; it frees ~4.5 GiB for
+about half a day and fixes nothing) → the Evidence Lab change → swap file → S4 alone.
+
 ## 2026-12-08 (window R, ~11:00 UTC) — SWEEPER CAUSE REPRODUCED OFF THE BOX (the Evidence Lab's whole-table loads); TERMINAL LEAK READ IN ITS CODE; "THE TERMINAL DOES NOT UPDATE" NOT YET WITNESSED. Nothing built, nothing run on the box. READ THIS ENTRY FIRST
 
 **Shyam, 8 Dec:** the order of the entry below (sweeper → Terminal → swap → S4), then: "He maybe broken my signalmesh

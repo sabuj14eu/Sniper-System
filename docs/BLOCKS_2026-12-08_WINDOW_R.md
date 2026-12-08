@@ -77,6 +77,39 @@ paste it.
 still running prints no line; `docker stats` is one instant; 4C sees the last two days only; the Terminal's
 `entries` counts answers, not bytes.
 
+
+## W1 WAS AT FAULT — sections 4 and 5 never came back (his paste, 8 Dec 10:56 UTC box clock). Use W2 and W3
+
+W1 was THIRTY lines (a here-document for the SQL). Pasted into a terminal, the lines after the first were typed
+ahead while the first was still running, and his paste back shows them printed between the outputs; it stops at the
+header of section 4. Likeliest reason, NOT proven: `docker compose exec -T` in section 1 forwards the terminal's
+input and swallowed part of the here-document. The stray lines that reached the shell are SQL words; none of them
+is a command that can write (each is a syntax error or "command not found" to bash). **Law for this file from here:
+ONE PHYSICAL LINE per block, no here-document, and every `docker … exec` that does not need input gets
+`< /dev/null`.**
+
+## W2 — the database half again, and the one uncommitted file. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W2: 1. the uncommitted file ==" ; git status --porcelain | cut -c1-120 ; echo "== W2: 2. disk and swap ==" ; df -h / | tail -1 ; echo "swap devices: $(swapon --show --noheadings | wc -l)" ; echo "== W2: 3. database (the session refuses every write) ==" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select 'A lane rows' as q, count(*) as all_rows, count(*) filter (where engine not in ('auto-v2','scalp-v2','session-v2','swing-v2') and decision <> 'WAIT' and entry_dist_atr is not null) as lab_rows, round(avg(pg_column_size(context)) filter (where decision <> 'WAIT')) as context_bytes, round(avg(pg_column_size(macro)) filter (where decision <> 'WAIT')) as macro_bytes, pg_size_pretty(pg_total_relation_size('lane_observations')) as table_size from lane_observations" -c "select 'B lab rows per day' as q, created_at::date as day, count(*) as lab_rows_added from lane_observations where created_at > now() - interval '7 days' and engine not in ('auto-v2','scalp-v2','session-v2','swing-v2') and decision <> 'WAIT' and entry_dist_atr is not null group by 2 order by 2" -c "select 'C candles' as q, tf, source, count(distinct symbol) as symbols, max(ts) as newest_bar, date_trunc('second', now() - max(ts)) as age from candles where ts > now() - interval '2 days' and tf in ('1m','15m') group by tf, source order by tf, newest_bar desc" -c "select 'D signals' as q, system, count(*) filter (where created_at > now() - interval '24 hours') as last_24h, max(created_at) as newest, date_trunc('second', now() - max(created_at)) as age from signals where created_at > now() - interval '7 days' group by system order by system" -c "select 'E trades' as q, count(*) as trades, max(open_time) as newest_open, max(updated_at) as newest_update, count(*) filter (where signal_id is null and open_time > now() - interval '14 days') as no_signal_14d from trades" -c "select 'F posts last hour' as q, endpoint, count(*) as posts, max(created_at) as newest, min(status_code) as min_status, max(status_code) as max_status from webhook_logs where created_at > now() - interval '1 hour' group by endpoint order by posts desc limit 10" -c "select 'G clock' as q, now() as db_now_utc, current_setting('default_transaction_read_only') as read_only" < /dev/null ; echo "== W2 done =="
+```
+
+**Correct output:** three headed sections ending `== W2 done ==`; the last table reads `read_only | on`.
+Tested here on 8 Dec against the real schema (empty tables) with the same SQL.
+**Reading rules: the ones written under W1 for 4A–4F, unchanged.** Section 1 prints the NAME of the file git
+sees as changed (W1 counted 1; the handoff of the same morning counted 0). Section 2 is what a swap file needs
+before its command may be written: free disk, and that no swap exists.
+
+## W3 — the Terminal half again. Linux box: vmi3221804. Read-only (ONE line). PASTE BEFORE ANY TERMINAL RESTART
+
+```
+cd /srv/signalmesh-terminal && echo "== W3: 1. terminal checkout ==" ; git rev-parse --abbrev-ref HEAD ; git log -1 --format='%h %ci %s' | cut -c1-110 ; echo "== W3: 2. memory now ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; free -m | sed -n 2p ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' signalmesh-terminal brotherbot-sweeper-1 < /dev/null ; echo "== W3: 3. terminal health ==" ; curl -s -m 20 -o /tmp/smt_health.json -w 'health route: http=%{http_code} seconds=%{time_total}\n' http://127.0.0.1:8090/api/terminal/health ; docker exec -i signalmesh-terminal python -c "import json,sys; d=json.load(sys.stdin); a=d.get('adapter') or {}; u=d.get('upstream') or {}; print('terminal version', a.get('version'), '| cache', a.get('cache')); print('terminal says the platform is:', {k: u.get(k) for k in ('reachable','ok','state','note')})" < /tmp/smt_health.json ; docker exec signalmesh-terminal python -c "import httpx,time; from signalmesh_terminal.config import get_settings; u=get_settings().signalmesh_url.rstrip('/'); t=time.time(); r=httpx.get(u+'/readyz', timeout=20); print('platform /readyz seen from inside the terminal:', r.status_code, round(time.time()-t,2), 's')" < /dev/null ; echo "== W3: 4. terminal log, last 60 min ==" ; echo "error-like lines: $(docker logs --since 60m signalmesh-terminal 2>&1 | grep -ciE 'error|traceback|timeout|unreachable|exception')" ; docker logs --since 60m signalmesh-terminal 2>&1 | grep -iE 'error|traceback|timeout|unreachable|exception' | sed -E 's/\?[^ "]*//' | tail -6 | cut -c1-220 ; rm -f /tmp/smt_health.json ; echo "== W3 done =="
+```
+
+**Correct output:** four headed sections ending `== W3 done ==`. `cache` prints `entries`.
+**Why before a restart:** a restart empties the cache, and `entries` is the evidence for or against the leak read
+in the code. Reading rules: the ones under W1 for section 5, unchanged.
+
 ## NOTE FOR THE TERMINAL WINDOW (copy as it is)
 
 From the platform window, 2026-12-08. Nothing in your repository was edited from here.
