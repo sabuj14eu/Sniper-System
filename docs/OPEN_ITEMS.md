@@ -1,3 +1,38 @@
+## 2026-12-08 (window R, ~18:30 UTC) — W12 READ; A POSSIBLE THIRD BROKER OUTAGE FROM ~17:56 UTC (ONE WITNESS, W13 HANDED OVER); 5.266 BUILT, NOT MERGED, NOT ON THE BOX. READ THIS ENTRY FIRST
+
+- **URGENT, NOT CONFIRMED — the newest 1m bar was 17:55:00 at box clock 18:08:57**, for BNB (24/7) and US100 alike,
+  while candle posts went on at the normal rate (1,260 in the first nine minutes of the 18:00 bucket). Posts continue,
+  bars stop = this morning's pattern (52834417 without its broker). ONE witness. **W13** (blocks file, read-only, one
+  line) reads the second: `vps_status.internet_ok`, 1m bars minute by minute, and whether the board opened
+  `heartbeat fresh, terminal has no broker connection` — the first live test of 5.263. If W13 says cut off: the bot
+  window must know (v7 cannot manage a position on that terminal), and the fix is at the terminal, his hands.
+- **HIS WORDS, ~18:38 UTC: the Terminal shows "DATA UPSTREAM DOWN · EXEC DISABLED" on our assets while TradingView is
+  fine, and he saw "Internal Server Error".** The first fits the finding above. The second is NOT placed: which page
+  answered it is not said. W13 was widened to read our containers, the app's 5xx answers by route and the error
+  names. Nothing is concluded and nothing is restarted before that paste.
+- **W12, read-back in the blocks file. Answers for the Terminal window are there, copy-ready (8 points).** Push rhythm
+  about 61 s (150 series, 9.7–9.9 cycles per 10 minutes). BNB 15m's 95 missing bars are Friday 4 Dec 22:00 → Saturday
+  5 Dec 22:00 UTC, not today. The 1m holes (DOT 15, AAPL 4, ADA 1, VIX 1) are outside the outage and never the same
+  minute twice: no-tick is the reading the push design allows; **CANNOT SEPARATE** until MT5's history is compared.
+  DOGE, LINK, US30Y, NAS100: no row at all; NAS100's bars are US100's.
+- **BUILT on his word ("Make what is need") — 5.266, `GET /api/v1/market/instruments`** (`services/instruments.py`):
+  the candle table's own symbols with timeframes, sources, `retired`, `market_status`, the alias map, and
+  `?names=A,B` answering a reader's list name by name. Read-only, no schema change, a 300 s snapshot not warmed by the
+  sweeper. 21 tests + a real run on a throwaway Postgres. **On the branch (PR 181, draft). NOT merged — his word.
+  NOT on the box — no deploy line until merged and a fresh read-only witness.**
+- **FOUND, NOT FIXED — one name, two statements:** `api_v1._INSTRUMENT_KIND["US10Y"]` says "DATED FUTURES CONTRACT
+  price … never label this a yield" on every market response, while since 5.157 (series-identity-v1) `US10Y` MEANS the
+  Treasury yield and its 1d series IS the yield. Changing a block every reader gets is his decision.
+- **FOUND, NOT FIXED — an order-dependent test:** `tests/test_control_page_5257.py::
+  test_a_new_ea_signal_sends_one_watch_only_message_and_a_repost_sends_none` passes alone (15 of 15) and in the full
+  `pytest -q` (2799 passed, 50 skipped, 8 Dec ~18:30 UTC), and FAILS when run after the docs-reading test files in
+  one partial run — with and without this release's changes, so it is older than 5.266. Some earlier test leaves
+  state it reads. Not looked into.
+- **OPEN for 9 Dec, added by W12:** the repair tool's dry run should also cover BNB 15m for 4–5 Dec and the 1m minutes
+  listed in the read-back (DOT, AAPL, ADA, VIX) — that is the second witness for "no tick or lost".
+- **OPEN, unchanged:** S4's output (never seen); the sweeper's curve (9 Dec); the Terminal's leak verdict (~20:45 UTC,
+  theirs); where the Terminal's instrument list comes from (asked); everything in the ~16:25 entry below.
+
 ## 2026-12-08 (window R, ~18:05 UTC) — THE TERMINAL WINDOW'S SIX POINTS (17:47 UTC): THREE ANSWERED FROM CODE, W12 HANDED OVER FOR THE REST. S4 STILL NOT WITNESSED. READ THIS ENTRY FIRST
 
 - **Their note and our answer are in the blocks file, copy-ready.** Terminal is 2.31.0 `aa49c5e` (cache drops expired

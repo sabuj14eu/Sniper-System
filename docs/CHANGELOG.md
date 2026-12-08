@@ -1,3 +1,44 @@
+## 5.266 — `GET /api/v1/market/instruments`: the names this platform holds a series for, so a reader stops inferring "no feed" from a silent chart
+
+**No schema change. No migration. One new read route and one new service file; nothing existing changes its answer.
+Nothing here writes a row or reaches an executor.**
+
+**The evidence.** The Terminal window's note of 8 Dec 2026, 17:47 UTC: it lists NAS100, DOGE, LINK and US30Y as
+instruments and found no 1m or 15m bar for any of them, and it showed US10Y's 103-day-old 15m series beside
+`market_status.open = true`. Read on the box (block W12, 18:08:57 UTC): the candle table has **no row at all** under
+DOGE, LINK, US30Y or NAS100; NAS100 is an ingest alias of US100 (`webhooks.SYMBOL_ALIASES`); US10Y is retired
+(`engineering.RETIRED_SYMBOLS`) and its 1d bars come from another source and are another instrument
+(series-identity-v1). Every one of those facts existed. No read route carried them together, so the reader had to
+infer from silence.
+
+**What is new — `services/instruments.py` (instruments-v1) and the route:**
+- `instruments`: the candle table's own rows, grouped by symbol → timeframe → source, with bars, oldest and newest.
+  Never a configured list: a name is there because a bar is stored under it. Each carries the blocks every market
+  response already carries (`retired`, `instrument`, `market_status`) and `stored_for` (the aliases folded into it).
+- **A name absent from the list has NO series here** — the answer says so in `means`. That is a different fact from
+  "quiet market" and from "retired".
+- `aliases.map` is the ingest's own map, unchanged, with the rule in words.
+- `?names=NAS100,DOGE,US10Y` answers the reader's own list name by name: `asked`, `stored_as`, `held`, `is_alias`,
+  `timeframes`, `retired`. At most 200 names.
+- A yield-named symbol says what the name means and that each series' SOURCE decides which instrument its bars are.
+- The count is one pass over the table, so it is a snapshot (300 s), computed in a background thread, **not** warmed
+  by the sweeper (the sweeper's memory is not touched). The answer says when it was counted (`computed_at`, `age_s`,
+  `snap_state`). Before the first count after a restart it answers `state: COMPUTING` with `instruments: null` and
+  `held: null` — null is "not read", never "none held".
+- Auth: the same as the other market routes (`api_or_brain`): a read-only API key or the bots' read secret.
+
+**Found, not changed.** `api_v1._INSTRUMENT_KIND` still calls US10Y a "DATED FUTURES CONTRACT price"; since 5.157 the
+name means the Treasury yield and the 1d series is the yield. One name, two statements. It is on every market
+response for US10Y, so changing it is its own decision — recorded in docs/OPEN_ITEMS.md, not touched here.
+
+**Tests.** `tests/test_market_instruments_5266.py` (21): the door (401 without a key, read-only key enough, the read
+secret enough, no write verb routed, no candle written); the list is the table; a name with no bar is not listed; a
+retired name carries its record beside its old series; the alias map is the ingest map; the lookup answers an alias,
+a dated contract, an unknown name and a retired one; too many names is refused; cold is said, not faked. Also run for
+real against a throwaway Postgres outside test mode: first answer COMPUTING, second OK.
+
+**Deploy:** app only is enough (the sweeper does not use it); the usual shape, no migration.
+
 ## 5.265 — card A4 on `/sources` reads v7's PULLBACK switch from the heartbeat: the gate alone no longer says ARMED; the sweeper's 3 GB cap stays 3 GB when the host gets swap
 
 **No schema change. No migration. Nothing here writes a row or reaches an executor.** One card reads two more keys of a

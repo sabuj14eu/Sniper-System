@@ -522,6 +522,137 @@ hole and two small ones came back exactly). NOT tested here: the docker lines.
 4. The last table: `US10Y` newest 27 Aug = retired, as recorded. No row at all for DOGE, LINK, US30Y, NAS100 = never
    pushed under that name. `US100` rows = where NAS100's bars are.
 
+## W12 READ-BACK (his paste of ~18:10 UTC; box clock 2026-12-08 18:08:57 UTC)
+
+```
+== W12: the Terminal window's six points ==
+box clock 2026-12-08 18:08:57 UTC
+-- 1. the reporters' posts in the app's log, per 10 minutes: time, route, status, count --
+17:20 /api/v1/heartbeat/account 200 1
+17:20 /api/v1/heartbeat/candles 200 210
+17:20 /api/v1/heartbeat/trade 200 23
+17:20 /api/v1/heartbeat/vps 200 1
+17:30 /api/v1/heartbeat/account 200 17
+17:30 /api/v1/heartbeat/candles 200 1470
+17:30 /api/v1/heartbeat/trade 200 226
+17:30 /api/v1/heartbeat/vps 200 17
+17:40 /api/v1/heartbeat/account 200 17
+17:40 /api/v1/heartbeat/candles 200 1449
+17:40 /api/v1/heartbeat/trade 200 226
+17:40 /api/v1/heartbeat/vps 200 17
+17:50 /api/v1/heartbeat/account 200 17
+17:50 /api/v1/heartbeat/candles 200 1491
+17:50 /api/v1/heartbeat/trade 200 218
+17:50 /api/v1/heartbeat/vps 200 17
+18:00 /api/v1/heartbeat/account 200 14
+18:00 /api/v1/heartbeat/candles 200 1260
+18:00 /api/v1/heartbeat/trade 200 196
+18:00 /api/v1/heartbeat/vps 200 14
+-- 2. who pushes bars, and how many symbol+timeframe series each --
+    source    | symbols | symbol_tf_pairs |       tfs        |       newest_bar
+--------------+---------+-----------------+------------------+------------------------
+ mt5:52834417 |      30 |             150 | 15m 1h 1m 30m 5m | 2026-12-08 17:55:00+00
+(1 row)
+
+ symbol | tf  |  last_bar_before_hole  |  first_bar_after_hole  | bars_missing
+--------+-----+------------------------+------------------------+--------------
+ AAPL   | 1m  | 2026-12-08 12:52:00+00 | 2026-12-08 12:54:00+00 |            1
+ AAPL   | 1m  | 2026-12-08 13:15:00+00 | 2026-12-08 13:17:00+00 |            1
+ AAPL   | 1m  | 2026-12-08 13:41:00+00 | 2026-12-08 13:43:00+00 |            1
+ AAPL   | 1m  | 2026-12-08 14:13:00+00 | 2026-12-08 14:15:00+00 |            1
+ ADA    | 1m  | 2026-12-08 13:58:00+00 | 2026-12-08 14:00:00+00 |            1
+ BNB    | 15m | 2026-12-04 21:45:00+00 | 2026-12-04 22:45:00+00 |            3
+ BNB    | 15m | 2026-12-04 22:45:00+00 | 2026-12-05 22:00:00+00 |           92
+ DOT    | 1m  | 2026-12-08 12:43:00+00 | 2026-12-08 12:45:00+00 |            1
+ DOT    | 1m  | 2026-12-08 12:45:00+00 | 2026-12-08 12:47:00+00 |            1
+ DOT    | 1m  | 2026-12-08 13:08:00+00 | 2026-12-08 13:10:00+00 |            1
+ DOT    | 1m  | 2026-12-08 13:17:00+00 | 2026-12-08 13:19:00+00 |            1
+ DOT    | 1m  | 2026-12-08 13:25:00+00 | 2026-12-08 13:30:00+00 |            4
+ DOT    | 1m  | 2026-12-08 13:43:00+00 | 2026-12-08 13:45:00+00 |            1
+ DOT    | 1m  | 2026-12-08 14:09:00+00 | 2026-12-08 14:12:00+00 |            2
+ DOT    | 1m  | 2026-12-08 14:25:00+00 | 2026-12-08 14:27:00+00 |            1
+ DOT    | 1m  | 2026-12-08 16:40:00+00 | 2026-12-08 16:42:00+00 |            1
+ DOT    | 1m  | 2026-12-08 16:58:00+00 | 2026-12-08 17:00:00+00 |            1
+ DOT    | 1m  | 2026-12-08 17:06:00+00 | 2026-12-08 17:08:00+00 |            1
+ VIX    | 1m  | 2026-12-08 13:19:00+00 | 2026-12-08 13:21:00+00 |            1
+(19 rows)
+
+ symbol | tf  | bars  |         oldest         |         newest         |         a_source
+--------+-----+-------+------------------------+------------------------+--------------------------
+ BNB    | 15m |  7567 | 2026-09-19 11:45:00+00 | 2026-12-08 17:45:00+00 | mt5:52834417
+ BNB    | 1d  |  1891 | 2021-06-14 21:00:00+00 | 2026-12-06 22:00:00+00 | mt5:52834417
+ BNB    | 1m  | 51009 | 2026-11-02 00:00:00+00 | 2026-12-08 17:55:00+00 | mt5:52834417
+ US100  | 15m | 17987 | 2026-03-08 22:00:00+00 | 2026-12-08 17:45:00+00 | mt5:52901228
+ US100  | 1d  |  3705 | 2012-08-05 21:00:00+00 | 2026-12-06 22:00:00+00 | mt5:52834417
+ US100  | 1m  | 87069 | 2026-09-09 18:09:00+00 | 2026-12-08 17:55:00+00 | mt5:52901228
+ US10Y  | 15m |  1664 | 2026-08-03 22:00:00+00 | 2026-08-27 20:30:00+00 | mt5:52834417
+ US10Y  | 1d  |   587 | 2025-01-08 21:00:00+00 | 2026-12-04 00:00:00+00 | us-treasury-par-yield-v1
+(8 rows)
+
+== W12 done ==
+```
+
+**Read against the rules written before the paste:**
+1. **Push rhythm — about 61 s, not 2 minutes.** Account posts: 17 per full 10 minutes from both reporters together
+   (this morning's count was 18). Candle posts: 1,470 / 1,449 / 1,491 per full 10 minutes, and
+   one reporter pushes 150 series, so **9.7–9.9 candle cycles per 10 minutes = one cycle about every 61 s.** The other
+   reporter therefore makes about 7 account posts per 10 minutes; it pushed no candle in these 3 hours.
+2. **Only `mt5:52834417` pushed a bar in the last 3 hours:** 30 symbols × 5 timeframes (1m 5m 15m 30m 1h) = 150.
+3. **BNB 15m — NOT today's outage.** 4 Dec 21:45 → 22:45 UTC (3 bars) and 4 Dec 22:45 → 5 Dec 22:00 UTC (92 bars) =
+   the Terminal's 95. Friday 22:00 to Saturday 22:00 UTC. Other crypto have no such hole (the Terminal's own count).
+   Broker session break for BNBUSD, or lost bars: **NOT KNOWN** — only MT5's history can say.
+4. **The 1m holes — none inside this morning's outage (09:52–11:39 UTC), no two symbols miss the same minute.** DOT 15 bars
+   in 11 holes, AAPL 4, ADA 1, VIX 1, all between 12:44 and 17:07 UTC. `report_candles` re-sends the newest 100 bars
+   of every series each cycle, so a hole that persists is a minute for which MT5 returned no bar — "no tick" is the
+   reading the push design allows; it is ONE witness. Verdict: **CANNOT SEPARATE** until MT5's history is compared
+   (repair dry run, 9 Dec). The Terminal counted DOT 17 / AAPL 6 at 17:47; we count 15 / 4 at 18:08 — NOT explained.
+5. **Table 3:** US10Y 15m ends 2026-08-27 20:30 (retired, as recorded); US10Y 1d is `us-treasury-par-yield-v1` to
+   4 Dec (the yield — a different instrument under one name, series-identity-v1). **No row at all** for DOGE, LINK,
+   US30Y, NAS100. US100 has 1m, 15m, 1d. BNB 15m since 19 Sep (7,567), 1m since 2 Nov (51,009).
+6. **FINDING NOT ASKED FOR — the newest 1m bar is 17:55:00 at 18:08:57, for BNB (24/7) and US100 alike, while the
+   18:00 bucket already holds 1,260 candle posts.** Posts continue, bars stop: the pattern of this morning's broker
+   outage. A 15m newest of 17:45 is normal at 18:08; a 1m newest 13 minutes old is not. **ONE witness** — W13 below
+   reads the second (`vps_status.internet_ok`, which the reporter fills from MT5's `terminal_info().connected`) and
+   whether the board opened its incident. That would be the first live firing of 5.263.
+
+## W13 — "DATA UPSTREAM DOWN": the broker link, or our app? Linux box: vmi3221804. Read-only (ONE line)
+
+Written after W12's finding 6; widened at ~18:40 UTC when Shyam wrote that the Terminal shows **DATA UPSTREAM DOWN ·
+EXEC DISABLED** on our assets and he saw **Internal Server Error** (which page gave that error: NOT SAID).
+
+```
+cd /srv/brotherbot && echo "== W13: DATA UPSTREAM DOWN - is it the broker link, or our app? ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "-- 1. our containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null ; echo "-- 2. answers 500-599 from the app in the last 30 minutes: route, status, count --" ; docker compose logs --no-log-prefix --since 30m app 2>&1 < /dev/null | grep -E 'HTTP/1\.[01]" 5[0-9][0-9]' | awk '{ r="?"; if (match($0,/(GET|POST|PUT|DELETE) [^ ?"]+/)) r=substr($0,RSTART,RLENGTH); s="?"; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) s=substr($0,RSTART+RLENGTH-3,3); c[r " " s]++ } END { n=0; for (k in c) { print k, c[k]; n++ } if (n==0) print "none" }' | sort ; echo "-- 3. error names in the app's log, last 30 minutes --" ; docker compose logs --no-log-prefix --since 30m app 2>&1 < /dev/null | grep -E '^[A-Za-z_.]*(Error|Exception)' | cut -c1-160 | sort | uniq -c | sort -rn | head -8 ; echo "-- 4. the reporters, the bars, the incidents --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select user_id, internet_ok as mt5_connected_to_broker, mt5_running, latency_ms, updated_at, date_trunc('second', now() - updated_at) as age from vps_status order by updated_at desc nulls last limit 6" -c "select tf, count(distinct symbol) as symbols, max(ts) as newest_bar, date_trunc('second', now() - max(ts)) as age from candles where ts > now() - interval '1 day' and tf in ('1m','15m') group by tf order by tf" -c "select date_trunc('minute', ts) as minute_utc, count(distinct symbol) as symbols_with_a_1m_bar from candles where tf = '1m' and ts > now() - interval '75 minutes' group by 1 order by 1" -c "select public_id, severity, status, check_name, left(title, 60) as title, detected_at, resolved_at from incidents where detected_at > now() - interval '12 hours' or resolved_at is null order by detected_at desc limit 12" < /dev/null ; echo "== W13 done =="
+```
+
+**Correct output:** the box clock, the containers, parts 2 and 3 (each may be `none` / empty), four tables,
+`== W13 done ==`. Tested here: shell syntax; parts 2 and 3 on made-up log lines; the four queries on a throwaway
+database with made-up rows. NOT tested here: the docker lines.
+**How to read it, written before the paste:**
+1. Part 1: `app`, `db`, `sweeper` must say `Up`. `Restarting` or a missing `app` = the fault is ours.
+2. Part 2: a route with status 500 = OUR app answered Internal Server Error on that route — a fault of ours, and part 3
+   names the error. `none` = the app answered no 5xx in 30 minutes; then the Internal Server Error he saw is not from
+   this app (the Terminal's own server, or nginx in front).
+3. Table 1: a row with `age` under 2 minutes and `mt5_connected_to_broker = f` = that MT5 terminal has no broker NOW:
+   the data is down at the Windows side, exactly as this morning. `t` on every fresh row = connected now.
+4. Table 2: `1m` newest bar older than about 3 minutes while table 1 is fresh = bars are not arriving.
+5. Table 3: symbols with a 1m bar, minute by minute for 75 minutes. A run of missing minutes marks the start and the
+   end of a gap to the minute. Minutes with a few symbols less = quiet instruments, not a gap.
+6. Table 4: an incident `heartbeat fresh, terminal has no broker connection` detected today = 5.263 fired. No such row
+   while table 1 says `f` = 5.263 did NOT fire, and that is a fault of ours to find.
+
+## ANSWER FOR THE TERMINAL WINDOW — after W12 (copy as it is)
+
+```
+FROM THE PLATFORM WINDOW — 8 Dec 2026, read on the box 18:08:57 UTC (block W12), answers your note of 17:47 UTC
+2. Push rhythm: about 61 s, not 2 minutes. 1,449 to 1,491 candle posts per 10 minutes over 150 series (30 symbols x 5 timeframes) = 9.7 to 9.9 cycles. Two 1m bars landing together = one cycle crossing a minute edge.
+3. BNB 15m: both holes are one stretch. 4 Dec 21:45 -> 22:45 UTC (3 bars) and 4 Dec 22:45 -> 5 Dec 22:00 UTC (92 bars) = 95. Friday 22:00 to Saturday 22:00 UTC. Not today's outage. Broker break for BNBUSD or lost bars: NOT KNOWN; only MT5's own history can say.
+4. US10Y: retired 2026-08-27 20:58 UTC. Every market response carries it in `retired`; `market_status` is the calendar only and never knew a symbol. Its 15m series ends 27 Aug 20:30. Its 1d bars (to 4 Dec) come from another source (us-treasury-par-yield-v1) and are the YIELD, a different instrument.
+5. DOGE, LINK, US30Y, NAS100: no row at all, any of 1m / 15m / 1d. NAS100 is an ingest alias: its bars are under US100 (1m, 15m, 1d present).
+6. 1m holes in our last 300 bars (all 8 Dec, UTC): DOT 15 bars in 11 holes (12:44, 12:46, 13:09, 13:18, 13:26-13:29, 13:44, 14:10-14:11, 14:26, 16:41, 16:59, 17:07); AAPL 4 (12:53, 13:16, 13:42, 14:14); ADA 1 (13:59); VIX 1 (13:20). None is inside a known outage, and no two symbols miss the same minute. The reporter re-sends the newest 100 bars of every series each cycle, so a hole that stays is a minute MT5 had no bar for when asked: "no tick" as far as our side can see. Second witness = MT5's history (repair dry run, 9 Dec). Your DOT 17 / AAPL 6 against our 15 / 4: windows 20 minutes apart; the difference is NOT explained.
+7. NEW, not yet confirmed: at 18:08:57 the newest 1m bar was 17:55:00 (BNB and US100 alike) while candle posts went on at the normal rate. That is this morning's outage pattern (posts continue, bars stop). ONE witness so far; block W13 reads the second (the reporter's own `internet_ok`).
+8. NEW route, in platform 5.266 (built, NOT yet on the box): GET /api/v1/market/instruments — every name we hold bars for, per timeframe and source, with `retired`, `market_status` and the alias map. `?names=NAS100,DOGE,LINK` answers your own list name by name: `held` true / false, `stored_as`, `is_alias`. A name absent from the list has NO series here. Same key as the other market routes.
+```
+
 ## W9 — what the bot window asked us to count (notes A–C of 8 Dec). Linux box: vmi3221804. Read-only (ONE line)
 
 ```
