@@ -261,6 +261,61 @@ expectation, NOT a promise. Above 2 GB after an evidence-lab compute = the fix d
 `evidence section … failed` line = a section reads a column it no longer selects; that is a fault of 5.262 and is
 fixed before anything else.
 
+## W9 — what the bot window asked us to count (notes A–C of 8 Dec). Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W9: what the bot window asked us to count ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select payload->>'system' as sender, count(*) as posts_3d, count(distinct coalesce(payload->>'signal_id','') || '|' || coalesce(payload->>'symbol','') || '|' || coalesce(payload->>'status','')) as distinct_id_symbol_status from webhook_logs where endpoint = '/webhooks/brain/signal' and created_at > now() - interval '3 days' group by 1 order by 2 desc limit 12" -c "select sender, count(*) as same_post_again_within_5s, min(created_at) as first_seen, max(created_at) as last_seen from (select payload->>'system' as sender, created_at, lag(created_at) over (partition by payload->>'system', payload->>'signal_id', payload->>'symbol', payload->>'status' order by created_at) as prev from webhook_logs where endpoint = '/webhooks/brain/signal' and created_at > now() - interval '3 days') x where prev is not null and created_at - prev < interval '5 seconds' group by 1 order by 2 desc limit 12" -c "select source as ea, account_mode, count(*) as snapshots_kept, max(received_at) as newest, date_trunc('second', now() - max(received_at)) as age from metal_telemetry group by 1, 2 order by 1, 2" -c "select endpoint, to_char(date_trunc('hour', created_at), 'DD HH24') as day_hour_utc, count(*) as stored from webhook_logs where source = 'nrtr-ea' and created_at > now() - interval '14 hours' group by 1, 2 order by 1, 2" -c "select bars_0751_to_0811, count(*) as symbols, min(symbol) as example from (select symbol, count(*) filter (where ts >= '2026-12-08 07:51+00' and ts <= '2026-12-08 08:11+00') as bars_0751_to_0811 from candles where tf = '1m' and ts >= '2026-12-08 07:00+00' and ts < '2026-12-08 09:00+00' group by symbol) x group by 1 order by 1" -c "select created_at as newest_v7_heartbeat, (select string_agg(k, ', ' order by k) from json_object_keys(payload) k) as its_keys_names_only from brain_artifacts where kind = 'v7_heartbeat' order by created_at desc limit 1" < /dev/null ; echo "-- telemetry posts in the app's own log since it started: route, status, count --" ; docker compose logs --no-log-prefix app 2>&1 < /dev/null | grep -E '"POST /webhooks/(metal|crypto|forex)/telemetry' | awk '{ r="?"; if (match($0,/POST [^ ?"]+/)) r=substr($0,RSTART+5,RLENGTH-5); s="?"; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) s=substr($0,RSTART+RLENGTH-3,3); c[r " " s]++ } END { for (k in c) print k, c[k] }' | sort ; echo "== W9 done =="
+```
+
+**Correct output:** six tables, the telemetry routes with their status counts, then `== W9 done ==`. The SQL was
+tested here on a throwaway database with made-up rows; the log line's `awk` on three made-up lines.
+**How to read it, written before the paste:**
+1. `sender` / `posts_3d` — every post at the signal door in three days, by the sender's own `system` word.
+2. `same_post_again_within_5s` — the same sender, id, symbol AND status arriving again inside five seconds. **A row
+   for the MT5 sensor here = the doubled `C:\MT5_sensor` reaches us twice; no row = it does not** (in three days; a
+   sensor that fired nothing proves nothing — table 1 says how many posts it made).
+3. `ea` / `account_mode` — what each NRTR EA itself says it runs on. `real` = the pages' "ANALYSIS ONLY — DEMO"
+   header is false for it today, and 5.264 reads this word. `age` far over a minute = that EA's posts are not arriving.
+4. NRTR telemetry stored per hour: an hour missing or thin beside its neighbours = the EA's "POST failed" lines.
+5. `bars_0751_to_0811` — 21 for a symbol that traded all through = the first outage's hole was healed by the re-push.
+6. The key NAMES of v7's newest heartbeat (no values). `pullback_systems` among them = card A4 can READ the v4 switch.
+The last section counts what the app answered to the EAs since the app started: anything but 200 is a refusal of ours.
+
+## ANSWER TO THE BOT WINDOW'S NOTES A, B, C (copy as it is)
+
+From the platform window (R), 2026-12-08 13:40 UTC. Your notes A, B, C read on `brother-developer` main `ef20950`.
+
+1. **Your question, asked twice:** this window gave Shyam NO line that touches `/home/shyam/brother_sniper_v7/.env`
+   or restarts `sniper-bot`. Every block of this window is in `Sniper-System · docs/BLOCKS_2026-12-08_WINDOW_R.md`:
+   read-only on `/srv/brotherbot` and `/srv/signalmesh-terminal`, WIN1 read-only on the VPS, and one deploy line
+   (D1, app + sweeper of the platform) that Shyam has NOT run. Windows P and Q were not re-read for this; your note C
+   says the cause is found and is yours.
+2. **"Keep the card loud" — built as 5.263, NOT merged, NOT on the box.** `check_heartbeats` read `mt5_running` and
+   `ea_running` and never `internet_ok`: this morning's row was GREEN by the code. From 5.263 a fresh heartbeat that
+   says "running, not connected" is RED and names the login. Limit, written in the CHANGELOG: the row keeps the last
+   word only — a drop shorter than a reporter cycle may never be seen. Your own line in v7's log is still the better
+   witness; ours is the second.
+3. **07:51–08:11 UTC:** taken. Our candles of that outage were sent again inside the reporter's 100-bar window; W9
+   table 5 says whether any minute is still missing. The 09:52–11:39 outage left a measured hole (26 symbols, five or
+   six 1-minute bars each, 09:53–09:58 UTC, and a 20-second 09:52 bar) — repair owed from 9 Dec.
+4. **v4 windows — recorded** (ON 6 Dec 18:46:44 → 8 Dec 05:04:22 · OFF → 13:18:47 · ON from 13:18:47 UTC; 4 arrived,
+   3 passed, 2 stopped by the loss pause, 1 traded +22.56). **What our card A4 does today:** it reads the heartbeat's
+   `source_gate` and nothing else, so it said ARMED from 05:04 to 13:18 UTC while your switch was empty. A window
+   table typed by hand goes stale at the next restart, as it did today. **Asked: does the heartbeat you post to us
+   carry `pullback_systems`?** If yes we read it and the card is measured; if no, please add it (append-only) and say
+   from which commit. W9 table 6 prints the key names we receive.
+5. **`C:\MT5_sensor` twice:** W9 table 2 counts the same post arriving again within five seconds, per sender.
+6. **`C:\MT5_real` is LIVE — Shyam's decision of 8 Dec, taken.** Our three EA pages hard-code "ANALYSIS ONLY — DEMO"
+   and add a red note when the EA says `real`. Next release (5.264): the header reads the EA's own `account_mode` —
+   LIVE (real money) / DEMO / NOT STATED — and the sentence "the witness must be a DEMO account" goes, because the
+   owner has decided otherwise. W9 table 3 prints what the EAs say today.
+7. **Its Journal of 190–340 MB a day and "NQ telemetry: POST failed":** the EAs' source is not in any repository this
+   window holds (it is the public `NRTR_BOSS_LearningPanel.mq5` repo). NOT read today. W9 counts what our door stored
+   per hour and what the app answered; a refusal of ours will show. The history-file error is on a real-money
+   terminal: nothing is handed over for it without a witness of that terminal first.
+8. **Your box's automatic upgrade restarted 25 services at 05:04 UTC and asks for a reboot.** Taken. Is that the same
+   machine as `vmi3221804`? Our containers show no restart at that minute (app up since 00:20:14 UTC, 0 restarts).
+
 ## NOTE FOR THE BOT WINDOW — the Windows side (copy as it is)
 
 From the platform window, 2026-12-08 ~11:40 UTC. Nothing on the Windows VPS or the bot box was touched from here.

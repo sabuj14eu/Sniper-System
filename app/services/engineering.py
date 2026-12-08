@@ -257,6 +257,16 @@ def check_heartbeats(db: Session) -> tuple[str, str, list]:
        only the timestamp calls that GREEN, which is Iron Rule 6 word
        for word: an executor served 200s for six days while placing
        nothing. What a live row REPORTS is checked, not just when.
+
+    3. A TERMINAL THAT RUNS IS NOT A TERMINAL THAT IS CONNECTED (5.263,
+       from the box and the terminal's Journal, 8 Dec 2026). 52834417
+       lost its broker 09:52:20 -> 11:38:52 UTC. Its reporter posted every
+       minute: `mt5_running=true`, `internet_ok=false` (the reporter fills
+       that from MT5's own `terminal_info().connected`). The candles
+       froze, v7 could not manage an open position and logged nothing,
+       and this check read "1 reporting, terminals up" because it never
+       read the flag. A fresh row that says "no broker" is RED; a stale
+       row is judged as stale, never by what it last said.
     """
     from app.models.trading import MT5Account, VPSStatus
     from app.services.brain_status import latest_status
@@ -273,7 +283,7 @@ def check_heartbeats(db: Session) -> tuple[str, str, list]:
         logins.setdefault(a.user_id, []).append(str(a.login))
 
     rows = db.query(VPSStatus).all()
-    late, never, unexpected, live, sick = [], [], [], 0, []
+    late, never, unexpected, live, sick, cut_off = [], [], [], 0, [], []
     for r in rows:
         if r.updated_at is None:
             never.append(f"user {r.user_id}")
@@ -285,11 +295,16 @@ def check_heartbeats(db: Session) -> tuple[str, str, list]:
             # the account table says — and what it reports is the point.
             down = [n for n, ok in (("MT5", r.mt5_running),
                                     ("EA", r.ea_running)) if not ok]
+            where = (f" (MT5 {'/'.join(sorted(set(logins[r.user_id])))})"
+                     if logins.get(r.user_id) else " (no MT5 login registered)")
             if down:
-                where = (f" (MT5 {'/'.join(sorted(set(logins[r.user_id])))})"
-                         if logins.get(r.user_id) else " (no MT5 login registered)")
                 sick.append(f"user {r.user_id}{where} {'+'.join(down)} NOT RUNNING "
                             f"(heartbeat {age:.0f}m fresh)")
+            elif not r.internet_ok:
+                # MT5 down already says nothing can be placed; this is the other fact: it runs, and it
+                # has no broker. Only the MT5 reporter sends this flag (terminal_info().connected).
+                cut_off.append(f"user {r.user_id}{where} MT5 running, NOT CONNECTED TO ITS BROKER "
+                               f"(heartbeat {age:.0f}m fresh)")
         elif r.user_id in expected:
             late.append(f"user {r.user_id} {age/60:.0f}h")
         else:
@@ -308,13 +323,25 @@ def check_heartbeats(db: Session) -> tuple[str, str, list]:
     # A live reporter whose terminal is down outranks a silent one: the
     # first is a measured fact from the executor itself.
     if sick:
-        return "RED", f"reporting but NOT TRADING: {'; '.join(sick[:4])}" + tail, [
+        also = (f" Also: {'; '.join(cut_off)} — that terminal runs with no broker connection."
+                if cut_off else "")
+        return "RED", f"reporting but NOT TRADING: {'; '.join((sick + cut_off)[:4])}" + tail, [
             {"service": "executor", "symbol": "", "title": "heartbeat fresh, executor down",
              "evidence": f"{'; '.join(sick)}. The heartbeat is CURRENT — this "
                          f"is not staleness, it is the executor reporting its "
                          f"own terminal as down. A fresh heartbeat is not "
                          f"health (Iron Rule 6): nothing can be placed while "
-                         f"MT5 is not running."}]
+                         f"MT5 is not running." + also}]
+    if cut_off:
+        return "RED", f"reporting but NOT TRADING: {'; '.join(cut_off[:4])}" + tail, [
+            {"service": "executor", "symbol": "", "title": "heartbeat fresh, terminal has no broker connection",
+             "evidence": f"{'; '.join(cut_off)}. The heartbeat is CURRENT — this is not staleness, it is "
+                         f"the reporter saying its own terminal is not connected to its broker "
+                         f"(MT5's terminal_info().connected). A terminal with no broker cannot place, "
+                         f"modify or close an order, and the candles it feeds stop at the minute it "
+                         f"dropped while its posts go on answering 200. Stops and targets already at "
+                         f"the broker still stand; nothing the bot manages itself can happen. Read the "
+                         f"terminal's Journal on the Windows VPS for the minute and the reason."}]
     if late:
         return "RED", f"stale: {', '.join(late[:6])}" + tail, [
             {"service": "executor", "symbol": "", "title": "heartbeat stale",

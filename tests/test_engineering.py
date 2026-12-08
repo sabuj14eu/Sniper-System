@@ -393,7 +393,8 @@ def test_heartbeat_check_names_the_council_channel_too(client):
 
     with _own_users(1) as (db, uids):
         db.add(VPSStatus(user_id=uids[0], updated_at=utcnow(),
-                         ea_running=True, mt5_running=True))
+                         ea_running=True, mt5_running=True,
+                         internet_ok=True))   # 5.263: a healthy reporter says its terminal is connected
         db.commit()
         status, detail, _ = check_heartbeats(db)
         assert status == "GREEN"
@@ -437,7 +438,7 @@ def test_abandoned_rows_do_not_hold_the_board_red(client):
         db.add(VPSStatus(user_id=b, updated_at=long_ago))
         db.add(VPSStatus(user_id=c, updated_at=None))
         db.add(VPSStatus(user_id=live, updated_at=utcnow(),
-                         ea_running=True, mt5_running=True))
+                         ea_running=True, mt5_running=True, internet_ok=True))
         db.commit()
         status, detail, specs = check_heartbeats(db)
         assert status == "GREEN" and specs == []
