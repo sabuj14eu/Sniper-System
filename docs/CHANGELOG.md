@@ -1,3 +1,55 @@
+## 5.267 — no database query waits on the event loop any more: the 30-second stalls of 8 Dec (18:20–18:27 UTC) and the `QueuePool limit` errors behind the Internal Server Error
+
+**No schema change. No migration. No pool number changed. Nothing here writes a row it did not write before or
+reaches an executor.** Two changes: `app/main.py` (the maintenance gate) and `app/database.py` (which engine a
+session uses).
+
+**The evidence (blocks W13, W14, W15 of 8 Dec 2026).** 18:20:02–18:27 UTC: 1,073 `QueuePool limit of size 5 overflow
+10 reached, connection timed out, timeout 30.00` lines; `/readyz` 500 eighteen times; answers per minute fell from
+392–740 to **48, 48, 55** with four workers; 22 requests finished in the same five seconds, each after 30.6–33.0 s
+and each answered 200 — they had waited for a worker that answered nobody. The database was not slow (the sweeper's
+sweeps took their usual 38–52 s through it) and was idle afterwards (33 connections of 100). Smaller stalls at
+17:00, 17:10, 17:20. The same error text is in the 1 Dec entries (13 and 52 lines).
+
+**The cause, reproduced on a throwaway Postgres with the default pool (5 + 10) and one worker.** A query made ON
+THE EVENT LOOP waits, when all 15 connections are out, for one to come back. Worker threads give a connection back
+in a request's teardown, and the teardown is scheduled by the loop that is waiting — so the wait is circular and
+only the 30 s pool timeout ends it. Two places queried on the loop: the `maintenance_gate` middleware (every
+ordinary page and `/readyz`) and about thirty `async def` routes (the EA telemetry doors, the brain's mirror doors).
+
+| the load | before | with 5.267 |
+|---|---|---|
+| 60 ordinary requests, each holding a session 0.3 s | 2.1 s, all 200 | 2.1 s, all 200 |
+| the same + one `GET /readyz` | 31.9 s; `/readyz` 500; 16 of 60 → 500 | 2.1 s, all 200 |
+| the same 60 + 30 posts to an `async` route that queries | over 120 s (three runs); 5–15 of 90 answered | 2.2–2.4 s, all 200 |
+
+**What changed.**
+1. **`maintenance_gate` reads its flag in a worker thread** (`run_in_threadpool(_maintenance_is_on)`). The same
+   query, the same answer, at the same moment of the request; the exempt paths are the same.
+2. **A transaction that BEGINS on the event loop takes its connection from `database.loop_engine`** — a second
+   engine on the same URL with no pool (`NullPool`: open, use, close) — so it cannot wait on connections the threads
+   hold. A session in a worker thread uses the pooled `engine` exactly as before. The choice is made once per
+   transaction (kept from the first ask, forgotten when the outermost transaction ends or the session is closed), so
+   one transaction never spans two connections. `db.bind` still answers the pooled engine.
+
+**What it costs.** One new database connection per transaction that begins on the loop — the door posts, about 215
+per 10 minutes on the box today (telemetry 156, brain signal 53, scenario 6 in W14) — opened and closed at once. The sweeper and both hunters run no event loop:
+nothing changes for them.
+
+**What it does not do.** The `async def` routes still run their queries on the loop, so a slow query there still
+holds its worker for that query's length. Moving them into threads is the complete cure and is its own release
+(docs/OPEN_ITEMS.md). The default pool size is not changed: it no longer decides whether a worker stalls.
+
+**Tests.** `tests/test_maintenance_gate_off_the_loop_5267.py` (4): the flag is never read on the loop thread — for
+`/readyz` and for a page; an exempt path does not read it; maintenance mode still closes the site at once and keeps
+`/login` and `/api/` open. `tests/test_loop_sessions_never_wait_5267.py` (6): a thread session uses the pool; a
+session on the loop uses the engine without a pool; ONE transaction keeps ONE connection when it starts on the loop
+and continues in a thread (measured through the pool's own count — a first version of this change failed exactly
+there); a closed session chooses again; what the loop side writes the thread side reads; `db.bind` still answers. Full `pytest -q`: 2809 passed, 50 skipped.
+
+**Deploy:** app and sweeper, the usual shape, no migration. After it: `QueuePool limit` lines per 10 minutes in the
+app's log should be 0 with the Terminal reading at its usual rate — that count is the proof, not the version print.
+
 ## 5.266 — `GET /api/v1/market/instruments`: the names this platform holds a series for, so a reader stops inferring "no feed" from a silent chart
 
 **No schema change. No migration. One new read route and one new service file; nothing existing changes its answer.

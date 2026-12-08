@@ -859,6 +859,206 @@ or the 18:20 minutes are outside its window.**
 6. Part 6: `backtests running` 1, or research rows written about 18:20 = S4 was working the database at that time.
    Rows of today = S4 RAN (item 4 of his order); no row of today and 0 running = it did not run or wrote nothing.
 
+## W15 READ-BACK (his paste; box clock 2026-12-08 18:59:24 UTC) — THE STALL, MINUTE BY MINUTE; S4 RAN
+
+```
+== W15: what happened in the app between 18:15 and 18:32 UTC ==
+box clock 2026-12-08 18:59:24 UTC
+-- 1. per 10 minutes, last 2 hours: time, all requests, GET market/candles, answers 5xx, QueuePool lines, SLOW PAGE lines --
+16:50  all=246  market_candles=68  5xx=0  queuepool=0  slow=0
+17:00  all=5542  market_candles=3044  5xx=1  queuepool=5  slow=8
+17:10  all=5650  market_candles=3112  5xx=0  queuepool=0  slow=17
+17:20  all=6347  market_candles=3572  5xx=1  queuepool=11  slow=11
+17:30  all=6250  market_candles=3477  5xx=0  queuepool=0  slow=0
+17:40  all=6675  market_candles=3461  5xx=0  queuepool=0  slow=1
+17:50  all=5474  market_candles=2674  5xx=0  queuepool=0  slow=0
+18:00  all=6410  market_candles=3700  5xx=0  queuepool=0  slow=0
+18:10  all=5630  market_candles=2772  5xx=0  queuepool=0  slow=0
+18:20  all=2273  market_candles=1227  5xx=23  queuepool=1073  slow=407
+18:30  all=2975  market_candles=989  5xx=0  queuepool=0  slow=0
+18:40  all=3313  market_candles=1289  5xx=0  queuepool=0  slow=1
+18:50  all=3310  market_candles=1282  5xx=0  queuepool=0  slow=0
+-- 2. the same per MINUTE, 18:15 to 18:32 --
+18:15  all=663  market_candles=300  5xx=0  queuepool=0  slow=0
+18:16  all=590  market_candles=252  5xx=0  queuepool=0  slow=0
+18:17  all=392  market_candles=254  5xx=0  queuepool=0  slow=0
+18:18  all=489  market_candles=152  5xx=0  queuepool=0  slow=0
+18:19  all=740  market_candles=374  5xx=0  queuepool=0  slow=0
+18:20  all=481  market_candles=456  5xx=0  queuepool=28  slow=29
+18:21  all=48  market_candles=41  5xx=5  queuepool=180  slow=62
+18:22  all=48  market_candles=43  5xx=4  queuepool=146  slow=60
+18:23  all=55  market_candles=33  5xx=6  queuepool=322  slow=69
+18:24  all=195  market_candles=52  5xx=3  queuepool=156  slow=47
+18:25  all=305  market_candles=218  5xx=3  queuepool=69  slow=53
+18:26  all=321  market_candles=166  5xx=2  queuepool=106  slow=71
+18:27  all=173  market_candles=64  5xx=0  queuepool=66  slow=16
+18:28  all=312  market_candles=84  5xx=0  queuepool=0  slow=0
+18:29  all=335  market_candles=70  5xx=0  queuepool=0  slow=0
+18:30  all=165  market_candles=5  5xx=0  queuepool=0  slow=0
+18:31  all=234  market_candles=84  5xx=0  queuepool=0  slow=0
+18:32  all=548  market_candles=281  5xx=0  queuepool=0  slow=0
+-- 3. the first 30 SLOW PAGE lines from 18:10 on, in time order --
+18:20:33 SLOW PAGE 31.3s GET /api/v1/market/candles -> 200
+18:20:33 SLOW PAGE 31.0s GET /api/v1/market/candles -> 200
+18:20:33 SLOW PAGE 31.4s GET /api/v1/market/candles -> 200
+18:20:33 SLOW PAGE 30.9s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 32.2s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 31.7s POST /webhooks/crypto/telemetry -> 200
+18:20:34 SLOW PAGE 32.0s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 32.1s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 32.3s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 31.9s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 32.0s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 30.8s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 31.9s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 30.7s GET /api/v1/market/candles -> 200
+18:20:34 SLOW PAGE 30.7s GET /api/v1/market/candles -> 200
+18:20:35 SLOW PAGE 30.6s GET /api/v1/market/candles -> 200
+18:20:37 SLOW PAGE 32.3s GET /api/v1/market/candles -> 200
+18:20:37 SLOW PAGE 33.0s GET /api/v1/market/candles -> 200
+18:20:37 SLOW PAGE 31.8s GET /api/v1/market/candles -> 200
+18:20:38 SLOW PAGE 32.9s GET /api/v1/market/candles -> 200
+18:20:38 SLOW PAGE 31.9s GET /api/v1/market/candles -> 200
+18:20:38 SLOW PAGE 31.6s GET /api/v1/market/candles -> 200
+18:20:39 SLOW PAGE 32.6s GET /api/v1/market/snapshot -> 200
+18:20:46 SLOW PAGE 30.6s GET /api/v1/market/candles -> 200
+18:20:46 SLOW PAGE 30.7s GET /api/v1/market/candles -> 200
+18:20:46 SLOW PAGE 30.3s GET /api/v1/market/candles -> 200
+18:20:46 SLOW PAGE 30.8s GET /api/v1/market/candles -> 200
+18:20:46 SLOW PAGE 30.8s GET /api/v1/market/candles -> 200
+18:20:47 SLOW PAGE 30.5s GET /api/v1/market/candles -> 200
+18:21:04 SLOW PAGE 61.1s POST /webhooks/crypto/telemetry -> 200
+-- 4. the sweeper's sweeps, last 75 minutes: time, seconds, memory --
+17:44:49 SWEEP MEMORY 37 s · 748 MB -> 748 MB · gained: nothing over 1 MB
+17:46:56 SWEEP MEMORY 67 s · 748 MB -> 751 MB · gained: live_opps.sweep +3 MB
+17:48:41 SWEEP MEMORY 44 s · 751 MB -> 751 MB · gained: nothing over 1 MB
+17:50:50 SWEEP MEMORY 70 s · 751 MB -> 751 MB · gained: nothing over 1 MB
+17:52:27 SWEEP MEMORY 36 s · 751 MB -> 751 MB · gained: nothing over 1 MB
+17:54:00 SWEEP MEMORY 33 s · 751 MB -> 751 MB · gained: nothing over 1 MB
+17:55:52 SWEEP MEMORY 52 s · 751 MB -> 754 MB · gained: snapshots.warm_all [while hits-14 ran] +3 M
+17:57:34 SWEEP MEMORY 42 s · 764 MB -> 764 MB · gained: nothing over 1 MB
+17:59:18 SWEEP MEMORY 44 s · 764 MB -> 764 MB · gained: nothing over 1 MB
+18:01:43 SWEEP MEMORY 84 s · 764 MB -> 764 MB · gained: nothing over 1 MB
+18:03:42 SWEEP MEMORY 60 s · 764 MB -> 764 MB · gained: nothing over 1 MB
+18:05:28 SWEEP MEMORY 46 s · 764 MB -> 764 MB · gained: nothing over 1 MB
+18:07:20 SWEEP MEMORY 52 s · 764 MB -> 777 MB · gained: engineering.run_checks [while hits-14 ran]
+18:08:58 SWEEP MEMORY 37 s · 786 MB -> 786 MB · gained: nothing over 1 MB
+18:10:42 SWEEP MEMORY 44 s · 786 MB -> 786 MB · gained: nothing over 1 MB
+18:12:26 SWEEP MEMORY 45 s · 786 MB -> 786 MB · gained: nothing over 1 MB
+18:14:07 SWEEP MEMORY 40 s · 786 MB -> 786 MB · gained: nothing over 1 MB
+18:16:07 SWEEP MEMORY 60 s · 786 MB -> 786 MB · gained: nothing over 1 MB
+18:18:42 SWEEP MEMORY 95 s · 786 MB -> 799 MB · gained: engineering.run_checks [while hits-14 ran]
+18:20:27 SWEEP MEMORY 46 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:22:19 SWEEP MEMORY 52 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:24:11 SWEEP MEMORY 52 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:25:49 SWEEP MEMORY 38 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:27:38 SWEEP MEMORY 48 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:29:18 SWEEP MEMORY 40 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:31:05 SWEEP MEMORY 47 s · 804 MB -> 804 MB · gained: nothing over 1 MB
+18:32:35 SWEEP MEMORY 30 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:34:13 SWEEP MEMORY 38 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:35:41 SWEEP MEMORY 28 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:37:09 SWEEP MEMORY 28 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:38:44 SWEEP MEMORY 35 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:40:12 SWEEP MEMORY 28 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:41:43 SWEEP MEMORY 31 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:43:53 SWEEP MEMORY 70 s · 790 MB -> 790 MB · gained: nothing over 1 MB
+18:46:06 SWEEP MEMORY 74 s · 767 MB -> 767 MB · gained: nothing over 1 MB
+18:48:05 SWEEP MEMORY 59 s · 767 MB -> 767 MB · gained: nothing over 1 MB
+18:49:47 SWEEP MEMORY 41 s · 767 MB -> 767 MB · gained: nothing over 1 MB
+18:51:39 SWEEP MEMORY 52 s · 767 MB -> 767 MB · gained: nothing over 1 MB
+18:53:18 SWEEP MEMORY 40 s · 767 MB -> 767 MB · gained: nothing over 1 MB
+18:55:06 SWEEP MEMORY 48 s · 767 MB -> 794 MB · gained: snapshots.warm_all [while hits-14 ran] +26
+18:56:52 SWEEP MEMORY 46 s · 816 MB -> 816 MB · gained: nothing over 1 MB
+18:58:26 SWEEP MEMORY 34 s · 816 MB -> 816 MB · gained: nothing over 1 MB
+-- 5. the database's own log, last 75 minutes: faults, checkpoints, autovacuum --
+18:28:31.013325368Z 2026-12-08 18:28:31.012 UTC [28] LOG:  checkpoint starting: time
+18:28:32.256666902Z 2026-12-08 18:28:32.254 UTC [28] LOG:  checkpoint complete: wrote 10 buffers (0.1%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.917 s, sync=0.299 s, t
+18:33:31.346851439Z 2026-12-08 18:33:31.342 UTC [28] LOG:  checkpoint starting: time
+18:33:39.896736096Z 2026-12-08 18:33:39.896 UTC [28] LOG:  checkpoint complete: wrote 57 buffers (0.3%); 0 WAL file(s) added, 0 removed, 0 recycled; write=8.258 s, sync=0.258 s, t
+18:38:32.002707193Z 2026-12-08 18:38:31.991 UTC [28] LOG:  checkpoint starting: time
+18:38:32.233727778Z 2026-12-08 18:38:32.231 UTC [28] LOG:  checkpoint complete: wrote 2 buffers (0.0%); 0 WAL file(s) added, 0 removed, 2 recycled; write=0.016 s, sync=0.130 s, to
+18:43:31.337603119Z 2026-12-08 18:43:31.333 UTC [28] LOG:  checkpoint starting: time
+18:43:52.263759808Z 2026-12-08 18:43:52.262 UTC [28] LOG:  checkpoint complete: wrote 6 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=20.635 s, sync=0.262 s, t
+18:48:31.360434016Z 2026-12-08 18:48:31.358 UTC [28] LOG:  checkpoint starting: time
+18:48:44.734057166Z 2026-12-08 18:48:44.733 UTC [28] LOG:  checkpoint complete: wrote 128 buffers (0.8%); 0 WAL file(s) added, 0 removed, 1 recycled; write=13.202 s, sync=0.099 s,
+18:53:31.814207685Z 2026-12-08 18:53:31.812 UTC [28] LOG:  checkpoint starting: time
+18:53:35.493580934Z 2026-12-08 18:53:35.492 UTC [28] LOG:  checkpoint complete: wrote 38 buffers (0.2%); 0 WAL file(s) added, 0 removed, 1 recycled; write=3.574 s, sync=0.063 s, t
+18:58:31.542142501Z 2026-12-08 18:58:31.541 UTC [28] LOG:  checkpoint starting: time
+18:58:34.756749539Z 2026-12-08 18:58:34.755 UTC [28] LOG:  checkpoint complete: wrote 33 buffers (0.2%); 0 WAL file(s) added, 0 removed, 1 recycled; write=3.123 s, sync=0.068 s, t
+-- 6. Stock Hunter: a backtest running now, and research rows written in the last day --
+backtests running: 0
+ group | regime | cost_pass |  status  | rows |         first_written         |         last_written
+-------+--------+-----------+----------+------+-------------------------------+-------------------------------
+ D     | H      | s5_c0     | COMPLETE |   24 | 2026-12-08 16:23:39.207799+00 | 2026-12-08 16:46:18.355553+00
+ D     | H      | s5_c05    | COMPLETE |   24 | 2026-12-08 16:24:05.870292+00 | 2026-12-08 16:46:45.079605+00
+ D     | H      | s10_c0    | COMPLETE |   24 | 2026-12-08 16:24:32.374448+00 | 2026-12-08 16:47:13.53514+00
+ D     | H      | s10_c05   | COMPLETE |   24 | 2026-12-08 16:24:59.318127+00 | 2026-12-08 16:47:41.352338+00
+(4 rows)
+
+== W15 done ==
+```
+
+**Read against the rules written before the paste:**
+1. **The Terminal did not ask MORE in the burst — it had been asking much all along.** `market_candles` per 10
+   minutes: 2,674–3,700 from 17:00 to 18:19 (about 5 a second; the log window opens at 16:59, so "since when" is NOT
+   KNOWN), 1,227 in the burst, **989–1,289 since 18:28**. On 1 Dec it was 171 a minute (1,710 per 10). What halved it
+   at 18:27 is theirs to say.
+2. **The onset is 18:20:02, and the workers were STALLED, not flooded** (rule 2): all answers per minute 392–740 before,
+   then **48, 48, 55** at 18:21–18:23 with four workers, back to 312 at 18:28. `queuepool` per minute 28 → 180 → 146
+   → 322 → 156 → 69 → 106 → 66 → 0.
+3. **The first slow pages are VICTIMS, all of one kind:** 22 requests finish inside 18:20:33–18:20:38, each after
+   30.6–33.0 s, each answered 200. A request that itself waited 30 s for a connection is refused (500); these were
+   answered, so they waited somewhere else — for a worker that answered nobody for 30 s. `POST
+   /webhooks/crypto/telemetry` 31.7 s, then 61.1 s (two stalls in a row). No page is slow BEFORE 18:20:33.
+4. **The database was not slow:** the sweeper's sweeps through the burst took 46, 52, 52, 38, 48 s — its usual 28–95.
+5. **The database's log:** only checkpoints, small. THIN SPOT OF THE BLOCK: `tail -14` shows 18:28 onwards only, so a
+   FATAL line at 18:20 would not be in this paste. Not read.
+6. **S4 RAN AND COMPLETED** — item 4 of his order of this morning: group D, regime H, four cost passes × 24 rows = 96
+   rows, all `COMPLETE`, written 16:23:39 → 16:47:41 UTC; no backtest running now. It ended 93 minutes before the
+   burst: not its cause. What the rows SAY (the verdicts) is not read yet.
+7. **Also in the paste:** small stalls before the big one — slow lines 8 / 17 / 11 / 1 in 17:00 / 17:10 / 17:20 / 17:40,
+   with 5 and 11 QueuePool lines. The sweeper's memory 748 → 816 MB in 75 minutes, with falls (804 → 790 → 767).
+8. **NOT explained:** 1,073 QueuePool lines are about 540 refused waits, but only 23 answers 5xx are in the access
+   log. Where the other waits' answers went (callers that had hung up, or an error caught and answered 200) is not
+   read. If any were caught and answered 200, that is a second fault.
+
+**THE CAUSE — reproduced here on a throwaway Postgres with the box's own numbers (pool 5 + 10, one worker):**
+
+| the load | before 5.267 | with 5.267 |
+|---|---|---|
+| 60 ordinary requests, each holding a session 0.3 s | 2.1 s, 60 × 200 | 2.1 s, 60 × 200 |
+| the same + ONE `GET /readyz` after 0.15 s | **31.9 s**; `/readyz` 500; 16 of the 60 → 500; 17 QueuePool lines | 2.1 s, all 200 |
+| the same 60 + 30 posts to an `async` route that queries, 0.05 s apart | **over 120 s, three runs**: 5–15 of 90 answered 200, the rest 500 or the caller gave up at 120 s | 2.2–2.4 s, all 200 |
+
+A query made ON THE EVENT LOOP waits, when the worker's 15 connections are all out, for one to come back. The
+threads give a connection back in a request's teardown — and the teardown is scheduled by the loop that is
+waiting. So nothing moves until the pool's 30 s timeout, the worker answers nobody meanwhile, and the next such
+query starts it again. Two places query on the loop: the `maintenance_gate` middleware (every ordinary page and
+`/readyz`, which Docker asks every 30 s) and about thirty `async def` routes — the three EA telemetry doors (156
+posts per 10 minutes), `/webhooks/brain/signal` (53) among them. What empties the 15 for an instant: a batch of
+the Terminal's candle reads. The same error text is in the 1 Dec entries (13 and 52 lines), read then as the
+sweep's doing.
+
+## NOTE FOR THE TERMINAL WINDOW — after W15 (copy as it is)
+
+```
+FROM THE PLATFORM WINDOW — 8 Dec 2026, read on the box 18:59:24 UTC (block W15)
+1. Our API stalled from 18:20:02 to about 18:27 UTC. Our fault: a database call on the event loop waiting for a connection only that loop could free. Cause reproduced, fix built (platform 5.267), NOT yet on the box. In those minutes we answered about 50 requests a minute instead of about 600.
+2. Separately, MT5 52834417 has no broker since about 17:56 UTC (its reporter says so; no 1m bar after 17:55). Still so at 18:33. So your DATA UPSTREAM DOWN has two causes tonight: stale bars from 17:56, and our stall 18:20-18:27.
+3. Your GET /api/v1/market/candles, counted in our log: 2,674 to 3,700 per 10 minutes from 16:59 to 18:19 (about 5 a second); 989 to 1,289 per 10 minutes since 18:28. On 1 Dec it was 171 a minute. Question: what changed on your side at about 18:27, and what was deployed before 17:00?
+4. Question: how many requests do you hold in flight to us at once, at most? Your batches are what empties a worker's 15 connections for an instant. 5.267 makes that instant harmless, but please tell us the number and the steady rate you intend.
+5. As told before: 5.266 adds GET /api/v1/market/instruments (?names=A,B,C). Also not yet on the box.
+```
+
+## NOTE FOR THE BOT WINDOW — after W13 and W15 (copy as it is)
+
+```
+FROM THE PLATFORM WINDOW — 8 Dec 2026, read on the box 18:33:05 and 18:59:24 UTC (blocks W13, W15)
+1. MT5 52834417 has no broker since about 17:56 UTC: its reporter posts internet_ok=false with MT5 running; all 30 symbols have a 1m bar through 17:54, none after 17:55. Platform incident INC-0071 opened 17:57:23 UTC. Still so at 18:33. v7 cannot manage a position on that terminal until it is back. Reconnecting is at the Windows terminal (Shyam).
+2. Our app stalled 18:20:02 to about 18:27 UTC (our fault, fix built as 5.267, not yet on the box). Two POST /api/v1/heartbeat/trade got 500 from us, and posts to /webhooks/brain/signal and the EA telemetry doors waited 30 to 60 s. Question: does the reporter send a trade post again after a 500 or a timeout? Does the brain send a mirror post again? If not, tell us which ids went out in those minutes and we compare.
+```
+
 ## W14b — SUPERSEDED BY W15 (never given in chat; kept as the record). Which pages are slow. Linux box: vmi3221804. Read-only (ONE line)
 
 ```

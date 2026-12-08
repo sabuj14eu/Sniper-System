@@ -1,3 +1,36 @@
+## 2026-12-08 (window R, ~19:21 UTC) — THE STALL OF 18:20–18:27 UTC: CAUSE FOUND AND REPRODUCED, FIX BUILT AS 5.267 (NOT MERGED, NOT ON THE BOX). S4 RAN AND COMPLETED. THE BROKER CUT OF 17:56 STANDS. READ THIS ENTRY FIRST
+
+- **CAUSE (W15 + a reproduction, both in the blocks file):** a database query made ON THE EVENT LOOP — the
+  `maintenance_gate` middleware (every page and `/readyz`) and about thirty `async def` routes (the EA telemetry
+  doors, `/webhooks/brain/signal`) — waits, when a worker's 15 connections are out for an instant, for a connection
+  that only that same loop can give back. Nothing moves for 30 s, then it repeats. On the box: answers fell from about
+  600 a minute to 48 for three minutes. Reproduced: 60 requests 2.1 s; with one `/readyz` 31.9 s; with 30 door posts
+  over 120 s.
+- **BUILT — 5.267, two changes, no pool number touched:** (1) the gate reads its flag in a worker thread; (2) a
+  transaction that begins on the event loop takes its connection from a second engine with no pool
+  (`database.loop_engine`), so it cannot wait on what the threads hold; thread sessions use the pool as before.
+  The same loads then take 2.1–2.4 s, every answer 200. 10 new tests; full `pytest -q`: 2809 passed, 50 skipped.
+  **On the branch (PR 181, draft) together with 5.266. NOT merged — his word. NOT on the box.** Deploy: app AND
+  sweeper are rebuilt as usual (the sweeper imports `database.py`; it runs no event loop, so nothing changes for it).
+- **WHAT 5.267 DOES NOT DO (recorded, not built):** the thirty `async def` routes still run their queries on the
+  loop, so a slow query in one still holds its worker for that query's length (milliseconds today). Moving them
+  into threads is the complete cure and its own release. The pool stays 5 + 10 a worker by default — unchanged,
+  and no longer the thing that decides a stall.
+- **CLOSED — item 4 of his order of this morning, S4:** it ran and completed — group D, regime H, 96 rows `COMPLETE`
+  in `sh_research_runs`, 16:23:39 → 16:47:41 UTC (W15 part 6). **OPEN:** what the rows say. Nothing is concluded from
+  them until they are read (a block for that is owed; NO EDGE is a full result).
+- **OPEN — the broker cut:** 52834417 without its broker since ~17:56 UTC, still so at 18:33 (W13). His hands. The 1m
+  bars from 17:56 to the reconnect join the 9 Dec repair list. **Whether it is back: NOT WITNESSED since 18:33.**
+- **OPEN — asked of the Terminal window (note in the blocks file):** why its candle reads fell from about 3,000 to
+  about 1,200 per 10 minutes at 18:27; since when it asks 5 a second (1 Dec: 171 a minute); how many requests it
+  holds in flight. **Asked of the bot window (note in the blocks file):** does the reporter re-send a trade post
+  after a 500, does the brain re-send a mirror post — two trade posts got 500 and door posts waited 30–60 s.
+- **NOT EXPLAINED:** about 540 refused waits, 23 answers 5xx. If errors were caught and answered 200, that is a
+  second fault — to read in the tracebacks (`docker compose logs app`, while the container still holds them).
+- **MY ERRORS this evening, recorded:** W15's `tail -14` hides database-log lines before 18:28; W14b was written and
+  never given; the first version of change (2) chose the engine twice in one transaction (two connections) — caught
+  by measuring the pool's own count before any commit, now a test.
+
 ## 2026-12-08 (window R, ~18:55 UTC) — W14 READ: THE POOL SHORTAGE WAS ONE BURST (18:20–18:29 UTC), OVER BY ITSELF, NOT CAUSED BY THE BROKER CUT; CAUSE NOT KNOWN; W15 HANDED OVER. THE BROKER CUT OF 17:56 STANDS. READ THIS ENTRY FIRST
 
 - **W14 (box clock 18:48:32 UTC, read-back in the blocks file):** `QueuePool limit` lines per 10 minutes: 5 at 17:00,

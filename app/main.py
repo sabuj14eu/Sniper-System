@@ -221,6 +221,18 @@ async def csrf_origin_check(request: Request, call_next):
     return await call_next(request)
 
 
+def _maintenance_is_on() -> bool:
+    """The `maintenance_mode` flag, read now. Synchronous on purpose: the gate calls it in a worker thread."""
+    from app.models.platform import SystemSetting
+
+    db = SessionLocal()
+    try:
+        row = db.query(SystemSetting).filter_by(key="maintenance_mode").first()
+        return bool(row and row.value == "on")
+    finally:
+        db.close()
+
+
 @app.middleware("http")
 async def maintenance_gate(request: Request, call_next):
     """Super-admin maintenance mode: public + admin + webhooks stay reachable."""
@@ -235,20 +247,21 @@ async def maintenance_gate(request: Request, call_next):
             return HTMLResponse(down_page(down), status_code=503)
     exempt = path.startswith(("/admin", "/login", "/logout", "/static", "/webhooks", "/api/"))
     if not exempt:
-        from app.models.platform import SystemSetting
+        # v5.267 — THE FLAG IS READ IN A WORKER THREAD, NEVER ON THE EVENT LOOP. This middleware is `async`; a query
+        # made right here waits, when the worker's pool is empty, for a connection that only a request's teardown
+        # gives back — and the teardown is scheduled by the loop this call would be blocking. The wait could end
+        # only at the pool's 30 s timeout, with the whole worker silent meanwhile (8 Dec 2026, 18:20–18:27 UTC:
+        # 1,073 QueuePool lines, /readyz 500 eighteen times; reproduced, see docs/CHANGELOG.md 5.267). Same query,
+        # same answer, same moment — only the thread differs.
+        from starlette.concurrency import run_in_threadpool
 
-        db = SessionLocal()
-        try:
-            row = db.query(SystemSetting).filter_by(key="maintenance_mode").first()
-            if row and row.value == "on":
-                return HTMLResponse(
-                    "<h1 style='font-family:sans-serif;text-align:center;margin-top:20vh'>"
-                    "🔧 Brother Bot is under maintenance</h1>"
-                    "<p style='text-align:center;font-family:sans-serif'>We'll be back shortly.</p>",
-                    status_code=503,
-                )
-        finally:
-            db.close()
+        if await run_in_threadpool(_maintenance_is_on):
+            return HTMLResponse(
+                "<h1 style='font-family:sans-serif;text-align:center;margin-top:20vh'>"
+                "🔧 Brother Bot is under maintenance</h1>"
+                "<p style='text-align:center;font-family:sans-serif'>We'll be back shortly.</p>",
+                status_code=503,
+            )
     return await call_next(request)
 
 
