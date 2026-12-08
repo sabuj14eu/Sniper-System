@@ -1,3 +1,70 @@
+## 5.262 — the Evidence Lab reads columns, not whole rows: 2,403 MB → 516 MB at 191,250 lab rows (measured off the box), and not one number changes
+
+**No schema change. No migration. No rule, threshold, floor, bucket, verdict or wording change.** Nine queries ask
+the database for fewer columns; every line of arithmetic after them is untouched. Nothing here writes a row.
+
+**The evidence (Shyam's pastes, 2026-12-08, blocks W1 and W2).** `brotherbot-sweeper` sat at 2.15–2.47 GB of its
+3 GB cap with 10 restarts (killed 10:13 and 10:58 box time); `snapshot evidence-lab computed in` read 511–560 s
+against a 600 s life. W2: `lab_rows 191,375`, `context` 690 B and `macro` 94 B per row, ~3,300 lab rows added per
+weekday. The cause was reproduced before it was touched: the lab's sections each ran
+`db.query(LaneObservation)….all()` — one full ORM object per lab row, its `context`, `macro` and `wait_reasons`
+JSON parsed and held — to read three to nine scalar columns. Measured **12.1 MB per 1,000 lab rows**
+(45k → 633 MB, 90k → 1,178 MB, 180k → 2,270 MB), and the rule written before W2 came back predicted
+191,375 × 12.1 ≈ 2,316 MB. Shyam: "Please fix sir."
+
+- **`app/services/evidence_integrity.py`** — seven loads (`distance_funnel`, `contamination_report`,
+  `distance_consistency`, `_far_rows`, `news_cut`, `mfe_mae_report`, `birth_provenance`) now select only the
+  columns they read, through `_cols(...)`, which carries the reason. `far_bucket_arithmetic` and `far_bucket_cuts`
+  read `_far_rows` and inherit it. `_far_rows` still answers `.id` (`scripts/v2_fence_witness.py` reads it).
+- **`app/services/desk.py`** — the same for `distance_confounders` and `fill_rate_by_distance`.
+- **No section reads `context`, `macro` or `wait_reasons`** — none ever did; they were only carried. So nothing
+  had to be streamed, and the test's list of sections allowed to select `context` is empty on purpose.
+- WHERE clauses and signatures are unchanged; no ORDER BY was added. The rows are plain column rows that answer
+  the same names (`r.outcome`, `r.entry_dist_atr`, …).
+
+**Measured, same harness, scratch Postgres 16, 425,000 rows of which 191,250 lab rows:**
+
+| `evidence_lab.lab(db)` | before (ce5f7c4) | 5.262 |
+|---|---|---|
+| process high-water | **2,403 MB** | **516 MB** |
+| RSS when the lab returns | 1,966 MB | 476 MB |
+| lab total | 132.0 s | 13.3 s |
+| dist_stats | 14.8 s → RSS 503 MB | 0.8 s → 105 MB |
+| funnel | 14.7 s → 517 MB | 0.8 s → 108 MB |
+| contamination | 16.0 s → 770 MB | 2.4 s → 109 MB |
+| consistency | 16.0 s → 1,979 MB | 1.6 s → 327 MB |
+| far_math / far_cuts | 4.1 s / 5.3 s → 1,978 MB | 0.5 s / 0.5 s → 331 MB |
+| news_cut | 17.0 s → 2,041 MB | 1.4 s → 334 MB |
+| mgmt_evidence | 8.9 s → 2,020 MB | 0.4 s → 334 MB |
+| births | 17.1 s → 2,030 MB | 1.4 s → 336 MB |
+| dist_cuts | 17.0 s → 1,967 MB | 1.7 s → 338 MB |
+
+The process starts at 85 MB. Most of what remains is not rows: the scratch fill makes EVERY lab row a
+`distance_consistency` mismatch, so that section returns a 191,250-entry list (about 220 MB, and a second copy
+when the lab's value is shaped). The box's list is whatever its real mismatches are.
+
+**Not one number changes — two proofs, and they are different claims.**
+1. `tests/test_evidence_lab_memory_5262.py` seeds 1,500 rows into its own in-memory database (every bucket edge,
+   every outcome, v1 and v2 engines, BUY/SELL/WAIT, the incident window, the three birth lags, reproducing /
+   non-reproducing / within-rounding / unverifiable distances) and compares all 56 outputs — nine loads, every
+   `engine=` they accept, the two far readers — with `tests/fixtures/evidence_lab_golden_5262.json`, which was
+   written by the code BEFORE the change and is never regenerated. A second test fails if any of those statements
+   selects `macro`, `wait_reasons` or `context`, or leaves a `LaneObservation` object in the session; it was
+   watched failing on the old code first.
+2. At box scale, old code against new on the same 191,250 rows: all 56 outputs byte for byte identical with
+   Postgres's scan order pinned (`synchronize_seqscans=off`, no parallel workers).
+
+**Found on the way, NOT changed (it is older than this release).** With Postgres's defaults the ORDER of an
+unfiltered scan is not fixed between two runs: on a table this size a scan starts where the previous one stopped,
+and the far-bucket query runs on two parallel workers — old query and new query get the identical plan. Every
+count and rounded figure came out the same regardless; what moves is the listing order of
+`distance_consistency`'s mismatches. Adding an ORDER BY would fix that order and is a behaviour change, so it is
+left for a decision of its own.
+
+**NOT KNOWN until it is deployed and read on the box:** the sweeper's real figure. Read it from the sweeper's own
+log — the `SWEEP MEMORY` lines and `snapshot evidence-lab computed in` — not from this table. Not touched:
+source-cards warming, the sweeper's 3 GB cap, the Terminal.
+
 ## 5.261 — Stock Hunter calendar: 2025-01-09 is a closure, not a hole in every symbol; Juneteenth from 2022 only
 
 **No schema change. No migration. No production rule, threshold or gate change.** Only PAST dates move, so the live
