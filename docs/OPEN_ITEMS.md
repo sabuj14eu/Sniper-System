@@ -1,3 +1,17 @@
+## 2026-12-08 (window R, 20:10 UTC) — PULL REQUEST 181 MERGED ON HIS WORD (`a45231a`): 5.266 + 5.267 ARE ON THE BASE BRANCH, NOT YET ON THE BOX. D4 GIVEN, P1 WRITTEN. READ THIS ENTRY FIRST
+
+- **Merged 20:09 UTC** on Shyam's "yes marge then give update command": `claude/quirky-davinci-8wvfxd` is at
+  `a45231a`. Checks were green on every commit of the pull request.
+- **D4 (the update, app and sweeper) is given in chat; its output is NOT SEEN.** It keeps the app container's log in
+  a file in the home folder on the box before the restart (`applog-before-5.267.log`).
+- **P1 (the proof, read-only) is in the blocks file, to be pasted 20 minutes or more after D4.** `queuepool=0` and
+  `slow=0` per 10 minutes at the Terminal's rate, and the instruments route answering. A clean 20 minutes is not the
+  proof; the same block read again on 9 Dec after a night is.
+- **OPEN, unchanged, in the entries below:** the broker cut of 17:56 (not witnessed since 18:33); S4's rows; the
+  repair dry run; the sweeper's curve; the async routes; the 540 against 23 (now readable from the kept log file).
+- **For the next window:** HANDOFF §15ap says "not merged". It is merged; JOB 1 of prompt §O starts at "is D4's last
+  line pasted, and is P1 read".
+
 ## 2026-12-08 (window R, 19:44 UTC) — HANDOFF WRITTEN FOR THE NEXT WINDOW. READ THIS ENTRY FIRST, THEN THE THREE BELOW IT
 
 - **The handoff is `docs/HANDOFF_PLATFORM_SESSION.md` §15ap; the paste-ready opening prompt is
@@ -10,8 +24,8 @@
   (`assert 302 == 200`). Not this pull request's: the test's fixed "wrong" proof is valid for one nonce in 256 at the
   tests' 8-bit size. The case now builds a proof checked to be wrong (`b257b97`); the guard's code is untouched.
   Proof: the test file's docstring and CHANGELOG 5.267.
-- **A scheduled check-in of this window on pull request 181 fires at 20:49 UTC into this window only.** The next
-  window does not inherit it.
+- **The scheduled check-in of this window on pull request 181 (20:49 UTC) was deleted after the merge.** Nothing
+  of this window is scheduled any more.
 
 ## 2026-12-08 (window R, ~19:21 UTC) — THE STALL OF 18:20–18:27 UTC: CAUSE FOUND AND REPRODUCED, FIX BUILT AS 5.267 (NOT MERGED, NOT ON THE BOX). S4 RAN AND COMPLETED. THE BROKER CUT OF 17:56 STANDS. READ THIS ENTRY FIRST
 

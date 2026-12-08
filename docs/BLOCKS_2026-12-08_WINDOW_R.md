@@ -859,6 +859,46 @@ or the 18:20 minutes are outside its window.**
 6. Part 6: `backtests running` 1, or research rows written about 18:20 = S4 was working the database at that time.
    Rows of today = S4 RAN (item 4 of his order); no row of today and 0 running = it did not run or wrote nothing.
 
+## D4 — put 5.267 (with 5.266) on the box. Linux box: vmi3221804. Given in chat 20:10 UTC, after the merge `a45231a`
+
+```
+cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && docker compose exec -T app python -c "import app,sys; print('running', app.__version__); sys.exit(0 if app.__version__ in ('5.265','5.267') else 1)" < /dev/null && docker compose logs -t --no-log-prefix app > "$HOME/applog-before-5.267.log" 2>&1 < /dev/null && echo "app log kept: $(wc -l < "$HOME/applog-before-5.267.log") lines in $HOME/applog-before-5.267.log" && git pull --ff-only && grep -q 'VERSION = "5.267"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)"
+```
+
+**Correct output:** `running 5.265`, `app log kept: … lines in …/applog-before-5.267.log`, the pull, two builds, and
+the last line `app 5.267  sweeper 5.267  head a45231a`. It is D3's shape (which ran on this box at 16:09 UTC) with
+ONE step added: the app container's whole log is written to a file in the home folder before the container is
+replaced — the tracebacks of the 18:20 stall live only in that container, and "about 540 refused waits, 23 answers
+5xx" is still unexplained. Tested here: shell syntax. NOT tested: the docker lines, the size of that log file
+(four hours of the app's log; tens of MB expected). The file may hold request paths and tracebacks: it stays on the
+box and is never pasted whole.
+**LIVE BEFORE COMMAND:** the block refuses to go on unless the checkout is on `claude/quirky-davinci-8wvfxd` and the
+running app says 5.265 (or 5.267, for a second run). The box's head was last witnessed at 16:17 UTC (`7e64752`);
+`git pull --ff-only` refuses if the checkout has moved any other way.
+
+## P1 — the proof after D4. Linux box: vmi3221804. Read-only (ONE line). Paste it 20 minutes or more after D4
+
+```
+cd /srv/brotherbot && echo "== P1: is 5.267 doing its work ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" ; echo "-- 1. our containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null ; echo "-- 2. per 10 minutes since the app started: all requests, GET market/candles, answers 5xx, QueuePool lines, SLOW PAGE lines --" ; docker compose logs -t --no-log-prefix --since 2h app 2>&1 < /dev/null | awk '{ b=substr($1,12,4) "0"; seen[b]=1; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) { t[b]++; if (substr($0,RSTART+RLENGTH-3,1)=="5") e[b]++; if (index($0,"GET /api/v1/market/candles")) m[b]++ } if (index($0,"QueuePool limit")) q[b]++; if (index($0,"SLOW PAGE")) s[b]++ } END { for (b in seen) printf "%s  all=%d  market_candles=%d  5xx=%d  queuepool=%d  slow=%d\n", b, t[b], m[b], e[b], q[b], s[b] }' | sort ; echo "-- 3. the new route, asked from inside the app --" ; docker compose exec -T app python -c "import time, httpx; from app.config import get_settings as g; h={'X-Brain-Secret': g().brain_webhook_secret or 'none'}; u='http://127.0.0.1:8000/api/v1/market/instruments?names=NAS100,DOGE,LINK,US30Y,US10Y,BNBUSD'; b={}; r=None; exec(\"for i in range(5):\n    r=httpx.get(u, headers=h, timeout=40); b=r.json() if r.status_code==200 else {}\n    if b.get('state')=='OK' or r.status_code!=200: break\n    time.sleep(8)\"); print('instruments route: http', r.status_code, 'state', b.get('state'), 'count', b.get('count'), 'age_s', b.get('age_s')); [print('  ', x['asked'], '->', x['stored_as'], 'held', x['held'], ' '.join(x['timeframes']), 'RETIRED' if x['retired'] else '') for x in (b.get('lookup') or [])]" < /dev/null ; echo "-- 4. the database's connections now --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select client_addr, state, count(*) as connections, max(date_trunc('second', now() - state_change)) as longest_in_state from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() group by client_addr, state order by client_addr, state" -c "select (select count(*) from pg_stat_activity) as connections_all_databases, (select setting from pg_settings where name = 'max_connections') as max_connections" < /dev/null ; echo "== P1 done =="
+```
+
+**Correct output:** versions, containers, a line per 10 minutes, the route's answer with six names, two small
+tables, `== P1 done ==`. Tested here: shell syntax; part 2 is W15's part 1 word for word; part 3 run for real
+against a local copy of the app (first answer COMPUTING, then `http 200 state OK` and the six names); part 4's
+queries are W14's. NOT tested: the docker lines. Part 3 reads the read secret inside the container and never prints it.
+**How to read it, written before the paste:**
+1. First line `app 5.267  sweeper 5.267  head a45231a`; `app`, `db`, `sweeper` Up.
+2. Part 2: **`queuepool=0` and `slow=0` in every line while `market_candles` is in the hundreds or thousands** = no
+   stall since the restart. ONE line with `queuepool` above 0 = 5.267 did not cure it; that is a finding, not noise.
+   A clean 20 minutes is NOT yet the proof — before the fix three buckets in eight were dirty — so the same block is
+   read again on 9 Dec; a clean night with the Terminal reading is the proof.
+3. Part 3: `http 200 state OK`, `NAS100 -> US100 held True`, `DOGE`, `LINK`, `US30Y` `held False`, `US10Y … RETIRED`,
+   `BNBUSD -> BNB held True`. `http 401` = the read secret is not set in the container (then the route is proven by
+   the Terminal's own call instead). `state COMPUTING` after five tries = the count over the candle table takes
+   longer than 32 s on the box — a finding for 5.266.
+4. Part 4: connections per client. More clients or a few more connections than at 18:48 (33 of 100) is expected
+   (door posts now open and close their own); anything near 100 is a finding.
+
 ## W15 READ-BACK (his paste; box clock 2026-12-08 18:59:24 UTC) — THE STALL, MINUTE BY MINUTE; S4 RAN
 
 ```

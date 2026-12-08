@@ -1870,6 +1870,10 @@ the answer to its six points (after W12) and the note after W15 — why its cand
 about 1,200 per 10 minutes at 18:27, since when it asks 5 a second, how many requests it holds in flight. Bot: the
 broker cut; whether the reporter and the brain re-send after a 500 or a timeout; cards A2/A3/A7 and `paused`; Z6.
 
+**ADDED 8 Dec, after the handoff was written:** pull request 181 was MERGED on his word at 20:09 UTC (`a45231a`).
+The update block D4 and the proof block P1 are in `docs/BLOCKS_2026-12-08_WINDOW_R.md`; whether D4 ran is in the top
+entry of OPEN_ITEMS. Read "not merged" above as "merged, see OPEN_ITEMS for the box".
+
 **Do not do without his word:** merge; any update or restart on the box; a pool number; the repair's apply step;
 moving the async routes; anything on the bot, EA or Terminal side; `_INSTRUMENT_KIND["US10Y"]` (it is on every
 market response). **Never:** a win-rate target for the hunters.
