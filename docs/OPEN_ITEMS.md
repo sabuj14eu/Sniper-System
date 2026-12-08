@@ -1,4 +1,23 @@
-## 2026-12-08 (window R, ~11:45 UTC) — "TERMINAL NOT UPDATE DATA": THE MT5 TERMINAL OF 52834417 IS NOT CONNECTED TO ITS BROKER (two witnesses). SWEEPER CAUSE CONFIRMED, 5.262 IN BUILD. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, ~11:50 UTC) — WIN1 PASTED: 52834417 CAME BACK BY ITSELF AT 11:38:52 UTC AFTER 1 h 46 min. NOT A LOGIN FAULT. FEED BACK (W6); A SMALL 1-MINUTE HOLE IS OPEN. READ THIS ENTRY FIRST
+
+- **Witnessed (the terminal's own Journal, VPS clock = UTC+1):** lost 09:52:20 UTC, authorized again 11:38:52 UTC, no
+  refused login between; synchronized with 1 position, trading enabled. 52901228 dropped too, 05:47:13–06:01:55 UTC.
+  Two terminals, two drops, both back by themselves → the route to the broker, not the account. WHY: NOT KNOWN.
+- **v7 carried one position through the outage:** USTEC sell 1 lot #2155083748, stop already past break-even; only the
+  broker-side stop and target stood over it for 106 minutes. The bot window's to follow.
+- **For Shyam:** 52901228's previous login (7 Dec 21:57) came from another address than the VPS line shows — was that
+  you? · Five MT5 processes run on the VPS, `C:\MT5_sensor` twice, and one folder is named `C:\MT5_real` (account NOT
+  SEEN). Full read-back: `docs/BLOCKS_2026-12-08_WINDOW_R.md`, under WIN1. Addresses are not copied into the repo.
+- **W6 pasted 11:45:53 UTC — THE FEED IS BACK.** User 4 connected; 5m, 15m and 1h are whole. **1-minute hole,
+  measured: 26 symbols miss 09:53 to 09:57/09:58 UTC (five or six bars each, about 150 in all), and the 09:52 bar of
+  27 symbols holds 20 seconds of ticks.** OPEN until repaired: on 9 Dec or later, `mt5_repair.py` DRY RUN
+  `--from 2026-12-08 --to 2026-12-08 --tfs 1m` by the README's R2 ceremony (the tool is proven on past days only —
+  not run on a day still being written), then the apply on his word with a fresh backup.
+- **One reading NOT EXPLAINED:** user 4's heartbeat round trip was 31,422 ms at 11:45 (312 ms at 11:21).
+- **The case for 5.263 is stronger, still not approved:** v18's terminal was off its broker for 15 minutes this
+  morning and nothing on the board said so either.
+
+## 2026-12-08 (window R, ~11:45 UTC) — "TERMINAL NOT UPDATE DATA": THE MT5 TERMINAL OF 52834417 IS NOT CONNECTED TO ITS BROKER (two witnesses). SWEEPER CAUSE CONFIRMED, 5.262 IN BUILD
 
 **The candles (W4 + W5, his pastes, box clock 11:19–11:22 UTC):**
 - Newest bar for all 30 symbols: 1m 09:49–09:52 UTC, 15m 09:45, 1h 09:00. The reporter's posts never stopped (about

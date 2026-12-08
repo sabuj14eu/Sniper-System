@@ -149,7 +149,7 @@ returns the bars it already has; the reporter re-sends them every minute and the
 pushed by this reporter only; the 52901228 reporter is connected and pushes none. **WHY it disconnected: NOT KNOWN** —
 that is in the terminal's Journal on the Windows VPS.
 
-## WIN1 — the Windows VPS. PowerShell. Read-only (ONE line). NOT TESTED HERE (no PowerShell in this window)
+## WIN1 — the Windows VPS. PowerShell. Read-only (ONE line). Not tested here; RAN CLEAN on the VPS (his paste, ~11:42 UTC)
 
 ```
 "== WIN1: 1. MT5 terminals running =="; Get-Process terminal64 -ErrorAction SilentlyContinue | Select-Object Id,SessionId,StartTime,Path | Format-Table -AutoSize; "== WIN1: 2. services =="; Get-Service | Where-Object { $_.Name -match 'Reporter|Sniper|Executor' } | Format-Table Name,Status -AutoSize; "== WIN1: 3. today's Journal of each terminal, last 15 lines =="; Get-ChildItem "$env:APPDATA\MetaQuotes\Terminal\*\logs\$(Get-Date -Format yyyyMMdd).log" -ErrorAction SilentlyContinue | ForEach-Object { "--- " + $_.FullName; Get-Content $_.FullName -Tail 15 }; "== WIN1 done =="
@@ -164,9 +164,68 @@ mode): say so, do not read it as "no errors".
 `Invalid account` = the login was refused (a demo account that expired or was disabled reads like this) ·
 no line at all since the morning = the terminal is frozen.
 
+**Read back (his paste; the Journal prints the VPS clock, which is UTC+1 — the loss reads 10:52:20 there and the
+candles froze at 09:52 UTC; the last line reads 12:39:33 and this window's clock was 11:43 UTC):**
+- **52834417: `connection to ICMarketsEU-Demo lost` 09:52:20 UTC → `authorized … through Access Server UK - Demo`
+  11:38:52 UTC (ping 84 ms). 1 h 46 min 32 s.** No `authorization failed` line between: the login was NOT refused, the
+  demo has NOT expired. Then `terminal synchronized: 1 positions, 0 orders`, `trading has been enabled`.
+  Who or what brought it back: NOT SEEN. Why 106 minutes: NOT KNOWN.
+- **The position it carried through the outage:** USTEC sell 1 lot, order #2155083748, filled 09:15:05 UTC at 26695.60;
+  stop moved at 09:46:06 UTC from 26724.01 to 26691.00 (below the entry of a sell — past break-even), target 26608.00.
+  Still open at the reconnect. For 106 minutes only the broker's own stop and target stood over it.
+- The reconnect line of 52834417 names a previous successful authorization today at 10:11:03 (which clock that line
+  uses is NOT KNOWN), so this terminal had connected at least once more today than the 15 lines show.
+- **52901228 dropped too: lost 05:47:13 UTC, authorized 06:01:55 UTC through `Access Server - NY.01` — 14 min 42 s.**
+  Its previous successful authorization (7 Dec 21:57:10) came from a DIFFERENT address than the other terminal's line
+  names — an IPv6 one. The addresses are deliberately not copied into this file. Shyam: was that you (phone, home PC)?
+- Two terminals, two drops, different minutes, both back by themselves, each through another access server and each
+  followed by `scanning network for access points`. That reads as the route between the VPS and the broker's access
+  points, NOT as a login fault. It does not separate "the VPS's network" from "the broker's access servers".
+- **Five `terminal64` processes, two Journals.** `C:\MT5_v18` (session 0), `C:\Program Files\MetaTrader 5 IC Markets EU`
+  (session 0), `C:\MT5_sensor` TWICE (session 0 since 18 Oct and session 1 since 24 Nov — one folder, two processes),
+  `C:\MT5_real` (session 1 since 20 Nov). Section 3 printed today's Journal for 52834417 and 52901228 only; the other
+  three have no Journal for today in that profile or keep it elsewhere — NOT SEEN, and not "no errors". Which account
+  `C:\MT5_real` holds is NOT SEEN; the constitution says ALL DEMO. All four services `Running`.
+
+## W6 — after the reconnect: is the feed back, and what hole did it leave. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W6: after the reconnect ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select user_id, internet_ok as mt5_connected_to_broker, mt5_running, latency_ms, date_trunc('second', now() - updated_at) as age from vps_status where updated_at > now() - interval '1 day' order by user_id" -c "select tf, newest_bar, count(*) as symbols, min(symbol) as example from (select symbol, tf, max(ts) as newest_bar from candles where ts > now() - interval '1 day' and tf in ('1m','5m','15m','1h') group by symbol, tf) x group by tf, newest_bar order by tf, newest_bar desc limit 24" -c "select bars_0953_to_1138, first_bar_after_0952, count(*) as symbols, min(symbol) as example from (select symbol, count(*) filter (where ts >= '2026-12-08 09:53+00' and ts < '2026-12-08 11:39+00') as bars_0953_to_1138, min(ts) filter (where ts > '2026-12-08 09:52+00') as first_bar_after_0952 from candles where tf = '1m' and ts >= '2026-12-08 09:00+00' group by symbol) x group by 1, 2 order by 1, 2 limit 30" -c "select tf, count(*) as bars_0945_to_1145, count(distinct symbol) as symbols from candles where tf in ('5m','15m','1h') and ts >= '2026-12-08 09:45+00' and ts < '2026-12-08 11:45+00' group by tf order by tf" < /dev/null ; echo "== W6 done =="
+```
+
+**Correct output:** four tables, then `== W6 done ==`. Tested here on a throwaway database with made-up rows.
+**How to read it:** table 1 — user 4 must read `t` with an age under two minutes. Table 2 — every timeframe's newest
+bar within one bar of the box clock, 30 symbols on it (fewer on a line = those symbols' markets are shut or thin).
+Table 3 — the 1-minute hole: a symbol that traded all through has **106** bars from 09:53 to 11:38 and its first bar
+after 09:52 is 09:53. The reporter sends the newest 100 bars a cycle, so the expected reading is a first bar near
+10:00 and about 99 bars — **a hole of some minutes, per symbol, that only a backfill closes** — and the 09:52 bar
+itself (20 seconds of ticks, stored as closed) stays wrong until then. If table 3 reads 106 everywhere, there is
+no hole and no backfill is owed. Table 4 — 5m 24 bars, 15m 8, 1h 2 for each symbol that traded all through.
+
+**Read back (his paste, box clock 2026-12-08 11:45:53 UTC):**
+- User 4 (52834417): connected `t`, MT5 running, heartbeat 49 s old. **The feed is back.** User 14: `t`, 141 ms.
+- Newest closed bar: 1m 11:44 (29 symbols; VIX 11:42), 5m 11:40, 15m 11:30, 1h 10:00 — each the newest bar that can
+  be closed at 11:45:53. 5m 720 bars, 15m 240, 1h 30 in 09:45–11:45 for 30 symbols: **5m, 15m and 1h are whole**, and
+  the 15m 09:45 and 1h 09:00 bars stored while forming were sent again inside the 100-bar window.
+  (My reading rule said "1h 2 per symbol"; it is 1 — the 11:00 bar was still forming. My error, not the data's.)
+- **The 1-minute hole, measured:** 19 symbols start again at 09:59 (100 bars to 11:38), 7 at 09:58 (101), DOT at 09:54,
+  ADA at 09:55; AAPL (76 bars) and VIX (88) start at 09:53 — thin symbols, their 100 bars reach further back.
+  **So 26 symbols miss 09:53 to 09:57 or 09:58 — five or six one-minute bars each, about 150 bars in all** — and the
+  09:52 bar of 27 symbols was stored with 20 seconds of ticks in it and is outside what the reporter sends again.
+- **`latency_ms` 31,422 for user 4** — that figure is the reporter's stopwatch around its account heartbeat (the MT5
+  account read plus one POST to the platform). 31 seconds, once; it was 312 ms at 11:21. NOT EXPLAINED. One reading.
+- **The repair, NOT written today on purpose:** `mt5_repair.py` sets a window of whole UTC days to what MT5 holds and
+  was built and proven on PAST days. 8 Dec is not over; what it does to a day still being written was never tested.
+  On 9 Dec the README's R2 dry run with `--from 2026-12-08 --to 2026-12-08 --tfs 1m` is the tested path: it changes
+  nothing and prints what it would set. The apply needs a fresh backup and his word, as always.
+
 ## NOTE FOR THE BOT WINDOW — the Windows side (copy as it is)
 
 From the platform window, 2026-12-08 ~11:40 UTC. Nothing on the Windows VPS or the bot box was touched from here.
+
+**UPDATE 11:50 UTC — WIN1 was pasted (read back above this note). The terminal came back by itself at 11:38:52 UTC;
+points 1 and 2 of "Asked of you" are answered. Still yours: point 3 (what v7 missed 09:52–11:39 UTC; the open USTEC
+sell #2155083748), why two terminals dropped on one morning, `C:\MT5_sensor` running twice, and `C:\MT5_real`.**
 
 **Witnessed on the platform's box (Shyam's pastes W4 and W5, 11:19–11:22 UTC):**
 - The MT5 terminal of **52834417** (v7's account, `ICMarketsEU-Demo`) is RUNNING and **NOT CONNECTED to the broker**.
