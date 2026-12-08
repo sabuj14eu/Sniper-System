@@ -1,8 +1,30 @@
-## 2026-12-08 (window R, ~15:10 UTC) — W9 PASTED AND READ. 5.264 BUILT (EA pages say LIVE — REAL MONEY), NOT MERGED, NOT ON THE BOX. W8 STILL OWED. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, ~15:15 UTC) — W8 PASTED: 5.262 IS PROVEN ON THE BOX (sweeper 736 MiB, 0 restarts, 3 lab runs, no fault). 5.264 WAITS FOR HIS WORD. W10 HANDED OVER. READ THIS ENTRY FIRST
+
+- **CLOSED — "the sweeper grows" (item 1 of his order of this morning).** Proof: W8, box clock 14:54:54 UTC, read
+  back in `docs/BLOCKS_2026-12-08_WINDOW_R.md` against the rule written before the paste. Before: 2,310–2,360 MB
+  after every sweep, 11 kills at the 3 GB cap. After: 736 MiB, `SWEEP MEMORY` 729–756 MB over six sweeps, 0 restarts
+  since 14:08:26 UTC, `evidence-lab` computed three times in 151–158 s (was 511–560 s), no fault line.
+  **What 46 minutes cannot say: a slow creep** (737 → 756 MB across the 14:52 lab run). W10 reads it a second time.
+- **The restart of D2 was 14:08:26 UTC**, not "about 14:20" (that was the minute of his paste). Corrected in the
+  bot-window addition and the W9 table.
+- **OPEN — the Terminal's leak is unchanged and is theirs:** 1.721 GiB at 14:54:54, 0.37 GiB an hour for the third
+  time, cache entries 1,718 and never falling; 4.5 GiB about 22:30 UTC tonight. The box has 5,567 MB available now
+  (it had 894 MB this morning), so the sweeper is no longer the one starving it. A line for the Terminal window is in
+  the blocks file. Whether it was sent: NOT SEEN.
+- **5.264 (EA pages say LIVE — REAL MONEY):** on PR 180, CI green on `122c7ed`, not merged — his word of ~15:25 UTC: "Bot will reply soon
+  then you can marge". So: merge AFTER the bot window's reply is in and read, not before. The reply is NOT in yet.
+- **W10 handed over (read-only, ONE line):** the witness for three things at once — the 5.264 deploy line, the 4 GB
+  swap proposal (item 3 of his order; needs sudo and his yes), and S4 (item 4; as its OWN command, never chained).
+  None of the three commands is written before W10 is pasted and read back.
+- **Order after W10:** his word on 5.264 → deploy line → swap proposal with the exact lines → S4 → 1-minute repair of
+  8 Dec (from 9 Dec, dry run first) → `source-cards` in the sweeper → card A4 when the bot window's heartbeat carries
+  `pullback_systems`.
+
+## 2026-12-08 (window R, ~15:10 UTC) — W9 PASTED AND READ. 5.264 BUILT (EA pages say LIVE — REAL MONEY), NOT MERGED, NOT ON THE BOX. (W8 has since come: entry above)
 
 - **W9 (box clock 14:33:39 UTC), read-back in the blocks file.** All three NRTR EAs report `account_mode: real`
   (332,126 kept snapshots, newest 17–38 s old); demo rows end 10 Oct. Telemetry stored every hour of 8 Dec; every
-  telemetry post since the ~14:20 restart answered 200. The first outage's 1-minute hole (07:51–08:11) is healed for
+  telemetry post since the restart (14:08:26 UTC, W8) answered 200. The first outage's 1-minute hole (07:51–08:11) is healed for
   27 symbols. v7's heartbeat has NO `pullback_systems` key.
 - **5.264 — BUILT on PR 180's branch, waits for Shyam's word to merge.** `/metal`, `/crypto`, `/forex` read the
   account word from the newest snapshot: LIVE — REAL MONEY / DEMO / NOT STATED / NOT KNOWN. No schema change, no
@@ -14,7 +36,7 @@
 - **OPEN — card A4 on `/sources`** said ARMED 05:04–13:18 UTC while v4 was off. It can only be fixed by READING
   `pullback_systems`; the bot window is asked to add the key to the heartbeat (append-only). Nothing built here
   until it is there.
-- **OPEN — the EAs' "POST failed" lines.** Not a refusal seen at our door; the app log before 14:20 UTC is gone.
+- **OPEN — the EAs' "POST failed" lines.** Not a refusal seen at our door; the app log before the 14:08:26 UTC restart is gone.
   Needs the times from the Experts log (asked of the bot window).
 - **OPEN, NOT MEASURED — `metal_telemetry` keeps 332,126 whole snapshots.** Size on disk not read; retention as
   designed in 5.105+ not re-read today. A read-only size line belongs in the next witness.

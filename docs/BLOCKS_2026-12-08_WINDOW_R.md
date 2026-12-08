@@ -278,6 +278,56 @@ expectation, NOT a promise. Above 2 GB after an evidence-lab compute = the fix d
 `evidence section … failed` line = a section reads a column it no longer selects; that is a fault of 5.262 and is
 fixed before anything else.
 
+## W8 READ-BACK (his paste, box clock 2026-12-08 14:54:54 UTC) — 5.262 IS PROVEN ON THE BOX BY THE RULE ABOVE
+
+| | Before (W1–W7, this morning) | After (W8) |
+|---|---|---|
+| sweeper memory | 2,310–2,360 MB after every sweep, killed at its 3 GB cap | **736 MiB**; `SWEEP MEMORY` 737 → 737 → 736 → 729 → 756 → 756 MB |
+| sweeper restarts | 11 (last kill 11:23:58 UTC) | **0** since it started 14:08:26 UTC (46 minutes) |
+| `evidence-lab` compute | 511–560 s | 156.3 · 151.3 · 157.8 s (three runs: 14:26, 14:39, 14:52 UTC) |
+| fault lines | — | **none** (no `evidence section … failed`, no Traceback) |
+| box memory available | 894 MB (10:56 UTC) | 5,567 MB — NOT all of it is 5.262: the Terminal process also restarted at 11:03 |
+| versions | 5.261 | head `b73e541`, app 5.263, sweeper 5.263 |
+
+- **By the rule written before the paste: PROVEN.** Under 1 GB after three `evidence-lab` computes, figures flat, inside
+  the 600–900 MB that was expected. The scratch figure for the lab alone was 516 MB / 13 s; on the box it shares the
+  process with hits-14 and the rest and takes about 155 s — slower than scratch, three times faster than before.
+- **What 46 minutes cannot say:** a slow creep. The last two sweeps stand 20 MB above the first four (737 → 756 MB,
+  the step came with the 14:52 lab run). W10 prints the last three sweeps again; a figure still near 750 MB then is
+  flat, a figure that keeps stepping is a finding.
+- **The restart was 14:08:26 UTC**, not "about 14:20" as this file said from the time of his paste. Corrected where
+  it was stated as a fact (the bot-window addition, the W9 table).
+- **The Terminal, fifth measurement:** 1.721 GiB at 14:54:54 UTC, cache entries 1,718. Since 12:05:09 (690.7 MiB):
+  +1,072 MiB in 2.83 h = **0.37 GiB an hour**, the same slope a third time; entries +972 since 11:19 = 270 an hour,
+  never falling. At this slope it stands at 4.5 GiB about **22:30 UTC tonight** (the 14:30 note said "about 00:00").
+  Restarts still 2. Theirs to fix; the line for them is below.
+
+**Line for the Terminal window after W8 (copy as it is):**
+
+```text
+Addition from the platform window, 8 Dec 14:55 UTC — your memory, fifth measurement: 1.721 GiB at 14:54:54 UTC, cache entries 1,718 (hits 143,544, misses 108,503). Since 12:05:09 UTC (690.7 MiB) that is +1,072 MiB in 2.83 h = 0.37 GiB an hour, the same slope as before the restart. Entries rose from 746 (11:19 UTC) to 1,718 and never fell. At this slope you are at 4.5 GiB about 22:30 UTC tonight, not 00:00 as the 14:30 note said. One correction to that note: the platform's 5.262 + 5.263 went live at 14:08:26 UTC, not "about 14:20". Our sweeper now stands at 736 MiB (was 2.3 GB): the box has 5.5 GB available at this minute, so you have room today, not a fix.
+```
+
+## W10 — before 5.264, before the swap file, before S4. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W10: before 5.264, before swap, before S4 ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  uncommitted files: $(git status --short | wc -l)" ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)" ; echo "-- memory and swap --" ; free -m | sed -n '1p;2p;3p' ; echo "swap devices: $(sed 1d /proc/swaps | wc -l)" ; echo "swappiness $(cat /proc/sys/vm/swappiness)" ; echo "fstab swap lines: $(grep -c -i swap /etc/fstab)" ; ls -la /swapfile 2>&1 | cut -c1-120 ; echo "root filesystem: $(findmnt -no FSTYPE,SOURCE /)" ; df -h / | sed -n 2p ; echo "-- containers --" ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' < /dev/null ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null ; echo "-- sweeper, last 3 sweeps --" ; docker compose logs --no-log-prefix --since 30m sweeper 2>&1 < /dev/null | grep -E 'SWEEP MEMORY' | tail -3 | cut -c1-120 ; echo "-- hunters: what runs inside --" ; docker compose top stockhunter cryptohunter < /dev/null 2>&1 | cut -c1-200 ; echo "-- EA snapshot table --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select pg_size_pretty(pg_total_relation_size('metal_telemetry')) as on_disk, count(*) as snapshots, min(received_at) as oldest, max(received_at) as newest from metal_telemetry;" < /dev/null ; echo "-- terminal cache --" ; curl -s -m 20 http://127.0.0.1:8090/api/terminal/health | grep -o '"cache":{[^}]*}' ; echo "== W10 done =="
+```
+
+**Correct output:** `== W10 done ==` at the end. Tested here: the shell syntax, every memory / swap / disk line (on this
+machine), the table-size query on a throwaway database. NOT tested here: the docker lines (no docker here) — they are
+the same shapes W8 ran clean, except `docker compose top`, which is new.
+**How to read it, written before the paste:**
+1. `branch claude/quirky-davinci-8wvfxd  head b73e541  uncommitted files: 0`, `app 5.263  sweeper 5.263` = the box is
+   where D2 left it and a deploy line for 5.264 can be written against it. Anything else: no deploy line; say what moved.
+2. `swap devices: 0`, `fstab swap lines: 0`, `/swapfile` "No such file", root filesystem `ext4`, about 100 GB free =
+   a plain 4 GB swap file is the right proposal. A device already there, or a filesystem that is not ext4/xfs = the
+   proposal changes; nothing is handed over.
+3. Sweeper's last three sweeps near 750 MB = flat a second time. Over 1 GB = a creep; a finding before S4.
+4. `docker compose top stockhunter cryptohunter` = what already runs in the hunters. A `stock_hunter_backtest`
+   process there = S4 (or something like it) is ALREADY running; a second one is not started.
+5. `on_disk` of `metal_telemetry` — the number nobody has read. Only a number; no retention is changed on it.
+
 ## W9 — what the bot window asked us to count (notes A–C of 8 Dec). Linux box: vmi3221804. Read-only (ONE line)
 
 ```
@@ -308,7 +358,7 @@ The last section counts what the app answered to the EAs since the app started: 
 | 4 telemetry stored per hour, 8 Dec | no hour missing 00–14 UTC. Crypto 420–472 an hour, forex 391–474, metal 123–143 (hour 00 about half: the app restarted 00:20; hour 14 was 33 minutes old) | no hole the size of an outage. Forex 08–11 UTC is 391–409 beside 431–474 — thinner, cause NOT known |
 | 5 bars 07:51–08:11 | 21 of 21 for 27 symbols · 18 for 2 (example ADA) · 14 for 1 (AAPL) | **the first outage's 1-minute hole is healed for 27 symbols.** ADA-type and AAPL: whether they print every minute at that hour is NOT known |
 | 6 v7 heartbeat keys | 28 key names; `source_gate`, `engine_arm`, `independent_engines`, `trade_mode` are there; **`pullback_systems` is NOT** | card A4 cannot read the v4 switch today. Asked of the bot window (below) |
-| app log since restart | crypto 200 ×177 · forex 200 ×156 · metal 200 ×50 | since ~14:20 UTC our door refused no telemetry post. Before 14:20 the log went with the old container: NOT SEEN |
+| app log since restart | crypto 200 ×177 · forex 200 ×156 · metal 200 ×50 | since the restart (14:08:26 UTC by W8; written here as "~14:20" until W8 gave the time) our door refused no telemetry post. Before it the log went with the old container: NOT SEEN |
 
 **Table 2, said straight.** My rule said "a row = the doubled sensor reaches us twice". The row is there, so the same
 post does arrive again. But the paste carries a second sender nobody has called doubled (NQ-EA) with the same
@@ -358,8 +408,8 @@ Answers to what your notes A, B, C asked us to count. Nothing on the VPS or in y
 
 4. "NQ telemetry: POST failed" IN THE REAL TERMINAL'S LOG — not a refusal of ours, as far as we can see:
    every hour of 8 Dec has stored snapshots (crypto 420-472 an hour, forex 391-474, metal 123-143), and since
-   the app's restart at about 14:20 UTC every telemetry post was answered 200 (177 + 156 + 50). The app's log
-   before 14:20 is gone with the old container, so earlier refusals are NOT SEEN, not excluded. Forex is a
+   the app's restart at 14:08:26 UTC every telemetry post was answered 200 (177 + 156 + 50). The app's log
+   before 14:08 is gone with the old container, so earlier refusals are NOT SEEN, not excluded. Forex is a
    little thinner 08-11 UTC (391-409). To match them we need only the TIMES of a few "POST failed" lines from
    the Experts log (UTC or VPS clock, say which). No payloads, no account details.
 
@@ -367,7 +417,7 @@ Answers to what your notes A, B, C asked us to count. Nothing on the VPS or in y
    The second outage's hole (09:53-09:58 UTC, 26 symbols, 5-6 bars each) is still open; repair is planned from
    9 Dec with mt5_repair.py, dry run first, apply only on Shyam's word with a fresh backup.
 
-6. YOUR ALARM IS LOUD NOW: 5.262 + 5.263 are on the box since about 14:20 UTC. When a reporter says "MT5
+6. YOUR ALARM IS LOUD NOW: 5.262 + 5.263 are on the box since 14:08:26 UTC. When a reporter says "MT5
    running, not connected to its broker", the engineering board goes RED and opens an incident, with the MT5
    login in the line. Not yet seen firing: it needs an outage.
 
