@@ -1,4 +1,17 @@
-## 2026-12-08 (window R, 13:55 UTC) — 5.263 MERGED ON SHYAM'S WORD ("after togeter marge and give command", `b73e541`). D2 HANDED OVER (5.262 + 5.263), NOT WITNESSED. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, ~14:25 UTC) — 5.262 + 5.263 ARE ON THE BOX: D2 WITNESSED (`app 5.263  sweeper 5.263  head b73e541`). W8 OWED — THE FIX IS NOT YET PROVEN. READ THIS ENTRY FIRST
+
+- **Witnessed (his paste of D2's end):** `brotherbot-sweeper Built`, db Healthy, app and sweeper Started, last line
+  `app 5.263  sweeper 5.263  head b73e541`. The paste starts at the end of the build; the line's first print
+  (`running 5.261`) is NOT in it. Minute of the restart: NOT in the paste (handed over 13:52, pasted back ~14:20 UTC).
+- **NOT PROVEN YET: the sweeper's memory on the box.** W8 (blocks file), about 20 minutes after the restart; the rule
+  is written above the block. Before: 2,310–2,360 MB after every sweep, 11 restarts.
+- **5.263 is live:** the next "running, not connected to its broker" heartbeat turns `check_heartbeats` RED. NOT seen
+  firing — it needs an outage.
+- **Then:** W9 (handed over with W8) → 5.264 (EA pages read `account_mode`) → card A4 (after the bot window's answer on
+  `pullback_systems`) → the 1-minute repair of 8 Dec (from 9 Dec) → `source-cards` in the sweeper → swap → S4.
+- Stock Hunter and Crypto Hunter were not rebuilt: 5.261 images, on purpose.
+
+## 2026-12-08 (window R, 13:55 UTC) — 5.263 MERGED ON SHYAM'S WORD ("after togeter marge and give command", `b73e541`). D2 HANDED OVER (5.262 + 5.263), NOT WITNESSED.
 
 - **Merged** PR #179 after CI was green on `89cacab` (method "merge"). The box's branch holds 5.263; **the box itself
   is on 5.261 as far as anything pasted says (W7, 12:05 UTC).** A merged PR is not a deployed release.

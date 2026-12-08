@@ -261,6 +261,9 @@ by name, the RUNNING version (it stops unless the app says 5.261, or 5.263 on a 
 pull, and the version in the file. It does not show WHO else changed the box since 12:05 — only a paste does.
 No migration: neither release changes a schema. Stock Hunter and Crypto Hunter stay on 5.261.
 
+**Read back (his paste, ~14:20 UTC):** `brotherbot-sweeper Built` · db Healthy · app Started · sweeper Started ·
+**`app 5.263  sweeper 5.263  head b73e541`** — the line's correct output. The paste begins at the end of the build.
+
 ## W8 — the AFTER of 5.262 (and 5.263). Linux box: vmi3221804. Read-only (ONE line). Paste about 20 minutes after D2
 
 ```
