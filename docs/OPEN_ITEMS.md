@@ -1,4 +1,20 @@
-## 2026-12-08 (window R, ~11:50 UTC) — WIN1 PASTED: 52834417 CAME BACK BY ITSELF AT 11:38:52 UTC AFTER 1 h 46 min. NOT A LOGIN FAULT. FEED BACK (W6); A SMALL 1-MINUTE HOLE IS OPEN. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, 12:20 UTC) — 5.262 MERGED ON SHYAM'S WORD ("yes marge", `5b3a2b5`), DEPLOY LINE D1 HANDED OVER, NOT WITNESSED. READ THIS ENTRY FIRST
+
+- **Merged** PR #178 into `claude/quirky-davinci-8wvfxd` after CI was green on `0f23e05` (method "merge").
+- **Witness before the line (W7, 12:05:09 UTC):** box on `458be08`, app + sweeper 5.261; sweeper killed again (restarts
+  11, 11:23:58 UTC) and back at 2.26 GiB; its sweeps end at 2,310–2,360 MB — the BEFORE figure. Terminal 690.7 MiB,
+  still 0.35 GiB an hour.
+- **D1 (deploy, app and sweeper) is in `docs/BLOCKS_2026-12-08_WINDOW_R.md`. NOT WITNESSED: whether he ran it, and what
+  it printed.** A merged PR is not a deployed release.
+- **Owed after D1:** W8 (same file), about 20 minutes later — the rule that decides PROVEN / NOT is written above the
+  block, before the paste.
+- **Then, in order:** 5.263 (board RED on "not connected to broker") — asked twice, NOT answered; his "yes marge" was
+  taken as the merge only · `source-cards` warmed in the sweeper · the 1-minute repair of 8 Dec (from 9 Dec, dry run
+  first) · swap 4 GB (sudo, his yes) · S4 as its OWN command.
+- **He was told to send:** the bot note + its 11:50 update to the Bot window; the Terminal note + the third memory
+  reading to the Terminal window. Whether they were sent: NOT SEEN.
+
+## 2026-12-08 (window R, ~11:50 UTC) — WIN1 PASTED: 52834417 CAME BACK BY ITSELF AT 11:38:52 UTC AFTER 1 h 46 min. NOT A LOGIN FAULT. FEED BACK (W6); A SMALL 1-MINUTE HOLE IS OPEN
 
 - **Witnessed (the terminal's own Journal, VPS clock = UTC+1):** lost 09:52:20 UTC, authorized again 11:38:52 UTC, no
   refused login between; synchronized with 1 position, trading enabled. 52901228 dropped too, 05:47:13–06:01:55 UTC.

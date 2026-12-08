@@ -230,6 +230,37 @@ commit is the handoff text only); `remote head` = what a pull would bring; app a
 sweeper's memory and its last `SWEEP MEMORY` / `snapshot evidence-lab computed in` lines — the BEFORE of the fix.
 The deploy line is written from this paste, after the merge, never before.
 
+**Read back (his paste, box clock 2026-12-08 12:05:09 UTC):** branch `claude/quirky-davinci-8wvfxd`, head `458be08`,
+1 untracked file (the `deploy-5.235.log` of W2), remote head `094c752` (before the merge), app and sweeper `5.261`.
+4,836 MB available. **Sweeper killed again: restarts 10 → 11, started 11:23:58 UTC; 2.259 GiB of 3 at 12:05.** Its
+last six sweeps: 2,359 → 2,308 MB, 37–75 s — **the BEFORE figure of 5.262: about 2,310–2,360 MB after every sweep.**
+Terminal **690.7 MiB** (420.7 at 11:19:09): +270 MiB in 46 minutes, 0.35 GiB an hour — the third point on the same line.
+
+## D1 — deploy 5.262 (app AND sweeper). Linux box: vmi3221804. Handed over 12:17 UTC after W7 and the merge (`5b3a2b5`)
+
+```
+cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && git pull --ff-only && grep -q 'VERSION = "5.262"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)"
+```
+
+**Correct output:** the last line reads `app 5.262  sweeper 5.262  head 5b3a2b5`. Every step is chained with `&&`: a
+failed step stops the line. No migration (5.262 changes no schema). The sweeper image is built second, from the
+layers the app's build has just made; that it holds the new code is PROVEN by its own version print, not assumed.
+Stock Hunter and Crypto Hunter are not rebuilt and stay on 5.261 — nothing of theirs changed.
+
+## W8 — the AFTER of 5.262. Linux box: vmi3221804. Read-only (ONE line). Paste about 20 minutes after D1
+
+```
+cd /srv/brotherbot && echo "== W8: after 5.262 ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)" ; free -m | sed -n 2p ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' brotherbot-sweeper-1 brotherbot-app-1 signalmesh-terminal < /dev/null ; docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}}' brotherbot-sweeper-1 brotherbot-app-1 signalmesh-terminal < /dev/null | cut -c1-110 ; echo "-- sweeps --" ; docker compose logs --no-log-prefix --since 90m sweeper 2>&1 < /dev/null | grep -E 'SWEEP MEMORY' | tail -6 | cut -c1-230 ; echo "-- snapshots --" ; docker compose logs --no-log-prefix --since 90m sweeper 2>&1 < /dev/null | grep -E 'snapshot (evidence-lab|hits-14) computed' | tail -6 | cut -c1-160 ; echo "-- faults (0 lines = none) --" ; docker compose logs --no-log-prefix --since 90m sweeper 2>&1 < /dev/null | grep -E 'evidence section .* failed|compute failed|warm failed|computed but not stored|Traceback' | tail -6 | cut -c1-200 ; echo "-- terminal cache --" ; curl -s -m 20 http://127.0.0.1:8090/api/terminal/health | grep -o '"cache":{[^}]*}' ; echo "== W8 done =="
+```
+
+**Correct output:** `== W8 done ==` at the end; versions 5.262; under `-- faults --` NO line.
+**The rule, written before the paste:** the fix is PROVEN on the box if the sweeper stands under about 1 GB after at
+least one `snapshot evidence-lab computed in` line and its `SWEEP MEMORY` figures are flat; scratch said 516 MB
+high-water and 13 s for the lab alone, and the sweeper also holds hits-14 and the rest, so 600–900 MB is the honest
+expectation, NOT a promise. Above 2 GB after an evidence-lab compute = the fix did not do it; say so. An
+`evidence section … failed` line = a section reads a column it no longer selects; that is a fault of 5.262 and is
+fixed before anything else.
+
 ## NOTE FOR THE BOT WINDOW — the Windows side (copy as it is)
 
 From the platform window, 2026-12-08 ~11:40 UTC. Nothing on the Windows VPS or the bot box was touched from here.
