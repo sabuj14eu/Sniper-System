@@ -6,7 +6,7 @@
   line) reads the second: `vps_status.internet_ok`, 1m bars minute by minute, and whether the board opened
   `heartbeat fresh, terminal has no broker connection` — the first live test of 5.263. If W13 says cut off: the bot
   window must know (v7 cannot manage a position on that terminal), and the fix is at the terminal, his hands.
-- **HIS WORDS, ~18:38 UTC: the Terminal shows "DATA UPSTREAM DOWN · EXEC DISABLED" on our assets while TradingView is
+- **HIS WORDS (reached this window between 18:17 and 18:27 UTC): the Terminal shows "DATA UPSTREAM DOWN · EXEC DISABLED" on our assets while TradingView is
   fine, and he saw "Internal Server Error".** The first fits the finding above. The second is NOT placed: which page
   answered it is not said. W13 was widened to read our containers, the app's 5xx answers by route and the error
   names. Nothing is concluded and nothing is restarted before that paste.
@@ -25,7 +25,7 @@
   Treasury yield and its 1d series IS the yield. Changing a block every reader gets is his decision.
 - **FOUND, NOT FIXED — an order-dependent test:** `tests/test_control_page_5257.py::
   test_a_new_ea_signal_sends_one_watch_only_message_and_a_repost_sends_none` passes alone (15 of 15) and in the full
-  `pytest -q` (2799 passed, 50 skipped, 8 Dec ~18:30 UTC), and FAILS when run after the docs-reading test files in
+  `pytest -q` (2799 passed, 50 skipped, finished 8 Dec 18:27 UTC), and FAILS when run after the docs-reading test files in
   one partial run — with and without this release's changes, so it is older than 5.266. Some earlier test leaves
   state it reads. Not looked into.
 - **OPEN for 9 Dec, added by W12:** the repair tool's dry run should also cover BNB 15m for 4–5 Dec and the 1m minutes

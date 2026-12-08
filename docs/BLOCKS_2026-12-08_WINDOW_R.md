@@ -617,7 +617,7 @@ box clock 2026-12-08 18:08:57 UTC
 
 ## W13 — "DATA UPSTREAM DOWN": the broker link, or our app? Linux box: vmi3221804. Read-only (ONE line)
 
-Written after W12's finding 6; widened at ~18:40 UTC when Shyam wrote that the Terminal shows **DATA UPSTREAM DOWN ·
+Written after W12's finding 6; widened at 18:28 UTC after Shyam wrote (his message reached this window between 18:17 and 18:27 UTC) that the Terminal shows **DATA UPSTREAM DOWN ·
 EXEC DISABLED** on our assets and he saw **Internal Server Error** (which page gave that error: NOT SAID).
 
 ```
