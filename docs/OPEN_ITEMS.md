@@ -1,3 +1,24 @@
+## 2026-12-08 (window R, ~18:44 UTC) — W13 READ: TWO FAULTS AT ONCE. (1) 52834417 HAS NO BROKER SINCE ~17:56 UTC — CONFIRMED, HIS HANDS. (2) OUR APP RUNS OUT OF DATABASE CONNECTIONS — OURS, CAUSE NOT KNOWN, W14 + W14b HANDED OVER. READ THIS ENTRY FIRST
+
+- **CONFIRMED (two witnesses, W13 at 18:33:05 UTC, read-back in the blocks file):** the reporter of 52834417 (user 4)
+  says `internet_ok = false` with MT5 running; 1m bars for all 30 symbols stop after 17:54–17:55 UTC. The Terminal's
+  "DATA UPSTREAM DOWN · EXEC DISABLED" is this. **Reconnecting is at the Windows MT5 terminal — his hands.** Until
+  then v7 cannot manage a position on that terminal: **the bot window must be told** (line given in chat; sent or not:
+  NOT SEEN). When it is back: the 1m bars from 17:56 UTC to the reconnect are a second hole for the 9 Dec repair.
+- **PROVEN LIVE — 5.263:** INC-0071 HIGH OPEN `heartbeat fresh, terminal has no broker connection`, 17:57:23 UTC.
+- **OPEN, OURS, CAUSE NOT KNOWN — the app's database pool is exhausted:** 547 `QueuePool limit of size 5 overflow 10
+  reached … timeout 30.00` lines in 30 minutes; 500s on `/readyz` (18), `/chart/levels.json` (2), `/desk` (1) and
+  `POST /api/v1/heartbeat/trade` (2 — two reporter posts refused). Began after 16:17 UTC (W11 was clean). **W14**
+  (when it began, who asks what, what the database's connections are doing) and **W14b** (the app's SLOW PAGE lines)
+  are handed over, read-only. **Nothing is restarted and no pool number is changed before they are read** — a
+  restart would clear the evidence and a bigger pool is a threshold moved as a side effect.
+- **FOUND IN THE CODE, NOT FIXED:** `database.py` sets no pool size (default 5 + 10 per worker, 4 workers), and the
+  `maintenance_gate` middleware opens a session on the event loop for every ordinary page, so an empty pool blocks
+  the whole worker for up to 30 s. How a shortage becomes a stall — not what causes the shortage.
+- **5.266 (instruments route) — DO NOT DEPLOY while the pool is short.** Its count takes one more connection for one
+  pass over the candle table. It stays on the branch (PR 181, draft), not merged.
+- Everything in the ~18:30 entry below stands.
+
 ## 2026-12-08 (window R, ~18:30 UTC) — W12 READ; A POSSIBLE THIRD BROKER OUTAGE FROM ~17:56 UTC (ONE WITNESS, W13 HANDED OVER); 5.266 BUILT, NOT MERGED, NOT ON THE BOX. READ THIS ENTRY FIRST
 
 - **URGENT, NOT CONFIRMED — the newest 1m bar was 17:55:00 at box clock 18:08:57**, for BNB (24/7) and US100 alike,

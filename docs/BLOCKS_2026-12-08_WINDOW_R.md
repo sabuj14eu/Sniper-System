@@ -640,6 +640,144 @@ database with made-up rows. NOT tested here: the docker lines.
 6. Table 4: an incident `heartbeat fresh, terminal has no broker connection` detected today = 5.263 fired. No such row
    while table 1 says `f` = 5.263 did NOT fire, and that is a fault of ours to find.
 
+## W13 READ-BACK (his paste; box clock 2026-12-08 18:33:05 UTC) — TWO SEPARATE FAULTS
+
+```
+== W13: DATA UPSTREAM DOWN - is it the broker link, or our app? ==
+box clock 2026-12-08 18:33:05 UTC
+-- 1. our containers --
+app  Up 2 hours (healthy)
+cryptohunter  Up 6 weeks (unhealthy)
+db  Up 7 weeks (healthy)
+redis  Up 7 weeks
+stockhunter  Up 18 hours
+sweeper  Up 2 hours
+-- 2. answers 500-599 from the app in the last 30 minutes: route, status, count --
+GET /chart/levels.json 500 2
+GET /desk 500 1
+GET /readyz 500 18
+POST /api/v1/heartbeat/trade 500 2
+-- 3. error names in the app's log, last 30 minutes --
+    547 sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.m
+-- 4. the reporters, the bars, the incidents --
+ user_id | mt5_connected_to_broker | mt5_running | latency_ms |          updated_at           |        age
+---------+-------------------------+-------------+------------+-------------------------------+-------------------
+      14 | t                       | t           |        204 | 2026-12-08 18:32:48.614448+00 | 00:00:28
+       4 | f                       | t           |        328 | 2026-12-08 18:32:16.684867+00 | 00:01:00
+       2 | t                       | t           |         18 | 2026-07-25 17:51:22.904937+00 | 136 days 00:41:54
+       1 | t                       | t           |         18 | 2026-07-25 17:51:22.766493+00 | 136 days 00:41:54
+       3 | f                       | f           |          0 |                               |
+(5 rows)
+
+ tf  | symbols |       newest_bar       |   age
+-----+---------+------------------------+----------
+ 15m |      30 | 2026-12-08 17:45:00+00 | 00:48:17
+ 1m  |      30 | 2026-12-08 17:55:00+00 | 00:38:17
+(2 rows)
+
+       minute_utc       | symbols_with_a_1m_bar
+------------------------+-----------------------
+ 2026-12-08 17:19:00+00 |                    30
+ 2026-12-08 17:20:00+00 |                    30
+ 2026-12-08 17:21:00+00 |                    30
+ 2026-12-08 17:22:00+00 |                    30
+ 2026-12-08 17:23:00+00 |                    30
+ 2026-12-08 17:24:00+00 |                    30
+ 2026-12-08 17:25:00+00 |                    30
+ 2026-12-08 17:26:00+00 |                    30
+ 2026-12-08 17:27:00+00 |                    30
+ 2026-12-08 17:28:00+00 |                    30
+ 2026-12-08 17:29:00+00 |                    30
+ 2026-12-08 17:30:00+00 |                    30
+ 2026-12-08 17:31:00+00 |                    30
+ 2026-12-08 17:32:00+00 |                    30
+ 2026-12-08 17:33:00+00 |                    30
+ 2026-12-08 17:34:00+00 |                    30
+ 2026-12-08 17:35:00+00 |                    30
+ 2026-12-08 17:36:00+00 |                    30
+ 2026-12-08 17:37:00+00 |                    30
+ 2026-12-08 17:38:00+00 |                    30
+ 2026-12-08 17:39:00+00 |                    30
+ 2026-12-08 17:40:00+00 |                    30
+ 2026-12-08 17:41:00+00 |                    30
+ 2026-12-08 17:42:00+00 |                    30
+ 2026-12-08 17:43:00+00 |                    30
+ 2026-12-08 17:44:00+00 |                    30
+ 2026-12-08 17:45:00+00 |                    30
+ 2026-12-08 17:46:00+00 |                    30
+ 2026-12-08 17:47:00+00 |                    30
+ 2026-12-08 17:48:00+00 |                    30
+ 2026-12-08 17:49:00+00 |                    30
+ 2026-12-08 17:50:00+00 |                    30
+ 2026-12-08 17:51:00+00 |                    30
+ 2026-12-08 17:52:00+00 |                    30
+ 2026-12-08 17:53:00+00 |                    30
+ 2026-12-08 17:54:00+00 |                    30
+ 2026-12-08 17:55:00+00 |                    28
+(37 rows)
+
+ public_id | severity |  status  |    check_name    |                       title                        |          detected_at          |          resolved_at
+-----------+----------+----------+------------------+----------------------------------------------------+-------------------------------+-------------------------------
+ INC-0071  | HIGH     | OPEN     | heartbeats       | heartbeat fresh, terminal has no broker connection | 2026-12-08 17:57:23.38497+00  |
+ INC-0070  | MED      | RESOLVED | candle_freshness | candle feed slow                                   | 2026-12-08 11:18:15.857271+00 | 2026-12-08 11:41:30.619455+00
+(2 rows)
+
+== W13 done ==
+```
+
+**Read against the rules written before the paste:**
+1. **Containers:** app, db, sweeper Up. (`cryptohunter … unhealthy` is the false label of 5.225, recorded before.)
+2. **FAULT ONE, OURS — the app runs out of database connections.** 547 lines of `sqlalchemy.exc.TimeoutError:
+   QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00` in 30 minutes. Answers 500:
+   `/readyz` 18, `/chart/levels.json` 2, `/desk` 1, `POST /api/v1/heartbeat/trade` 2. **This is the Internal Server
+   Error he saw.** WHY it runs out, and WHEN it began (with the outage, or before): **NOT KNOWN** — W11 at 16:17 UTC
+   printed no fault line, so it began after that. Two reporter trade posts were REFUSED with 500; whether the reporter
+   sent them again: NOT KNOWN.
+3. **FAULT TWO, THE WINDOWS SIDE — CONFIRMED by two witnesses: 52834417's terminal has no broker.** `user 4`:
+   `mt5_connected_to_broker = f`, `mt5_running = t`, row 1 minute old. All 30 symbols have a 1m bar through 17:54;
+   28 at 17:55; none after. At 18:33 the newest 1m bar is 38 minutes old. **The cut is at about 17:56 UTC.**
+4. **5.263 FIRED LIVE, its first time:** `INC-0071 HIGH OPEN heartbeats — heartbeat fresh, terminal has no broker
+   connection`, detected 17:57:23 UTC, about a minute after the cut. (This morning's outage got only INC-0070
+   `candle feed slow`, MED, at 11:18 — 86 minutes late. That was the gap 5.263 closed.)
+5. `user 14` (the other terminal): connected, 28 s old.
+
+**From the code, not from the box (read after the paste):** the app runs 4 workers (`Dockerfile`), each with
+SQLAlchemy's default pool (`database.py` sets none): 5 + 10 overflow = 15 connections a worker, 60 in all, and a
+request that cannot get one waits 30 s and then fails with exactly this error. The `maintenance_gate` middleware
+opens a session ON THE EVENT LOOP for every page that is not `/admin`, `/api/`, `/static`, `/webhooks`: when a
+worker's pool is empty, that call blocks the whole worker for up to 30 s. That explains how a shortage becomes a
+stall; it does NOT say what holds the 15 connections. No number is changed on this reading.
+
+## W14 — why the app runs out of database connections. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W14: why the app runs out of database connections ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "-- 1. QueuePool errors in the app's log per 10 minutes, last 4 hours (when did it start) --" ; docker compose logs -t --no-log-prefix --since 4h app 2>&1 < /dev/null | grep 'QueuePool limit' | awk '{ print substr($1,12,4) "0" }' | sort | uniq -c ; echo "-- 2. requests per route in the last 10 minutes, top 15 --" ; docker compose logs --no-log-prefix --since 10m app 2>&1 < /dev/null | awk '{ if (match($0,/"(GET|POST|PUT|DELETE) [^ ?"]+/)) { r=substr($0,RSTART+1,RLENGTH-1); s="?"; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) s=substr($0,RSTART+RLENGTH-3,3); c[r " " s]++ } } END { for (k in c) print c[k], k }' | sort -rn | head -15 ; echo "-- 3. the database's own view of its connections --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select client_addr, state, count(*) as connections, max(date_trunc('second', now() - state_change)) as longest_in_state, max(date_trunc('second', now() - xact_start)) as oldest_transaction from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() group by client_addr, state order by client_addr, state" -c "select pid, client_addr, state, wait_event_type as wait, date_trunc('second', now() - xact_start) as xact_age, date_trunc('second', now() - query_start) as query_age, left(regexp_replace(query, '\s+', ' ', 'g'), 120) as query_start_of_text from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and state <> 'idle' order by xact_start nulls last limit 15" -c "select (select count(*) from pg_stat_activity) as connections_all_databases, (select setting from pg_settings where name = 'max_connections') as max_connections, (select count(*) from pg_locks where not granted) as locks_waiting" < /dev/null ; echo "-- 4. containers: memory and processor now --" ; docker stats --no-stream --format '{{.Name}}  {{.CPUPerc}}  {{.MemUsage}}' < /dev/null | grep -E 'brotherbot' ; echo "== W14 done =="
+```
+
+**Correct output:** the box clock, four parts, `== W14 done ==`. Tested here: shell syntax; parts 1 and 2 on made-up
+log lines; the three queries on a throwaway database with two held-open sessions. NOT tested: the docker lines; the
+container names in part 4 (if they do not contain `brotherbot`, part 4 prints nothing — that is not a finding).
+**How to read it, written before the paste:**
+1. Part 1: the first 10-minute bucket with errors is when it began. At or after 17:50 = it began with the outage
+   (then the question is what the outage changes in our load). Earlier = it has nothing to do with the outage.
+2. Part 2: the routes asked most in 10 minutes. `heartbeat/candles` near 1,470 and `heartbeat/trade` near 226 are
+   normal. A market or page route in the hundreds or thousands = a reader is hammering us (the Terminal retrying).
+3. Part 3, first table: connections per client and state. `idle in transaction` with an old `oldest_transaction` =
+   our code holds a connection while doing something that is not the database (the classic cause). Many `active`
+   with a long `longest_in_state` = slow queries. Second table: the start of each such query — it names the code
+   path. Third: connections against the server's own maximum, and locks waiting.
+4. Part 4: memory and processor of our containers now.
+
+## W14b — which pages are slow (the app's own SLOW PAGE lines). Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W14b: which pages took 10 s or more in the last 90 minutes (the app's own SLOW PAGE lines) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "-- count, longest seconds, method and path --" ; docker compose logs --no-log-prefix --since 90m app 2>&1 < /dev/null | awk '{ if (match($0,/SLOW PAGE [0-9.]+s [A-Z]+ [^ ]+/)) { split(substr($0,RSTART,RLENGTH),a," "); k=a[4] " " a[5]; s=a[3]+0; c[k]++; if (s>m[k]) m[k]=s } } END { n=0; for (k in c) { printf "%d  %.1f  %s\n", c[k], m[k], k; n++ } if (n==0) print "none" }' | sort -rn | head -20 ; echo "-- SLOW PAGE lines per 10 minutes, last 4 hours --" ; docker compose logs -t --no-log-prefix --since 4h app 2>&1 < /dev/null | grep 'SLOW PAGE' | awk '{ print substr($1,12,4) "0" }' | sort | uniq -c ; echo "== W14b done =="
+```
+
+**Correct output:** count, longest seconds, method and path per slow page (or `none`), then the lines per 10 minutes.
+Tested here on made-up lines. A request that waited 30 s for a connection shows here as about 30 s — so a page at
+30.x s is a VICTIM of the shortage; a page well above 30 s, or one slow BEFORE the errors began, is a suspect.
+
 ## ANSWER FOR THE TERMINAL WINDOW — after W12 (copy as it is)
 
 ```
