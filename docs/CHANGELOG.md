@@ -1,3 +1,23 @@
+## 5.261 — Stock Hunter calendar: 2025-01-09 is a closure, not a hole in every symbol; Juneteenth from 2022 only
+
+**No schema change. No migration. No production rule, threshold or gate change.** Only PAST dates move, so the live
+scanner's calendar for today and every future day is unchanged (a test pins the other years).
+
+**The evidence (Shyam's paste, 2026-12-07, manifest `bf1d-20261207-225218-7c4f`).** The 5.260 backfill ran clean
+(peak 133 MB, COMPLETE, 1,134,767 bars inserted, no anomaly, no kernel kill) but read `symbols_complete: 0`,
+`symbols_with_holes: 1647`. The read-only check: the hole date was **2025-01-09 in 1,639 symbols**, 1,635 symbols had
+exactly ONE hole, and SPY/QQQ have bars on 01-08 and 01-10 and none on 01-09 — the NYSE/Nasdaq closure for President
+Carter's National Day of Mourning, which no yearly rule produces. The data was right; the calendar was wrong.
+
+- **`stockhunter/clock.py`**: `SPECIAL_CLOSURES` (one-off exchange closures, each with its reason), folded into
+  `nyse_holidays`. Juneteenth counts only from 2022 (the NYSE was open on 2021-06-18).
+- **Effect on R2**: `daily.collect` treats an exchange day without a benchmark bar as a calendar hole and admits no
+  stock whose 20-session window spans one — so 2025-01-09 would have silently removed ~20 sessions of Jan–Feb 2025
+  from every variant and from H0. It is now not a hole. The backfill's per-symbol `holes` stop counting it.
+- **Real gaps stay real**: 8 symbols carry 44–814 missing sessions (thin or halted names); the universe rule (20
+  consecutive sessions) already keeps them out where they are broken. Nothing was filled.
+- Test: `tests/test_stock_hunter_5261.py`.
+
 ## 5.260 — Stock Hunter: the daily backfill (and R2) can no longer take the box down — date slices, a memory ceiling, a page guard, per-symbol isolation
 
 **No schema change. No migration. No production rule, threshold, gate, cost or lifecycle change.** Research and
