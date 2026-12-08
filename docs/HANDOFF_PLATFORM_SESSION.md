@@ -1874,6 +1874,15 @@ broker cut; whether the reporter and the brain re-send after a 500 or a timeout;
 The update block D4 and the proof block P1 are in `docs/BLOCKS_2026-12-08_WINDOW_R.md`; whether D4 ran is in the top
 entry of OPEN_ITEMS. Read "not merged" above as "merged, see OPEN_ITEMS for the box".
 
+**ADDED 8 Dec, 21:36 UTC — the state a new window starts from:** D4 ran; the box answers
+`app 5.267  sweeper 5.267  head a45231a` (restart ≈ 20:43 UTC). P1 at 21:09:27 UTC: three buckets, `queuepool=0`,
+`5xx=0`, the instruments route `http 200 state OK`; one slow page (10 s or more) in the 20:50 bucket not named —
+block S1 given, output NOT SEEN. **Not yet the proof: P1 after a night (9 Dec) is.** Pull request 182 (docs)
+merged on his word at 21:21 UTC (`efee482`); pull request 183 (docs) is open and holds the newest entries. The
+opening prompt is now `docs/NEXT_WINDOW_PROMPTS.md` §P; §O is superseded. **Law learned today, twice:** his message
+can begin with the line I told him to expect — copied from chat — while the paste under it says something else.
+Read the paste, not the first line.
+
 **Do not do without his word:** merge; any update or restart on the box; a pool number; the repair's apply step;
 moving the async routes; anything on the bot, EA or Terminal side; `_INSTRUMENT_KIND["US10Y"]` (it is on every
 market response). **Never:** a win-rate target for the hunters.

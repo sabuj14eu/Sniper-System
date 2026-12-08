@@ -1,3 +1,42 @@
+## 2026-12-08 (window R, 21:36 UTC) — HE ASKED "NO MORE UPDATE? I GIVE THE RESULT TO THE NEW WINDOW?" — YES TO BOTH. OPENING PROMPT REWRITTEN AS §P (§O WAS STALE). READ THIS ENTRY FIRST
+
+- **NO UPDATE IS OWED:** the box runs 5.267 at `a45231a`; everything after it on the base and on pull request 183
+  is docs.
+- **THE NEW WINDOW:** `docs/NEXT_WINDOW_PROMPTS.md` §P, given to him in chat at 21:36 UTC. §O said "put 5.267 on
+  the box"; that is done, so §O is superseded. `docs/HANDOFF_PLATFORM_SESSION.md` §15ap carries an added paragraph
+  with the state of 21:36 UTC.
+- **WHAT THE NEW WINDOW INHERITS UNSEEN:** S1's output (the one slow page); P1 after a night; whether MT5 52834417
+  is connected again; S4's rows.
+- **TRAP FOR THE NEW WINDOW:** while pull request 183 is open, the newest entries (this one, the 182 merge, the
+  skip answer) are on `claude/magical-einstein-3ol5ek`, not on the base. §P says so. Asked him whether to merge 183.
+
+## 2026-12-08 (window R, 21:22 UTC) — PULL REQUEST 182 MERGED ON HIS WORD (`efee482`, DOCS ONLY). THE BOX RUNS 5.267 AT `a45231a` AND NEEDS NO UPDATE FOR IT. S1 GIVEN IN CHAT. READ THIS ENTRY FIRST, THEN THE ONE BELOW
+
+- **DONE (21:21 UTC):** pull request 182 merged at head `7f82916` → merge commit `efee482` on
+  `claude/quirky-davinci-8wvfxd`. Three files, all under `docs/`. His word: "now you can marge maybe", on the second
+  P1 paste; he was told first that the fix itself was merged before D4 (pull request 181) and that 182 is the record.
+- **CI AT THE MERGE — READ FROM GITHUB, 21:31 UTC:** the two heads before it (`1a32af6`, `995456e`) were refused
+  by GitHub (account billing, entry below). On the merged head `7f82916` the `test` job DID start (21:21:06) and was
+  still running when the merge was made at 21:21:18 — merged on the full suite run here before the push (2809
+  passed, 50 skipped), not on a green check. The merge commit `efee482` then had a real run: `test` success,
+  21:21:32 → 21:29:53 UTC. **So Actions is starting jobs again from about 21:21 UTC.** Why it stopped for 40
+  minutes and came back: NOT KNOWN (his account; nothing was changed from here).
+- **MY ERROR, caught before the commit:** this entry first said the check was red on "182's last three heads".
+  Two were refused; the third was running. Written before looking, corrected from GitHub.
+- **"50 SKIPPED — WHY?" (his question, 21:30 UTC), ANSWERED FROM A RUN WITH `-rs`:** all 50 are in
+  `tests/test_indicator_reference.py` — 45 skip on `No module named 'numpy'`, 5 on `No module named 'talib'`. They
+  are the SECOND-witness comparisons of our indicators against TA-Lib; the file's own header says TA-Lib is not a
+  dependency of this repository and those tests skip where the wheel is not installed. The first witness (the
+  independent textbook reference in the same file) needs neither and runs: that file gives 79 passed here with the
+  other five files that can skip. No test of 5.266 / 5.267 is among the skipped. **NOT KNOWN:** whether CI or the
+  box installs TA-Lib, i.e. whether those 50 run anywhere today. If they run nowhere, the second witness is a
+  promise, not a check — his call whether to give CI the wheel.
+- **THE BOX:** checkout at `a45231a`, base now at `efee482`. The difference is docs. No deploy is owed; the next
+  update of any kind will pull it. LIVE BEFORE COMMAND still applies to that next update: the box's head is
+  `a45231a` as of 21:09:27 UTC, not "whatever the base is".
+- **S1** (names the one slow page of the 20:50 bucket) given in chat at 21:21 UTC. **Output: NOT SEEN.**
+- **OPEN, in order:** S1 (his paste) → P1 on 9 Dec after a night (the proof for 5.267) → the entries below.
+
 ## 2026-12-08 (window R, 21:14 UTC) — P1 ON 5.267 (21:09:27 UTC, 26 MINUTES UP): NO POOL REFUSAL, NO 5xx, THE NEW ROUTE ANSWERS. ONE SLOW PAGE NOT NAMED (S1 GIVEN). NOT YET THE PROOF — THAT IS P1 AFTER A NIGHT. READ THIS ENTRY FIRST
 
 - **WITNESSED (P1, second paste, read-back in the blocks file):** `app 5.267  sweeper 5.267  head a45231a`, both up
@@ -47,6 +86,8 @@
 - **THE TRAP:** until Actions can start jobs again, CI is silent, and silence is not green. The only witness for a
   commit is the full suite run here before the push; say so in each commit's record. A re-run of the failed jobs
   after the account is fixed is enough — nothing to change in the repository.
+- **UPDATE 21:31 UTC:** jobs start again — `efee482` ran and passed (21:21:32 → 21:29:53). The refusal covered
+  the pushes of 20:39 and 20:59 UTC only, as far as seen. The two refused heads were never tested by CI.
 - **OPEN (his hands, GitHub account settings):** billing / spending limit for Actions. Not asked for in chat: no
   card or account detail belongs here.
 
