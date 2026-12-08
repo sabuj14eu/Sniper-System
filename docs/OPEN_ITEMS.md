@@ -1,3 +1,23 @@
+## 2026-12-08 (window R, 21:14 UTC) — P1 ON 5.267 (21:09:27 UTC, 26 MINUTES UP): NO POOL REFUSAL, NO 5xx, THE NEW ROUTE ANSWERS. ONE SLOW PAGE NOT NAMED (S1 GIVEN). NOT YET THE PROOF — THAT IS P1 AFTER A NIGHT. READ THIS ENTRY FIRST
+
+- **WITNESSED (P1, second paste, read-back in the blocks file):** `app 5.267  sweeper 5.267  head a45231a`, both up
+  26 minutes (restart ≈ 20:43 UTC). Buckets 20:40 / 20:50 / 21:00: `queuepool=0`, `5xx=0` in all three, with 1,733 /
+  2,330 / 2,708 candle reads. `instruments route: http 200 state OK count 32` — the six names as predicted (first
+  live witness of 5.266). Connections 33 of 100.
+- **NOT CLEAN BY THE RULE WRITTEN BEFORE THE PASTE:** `slow=1` in the 20:50 bucket (one request of 10 s or more).
+  Path and seconds NOT SEEN. No QueuePool line beside it, so the stall's signature is absent — but "a heavy page"
+  is a guess until **S1** (read-only, in the blocks file, given in chat) names it. **S1's output: NOT SEEN.**
+- **WHAT IS NOT SHOWN YET:** (1) the heaviest load — the stall bucket on 5.265 had 3,850 candle reads, 5.267 has
+  seen 2,708 at most; (2) time — 5.265 was clean in 14 of 21 buckets, so three clean buckets can be luck.
+  **The proof is P1 on 9 Dec after a night.** Until then the stall is "not seen on 5.267", not "fixed".
+- **MY ERROR, caught before the commit:** the read-back first said a slow page is "8 s or more"; the code says
+  `SLOW_PAGE_S = 10.0`. Written from memory, corrected from the file.
+- **HIS WORD ON THE PASTE:** "now you can marge maybe". The fix was merged before D4 (pull request 181); the only
+  open pull request is 182 (docs). Read as his word for 182; said so to him in chat before merging.
+- **OPEN, in order:** S1 (his paste) → P1 on 9 Dec → the entries below (CI not starting jobs; the broker cut of
+  17:56 — NOT WITNESSED since 18:33; S4's 96 rows unread; the 9 Dec repair dry run; `cryptohunter` unhealthy for 6
+  weeks, seen again on this paste).
+
 ## 2026-12-08 (window R, 20:50 UTC) — D4 RAN: THE BOX ANSWERS `app 5.267  sweeper 5.267  head a45231a`. 5.266 + 5.267 ARE ON THE BOX. WHETHER THE STALL IS GONE IS NOT YET WITNESSED — P1 IS OWED. READ THIS ENTRY FIRST
 
 - **WITNESSED (his paste of D4's tail, read 20:49 UTC, read-back in the blocks file):** sweeper built, `db` healthy,

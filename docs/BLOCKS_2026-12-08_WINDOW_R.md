@@ -899,6 +899,82 @@ queries are W14's. NOT tested: the docker lines. Part 3 reads the read secret in
 4. Part 4: connections per client. More clients or a few more connections than at 18:48 (33 of 100) is expected
    (door posts now open and close their own); anything near 100 is a finding.
 
+## P1 READ-BACK, SECOND PASTE (box clock 2026-12-08 21:09:27 UTC) — 26 MINUTES ON 5.267: NO POOL REFUSAL, NO 5xx, ONE SLOW PAGE NOT YET NAMED
+
+```
+== P1: is 5.267 doing its work ==
+box clock 2026-12-08 21:09:27 UTC
+app 5.267  sweeper 5.267  head a45231a
+-- 1. our containers --
+app  Up 26 minutes (healthy)
+cryptohunter  Up 6 weeks (unhealthy)
+db  Up 7 weeks (healthy)
+redis  Up 7 weeks
+stockhunter  Up 21 hours
+sweeper  Up 26 minutes
+-- 2. per 10 minutes since the app started: all requests, GET market/candles, answers 5xx, QueuePool lines, SLOW PAGE lines --
+20:40  all=3962  market_candles=1733  5xx=0  queuepool=0  slow=0
+20:50  all=5122  market_candles=2330  5xx=0  queuepool=0  slow=1
+21:00  all=5446  market_candles=2708  5xx=0  queuepool=0  slow=0
+-- 3. the new route, asked from inside the app --
+instruments route: http 200 state OK count 32 age_s 6
+   NAS100 -> US100 held True 1m 5m 15m 30m 1h 4h 1d
+   DOGE -> DOGE held False
+   LINK -> LINK held False
+   US30Y -> US30Y held False
+   US10Y -> US10Y held True 15m 1h 4h 1d RETIRED
+   BNBUSD -> BNB held True 1m 5m 15m 30m 1h 4h 1d
+-- 4. the database's connections now --
+ client_addr |        state        | connections | longest_in_state
+-------------+---------------------+-------------+------------------
+ 172.19.0.3  | idle                |          20 | 00:00:03
+ 172.19.0.5  | idle                |           1 | 00:00:08
+ 172.19.0.6  | idle                |           4 | 00:01:05
+ 172.19.0.6  | idle in transaction |           1 | 00:00:00
+ 172.19.0.8  | idle in transaction |           1 | 00:00:00
+(5 rows)
+
+ connections_all_databases | max_connections
+---------------------------+-----------------
+                        33 | 100
+(1 row)
+
+== P1 done ==
+```
+
+- **Versions and restart:** `app 5.267  sweeper 5.267  head a45231a`; app and sweeper `Up 26 minutes` at 21:09:27,
+  so both started at about **20:43 UTC**. The log begins at the 20:40 bucket — it is the new container's own log,
+  so every line in part 2 is 5.267.
+- **Part 2, the stall's signature:** `queuepool=0` and `5xx=0` in all three buckets, with 1,733 / 2,330 / 2,708
+  candle reads from the Terminal. On 5.265 the same block showed 11 QueuePool lines and 27 slow pages at 20:00.
+- **NOT CLEAN BY THE RULE WRITTEN BEFORE THE PASTE:** the rule said `slow=0` in every line; the 20:50 bucket has
+  `slow=1`. One page took 10 s or more (`SLOW_PAGE_S = 10.0`, `app/main.py`). Which page and how long: NOT SEEN — S1 below prints it. A
+  stall line on the old code was 30.6–33.0 s (the pool timeout) and came with QueuePool lines; here there are none.
+  That makes a heavy page the likelier reading, and it stays a guess until S1 names it.
+- **NOT YET TESTED AT THE HEAVIEST LOAD:** the stall bucket on 5.265 carried 3,850 candle reads; the most seen on
+  5.267 is 2,708. And 5.265 was clean in 14 of 21 buckets. Three clean buckets are a first reading, not the proof.
+  The proof is this block after a night (9 Dec).
+- **Part 3, the route (5.266):** `http 200 state OK count 32 age_s 6`; the six names answer as written before the
+  paste — NAS100 → US100 held, DOGE / LINK / US30Y not held, US10Y held on 15m 1h 4h 1d and RETIRED, BNBUSD → BNB
+  held. First live witness of the route.
+- **Part 4:** 33 of 100 connections; two `idle in transaction` at 00:00:00 (work in progress at the instant of
+  asking, not a held transaction).
+- **ALSO ON THE PASTE, not new:** `cryptohunter  Up 6 weeks (unhealthy)` — the container of 22 Oct, already an open
+  item; `stockhunter  Up 21 hours`.
+
+## S1 — name the slow page(s) since the restart. Linux box: vmi3221804. Read-only (ONE line). Written 21:11 UTC, given in chat in the same turn
+
+```
+cd /srv/brotherbot && echo "== S1: every slow page since the app started ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose ps --format '{{.Service}}  {{.Status}}' app < /dev/null ; docker compose logs -t --no-log-prefix app 2>&1 < /dev/null | grep -F "SLOW PAGE" | cut -c1-220 ; echo "slow pages in all: $(docker compose logs -t --no-log-prefix app 2>&1 < /dev/null | grep -cF 'SLOW PAGE')   QueuePool lines in all: $(docker compose logs -t --no-log-prefix app 2>&1 < /dev/null | grep -cF 'QueuePool limit')" ; echo "== S1 done =="
+```
+
+Tested here: syntax; the `grep`/`cut`/count parts on made-up log lines (one request line, one SLOW PAGE line, one
+QueuePool line → the one SLOW PAGE line printed, counts 1 and 1). Not tested here: docker.
+**Reading rules, written before the paste:** a line of about 30 s on a path that only reads a small row
+(`/readyz`, a telemetry door) = the stall's shape, a finding against 5.267. A line of 10–20 s on a heavy page
+(`/desk`, a chart, an admin report) with `QueuePool lines in all: 0` = a slow page of its own, not the stall; it is
+recorded with its path and left for its own look. Anything else: say what it is, do not fit it to either.
+
 ## D4 READ-BACK (his paste, read at 2026-12-08 20:49 UTC; the paste carries no clock of its own)
 
 ```
