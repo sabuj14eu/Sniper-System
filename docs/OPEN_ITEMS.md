@@ -1,3 +1,80 @@
+## 2026-12-08 (window R, 21:14 UTC) — P1 ON 5.267 (21:09:27 UTC, 26 MINUTES UP): NO POOL REFUSAL, NO 5xx, THE NEW ROUTE ANSWERS. ONE SLOW PAGE NOT NAMED (S1 GIVEN). NOT YET THE PROOF — THAT IS P1 AFTER A NIGHT. READ THIS ENTRY FIRST
+
+- **WITNESSED (P1, second paste, read-back in the blocks file):** `app 5.267  sweeper 5.267  head a45231a`, both up
+  26 minutes (restart ≈ 20:43 UTC). Buckets 20:40 / 20:50 / 21:00: `queuepool=0`, `5xx=0` in all three, with 1,733 /
+  2,330 / 2,708 candle reads. `instruments route: http 200 state OK count 32` — the six names as predicted (first
+  live witness of 5.266). Connections 33 of 100.
+- **NOT CLEAN BY THE RULE WRITTEN BEFORE THE PASTE:** `slow=1` in the 20:50 bucket (one request of 10 s or more).
+  Path and seconds NOT SEEN. No QueuePool line beside it, so the stall's signature is absent — but "a heavy page"
+  is a guess until **S1** (read-only, in the blocks file, given in chat) names it. **S1's output: NOT SEEN.**
+- **WHAT IS NOT SHOWN YET:** (1) the heaviest load — the stall bucket on 5.265 had 3,850 candle reads, 5.267 has
+  seen 2,708 at most; (2) time — 5.265 was clean in 14 of 21 buckets, so three clean buckets can be luck.
+  **The proof is P1 on 9 Dec after a night.** Until then the stall is "not seen on 5.267", not "fixed".
+- **MY ERROR, caught before the commit:** the read-back first said a slow page is "8 s or more"; the code says
+  `SLOW_PAGE_S = 10.0`. Written from memory, corrected from the file.
+- **HIS WORD ON THE PASTE:** "now you can marge maybe". The fix was merged before D4 (pull request 181); the only
+  open pull request is 182 (docs). Read as his word for 182; said so to him in chat before merging.
+- **OPEN, in order:** S1 (his paste) → P1 on 9 Dec → the entries below (CI not starting jobs; the broker cut of
+  17:56 — NOT WITNESSED since 18:33; S4's 96 rows unread; the 9 Dec repair dry run; `cryptohunter` unhealthy for 6
+  weeks, seen again on this paste).
+
+## 2026-12-08 (window R, 20:50 UTC) — D4 RAN: THE BOX ANSWERS `app 5.267  sweeper 5.267  head a45231a`. 5.266 + 5.267 ARE ON THE BOX. WHETHER THE STALL IS GONE IS NOT YET WITNESSED — P1 IS OWED. READ THIS ENTRY FIRST
+
+- **WITNESSED (his paste of D4's tail, read 20:49 UTC, read-back in the blocks file):** sweeper built, `db` healthy,
+  `app` and `sweeper` started, last line `app 5.267  sweeper 5.267  head a45231a` — the expected line word for word.
+  The restart happened between 20:24:14 UTC (first P1, still 5.265) and 20:49 UTC; the exact minute is not on the paste.
+- **NOT WITNESSED:** that 5.267 does its work. Owed, in order: **P1 again, 20 minutes or more after the restart**
+  (must show `queuepool=0` and `slow=0` in every 10-minute line after the restart while `market_candles` is in the
+  thousands, and `instruments route: http 200 state OK` with the six names) → **P1 once more on 9 Dec after a
+  night.** One clean 20 minutes is a first reading; the stall on 5.265 came in 7 of 21 buckets, so a short clean
+  stretch can be luck.
+- **IF P1 SHOWS A STALL ON 5.267:** it is a finding, not a reason to move a pool number. The ~30 `async def` routes
+  still query on the loop (through the pool-less engine now); that is the next place to look, on his yes.
+- **KEPT ON THE BOX (by D4's shape, not seen on the paste):** `$HOME/applog-before-5.267.log`, the app's log before
+  the restart — the place to find where the ~540 refused waits went.
+- **STILL OPEN BELOW:** CI is not starting jobs (next entry); the broker cut of 17:56 (MT5 52834417 — connected
+  again? NOT WITNESSED since 18:33); S4's 96 rows unread; the 9 Dec repair dry run.
+
+## 2026-12-08 (window R, 20:40 UTC) — CI DID NOT RUN ON `1a32af6`: GITHUB REFUSED TO START THE JOB (ACCOUNT BILLING / SPENDING LIMIT). A RED OR MISSING CHECK FROM NOW ON IS NOT A TEST VERDICT. HIS HANDS
+
+- **WITNESSED (GitHub, 20:39 UTC):** both `test` jobs on `1a32af6` (runs 48156252911 and 48156273370) ended in 1–2
+  seconds with no runner and no steps. The annotation on each: the job was not started because recent account
+  payments failed or the spending limit needs to be increased ("Billing & plans" in the account settings).
+- **NOT A TEST FAILURE, NOT THIS BRANCH'S:** `1a32af6` changes two files under `docs/`. The same tree passed the
+  full suite here before the push (2809 passed, 50 skipped). One comment says so on pull request 182.
+- **WHAT STILL STANDS:** the merged commit `a45231a` (5.266 + 5.267) had a real run: `test` success, 20:09:00 →
+  20:16:39 UTC. `19c3d44` too (two runs, success). The refusal starts after 20:30 UTC.
+- **THE TRAP:** until Actions can start jobs again, CI is silent, and silence is not green. The only witness for a
+  commit is the full suite run here before the push; say so in each commit's record. A re-run of the failed jobs
+  after the account is fixed is enough — nothing to change in the repository.
+- **OPEN (his hands, GitHub account settings):** billing / spending limit for Actions. Not asked for in chat: no
+  card or account detail belongs here.
+
+## 2026-12-08 (window R, 20:27 UTC) — P1 PASTED BEFORE D4 (20:24:14 UTC): THE BOX IS STILL ON 5.265; THE STALL CAME BACK ON THE OLD CODE AT 20:00. D4 GIVEN AGAIN. READ THIS ENTRY FIRST
+
+- **WITNESSED (P1, box clock 20:24:14 UTC, read-back in the blocks file):** `app 5.265  sweeper 5.265  head 7e64752`,
+  app up 4 hours — **D4 had not run.** His message began with the expected line from chat ("app 5.267 …") and asked
+  for the update command; the paste is what the box said. D4 given again at 20:27 UTC. **D4's output: NOT SEEN.**
+- **THE "BEFORE" PICTURE, now on record:** on 5.265 the stall recurred at 20:00–20:09 UTC (11 QueuePool lines, 27
+  slow requests, one 5xx) in the bucket with the most candle reads (3,850). Dirty 10-minute buckets on 5.265: 7 of
+  21 between 16:59 and 20:24. After D4, P1 must show none — and again after a night.
+- **The Terminal's candle reads:** about 1,000–1,300 per 10 minutes 18:30–18:59, back to 2,400–3,850 from 19:00.
+- **OPEN, in order:** D4 (his paste of its last line) → P1 again 20 minutes later → the entries below.
+
+## 2026-12-08 (window R, 20:10 UTC) — PULL REQUEST 181 MERGED ON HIS WORD (`a45231a`): 5.266 + 5.267 ARE ON THE BASE BRANCH, NOT YET ON THE BOX. D4 GIVEN, P1 WRITTEN. READ THIS ENTRY FIRST
+
+- **Merged 20:09 UTC** on Shyam's "yes marge then give update command": `claude/quirky-davinci-8wvfxd` is at
+  `a45231a`. Checks were green on every commit of the pull request.
+- **D4 (the update, app and sweeper) is given in chat; its output is NOT SEEN.** It keeps the app container's log in
+  a file in the home folder on the box before the restart (`applog-before-5.267.log`).
+- **P1 (the proof, read-only) is in the blocks file, to be pasted 20 minutes or more after D4.** `queuepool=0` and
+  `slow=0` per 10 minutes at the Terminal's rate, and the instruments route answering. A clean 20 minutes is not the
+  proof; the same block read again on 9 Dec after a night is.
+- **OPEN, unchanged, in the entries below:** the broker cut of 17:56 (not witnessed since 18:33); S4's rows; the
+  repair dry run; the sweeper's curve; the async routes; the 540 against 23 (now readable from the kept log file).
+- **For the next window:** HANDOFF §15ap says "not merged". It is merged; JOB 1 of prompt §O starts at "is D4's last
+  line pasted, and is P1 read".
+
 ## 2026-12-08 (window R, 19:44 UTC) — HANDOFF WRITTEN FOR THE NEXT WINDOW. READ THIS ENTRY FIRST, THEN THE THREE BELOW IT
 
 - **The handoff is `docs/HANDOFF_PLATFORM_SESSION.md` §15ap; the paste-ready opening prompt is
@@ -10,8 +87,8 @@
   (`assert 302 == 200`). Not this pull request's: the test's fixed "wrong" proof is valid for one nonce in 256 at the
   tests' 8-bit size. The case now builds a proof checked to be wrong (`b257b97`); the guard's code is untouched.
   Proof: the test file's docstring and CHANGELOG 5.267.
-- **A scheduled check-in of this window on pull request 181 fires at 20:49 UTC into this window only.** The next
-  window does not inherit it.
+- **The scheduled check-in of this window on pull request 181 (20:49 UTC) was deleted after the merge.** Nothing
+  of this window is scheduled any more.
 
 ## 2026-12-08 (window R, ~19:21 UTC) — THE STALL OF 18:20–18:27 UTC: CAUSE FOUND AND REPRODUCED, FIX BUILT AS 5.267 (NOT MERGED, NOT ON THE BOX). S4 RAN AND COMPLETED. THE BROKER CUT OF 17:56 STANDS. READ THIS ENTRY FIRST
 
