@@ -1,3 +1,48 @@
+## 5.265 — card A4 on `/sources` reads v7's PULLBACK switch from the heartbeat: the gate alone no longer says ARMED; the sweeper's 3 GB cap stays 3 GB when the host gets swap
+
+**No schema change. No migration. Nothing here writes a row or reaches an executor.** One card reads two more keys of a
+heartbeat row it already reads. One line in `docker-compose.yml` keeps an existing limit where it is.
+
+**The evidence.** On 8 Dec 2026 card A4 ("v7 · raw Pine mirror") said **ARMED from 05:04 to 13:18 UTC** while v7 traded
+nobody's PULLBACK (the bot window's notes A–C: a box auto-upgrade restarted `sniper-bot` at 05:04:22 UTC with the switch
+empty; it was set again at 13:18:47). The card read `source_gate=pine` — the door is open — and printed a word that
+needs a second fact. W9 (14:33 UTC) showed the heartbeat had no key for that second fact. The bot window added it:
+`pullback_systems`, v7 main `6becc8f`, live from **15:11:18 UTC** (their notes D and E; witnessed by them in v7's stored
+heartbeat at 15:13:19 UTC as `['BSV18']`). Its arrival at THIS platform's door is not yet witnessed — block W11 reads it.
+
+**What changed — `source_cards.gate_words`, card A4 only, and only when the gate says `pine`:**
+
+| the heartbeat says | card A4 says |
+|---|---|
+| `pullback_systems` is a list that names BSV18, `paused` false | **ARMED** |
+| the same, `paused` true | **ARMED — STOPPED BY v7's PAUSE** |
+| the same, no `paused` key | **ARMED**, and the note says a pause is not known |
+| a list without BSV18 (`[]` = nobody's) | **GATE OPEN — PULLBACK OFF** |
+| the key is absent (a bot from before 15:11 UTC, 8 Dec) | **GATE OPEN — PULLBACK SWITCH NOT REPORTED** — not OFF, not ARMED |
+| anything that is not a list (`"UNKNOWN"`, null) | **GATE OPEN — PULLBACK SWITCH UNKNOWN** |
+
+The gate still outranks the switch (`source_gate=council` → REFUSED BY THE GATE whatever the switch says) and a stale
+heartbeat still outranks both (UNKNOWN). The state line names both keys as its source and the note prints what the
+heartbeat said. `page()` takes the two keys from the SAME fresh heartbeat it already reads for `engine_arm`.
+
+**One older assertion changed**, because it pinned the fault: `test_source_cards_5217` expected ARMED from the gate
+alone; it now expects NOT REPORTED for that heartbeat and ARMED once the list names BSV18.
+
+**Not changed, written down.** Cards A2, A3, A7 do not read `paused` — whether v7's loss pause stops every door is the
+bot window's to say. Card A6's v7 cells still follow the gate alone. `/api/v1/sources/senders` (the Terminal's route)
+carries group S only; nothing it serves moved.
+
+**`docker-compose.yml`: `memswap_limit: 3g` on the sweeper.** The cap of 5.236 (`mem_limit: 3g`) was set on a host with
+no swap, so it meant 3 GB in all. A swap file is proposed for the box (Shyam's order of 8 Dec, item 3). With swap on the
+host and no `memswap_limit`, Docker lets a capped container use as much swap again as its memory: the cap would become
+6 GB without anyone deciding it. Equal values = the sweeper gets no swap and its cap stays where it was set. No effect
+while the host has no swap. **Not tested with Docker here** (none in this environment); the key is the Compose
+Specification's own. If Compose refused it, `docker compose build` would stop the deploy line before any container is
+touched.
+
+**Proof.** `tests/test_source_card_a4_pullback_5265.py` (seven tests; the six that carry the card were watched failing on
+5.264 first); `/sources` rendered with four heartbeats and card A4 read each time.
+
 ## 5.264 — the EA pages say which account the EA runs on: LIVE — REAL MONEY when the EA says `real`, never a fixed "DEMO"
 
 **No schema change. No migration. No threshold moved. Nothing here writes a row or reaches an executor.** Words on

@@ -328,6 +328,97 @@ the same shapes W8 ran clean, except `docker compose top`, which is new.
    process there = S4 (or something like it) is ALREADY running; a second one is not started.
 5. `on_disk` of `metal_telemetry` — the number nobody has read. Only a number; no retention is changed on it.
 
+## W10 READ-BACK (his paste, box clock 2026-12-08 15:16:41 UTC)
+
+| Rule written before the paste | The paste | Reading |
+|---|---|---|
+| 1. branch, head, 0 uncommitted, 5.263 | `claude/quirky-davinci-8wvfxd`, `b73e541`, app 5.263, sweeper 5.263, **uncommitted files: 1** | the one file is the same count W2 named this morning (`deploy-5.235.log`, untracked); D2 pulled over it. W10 printed the count, not the name — my block's thin spot. The deploy line stops by itself (`--ff-only`) if it is anything that matters |
+| 2. no swap, ext4, room | swap devices 0, fstab 0, no `/swapfile`, ext4 on `/dev/sda1`, 107 G free, swappiness 60 | **a plain 4 GB swap file is the right proposal** (SW1 below) |
+| 3. sweeper near 750 MB = flat | 785.5 MiB; `SWEEP MEMORY` 803 → 803 → 802 MB | **NOT flat: it steps.** 737 MB (14:44–14:50) → 756 (14:52) → 803 (15:11–15:14): +66 MB in 30 minutes, each step at an Evidence Lab run. Under 1 GB, so by the rule it does not stop S4; over a day at that pace it would reach the 3 GB cap and be restarted. One more reading decides plateau or leak (W11, then tomorrow) |
+| 4. what runs in the hunters | stockhunter `python -m stockhunter.run` (up 15 h), cryptohunter `python -m cryptohunter.run` (up **6 weeks**, since 22 Oct, "unhealthy") | **no backtest is running: S4 has still never run.** Crypto Hunter's container was last created on 22 Oct: it runs that day's code, and its "unhealthy" is the false label 5.225 switched off "when the container is next recreated" — it never was. Recreating it is a change of what Crypto Hunter runs: his decision, not handed over |
+| 5. `metal_telemetry` on disk | **1,586 MB**, 332,172 snapshots, oldest 7 Oct | 4.8 kB a snapshot. The count is 86 LOWER than W9's 332,258 forty-three minutes earlier, so pruning is at work; whether the table has stopped growing is not shown by two readings |
+
+Also in the paste: 5,441 MB available; app 940 MiB; **Terminal 1.808 GiB**, cache entries 1,794 (sixth measurement — since
+12:05:09 UTC that is 0.36 GiB an hour, unchanged); `brotherbot-db-1` 417 MiB; the other projects' containers on this box
+(not ours) hold about 570 MiB together.
+
+## THE BOT WINDOW'S NOTES D AND E (brother-developer main `dd0d054`, read ~15:20 UTC)
+
+- **`pullback_systems` is in v7's heartbeat**: v7 main `6becc8f`, live from 15:11:18 UTC; a sorted list of upper-cased
+  senders, `[]` = nobody's, `"UNKNOWN"` = could not be read, absent = a bot older than the key ("UNKNOWN, not OFF and
+  not ARMED"). `paused: true` beside it = "on, but stopped by the pause". → **5.265** reads it on card A4.
+- **Asked of us:** confirm the first heartbeat ROW stored at our door after 15:11:18 UTC carries the key. **NOT YET
+  WITNESSED** — W11 below prints it.
+- **From the EA source (the design, not the compiled file on the VPS):** the EAs read only our answer's STATUS, never its
+  body; the telemetry payload's `label` is fixed text "DEMO" and `account_mode` is the true field (5.264 reads that one);
+  a post answered later than 3,000 ms counts as failed and is sent again — that is the 94 repeats later than 5 s. The 23
+  repeats INSIDE 5 s are not explained by it; the bot window reads the sensor's own event files (their block Z6).
+- "POST failed" is printed at 1, 10 and every 100 failures in a row: few lines can stand for many. Times come with Z6.
+- The 05:04 UTC restart was of systemd services on `vmi3221804`; Docker was not among them — agrees with our containers
+  staying up.
+
+## D3 — deploy 5.264 + 5.265 together (app AND sweeper). Linux box: vmi3221804. Witness: W10 (15:16:41 UTC)
+
+```
+cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && docker compose exec -T app python -c "import app,sys; print('running', app.__version__); sys.exit(0 if app.__version__ in ('5.263','5.265') else 1)" < /dev/null && git pull --ff-only && grep -q 'VERSION = "5.265"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)"
+```
+
+**Correct output:** `running 5.263` → the pull → two builds → app and sweeper Started → last line
+`app 5.265  sweeper 5.265  head <the merge commit>`. The line is D2's shape with the two version words moved; it stops
+by itself if the checkout is on another branch, if the app runs anything but 5.263 (or already 5.265), if the pull is not
+a fast-forward, or if the file is not 5.265. No migration. Stock Hunter and Crypto Hunter are NOT rebuilt.
+**New in this deploy and not testable here:** `memswap_limit: 3g` on the sweeper in `docker-compose.yml`. If Compose
+refused the key, the first `docker compose build` would stop the line before any container is touched; the running
+5.263 would stay up and the paste would show the refusal.
+
+## SW1 — the 4 GB swap file (item 3 of his order). Linux box: vmi3221804. NEEDS sudo. His paste is his yes
+
+```
+cd / && echo "== SW1: 4 GB swap file ==" ; [ "$(sed 1d /proc/swaps | wc -l)" = "0" ] && [ ! -e /swapfile ] && sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile && echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab > /dev/null ; echo "-- after --" ; echo "swap devices: $(sed 1d /proc/swaps | wc -l)" ; cat /proc/swaps ; free -m | sed -n '1p;3p' ; echo "fstab: $(grep -n swap /etc/fstab)" ; ls -la /swapfile 2>&1 ; echo "== SW1 done =="
+```
+
+**Correct output:** `-- after --`, `swap devices: 1`, a `/swapfile` line of 4194300 kB in `/proc/swaps`, `Swap: 4095 0 4095`,
+`fstab: N:/swapfile none swap sw 0 0`, the file `-rw------- root root 4294967296`. Tested here end to end on a 64 MB
+scratch file (fallocate, chmod, mkswap, swapon, the fstab line into a scratch file). It does nothing if a swap device or
+`/swapfile` already exists, so a second paste is harmless.
+**What it is and is not:** a net under the box — with swap the kernel slows before it kills. It fixes no leak: the
+Terminal still grows 0.36 GiB an hour. `swappiness` stays 60 (not touched: its own decision if ever). To undo:
+`sudo swapoff /swapfile`, remove the fstab line, delete the file.
+
+## W11 — the AFTER of D3 (and of SW1), and the bot window's question. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== W11: after 5.265 ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)" ; free -m | sed -n '1p;2p;3p' ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' brotherbot-sweeper-1 brotherbot-app-1 signalmesh-terminal < /dev/null ; docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}} memory={{.HostConfig.Memory}} memory+swap={{.HostConfig.MemorySwap}}' brotherbot-sweeper-1 < /dev/null ; echo "-- sweeps --" ; docker compose logs --no-log-prefix --since 60m sweeper 2>&1 < /dev/null | grep -E 'SWEEP MEMORY' | tail -4 | cut -c1-200 ; echo "-- faults (0 lines = none) --" ; docker compose logs --no-log-prefix --since 60m sweeper 2>&1 < /dev/null | grep -E 'evidence section .* failed|compute failed|warm failed|computed but not stored|Traceback' | tail -6 | cut -c1-200 ; echo "-- v7 heartbeat at our door (the bot window's question) --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select (select max(created_at) from brain_artifacts where kind in ('v7_heartbeat','v7_status','v7_state') and created_at > '2026-12-08 00:00+00' and not (payload::jsonb ? 'pullback_systems')) as last_row_without_key, (select min(created_at) from brain_artifacts where kind in ('v7_heartbeat','v7_status','v7_state') and created_at > '2026-12-08 00:00+00' and payload::jsonb ? 'pullback_systems') as first_row_with_key;" -c "select created_at as newest_v7_heartbeat, payload::jsonb->'pullback_systems' as pullback_systems, payload::jsonb->>'source_gate' as source_gate, payload::jsonb->>'paused' as paused from brain_artifacts where kind in ('v7_heartbeat','v7_status','v7_state') order by created_at desc limit 1;" < /dev/null ; echo "-- card A4 and the EA pages, as the app reads them now --" ; docker compose exec -T app python -c 'from app.database import SessionLocal; from app.services.routes import gate_state; from app.services.v7_view import status; from app.services import source_cards as sc, metal_analysis as m; db = SessionLocal(); hb = status(db).get("payload") or {}; g = {**gate_state(db), sc.PULLBACK_KEY: hb.get(sc.PULLBACK_KEY, sc.NOT_REPORTED), sc.PAUSE_KEY: hb.get(sc.PAUSE_KEY, sc.NOT_REPORTED)}; w = sc.gate_words({"slot": "A4", "route": "pine_mirror", "engine": ""}, g, {}); print("card A4:", w["state"]); print("  note:", w["state_note"]); print("  " + w["heartbeat"]); rows = [(s, m.latest_row(db, s)) for s in ("GOLD", "BTC", "EURUSD")]; [print("EA page", s, "->", m.account_words(r.account_mode if r else None, has_row=r is not None)["word"]) for s, r in rows]; db.close()' < /dev/null ; echo "-- terminal cache --" ; curl -s -m 20 http://127.0.0.1:8090/api/terminal/health | grep -o '"cache":{[^}]*}' ; echo "== W11 done =="
+```
+
+**Correct output:** `== W11 done ==`; versions 5.265; the sweeper line `memory=3221225472 memory+swap=3221225472` (the cap
+and the cap-with-swap are the same number: 5.265's compose line arrived); no fault line.
+**How to read it, written before the paste:**
+1. `first_row_with_key` at or just after 15:11:18 UTC and `last_row_without_key` just before = the bot window's key
+   arrives at OUR door. Empty `first_row_with_key` = it does not; card A4 then honestly says NOT REPORTED.
+2. `card A4:` — `ARMED` only if the newest heartbeat lists BSV18 and is not paused; the note prints what the heartbeat
+   said. Any `GATE OPEN — …` word with a list that names BSV18 would be a fault of 5.265.
+3. `EA page GOLD / BTC / EURUSD -> LIVE — REAL MONEY` = 5.264 reads the EAs' own word.
+4. Sweeper after its restart: a new curve. Under about 800 MB after the first lab run is where it stood before.
+Tested here: shell syntax; the two heartbeat queries on a throwaway database (a row without the key, two with); the
+Python line against the test database. NOT tested here: the docker lines.
+
+## S4 — Stock Hunter research run R2, as its OWN command (item 4 of his order). Linux box: vmi3221804. After SW1 and W11
+
+```
+cd /srv/brotherbot && echo "== S4: Stock Hunter research run R2 (group D, regime H) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "swap devices: $(sed 1d /proc/swaps | wc -l)  available MB: $(free -m | awk '/^Mem:/{print $7}')  backtests already running: $(docker compose top stockhunter < /dev/null 2>&1 | grep -c stock_hunter_backtest)  stockhunter version: $(docker compose exec -T stockhunter python -c 'import app; print(app.__version__)' < /dev/null)" ; [ "$(sed 1d /proc/swaps | wc -l)" -ge 1 ] && [ "$(free -m | awk '/^Mem:/{print $7}')" -ge 3000 ] && [ "$(docker compose top stockhunter < /dev/null 2>&1 | grep -c stock_hunter_backtest)" = "0" ] && [ "$(docker compose exec -T stockhunter python -c 'import app; print(app.__version__)' < /dev/null)" = "5.261" ] && docker compose exec -T stockhunter python -m scripts.stock_hunter_backtest --group D --regime H --cost-pass all --note "R2 first run" < /dev/null ; echo "exit code $?" ; echo "== S4 done =="
+```
+
+**It checks the box itself before it starts** and starts nothing unless all four hold: a swap device exists (his order:
+swap first), at least 3,000 MB available, no backtest already running in the container, Stock Hunter on 5.261 (the image
+whose script was read: `scripts/stock_hunter_backtest.py` is byte-identical from `458be08` to `b73e541`). The first line
+it prints shows the four values. `exit code 1` with nothing after that line = a check refused; nothing ran.
+**What it does:** every registered Group D standalone plan over the daily history, all four cost passes, rows written to
+the `sh_research_*` tables only. It does NOT spend the final holdout (no `--spend-holdout`). The script stops itself
+(NOT RUNNABLE) before holding more than 1,200 MB. How long it takes is NOT known — it has never run. Not chained, not in
+the background: the window must stay open until `== S4 done ==`.
+**Not a promise:** "NO EDGE" is a full result (Quant Lab Law). No win-rate target exists or is built.
+
 ## W9 — what the bot window asked us to count (notes A–C of 8 Dec). Linux box: vmi3221804. Read-only (ONE line)
 
 ```

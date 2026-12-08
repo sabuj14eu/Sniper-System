@@ -1,4 +1,29 @@
-## 2026-12-08 (window R, ~15:15 UTC) — W8 PASTED: 5.262 IS PROVEN ON THE BOX (sweeper 736 MiB, 0 restarts, 3 lab runs, no fault). 5.264 WAITS FOR HIS WORD. W10 HANDED OVER. READ THIS ENTRY FIRST
+## 2026-12-08 (window R, ~15:35 UTC) — W10 READ. BOT NOTES D, E READ. 5.265 BUILT (card A4 reads `pullback_systems`; sweeper cap stays 3 GB under swap). D3, SW1, W11, S4 WRITTEN. READ THIS ENTRY FIRST
+
+- **His word (~15:18 UTC, with the W10 paste and the bot window's reply):** "After update all and Marge sir then give
+  final" — merge 5.264 + 5.265, then the final commands. The merge commit is in the entry above this one once done.
+- **W10 (15:16:41 UTC), read-back in the blocks file.** Box where D2 left it (`b73e541`, 5.263, one untracked file as
+  this morning). No swap, ext4, 107 G free. 5,441 MB available. No backtest running — S4 has still never run.
+- **FINDING — the sweeper is not flat, it steps:** 737 → 756 → 803 MB in 30 minutes, each step at an Evidence Lab run.
+  5.262 took it from 2.3 GB to 0.8 GB (PROVEN); whether 0.8 GB is a plateau is NOT proven. Read again in W11 and on
+  9 Dec. Its 3 GB cap is the net either way.
+- **FINDING — Crypto Hunter's container is from 22 Oct** (up 6 weeks): it runs that day's code and still wears the
+  "unhealthy" label 5.225 switched off for the next recreate. Nothing was read of what it does. Recreating it needs
+  his word and its own witness. **Stock Hunter** runs 5.261 (up 15 h).
+- **`metal_telemetry`: 1,586 MB on disk, 332,172 snapshots.** Pruning is at work (count fell by 86 in 43 minutes);
+  growth over days not measured.
+- **5.265 built:** card A4 says ARMED only when the gate is `pine` AND the heartbeat's `pullback_systems` names BSV18,
+  and says so when v7 is paused. `memswap_limit: 3g` on the sweeper so the swap file does not turn its cap into 6 GB.
+  The compose key is NOT tested with Docker (none here).
+- **OPEN — is the bot window's key arriving at our door?** Their question; W11 prints the first row with it.
+- **OPEN — cards A2, A3, A7 do not read `paused`.** Whether v7's loss pause stops every door: asked of the bot window.
+- **OPEN — the 23 MT5-sensor repeats inside 5 s:** the bot window's block Z6. The 94 later ones are the EA's retry
+  (3,000 ms timeout), by its source.
+- **OPEN — the Terminal:** 1.808 GiB at 15:16, 0.36 GiB an hour, theirs. 4.5 GiB about 22:30 UTC.
+- **The order from here:** D3 → SW1 → W11 pasted back → S4 as its own command → 9 Dec: the 1-minute repair of 8 Dec
+  (dry run first), the sweeper's curve read again, `source-cards` in the sweeper.
+
+## 2026-12-08 (window R, ~15:15 UTC) — W8 PASTED: 5.262 IS PROVEN ON THE BOX (sweeper 736 MiB, 0 restarts, 3 lab runs, no fault). 5.264 WAITS FOR HIS WORD. W10 HANDED OVER.
 
 - **CLOSED — "the sweeper grows" (item 1 of his order of this morning).** Proof: W8, box clock 14:54:54 UTC, read
   back in `docs/BLOCKS_2026-12-08_WINDOW_R.md` against the rule written before the paste. Before: 2,310–2,360 MB

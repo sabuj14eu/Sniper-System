@@ -35,6 +35,12 @@ services:
     restart: unless-stopped
     init: true
     mem_limit: 3g
+    # v5.265 — memory + swap together stay at the SAME 3 GB. The box had no swap when the cap was set
+    # (5.236), so "3g" meant 3 GB in all. With a swap file on the host and this line absent, Docker lets a
+    # capped container use as much swap again as its memory: the cap would quietly become 6 GB and a
+    # runaway sweep would grind the box on disk instead of being stopped. Equal to mem_limit = no swap
+    # for this container. No effect at all while the host has no swap.
+    memswap_limit: 3g
     env_file: .env
     environment:
       BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot
