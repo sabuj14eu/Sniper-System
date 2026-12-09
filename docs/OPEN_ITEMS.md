@@ -7,6 +7,11 @@
 - **Open, Shyam's to say:** whether TradingView has ended (no Pine alert since 8 Dec 14:33 UTC, the bot window).
 - **Job 4:** the sweeper was recreated at about 15:05 UTC on 9 Dec; its reading before that restart was not pasted.
 - **Job 2:** W18 on or after 12 Dec 00:01 UTC. **The freeze** stands for everything else until 6 Jan 2027.
+- **FOUND ON CI AND FIXED IN THE TEST ONLY (15:28 UTC):** `tests/test_market_state_581.py` ended its window one
+  minute after the minute the test began in; begun in a minute's last seconds, it stored its signal past that
+  end and found no row (`StopIteration`, one of two runs on the docs commit `0a73626`; the other run and both
+  runs on `97eede2` passed). Reproduced here with the first clock reading 61 s old; the window now ends at a
+  clock read after the post. No platform code changed; nothing for the box. Suite: 2942 passed, 50 skipped.
 
 ## 2026-12-09 (window S, 15:01 UTC) — 5.271 IS MERGED (`429a05f`, 15:01 UTC, HIS WORD). D8 GIVEN — ITS PASTE IS OWED. THE BOX IS AT 5.270 UNTIL THEN. READ THIS ENTRY FIRST
 

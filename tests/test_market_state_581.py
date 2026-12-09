@@ -77,7 +77,10 @@ def test_the_desk_renders_the_state_and_the_hit_check_cuts_by_it(client, user_cl
             "signal_id": "MS-1", "system": "v18", "symbol": "MSTATE", "direction": "BUY", "entry": 100.0,
             "sl": 99.0, "tp1": 102.0, "status": "approved", "fired_at": t0.isoformat()})
         assert r.status_code == 200
-        rep = run(db, now=now + timedelta(minutes=1), days=1)
+        # the window ends at a clock read AFTER the post. Until 9 Dec 2026 it ended one minute after the
+        # minute this test began in; a test that began in a minute's last seconds stored its signal past that
+        # end and found no row (StopIteration on CI, 15:17 UTC, a docs-only commit).
+        rep = run(db, now=max(now, datetime.now(timezone.utc)) + timedelta(minutes=1), days=1)
         row = next(x for x in rep["rows"] if x["signal_id"] == "MS-1")
         assert row["market_state"] == "UNKNOWN" and row["late"] is None      # 0 bars before the print
         assert "state UNKNOWN" in rep["cells"]["ALL"] and "LATE" in rep["cells"]["ALL"]
