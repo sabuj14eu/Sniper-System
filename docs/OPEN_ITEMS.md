@@ -18,6 +18,16 @@
   (candle reads 4.1–4.5 a second — the Terminal's count confirmed). Sweeper 795.8 MiB of 3 GiB after 1 h 34 min.
   ONE stall of about 11 s at 16:17 UTC (four routes in the same 3 seconds) — the Terminal's update to 2.33.0 ran
   on this same box; cause likely, NOT PROVEN. **15 Traceback lines NOT EXPLAINED** — block L2, not yet given.
+- **E1 READ (box 16:51 UTC):** the EA posts every day (56 rows in 7 days, label `BS-MT5`, families `PB-` and
+  `SS-`); the brain's mirror shows NO EA alert in 7 days; three WATCH ONLY messages in 7 days, each accepted by
+  Telegram; today's four EA pullback rows have no Telegram record — the rule sends on `event: fired` only.
+  Pine alerts reach the brain again (USDJPY 15:17, SILVER 16:17, both approved). **NEW: the EA's journal says
+  placed / executed / closed — it appears to trade an account of its own (which: NOT SEEN); then the head
+  `WATCH ONLY - NOT TRADED` is a false word for those rows. Ask the bot window. No change without his word.**
+  My column `ea_fired` undercounts (reads the row's last line) — not to be used. Block E2 given (door log).
+- **HIS DIRECTION, 9 Dec:** "in future we should not depend on pine" — the EA on IC Markets' own prices. Already
+  his decision of 11 Oct. Not a platform step today; the two platform changes of 6 Dec (approved message for a
+  row the EA stored first; sender named on the row) stand before that day and need his yes and the freeze lifted.
 - **HIS QUESTION — why no EA V18 signal, and the indicator's alert:** answered from code and record (the EA is in
   shadow at the brain; the platform sends one WATCH ONLY message per fired EA row; the indicator's message is
   the Terminal's). **NOT SEEN:** whether the EA posted anything this week — block E1 (given, read-only).

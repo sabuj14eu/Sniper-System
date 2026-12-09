@@ -1293,3 +1293,55 @@ and no chat id is printed.
 (`init_db`) and stand-in rows — three EA rows (fired with levels; closed without; shadow witness), two brain
 rows, one v7 row, two Telegram records, three users — every table printed what was seeded; a `delete` through
 the same door answered `cannot execute DELETE in a read-only transaction`. NOT tested: the box's real rows.
+
+## E1 READ-BACK (his paste, box clock 16:51:27 UTC 9 Dec; read 17:00 UTC)
+
+| table | what it says | reading |
+|---|---|---|
+| rows per day, 3–9 Dec | brain `v18` 15, 12, 5, 7, 7, 6, 5 · v7 2, 3, 0, 0, 3, 6, 6 · EA `mt5` 12, 9, 4, 1, 12, 12, 6 · `ea_fired` 1, 0, 0, 0, 2, 0, 0 · `ea_seen_by_brain_shadow` 0 every day | the EA posts every day (56 rows); the brain's mirror shows NO EA alert in 7 days. **`ea_fired` is not a count of fires — see below** |
+| signal door posts per day | 1,367 (2 Dec, part day) … 6,946 (8 Dec), 5,385 (9 Dec so far); labelled mt5: 21, 127, 55, 13, 34, 68, 85, 39 | the EA's lines arrive; why the door takes thousands of posts a day for a handful of rows was not asked here |
+| newest 8 EA rows | all label `BS-MT5`, no `decision_path`; keys `PB-BUY-…`, `PB-SELL-…`, `SS-BUY-20261209130000`; events placed, executed, closed, cancelled, rejected; two without levels | the EA's own journal, v18's families (pullback, smart scalp) |
+| Telegram records of EA rows | three, all `telegram_sent`, "1 attempted, 1 accepted by Telegram, 0 failed": 7 Dec 00:31:58 US30, 7 Dec 16:00:22 GOLD, 9 Dec 13:15:03 GOLD; each says the signal fired -2.0 h before it was received | three WATCH ONLY messages in 7 days. -2.0 h = the EA stamps broker time, two hours ahead of UTC (the edge `alert_freshness` already names) |
+| newest 6 brain rows | 9 Dec 16:17:35 `PB-BUY-20261209160000` SILVER approved · 15:17:43 `PB-BUY-20261209150000` USDJPY approved · three `SC-` rejected · 8 Dec 14:33:12 `PB-SELL-…` US30 approved; `sender_system` and `signal` empty on all | **Pine alerts reach the brain again** (first since 8 Dec 14:33). The two empty columns: the mirror's row does not carry those keys — my query read keys that are not there |
+| `sensor_watch` switch | key absent (= on): 1 user with a verified bot and chat, 4 without a bot | the switch is on; one Telegram receiver |
+
+- **Why he got no message for the EA's pullbacks:** the rule (`notify.sensor_watch_message`) sends only for a
+  journal line `event: fired` (or the brain's shadow witness). The four newest pullback rows — GOLD 16:45
+  placed, SILVER 16:00 executed, BTC 08:15 placed, USDJPY 06:15 rejected — have no Telegram record. Whether the
+  EA ever posts `fired` for a pullback is NOT SEEN: a row keeps its LAST line only. Block E2 reads the door log.
+- **MY COLUMN WAS WRONG IN ITS NAME:** `ea_fired` tests the row's stored `event`, which every later journal line
+  overwrites. The GOLD row of 9 Dec 13:15 got its WATCH ONLY message and now reads `closed`; the column says 0
+  fired that day. It undercounts and is not to be used. (Tested here only on rows that never moved on.)
+- **ONE MATCH SEEN, NOT A PARITY NUMBER:** SILVER BUY pullback — the EA's row 16:00:03, Pine's
+  `PB-BUY-20261209160000` approved by the brain 16:17:35. One.
+- **NEW FINDING — THE EA'S JOURNAL SAYS placed / executed / closed.** That reads as the EA trading an account of
+  its own. Which account: NOT SEEN. The record said "NOT KNOWN here: whether EA18 trades its own account". If it
+  does, the message head `WATCH ONLY - NOT TRADED` is a false word for those rows (the body's "this message
+  places no order" stays true). To ask the bot window; no change without Shyam's word.
+- **His words with the paste:** "have 2 EA. same pine ea name should contain v18 someting". The platform saw ONE
+  label this week (`BS-MT5`); no name with v18 was printed. Which of his two EAs writes these lines: NOT KNOWN
+  here (the bot window's knowledge). E2 prints `pine_ver` and the key names of the newest EA post.
+- **His words after it:** "we do not need tradingview price because we trade ICmarket eu MT5 and this EA will
+  more right then pine alert. so in future we should not dependt onpine". Said back: the reasoning is sound and
+  it is already his recorded direction (11 Oct, `webhooks.normalize_system`: the MT5 sensor is Pine's successor
+  on the brain's door). Between today and that day: the EA posts to the platform only, not to the brain (the
+  bot window's step, his word, never two senders); "more right than Pine" is not measured — every validated
+  number is Pine's population; two platform changes recorded on 6 Dec are needed before that day (the approved
+  message for a row the EA stored first; the sender named on the row) — his yes and the freeze lifted for them.
+  **Nothing is built or changed on this.**
+
+## BLOCK E2 — LINUX BOX, READ-ONLY (given 17:03 UTC 9 Dec)
+
+```
+cd /srv/brotherbot && echo "== E2: every line the MT5 EA posted to the platform, by signal family and event (7 days), and line by line (12 hours) (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select coalesce(payload->>'system','') as label, coalesce(payload->>'pine_ver','') as pine_ver, coalesce(payload->>'signal','') as signal, coalesce(payload->>'event','') as event, count(*) as posts, count(distinct payload->>'signal_id') as ids from webhook_logs where endpoint = '/webhooks/brain/signal' and lower(coalesce(payload->>'system','')) like '%mt5%' and created_at > now() - interval '7 days' group by 1, 2, 3, 4 order by 1, 2, 3, 4" -c "select string_agg(k, ', ' order by k) as key_names_of_the_newest_ea_post from json_object_keys((select payload from webhook_logs where endpoint = '/webhooks/brain/signal' and lower(coalesce(payload->>'system','')) like '%mt5%' order by created_at desc limit 1)) k" -c "select to_char(created_at at time zone 'UTC','MM-DD HH24:MI:SS') as posted_utc, left(coalesce(payload->>'signal_id',''), 26) as id_sent, coalesce(payload->>'symbol','') as symbol, coalesce(payload->>'signal','') as signal, coalesce(payload->>'event','') as event, coalesce(payload->>'direction','') as side from webhook_logs where endpoint = '/webhooks/brain/signal' and lower(coalesce(payload->>'system','')) like '%mt5%' and created_at > now() - interval '12 hours' order by created_at" < /dev/null ; echo "== E2 done =="
+```
+
+**It changes nothing** (`default_transaction_read_only=on`). **Correct output:** the box clock; three tables —
+(1) the EA's posts of 7 days by label, `pine_ver`, signal family and event, with posts and distinct ids;
+(2) the key NAMES of the newest EA post, no values; (3) every EA line of the last 12 hours in time order
+(posted, id, symbol, signal, event, side) — then `== E2 done ==`. **The question it answers:** does a pullback
+ever arrive as `fired`; is there more than one label or version among the EA's posts.
+**What it hides, named:** only lines that reached the platform; a line older than 12 hours is counted in table
+1 and not listed in table 3; a key the EA does not send prints as an empty cell, not as "absent".
+**Tested here:** `bash -n`; run through the stand-in `docker` against the local Postgres with four stand-in
+posts — the three tables printed what was seeded. NOT tested: the box's real rows.
