@@ -1989,6 +1989,45 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   three `--apply --yes` lines from 3 Dec behind a task that says "Ready, last result 0". A scheduled task is a
   loaded instruction; what it would do today is in the file, not in its status.
 
+## 15au. WINDOW S, DAY TWO, AFTER D7 — 9 DEC 2026 (13:03 UTC): **5.270 IS ON THE BOX AND WITNESSED.** THE FREEZE RUNS UNTIL 6 JAN 2027. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS. Blocks: `docs/BLOCKS_2026-12-08_WINDOW_S.md`
+
+- **State:** box `app 5.270  sweeper 5.270  head 16eb907` (13:00 UTC). Draft pull request 187 holds docs only
+  (the COMEX source report and these notes); it changes no code and waits for his word like any merge.
+- **Next, in order:** W17's paste (dry run of the repair, Windows, PowerShell) → his word, a fresh backup, the
+  apply for 8 Dec 1m → 9 Dec's window → job 4 on the morning of 10 Dec → nothing else before 6 Jan 2027.
+- **COMEX:** CME refuses scripts in its own words; the free history is weekly (MetalCharts, from Sep 2023). On his
+  "you do what is good" the build was put AFTER the freeze, with the reasons written down. He may send the
+  drafted note to CME.
+- **Laws learned:**
+  1. **WHEN HE HANDS YOU THE DECISION, WRITE THE REASONS WHERE HE CAN OVERRULE THEM.** "You do what is good" is
+     not a merge word, not a deploy word and not the end of his freeze.
+  2. **A SOURCE THAT SAYS NO IN WORDS IS NOT A TECHNICAL PROBLEM.** CME's 403 carried its terms. The answer to it
+     is a question to CME or a person's own download — never different headers.
+
+## 15av. WINDOW S, DAY TWO, AFTER W17 — 9 DEC 2026 (13:18 UTC): **THE DRY RUN WAS REFUSED BY THE 48-HOUR RULE; THE REPAIR WAITS FOR 12 DEC.** READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS. Blocks: `docs/BLOCKS_2026-12-08_WINDOW_S.md`
+
+- State: 5.270 on the box (witnessed 13:00 UTC). Freeze until 6 Jan 2027. Pull request 187 is a draft, docs only.
+- Job 2: W18 (one window, 8+9 Dec, 1m, dry run) from 12 Dec 00:01 UTC; then his word, a fresh backup, the apply;
+  then one line to the Terminal window with the counts.
+- His word "forget sir official" was read as: the CME route is dropped. Marked as a reading, not as his sentence.
+- **Law learned: a command has two ends. Read the receiver's refusals before you write the sender's line.** W17
+  was written from the README and the Windows tool; the rule that stopped it sits in the first lines of
+  `app/services/candle_repair.py`. A refusal that is in the code is not a surprise, it is an unread page.
+- **Law learned: when a tool takes whole days, "after the day is over" is not the date — add the receiver's
+  margin.** I had written "9 Dec after that day is over (10 Dec)"; the true first moment is 12 Dec 00:01 UTC.
+
+## 15aw. WINDOW S, DAY TWO, THE CARD — 9 DEC 2026 (14:50 UTC): **5.271 BUILT (NEWS · MACRO CARD), NOT MERGED. NO PINE ALERT SINCE 8 DEC 14:33 UTC (THE BOT WINDOW'S FINDING).** READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS. Blocks: `docs/BLOCKS_2026-12-08_WINDOW_S.md`
+
+- State: box 5.270. 5.271 on pull request 187 (draft). Owed: his "merge", D8, its paste. Then W18 from 12 Dec.
+- The freeze was lifted by "and fix please" for this one display-only fix; it stands for the rest.
+- **Law learned: a row's stamp is the SENDER'S clock. A stamp that stands still is not a sender that stopped.**
+  I read two equal stamps and wrote "stopped in the same second". They were posted every 30 minutes with the
+  same `as_of`. Before writing "stopped", ask the sender what its clock is.
+- **Law learned: a dict that is journaled is not a place to fix a display.** The card draws `snapshot.macro`;
+  that dict is stored as evidence and fingerprinted. The fix went beside it (a new read model), not into it.
+- **Law learned: when two numbers disagree by rounding, do not pick a rounding — say a clock time.** The
+  rounding inside `news_state` decides when BLOCK begins; moving it to match a list would have moved a threshold.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

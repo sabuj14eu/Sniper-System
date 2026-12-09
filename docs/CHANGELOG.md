@@ -1,3 +1,56 @@
+## 5.271 — the News · macro card: the calendar sentence says the day (events ahead, clock times, the block window), and a display-only "macro readings" table says what stands behind DXY, US10Y and VIX
+
+**No schema change. No migration. No rule, state, window, threshold or rounding moved (a test pins them). The
+decision snapshot's `news` and `macro` are untouched: they are journaled as evidence. Nothing here is a signal,
+a gate, a grade or a vote, and no engine, lane, desk or sender reads the new table (a test searches for it).**
+
+**Why.** Shyam, 9 Dec 2026, the day of the Fed's decision, with the Terminal's card pasted: "do you think this
+good? our news and macro not good maybe" — then, after the box and the bot window were read: "and fix please".
+His word of the same morning was no update until 6 Jan 2027; "fix please" lifts it for this one fix.
+
+**What the card said, and what was true** (block N1 on the box, 14:06:55 UTC; the bot window's note
+`brother-developer · docs/MESSAGE_TO_UI_SIDE_2026-12-09_B.md`):
+- `News risk LOW · calendar CLEAR`, why `Federal Funds Rate in 297 min — outside the window`, beside a list that
+  said `in 296m`. True to both rules; one event with two numbers, and a word that reads as "a quiet day".
+- `US10Y UNKNOWN · STALE`. The row is still sent every 30 minutes; its clock is the sender's `as_of`, which is
+  the last Pine SMART_SCALP (7 Dec 22:00:09 UTC). No Pine alert of any kind had arrived since 8 Dec 14:33 UTC.
+- no line for VIX: no bias row exists; none was ever sent.
+- So the macro part of the card was DXY alone, and DXY's bias comes from a dated broker contract through a
+  sender that checks no candle age.
+
+**Built.**
+- **`news-state-v1`, the sentence only.** CLEAR with HIGH events ahead now reads, for example, `clear now. HIGH
+  ahead for SILVER: FOMC Economic Projections, FOMC Statement, Federal Funds Rate 19:00 UTC; FOMC Press
+  Conference 19:30 UTC. BLOCK 18:15 → 20:15 UTC`. Clock times, not a second minute count. BLOCK keeps its words
+  and ends `· BLOCK until 20:15 UTC`. A time on another UTC date carries its date (`10 Dec 00:30`).
+- **Two keys appended to every branch of the news state:** `high_events` (the HIGH events mapped to the symbol in
+  the next 24 h) and `block_windows` (their windows, merged where they touch: `from`, `to`, `events`, `titles`).
+  They DESCRIBE the rule; the state is still decided event by event, as before (a test walks both edges).
+- **`services/macro_readings.py`, rule `macro-readings-v1`, `GET /api/v1/macro/readings` and a table on
+  `/desk/news-state`.** Per macro symbol:
+  `bias` — LIVE with its trend, STALE with NO trend, NEVER_POSTED, or NO_ROW said aloud;
+  `official` — the newest stored observation of FRED `DGS10` (US10Y) or `VIXCLS` (VIX), the one before it, the
+  difference, its date, its age and FRESH / AGING / STALE on the Stress Monitor's own limits. A daily close
+  published the next business day: not a live quote. DXY has none (FRED's dollar indexes are another instrument);
+  `own_bars` — the platform's newest CLOSED 15m bar of that name, aged with the scanner's own limit;
+  `witness` — where the bias is LIVE and bars exist: AGREE, or DISAGREE when the stamp is fresh while the bars
+  stopped. It tests that one failure and is not a second source of the trend.
+
+**NOT built, on purpose.**
+- **No trend from the official series.** A direction for the yield or VIX would be a new rule; it needs evidence
+  first (`market_map` lets US10Y and DXY vote in a grade).
+- **The word LOW is not changed.** `workspace.news_risk` is read by conditions; its values stay. The sentence
+  beside it now says what is ahead.
+- **The card itself is the Terminal's.** It already prints the news state's sentence, so the calendar part shows
+  there without a change. The macro readings need a line drawn on their side: a note is written for them.
+- **Nothing on the sender's side.** The age check for `DXY_Z6` is the bot window's proposal and Shyam's decision.
+
+**Tests.** `tests/test_news_macro_card_5271.py`, 17 tests (full suite 2942 passed, 50 skipped): the sentence on the Fed's day, merged windows against
+the states at both edges, BLOCK until, another date, every branch's keys, the wire form; the three rows as the
+box stood on 9 Dec, STALE and NO_DATA, the limits held equal to the Stress Monitor's (which this module may not import: its own guard), DISAGREE / AGREE / NOT_COMPARED,
+the bias gate against `scanner.bias_freshness` at the real clock; the route with and without a key, the page;
+and four that nothing else moved.
+
 ## 5.270 — Stress Monitor: silver's own volatility, GOLD and SILVER each read their own word, the gold/silver ratio as a description, measured and missing shown apart, and history loaded once instead of per answer
 
 **No schema change. No migration. Display only, as before: nothing here is a signal or a gate, no engine, lane,

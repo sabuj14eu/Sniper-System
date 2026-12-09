@@ -1,4 +1,98 @@
-## 2026-12-09 (window S, 12:36 UTC) — HIS WORD: MERGE 5.270, FINAL UPDATE, THEN NO UPDATE FOR FOUR WEEKS (UNTIL 6 JAN 2027). D7 GIVEN — OUTPUT NOT SEEN. W16 READ: JOB 2 IS ONE DAY, 8 DEC, 1m. READ THIS ENTRY FIRST
+## 2026-12-09 (window S, 14:50 UTC) — 5.271 BUILT ON HIS "and fix please" (THE NEWS · MACRO CARD), NOT MERGED, NOT ON THE BOX. THE BOT WINDOW: **NO PINE ALERT SINCE 8 DEC 14:33 UTC**; OIL AND US10Y ARE SENT, THEIR STAMP STANDS STILL. READ THIS ENTRY FIRST
+
+- **5.271:** the calendar sentence says the day (events ahead, clock times, the block window); a display-only
+  table `macro-readings-v1` (`GET /api/v1/macro/readings`, `/desk/news-state`). No rule, threshold or journaled
+  field moved. Suite: 2942 passed, 50 skipped (9 min 04 s); the first run failed once — the new module imported the Stress Monitor, which that module's guard test forbids; the import was removed and a test holds the limits equal. Pull request 187 now carries it. **Owed: his word "merge", then block D8
+  (restarts app and sweeper), then its paste.**
+- **THE MAIN FINDING IS THE BOT WINDOW'S, AND IT IS OPEN: no Pine alert of any kind since 8 Dec 14:33:11 UTC.**
+  It fits "TradingView's alerts ended"; it is not proven. Only Shyam can say whether TradingView ended. Until a
+  Pine SMART_SCALP arrives, OIL and US10Y bias stay INVALID — the true reading. NOT SEEN here: the platform's
+  own newest mirrored signal (a read-only block would say it).
+- **Corrected:** my note of 14:08 said OIL and US10Y "stopped". They are sent every 30 minutes; the stamp is the
+  sender's `as_of`. The answer to the brain window is in the blocks file for him to carry.
+- **Open, the bot window's, on his word:** an age check in their bias sender before `DXY_Z6` ends.
+- **Open, the Terminal window's:** drawing the macro readings. The note is in the blocks file.
+- **The freeze** stands for everything else until 6 Jan 2027.
+
+## 2026-12-09 (window S, 14:08 UTC) — N1 READ: THE MACRO PART OF THE CARD IS DXY ALONE. OIL AND US10Y BIAS STOPPED IN THE SAME SECOND (7 DEC 22:00:09 UTC); VIX HAS NO ROW. HIS WORD: "no one fix this macro news" — TRUE. NOTE FOR THE BRAIN WINDOW WRITTEN. READ THIS ENTRY FIRST
+
+- **OPEN (sender's side, the brain window):** why OIL and US10Y stopped together; what US10Y is computed from and
+  since when it is pushed again (our `RETIRED_SYMBOLS` says nothing pushes it — the box says something did on
+  7 Dec); whether VIX was ever sent. The note is in the blocks file for him to carry. Their answer: NOT SEEN.
+- **OPEN (ours, after the freeze or on his word lifting it):** the day's HIGH events and block times beside the
+  word LOW; one rounding for minutes; a macro symbol with no row shown as UNKNOWN; **DGS10 and VIXCLS (already
+  stored for the Stress Monitor) shown on the card as dated daily readings — display-only.** A vote in the grade
+  from them is a rule change and needs evidence first.
+- Calendar on the box: fresh (49 min). FOMC 19:00 and 19:30 UTC, mapped to SILVER and GOLD.
+
+## 2026-12-09 (window S, 14:06 UTC) — HIS QUESTION ON THE TERMINAL'S NEWS · MACRO CARD: FOUR FINDINGS READ IN THE CODE, NOTHING CHANGED (FREEZE). BLOCK N1 GIVEN — OUTPUT NOT SEEN. READ THIS ENTRY FIRST
+
+- **`News risk LOW` on the day of the Fed's decision** is true to `workspace.news_risk` (LOW = no HIGH USD event
+  inside 240 min) and reads as "a quiet day". One word, two facts.
+- **`297 min` and `296m` for one event:** two rounding rules (`news_state` rounds, `decision_snapshot` floors).
+- **`US10Y UNKNOWN · STALE`:** the card is honest; the bias row is older than 24 market-clock hours. Age and
+  sender NOT SEEN until N1.
+- **VIX has no line on the card:** a macro symbol without a row is shown as nothing.
+- Candidates for after 6 Jan 2027, each on his word; written in the blocks file under his question. The card is
+  the Terminal window's, the words and numbers are ours.
+
+## 2026-12-09 (window S, 13:18 UTC) — W17 READ: ALL 30 SERIES REFUSED BY THE PLATFORM'S 48-HOUR RULE, NOTHING CHANGED (MY FAULT). THE REPAIR IS ONE WINDOW, 8+9 DEC 1m, **FROM 12 DEC 00:01 UTC** (W18 WRITTEN, NOT RUN). CME ROUTE DROPPED (MY READING OF HIS WORD). READ THIS ENTRY FIRST
+
+- **JOB 2 — the only work left before the quiet weeks.** `candle_repair.py` refuses a window whose end is inside
+  the last 48 hours; the tool takes whole UTC dates. So: block **W18** (`docs/BLOCKS_2026-12-08_WINDOW_S.md`;
+  Windows VPS, PowerShell, dry run for `--from 2026-12-08 --to 2026-12-09`, its clock guard NOT TESTED) is pasted
+  on or after 12 Dec 00:01 UTC. Then his word + a fresh backup on the Linux box + the apply. Until then the 1m
+  bars of 8 Dec 09:52–09:5x UTC and 9 Dec 03:25–04:21 UTC are missing or different on the platform.
+- **`C:\brotherbot\repair_run.cmd` no longer holds the apply lines of 3 Dec** (W17 rewrote it; the old file is
+  `repair_run_before_W17.cmd`). Starting `BBRepair` now runs a dry run for 8 Dec and nothing else.
+- **The 48-hour rule is not touched.**
+- **13:21 UTC: he pasted W18 early; its guard stopped it (`STOPPED - too early`, nothing written) — the guard is
+  witnessed. The note for the Terminal window is SENT (his word).** Next paste of W18: on or after 12 Dec 00:01 UTC.
+- **His word, 13:11 UTC: "forget sir official. after dowork then tell terminal and then wait 4 weeks".** My
+  reading: the official CME route is dropped (the note to CME is no longer owed); the note for the Terminal
+  window is written in the blocks file for him to carry; then the freeze until 6 Jan 2027.
+- **JOB 4:** unchanged — the sweeper's memory and restart count on the morning of 10 Dec, or with W18 on 12 Dec.
+- **Owed to the Terminal window after the apply:** one line with the counts.
+- **FOUND WHILE CHECKING THIS COMMIT, not caused by it, NOT FIXED (freeze):**
+  `tests/test_control_page_5257.py::test_a_new_ea_signal_sends_one_watch_only_message_and_a_repost_sends_none`
+  fails when the file runs right after `test_analyst_ledger_5208.py`, `test_brain_door_5255.py` and
+  `test_chart_bridge.py` (seen with and without this commit's changes); it passes alone (15 passed) and in the
+  full suite's order (CI). A test that depends on what ran before it. Which of the three leaves the state: NOT READ.
+
+## 2026-12-09 (window S, 13:03 UTC) — 5.270 IS ON THE BOX (D7 READ: `app 5.270  sweeper 5.270  head 16eb907`, 11 OF 18, SILVER MEASURED FROM ITS OWN BARS, 0 TRACEBACKS). THE FREEZE RUNS UNTIL 6 JAN 2027. W17 (WINDOWS, DRY RUN) GIVEN — OUTPUT NOT SEEN. READ THIS ENTRY FIRST
+
+- **CLOSED — 5.270 on the box.** Proof: D7's paste, read back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`. Closed
+  with it: the box holds 2,517 daily SILVER bars; the cost on the box (first answer 5.5 s and 25,121 rows, every
+  repeat 0 rows, about 0.12–0.16 s).
+- **JOB 2:** W17's paste is owed (PowerShell on the Windows VPS; NOT tested here). Then his word + a fresh
+  backup + the apply for 8 Dec 1m; then 9 Dec 03:25–04:21 UTC as a second window.
+- **JOB 4:** the sweeper was recreated about 13:00 UTC on 9 Dec. Read its memory and restart count on the morning
+  of 10 Dec. No restart before.
+- **COMEX — decided on his "you do what is good": NO BUILD during the freeze.** Reasons in the blocks file
+  (nothing weekly is lost by waiting; the official daily series can only start with CME's answer or his own
+  saved files). **Owed by him if he wants the official series:** the note to gcc@cmegroup.com (drafted in the
+  blocks file). **First update after 6 Jan 2027, on his word:** the weekly table + validation + `COLLECTING_HISTORY`.
+  Source report: `docs/COMEX_SILVER_SOURCES_2026-12-09.md`.
+- **His question about a free COMEX account / API:** a CME Group Login is free, the data APIs are bought;
+  whether the warehouse reports are sold there is NOT FOUND. Answer and sources in the blocks file.
+- The freeze, the open decisions and the warning about `BBRepair` stand as written in the entries below.
+
+## 2026-12-09 (window S, 12:47 UTC) — 5.270 IS MERGED (`16eb907`, 12:47 UTC, HIS WORD). D7 GIVEN — ITS PASTE IS OWED. NEW ASK: COMEX SILVER STOCKS — CME REFUSES SCRIPTS IN ITS OWN WORDS; THE FREE HISTORY IS WEEKLY. FINDINGS WRITTEN, NOTHING BUILT. THEN READ THIS ONE
+
+- **5.270:** pull request 186 merged into `claude/quirky-davinci-8wvfxd` as `16eb907` after CI passed on its head
+  `aed5fbe`. The box: 5.269 at 11:56 UTC (D6); 5.270 is NOT WITNESSED until D7's paste is read.
+- **COMEX (his task of 9 Dec, after the freeze word):** `docs/COMEX_SILVER_SOURCES_2026-12-09.md`. CME answered the
+  one request with HTTP 403 and the sentence that scripts and scraping are prohibited by its Data Terms of Use: **a
+  scheduled CME downloader is NOT proposed.** MetalCharts' free CSV: silver weekly, 168 rows, 22 Sep 2023 → 7 Dec
+  2026, one missing week (1 Dec 2025), sums right on every row, no flow columns, a third party's copy not verified
+  against CME; the original is kept in `docs/data/`. No free official daily history was found.
+  **His decision, none taken:** weekly rows stored and shown as WEEKLY (no percentile, no word) · the CME file
+  handed over by hand · his message to CME · MetalCharts' paid daily API · leave NO_SOURCE. Each is an update,
+  and his word of the same day is no update until 6 Jan 2027.
+- Everything in the entry below stands (the freeze, job 2's scope and the warning about `repair_run.cmd`, job 4,
+  job 5, the open decisions).
+
+## 2026-12-09 (window S, 12:36 UTC) — HIS WORD: MERGE 5.270, FINAL UPDATE, THEN NO UPDATE FOR FOUR WEEKS (UNTIL 6 JAN 2027). D7 GIVEN — OUTPUT NOT SEEN. W16 READ: JOB 2 IS ONE DAY, 8 DEC, 1m. THEN READ THIS ONE
 
 - **5.270:** merged on his word right after this commit (the merge commit did not exist when this line was
   written: read `git log` on the box branch). **D7** (update block, tested with stand-ins and real readers) is in

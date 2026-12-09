@@ -35,5 +35,51 @@
   </tbody>
 </table>
 </div>
+{# 🌐 MACRO READINGS (5.271, macro-readings-v1) — display only. What stands behind DXY, US10Y and VIX. #}
+<h2 id="macro-readings" class="text-lg font-bold text-white mt-6 mb-1">🌐 Macro readings — what stands behind DXY, US10Y and VIX</h2>
+<p class="text-xs text-slate-500 mb-2">{{ m.rule }} · {{ m.bias_live }} of {{ m.bias_of }} with a live bias · as of {{ m.as_of.strftime('%d %b %H:%M:%S') }} UTC ·
+  <b class="text-slate-300">{{ m.authority }}.</b></p>
+<div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl">
+<table class="w-full text-sm">
+  <thead class="text-[11px] uppercase text-slate-500"><tr>
+    <th class="text-left p-2">symbol</th><th class="text-left p-2">bias row (sent)</th><th class="text-left p-2">official daily series (stored)</th><th class="text-left p-2">the platform's own bars</th><th class="text-left p-2">stamp against bars</th></tr></thead>
+  <tbody>
+  {% for r in m.rows %}
+  <tr class="border-t border-slate-800 align-top" data-macro="{{ r.symbol }}">
+    <td class="p-2 font-mono text-slate-200">{{ r.symbol }}</td>
+    <td class="p-2 text-xs">
+      <span class="px-2 py-0.5 rounded font-bold {{ 'bg-emerald-500/15 text-emerald-300' if r.bias.state == 'LIVE' else 'bg-amber-500/15 text-amber-300' }}">{{ r.bias.state }}</span>
+      {% if r.bias.trend %}<span class="text-slate-200"> {{ r.bias.trend }}</span>{% endif %}
+      {% if r.bias.stamp %}<div class="text-slate-500">stamp {{ r.bias.stamp.strftime('%d %b %H:%M') }} UTC · {{ r.bias.age_h }} h of {{ r.bias.limit_h }} h</div>{% endif %}
+      {% if r.bias.why %}<div class="text-slate-400">{{ r.bias.why }}</div>{% endif %}
+    </td>
+    <td class="p-2 text-xs">
+      {% if r.official %}
+        <div class="text-slate-300">{{ r.official.name }}</div>
+        {% if r.official.value is not none %}
+          <span class="text-slate-100 font-mono">{{ r.official.value }}</span> <span class="text-slate-500">{{ r.official.unit }}</span>
+          <span class="px-1.5 py-0.5 rounded {{ 'bg-slate-700 text-slate-200' if r.official.state == 'MEASURED' else 'bg-amber-500/15 text-amber-300' }}">{{ r.official.freshness }}</span>
+          <div class="text-slate-500">as of {{ r.official.as_of }} · {{ r.official.age_days }} day(s) old, limit {{ r.official.limit_days }}{% if r.official.previous is not none %} · before it {{ r.official.previous }} on {{ r.official.previous_as_of }} (change {{ '%+.2f' % r.official.change }}){% endif %}</div>
+        {% else %}<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">{{ r.official.state }}</span>{% endif %}
+        {% if r.official.why %}<div class="text-slate-400">{{ r.official.why }}</div>{% endif %}
+        <div class="text-slate-500">{{ r.official.meaning }}</div>
+      {% else %}<span class="text-slate-500">no official daily series is stored for {{ r.symbol }}</span>{% endif %}
+    </td>
+    <td class="p-2 text-xs">
+      <span class="px-1.5 py-0.5 rounded {{ 'bg-slate-700 text-slate-200' if r.own_bars.state == 'LIVE' else 'bg-amber-500/15 text-amber-300' }}">{{ r.own_bars.state }}</span>
+      {% if r.own_bars.newest_bar %}<div class="text-slate-500">{{ r.own_bars.tf }} bar of {{ r.own_bars.newest_bar.strftime('%d %b %H:%M') }} UTC · {{ r.own_bars.age_min }} min, limit {{ r.own_bars.limit_min }}{% if r.own_bars.source %} · {{ r.own_bars.source }}{% endif %}</div>{% endif %}
+      {% if r.own_bars.why %}<div class="text-slate-400">{{ r.own_bars.why }}</div>{% endif %}
+    </td>
+    <td class="p-2 text-xs">
+      <span class="px-1.5 py-0.5 rounded font-bold {{ {'AGREE':'bg-emerald-500/15 text-emerald-300','DISAGREE':'bg-rose-500/15 text-rose-300'}.get(r.witness.word, 'bg-slate-700 text-slate-300') }}">{{ r.witness.word }}</span>
+      <div class="text-slate-400">{{ r.witness.why }}</div>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="text-[11px] text-slate-500 mt-2">The same reading for a program: <code class="text-slate-300">GET /api/v1/macro/readings</code>. The stamp test catches one failure only: a bias stamp that stays fresh over candles that ended.</p>
+
 <p class="text-[11px] text-slate-500 mt-3">For a bot: <code class="text-slate-300">GET /api/v1/news/state?symbols=GOLD,SILVER</code> with an API key or the brain secret. Two calendars agreeing is the standard — this one is a witness, not the judge.</p>
 {% endblock %}
