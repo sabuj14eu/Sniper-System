@@ -1,3 +1,9 @@
+## 2026-12-09 (window S, 15:03 UTC) — 5.271 IS MERGED (`429a05f`, 15:01 UTC, HIS WORD). D8 GIVEN — ITS PASTE IS OWED. THE BOX IS AT 5.270 UNTIL THEN. READ THIS ENTRY FIRST
+
+- D8 (blocks file) restarts app and sweeper. After its paste: read it back; Job 4's clock starts at that minute.
+- The Terminal needs nothing for the update; the note about the macro readings is his to carry.
+- Everything in the entry below stands.
+
 ## 2026-12-09 (window S, 14:50 UTC) — 5.271 BUILT ON HIS "and fix please" (THE NEWS · MACRO CARD), NOT MERGED, NOT ON THE BOX. THE BOT WINDOW: **NO PINE ALERT SINCE 8 DEC 14:33 UTC**; OIL AND US10Y ARE SENT, THEIR STAMP STANDS STILL. READ THIS ENTRY FIRST
 
 - **5.271:** the calendar sentence says the day (events ahead, clock times, the block window); a display-only

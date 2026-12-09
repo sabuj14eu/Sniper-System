@@ -1043,9 +1043,9 @@ cd /srv/brotherbot && echo "== D8: update the box to 5.271 (RESTARTS app and swe
 ```
 
 **What correct output looks like.**
-- `running 5.270   head before 607739d` or a later docs commit · `app log of 5.270 kept: … lines` · the sweeper's
+- `running 5.270   head before 16eb907` (the box's head since D7) · `app log of 5.270 kept: … lines` · the sweeper's
   memory and `restarts=0` BEFORE the restart (Job 4's last reading of this run).
-- `app 5.271  sweeper 5.271  head <the merge commit>`.
+- `app 5.271  sweeper 5.271  head 429a05f`.
 - `news state: http 200 news-state-v1 | calendar post age min <under 180>`, then four rows. Before 18:15 UTC:
   SILVER and GOLD `CLEAR    clear now. HIGH ahead for …: … 19:00 UTC; FOMC Press Conference 19:30 UTC. BLOCK
   18:15 → 20:15 UTC | windows [('12-09T18:15', '12-09T20:15', 4)]`. Between 18:15 and 20:15: `BLOCK … · BLOCK
@@ -1058,4 +1058,15 @@ cd /srv/brotherbot && echo "== D8: update the box to 5.271 (RESTARTS app and swe
 - `== D8 STOPPED …`: nothing after the failed step ran; paste everything.
 
 **It restarts the sweeper too**, so that both report one version. Job 4's clock starts again at that minute.
+
+## 5.271 MERGED ON HIS WORD ("merge and give D8 and tell if need anything to do terminal", 9 Dec) — `429a05f`, 15:01 UTC. D8 GIVEN — NOT WITNESSED
+
+Pull request 187 was merged into `claude/quirky-davinci-8wvfxd` as `429a05f` after GitHub's tests passed on its
+head `bb14d24` (both runs success, 15:01 UTC). The branch holds `VERSION = "5.271"`. **The box is at 5.270 until
+D8's paste is read.** Two expected lines of D8 above were corrected after the merge: the box's head before is
+`16eb907`, after it `429a05f`.
+
+**The Terminal: nothing has to be done for the update.** The calendar sentence arrives on their card by itself
+(they print `news_state.reason`). Drawing the macro readings is their choice and their work; the note above is
+what he carries to them. Nothing on the Terminal's box is restarted or rebuilt by D8.
 
