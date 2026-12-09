@@ -1,3 +1,78 @@
+## 2026-12-09 (window S, 16:38 UTC) — PR 188 MERGED ON HIS WORD (`abb264c`, DOCUMENTS AND ONE TEST; THE BOX STAYS 5.271). THE TERMINAL DRAWS THE MACRO READINGS (THEIR 2.33.0, MERGED THERE, UPDATE PENDING). L1 (READ-ONLY) GIVEN, OPTIONAL. READ THIS ENTRY FIRST, THEN THE ONE BELOW
+
+- **Merged:** pull request 188 on Shyam's word "so marge", 16:35 UTC. No platform code; no update of the box.
+- **Terminal window, their word (two notes, in the blocks file):** macro readings built by the five drawing
+  rules as Terminal 2.33.0, merged there, update of their box pending; stress box 2.32.0 on their box; the US10Y
+  list row stays RETIRED. The three things they owed us (version, first words, request counter) are given.
+- **Their counter: 5.4 GETs a second with a browser open; ours was "about 2 a second".** Explained by
+  arithmetic in the blocks file: ours counted `market/candles` only, with no browser; 1,255 − 720 (Market Watch)
+  = 535 per 5 minutes = 6,420 an hour = our floor. **NOT SEEN on our box:** the 48 unanswered and 5 slow requests
+  of their 2 h 26 min, and whether this rate gives any 5xx or `QueuePool limit` line since 15:05 UTC — block L1.
+- **OPEN — theirs, Shyam's word:** the Market Watch asks the newest 1m bar of every symbol each 15 s (about 720
+  of 1,255 candle reads per 5 minutes while a browser is open). Not changed. Nothing on the platform is proposed
+  for it during the freeze.
+- **Shyam's two questions of about 15:30 UTC (answers in the blocks file, nothing built):** TradingView is still
+  the only sender the brain and v7 hear; the switch waits for the bot window's matched-fire count and is his
+  decision. A forecasting model is Phase 3 of the locked plan; Turning Point on 1h already ended NO ROBUST EDGE.
+- **L1 READ (box 16:38 UTC):** 0 restarts, 0 answers 5xx, 0 `QueuePool limit` lines at about 9 requests a second
+  (candle reads 4.1–4.5 a second — the Terminal's count confirmed). Sweeper 795.8 MiB of 3 GiB after 1 h 34 min.
+  ONE stall of about 11 s at 16:17 UTC (four routes in the same 3 seconds) — the Terminal's update to 2.33.0 ran
+  on this same box; cause likely, NOT PROVEN. **15 Traceback lines NOT EXPLAINED** — block L2, not yet given.
+- **E1 READ (box 16:51 UTC):** the EA posts every day (56 rows in 7 days, label `BS-MT5`, families `PB-` and
+  `SS-`); the brain's mirror shows NO EA alert in 7 days; three WATCH ONLY messages in 7 days, each accepted by
+  Telegram; today's four EA pullback rows have no Telegram record — the rule sends on `event: fired` only.
+  Pine alerts reach the brain again (USDJPY 15:17, SILVER 16:17, both approved). **NEW: the EA's journal says
+  placed / executed / closed — it appears to trade an account of its own (which: NOT SEEN); then the head
+  `WATCH ONLY - NOT TRADED` is a false word for those rows. Ask the bot window. No change without his word.**
+  My column `ea_fired` undercounts (reads the row's last line) — not to be used. Block E2 given (door log).
+- **E2 READ (box 17:01 UTC) — WHY THE EA'S PULLBACKS SEND NO MESSAGE:** the EA (one label `BS-MT5`, `pine_ver
+  18.12`) posts `fired` only for a smart scalp (6 ids in 7 days); a pullback arrives `placed` (36 ids) and the
+  rule hears `fired` only. **The EA trades** (fired → executed → closed in its own journal; keys `lots`,
+  `magic`, `account_mode`) — the head `NOT TRADED` is false for such rows. **ASKED OF SHYAM, NOT BUILT:** a
+  WATCH ONLY message at a pullback's first `placed` and at `executed`, and a true head line — his yes and the
+  freeze lifted for it. E3 (given) prints `ea_version` and `account_mode`. For the bot window: one id used for
+  two symbols; `placed` re-posted every 15 minutes; a double dash in SELL ids. Pull request 189 (draft) holds
+  these documents.
+- **E3 READ (box 17:12 UTC) — TWO EA BUILDS UNDER ONE LABEL:** `18.12-mt5.2` (338 posts) and `18.12-mt5.5` (106),
+  both `BS-MT5`, magic 180918, `demo`, both posting and both trading on 9 Dec. They send the same signal id, so
+  ONE platform row carries two EAs' lines (status = whoever posted last). **OPEN — bot window (note given):**
+  which build is meant to run, which accounts, stop `mt5.2`? **OPEN — ours, his yes, not in the freeze:** the
+  row's identity does not hold the build or the account. The older item "the MT5 sensor's repeated posts" has a
+  likely cause here (two builds), not proven for those posts.
+- **THE BOT WINDOW ANSWERED (17:34–18:00 UTC, in the blocks file):** `mt5.5` is the build meant to run; `mt5.2`
+  is an old build in a hidden process; both on ONE demo account in `C:\MT5_sensor`; the EA has one door (ours),
+  no line to the brain. Stop of `mt5.2`: their advice yes, Shyam's decision, nothing stopped. **Pine's silence
+  of 8–9 Dec is explained: the TradingView alerts had EXPIRED; Shyam re-activated them on 9 Dec** (first brain
+  row after the gap at our door 15:17:43 UTC). TradingView runs to 10 January (his word). Their five reads:
+  block E4 (given, read-only). Magic is not stored in `trades`.
+- **E4 READ (box 18:04 UTC), note given for the bot window:** the hidden process is `mt5.2` by two witnesses
+  (BTCUSD `placed` 47069.53 at 17:00:01, 17:15:03, 17:30:01, all `mt5.2`); each build reports an executed
+  silver BUY with no close line; `mt5.2` also holds two pending limits — **what a stop leaves behind is the bot
+  window's to answer before Shyam decides.** Pine pullbacks approved since the gap: USDJPY 15:17, SILVER 16:17,
+  GOLD 17:17, XRP 18:00. `BS18-` comments: 0 on both accounts — the sensor's demo account is not registered
+  here, its trades are in none of our tables. The door's thousands of posts a day are `NQ-EA` (9,469 in 30 h).
+- **BOT WINDOW 18:24 UTC — "TRADED TWICE" IS NOT KNOWN:** one broker order can be reported by both builds under
+  one id (the EA owns by magic and symbol, the id is cut from the order's comment). My sentences "each closed a
+  trade of its own" and "two open silver positions" are WITHDRAWN (blocks file). One position or two: only the
+  sensor account's trade list says; it is not registered here. No box update is needed (asked by Shyam about 18:25 UTC).
+- **THE BOT WINDOW SLEEPS UNTIL ABOUT 23 DEC (their 18:45 note, blocks file).** Left running: both EA builds on
+  one demo account (nothing stopped; if only `mt5.2` lines remain, the old build is alone — E4 shows it).
+  **WATCH FROM ABOUT 14 DEC — DXY:** their bias reads the dated contract `DXY_Z6` and checks no candle age; a
+  fresh stamp can then stand over dead candles. Our page says DISAGREE on the DXY line when our own DXY bars
+  stop under a live stamp (5.271) — display only; the snapshot's gate still passes the bias on its stamp. A
+  gate change is Shyam's word, not in the freeze. NOT KNOWN: whether our own DXY bars come from that contract.
+  OIL / US10Y bias stay stale until a Pine SMART_SCALP. Pine ends 10 January; the EA's door to the brain is
+  not built and starts at their wake.
+- **HIS DIRECTION, 9 Dec:** "in future we should not depend on pine" — the EA on IC Markets' own prices. Already
+  his decision of 11 Oct. Not a platform step today; the two platform changes of 6 Dec (approved message for a
+  row the EA stored first; sender named on the row) stand before that day and need his yes and the freeze lifted.
+- **HIS QUESTION — why no EA V18 signal, and the indicator's alert:** answered from code and record (the EA is in
+  shadow at the brain; the platform sends one WATCH ONLY message per fired EA row; the indicator's message is
+  the Terminal's). **NOT SEEN:** whether the EA posted anything this week — block E1 (given, read-only).
+- **Unchanged:** JOB 2 waits for W18 on or after 12 Dec 00:01 UTC, then his word and a fresh backup. JOB 4:
+  app and sweeper recreated 15:04 UTC; L1 gave the first reading. JOB 5 untouched. The freeze stands to
+  6 Jan 2027.
+
 ## 2026-12-09 (window S, 15:07 UTC) — 5.271 IS ON THE BOX (D8 READ: `app 5.271  sweeper 5.271  head 429a05f`, 0 TRACEBACKS). OFFICIAL US10Y AND VIX ARE SHOWN WITH THEIR DATES. READ THIS ENTRY FIRST
 
 - **CLOSED — 5.271 on the box.** Proof: D8's paste, read back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`.
