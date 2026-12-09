@@ -1,4 +1,4 @@
-## 2026-12-09 (window S, 15:03 UTC) — 5.271 IS MERGED (`429a05f`, 15:01 UTC, HIS WORD). D8 GIVEN — ITS PASTE IS OWED. THE BOX IS AT 5.270 UNTIL THEN. READ THIS ENTRY FIRST
+## 2026-12-09 (window S, 15:01 UTC) — 5.271 IS MERGED (`429a05f`, 15:01 UTC, HIS WORD). D8 GIVEN — ITS PASTE IS OWED. THE BOX IS AT 5.270 UNTIL THEN. READ THIS ENTRY FIRST
 
 - D8 (blocks file) restarts app and sweeper. After its paste: read it back; Job 4's clock starts at that minute.
 - The Terminal needs nothing for the update; the note about the macro readings is his to carry.
