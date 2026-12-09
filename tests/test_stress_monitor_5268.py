@@ -416,7 +416,10 @@ class TestWhatThePlatformAdded:
         today = NOW.date()
         put([500.0], last=today, hour=21)                    # opened an hour before NOW: still forming
         ind = SM._indicator(db, self.IND, NOW, {})
-        assert ind["as_of"] == LAST.isoformat() and ind["detail"]["forming_bars"] == 1 and ind["word"] == "NORMAL"
+        # 5.269: the newest CLOSED bar opened on LAST at 22:00 and closed at NOW (8 Dec 22:00): it is dated 8 Dec,
+        # the last UTC day it traded in. This line pinned `LAST` (7 Dec, the day it OPENED) until the box showed it.
+        assert ind["as_of"] == NOW.date().isoformat() and ind["age_days"] == 0
+        assert ind["detail"]["forming_bars"] == 1 and ind["word"] == "NORMAL"
 
     def test_a_hole_in_the_window_gives_no_word(self, bars):
         db, put = bars

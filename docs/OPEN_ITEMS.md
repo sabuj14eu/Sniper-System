@@ -1,3 +1,28 @@
+## 2026-12-09 (window S, 11:43 UTC) — M2 READ: JOB 1 PROVEN, JOB 3 READ (NO EDGE). 5.269 (THE DATE FAULT OF 5.268) BUILT ON HIS WORD. JOB 2: THE REPAIR LIST IS SMALLER AND KNOWN IN SIZE. READ THIS ENTRY FIRST
+
+- **JOB 1 — CLOSED. Proof: M2 part 1, read-back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`.** 5.267 ran 14 h 05 m:
+  three hours at 2,690–3,180 candle reads per 10 minutes (the stall's load) and eleven at the Terminal's floor
+  (about 1,150), `queuepool=0` in every hour. No pool number moved. Hidden: hourly averages.
+- **JOB 3 — CLOSED AS A READING: NO EDGE.** Three identical runs. The plan loses on any name (control −0.13 to −0.19
+  R, PF 0.80–0.72); five scans lose with it, D6 ALARM cannot be told from zero, D4 never fired. Holdout sealed.
+  **Two findings left with Shyam, nothing changed:** (1) the row's sentence "the interval reaches 0" is false for
+  five scans whose interval is wholly below 0 — one word, two facts, in `stockhunter/research/stats.verdict`;
+  (2) D4 TIGHTEST is coded as scans 1 AND 2 AND 3, and scans 2 and 3 want opposite volume — it cannot fire. Whether
+  his wording meant ALL or ANY is his to say; a change is a new registered variant.
+- **JOB 2 — OPEN.** Broker link back. The outside witness (report 7): MISSING 154, DIFFERENT 25, SHIFTED 0, clock
+  AGREE, 28 of 300 series, all made on 8 Dec (the five reports before are MATCH). **"BNB 15m of 4–5 Dec" is not a
+  hole against MT5** (three MATCH reports cover it). The cut of 8 Dec 17:56 was filled by the reporter (BTC shows no
+  hole there). **New: 9 Dec 03:25–04:21, 57 minutes of 1m for every symbol** — repaired only after the day is over.
+  NEXT: a read-only block on the WINDOWS box (the tool files' hashes, the repair task, the offending bars in
+  `compare_daily.txt`), then the R2 dry run for 8 Dec; apply only on his word with a fresh backup.
+- **JOB 4 — OPEN:** D6 recreates the sweeper again. Read its memory and restart count on the morning of 10 Dec.
+- **JOB 5 — untouched, his yes item by item.** `applog-before-5.267.log` is on the box (345,647 lines).
+- **5.269 — `pytest -q`: 2878 passed, 50 skipped. Merged on his word of 9 Dec ("Build and marge"); D6 given, its output NOT SEEN.** One label: a daily bar
+  is dated by the last UTC day it traded in. Until D6's paste is read the box runs 5.268 and shows `as_of` one day
+  old on the six volatility readings.
+- **The Terminal window:** the note of 11:35 UTC (5.268 on the box, the first words, the date fault) was given to
+  Shyam. Owed by them after they build the box: version, first words, call rate.
+
 ## 2026-12-09 (window S, 11:35 UTC) — M1 READ: 5.267 RAN 14 HOURS WITH 0 QUEUEPOOL LINES; 52834417 HAS ITS BROKER; THE STRESS MONITOR ANSWERS (10 OF 17). NEW: A SECOND CUT ON 9 DEC 03:26–06:05, INC-0073 OPEN, AND A DATE FAULT OF MINE IN 5.268. M2 GIVEN — OUTPUT NOT SEEN. READ THIS ENTRY FIRST
 
 - **JOB 1 (the stall fix):** D5 ran at about 10:48 UTC on 9 Dec, so 5.267 ran the night: 8 Dec 20:42:48 → 9 Dec

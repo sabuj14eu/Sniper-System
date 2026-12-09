@@ -283,3 +283,131 @@ scans' drawdown or the by-market-regime cut, and tables e–g read the NEWEST ru
    never a target. i: `holdout_spends` 0 of regime H = the holdout is sealed.
 7. Not in the rows, from the code: the universe is today's admitted list, delisted names absent (survivorship bias,
    which flatters every number here, the control included).
+
+---
+
+## M2 READ-BACK (his paste; box clock 2026-12-09 11:31:27 UTC)
+
+**JOB 1 — THE STALL FIX: PROVEN BY HIS RULE** ("every line `queuepool=0` with the Terminal reading in the thousands").
+
+| hours (UTC) | `market_candles` per hour | per 10 minutes | queuepool |
+|---|---|---|---|
+| 8 Dec 20:42–21:00 | 4,063 in 17 min | about 2,360 | 0 |
+| 21:00 / 22:00 / 23:00 | 16,122 / **19,067** / 16,804 | 2,690 / **3,180** / 2,800 | 0 |
+| 9 Dec 00:00 → 10:47 (eleven hours) | 6,420 – 7,288 | 1,070 – 1,215 | 0 |
+
+- **Three hours at the load of the stall's evening** (the stall of 18:20 came at 3,000–3,850 per 10 minutes; the
+  22:00 hour is over my line of 18,000) **and eleven hours at the Terminal's floor: no QueuePool line in any of
+  them.** Before 5.267 the same evening load gave 5 and 11 QueuePool lines within the 17:00 hour.
+- **The Terminal's own number is confirmed by ours:** it said its floor is 2 reads a second with no browser = 7,200
+  an hour; we counted 6,420–7,288 in every hour from 00:00. The evening's higher rate ended at 00:00 UTC: open
+  charts (or its cache fault), as it said.
+- The two slow pages: `10.9s GET /live` at 20:53:02 and `14.0s GET /api/v1/news/calendar` at 21:17:19 — both heavy
+  pages, both in the loaded hours, neither 30 s, queuepool 0. Not the stall's shape. One `5xx` in the 09:00 hour:
+  which route, NOT SEEN.
+- **WHAT THE PASTE HIDES:** an hour's average; the heaviest 10 minutes inside 22:00 is not seen.
+- **No pool number was moved.**
+
+**JOB 2 — what is broken, counted by the outside witness (report 7, 02:14 UTC on 9 Dec, tool 1.1.1, by an admin's key):**
+
+- 300 series (30 symbols × 1m, 15m, 1h, 4h, 1d × two windows), 295,106 bars compared: **294,927 identical, MISSING
+  154, DIFFERENT 25, EXTRA 0, SHIFTED 0, clock AGREE**, 28 series differ. (154 + 25 + 294,927 = 295,106: the counts
+  agree with themselves.) **No clock question: these are holes and 25 bars with other prices.** The five reports
+  before it (4 → 8 Dec) are all MATCH, 300 of 300, missing 0.
+- **So everything the witness found was made on 8 Dec**, and **"BNB 15m of 4–5 Dec" is NOT a hole against MT5:**
+  15m is one of the witness's timeframes and three reports whose window held 4–5 Dec say MATCH. What the platform
+  lacks there MT5 lacks too. It leaves the repair list unless the dry run says otherwise.
+- **BTC, to the minute (it trades every minute):** 8 Dec 09:53–09:57 (5 minutes) and 21:59 (1); **nothing from
+  17:56 — the cut of 8 Dec (INC-0071, 17:57:23 → 18:43:34, 46 minutes) was filled by the reporter after the
+  reconnect.** BTC's count agrees: 1,434 = 1,440 − 6.
+- **9 Dec, new: BTC lacks 03:25 → 04:21, 57 minutes** (INC-0074, 03:26:34 → 06:05:36). The other symbols' counts say
+  the same size (FX 634 of 691 minutes so far = 57 short). The cut lasted 2 h 39 m and only its first 57 minutes
+  are missing: the reporter sent the last ~100 one-minute bars again when it came back — **read from the two cuts'
+  sizes, NOT read in the reporter's code.** The witness has not counted this hole yet (its report was 02:14); the
+  report of 10 Dec will, at about 57 × 30 bars.
+- **THE REPAIR LIST NOW:** 8 Dec, 1m (and whatever the witness's 28 series name): 154 missing + 25 different. 9 Dec,
+  1m, 03:25–04:21: after the day is over (10 Dec). The bars themselves are named only in `compare_daily.txt` on the
+  Windows box: NOT READ.
+- Per-symbol counts 7 Dec against 8 Dec (VIX −83, ADA −57, DOT −37, AAPL +14, NVDA +188): thin markets, a size and
+  not a hole; the witness's 154 for all 300 series is the measure.
+
+**JOB 3 — WHAT S4'S ROWS SAY: NO EDGE. A full result.**
+
+- **The run:** 96 rows = THREE runs (12 stamps, 16:23:39 → 16:47:41 UTC on 8 Dec) × four cost passes × (seven scans +
+  the control). **All three gave the same answer in every one of the 32 cells** (`answers_differ 0`). COMPLETE.
+  Code stamp `unknown-in-container (app version …)`: the container has no git, so the rows name the version, not a
+  commit — config `d019b23500e2`, registry `03fc9c259950`, data `6ee5bc3d3d2e`.
+- **The data:** daily bars 30 Nov 2021 → 4 Dec 2026, 1,259 sessions, no calendar hole, 1,724 names read, 1,677 with
+  history, 1,277,278 eligible name-days; nothing after the 23/5 start. Train 12 Dec 2022 → 2 May 2025; validation 6
+  May 2025 → 19 Feb 2026; **holdout 23 Feb → 4 Dec 2026: sealed, 0 spends.**
+- **The plan every row trades** (long only): buy stop above the scan day's high, stop at its low, targets 1 R and
+  2 R, filled the next session or not at all, out after 5 sessions.
+- **The control (that plan on a sample of every admitted name, no scan): it LOSES.** Validation n 12,631: −0.13 R a
+  trade at the cheapest cost, −0.19 R at the dearest, PF 0.80 → 0.72, wins 38 %, the whole 95 % interval under 0.
+  Costs alone are 0.08–0.14 R a trade.
+- **The seven scans, validation, cheapest → dearest cost:**
+
+| scan | n | mean R a trade | 95 % interval (cheapest) | PF | against the control | word |
+|---|---|---|---|---|---|---|
+| D1 UPTREND | 16,641 | −0.10 → −0.16 | [−0.162, −0.038] | 0.84 → 0.77 | +0.03 | NO EDGE: loses |
+| D2 KNOCKING | 7,783 | −0.09 → −0.14 | [−0.139, −0.040] | 0.85 → 0.76 | +0.04 | NO EDGE: loses |
+| D3 QUIET | 2,306 | −0.44 → −0.53 | [−0.583, −0.267] | 0.49 → 0.42 | −0.31 | NO EDGE: loses, worse than no scan |
+| D4 TIGHTEST | 0 (train 1) | — | — | — | — | INCONCLUSIVE: it never fired |
+| D5 RS | 30,988 | −0.06 → −0.12 | [−0.123, −0.001] | 0.90 → 0.82 | +0.07 | NO EDGE: loses |
+| D6 ALARM | 2,691 | −0.01 → −0.04 | [−0.065, +0.042] | 0.97 → 0.90 | +0.12 → +0.15 | NO EDGE: cannot be told from zero |
+| D7 SURFERS | 30,026 | −0.13 → −0.19 | [−0.187, −0.065] | 0.80 → 0.72 | 0.00 | NO EDGE: loses, same as no scan |
+
+- **Plainly:** no scan makes this plan pay. Five lose with the whole interval under zero in train AND validation;
+  the best, D6 (the breakout alarm), is 0.12–0.15 R better than no scan and still not above zero at any cost; D7 is
+  the control. Holm p is 1.0 everywhere. Nothing may spend the holdout. Survivorship (today's list, no delisted
+  names) flatters every number, the control included — so the truth is no better than this.
+- **What the rows do NOT say:** that the scans are useless as FILTERS. Four of them pick slightly better than no
+  scan (+0.03 to +0.15 R). That is a note, one population, with this one plan: a hypothesis, never a rule.
+- **TWO THINGS FOUND WHILE READING, neither changed (frozen research code; his decision):**
+  1. **The sentence is wrong for five scans.** The rows say `the 95 % interval of net expectancy reaches 0
+     (validation [-0.217, -0.093])`. That interval does not reach 0: it is wholly below it. One word, NO EDGE, and
+     one sentence carry two facts — "cannot be told from zero" (D6) and "loses, with confidence" (the other five).
+     The verdict is right; its reason is worded for the first case only (`stats.verdict`: `ci_lo <= 0`).
+  2. **D4 TIGHTEST cannot fire as written.** The code makes it scans 1 AND 2 AND 3 on the same day plus the
+     narrowest range of 7. Scan 2 wants the day's volume ABOVE its 20-day average; scan 3 wants it BELOW half its
+     50-day average. One trade in 3.4 years of 1,677 names. INCONCLUSIVE here is not "a rare pattern", it is a rule
+     that contradicts itself — or my reading of his wording of 5 Nov ("an intersection") is wrong and it meant ANY
+     of the three. NOT KNOWN which; a change is a new registered variant, his call.
+- **No win-rate target is built.** The win rates are printed (28–44 %) and decide nothing.
+
+**JOB 4:** not in this paste. The sweeper is recreated again by D6 (5.269); a read on the morning of 10 Dec has a
+night behind it if nothing restarts it after D6.
+
+---
+
+## D6 — update the box to 5.269 (his word, 9 Dec: "Build and marge then give final update command for box"). Linux box: vmi3221804. RESTARTS app and sweeper (ONE line)
+
+**Witnessed live before this command was written (M1 11:24:32 and M2 11:31:27 UTC, his pastes):** branch
+`claude/quirky-davinci-8wvfxd`, head `6033070`, app 5.268, sweeper 5.268, the route answering. The block checks the
+branch and the running version again itself and stops if either is not that.
+
+```
+cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v" && { [ "$v" = "5.268" ] || [ "$v" = "5.269" ] ; } && { [ "$v" = "5.269" ] || docker compose logs -t --no-log-prefix app > "$HOME/applog-before-5.269.log" 2>&1 < /dev/null ; } && echo "app log kept: $(wc -l < "$HOME/applog-before-5.269.log") lines in $HOME/applog-before-5.269.log   QueuePool lines in it: $(grep -cF 'QueuePool limit' "$HOME/applog-before-5.269.log")   slow pages in it: $(grep -cF 'SLOW PAGE' "$HOME/applog-before-5.269.log")" && docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' brotherbot-sweeper-1 < /dev/null && docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}}' brotherbot-sweeper-1 < /dev/null && git pull --ff-only && grep -q 'VERSION = "5.269"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && echo "-- the stress route after the update: every as_of of a volatility reading must be one day later than before --" && docker compose exec -T app python -c "import httpx; from app.config import get_settings as g; r=httpx.get('http://127.0.0.1:8000/api/v1/market/stress?symbols=XAUUSD,XAGUSD,EURUSD,BTCUSD,NAS100,US30,OIL,NOSUCH', headers={'X-Brain-Secret': g().brain_webhook_secret or 'none'}, timeout=40); b=r.json() if r.status_code==200 else {}; print('stress route: http', r.status_code, 'rule', b.get('rule'), '|', b.get('coverage'), '| computed_at', b.get('computed_at')); [print(' ', m['label'].ljust(9), m['display']) or [print('     ', i['key'].ljust(15), 'ADDED' if i['added'] else 'named', i['state'].ljust(19), 'value', i['value'], 'as_of', i['as_of'], 'age_d', i['age_days'], 'pct', i['pct'], 'n', i['n'], 'from', i['history_from'], '|', (i['why'] or '')[:110]) for i in m['indicators'] if i['source']] for m in b.get('modules', [])]; [print('  asset', a['asked'], '->', a['stored_as'], a['module'], '|', a['display']) for a in (b.get('assets') or [])]" < /dev/null
+```
+
+**It is D5 with the numbers moved** (5.268 → 5.269, the kept log is `applog-before-5.269.log`) **and one read
+added at the end**: the stress route asked from inside the app (M1's part 8, the text that ran on the box at 11:24).
+**What it does, in order:** refuses on another branch; refuses unless the app runs 5.268 or 5.269; keeps the app's
+whole log in `$HOME/applog-before-5.269.log` (not on a second run); prints the sweeper's memory and start time;
+`git pull --ff-only`; refuses unless the pull brought 5.269; builds app (no cache) and sweeper; restarts BOTH; waits
+60 s; prints the versions; asks the route.
+**Correct output:** `running 5.268` · `app log kept: N lines …   QueuePool lines in it: 0   slow pages in it: 1 or
+more` · the sweeper's two lines · the pull · the build · three `Started` lines · **`app 5.269  sweeper 5.269  head
+<7 characters>`** · `stress route: http 200 … 10 of 17 indicators measured` · and on every line marked `ADDED` from
+the candle table (`GOLD_VOL`, `EURUSD_VOL`, `BTC_VOL`, `US100_VOL`) **`as_of 2026-12-08 … age_d 1`** where M1 showed
+`2026-12-07 … age_d 2` (after 22:00 UTC today: `2026-12-09 … age_d 0`). `value`, `pct` and `n` of those four lines
+must be the SAME numbers as in M1 (1.74357 / 93.6 / 2563 for gold) unless a new daily bar has closed. `YIELD_VOL`,
+`WTI_VOL` and the five named readings do not move at all.
+**Tested here:** shell syntax; five runs against a fake `docker` and `git` — from 5.268 (every line above printed,
+exit 0); a second run on 5.269 (the kept log is not overwritten); on another branch (stops, nothing done); with 5.267
+running (stops after `running 5.267`); when the pull brings no 5.269 (stops before the build, the box stays on
+5.268). **NOT tested:** the real docker and git.
+**What it hides:** the build's own output is long and not read; `sleep 60` is a wait, not a check; the route read
+prints only indicators that have a source.
+**JOB 4 after this:** the sweeper is new again. The memory read on the morning of 10 Dec has a night behind it if
+nothing restarts it before.

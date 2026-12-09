@@ -267,6 +267,11 @@ def _history(db: Session, series: str, since: date) -> list[tuple[date, float]]:
     return sorted(latest.items())
 
 
+def _session_day(ts: datetime) -> date:
+    """The last UTC day a daily bar opened at `ts` traded in: the date its reading is 'as of'."""
+    return (ts + timedelta(days=1) - timedelta(seconds=1)).date()
+
+
 def _daily_closes(db: Session, symbol: str, since: date, now: datetime) -> tuple[list[tuple[date, float]], dict]:
     """CLOSED daily bars of ONE source — the one holding the newest closed
     bar — oldest first, with what was left out."""
@@ -284,7 +289,11 @@ def _daily_closes(db: Session, symbol: str, since: date, now: datetime) -> tuple
         return [], meta
     src = closed[-1][2]
     mine = [(ts, c) for ts, c, s in closed if s == src]
-    good = [(ts.date(), c) for ts, c in mine if c > 0]
+    # 5.269: a daily bar is dated by the LAST UTC day it traded in (its close minus one second), not by the
+    # day it opened. The broker's day opens at 22:00 UTC (21:00 in summer), so the bar stamped 7 Dec 22:00 is the
+    # bar that closed on 8 Dec 22:00: dating it "7 Dec" told the reader a 13-hour-old reading was two days old.
+    # A bar stamped 00:00 UTC keeps its date. Every closed bar moves together, so no change or percentile moves.
+    good = [(_session_day(ts), c) for ts, c in mine if c > 0]
     meta.update(candle_source=src, other_source_bars=len(closed) - len(mine), bad_closes=len(mine) - len(good))
     return good, meta
 
