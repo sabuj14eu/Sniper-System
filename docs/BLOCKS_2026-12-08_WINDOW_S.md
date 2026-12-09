@@ -1606,3 +1606,10 @@ own DXY bars come from `DXY_Z6` (if the reporter reads another DXY symbol, AGREE
 about the sender's candles). **NOT DONE and not proposed in the freeze:** the decision snapshot still accepts
 the DXY bias on its stamp (`scanner.bias_freshness`, 24 h); making the gate read the bars is a gate change —
 Shyam's word, a new version, not a side effect. Said to Shyam at 18:48 UTC: if DISAGREE appears, we decide then.
+
+## HIS WORD OF THE NIGHT (read 21:55 UTC 9 Dec): "Please no auto subscription. when i write then check sir. good night"
+
+Done at once: unsubscribed from pull request 189's activity; the check-in set for 23:14 UTC deleted (it will
+not fire). From now on this window opens a draft pull request and reads its checks only when he writes. The
+last reading stands: pull request 189, head `c810f25`, both checks success, clean, draft (19:10 UTC). The rule
+is carried in the handoff file, §15ax.
