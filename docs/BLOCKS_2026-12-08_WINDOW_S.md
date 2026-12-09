@@ -1399,3 +1399,44 @@ FROM THE PLATFORM WINDOW — 9 Dec 2026, 17:10 UTC. Your request count is explai
    "no answer" may be it. Not proven from our side.
 Nothing asked of you.
 ```
+
+## E3 READ-BACK (his paste, box clock 17:12:36 UTC 9 Dec; read 17:19 UTC) — TWO EA BUILDS POST UNDER ONE LABEL
+
+| label | ea_version | pine_ver | schema | account_mode | magic | type | posts | first (UTC) | last (UTC) |
+|---|---|---|---|---|---|---|---|---|---|
+| BS-MT5 | 18.12-mt5.2 | 18.12 | 2 | demo | 180918 | PULLBACK | 330 | 12-02 18:15 | 12-09 17:00 |
+| BS-MT5 | 18.12-mt5.5 | 18.12 | 2 | demo | 180918 | PULLBACK | 100 | 12-02 21:37 | 12-09 17:00 |
+| BS-MT5 | 18.12-mt5.2 | 18.12 | 2 | demo | 180918 | SMART_SCALP | 8 | 12-03 02:45 | 12-09 14:30 |
+| BS-MT5 | 18.12-mt5.5 | 18.12 | 2 | demo | 180918 | SMART_SCALP | 6 | 12-03 03:07 | 12-09 15:08 |
+
+- **Shyam was right ("have 2 EA"):** two builds of the v18.12 EA, `mt5.2` and `mt5.5`, post to the signal door
+  under the same label and the same magic number, both `demo` by their own word, both alive at 17:00 UTC.
+- **Both trade:** the last SMART_SCALP post of `mt5.2` is 14:30 and of `mt5.5` 15:08 — the two `closed` lines of
+  `SS-BUY-20261209130000` in E2 (14:30:04 and 15:08:19) are one close each. Likewise the two `executed` lines of
+  `PB-BUY-96835600` (16:15:03, 16:33:11). On which accounts: NOT SEEN.
+- **So the "repeat" of E2 was not a repeat**, and the open item of the MT5 sensor's repeated posts ("second
+  process or the sensor's own re-send — CANNOT SEPARATE") has a likely answer: two builds. Likely, not proven
+  for those older posts — nobody cut them by `ea_version`.
+- **A PLATFORM WEAKNESS IT SHOWS (not changed):** a row is keyed by signal id and symbol. Two builds send the
+  same id, so ONE row carries two EAs' lines: its status is whichever posted last and its outcome can be a mix of
+  two trades. One row carrying two facts. A fix would read `ea_version` (or the account) into the row's identity
+  — a schema-touching change, Shyam's yes, not during the freeze unless he lifts it.
+- **Values are the EAs' own words**, not checked against MT5.
+
+## NOTE FOR THE BOT WINDOW — THE TWO EA BUILDS (given to Shyam 17:20 UTC 9 Dec)
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 17:20 UTC. Read from our door log (7 days), nothing changed.
+1. TWO EA builds post to /webhooks/brain/signal under ONE label BS-MT5, same magic 180918, both demo:
+   ea_version 18.12-mt5.2 (338 posts) and 18.12-mt5.5 (106 posts), both still posting at 17:00 UTC today.
+2. Both trade: SS-BUY-20261209130000 XAUUSD closed 14:30:04 (mt5.2) and 15:08:19 (mt5.5); PB-BUY-96835600
+   XAGUSD executed 16:15:03 and 16:33:11. They send the SAME signal id, so we store both in one row.
+3. Other things seen: id PB-BUY-96810400 sent for both BTCUSD and XAUUSD; "placed" re-posted every 15 min;
+   SELL ids carry a double dash (PB-SELL--67222000); "fired" is sent for SMART_SCALP only, never PULLBACK.
+4. Our mirror shows NO EA alert at the brain in 7 days (no gate:ShadowGate row).
+ASKED: which build is meant to run, on which accounts do the two trade, and should mt5.2 be stopped?
+Shyam's direction today: in future not to depend on Pine — the EA on IC Markets' own prices.
+```
+
+In point 2 the build named beside each close is read from the last-post times of E3, not from the lines
+themselves (E2 did not print `ea_version` per line).

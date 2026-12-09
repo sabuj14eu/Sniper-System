@@ -33,6 +33,12 @@
   freeze lifted for it. E3 (given) prints `ea_version` and `account_mode`. For the bot window: one id used for
   two symbols; `placed` re-posted every 15 minutes; a double dash in SELL ids. Pull request 189 (draft) holds
   these documents.
+- **E3 READ (box 17:12 UTC) — TWO EA BUILDS UNDER ONE LABEL:** `18.12-mt5.2` (338 posts) and `18.12-mt5.5` (106),
+  both `BS-MT5`, magic 180918, `demo`, both posting and both trading on 9 Dec. They send the same signal id, so
+  ONE platform row carries two EAs' lines (status = whoever posted last). **OPEN — bot window (note given):**
+  which build is meant to run, which accounts, stop `mt5.2`? **OPEN — ours, his yes, not in the freeze:** the
+  row's identity does not hold the build or the account. The older item "the MT5 sensor's repeated posts" has a
+  likely cause here (two builds), not proven for those posts.
 - **HIS DIRECTION, 9 Dec:** "in future we should not depend on pine" — the EA on IC Markets' own prices. Already
   his decision of 11 Oct. Not a platform step today; the two platform changes of 6 Dec (approved message for a
   row the EA stored first; sender named on the row) stand before that day and need his yes and the freeze lifted.
