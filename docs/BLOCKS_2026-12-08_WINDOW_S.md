@@ -848,3 +848,12 @@ FROM THE PLATFORM WINDOW — 9 Dec 2026, 13:18 UTC. Three facts. Nothing of your
 
 Still owed by you: the first words on your box for GOLD / EURUSD / BTC / US100 / SILVER.
 ```
+
+## W18 PASTED EARLY (his paste; the Windows box's clock 2026-12-09 13:21:09 UTC) — THE GUARD STOPPED IT, NOTHING WRITTEN
+
+`STOPPED - too early. … Nothing was written.` then `== W18 done ==`. **The new guard's early branch is now
+WITNESSED on his box** (it was NOT TESTED here). The run file was not rewritten and the task was not started:
+`repair_run.cmd` still holds W17's dry-run line for 8 Dec. The branch after 12 Dec 00:02 UTC is W17's own path,
+which ran on 9 Dec. **He says the note of 13:18 UTC was sent to the Terminal window** (his word; their answer NOT SEEN).
+Next: the same W18 line, on or after 12 Dec 2026, 00:01 UTC.
+

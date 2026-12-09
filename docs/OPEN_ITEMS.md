@@ -8,6 +8,8 @@
 - **`C:\brotherbot\repair_run.cmd` no longer holds the apply lines of 3 Dec** (W17 rewrote it; the old file is
   `repair_run_before_W17.cmd`). Starting `BBRepair` now runs a dry run for 8 Dec and nothing else.
 - **The 48-hour rule is not touched.**
+- **13:21 UTC: he pasted W18 early; its guard stopped it (`STOPPED - too early`, nothing written) — the guard is
+  witnessed. The note for the Terminal window is SENT (his word).** Next paste of W18: on or after 12 Dec 00:01 UTC.
 - **His word, 13:11 UTC: "forget sir official. after dowork then tell terminal and then wait 4 weeks".** My
   reading: the official CME route is dropped (the note to CME is no longer owed); the note for the Terminal
   window is written in the blocks file for him to carry; then the freeze until 6 Jan 2027.
