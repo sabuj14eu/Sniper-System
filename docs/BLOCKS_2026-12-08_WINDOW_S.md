@@ -1440,3 +1440,62 @@ Shyam's direction today: in future not to depend on Pine — the EA on IC Market
 
 In point 2 the build named beside each close is read from the last-post times of E3, not from the lines
 themselves (E2 did not print `ea_version` per line).
+
+## THE BOT WINDOW'S FOUR NOTES (17:34, 17:44, 17:50, 18:00 UTC 9 Dec; pasted by Shyam, read 18:01 UTC)
+
+Their full notes: `brother-developer` · docs/MESSAGE_TO_UI_SIDE_2026-12-09_C.md … _G.md (not read by this
+window; what follows is from the paste).
+
+- **Which build:** `18.12-mt5.5` is meant to run (the only build in the EA's repo); `mt5.2` is an older compiled
+  build still loaded. **Where (their Z11, 17:56:12 UTC, by elimination from the logs):** both in
+  `C:\MT5_sensor`, ONE demo account, same 16 symbols, same magic; `mt5.2` = the hidden process started 18 Oct,
+  `mt5.5` = the desktop process started 24 Nov. Their 17:50 guess that a copy sat in v7's terminal is withdrawn
+  (a third MT5 install, not running).
+- **Stop `mt5.2`:** their advice to Shyam is yes, the hidden process only, not on the Fed evening; his decision.
+  Nothing is stopped.
+- **Until then:** every event carries `ea_version`; two populations, never pooled; safe key (symbol, signal_id,
+  ea_version). The EA's events carry no account number.
+- **My three oddities are by construction in the EA's source:** the PULLBACK id holds no symbol; the SELL id is
+  cut one character short (a known fault, fix = recompile on Shyam's word); `placed` is sent each time the limit
+  is placed; `fired` exists only for SMART_SCALP (PULLBACK goes placed, executed, closed).
+- **The EA has ONE door — ours.** It has no line to the brain, so no ShadowGate row can exist. (My note's point
+  4 said the same from our side.) Needed on their side for his direction, not built: one build, a door from the
+  EA to the brain, shadow first, his word before execution.
+- **PINE'S SILENCE IS EXPLAINED (their 18:00, Shyam's word):** the TradingView alerts EXPIRED (two-month life);
+  he made them active again today; TradingView itself runs until 10 January. Last before: SMART_SCALP 7 Dec
+  22:00:08 UTC, PULLBACK 8 Dec 14:33:11 UTC. OIL / US10Y bias rows return only with the next Pine SMART_SCALP.
+  v7's Pine PULLBACK door had no sender in that window — not "no signal". **This corrects two lines of ours
+  today:** "no Pine alert since 8 Dec 14:33" was a missing SENDER, not a quiet market; and the two-day STALE of
+  the US10Y bias has this as its cause.
+- **Asked of us:** (1) per `ea_version`, the symbols posted in 7 days; (2) per `ea_version`, ids with placed or
+  executed and no closed / cancelled yet; (3) the first and the newest Pine-origin row at our door after the
+  gap; (4) do the BTCUSD PULLBACK BUY lines with entry 47069.53 at 17:00:00, 17:15:02, 17:30:00 UTC carry
+  `18.12-mt5.2`; (5) on accounts 52834417 and 52901228, any position, order or deal with magic 180918 or a
+  comment starting `BS18-`: count, first and last time. Block E4 reads them.
+- **Answerable already from E1 (16:51 UTC), given to Shyam:** first brain `v18` row after the gap that is not a
+  session-caller row: `PB-BUY-20261209150000` USDJPY approved, received 15:17:43 UTC; then SILVER 16:17:35; last
+  before the gap `PB-SELL-20261208141500` US30 approved 8 Dec 14:33:12. These are the brain's mirror rows — Pine
+  does not post to us. **Magic is not stored in `trades`; `comment` is.**
+- **Shyam's words under the paste:** "so our 2 V18 will send alert same like pine now". Answered: not yet — one
+  EA in two builds, one door (ours), nothing of it reaches the brain or v7; Telegram hears its SMART_SCALP only.
+
+## BLOCK E4 — LINUX BOX, READ-ONLY (given 18:05 UTC 9 Dec)
+
+```
+cd /srv/brotherbot && echo "== E4: the reads the bot window asked for - the two EA builds in the door log, Pine's rows after the gap, BS18 trades (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; W="endpoint = '/webhooks/brain/signal' and lower(coalesce(payload->>'system','')) like '%mt5%'" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select coalesce(payload->>'ea_version','') as ea_version, count(*) as posts_7d, count(distinct payload->>'symbol') as symbols, string_agg(distinct payload->>'symbol', ' ' order by payload->>'symbol') as symbol_list from webhook_logs where $W and created_at > now() - interval '7 days' group by 1 order by 1" -c "select ea_version, symbol, id_sent, last_event as newest_line, to_char(first_at at time zone 'UTC','MM-DD HH24:MI') as first_utc, to_char(last_at at time zone 'UTC','MM-DD HH24:MI') as last_utc, lines, executed_lines, ended_lines as closed_or_cancelled_lines from (select coalesce(payload->>'ea_version','') as ea_version, coalesce(payload->>'symbol','') as symbol, left(coalesce(payload->>'signal_id',''), 24) as id_sent, (array_agg(coalesce(payload->>'event','') order by created_at desc, id desc))[1] as last_event, min(created_at) as first_at, max(created_at) as last_at, count(*) as lines, count(*) filter (where payload->>'event' = 'executed') as executed_lines, count(*) filter (where payload->>'event' in ('closed','cancelled')) as ended_lines from webhook_logs where $W and created_at > now() - interval '7 days' group by 1, 2, 3) q where last_event in ('placed','executed') order by ea_version, last_at desc limit 60" -c "select to_char(created_at at time zone 'UTC','MM-DD HH24:MI:SS') as btcusd_line_utc, coalesce(payload->>'ea_version','') as ea_version, left(coalesce(payload->>'signal_id',''), 24) as id_sent, coalesce(payload->>'event','') as event, coalesce(payload->>'entry','') as entry, coalesce(payload->>'lots','') as lots from webhook_logs where $W and payload->>'symbol' = 'BTCUSD' and created_at >= '2026-12-09 16:30+00' order by created_at limit 40" -c "select to_char(created_at at time zone 'UTC','MM-DD HH24:MI:SS') as brain_v18_row_received_utc, left(signal_id, 30) as row_key, symbol, status, left(coalesce(raw_payload->>'system',''), 16) as label_on_row, left(coalesce(raw_payload->>'pine_system',''), 16) as pine_system from signals where system = 'v18' and created_at >= '2026-12-08 12:00+00' order by created_at limit 30" -c "select left(coalesce(payload->>'system',''), 20) as label_at_the_signal_door, count(*) as posts, to_char(min(created_at) at time zone 'UTC','MM-DD HH24:MI:SS') as first_utc, to_char(max(created_at) at time zone 'UTC','MM-DD HH24:MI:SS') as last_utc from webhook_logs where endpoint = '/webhooks/brain/signal' and created_at >= '2026-12-08 12:00+00' group by 1 order by 2 desc limit 12" -c "select case when a.login in ('52834417','52901228') then a.login else 'another account' end as account, count(t.id) as trades_stored, count(t.id) filter (where t.comment like 'BS18-%') as comment_starts_bs18, to_char(min(t.open_time) filter (where t.comment like 'BS18-%') at time zone 'UTC','YYYY-MM-DD HH24:MI') as first_bs18_utc, to_char(max(t.open_time) filter (where t.comment like 'BS18-%') at time zone 'UTC','YYYY-MM-DD HH24:MI') as last_bs18_utc from mt5_accounts a left join trades t on t.account_id = a.id group by 1 order by 1" < /dev/null ; echo "== E4 done =="
+```
+
+**It changes nothing** (`default_transaction_read_only=on`). **Correct output:** the box clock; six tables —
+(1) per `ea_version`: posts, number of symbols, the symbol list (7 days); (2) per build, symbol and id: every
+signal whose NEWEST line is `placed` or `executed`, with first and last time, line count, executed lines and
+closed-or-cancelled lines (an id is reused, so an earlier end can stand before a newer `placed`); (3) every
+BTCUSD line since 9 Dec 16:30 UTC with build, id, event, entry, lots; (4) brain `v18` rows since 8 Dec 12:00
+UTC with the label on the row; (5) the labels at the signal door since then with count, first and last post;
+(6) per account: trades stored and those whose comment starts `BS18-`, first and last — then `== E4 done ==`.
+**What it hides, named:** the magic number is not a column of `trades` — that half of the question cannot be
+answered here; any account other than the two logins named in the constitution prints as "another account"
+(pooled); table 2 stops at 60 lines; table 6 reads `open_time` of what the reporter stored, not MT5; only
+lines that reached the platform exist here.
+**Tested here:** `bash -n`; a run through the stand-in `docker` against the local Postgres with stand-in door
+lines for two builds, one brain row, three accounts and three trades — all six tables printed what was seeded.
+NOT tested: the box's real rows.

@@ -39,6 +39,12 @@
   which build is meant to run, which accounts, stop `mt5.2`? **OPEN — ours, his yes, not in the freeze:** the
   row's identity does not hold the build or the account. The older item "the MT5 sensor's repeated posts" has a
   likely cause here (two builds), not proven for those posts.
+- **THE BOT WINDOW ANSWERED (17:34–18:00 UTC, in the blocks file):** `mt5.5` is the build meant to run; `mt5.2`
+  is an old build in a hidden process; both on ONE demo account in `C:\MT5_sensor`; the EA has one door (ours),
+  no line to the brain. Stop of `mt5.2`: their advice yes, Shyam's decision, nothing stopped. **Pine's silence
+  of 8–9 Dec is explained: the TradingView alerts had EXPIRED; Shyam re-activated them on 9 Dec** (first brain
+  row after the gap at our door 15:17:43 UTC). TradingView runs to 10 January (his word). Their five reads:
+  block E4 (given, read-only). Magic is not stored in `trades`.
 - **HIS DIRECTION, 9 Dec:** "in future we should not depend on pine" — the EA on IC Markets' own prices. Already
   his decision of 11 Oct. Not a platform step today; the two platform changes of 6 Dec (approved message for a
   row the EA stored first; sender named on the row) stand before that day and need his yes and the freeze lifted.
