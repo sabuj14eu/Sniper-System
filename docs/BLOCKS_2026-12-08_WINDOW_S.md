@@ -1070,7 +1070,7 @@ D8's paste is read.** Two expected lines of D8 above were corrected after the me
 (they print `news_state.reason`). Drawing the macro readings is their choice and their work; the note above is
 what he carries to them. Nothing on the Terminal's box is restarted or rebuilt by D8.
 
-## D8 READ-BACK (his paste, from the versions line to the end; read 15:10 UTC) — 5.271 IS ON THE BOX
+## D8 READ-BACK (his paste, from the versions line to the end; read 15:07 UTC) — 5.271 IS ON THE BOX
 
 The lines before `app 5.271 …` were not pasted — I had asked only from that line on. So the sweeper's memory and
 restart count BEFORE this restart are NOT SEEN: my own ask hid Job 4's last reading of that run.
