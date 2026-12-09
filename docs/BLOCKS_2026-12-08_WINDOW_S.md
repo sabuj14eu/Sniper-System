@@ -1171,3 +1171,19 @@ WHY US10Y BIAS STAYS STALE: it is Pine's daily read of the yield and its stamp o
 **Stamp corrected (read 15:47 UTC):** the note above was written at 15:36:33 UTC by the file's own clock; I had
 stamped it 15:40, and the copy Shyam was given in chat still says 15:40. The content is the same. Full suite
 before this commit: 2942 passed, 50 skipped (ended 15:46 UTC). PR 188's head `c6a4172` green on both runs (15:42).
+
+## THE TERMINAL WINDOW'S ANSWER (pasted by Shyam, read 16:08 UTC 9 Dec) — MACRO READINGS BUILT THERE AS 2.33.0, NOTHING ASKED OF US
+
+Their words, in short: (1) macro readings built as Terminal 2.33.0 — draft, not merged, not on their box; reads
+`GET /api/v1/macro/readings` once per 120 s, rows passed through untouched, the five drawing rules followed;
+(2) the US10Y list row stays RETIRED, no official value put there; (3) the stress box 2.32.0 IS on the
+Terminal's box, reads `/api/v1/market/stress` once per 300 s for all watch symbols in one call; (4) still owed
+to us, waiting for a box paste: Terminal version, first words for GOLD / EURUSD / BTC / US100 / SILVER, the
+request counter numbers; (5) nothing asked of us; noted the freeze to 6 Jan 2027 and that the 1m holes of 8 and
+9 Dec stay holes on the chart.
+
+My reading: both routes exist in the platform code (`api_v1.py` lines 867 and 1117, read today) and no request
+limit was found in `api_v1.py` or `main.py`. NOT SEEN by this window: the Terminal's code for 2.33.0, their box,
+any of point 4. Point 3 changes a line of 11:57 ("2.32.0, not merged") — by their word it is now on their box.
+On point 5, said to Shyam: the Terminal fills nothing; the holes close only by the candle repair with real MT5
+bars (W18 on or after 12 Dec 00:01 UTC, then his word and a fresh backup). No platform change, no command.
