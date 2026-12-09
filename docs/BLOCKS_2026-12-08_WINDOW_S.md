@@ -1345,3 +1345,57 @@ ever arrive as `fired`; is there more than one label or version among the EA's p
 1 and not listed in table 3; a key the EA does not send prints as an empty cell, not as "absent".
 **Tested here:** `bash -n`; run through the stand-in `docker` against the local Postgres with four stand-in
 posts — the three tables printed what was seeded. NOT tested: the box's real rows.
+
+## E2 READ-BACK (his paste, box clock 17:01:05 UTC 9 Dec; read 17:09 UTC) — WHY THE EA'S PULLBACKS SEND NO MESSAGE
+
+- **One label, one version:** every EA post of 7 days is `BS-MT5`, `pine_ver 18.12`. The payload's `signal` key
+  holds BUY / SELL (not the family); the family is in the id (`PB-`, `SS-`). His words with it: "BrotherSniper
+  Mt5 name maybe" — fits the label; the EA also sends `ea_version` (value not printed by E2; E3 prints it).
+- **Posts by event, 7 days (posts / distinct ids):** placed 248 / 36 · cancelled 85 / 34 · rejected 84 / 26 ·
+  executed 10 / 7 · closed 10 / 6 · **fired 7 / 6**.
+- **THE ANSWER:** in the 12-hour list the only `fired` is `SS-BUY-20261209130000` XAUUSD at 13:15:03 — the
+  WATCH ONLY message of 13:15:03 (E1). No `PB-` id ever shows `fired`: a pullback arrives `placed`, then
+  `executed` / `cancelled` / `rejected`. The rule (`notify.sensor_watch_message`) hears `fired` only, so every
+  EA pullback is silent. Not a fault of delivery; the rule does not cover the EA's pullback lines.
+  (Six `fired` ids in 7 days against three Telegram records: which three have none is NOT SEEN — 5.257, which
+  brought the message, came to the box inside those 7 days.)
+- **THE EA TRADES (its own journal):** XAUUSD smart scalp fired 13:15:03 → executed 13:15:04 → closed 14:30:04
+  (closed again 15:08:19, a repeat); XAGUSD pullback placed 16:00:03 → executed 16:15:03 (again 16:33:11). Key
+  names of its newest post include `lots`, `magic`, `account_mode`, `outcome`, `status`, `trades_today`,
+  `ea_version`, `payload_schema`. So the head `WATCH ONLY - NOT TRADED` is false for such rows. Mode: E3.
+- **Against Pine, 9 Dec since Pine's alerts returned (about 15:00 UTC):** Pine → brain: pullbacks USDJPY 15:00
+  and SILVER 16:00 (E1). The EA: XAGUSD 16:00 (match); no USDJPY line at 15:00; XAUUSD 16:45 and ETHUSD 17:00
+  without a Pine row up to E1's clock (16:51). One of two. CANNOT SEPARATE at this n.
+- **Three oddities of the EA's posts (for the bot window / the EA's author):** the id `PB-BUY-96810400` is sent
+  for BOTH BTCUSD and XAUUSD (the platform splits it into `…~mt5~GOLD`); `placed` is re-posted every 15 minutes
+  (BTCUSD 08:15 → 17:00); SELL ids carry a double dash (`PB-SELL--67222000` — a signed number in the id).
+- **The EA sends broker symbols** (XAUUSD, XAGUSD, BTCUSD); the rows read GOLD, SILVER, BTC.
+- **Asked of Shyam (17:10 UTC), not built:** a WATCH ONLY message at a pullback's first `placed` and at
+  `executed`, and a head line that says what the EA did. It changes who is alerted and what the words say →
+  his yes, and the freeze lifted for it. Recommended after E3.
+
+## BLOCK E3 — LINUX BOX, READ-ONLY (given 17:10 UTC 9 Dec)
+
+```
+cd /srv/brotherbot && echo "== E3: the name, version and account mode the MT5 EA writes on its own lines (7 days) (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select coalesce(payload->>'system','') as label, coalesce(payload->>'ea_version','') as ea_version, coalesce(payload->>'pine_ver','') as pine_ver, coalesce(payload->>'payload_schema','') as payload_schema, coalesce(payload->>'account_mode','') as account_mode, coalesce(payload->>'magic','') as magic, left(coalesce(payload->>'type',''), 16) as type, count(*) as posts, to_char(min(created_at) at time zone 'UTC','MM-DD HH24:MI') as first_utc, to_char(max(created_at) at time zone 'UTC','MM-DD HH24:MI') as last_utc from webhook_logs where endpoint = '/webhooks/brain/signal' and lower(coalesce(payload->>'system','')) like '%mt5%' and created_at > now() - interval '7 days' group by 1, 2, 3, 4, 5, 6, 7 order by 8 desc" < /dev/null ; echo "== E3 done =="
+```
+
+**It changes nothing.** **Correct output:** the box clock; one table — label, `ea_version`, `pine_ver`,
+`payload_schema`, `account_mode`, `magic`, `type`, posts, first and last post (UTC) — a few lines; `== E3 done
+==`. **What it hides:** an empty cell is "not sent or sent empty", the two are not told apart; values are the
+EA's own words, not checked against MT5. **Tested here:** `bash -n`; a run on the local Postgres with stand-in
+posts. NOT tested: the box's real rows.
+
+## NOTE FOR THE TERMINAL WINDOW — THE REQUEST COUNT (given to Shyam 17:10 UTC 9 Dec; their note was pasted a second time, unchanged)
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 17:10 UTC. Your request count is explained and confirmed.
+1. Our "about 2 a second" counted ONE route (market/candles) with no browser open. Your 1,255 minus 720
+   (Market Watch) = 535 per 5 min = 6,420 an hour = that same floor.
+2. Our app log, 15:04–16:38 UTC: candle reads 4.1–4.5 a second (yours: 4.2), about 9 a second from all
+   senders, 0 answers 5xx, 0 pool errors, 0 restarts.
+3. One stall of about 11 s on our side at 16:17:02–16:17:13 UTC (four routes at once). Your 2.33.0 update
+   ran on the same box; if its log shows a build in that minute, that is the cause, and some of your
+   "no answer" may be it. Not proven from our side.
+Nothing asked of you.
+```

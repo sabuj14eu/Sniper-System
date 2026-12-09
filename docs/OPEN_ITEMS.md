@@ -25,6 +25,14 @@
   placed / executed / closed — it appears to trade an account of its own (which: NOT SEEN); then the head
   `WATCH ONLY - NOT TRADED` is a false word for those rows. Ask the bot window. No change without his word.**
   My column `ea_fired` undercounts (reads the row's last line) — not to be used. Block E2 given (door log).
+- **E2 READ (box 17:01 UTC) — WHY THE EA'S PULLBACKS SEND NO MESSAGE:** the EA (one label `BS-MT5`, `pine_ver
+  18.12`) posts `fired` only for a smart scalp (6 ids in 7 days); a pullback arrives `placed` (36 ids) and the
+  rule hears `fired` only. **The EA trades** (fired → executed → closed in its own journal; keys `lots`,
+  `magic`, `account_mode`) — the head `NOT TRADED` is false for such rows. **ASKED OF SHYAM, NOT BUILT:** a
+  WATCH ONLY message at a pullback's first `placed` and at `executed`, and a true head line — his yes and the
+  freeze lifted for it. E3 (given) prints `ea_version` and `account_mode`. For the bot window: one id used for
+  two symbols; `placed` re-posted every 15 minutes; a double dash in SELL ids. Pull request 189 (draft) holds
+  these documents.
 - **HIS DIRECTION, 9 Dec:** "in future we should not depend on pine" — the EA on IC Markets' own prices. Already
   his decision of 11 Oct. Not a platform step today; the two platform changes of 6 Dec (approved message for a
   row the EA stored first; sender named on the row) stand before that day and need his yes and the freeze lifted.
