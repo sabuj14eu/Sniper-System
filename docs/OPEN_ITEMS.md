@@ -1,3 +1,22 @@
+## 2026-12-09 (window S, 11:25 UTC) — D5 RAN: THE BOX ANSWERS `app 5.268  sweeper 5.268  head 6033070`. THE TERMINAL WINDOW REPLIED TO BOTH NOTES. M1 (ONE READ-ONLY PASTE FOR JOBS 1, 2, 4 AND THE STRESS MONITOR) GIVEN — OUTPUT NOT SEEN. READ THIS ENTRY FIRST
+
+- **WITNESSED (his paste of D5's tail, read 11:18 UTC; read-back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`):** the
+  expected last line, word for word. When D5 ran: NOT ON THE PASTE. The four lines above the tail: NOT SEEN.
+- **NOT WITNESSED:** that `/api/v1/market/stress` answers on the box; that the five FRED names are right; that the
+  stall stayed away overnight; the broker link of MT5 52834417 (last read 8 Dec 18:33 UTC: cut); the sweeper's
+  memory. **M1 reads all of it in one paste.**
+- **THE TERMINAL'S REPLY, READ (table in the blocks file):** nothing changed on their side at 18:27; their floor of
+  about 2 candle reads a second AGREES with our 989–1,289 per 10 minutes of 18:28–18:59; they found a cache fault of
+  their own that asked us MORE the slower we answered (fixed in their 2.31.1, not on the box); in flight: no limit,
+  usually 8, worst several tens; Stress rules a–d accepted, box not built, behind a switch.
+- **ORDER THAT MATTERS:** M1 before the Terminal's 2.31.1 goes on the box — 2.31.1 lowers the load that the proof
+  of 5.267 needs to have been under.
+- **WHAT EACH JOB NEEDS FROM HIM (his question, 9 Dec):** job 1 — the M1 paste; job 2 — the M1 paste, then one
+  dry-run paste of the repair tool, then his word and a fresh backup for the apply; job 3 — one paste of a
+  read-only block this window still has to write (S4's 96 rows); job 4 — the M1 paste; job 5 — his yes, one item at
+  a time (M1 part 1 says whether the old log for "540 against 23" is on the box).
+- **TELL THE TERMINAL "5.268 IS ON THE BOX" only after M1 part 8 shows the route answering.**
+
 ## 2026-12-08 (window S, 22:30 UTC) — 5.268 BUILT: THE GLOBAL STRESS MONITOR (ENGINE, ROUTE, PAGE UNDER EVIDENCE). NOT ON THE BOX — D5 GIVEN, P2 WRITTEN. 5.267'S OVERNIGHT PROOF IS STILL OWED. READ THIS ENTRY FIRST
 
 - **HIS ORDER (one message, then one more during the build):** the proposal (six modules, the indicators per
