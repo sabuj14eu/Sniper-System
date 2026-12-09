@@ -1,3 +1,19 @@
+## 2026-12-09 (window S, 14:50 UTC) — 5.271 BUILT ON HIS "and fix please" (THE NEWS · MACRO CARD), NOT MERGED, NOT ON THE BOX. THE BOT WINDOW: **NO PINE ALERT SINCE 8 DEC 14:33 UTC**; OIL AND US10Y ARE SENT, THEIR STAMP STANDS STILL. READ THIS ENTRY FIRST
+
+- **5.271:** the calendar sentence says the day (events ahead, clock times, the block window); a display-only
+  table `macro-readings-v1` (`GET /api/v1/macro/readings`, `/desk/news-state`). No rule, threshold or journaled
+  field moved. Suite: 2942 passed, 50 skipped (9 min 04 s); the first run failed once — the new module imported the Stress Monitor, which that module's guard test forbids; the import was removed and a test holds the limits equal. Pull request 187 now carries it. **Owed: his word "merge", then block D8
+  (restarts app and sweeper), then its paste.**
+- **THE MAIN FINDING IS THE BOT WINDOW'S, AND IT IS OPEN: no Pine alert of any kind since 8 Dec 14:33:11 UTC.**
+  It fits "TradingView's alerts ended"; it is not proven. Only Shyam can say whether TradingView ended. Until a
+  Pine SMART_SCALP arrives, OIL and US10Y bias stay INVALID — the true reading. NOT SEEN here: the platform's
+  own newest mirrored signal (a read-only block would say it).
+- **Corrected:** my note of 14:08 said OIL and US10Y "stopped". They are sent every 30 minutes; the stamp is the
+  sender's `as_of`. The answer to the brain window is in the blocks file for him to carry.
+- **Open, the bot window's, on his word:** an age check in their bias sender before `DXY_Z6` ends.
+- **Open, the Terminal window's:** drawing the macro readings. The note is in the blocks file.
+- **The freeze** stands for everything else until 6 Jan 2027.
+
 ## 2026-12-09 (window S, 14:08 UTC) — N1 READ: THE MACRO PART OF THE CARD IS DXY ALONE. OIL AND US10Y BIAS STOPPED IN THE SAME SECOND (7 DEC 22:00:09 UTC); VIX HAS NO ROW. HIS WORD: "no one fix this macro news" — TRUE. NOTE FOR THE BRAIN WINDOW WRITTEN. READ THIS ENTRY FIRST
 
 - **OPEN (sender's side, the brain window):** why OIL and US10Y stopped together; what US10Y is computed from and

@@ -947,3 +947,115 @@ Tonight is the Fed (19:00 UTC statement, 19:30 press conference). The macro part
 DXY alone until this is answered.
 ```
 
+## THE BOT WINDOW'S NOTE B OF 9 DEC (his paste; `brother-developer` · `docs/MESSAGE_TO_UI_SIDE_2026-12-09_B.md`, read on its main branch) — READ. MY WORD "STOPPED" WAS WRONG
+
+| their witness (block Z8 on their box, 14:14:57 UTC) | what it does to what was written here |
+|---|---|
+| OIL and US10Y are sent every 30 minutes; our door answers `ok, updated 30` | **"stopped in the same second" was my inference from a stamp. Wrong word.** The rows arrive; the stamp is the sender's `as_of`, and it stands still |
+| both carry `as_of 2026-12-07T22:00:09` = the brain's decision on the last Pine SMART_SCALP | the equal second is explained: one alert, two rows |
+| US10Y is Pine's DAILY read of the yield only; the candle path is off by setting; the `market_engine` label is a leftover | our retirement record (`engineering.RETIRED_SYMBOLS`) is about US10Y's CANDLES; the bias row under the same name is another thing. Two facts under one name |
+| VIX: 0 of the last 1207 sends; the code builds none | the card's silence was a row that never existed |
+| DXY is computed from the dated `DXY_Z6`; their sender checks no candle age | a risk for the coming days, theirs to fix on Shyam's word; a display-only check on our side is in 5.271 |
+| **no Pine alert of any kind since 8 Dec 14:33:11 UTC** | **the main finding, and it is not ours to prove:** it fits "TradingView's alerts ended on 8 Dec" and a quiet day would look the same from their box. Asked of Shyam by them. NOT SEEN here: the platform's own newest mirrored signal |
+
+Both rows stay INVALID. That is the true reading and nothing here changes it.
+
+## HIS WORD WITH IT: "and fix please" — THE FREEZE IS LIFTED FOR THIS ONE FIX (my reading: the display-only fix I had asked about one message earlier)
+
+Asked at 14:08 UTC: "Do you lift the freeze for this one display-only fix now, or does it wait until 6 Jan 2027?"
+Answered with the bot window's note and "and fix please". Read as yes, for that fix and nothing wider. The merge
+and the restart still need his word, each.
+
+## 5.271 — BUILT, NOT MERGED, NOT ON THE BOX (9 Dec 2026, 14:50 UTC)
+
+What was built and what was not: `docs/CHANGELOG.md`, entry 5.271. In short:
+- the calendar sentence (`news-state-v1`, no rule moved): CLEAR names the HIGH events ahead with clock times and
+  the block window; BLOCK says until when; two appended keys, `high_events` and `block_windows`;
+- `macro-readings-v1`: `GET /api/v1/macro/readings` and a table on `/desk/news-state` — bias state (NO_ROW said
+  aloud), the official daily series (FRED DGS10, VIXCLS) with date and age, the platform's own bars, and the
+  stamp-against-bars word;
+- NOT touched: the snapshot's `news` and `macro` (journaled evidence), the word LOW, every threshold, the Terminal.
+
+Tests: `tests/test_news_macro_card_5271.py`. Full suite: **2942 passed, 50 skipped (9 min 04 s); the first run failed once — the new module imported the Stress Monitor, which that module's guard test forbids; the import was removed and a test holds the limits equal**.
+The page was rendered with made-up rows and read as text, and the two routes were read through block D8's own
+read step against a local copy of the app.
+
+## NOTE FOR THE TERMINAL WINDOW — 9 Dec 2026 (5.271; given to Shyam to carry)
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026. Platform 5.271 is BUILT; not merged, not on our box yet.
+Nothing of yours breaks. One thing changes on your card by itself, one thing is offered for you to draw.
+
+1. THE CALENDAR PART CHANGES BY ITSELF. You already print news_state.reason. CLEAR will read, for example:
+   "clear now. HIGH ahead for SILVER: FOMC Economic Projections, FOMC Statement, Federal Funds Rate 19:00 UTC;
+   FOMC Press Conference 19:30 UTC. BLOCK 18:15 → 20:15 UTC"
+   BLOCK keeps its words and ends "· BLOCK until 20:15 UTC". The rule name (news-state-v1), the three states,
+   the windows and next_high are unchanged. The sentence no longer carries a minute count, so it cannot
+   disagree with your "in 296m" list.
+2. TWO KEYS APPENDED to every news-state row (use or ignore):
+   high_events: the HIGH events mapped to the symbol in the next 24 h, each in the shape of next_high.
+   block_windows: [{from, to, events, titles}], ISO times in UTC, windows merged where they touch.
+3. snapshot.news and snapshot.macro are UNCHANGED. Your three macro lines keep their source and meaning.
+4. OFFERED — GET /api/v1/macro/readings (same key as /api/v1/news/state). Display only. Shape:
+   {rule: "macro-readings-v1", as_of, authority, bias_live, bias_of, rows: [{
+      symbol,                                   DXY | US10Y | VIX
+      bias:     {state: LIVE|STALE|NEVER_POSTED|NO_ROW, trend (null unless LIVE), stamp, age_h, limit_h, why, clock},
+      official: null, or {series, name, unit, source, state: MEASURED|STALE|NO_DATA, value, as_of, previous,
+                 previous_as_of, change, age_days, limit_days, freshness: FRESH|AGING|STALE|null, meaning, why},
+      own_bars: {tf, state: LIVE|STALE|NONE, newest_bar, age_min, limit_min, source, why},
+      witness:  {word: AGREE|DISAGREE|NOT_COMPARED, why} }]}
+   official is FRED DGS10 for US10Y and FRED VIXCLS for VIX; DXY has none.
+   If you draw it, three rules: (a) an official value is a dated daily close — print it with its date, never
+   as "live", never coloured as a trend; (b) STALE or NO_DATA: print the state, not a number without its date;
+   (c) a bias state NO_ROW is printed as "NO ROW", not left out; witness DISAGREE on DXY means: do not lean on
+   the DXY trend.
+5. WHY US10Y IS STALE AND STAYS SO: its bias is Pine's daily read of the yield, and its clock is the last Pine
+   SMART_SCALP (7 Dec 22:00:09 UTC). No Pine alert of any kind since 8 Dec 14:33 UTC (bot window, 9 Dec).
+   UNKNOWN · STALE is the true reading there. VIX was never sent as a bias.
+```
+
+## NOTE FOR THE BRAIN WINDOW — 9 Dec 2026 (answer to their note B; given to Shyam to carry)
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026. Answer to your note B (docs/MESSAGE_TO_UI_SIDE_2026-12-09_B.md). Read.
+
+1. My note said OIL and US10Y "stopped". Wrong word: they are sent, and their stamp stands still. Corrected in
+   our files. We keep both INVALID, as you ask.
+2. Our retirement record for US10Y is about its CANDLES (none since 27 Aug). The bias row under the same name
+   is Pine's yield read and is sent. Two facts under one name; now written down on our side.
+3. Your DXY warning: platform 5.271 (built, not on the box yet) adds a display-only table that puts our own
+   DXY 15m bars beside your stamp and says DISAGREE when the stamp is fresh while our bars stopped. It gates
+   nothing and no engine reads it. Its limit: our bars are the same dated contract at the same broker, so it
+   catches "the candles ended", not "the price is wrong".
+4. The age check in your sender: Shyam's decision. We ask for nothing else.
+```
+
+## D8 — update the box to 5.271. Linux box: vmi3221804. RESTARTS app and sweeper (ONE line). ONLY AFTER HIS WORD "merge" AND THE MERGE
+
+D7 with the version, the kept log's name and the read step changed. Tested here in five cases with stand-ins for
+`docker`, `git` and `sleep`: running 5.270 (updates), running 5.271 already (re-run, keeps the old log), another
+branch (STOPPED), a pull that brings no 5.271 (STOPPED, nothing built), running 5.268 (STOPPED). **The read step
+ran for real** against a local copy of the app with made-up rows. The build and the restart themselves cannot be
+tested here.
+
+```
+cd /srv/brotherbot && echo "== D8: update the box to 5.271 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.270" ] || [ "$v" = "5.271" ] ; } && f="$HOME/applog-before-5.271.log" && { [ "$v" = "5.271" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.270 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   QueuePool lines: $(grep -cF "QueuePool limit" "$f" 2>/dev/null)   slow pages: $(grep -cF "SLOW PAGE" "$f" 2>/dev/null)   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' brotherbot-sweeper-1 < /dev/null && docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}}' brotherbot-sweeper-1 < /dev/null && git pull --ff-only && grep -q 'VERSION = "5.271"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- the calendar sentence and the macro readings after the update --" ; docker compose exec -T app python -c "import httpx; from app.config import get_settings as g; h={'X-Brain-Secret': g().brain_webhook_secret or 'none'}; r=httpx.get('http://127.0.0.1:8000/api/v1/news/state?symbols=SILVER,GOLD,USDCAD,BTC', headers=h, timeout=60); b=r.json() if r.status_code==200 else {}; print('news state: http', r.status_code, b.get('rule'), '| calendar post age min', (b.get('calendar') or {}).get('age_min')); [print(' ', x['symbol'].ljust(7), x['state'].ljust(8), x['reason'], '| windows', [(w['from'][5:16], w['to'][5:16], w['events']) for w in x['block_windows']]) for x in b.get('rows', [])]; r=httpx.get('http://127.0.0.1:8000/api/v1/macro/readings', headers=h, timeout=60); m=r.json() if r.status_code==200 else {}; print('macro readings: http', r.status_code, m.get('rule'), '|', m.get('bias_live'), 'of', m.get('bias_of'), 'with a live bias'); [print(' ', x['symbol'].ljust(6), 'bias', x['bias']['state'], x['bias']['trend'], 'age_h', x['bias']['age_h'], '| official', o.get('series'), o.get('value'), 'as_of', o.get('as_of'), 'before', o.get('previous'), o.get('freshness') or o.get('state'), '| own bars', x['own_bars']['state'], x['own_bars']['age_min'], 'min | stamp against bars', x['witness']['word']) for x in m.get('rows', []) for o in [x['official'] or {}]]" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D8 done ==" ; } || echo "== D8 STOPPED: a check or a step above failed; nothing after it ran =="
+```
+
+**What correct output looks like.**
+- `running 5.270   head before 607739d` or a later docs commit · `app log of 5.270 kept: … lines` · the sweeper's
+  memory and `restarts=0` BEFORE the restart (Job 4's last reading of this run).
+- `app 5.271  sweeper 5.271  head <the merge commit>`.
+- `news state: http 200 news-state-v1 | calendar post age min <under 180>`, then four rows. Before 18:15 UTC:
+  SILVER and GOLD `CLEAR    clear now. HIGH ahead for …: … 19:00 UTC; FOMC Press Conference 19:30 UTC. BLOCK
+  18:15 → 20:15 UTC | windows [('12-09T18:15', '12-09T20:15', 4)]`. Between 18:15 and 20:15: `BLOCK … · BLOCK
+  until 20:15 UTC`. After 20:15: whatever is next, or `no HIGH event mapped to …`.
+- `macro readings: http 200 macro-readings-v1 | 1 of 3 with a live bias`, then: DXY `bias LIVE … own bars LIVE …
+  AGREE` · US10Y `bias STALE None … official DGS10 <value> as_of <a date of this week> …` · VIX `bias NO_ROW …
+  official VIXCLS <value> …`. **The official values are NOT KNOWN here; the box says them.** `official … NO_DATA`
+  would mean the series is not stored under that name: paste it.
+- `Traceback lines since the restart: app 0  sweeper 0` and `== D8 done ==`.
+- `== D8 STOPPED …`: nothing after the failed step ran; paste everything.
+
+**It restarts the sweeper too**, so that both report one version. Job 4's clock starts again at that minute.
+

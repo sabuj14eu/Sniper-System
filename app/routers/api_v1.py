@@ -864,6 +864,17 @@ def news_state_feed(symbols: str = "", db: Session = Depends(get_db),
     return as_json(board(db, syms))
 
 
+@router.get("/macro/readings")
+def macro_readings_feed(db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
+    """5.271 — what stands behind the macro symbols (`macro-readings-v1`): per symbol the bias row's state
+    (NO_ROW said aloud; a stale trend not shown), the official daily series the platform stores (FRED DGS10,
+    VIXCLS) with its date and age, and the platform's own bars beside a fresh bias stamp. DISPLAY ONLY: not a
+    signal, a gate, a grade or a vote; nothing on the platform reads it for a decision. Read-only."""
+    from app.services.macro_readings import macro_readings
+
+    return _jsonable(macro_readings(db))
+
+
 @router.get("/news/calendar")
 def news_calendar_feed(hours_back: int = 24, hours_ahead: int = 72, impact: str = "",
                        db: Session = Depends(get_db), who: str = Depends(api_or_brain)):

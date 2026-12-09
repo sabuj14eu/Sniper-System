@@ -1809,10 +1809,11 @@ def desk_news_state(request: Request, db: Session = Depends(get_db),
     """📰 NEWS STATE (v5.43) — the same reading the bots can ask at
     GET /api/v1/news/state, rendered per symbol with its provenance.
     Display only; the platform gates nothing on it."""
+    from app.services.macro_readings import macro_readings
     from app.services.news_state import board
 
     return templates.TemplateResponse(request, "dash/news_state.html", {
-        "user": user, "active": "desk", "now": utcnow(), "b": board(db)})
+        "user": user, "active": "desk", "now": utcnow(), "b": board(db), "m": macro_readings(db)})
 
 
 @router.get("/desk/macro")

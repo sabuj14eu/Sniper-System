@@ -2016,6 +2016,18 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
 - **Law learned: when a tool takes whole days, "after the day is over" is not the date — add the receiver's
   margin.** I had written "9 Dec after that day is over (10 Dec)"; the true first moment is 12 Dec 00:01 UTC.
 
+## 15aw. WINDOW S, DAY TWO, THE CARD — 9 DEC 2026 (14:50 UTC): **5.271 BUILT (NEWS · MACRO CARD), NOT MERGED. NO PINE ALERT SINCE 8 DEC 14:33 UTC (THE BOT WINDOW'S FINDING).** READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS. Blocks: `docs/BLOCKS_2026-12-08_WINDOW_S.md`
+
+- State: box 5.270. 5.271 on pull request 187 (draft). Owed: his "merge", D8, its paste. Then W18 from 12 Dec.
+- The freeze was lifted by "and fix please" for this one display-only fix; it stands for the rest.
+- **Law learned: a row's stamp is the SENDER'S clock. A stamp that stands still is not a sender that stopped.**
+  I read two equal stamps and wrote "stopped in the same second". They were posted every 30 minutes with the
+  same `as_of`. Before writing "stopped", ask the sender what its clock is.
+- **Law learned: a dict that is journaled is not a place to fix a display.** The card draws `snapshot.macro`;
+  that dict is stored as evidence and fingerprinted. The fix went beside it (a new read model), not into it.
+- **Law learned: when two numbers disagree by rounding, do not pick a rounding — say a clock time.** The
+  rounding inside `news_state` decides when BLOCK begins; moving it to match a list would have moved a threshold.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
