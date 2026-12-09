@@ -1499,3 +1499,58 @@ lines that reached the platform exist here.
 **Tested here:** `bash -n`; a run through the stand-in `docker` against the local Postgres with stand-in door
 lines for two builds, one brain row, three accounts and three trades — all six tables printed what was seeded.
 NOT tested: the box's real rows.
+
+## E4 READ-BACK (his paste, box clock 18:04:45 UTC 9 Dec; read 18:14 UTC)
+
+| table | what it says | reading |
+|---|---|---|
+| symbols per build, 7 days | `18.12-mt5.2` 340 posts, 3 symbols: BTCUSD XAGUSD XAUUSD · `18.12-mt5.5` 107 posts, 6: BTCUSD ETHUSD US30 USDJPY XAGUSD XAUUSD | neither posted for 16 symbols; no post without an `ea_version` |
+| newest line placed / executed | mt5.2, 12 ids: XAGUSD `PB-BUY-96835600` EXECUTED 16:00→16:15 · BTCUSD `PB-BUY-96810400` placed 08:15→17:30 (15 lines) · XAUUSD `PB-BUY-96841000` placed 16:45 · nine older ids of 2–8 Dec still ending on `placed` (three of them with 1–2 earlier end lines). mt5.5, 2 ids: XAGUSD `PB-BUY-96835600` EXECUTED 16:33 · USDJPY `PB-BUY-96338800` placed 3 Dec | **each build reports an executed silver BUY with no close line at 18:04.** The old `placed` ids: an order that lapsed without a line, or still pending — NOT KNOWN here |
+| BTCUSD lines since 16:30 | 16:45:01, 17:00:01, 17:15:03, 17:30:01 — all `18.12-mt5.2`, `PB-BUY-96810400` placed, entry 47069.53, lots 0.05 | **the bot window's cross-check holds:** their hidden process logged 17:00:00, 17:15:02, 17:30:00 → the hidden process is `mt5.2`, two witnesses. No line after 17:30:01 up to 18:04 |
+| brain `v18` rows since 8 Dec 12:00 | ten rows, label `BSv18` on every one, `pine_system` empty. `PB-SELL-20261208141500` US30 approved 8 Dec 14:33:12 · three `SC-` rows (9 Dec 00:00, 08:00, 14:30, rejected) · `PB-BUY-20261209150000` USDJPY 15:17:43 · `…160000` SILVER 16:17:35 · `…170000` GOLD 17:17:40 · `…174500` XRP 18:00:17, all four approved | first Pine pullback after the gap: 15:17:43. The session caller's rows carry the same label, so the label is not Pine alone. XRP: the brain approved it; on the platform `XRPUSD` is a retired symbol (3 Sep) — nothing done, noted |
+| labels at the signal door since 8 Dec 12:00 | `NQ-EA` 9,469 · `BS-MT5` 80 · `BSv18` 10 · `BSv7` 9 | the thousands of posts a day at this door are the NRTR EA (`NQ-EA`) — known (`control_checks.signal_arms`). Shyam's "2 EA" = the NRTR EA and BrotherSniper MT5; the latter runs in two builds |
+| trades with comment `BS18-` | 52834417: 0 of 174 · 52901228: 0 of 225 · no third account line | the platform holds only these two accounts: the sensor's demo account is not registered, its trades are in none of our tables. Magic is not a column |
+
+- **Against Pine since the gap (n = 4, CANNOT SEPARATE):** SILVER 16:00 on both; GOLD — the EA placed at 16:45,
+  Pine's id is the 17:00 bar; USDJPY 15:00 and XRP 17:45 Pine only.
+- **For the stop decision (theirs and Shyam's):** `mt5.2` reports an executed silver BUY still open and two
+  pending limits (BTCUSD, XAUUSD). What becomes of them when the hidden process stops is the bot window's to say.
+- **My error of 17:19 corrected:** I told Shyam "you were right: there are two EAs" meaning the two builds. The
+  door shows what he more likely meant as well: two different EAs (`NQ-EA` and `BS-MT5`). Both readings are now
+  said to him.
+
+## NOTE FOR THE BOT WINDOW — ANSWERS FROM E4 (given to Shyam 18:15 UTC 9 Dec)
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 18:15 UTC. Answers to your 17:44, 17:50 and 18:00 notes, from our
+door log and tables (read-only block E4, box clock 18:04:45 UTC). Nothing changed on our side.
+1. YOUR CROSS-CHECK HOLDS. BTCUSD PB-BUY-96810400 "placed", entry 47069.53, lots 0.05, arrived at
+   16:45:01, 17:00:01, 17:15:03, 17:30:01 UTC — every line ea_version 18.12-mt5.2. Your hidden process
+   log said 17:00:00, 17:15:02, 17:30:00. So the hidden process is mt5.2: two witnesses now.
+   No BTCUSD line after 17:30:01 up to 18:04.
+2. SYMBOLS POSTED IN 7 DAYS: mt5.2 = BTCUSD XAGUSD XAUUSD (340 posts). mt5.5 = BTCUSD ETHUSD US30 USDJPY
+   XAGUSD XAUUSD (107 posts). Not 16 on either.
+3. IDS WHOSE NEWEST LINE IS placed OR executed (what a stop would leave behind):
+   mt5.2: XAGUSD PB-BUY-96835600 EXECUTED 16:15, no close line. BTCUSD PB-BUY-96810400 placed (15 lines,
+   08:15 to 17:30). XAUUSD PB-BUY-96841000 placed 16:45. Nine older ids still end on "placed" with no
+   cancel or close after it (3 to 8 Dec: XAUUSD 96751900, 96702400, 96400000; BTCUSD 96630400,
+   PB-SELL--96519700, --96344200, --96330700, --96247900; XAGUSD 96271300).
+   mt5.5: XAGUSD PB-BUY-96835600 EXECUTED 16:33, no close line. USDJPY PB-BUY-96338800 placed 3 Dec.
+   So each build reports an executed silver BUY still open at 18:04.
+4. PINE AT OUR DOOR (the brain's mirror rows, label BSv18). Last before the gap: PB-SELL-20261208141500
+   US30 approved, received 8 Dec 14:33:12. First after: PB-BUY-20261209150000 USDJPY approved 9 Dec
+   15:17:43. Then SILVER 16:17:35, GOLD 17:17:40, XRP (PB-BUY-20261209174500) 18:00:17, all approved.
+   The session caller's SC- rows carry the same label BSv18 (three in the gap), so the label alone is not Pine.
+5. MAGIC 180918 / COMMENT "BS18-": our trades table stores no magic number. Comment starting "BS18-":
+   0 of 174 trades on 52834417, 0 of 225 on 52901228. We hold only those two accounts; the sensor's demo
+   account is not registered with us, so its trades are not in our tables at all.
+6. Against Pine since the gap (small, not a verdict): SILVER 16:00 on both; GOLD — EA placed 16:45, Pine's
+   id is the 17:00 bar; USDJPY 15:00 and XRP 17:45 Pine only (the EA posted no USDJPY line today after
+   06:15, and no XRP line in 7 days).
+Nothing asked of you.
+```
+
+Two phrases of that note rest on less than a full read and are marked here: "three in the gap" counts the
+`SC-` rows of 9 Dec before 15:17 (a fourth `SC-` row stands at 8 Dec 14:30:36, before the last Pine row); "no
+XRP line in 7 days" is read from the symbol lists of table 1; "the nine older ids" span 2 Dec 20:00 to 8 Dec
+16:00 by their first lines (the note says 3 to 8 Dec).

@@ -45,6 +45,12 @@
   of 8–9 Dec is explained: the TradingView alerts had EXPIRED; Shyam re-activated them on 9 Dec** (first brain
   row after the gap at our door 15:17:43 UTC). TradingView runs to 10 January (his word). Their five reads:
   block E4 (given, read-only). Magic is not stored in `trades`.
+- **E4 READ (box 18:04 UTC), note given for the bot window:** the hidden process is `mt5.2` by two witnesses
+  (BTCUSD `placed` 47069.53 at 17:00:01, 17:15:03, 17:30:01, all `mt5.2`); each build reports an executed
+  silver BUY with no close line; `mt5.2` also holds two pending limits — **what a stop leaves behind is the bot
+  window's to answer before Shyam decides.** Pine pullbacks approved since the gap: USDJPY 15:17, SILVER 16:17,
+  GOLD 17:17, XRP 18:00. `BS18-` comments: 0 on both accounts — the sensor's demo account is not registered
+  here, its trades are in none of our tables. The door's thousands of posts a day are `NQ-EA` (9,469 in 30 h).
 - **HIS DIRECTION, 9 Dec:** "in future we should not depend on pine" — the EA on IC Markets' own prices. Already
   his decision of 11 Oct. Not a platform step today; the two platform changes of 6 Dec (approved message for a
   row the EA stored first; sender named on the row) stand before that day and need his yes and the freeze lifted.
