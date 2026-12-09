@@ -51,6 +51,10 @@
   window's to answer before Shyam decides.** Pine pullbacks approved since the gap: USDJPY 15:17, SILVER 16:17,
   GOLD 17:17, XRP 18:00. `BS18-` comments: 0 on both accounts — the sensor's demo account is not registered
   here, its trades are in none of our tables. The door's thousands of posts a day are `NQ-EA` (9,469 in 30 h).
+- **BOT WINDOW 18:24 UTC — "TRADED TWICE" IS NOT KNOWN:** one broker order can be reported by both builds under
+  one id (the EA owns by magic and symbol, the id is cut from the order's comment). My sentences "each closed a
+  trade of its own" and "two open silver positions" are WITHDRAWN (blocks file). One position or two: only the
+  sensor account's trade list says; it is not registered here. No box update is needed (asked by Shyam about 18:25 UTC).
 - **HIS DIRECTION, 9 Dec:** "in future we should not depend on pine" — the EA on IC Markets' own prices. Already
   his decision of 11 Oct. Not a platform step today; the two platform changes of 6 Dec (approved message for a
   row the EA stored first; sender named on the row) stand before that day and need his yes and the freeze lifted.

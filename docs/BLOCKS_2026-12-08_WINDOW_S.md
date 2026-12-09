@@ -1554,3 +1554,28 @@ Two phrases of that note rest on less than a full read and are marked here: "thr
 `SC-` rows of 9 Dec before 15:17 (a fourth `SC-` row stands at 8 Dec 14:30:36, before the last Pine row); "no
 XRP line in 7 days" is read from the symbol lists of table 1; "the nine older ids" span 2 Dec 20:00 to 8 Dec
 16:00 by their first lines (the note says 3 to 8 Dec).
+
+## THE BOT WINDOW'S NOTE OF 18:24 UTC (pasted by Shyam, read 18:27 UTC) — TWO OF MY SENTENCES WITHDRAWN
+
+Their full note: `brother-developer` · docs/MESSAGE_TO_UI_SIDE_2026-12-09_H.md (not read here).
+
+- **Their correction 1:** "both processes run the same 16 symbols" was the SAVED profile (16 charts with the
+  EA); what each process has live was not read. Our count stands: `mt5.2` 3 symbols, `mt5.5` 6.
+- **Their correction 2 — "each id is traded twice" is NOT KNOWN.** The EA's source counts an order as its own by
+  magic AND symbol only and cuts the PULLBACK id from the ORDER's comment, so ONE order at the broker can be
+  reported by both builds under one id. Two `executed` lines for silver may be one position or two; only the
+  sensor account's own trade list says. By the same rule each build manages the other's resting orders: a
+  `placed` every 15 minutes with no cancel line may be the two builds working against each other (their
+  reading, not witnessed).
+- **WITHDRAWN, MINE:** (a) to Shyam at 17:19 UTC: "each closed a trade of its own" (the gold smart scalp closed
+  at 14:30 and 15:08); (b) in the E3 and E4 read-backs above: "Both trade" as two trades, and "each build
+  reports an executed silver BUY still open" read as two positions. What the door log shows is two builds each
+  POSTING the line. One position or two: NOT KNOWN here, and the platform cannot know it — the sensor's demo
+  account is not registered with us. Said to Shyam at 18:27 UTC.
+- **State (theirs):** nothing stopped; Shyam's yes / no on stopping the hidden process (`mt5.2`) is open. After a
+  stop `mt5.5` takes over what is left on BTCUSD, XAGUSD, XAUUSD; the nine older `placed` ids would get no
+  cancel line. **On our side that means:** those rows stay `pending` in our record — a display matter (a
+  pending EA row with no later line), not a fault; nothing is proposed for it during the freeze.
+- **His words under the paste:** "so if need to update box so then give command thanks". Answer: no update is
+  needed — the box runs 5.271 (`429a05f`, L1 at 16:38 UTC); every commit since is documents, plus one test file
+  in pull request 188. No command given.
