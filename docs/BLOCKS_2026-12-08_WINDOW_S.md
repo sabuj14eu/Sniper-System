@@ -670,3 +670,92 @@ the system, named to him first. "No error" cannot be promised by anyone; what is
 Traceback counts after the restart, job 4 reads the sweeper on the morning of 10 Dec, and the daily comparison
 on the Windows box keeps witnessing the candles every night.
 
+## D7 READ-BACK (his paste; the route's own stamp 2026-12-09 13:00:35 UTC; read 13:03 UTC) — 5.270 IS ON THE BOX
+
+He pasted from the containers' start to the end. The lines before it (the version before, the kept app log's
+counts, the sweeper's memory before the restart) were NOT in the paste: NOT SEEN.
+
+| line | what it says | reading |
+|---|---|---|
+| versions | `app 5.270  sweeper 5.270  head 16eb907` | **the merge commit is on the box** |
+| route | http 200, `stress-monitor-v1 asset-own-v1`, **11 of 18** | as written for D7 |
+| SILVER_VOL | MEASURED, 3.132066 % per day, pct 93.0, n 2496, as of 8 Dec, FRESH → ELEVATED | **the box holds 2,517 closed daily SILVER bars inside ten years** (n + 21): the NOT SEEN of the build is closed. Silver is measured from its own bars |
+| GOLD_VOL | 1.74357 / 93.6 / 2563 | the same three numbers as D6 and M1 |
+| EURUSD / BTC / US100 vol | 0.288345 / 16.6 / 2577 · 4.325873 / 79.8 / 3263 · 2.26499 / 94.6 / 2565 | the same as D6 |
+| GOLD_SILVER_RATIO | DESCRIPTIVE, 83.355362, pct 56.2, n 2516, `word None` | shown, ranked, no word; not in the 18 |
+| assets | XAUUSD `own … behind it: GOLD_VOL`; XAGUSD `own … behind it: SILVER_VOL`; PLATINUM `shared | UNKNOWN (0 of 2 …)`; the others `module` | **asset-own-v1 works on the box.** Gold and silver both read ELEVATED today, each from its own reading (93.6 and 93.0): two measurements that agree, not one copied |
+| Oil | SPREADS and WTI_VOL as of 1 Dec, 8 days, AGING (limit 12) | the EIA's weekly posting; inside its limit, named AGING |
+| cost | first 5,538 ms / 25,121 rows / 12 probes · second 124 ms / 0 rows · third 159 ms / 0 rows | **the box's own numbers.** The first answer is about four times the lab's (1,290–1,732 ms); a repeated answer loads no row and takes about 0.12–0.16 s. 5.269 on the box was not measured, so "faster than before on the box" is NOT SEEN — the lab's 889 ms per answer is the only before-number |
+| errors | `Traceback lines since the restart: app 0  sweeper 0` | none in the first minutes |
+
+The six FRED readings: this file holds no earlier values of them to compare with; NOT COMPARED.
+**Job 4 restarts here:** the sweeper was recreated at about 13:00 UTC on 9 Dec.
+
+## HIS QUESTION: "can i open account comex and can get free api?" (9 Dec) — answered
+
+COMEX is CME Group's metals exchange; it has no data account of its own. A **CME Group Login is free**, but what
+it unlocks is the shop: CME's API products (DataMine and its APIs) deliver datasets that are **bought**, and an API
+ID is made for purchased data. Whether the daily warehouse-stocks reports are sold there at all, and at what
+price: NOT FOUND in CME's pages reached today. No free CME API for these numbers was found. The free form is the
+one already known: the daily file on CME's website, for a person in a browser. What can settle it is CME's own
+answer — the note below, his to send.
+
+```
+To: gcc@cmegroup.com
+Subject: Permitted automated access to the daily Metals Warehouse Stocks reports (Silver_stocks.xls)
+
+Hello,
+
+I would like to keep a private, non-commercial daily record of COMEX silver warehouse stocks (registered,
+eligible, total, received, withdrawn, adjustments) for my own research. It would be displayed only to me
+and not redistributed.
+
+Your website tells automated clients that scripted access is not permitted, and I want to respect that.
+
+1. Is there a permitted way to retrieve the daily Silver_stocks.xls report once per business day by program?
+2. Is the daily warehouse stocks history available through CME DataMine or another product, and at what cost?
+3. If neither, may one request per business day to that file be allowed for a named IP address?
+
+Thank you.
+```
+
+## COMEX — "you do what is good" (his word, 9 Dec). WHAT WAS DECIDED HERE, AND WHY
+
+**No build now. The weekly store and the `COLLECTING_HISTORY` state become the first update after the freeze
+(6 Jan 2027), unless he says sooner.** The reasons, so that he can overrule them with one word:
+1. His own word an hour earlier: no update for four weeks. A new table is the kind of update that word is about.
+2. **Nothing is lost by waiting.** The weekly file carries its whole history back to Sep 2023 and can be fetched
+   again on any day; today's original is kept. No weekly observation exists only today.
+3. The only series that grows with the calendar is the OFFICIAL DAILY one, and code cannot start it: CME refuses
+   scripts. It starts when CME answers the note above, or when he saves the daily file by hand in his browser
+   (any folder; the platform can read the saved files in January — every saved day counts, a missed day stays
+   missed).
+4. It would give no stress word either way (his rule: 250 daily observations first).
+
+## W17 — the DRY RUN of the candle repair for 8 Dec 2026, 1m. WINDOWS VPS (the box of MT5 52834417), POWERSHELL, not bash (ONE line)
+
+**NOT TESTED HERE** (no PowerShell in this container). It is the guarded line of the README's proof run
+(`agents/mt5_reporter/README.md`, used on 5.247) with one window, and it was checked here only for balanced
+quotes and brackets and for a run line without the apply option. It **rewrites `C:\brotherbot\repair_run.cmd`**
+(the old file, with its three apply lines of 3 Dec, is first copied to `repair_run_before_W17.cmd`), starts the
+task `BBRepair`, waits until it has finished (10 minutes at most) and prints the result. A dry run writes nothing
+on the platform: the platform answers what an apply WOULD do.
+
+```
+$r='b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf'; $c='3ad38c5c43f5c952e6b5b6854f6b982dce7fcf92807ef715987508815ea5e074'; $d='C:\brotherbot'; "== W17: DRY RUN of the candle repair, 8 Dec 2026, 1m (PowerShell, Windows box; changes nothing on the platform) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $t=(schtasks /Query /TN BBRepair /V /FO LIST 2>&1 | Out-String); $hr=(Get-FileHash "$d\mt5_repair.py" -Algorithm SHA256).Hash.ToLower(); $hc=(Get-FileHash "$d\mt5_compare.py" -Algorithm SHA256).Hash.ToLower(); if($t -notmatch 'repair_run\.cmd'){"STOPPED - the task BBRepair was not found, or it does not run repair_run.cmd. Nothing was written."}elseif($t -match '(?m)^Status:\s+Running'){"STOPPED - BBRepair is RUNNING now. Nothing was written. Wait, then paste this line again."}elseif($hr -ne $r -or $hc -ne $c){"STOPPED - a tool file is not the expected one. Nothing was written. repair $hr compare $hc"}else{$o="$d\repair_dry_20261208.txt"; $l=@('set PYTHONIOENCODING=utf-8','"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_repair.py --service BrotherBotReporter --tfs 1m --from 2026-12-08 --to 2026-12-08 > C:\brotherbot\repair_dry_20261208.txt 2>&1'); Copy-Item "$d\repair_run.cmd" "$d\repair_run_before_W17.cmd" -Force; Remove-Item $o -ErrorAction SilentlyContinue; Set-Content -Encoding ASCII "$d\repair_run.cmd" $l; "== the run file now reads: ONE repair line, no --apply =="; Get-Content "$d\repair_run.cmd"; if((Get-Content "$d\repair_run.cmd" | Out-String) -match '--apply'){"STOPPED - the word --apply is in the run file. NOT started."}else{schtasks /Run /TN BBRepair | Out-Null; "started; waiting until it has finished (10 minutes at most)"; Start-Sleep 5; $n=0; while(((schtasks /Query /TN BBRepair /FO LIST | Out-String) -match 'Running') -and $n -lt 120){Start-Sleep 5; $n++}; schtasks /Query /TN BBRepair /V /FO LIST | Select-String 'Status|Last Result' | ForEach-Object { $_.Line }; if(Test-Path $o){$a=@(Get-Content -Encoding UTF8 $o); "== the dry run output, except: per-series lines ending ALREADY EQUAL, nothing-held lines, broker-clock INFO lines =="; $a | Select-String -NotMatch 'ALREADY EQUAL|nothing held by the platform|INFO broker UTC' | ForEach-Object { $_.Line }; "hidden by this line: ALREADY EQUAL " + @($a | Select-String 'ALREADY EQUAL').Count + ", nothing held " + @($a | Select-String 'nothing held by the platform').Count + ", INFO broker UTC " + @($a | Select-String 'INFO broker UTC').Count + ", of " + $a.Count + " lines"}else{"repair_dry_20261208.txt NOT THERE"}}}; "== W17 done =="
+```
+
+**What correct output looks like.**
+- `== the run file now reads: ONE repair line, no --apply ==`, then two lines: `set PYTHONIOENCODING=utf-8` and
+  the python line ending `--tfs 1m --from 2026-12-08 --to 2026-12-08 > C:\brotherbot\repair_dry_20261208.txt 2>&1`.
+- `Status: Ready` and `Last Result: 0` after the wait.
+- per series a count line: about five or six bars to ADD (the missing 09:53–09:5x) and one to CHANGE (09:52), on
+  the 28 series W16 named; the other series `ALREADY EQUAL` (hidden, and counted in the last line).
+- `DRY RUN: nothing was changed. The counts above are what an apply would do.`
+- `hidden by this line: ALREADY EQUAL … of … lines`, then `== W17 done ==`.
+- Any `STOPPED - …` line: nothing was started; paste it. Any bar on another day, any REMOVE, any SHIFTED: stop
+  and paste — that is not what W16 showed.
+
+**After its paste:** his word, a fresh backup on the Linux box (under six hours old), then the apply (README
+R3/R4). Not before.
+

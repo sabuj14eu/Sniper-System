@@ -1989,6 +1989,21 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   three `--apply --yes` lines from 3 Dec behind a task that says "Ready, last result 0". A scheduled task is a
   loaded instruction; what it would do today is in the file, not in its status.
 
+## 15au. WINDOW S, DAY TWO, AFTER D7 — 9 DEC 2026 (13:03 UTC): **5.270 IS ON THE BOX AND WITNESSED.** THE FREEZE RUNS UNTIL 6 JAN 2027. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS. Blocks: `docs/BLOCKS_2026-12-08_WINDOW_S.md`
+
+- **State:** box `app 5.270  sweeper 5.270  head 16eb907` (13:00 UTC). Draft pull request 187 holds docs only
+  (the COMEX source report and these notes); it changes no code and waits for his word like any merge.
+- **Next, in order:** W17's paste (dry run of the repair, Windows, PowerShell) → his word, a fresh backup, the
+  apply for 8 Dec 1m → 9 Dec's window → job 4 on the morning of 10 Dec → nothing else before 6 Jan 2027.
+- **COMEX:** CME refuses scripts in its own words; the free history is weekly (MetalCharts, from Sep 2023). On his
+  "you do what is good" the build was put AFTER the freeze, with the reasons written down. He may send the
+  drafted note to CME.
+- **Laws learned:**
+  1. **WHEN HE HANDS YOU THE DECISION, WRITE THE REASONS WHERE HE CAN OVERRULE THEM.** "You do what is good" is
+     not a merge word, not a deploy word and not the end of his freeze.
+  2. **A SOURCE THAT SAYS NO IN WORDS IS NOT A TECHNICAL PROBLEM.** CME's 403 carried its terms. The answer to it
+     is a question to CME or a person's own download — never different headers.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

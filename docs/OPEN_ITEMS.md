@@ -1,4 +1,22 @@
-## 2026-12-09 (window S, 12:47 UTC) — 5.270 IS MERGED (`16eb907`, 12:47 UTC, HIS WORD). D7 GIVEN — ITS PASTE IS OWED. NEW ASK: COMEX SILVER STOCKS — CME REFUSES SCRIPTS IN ITS OWN WORDS; THE FREE HISTORY IS WEEKLY. FINDINGS WRITTEN, NOTHING BUILT. READ THIS ENTRY FIRST
+## 2026-12-09 (window S, 13:03 UTC) — 5.270 IS ON THE BOX (D7 READ: `app 5.270  sweeper 5.270  head 16eb907`, 11 OF 18, SILVER MEASURED FROM ITS OWN BARS, 0 TRACEBACKS). THE FREEZE RUNS UNTIL 6 JAN 2027. W17 (WINDOWS, DRY RUN) GIVEN — OUTPUT NOT SEEN. READ THIS ENTRY FIRST
+
+- **CLOSED — 5.270 on the box.** Proof: D7's paste, read back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`. Closed
+  with it: the box holds 2,517 daily SILVER bars; the cost on the box (first answer 5.5 s and 25,121 rows, every
+  repeat 0 rows, about 0.12–0.16 s).
+- **JOB 2:** W17's paste is owed (PowerShell on the Windows VPS; NOT tested here). Then his word + a fresh
+  backup + the apply for 8 Dec 1m; then 9 Dec 03:25–04:21 UTC as a second window.
+- **JOB 4:** the sweeper was recreated about 13:00 UTC on 9 Dec. Read its memory and restart count on the morning
+  of 10 Dec. No restart before.
+- **COMEX — decided on his "you do what is good": NO BUILD during the freeze.** Reasons in the blocks file
+  (nothing weekly is lost by waiting; the official daily series can only start with CME's answer or his own
+  saved files). **Owed by him if he wants the official series:** the note to gcc@cmegroup.com (drafted in the
+  blocks file). **First update after 6 Jan 2027, on his word:** the weekly table + validation + `COLLECTING_HISTORY`.
+  Source report: `docs/COMEX_SILVER_SOURCES_2026-12-09.md`.
+- **His question about a free COMEX account / API:** a CME Group Login is free, the data APIs are bought;
+  whether the warehouse reports are sold there is NOT FOUND. Answer and sources in the blocks file.
+- The freeze, the open decisions and the warning about `BBRepair` stand as written in the entries below.
+
+## 2026-12-09 (window S, 12:47 UTC) — 5.270 IS MERGED (`16eb907`, 12:47 UTC, HIS WORD). D7 GIVEN — ITS PASTE IS OWED. NEW ASK: COMEX SILVER STOCKS — CME REFUSES SCRIPTS IN ITS OWN WORDS; THE FREE HISTORY IS WEEKLY. FINDINGS WRITTEN, NOTHING BUILT. THEN READ THIS ONE
 
 - **5.270:** pull request 186 merged into `claude/quirky-davinci-8wvfxd` as `16eb907` after CI passed on its head
   `aed5fbe`. The box: 5.269 at 11:56 UTC (D6); 5.270 is NOT WITNESSED until D7's paste is read.
