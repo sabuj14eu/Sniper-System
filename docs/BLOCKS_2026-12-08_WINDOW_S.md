@@ -411,3 +411,92 @@ running (stops after `running 5.267`); when the pull brings no 5.269 (stops befo
 prints only indicators that have a source.
 **JOB 4 after this:** the sweeper is new again. The memory read on the morning of 10 Dec has a night behind it if
 nothing restarts it before.
+
+---
+
+## D6 READ-BACK (his paste, read 11:57 UTC; the route's own stamp is 11:56:07 UTC) — 5.269 IS ON THE BOX AND THE DATE FAULT IS GONE
+
+- **`app 5.269  sweeper 5.269  head dde4120`** — the expected line, word for word. Pull request 185 merged 11:50 UTC
+  on his word ("Build and marge"); `pytest -q` 2878 passed, 50 skipped; CI green.
+- **The four candle readings moved one day and nothing else moved:**
+
+| reading | M1 (5.268, 11:24) | D6 (5.269, 11:56) | value / pct / n |
+|---|---|---|---|
+| GOLD_VOL | `as_of 2026-12-07 age_d 2` | `as_of 2026-12-08 age_d 1` | 1.74357 / 93.6 / 2563 — the same |
+| EURUSD_VOL | 2026-12-07, 2 | 2026-12-08, 1 | 0.288345 / 16.6 / 2577 — the same |
+| BTC_VOL | 2026-12-07, 2 | 2026-12-08, 1 | 4.325873 / 79.8 / 3263 — the same |
+| US100_VOL | 2026-12-07, 2 | 2026-12-08, 1 | 2.26499 / 94.6 / 2565 — the same |
+
+  `history_from` moved with them (2017-01-02 → 2017-01-03): the same bars under the right date. REPO, YIELD_VOL,
+  SPREADS, WTI_VOL, VIX, CREDIT_SPREADS: not one character changed. The six module words and the eight asset lines:
+  unchanged.
+- **NOT SEEN on this paste (the tail only, as with D5):** `running 5.268`, the kept-log line, the sweeper's two
+  lines, the pull, the build. The `&&` chain could not reach the last lines unless each succeeded: inference from
+  the block's shape, not a witness.
+- **The block's own heading was loose** ("every as_of of a volatility reading"): four move, the two FRED-based
+  volatility readings do not. Said to him before the paste.
+- **JOB 4:** the sweeper was recreated at about 11:55 UTC on 9 Dec. Read it on the morning of 10 Dec.
+
+## THE TERMINAL WINDOW'S ANSWER TO THE NOTE OF 11:35 (pasted by Shyam with D6) — read
+
+| their point | read |
+|---|---|
+| 1. box BUILT, Terminal 2.32.0 (carries 2.31.1), pull request 63, draft; not merged, not on the box; switched ON by his word | noted. It will show at their next merge + update. 2.31.1 comes with it: our proof of 5.267 is closed, nothing waits |
+| 2. built from our code and a fixture; not seen against the real route | honest. The first real answer is their first test (as 5.268's was ours) |
+| 3. rules a–d kept; prints `display`, then "as of <as_of> (<n> d old)"; UNKNOWN grey "not measured"; a failed call / 404 / missing name / unknown word → "STRESS: NO ANSWER", the last word not kept | AGREED, and better than asked: no stale word survives a failed call. **One thing to tell them:** an asset's `as_of` is the OLDEST measured reading of its module, and the asset carries no age of ours — their "(n d old)" is their own arithmetic on that date. So US100 reads "as of 2026-12-07" (the VIX and credit spreads) although its own volatility is of 8 Dec, and OIL "as of 2026-12-01" |
+| 4. one request for all names, at most once in 5 minutes, only while a page is open | AGREED. Our answer is cached 120 s per worker; at most 200 names a request |
+| 5. names sent as theirs (GOLD, SILVER, US100, BTC, EURUSD …) | CHECKED HERE against `stress_monitor.module_of` with the 30 names our candle table holds: all 30 map (8 equities incl. VIX, ANT, AAPL, NVDA; 8 crypto; 11 forex incl. DXY; GOLD, SILVER; OIL). None would read UNKNOWN. A name outside those 30: NOT CHECKED |
+| 6. the date prints as sent | 5.269 is on our box since 11:56 UTC: the four candle readings now say 2026-12-08 |
+| 7. owed: the first words on their box | still owed. Ours at 11:56 UTC: GOLD ELEVATED (1 of 3), EURUSD NORMAL (1 of 2), BTC NORMAL (1 of 3), US100 ELEVATED (3 of 3) |
+
+**NOTE FOR THE TERMINAL WINDOW — 9 Dec 2026 (given to Shyam):**
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 11:57 UTC. Answer to your note on 2.32.0.
+1. All seven points read; nothing asked back. "STRESS: NO ANSWER" with the last word dropped is the right rule.
+2. 5.269 is on our box since 11:56 UTC: the as_of fault is fixed. GOLD_VOL, EURUSD_VOL, BTC_VOL, US100_VOL now say
+   as_of 2026-12-08 (were 2026-12-07); no value, percentile or word moved; no field renamed.
+3. One thing your "(n d old)" line should know: an asset's as_of is the OLDEST measured reading of its module, and
+   the asset carries no age from us. So today US100 / US30 read as_of 2026-12-07 (VIX and credit spreads), OIL
+   as_of 2026-12-01 (the oil prices come a week late from their source), GOLD / EURUSD / BTC as_of 2026-12-08.
+   That is correct, not a fault: the word is only as fresh as its oldest part.
+4. Your names: we ran the 30 names our candle table holds through the mapping; all 30 get a module, none reads
+   UNKNOWN (VIX, ANT, AAPL, NVDA -> Equities; DXY -> Forex). A name outside those 30 is not checked.
+5. Our words at 11:56 UTC, to hold against your first screen: GOLD ELEVATED (1 of 3 indicators measured) ·
+   EURUSD NORMAL (1 of 2 indicators measured) · BTC NORMAL (1 of 3 indicators measured) ·
+   US100 ELEVATED (3 of 3 indicators measured). They can change at the next daily close (22:00 UTC).
+6. Still owed by you after your update: the first words your box shows for those four.
+```
+
+## W16 — the Windows VPS (the box of MT5 52834417, `C:\brotherbot`). PowerShell. Read-only (ONE line). NOT TESTED HERE: this container has no PowerShell
+
+```
+$d='C:\brotherbot'; "== W16: before the repair dry run (read-only) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; "-- 1. the tool files --"; foreach($f in 'mt5_repair.py','mt5_compare.py','mt5_reporter.py'){ if(Test-Path "$d\$f"){ $f+'  sha256 '+(Get-FileHash "$d\$f" -Algorithm SHA256).Hash.ToLower()+'  written '+(Get-Item "$d\$f").LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC' } else { $f+'  NOT THERE' } }; "-- 2. the tasks --"; foreach($t in 'BBRepair','BBCompareDaily'){ $t; schtasks /Query /TN $t /V /FO LIST 2>&1 | Select-String 'Status|Last Run Time|Last Result|Next Run Time|Task To Run' | ForEach-Object { '  '+$_.Line } }; "-- 3. the repair run file as it is now --"; if(Test-Path "$d\repair_run.cmd"){ Get-Content "$d\repair_run.cmd" } else { 'repair_run.cmd NOT THERE' }; "-- 4. the daily comparison: when written, its headings, every series that differs, every bar it names --"; $c="$d\compare_daily.txt"; if(Test-Path $c){ 'written '+(Get-Item $c).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC'; $b=Get-Content -Encoding UTF8 $c; $b | Select-String '^mt5_compare|WINDOW:|^series |^bars compared|CLOCK:|OVERALL VERDICT|NOT COMPARED|^report:|^exit code|DIFFERENCES|^\s+(MISSING|EXTRA|DIFFERENT|SHIFTED)\s+(20|\.\.\.)' | ForEach-Object { $_.Line }; 'shown from '+$b.Count+' lines' } else { 'compare_daily.txt NOT THERE' }; "-- 5. terminals --"; Get-Process terminal64 -ErrorAction SilentlyContinue | Select-Object Id,SessionId,Path | Format-Table -AutoSize; "== W16 done =="
+```
+
+**Why before any repair command (LIVE BEFORE COMMAND):** README R2 rewrites `repair_run.cmd` and starts the task
+`BBRepair`. Which tool files are on that box, whether the task exists and is idle, and what the run file holds now
+were last witnessed weeks ago. And the 154 missing and 25 different bars are named only in `compare_daily.txt`.
+**It starts nothing, stops nothing and writes nothing.** `Task To Run` is a file path; a task's password is never
+shown by a query.
+**Built from lines that ran on that box:** the hash and task reads are README's proof line, the file read is
+README's D4, the terminal list is WIN1's. **Not run anywhere as one line.** If PowerShell prints a red error, paste
+it as it is: that is the test.
+**Correct output:** the box's UTC clock · three file lines: `mt5_repair.py  sha256 b9f95354…85ffbf`,
+`mt5_compare.py  sha256 3ad38c5c…5ea5e074` (the two this repository holds; another hash = another version of the
+tool, and the dry run is not written until that is read), `mt5_reporter.py` with its own hash · `BBRepair` and
+`BBCompareDaily` each with Status `Ready`, last run, last result, next run and the `.cmd` it runs · the run file's
+lines (the last thing it was told to do) · the comparison file: written about 02:14 UTC on 9 Dec, `mt5_compare
+1.1.1`, the window headings, the summary `MISSING 154 … DIFFERENT 25 … SHIFTED 0`, `CLOCK: AGREE`, the verdict, then
+28 series lines ending `DIFFERENCES` and under each up to 5 `MISSING` / `DIFFERENT` lines with their UTC minute ·
+the terminals · `== W16 done ==`.
+**What it hides:** the comparison prints at most 5 bars of a kind per series (`... and N more`), so not all 154 are
+named — the dry run names every one; the MT5 / platform price lines under each bar are not shown; MATCH series are
+not shown; the file is overwritten by tomorrow's run at about 02:14 UTC.
+**How to read it, written before the paste:**
+1. Both tool hashes as above and both tasks `Ready` = the dry run can be written for THIS box as README R2 has it.
+2. The series that differ: expected all on 8 Dec — 1m bars 09:53–09:57 MISSING and 09:52 DIFFERENT for most
+   symbols, some single minutes (21:59), and the same hole seen from 15m / 1h if a higher bar was built short.
+   **A differing bar on any day before 8 Dec, or on a 4h / 1d series, is a finding**: the dry run's window is then
+   wider than one day, and that is said before it is written.
+3. `BNB 15m` in the list with bars of 4–5 Dec = my reading that MT5 lacks them too is wrong.

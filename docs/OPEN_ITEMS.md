@@ -1,3 +1,16 @@
+## 2026-12-09 (window S, 11:57 UTC) — 5.269 IS ON THE BOX (D6 READ: `app 5.269  sweeper 5.269  head dde4120`, THE FOUR DATES MOVED, NO NUMBER MOVED). THE TERMINAL'S STRESS BOX IS BUILT (2.32.0, NOT MERGED). W16 (WINDOWS, READ-ONLY) GIVEN FOR JOB 2 — OUTPUT NOT SEEN. READ THIS ENTRY FIRST
+
+- **CLOSED — the date fault of 5.268.** Proof: D6's paste, read-back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`:
+  GOLD / EURUSD / BTC / US100 volatility `as_of 2026-12-08 age_d 1` with value, percentile and n unchanged; the
+  FRED readings untouched. Merge `dde4120` (pull request 185), 11:50 UTC, on his word.
+- **The Terminal window:** stress box built in Terminal 2.32.0 (carries 2.31.1), their pull request 63, draft, not
+  on their box; ON by his word once merged. Their seven points read, all agreed; the 30 names of our candle table
+  all map to a module. Note given to Shyam (11:57 UTC). **Owed by them:** the first words on their box.
+- **JOB 2 — next is W16's paste** (Windows VPS, read-only, NOT tested here: no PowerShell in this container). Then
+  the R2 dry run for 8 Dec; apply only on his word with a fresh backup. 9 Dec's 57 minutes after the day is over.
+- **JOB 4:** sweeper recreated about 11:55 UTC on 9 Dec by D6. Read on the morning of 10 Dec; no restart before.
+- **JOB 5:** his yes, one at a time. **Left with him:** S4's sentence and D4 TIGHTEST (entry below).
+
 ## 2026-12-09 (window S, 11:43 UTC) — M2 READ: JOB 1 PROVEN, JOB 3 READ (NO EDGE). 5.269 (THE DATE FAULT OF 5.268) BUILT ON HIS WORD. JOB 2: THE REPAIR LIST IS SMALLER AND KNOWN IN SIZE. READ THIS ENTRY FIRST
 
 - **JOB 1 — CLOSED. Proof: M2 part 1, read-back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`.** 5.267 ran 14 h 05 m:
