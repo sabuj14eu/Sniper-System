@@ -1,3 +1,13 @@
+## 2026-12-09 (window S, 15:10 UTC) — 5.271 IS ON THE BOX (D8 READ: `app 5.271  sweeper 5.271  head 429a05f`, 0 TRACEBACKS). OFFICIAL US10Y AND VIX ARE SHOWN WITH THEIR DATES. READ THIS ENTRY FIRST
+
+- **CLOSED — 5.271 on the box.** Proof: D8's paste, read back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`.
+- **Open, the Terminal window's (optional):** draw `/api/v1/macro/readings`. Their list still shows US10Y as
+  RETIRED with no price — right for candles (none since 27 Aug); the yield is on our page `/desk/news-state`.
+- **Open, small, ours, after the freeze:** say a long bar age in days; the earlier value with its date in D8-style reads.
+- **Open, Shyam's to say:** whether TradingView has ended (no Pine alert since 8 Dec 14:33 UTC, the bot window).
+- **Job 4:** the sweeper was recreated at about 15:05 UTC on 9 Dec; its reading before that restart was not pasted.
+- **Job 2:** W18 on or after 12 Dec 00:01 UTC. **The freeze** stands for everything else until 6 Jan 2027.
+
 ## 2026-12-09 (window S, 15:01 UTC) — 5.271 IS MERGED (`429a05f`, 15:01 UTC, HIS WORD). D8 GIVEN — ITS PASTE IS OWED. THE BOX IS AT 5.270 UNTIL THEN. READ THIS ENTRY FIRST
 
 - D8 (blocks file) restarts app and sweeper. After its paste: read it back; Job 4's clock starts at that minute.

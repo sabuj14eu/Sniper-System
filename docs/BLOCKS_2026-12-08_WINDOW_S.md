@@ -1070,3 +1070,32 @@ D8's paste is read.** Two expected lines of D8 above were corrected after the me
 (they print `news_state.reason`). Drawing the macro readings is their choice and their work; the note above is
 what he carries to them. Nothing on the Terminal's box is restarted or rebuilt by D8.
 
+## D8 READ-BACK (his paste, from the versions line to the end; read 15:10 UTC) — 5.271 IS ON THE BOX
+
+The lines before `app 5.271 …` were not pasted — I had asked only from that line on. So the sweeper's memory and
+restart count BEFORE this restart are NOT SEEN: my own ask hid Job 4's last reading of that run.
+
+| line | what it says | reading |
+|---|---|---|
+| versions | `app 5.271  sweeper 5.271  head 429a05f` | the merge commit is on the box |
+| news state | http 200, `news-state-v1`, calendar post 48 min old | fresh |
+| SILVER, GOLD, BTC | `CLEAR  clear now. HIGH ahead for …: FOMC Economic Projections, FOMC Statement, Federal Funds Rate 19:00 UTC; FOMC Press Conference 19:30 UTC. BLOCK 18:15 → 20:15 UTC · 1 more window(s) within 24 h`; windows 9 Dec 18:15–20:15 (4 events) and 10 Dec 12:45–14:15 (4 events) | the sentence as built. The second window is tomorrow's (four HIGH events at 13:30 UTC on 10 Dec; their names were not printed by the block). The Fed's events are mapped to BTC too |
+| USDCAD | `BLOCK  HIGH BOC Rate Statement (CAD) released 21 min — inside the 30 min window · BLOCK until 16:00 UTC`; window 14:15–16:00, 3 events | BLOCK says until when; the three Canadian events are one merged window |
+| DXY | bias LIVE neutral, 0.1 h · own bars LIVE, 20 min · **AGREE** | the stamp and our own bars agree |
+| US10Y | bias STALE (41.1 h), no trend · **official DGS10 5.01 as of 2026-12-07, before it 5.01, AGING** · own bars STALE, 149,435 min | the official daily yield is stored and shown with its date. AGING = two days old; the observation for 8 Dec was not stored yet at 15:06 UTC. 149,435 minutes is about 104 days: the last US10Y candle is of 27 Aug, as the retirement record says |
+| VIX | bias NO_ROW · **official VIXCLS 23.26 as of 2026-12-07, before it 21.67, AGING** · own bars LIVE, 20 min · NOT_COMPARED | the missing row is said aloud; the official close is shown; our own VIX bars arrive |
+| errors | `Traceback lines since the restart: app 0  sweeper 0` | none in the first minutes |
+
+Not verified against an outside source: the values 5.01 and 23.26 themselves (they are what the store holds).
+**To polish, not done:** an age of 149,435 minutes should be said in days; the block printed the earlier value
+without its date.
+
+**His question with the paste: "but ?US10YSRC ? — RETIRED —"** (a row of the Terminal's list, as pasted). Read:
+that row is US10Y as a CANDLE series — no source, no price, RETIRED. It is right and 5.271 did not touch it: no
+US10Y candle has arrived since 27 Aug (the 149,435 minutes above). The yield itself is now on the platform page
+`/desk/news-state` and at `/api/v1/macro/readings` (5.01 % as of 7 Dec, FRED daily). The Terminal's row can show
+it only when the Terminal window draws it. The code of that row is NOT SEEN in the Terminal checkout this session
+holds.
+
+**Job 4 restarts here:** app and sweeper were recreated at about 15:05 UTC on 9 Dec.
+
