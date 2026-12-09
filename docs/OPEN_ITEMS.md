@@ -55,6 +55,14 @@
   one id (the EA owns by magic and symbol, the id is cut from the order's comment). My sentences "each closed a
   trade of its own" and "two open silver positions" are WITHDRAWN (blocks file). One position or two: only the
   sensor account's trade list says; it is not registered here. No box update is needed (asked by Shyam about 18:25 UTC).
+- **THE BOT WINDOW SLEEPS UNTIL ABOUT 23 DEC (their 18:45 note, blocks file).** Left running: both EA builds on
+  one demo account (nothing stopped; if only `mt5.2` lines remain, the old build is alone — E4 shows it).
+  **WATCH FROM ABOUT 14 DEC — DXY:** their bias reads the dated contract `DXY_Z6` and checks no candle age; a
+  fresh stamp can then stand over dead candles. Our page says DISAGREE on the DXY line when our own DXY bars
+  stop under a live stamp (5.271) — display only; the snapshot's gate still passes the bias on its stamp. A
+  gate change is Shyam's word, not in the freeze. NOT KNOWN: whether our own DXY bars come from that contract.
+  OIL / US10Y bias stay stale until a Pine SMART_SCALP. Pine ends 10 January; the EA's door to the brain is
+  not built and starts at their wake.
 - **HIS DIRECTION, 9 Dec:** "in future we should not depend on pine" — the EA on IC Markets' own prices. Already
   his decision of 11 Oct. Not a platform step today; the two platform changes of 6 Dec (approved message for a
   row the EA stored first; sender named on the row) stand before that day and need his yes and the freeze lifted.

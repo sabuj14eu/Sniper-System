@@ -1579,3 +1579,30 @@ Their full note: `brother-developer` · docs/MESSAGE_TO_UI_SIDE_2026-12-09_H.md 
 - **His words under the paste:** "so if need to update box so then give command thanks". Answer: no update is
   needed — the box runs 5.271 (`429a05f`, L1 at 16:38 UTC); every commit since is documents, plus one test file
   in pull request 188. No command given.
+
+## THE BOT WINDOW SLEEPS TWO WEEKS (their note of 18:45 UTC 9 Dec, pasted by Shyam, read 18:48 UTC)
+
+Their full note: `brother-developer` · docs/MESSAGE_TO_UI_SIDE_2026-12-09_I.md (not read here). By Shyam's word
+to them ("then final update then sleep 2 week sir") that window sleeps until about 23 Dec.
+
+1. Two sensors keep running on ONE demo account: `18.12-mt5.2` (hidden process) and `18.12-mt5.5` (desktop
+   process). Nothing stopped; Shyam did not decide. Split `BS-MT5` rows by `ea_version`, never pool.
+2. If `mt5.5` lines stop and only `mt5.2` remains: the desktop terminal was closed (a Windows sign-out) — the
+   OLD build left alone, not the fix. **Our read for it:** block E4, table 1 and table 3 (which build posts).
+3. **DXY bias:** they read the dated contract `DXY_Z6`, which ends mid-December (about 14 Dec; the broker's day
+   not known). Their pusher has no candle-age check. After that day a DXY row's freshness is not to be trusted
+   on its stamp alone.
+4. OIL / US10Y bias rows return only with a Pine SMART_SCALP alert; none was in our list since the gap.
+5. v7's Pine PULLBACK door (v4) stays ON; its first read moved from 13 Dec to the wake. No sender 8 Dec
+   14:33:12 to 9 Dec 15:17:43 UTC.
+6. Pine ends 10 January. The EA's door to the brain (shadow first) is not built; it starts at the wake.
+
+**What the platform already does about point 3, and what it does not (code read today,
+`macro_readings._witness`):** on `/desk/news-state` and `GET /api/v1/macro/readings` the DXY line says
+`DISAGREE` — "the bias stamp is fresh while the platform's own DXY bars stopped N min ago … do not lean on this
+trend" — whenever the bias is LIVE and our own 15m DXY bars are older than 45 minutes on the market clock. So a
+fresh stamp over dead candles is SAID, if our own DXY bars stop with that contract. **NOT KNOWN:** whether our
+own DXY bars come from `DXY_Z6` (if the reporter reads another DXY symbol, AGREE would stay and tell nothing
+about the sender's candles). **NOT DONE and not proposed in the freeze:** the decision snapshot still accepts
+the DXY bias on its stamp (`scanner.bias_freshness`, 24 h); making the gate read the bars is a gate change —
+Shyam's word, a new version, not a side effect. Said to Shyam at 18:48 UTC: if DISAGREE appears, we decide then.
