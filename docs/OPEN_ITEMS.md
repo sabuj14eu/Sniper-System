@@ -1,3 +1,24 @@
+## 2026-12-09 (window S, 13:18 UTC) — W17 READ: ALL 30 SERIES REFUSED BY THE PLATFORM'S 48-HOUR RULE, NOTHING CHANGED (MY FAULT). THE REPAIR IS ONE WINDOW, 8+9 DEC 1m, **FROM 12 DEC 00:01 UTC** (W18 WRITTEN, NOT RUN). CME ROUTE DROPPED (MY READING OF HIS WORD). READ THIS ENTRY FIRST
+
+- **JOB 2 — the only work left before the quiet weeks.** `candle_repair.py` refuses a window whose end is inside
+  the last 48 hours; the tool takes whole UTC dates. So: block **W18** (`docs/BLOCKS_2026-12-08_WINDOW_S.md`;
+  Windows VPS, PowerShell, dry run for `--from 2026-12-08 --to 2026-12-09`, its clock guard NOT TESTED) is pasted
+  on or after 12 Dec 00:01 UTC. Then his word + a fresh backup on the Linux box + the apply. Until then the 1m
+  bars of 8 Dec 09:52–09:5x UTC and 9 Dec 03:25–04:21 UTC are missing or different on the platform.
+- **`C:\brotherbot\repair_run.cmd` no longer holds the apply lines of 3 Dec** (W17 rewrote it; the old file is
+  `repair_run_before_W17.cmd`). Starting `BBRepair` now runs a dry run for 8 Dec and nothing else.
+- **The 48-hour rule is not touched.**
+- **His word, 13:11 UTC: "forget sir official. after dowork then tell terminal and then wait 4 weeks".** My
+  reading: the official CME route is dropped (the note to CME is no longer owed); the note for the Terminal
+  window is written in the blocks file for him to carry; then the freeze until 6 Jan 2027.
+- **JOB 4:** unchanged — the sweeper's memory and restart count on the morning of 10 Dec, or with W18 on 12 Dec.
+- **Owed to the Terminal window after the apply:** one line with the counts.
+- **FOUND WHILE CHECKING THIS COMMIT, not caused by it, NOT FIXED (freeze):**
+  `tests/test_control_page_5257.py::test_a_new_ea_signal_sends_one_watch_only_message_and_a_repost_sends_none`
+  fails when the file runs right after `test_analyst_ledger_5208.py`, `test_brain_door_5255.py` and
+  `test_chart_bridge.py` (seen with and without this commit's changes); it passes alone (15 passed) and in the
+  full suite's order (CI). A test that depends on what ran before it. Which of the three leaves the state: NOT READ.
+
 ## 2026-12-09 (window S, 13:03 UTC) — 5.270 IS ON THE BOX (D7 READ: `app 5.270  sweeper 5.270  head 16eb907`, 11 OF 18, SILVER MEASURED FROM ITS OWN BARS, 0 TRACEBACKS). THE FREEZE RUNS UNTIL 6 JAN 2027. W17 (WINDOWS, DRY RUN) GIVEN — OUTPUT NOT SEEN. READ THIS ENTRY FIRST
 
 - **CLOSED — 5.270 on the box.** Proof: D7's paste, read back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`. Closed

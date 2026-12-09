@@ -759,3 +759,92 @@ $r='b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf'; $c='3ad38
 **After its paste:** his word, a fresh backup on the Linux box (under six hours old), then the apply (README
 R3/R4). Not before.
 
+## W17 READ-BACK (his paste; the Windows box's clock 2026-12-09 13:11:42 UTC; read 13:16 UTC) — ALL 30 SERIES REFUSED, NOTHING CHANGED. MY FAULT
+
+| line | what it says | reading |
+|---|---|---|
+| run file | two lines, the python line ends `--from 2026-12-08 --to 2026-12-08 > …repair_dry_20261208.txt 2>&1` | as written. **The three apply lines of 3 Dec are out of `repair_run.cmd`** (kept in `repair_run_before_W17.cmd`); starting `BBRepair` now runs a dry run and nothing else |
+| tools | repair 1.0.2 `b9f95354…`, compare 1.1.1 `3ad38c5c…`, reporter 1.12.1 `5a96e41a…` | the repository's files |
+| attached | MT5 52834417, ICMarketsEU-Demo, `America/New_York+7h`, 30 symbols, 1m, 8 Dec 00:00:00–23:59:59 UTC | the right account and window |
+| every series | `REFUSED: the window ends 2026-12-08 23:59:59 UTC, inside the last 48 hours: the live edge is the reporter's, and a repair never touches it` | **the platform's own rule**, `app/services/candle_repair.py` line 151: `hi + 60 s > now − 48 h` refuses. It was right to refuse |
+| summary | series 30 · refused 30 · rows 0/0/0/0 · `Last Result: 2` | 2 is the tool's exit code for any REFUSED (`mt5_repair.py`, end of `_run`). Nothing was read into a plan, nothing was changed |
+| hidden | ALREADY EQUAL 0, nothing held 0, INFO 0, of 45 lines | nothing was hidden |
+
+**The fault is mine.** I wrote W17 from the README and the tool on the Windows side and did not read the
+receiver's refusals. The 48-hour rule is written in the first lines of `candle_repair.py`. It cost him one paste.
+**The rule is not touched** (a threshold is never moved as a side effect; the live edge is the reporter's).
+
+**When the repair can run (the tool takes whole UTC dates only, `--from/--to YYYY-MM-DD`):**
+
+| window | ends | free from |
+|---|---|---|
+| 8 Dec | 2026-12-08 23:59:59 | 2026-12-11 00:01 UTC |
+| 9 Dec (03:25–04:21 UTC missing) | 2026-12-09 23:59:59 | 2026-12-12 00:01 UTC |
+| 8 and 9 Dec as ONE window | 2026-12-09 23:59:59 | **2026-12-12 00:01 UTC** |
+
+**Decided here (his "you do what is good" stands for this):** ONE window for both days, on or after 12 Dec.
+One dry run, one backup, one apply instead of two of each. The missing bars stay missing on the platform until
+then; that is named in the note for the Terminal window below.
+
+## W18 — the DRY RUN of the candle repair for 8 AND 9 Dec 2026, 1m. WINDOWS VPS (the box of MT5 52834417), POWERSHELL, not bash (ONE line). PASTE ON OR AFTER 12 DEC 2026, 00:01 UTC
+
+W17 word for word (it ran on his box on 9 Dec as written), with four changes: `--to 2026-12-09`, the output file
+`repair_dry_20261208_09.txt`, the kept copy `repair_run_before_W18.cmd`, and a first guard that stops with
+`STOPPED - too early` before 2026-12-12 00:02 UTC on that box's clock. **The guard is new and NOT TESTED** (no
+PowerShell here); checked only for balanced quotes and brackets and for a run line without the apply option.
+A dry run writes nothing on the platform.
+
+```
+$r='b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf'; $c='3ad38c5c43f5c952e6b5b6854f6b982dce7fcf92807ef715987508815ea5e074'; $d='C:\brotherbot'; "== W18: DRY RUN of the candle repair, 8 and 9 Dec 2026, 1m (PowerShell, Windows box; changes nothing on the platform) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $t=(schtasks /Query /TN BBRepair /V /FO LIST 2>&1 | Out-String); $hr=(Get-FileHash "$d\mt5_repair.py" -Algorithm SHA256).Hash.ToLower(); $hc=(Get-FileHash "$d\mt5_compare.py" -Algorithm SHA256).Hash.ToLower(); if((Get-Date).ToUniversalTime() -lt [datetime]'2026-12-12T00:02:00'){"STOPPED - too early. The platform refuses a window that ends inside the last 48 hours; this one is free from 2026-12-12 00:01 UTC. Nothing was written."}elseif($t -notmatch 'repair_run\.cmd'){"STOPPED - the task BBRepair was not found, or it does not run repair_run.cmd. Nothing was written."}elseif($t -match '(?m)^Status:\s+Running'){"STOPPED - BBRepair is RUNNING now. Nothing was written. Wait, then paste this line again."}elseif($hr -ne $r -or $hc -ne $c){"STOPPED - a tool file is not the expected one. Nothing was written. repair $hr compare $hc"}else{$o="$d\repair_dry_20261208_09.txt"; $l=@('set PYTHONIOENCODING=utf-8','"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_repair.py --service BrotherBotReporter --tfs 1m --from 2026-12-08 --to 2026-12-09 > C:\brotherbot\repair_dry_20261208_09.txt 2>&1'); Copy-Item "$d\repair_run.cmd" "$d\repair_run_before_W18.cmd" -Force; Remove-Item $o -ErrorAction SilentlyContinue; Set-Content -Encoding ASCII "$d\repair_run.cmd" $l; "== the run file now reads: ONE repair line, no --apply =="; Get-Content "$d\repair_run.cmd"; if((Get-Content "$d\repair_run.cmd" | Out-String) -match '--apply'){"STOPPED - the word --apply is in the run file. NOT started."}else{schtasks /Run /TN BBRepair | Out-Null; "started; waiting until it has finished (10 minutes at most)"; Start-Sleep 5; $n=0; while(((schtasks /Query /TN BBRepair /FO LIST | Out-String) -match 'Running') -and $n -lt 120){Start-Sleep 5; $n++}; schtasks /Query /TN BBRepair /V /FO LIST | Select-String 'Status|Last Result' | ForEach-Object { $_.Line }; if(Test-Path $o){$a=@(Get-Content -Encoding UTF8 $o); "== the dry run output, except: per-series lines ending ALREADY EQUAL, nothing-held lines, broker-clock INFO lines =="; $a | Select-String -NotMatch 'ALREADY EQUAL|nothing held by the platform|INFO broker UTC' | ForEach-Object { $_.Line }; "hidden by this line: ALREADY EQUAL " + @($a | Select-String 'ALREADY EQUAL').Count + ", nothing held " + @($a | Select-String 'nothing held by the platform').Count + ", INFO broker UTC " + @($a | Select-String 'INFO broker UTC').Count + ", of " + $a.Count + " lines"}else{"repair_dry_20261208_09.txt NOT THERE"}}}; "== W18 done =="
+```
+
+**What correct output looks like.**
+- the run file's python line ends `--tfs 1m --from 2026-12-08 --to 2026-12-09 > C:\brotherbot\repair_dry_20261208_09.txt 2>&1`.
+- `Status: Ready`, `Last Result: 0`, and **no line with REFUSED**.
+- 8 Dec: on the 28 series W16 named, five or six bars to INSERT (09:53–09:5x UTC) and one to OVERWRITE (09:52);
+  in all about 154 + 25.
+- 9 Dec: bars to INSERT between 03:25 and 04:21 UTC on the symbols that traded then — at most 57 per symbol.
+  The exact count per symbol is NOT KNOWN here; the dry run is what says it.
+- REMOVE 0. `DRY RUN: nothing was changed.` Then `hidden by this line: …` and `== W18 done ==`.
+- Stop and paste on: any `STOPPED`, any REFUSED, any REMOVE above 0, any bar on another day.
+
+**After its paste:** his word, a fresh backup on the Linux box (under six hours old), then the apply (README
+R3/R4). Not before.
+
+## HIS WORD OF 9 DEC, 13:11 UTC: "forget sir official. after dowork then tell terminal and then wait 4 weeks"
+
+- **"forget … official" — MY READING: the official CME route is dropped.** The note to gcc@cmegroup.com is no
+  longer owed by him. COMEX stays NO_SOURCE. The weekly table is still only a first update after 6 Jan 2027, on
+  his word. If he meant something else, this line is wrong and he says so.
+- **"after do work":** the one piece of work left is the candle repair, and it cannot run before 12 Dec (above).
+- **"then tell terminal":** the note below.
+- **"then wait 4 weeks":** the freeze until 6 Jan 2027, as recorded.
+
+## NOTE FOR THE TERMINAL WINDOW — 9 Dec 2026, 13:18 UTC (given to Shyam to carry)
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 13:18 UTC. Three facts. Nothing of yours has to change.
+
+1. STRESS MONITOR 5.270 IS ON OUR BOX since about 13:00 UTC today (read there: app 5.270, sweeper 5.270,
+   head 16eb907, 0 Traceback lines). My note of this morning said "built, not merged": that line is over.
+   Its point 7 is answered: SILVER_VOL is MEASURED on our box (pct 93.0, n 2496, as of 8 Dec).
+   Read at 13:00 UTC: 11 of 18 measured. GOLD and SILVER both ELEVATED, each from its own reading
+   (GOLD_VOL pct 93.6, SILVER_VOL pct 93.0). PLATINUM, PALLADIUM, COPPER: "UNKNOWN (0 of 2 indicators measured)".
+   GOLD_SILVER_RATIO: DESCRIPTIVE, 83.36, pct 56.2, no word. Oil's two readings are 8 days old: AGING, still a word.
+   Fields and words are as my morning note lists them; nothing was renamed or removed.
+
+2. ONE-MINUTE BARS ARE MISSING ON THE PLATFORM, source mt5:52834417, and stay missing until a repair:
+   - 8 Dec 2026: 09:53 to 09:57 UTC missing (one or two more on some series) and the 09:52 bar different from
+     MT5, on 28 of the 300 series the daily comparison read: 154 missing, 25 different. All 1m. No other
+     timeframe was named.
+   - 9 Dec 2026: 03:25 to 04:21 UTC, 57 minutes, read on BTC and in the FX counts; the other symbols NOT READ yet.
+   The repair cannot run before 12 Dec 2026, 00:01 UTC: the platform refuses any window that ends inside the
+   last 48 hours. Until then draw what the platform sends: a hole is a hole. Do not fill it and do not join
+   across it. When the repair is applied I will send one line with the counts.
+
+3. NO PLATFORM UPDATE UNTIL 6 JAN 2027 (Shyam's word of today). 5.270 is what you read for four weeks. The only
+   things that can happen on our side: read-only checks, the candle repair above (rows, not code), and a fix
+   for a fault that stops the system.
+
+Still owed by you: the first words on your box for GOLD / EURUSD / BTC / US100 / SILVER.
+```

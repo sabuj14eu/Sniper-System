@@ -2004,6 +2004,18 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   2. **A SOURCE THAT SAYS NO IN WORDS IS NOT A TECHNICAL PROBLEM.** CME's 403 carried its terms. The answer to it
      is a question to CME or a person's own download — never different headers.
 
+## 15av. WINDOW S, DAY TWO, AFTER W17 — 9 DEC 2026 (13:18 UTC): **THE DRY RUN WAS REFUSED BY THE 48-HOUR RULE; THE REPAIR WAITS FOR 12 DEC.** READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS. Blocks: `docs/BLOCKS_2026-12-08_WINDOW_S.md`
+
+- State: 5.270 on the box (witnessed 13:00 UTC). Freeze until 6 Jan 2027. Pull request 187 is a draft, docs only.
+- Job 2: W18 (one window, 8+9 Dec, 1m, dry run) from 12 Dec 00:01 UTC; then his word, a fresh backup, the apply;
+  then one line to the Terminal window with the counts.
+- His word "forget sir official" was read as: the CME route is dropped. Marked as a reading, not as his sentence.
+- **Law learned: a command has two ends. Read the receiver's refusals before you write the sender's line.** W17
+  was written from the README and the Windows tool; the rule that stopped it sits in the first lines of
+  `app/services/candle_repair.py`. A refusal that is in the code is not a surprise, it is an unread page.
+- **Law learned: when a tool takes whole days, "after the day is over" is not the date — add the receiver's
+  margin.** I had written "9 Dec after that day is over (10 Dec)"; the true first moment is 12 Dec 00:01 UTC.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
