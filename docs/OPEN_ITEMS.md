@@ -14,8 +14,15 @@
 - **Shyam's two questions of about 15:30 UTC (answers in the blocks file, nothing built):** TradingView is still
   the only sender the brain and v7 hear; the switch waits for the bot window's matched-fire count and is his
   decision. A forecasting model is Phase 3 of the locked plan; Turning Point on 1h already ended NO ROBUST EDGE.
+- **L1 READ (box 16:38 UTC):** 0 restarts, 0 answers 5xx, 0 `QueuePool limit` lines at about 9 requests a second
+  (candle reads 4.1–4.5 a second — the Terminal's count confirmed). Sweeper 795.8 MiB of 3 GiB after 1 h 34 min.
+  ONE stall of about 11 s at 16:17 UTC (four routes in the same 3 seconds) — the Terminal's update to 2.33.0 ran
+  on this same box; cause likely, NOT PROVEN. **15 Traceback lines NOT EXPLAINED** — block L2, not yet given.
+- **HIS QUESTION — why no EA V18 signal, and the indicator's alert:** answered from code and record (the EA is in
+  shadow at the brain; the platform sends one WATCH ONLY message per fired EA row; the indicator's message is
+  the Terminal's). **NOT SEEN:** whether the EA posted anything this week — block E1 (given, read-only).
 - **Unchanged:** JOB 2 waits for W18 on or after 12 Dec 00:01 UTC, then his word and a fresh backup. JOB 4:
-  app and sweeper recreated about 15:05 UTC; L1 gives the reading. JOB 5 untouched. The freeze stands to
+  app and sweeper recreated 15:04 UTC; L1 gave the first reading. JOB 5 untouched. The freeze stands to
   6 Jan 2027.
 
 ## 2026-12-09 (window S, 15:07 UTC) — 5.271 IS ON THE BOX (D8 READ: `app 5.271  sweeper 5.271  head 429a05f`, 0 TRACEBACKS). OFFICIAL US10Y AND VIX ARE SHOWN WITH THEIR DATES. READ THIS ENTRY FIRST

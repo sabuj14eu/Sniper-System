@@ -1239,3 +1239,57 @@ not in it either, so the Terminal's 48 may not show as 5xx here; the first and l
 lines, one 5xx, one QueuePool, one slow page counted right) and with an empty log. The awk program is the one
 of block M2, which ran on the box on 9 Dec, plus the Traceback count. NOT tested here: the real `docker
 compose ps -q app sweeper`.
+
+## L1 READ-BACK (his paste, box clock 16:38:43 UTC 9 Dec; read 16:46 UTC)
+
+| line | what it says | reading |
+|---|---|---|
+| versions | `branch claude/quirky-davinci-8wvfxd  head 429a05f  app 5.271` | as expected (the merge of 188 is not pulled and need not be) |
+| memory | app 924.4 MiB of 11.68 GiB · sweeper 795.8 MiB of 3 GiB | **Job 4 reading:** sweeper at 26.5 % after 1 h 34 min |
+| containers | both started 15:04:28 UTC, `restarts=0` | no restart since D8 |
+| hour 15 (55.5 min) | `all=29899  market_candles=13759  5xx=0  queuepool=0  slow=1` | 9.0 answered requests a second from all senders; candle reads 4.1 a second |
+| hour 16 (38.7 min) | `all=21755  market_candles=10484  5xx=0  queuepool=0  slow=4` | 9.4 a second; candle reads 4.5 a second |
+| slow pages | 15:06:03 `/dashboard` 11.0 s; 16:17:11–16:17:13 four lines, 10.4–11.2 s: `/api/v1/market/snapshot`, `/webhooks/metal/telemetry`, `/webhooks/crypto/telemetry` twice | the first is the cold start after D8; **the four are ONE stall of about 11 s** (different routes, same 3 seconds) |
+| Traceback lines | 15 | **NOT EXPLAINED** — no 5xx stands beside them; D8 read 0 in the first 5 minutes. Next read-only block (L2), after E1 |
+
+- **The Terminal's candle count is confirmed by ours:** they said 1,255 per 5 minutes = 4.2 a second; our log says
+  4.1–4.5. The other 4–5 a second on our side are other routes and other senders (the block did not split them).
+- **At this rate 5.271 gives no 5xx and no `QueuePool limit` line** in 1 h 34 min. That is what was NOT SEEN.
+- **The 16:17 stall:** his shell printed, between the block's lines, `[1]+ Done … scripts/update.sh >
+  update-2.33.0.log … (wd: /srv/signalmesh-terminal)` — the Terminal's update to 2.33.0 ran on this same box and
+  has ended. That it ran at 16:17 and took the processor is likely and NOT PROVEN: the update's own times are not
+  in the paste. Whether the update succeeded: NOT SEEN (theirs).
+- **What my block hid, as named:** hours before 15:04 UTC; requests that never reached the app.
+
+## HIS QUESTION (about 16:44 UTC): "Why EA V18 signal did not recived it is same as pine and what about signalmash v18 indicator alert ?"
+
+Answered from the code and the record, not from the box: EA V18 is the MT5 sensor EA (`BSmt5`, platform arm
+`mt5`). It is not wired like Pine — the brain holds it in shadow (witness only), so an EA signal never becomes a
+trade or an approved message. The platform sends ONE `WATCH ONLY - NOT TRADED` message (5.257, switch
+`sensor_watch` on /telegram, on by default) when an EA row arrives that is the EA's own `event: fired` line or
+the brain's shadow witness, with a side, an entry and a stop (`notify.sensor_watch_message`); a stale one is
+recorded `telegram_skipped`. Nothing arrives → nothing is sent. "Same as Pine": same rules, another price feed;
+parity is an open item. The SignalMesh V18 indicator's message is sent by the Terminal itself (their 2.28.0,
+their word) — the platform sends none and cannot see it. **NOT SEEN today:** whether the EA posted anything this
+week (last record: bot window, 6 Dec — nothing since 3 Dec). Block E1 reads it.
+
+## BLOCK E1 — LINUX BOX, READ-ONLY (given 16:50 UTC 9 Dec)
+
+```
+cd /srv/brotherbot && echo "== E1: what the MT5 sensor EA (EA V18) and Pine posted to the platform in 7 days, and what Telegram did with the EA's (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select d::date as day_utc, count(s.id) filter (where s.system = 'v18') as brain_v18_rows, count(s.id) filter (where s.system = 'v7') as v7_rows, count(s.id) filter (where s.system = 'mt5') as ea_rows, count(s.id) filter (where s.system = 'mt5' and lower(coalesce(s.raw_payload->>'event','')) = 'fired') as ea_fired, count(s.id) filter (where s.system = 'mt5' and lower(coalesce(s.raw_payload->>'decision_path','')) = 'gate:shadowgate') as ea_seen_by_brain_shadow from generate_series((now() at time zone 'UTC')::date - 6, (now() at time zone 'UTC')::date, interval '1 day') d left join signals s on (s.created_at at time zone 'UTC')::date = d::date group by 1 order by 1" -c "select (created_at at time zone 'UTC')::date as day_utc, count(*) as posts_at_the_signal_door, count(*) filter (where lower(coalesce(payload->>'system','')) like '%mt5%') as of_them_labelled_mt5 from webhook_logs where endpoint = '/webhooks/brain/signal' and created_at > now() - interval '7 days' group by 1 order by 1" -c "select to_char(created_at at time zone 'UTC','MM-DD HH24:MI:SS') as ea_row_received_utc, left(signal_id, 34) as row_key, symbol, direction as side, status, coalesce(raw_payload->>'event','') as event, coalesce(raw_payload->>'decision_path','') as decision_path, left(coalesce(raw_payload->>'system',''), 14) as label_sent, (entry is not null and sl is not null) as has_levels from signals where system = 'mt5' order by created_at desc limit 8" -c "select to_char(e.created_at at time zone 'UTC','MM-DD HH24:MI:SS') as telegram_record_utc, s.symbol, e.stage, left(e.detail, 150) as what_happened from signal_events e join signals s on s.id = e.signal_id where s.system = 'mt5' and e.stage like 'telegram_%' order by e.created_at desc limit 8" -c "select to_char(created_at at time zone 'UTC','MM-DD HH24:MI:SS') as brain_row_received_utc, left(signal_id, 34) as row_key, symbol, direction as side, status, left(coalesce(raw_payload->>'sender_system',''), 16) as sender_system, left(coalesce(raw_payload->>'signal',''), 14) as signal from signals where system = 'v18' order by created_at desc limit 6" -c "select coalesce(events->>'sensor_watch', 'key absent (= on)') as sensor_watch_switch, verified as bot_verified, (chat_id <> '') as has_chat, count(*) as users from telegram_settings group by 1, 2, 3 order by 4 desc" < /dev/null ; echo "== E1 done =="
+```
+
+**It changes nothing:** every query runs with `default_transaction_read_only=on`. **Correct output:** the box
+clock; six tables — (1) seven lines, one per UTC day: `brain_v18_rows`, `v7_rows`, `ea_rows`, `ea_fired`,
+`ea_seen_by_brain_shadow`; (2) posts at `/webhooks/brain/signal` per day and how many carried a label with
+`mt5`; (3) the newest 8 EA rows with event, decision_path, label and `has_levels`; (4) the newest 8 Telegram
+records of EA rows (`telegram_sent` / `telegram_skipped` / other) with the sentence; (5) the newest 6 brain
+rows; (6) the `sensor_watch` switch by user state — then `== E1 done ==`.
+**What it hides, named:** only what reached the platform is in it — an EA fire that was never posted, and all of
+the Terminal's indicator, are not. Table 2 has no line for a day without a post. Table 1 counts rows by the
+day they were RECEIVED. A brain row is any `system = v18` row (Pine and the session caller together). No token
+and no chat id is printed.
+**Tested here:** `bash -n`; run through a stand-in `docker` against a local Postgres 16 with the real tables
+(`init_db`) and stand-in rows — three EA rows (fired with levels; closed without; shadow witness), two brain
+rows, one v7 row, two Telegram records, three users — every table printed what was seeded; a `delete` through
+the same door answered `cannot execute DELETE in a read-only transaction`. NOT tested: the box's real rows.
