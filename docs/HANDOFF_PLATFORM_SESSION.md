@@ -1974,6 +1974,21 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   5. **NAME THE BOX AND THE SHELL IN THE BLOCK'S FIRST WORDS.** W16 said "Windows VPS, PowerShell" in its heading
      and still went into bash. The next Windows block starts with a line that fails loudly and harmlessly in bash.
 
+## 15at. WINDOW S, DAY TWO, CLOSE — 9 DEC 2026 (12:36 UTC): 5.270 MERGED ON HIS WORD, D7 GIVEN (NOT WITNESSED), **NO UPDATE UNTIL 6 JAN 2027**. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS. Blocks: `docs/BLOCKS_2026-12-08_WINDOW_S.md`
+
+- **His words:** "Also marge and give final update for box. then no error and no update untill 4 weeks."
+- **State:** the box branch holds 5.270 (read `git log` for the merge). The box itself: 5.269 at 11:56 UTC (D6);
+  5.270 only once D7's paste is read. The Terminal's stress box (their 2.32.0) is their merge, their box.
+- **A new window before 6 Jan 2027 does NOT build.** It reads: D7's paste if it is still owed; job 2's dry run and,
+  on his word, the repair (8 Dec, 1m; then 9 Dec 03:25–04:21); job 4's sweeper reading; whatever he pastes.
+  It proposes no version. If he asks for one, say the freeze is his own word of 9 Dec and ask whether it is lifted.
+- **Waiting for after the freeze, his decisions:** the evidence-source inventory (first step toward the
+  combination engine he asked for); asset-own-v1 beyond Metals; COMEX (block C1); S4's false sentence; D4 TIGHTEST;
+  job 5's four items.
+- **Law learned:** **READ THE RUN FILE BEFORE YOU TRUST THE TASK.** W16 showed `repair_run.cmd` still holding
+  three `--apply --yes` lines from 3 Dec behind a task that says "Ready, last result 0". A scheduled task is a
+  loaded instruction; what it would do today is in the file, not in its status.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

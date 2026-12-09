@@ -1,4 +1,23 @@
-## 2026-12-09 (window S, 12:30 UTC) — 5.270 (STRESS MONITOR: SILVER'S OWN WORD, THE RATIO AS A DESCRIPTION, HISTORY LOADED ONCE) IS BUILT WITH ITS TESTS AND ITS RESOURCE COMPARISON. NOT MERGED, NOT ON THE BOX. W16 STILL OWED (IT WAS PASTED INTO BASH). READ THIS ENTRY FIRST
+## 2026-12-09 (window S, 12:36 UTC) — HIS WORD: MERGE 5.270, FINAL UPDATE, THEN NO UPDATE FOR FOUR WEEKS (UNTIL 6 JAN 2027). D7 GIVEN — OUTPUT NOT SEEN. W16 READ: JOB 2 IS ONE DAY, 8 DEC, 1m. READ THIS ENTRY FIRST
+
+- **5.270:** merged on his word right after this commit (the merge commit did not exist when this line was
+  written: read `git log` on the box branch). **D7** (update block, tested with stand-ins and real readers) is in
+  `docs/BLOCKS_2026-12-08_WINDOW_S.md`; its paste is owed. Until it is read, 5.270 on the box is NOT WITNESSED.
+- **THE FREEZE — until 6 Jan 2027: no platform update is proposed.** Allowed on his word only: read-only blocks,
+  the candle repair (data, not code), a fix for a fault that stops the system. Everything below waits or is a read.
+- **JOB 2 (candle repair) — scope known from W16:** 8 Dec 2026, 1m, all symbols: 154 missing bars (09:53–09:5x
+  UTC) and 25 half-made 09:52 bars, 28 series. **The run file on the Windows box still holds three `--apply`
+  lines of 3 Dec: `BBRepair` must not be started by hand.** Next: README R2's guarded dry-run line for
+  `--tfs 1m --from 2026-12-08 --to 2026-12-08`; apply only on his word with a fresh backup. Second window:
+  9 Dec 03:25–04:21 UTC, after that day is over.
+- **Seen on the Windows box, not this window's to judge:** two `terminal64` processes from `C:\MT5_sensor`
+  (sessions 1 and 0). For the Terminal / bot side.
+- **JOB 4:** D7 restarts the sweeper; read its memory and restart count on the morning of 10 Dec.
+- **JOB 5 and every open decision of the entry below** (combination engine → evidence-source inventory;
+  asset-own beyond Metals; COMEX / block C1; S4's sentence; D4 TIGHTEST): they wait. None is an update before
+  6 Jan 2027 unless he says so.
+
+## 2026-12-09 (window S, 12:30 UTC) — 5.270 (STRESS MONITOR: SILVER'S OWN WORD, THE RATIO AS A DESCRIPTION, HISTORY LOADED ONCE) IS BUILT WITH ITS TESTS AND ITS RESOURCE COMPARISON. NOT MERGED, NOT ON THE BOX. W16 STILL OWED (IT WAS PASTED INTO BASH). SUPERSEDED BY THE ENTRY ABOVE
 
 - **5.270 — waits for his word "merge".** Then, and only then: a fresh read-only look at the box (LIVE BEFORE
   COMMAND) and the update block. What it holds, what was NOT built and the measured comparison:

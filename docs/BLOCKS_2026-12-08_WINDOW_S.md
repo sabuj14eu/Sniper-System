@@ -604,3 +604,68 @@ Nothing of yours has to change for it; read this before you merge your box so th
    If it is not, SILVER answers UNKNOWN (0 of 3), not gold's word.
 Still owed by you: the first words on your box for GOLD / EURUSD / BTC / US100 — and now SILVER.
 ```
+
+## W16 READ-BACK (his paste; the Windows box's clock 2026-12-09 12:33:05 UTC; read 12:36 UTC)
+
+| part | what it says | reading |
+|---|---|---|
+| 1 tool files | `mt5_repair.py` b9f95354…, `mt5_compare.py` 3ad38c5c…, `mt5_reporter.py` 5a96e41a… | **all three equal the repository's files** (sha256 of the LF files; the reporter is commit `d7edcaa`, 1.12.1, 21 Nov) |
+| 2 tasks | `BBRepair` Ready, last run 3 Dec 15:05 (box local time), result 0, runs `repair_run.cmd`; `BBCompareDaily` last run 9 Dec 03:10 local, result 1, next 10 Dec 03:10 | result 1 = the comparison's own exit code for DIFFERENCES FOUND. The box's local clock is one hour ahead of UTC (03:10 local, file written 02:14 UTC) |
+| 3 run file | **three `--apply --yes` lines of 3 Dec** (1m 2–8 Nov; 15m BTC/ETH 8 Mar 2026; 15m BTC 9 Mar 2025) and three compare lines | **THE RUN FILE STILL HOLDS THE OLD APPLY.** Starting `BBRepair` as it stands would apply those three windows again. The dry-run line of README R2 rewrites the file and refuses to start when `--apply` is in it; nobody starts the task by hand before that |
+| 4 daily comparison | written 02:14 UTC 9 Dec; clock AGREE; window 2–8 Dec; 300 series, 272 MATCH, 28 differ; 295,106 bars, MISSING 154, EXTRA 0, DIFFERENT 25, SHIFTED 0; stored as report 7 | **every named bar is on 8 Dec 2026 between 09:52 and 09:5x UTC, all 1m.** MISSING 09:53–09:57 (some series one or two more, not named: the file prints five per kind); DIFFERENT = the 09:52 bar, the one being formed when the link dropped (stored half-made). No other day, no other timeframe. The 17:57–18:43 gap of INC-0071 is NOT in it: the reporter filled it |
+| 5 terminals | five `terminal64`: `MT5_real` (session 1), `MT5_v18` (0), **`MT5_sensor` twice (sessions 1 and 0)**, IC Markets EU (0) | two processes from the one `MT5_sensor` folder. Named, not judged: that side is not this window's. Whether it is intended is NOT KNOWN |
+
+**Only one `WINDOW:` heading was shown** (past 7 days). The file's other window printed no line my filter keeps
+(a window with nothing to report), or its heading is worded differently — NOT KNOWN which; the totals line covers
+all 300 series either way.
+
+**Job 2 now has its scope:** one UTC day, 8 Dec 2026, timeframe 1m, every symbol (28 series, 154 + 25 bars).
+Next: README R2's dry run for `--tfs 1m --from 2026-12-08 --to 2026-12-08` (the guarded line of the README with
+this one window), then his word and a fresh backup before any apply. 9 Dec's 57 minutes (03:25–04:21 UTC) are a
+second window, after that day is over.
+
+## D7 — update the box to 5.270 (his word, 9 Dec: "Also marge and give final update for box"). Linux box: vmi3221804. RESTARTS app and sweeper (ONE line)
+
+**The live state it stands on:** D6's paste of 11:56 UTC today (`app 5.269  sweeper 5.269  head dde4120`, branch
+`claude/quirky-davinci-8wvfxd`). The block reads the branch and the running version itself before it touches
+anything and stops if either is not what that paste showed.
+
+**Tested here:** `bash -n`; five runs with a stand-in `docker` / `git` (box on 5.269 → full run; run again on
+5.270; wrong branch → stops; unexpected version → stops; a pull that brings no 5.270 → stops before any build);
+the two readers at its end were run FOR REAL against the lab Postgres and a local server (their output is in
+this file's git history of the scratch run, not on the box). NOT tested: the real `docker compose build`.
+
+```
+cd /srv/brotherbot && echo "== D7: update the box to 5.270 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.269" ] || [ "$v" = "5.270" ] ; } && f="$HOME/applog-before-5.270.log" && { [ "$v" = "5.270" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.269 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   QueuePool lines: $(grep -cF "QueuePool limit" "$f" 2>/dev/null)   slow pages: $(grep -cF "SLOW PAGE" "$f" 2>/dev/null)   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' brotherbot-sweeper-1 < /dev/null && docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}}' brotherbot-sweeper-1 < /dev/null && git pull --ff-only && grep -q 'VERSION = "5.270"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- the stress route after the update --" ; docker compose exec -T app python -c "import httpx; from app.config import get_settings as g; r=httpx.get('http://127.0.0.1:8000/api/v1/market/stress?symbols=XAUUSD,XAGUSD,PLATINUM,EURUSD,BTCUSD,NAS100,OIL,NOSUCH', headers={'X-Brain-Secret': g().brain_webhook_secret or 'none'}, timeout=60); b=r.json() if r.status_code==200 else {}; print('stress route: http', r.status_code, 'rule', b.get('rule'), b.get('asset_rule'), '|', b.get('coverage'), '| computed_at', b.get('computed_at')); [print(' ', m['label'].ljust(9), m['display'], '| completeness', m['completeness']['pct'], '% | fresh', m['completeness']['fresh'], 'aging', m['completeness']['aging'], '| missing', ','.join(m['missing_keys']) or 'none') or [print('     ', i['key'].ljust(18), i['state'].ljust(19), 'word', i['word'], 'value', i['value'], 'as_of', i['as_of'], 'age_d', i['age_days'], i['freshness'], 'pct', i['pct'], 'n', i['n'], '|', (i['why'] or '')[:90]) for i in m['indicators'] if i['source']] for m in b.get('modules', [])]; [print('  asset', a['asked'], '->', a['stored_as'], a['module'], a['basis'], '|', a['display'], '| behind it:', ','.join(a['measured_keys']) or 'nothing') for a in (b.get('assets') or [])]" < /dev/null ; echo "-- what one answer costs on this box --" ; docker compose exec -T app python -c "import time; from datetime import datetime, timezone; from app.database import SessionLocal; from app.services import stress_monitor as S; db=SessionLocal(); n=datetime.now(timezone.utc); o=[]; [(lambda t, s0: (S.compute(db, n), o.append((round((time.perf_counter()-t)*1000), S.stats['rows_loaded']-s0['rows_loaded'], S.stats['probes']-s0['probes']))))(time.perf_counter(), dict(S.stats)) for _ in range(3)]; print('cost on this box (ms, rows loaded, probes): first', o[0], 'second', o[1], 'third', o[2]); db.close()" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D7 done ==" ; } || echo "== D7 STOPPED: a check or a step above failed; nothing after it ran =="
+```
+
+**What correct output looks like.**
+1. `running 5.269   head before dde4120`.
+2. `app log of 5.269 kept: … lines` — the hour of 5.269, with its QueuePool / slow page / Traceback counts.
+3. the sweeper's memory and `started=2026-12-09T11:5x… restarts=0` (its last reading before this restart).
+4. `Fast-forward` (or `Already up to date.`), two builds, `up`.
+5. **`app 5.270  sweeper 5.270  head <the merge commit>`.**
+6. `stress route: http 200 rule stress-monitor-v1 asset-own-v1 | 11 of 18 indicators measured` — or `10 of 18` if
+   the box holds fewer than 271 closed daily bars of SILVER (then `SILVER_VOL … NOT_ENOUGH_HISTORY` or `NO_DATA`
+   and `asset XAGUSD … UNKNOWN (0 of 3 …)`: a true answer, not a fault). `Metals … (k of 4 …)`.
+   `asset XAUUSD … own | … behind it: GOLD_VOL`; `asset XAGUSD … own | … behind it: SILVER_VOL` (never GOLD_VOL);
+   `asset PLATINUM … shared | UNKNOWN (0 of 2 …)`; `GOLD_SILVER_RATIO  DESCRIPTIVE  word None`.
+   The ten readings of 5.269 keep their value, pct and n of D6 unless a new bar or observation arrived since.
+7. `cost on this box (ms, rows loaded, probes): first (…, about 25,000, 12) second (…, 0, 12) third (…, 0, 12)` —
+   the second and third answer load 0 rows. The lab said 1,732 ms then 49 ms; the box's own numbers are what
+   this line is for.
+8. `Traceback lines since the restart: app 0  sweeper 0`.
+9. `== D7 done ==`. If instead `== D7 STOPPED …` prints, nothing after the failed step ran: paste what is there.
+
+**Named:** the block rebuilds and restarts even when the box already runs 5.270 (a second paste restarts again).
+The route reader sends the read secret in a header and prints none of it. The 60-second wait is inside.
+
+## NO UPDATE FOR FOUR WEEKS (his word, 9 Dec 2026: "then no error and no update untill 4 weeks")
+
+From D7's witness until **6 Jan 2027** this window proposes NO platform update: no new version, no merge, no
+restart. What stays possible, each only on his word: read-only blocks; the candle repair of job 2 (it moves
+real rows, so it needs his word and a fresh backup anyway — it is data, not code); a fix for a fault that stops
+the system, named to him first. "No error" cannot be promised by anyone; what is done for it: D7 prints the
+Traceback counts after the restart, job 4 reads the sweeper on the morning of 10 Dec, and the daily comparison
+on the Windows box keeps witnessing the candles every night.
+
