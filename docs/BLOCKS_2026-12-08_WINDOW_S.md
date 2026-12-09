@@ -902,3 +902,48 @@ cd /srv/brotherbot && echo "== N1: what stands behind the Terminal's News and ma
 5. HIGH and MEDIUM events from one hour ago to twelve hours ahead, in UTC, with `silver` / `gold` true where the
    event is mapped to them. **The block shows only these two symbols and hides low-impact events.**
 
+## N1 READ-BACK (his paste; box clock 2026-12-09 14:06:55 UTC; read 14:12 UTC). His word with it: "And no one fix this macro news actual" — HE IS RIGHT
+
+| table | what the box says | reading |
+|---|---|---|
+| macro rows | DXY neutral, `market_engine`, 14:00:05 today, 6 min · **US10Y bullish, `market_engine`, 2026-12-07 22:00:09, 1 day 16 h** · **no VIX row** | DXY is live. US10Y is stale by 40 hours. **VIX has no row at all:** the card's silence is a missing reading |
+| counts | 33 rows · 28 newer than 24 h · 5 older | |
+| older than 24 h | USA500 (30 Jul), USOIL (12 Aug), XRPUSD (13 Aug): source empty · **OIL neutral, source empty, 2026-12-07 22:00:09** · US10Y the same second | the first three are the retired leftovers named in `engineering.RETIRED_SYMBOLS` (his decision of 3 Sep; nothing deleted). **OIL and US10Y stopped in the SAME second, 7 Dec 22:00:09 UTC:** one cause on the sender's side. The cause: NOT KNOWN here |
+| calendar | newest post 13:17:15, fetched 13:17:13, 49 min old, 200 | fresh (limit 180 min) |
+| events | BOC 14:45 and 15:30 (CAD, not mapped to silver or gold) · **19:00 UTC: FOMC Economic Projections, FOMC Statement, Federal Funds Rate · 19:30 FOMC Press Conference — all four mapped to SILVER and GOLD** | the times computed from his card stand, now read on the box: News risk ELEVATED from 15:00 UTC, HIGH from 18:00; calendar BLOCK for SILVER and GOLD 18:15 → 20:15 UTC |
+
+**Two statements that disagree (a finding, not judged):** `engineering.RETIRED_SYMBOLS["US10Y"]` says the series
+ended 27 Aug and "nothing pushes it"; the box holds a US10Y bias written by `market_engine` on 7 Dec. Since when
+it is pushed again and from what (a yield, or a note price under the yield's name): NOT SEEN — bias posts are not
+kept in `webhook_logs`, the table holds only the last stamp.
+
+**What the macro part of the card really is today: DXY alone.** US10Y has had no trustworthy feed since 27 Aug
+(open in `docs/OPEN_ITEMS.md` since then: "US10Y has not been fed since 2026-08-27"), VIX was never there. He is
+right that nobody fixed it.
+
+**Who can fix what.**
+- OIL and US10Y stopping, VIX never sent: the sender is the brain's market engine — the brain window. Note below.
+- The word LOW, the two roundings, the silent VIX: ours (words and numbers) and the Terminal's (the card).
+- **The platform already holds official daily series for both missing readings:** FRED `DGS10` (the ten-year
+  yield) and `VIXCLS` (the VIX close), stored for the Stress Monitor. Showing them on the card as dated daily
+  READINGS is display-only. Letting them VOTE in a grade is a rule change (`market_map` uses US10Y and DXY as
+  macro votes) and needs evidence first. Either is a platform update: the freeze is his word of today.
+
+## NOTE FOR THE BRAIN WINDOW — 9 Dec 2026, 14:12 UTC (given to Shyam to carry)
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 14:12 UTC. Read on our box at 14:06:55 UTC, table market_bias.
+Three questions. We change nothing on our side.
+
+1. OIL: last bias post 2026-12-07 22:00:09 UTC (trend neutral, source empty). 28 other rows are newer than
+   24 hours (DXY 14:00:05 today, source market_engine). OIL has read INVALID on the platform since about
+   8 Dec 22:00 UTC. Why did it stop?
+2. US10Y: last post the SAME second, 2026-12-07 22:00:09 UTC (trend bullish, source market_engine). Our record
+   says US10Y ended on 27 Aug and nothing pushes it. Something pushed it on 7 Dec. What is it computed from
+   (a yield, or a note price), since when again, and why did it stop with OIL?
+3. VIX: no bias row exists on the platform. Was one ever sent? Is it meant to be?
+
+Tonight is the Fed (19:00 UTC statement, 19:30 press conference). The macro part of the Terminal's card is
+DXY alone until this is answered.
+```
+

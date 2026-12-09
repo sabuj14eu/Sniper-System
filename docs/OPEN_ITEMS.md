@@ -1,3 +1,14 @@
+## 2026-12-09 (window S, 14:12 UTC) — N1 READ: THE MACRO PART OF THE CARD IS DXY ALONE. OIL AND US10Y BIAS STOPPED IN THE SAME SECOND (7 DEC 22:00:09 UTC); VIX HAS NO ROW. HIS WORD: "no one fix this macro news" — TRUE. NOTE FOR THE BRAIN WINDOW WRITTEN. READ THIS ENTRY FIRST
+
+- **OPEN (sender's side, the brain window):** why OIL and US10Y stopped together; what US10Y is computed from and
+  since when it is pushed again (our `RETIRED_SYMBOLS` says nothing pushes it — the box says something did on
+  7 Dec); whether VIX was ever sent. The note is in the blocks file for him to carry. Their answer: NOT SEEN.
+- **OPEN (ours, after the freeze or on his word lifting it):** the day's HIGH events and block times beside the
+  word LOW; one rounding for minutes; a macro symbol with no row shown as UNKNOWN; **DGS10 and VIXCLS (already
+  stored for the Stress Monitor) shown on the card as dated daily readings — display-only.** A vote in the grade
+  from them is a rule change and needs evidence first.
+- Calendar on the box: fresh (49 min). FOMC 19:00 and 19:30 UTC, mapped to SILVER and GOLD.
+
 ## 2026-12-09 (window S, 14:06 UTC) — HIS QUESTION ON THE TERMINAL'S NEWS · MACRO CARD: FOUR FINDINGS READ IN THE CODE, NOTHING CHANGED (FREEZE). BLOCK N1 GIVEN — OUTPUT NOT SEEN. READ THIS ENTRY FIRST
 
 - **`News risk LOW` on the day of the Fed's decision** is true to `workspace.news_risk` (LOW = no HIGH USD event
