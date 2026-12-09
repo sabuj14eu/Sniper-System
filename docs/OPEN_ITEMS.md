@@ -1,3 +1,60 @@
+## 2026-12-09 (window S, 12:36 UTC) — HIS WORD: MERGE 5.270, FINAL UPDATE, THEN NO UPDATE FOR FOUR WEEKS (UNTIL 6 JAN 2027). D7 GIVEN — OUTPUT NOT SEEN. W16 READ: JOB 2 IS ONE DAY, 8 DEC, 1m. READ THIS ENTRY FIRST
+
+- **5.270:** merged on his word right after this commit (the merge commit did not exist when this line was
+  written: read `git log` on the box branch). **D7** (update block, tested with stand-ins and real readers) is in
+  `docs/BLOCKS_2026-12-08_WINDOW_S.md`; its paste is owed. Until it is read, 5.270 on the box is NOT WITNESSED.
+- **THE FREEZE — until 6 Jan 2027: no platform update is proposed.** Allowed on his word only: read-only blocks,
+  the candle repair (data, not code), a fix for a fault that stops the system. Everything below waits or is a read.
+- **JOB 2 (candle repair) — scope known from W16:** 8 Dec 2026, 1m, all symbols: 154 missing bars (09:53–09:5x
+  UTC) and 25 half-made 09:52 bars, 28 series. **The run file on the Windows box still holds three `--apply`
+  lines of 3 Dec: `BBRepair` must not be started by hand.** Next: README R2's guarded dry-run line for
+  `--tfs 1m --from 2026-12-08 --to 2026-12-08`; apply only on his word with a fresh backup. Second window:
+  9 Dec 03:25–04:21 UTC, after that day is over.
+- **Seen on the Windows box, not this window's to judge:** two `terminal64` processes from `C:\MT5_sensor`
+  (sessions 1 and 0). For the Terminal / bot side.
+- **JOB 4:** D7 restarts the sweeper; read its memory and restart count on the morning of 10 Dec.
+- **JOB 5 and every open decision of the entry below** (combination engine → evidence-source inventory;
+  asset-own beyond Metals; COMEX / block C1; S4's sentence; D4 TIGHTEST): they wait. None is an update before
+  6 Jan 2027 unless he says so.
+
+## 2026-12-09 (window S, 12:30 UTC) — 5.270 (STRESS MONITOR: SILVER'S OWN WORD, THE RATIO AS A DESCRIPTION, HISTORY LOADED ONCE) IS BUILT WITH ITS TESTS AND ITS RESOURCE COMPARISON. NOT MERGED, NOT ON THE BOX. W16 STILL OWED (IT WAS PASTED INTO BASH). SUPERSEDED BY THE ENTRY ABOVE
+
+- **5.270 — waits for his word "merge".** Then, and only then: a fresh read-only look at the box (LIVE BEFORE
+  COMMAND) and the update block. What it holds, what was NOT built and the measured comparison:
+  `docs/CHANGELOG.md` 5.270 and `docs/BLOCKS_2026-12-08_WINDOW_S.md`. Deploying it recreates the sweeper: job 4's
+  reading starts again from that minute.
+- **OPEN with him (his decisions, none taken):**
+  1. **The combination engine** ("really need combination trading engine that can read all our evidence source").
+     NOT built: a decision engine may not live in this repository (Iron Rule 1) and the plan that owns it is
+     `docs/V7_SELF_DEPENDENCE_PLAN.md`. Offered as the first step, on his yes: an inventory of every evidence
+     source against the plan's dataset row — recorded at decision time or not — before anything is combined.
+     `combined_context` and `evidence_board` already exist; the Stress Monitor is in neither.
+  2. **asset-own-v1 beyond Metals:** ETH still reads BTC's volatility, GBPUSD EURUSD's. Same question as silver.
+  3. **COMEX stocks:** source NOT WITNESSED. Block C1 (Linux, read-only, one file in /tmp) asks whether the box
+     can read CME's file. Wiring it is a separate build: a daily pull, an old-Excel reader, about a year of days.
+  4. Left from before: S4's false sentence and D4 TIGHTEST (ALL vs ANY).
+- **NOT SEEN, named:** how many closed daily bars of SILVER the box holds (under 271 → SILVER answers UNKNOWN, not
+  gold's word); the comparison on the box itself (the numbers are a lab's); how many workers the box runs.
+- **JOB 2:** W16 was pasted into bash on the Linux box — bash refused the line, nothing ran. It belongs in
+  PowerShell on the WINDOWS VPS. After its paste: README R2's dry run for 8 Dec; apply only on his word with a
+  fresh backup; 9 Dec's 57 minutes after the day is over.
+- **JOB 4:** sweeper recreated about 11:55 UTC on 9 Dec. Read on the morning of 10 Dec — unless 5.270 is deployed
+  first, which restarts the count. **JOB 5:** his yes, one at a time.
+- **The Terminal window:** a note about 5.270's words and fields is in the blocks file for him to carry.
+
+## 2026-12-09 (window S, 11:57 UTC) — 5.269 IS ON THE BOX (D6 READ: `app 5.269  sweeper 5.269  head dde4120`, THE FOUR DATES MOVED, NO NUMBER MOVED). THE TERMINAL'S STRESS BOX IS BUILT (2.32.0, NOT MERGED). W16 (WINDOWS, READ-ONLY) GIVEN FOR JOB 2 — OUTPUT NOT SEEN. READ THE ENTRY ABOVE FIRST
+
+- **CLOSED — the date fault of 5.268.** Proof: D6's paste, read-back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`:
+  GOLD / EURUSD / BTC / US100 volatility `as_of 2026-12-08 age_d 1` with value, percentile and n unchanged; the
+  FRED readings untouched. Merge `dde4120` (pull request 185), 11:50 UTC, on his word.
+- **The Terminal window:** stress box built in Terminal 2.32.0 (carries 2.31.1), their pull request 63, draft, not
+  on their box; ON by his word once merged. Their seven points read, all agreed; the 30 names of our candle table
+  all map to a module. Note given to Shyam (11:57 UTC). **Owed by them:** the first words on their box.
+- **JOB 2 — next is W16's paste** (Windows VPS, read-only, NOT tested here: no PowerShell in this container). Then
+  the R2 dry run for 8 Dec; apply only on his word with a fresh backup. 9 Dec's 57 minutes after the day is over.
+- **JOB 4:** sweeper recreated about 11:55 UTC on 9 Dec by D6. Read on the morning of 10 Dec; no restart before.
+- **JOB 5:** his yes, one at a time. **Left with him:** S4's sentence and D4 TIGHTEST (entry below).
+
 ## 2026-12-09 (window S, 11:43 UTC) — M2 READ: JOB 1 PROVEN, JOB 3 READ (NO EDGE). 5.269 (THE DATE FAULT OF 5.268) BUILT ON HIS WORD. JOB 2: THE REPAIR LIST IS SMALLER AND KNOWN IN SIZE. READ THIS ENTRY FIRST
 
 - **JOB 1 — CLOSED. Proof: M2 part 1, read-back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`.** 5.267 ran 14 h 05 m:

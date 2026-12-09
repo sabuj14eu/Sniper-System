@@ -79,6 +79,22 @@ against FRED from the build container (no route out); the first pull on
 the box is their test, and a wrong id reads SOURCE_UNAVAILABLE by name.
 
 Read-only for every reader. Nothing here reaches v7, v18 or an executor.
+
+5.270 (9 Dec 2026, Shyam: "improvements to measurement coverage, not
+changes to trading behaviour"). SILVER_VOL: silver's own 20-day realised
+volatility from SILVER's closed daily bars (the name XAGUSD is stored
+as). asset-own-v1: an indicator may say which stored names it is ABOUT
+(`assets`); such a name reads its module's shared indicators plus its
+own, never another name's — silver no longer answers with gold's word,
+and a metal with no reading of its own answers UNKNOWN. Applied to
+Metals only: ETH still reads BTC's volatility and GBPUSD EURUSD's (his
+call, not taken here). GOLD_SILVER_RATIO: DESCRIPTIVE — ranked and dated
+like any reading, no word, in no coverage, behind no word. COMEX stocks:
+investigated, NOT wired, the reason is in the registry. `freshness`
+(FRESH / AGING / STALE) NAMES a reading's age; every limit of 5.268 is
+the same number. `completeness` counts what stands behind a word; it is
+not a confidence — nothing has measured whether a word is right. The
+data cache below makes a repeated answer load no history.
 """
 from __future__ import annotations
 
@@ -125,6 +141,8 @@ NO_DATA = "NO_DATA"
 STALE = "STALE"
 NOT_ENOUGH_HISTORY = "NOT_ENOUGH_HISTORY"
 GAP_IN_WINDOW = "GAP_IN_WINDOW"
+DESCRIPTIVE = "DESCRIPTIVE"   # 5.270: read, dated and ranked like any other, but it gives NO word and stands behind none
+ASSET_RULE = "asset-own-v1"   # 5.270: an asset reads its module's shared indicators and its OWN, never another asset's
 
 # ── THE REGISTRY ────────────────────────────────────────────────────────
 # module → the indicators Shyam named, in his order. `series` None = no
@@ -133,19 +151,39 @@ GAP_IN_WINDOW = "GAP_IN_WINDOW"
 # return_vol (20-day stdev of daily % changes) · change_vol (20-day stdev
 # of daily changes, in basis points). `candles` = the reading comes from
 # the candle table's closed daily bars of that name. `added: True` = the
-# platform's own reading, not one Shyam's table named.
+# platform's own reading, not one Shyam's table named. `assets` (5.270) =
+# the stored names this reading is ABOUT: it enters those assets' word and
+# no other asset's; an indicator without it is shared by its whole module.
+# `descriptive: True` (5.270) = shown and ranked, never a word. `calc`
+# ratio = `candles` close over `over` close on the days both have one.
 VOL_MEANS = ("how much the daily close has moved over the last 20 closed daily bars (the standard deviation of "
              "daily % changes); high = the market itself is moving abnormally. ADDED by the platform from its own "
              "candle table — it is not one of the proposed indicators and stands in for none of them")
 
 MODULES: dict[str, dict] = {
     "METALS": {"label": "Metals", "indicators": [
-        {"key": "COMEX", "name": "COMEX warehouse stocks", "series": None,
-         "why": "CME publishes the registered / eligible stocks as daily spreadsheets with no API; not wired"},
+        {"key": "COMEX", "name": "COMEX warehouse stocks (registered / eligible)", "series": None,
+         "why": ("investigated 9 Dec 2026, not wired: the only official source is CME's daily spreadsheet (one day per "
+                 "file, no history, no API); whether the box may fetch it is NOT WITNESSED, and a percentile would "
+                 f"need {MIN_N} daily observations collected from the day a pull starts")},
         {"key": "LEASE_RATES", "name": "gold and silver lease rates", "series": None,
          "why": "no free official series: the LBMA stopped publishing GOFO in 2015 and lease rates are dealer quotes"},
         {"key": "GOLD_VOL", "name": "GOLD: 20-day realised volatility of daily closes", "candles": "GOLD",
-         "calc": "return_vol", "side": "high", "unit": "% per day", "fresh_days": 6, "added": True, "means": VOL_MEANS},
+         "calc": "return_vol", "side": "high", "unit": "% per day", "fresh_days": 6, "added": True, "means": VOL_MEANS,
+         "assets": ("GOLD",)},
+        {"key": "SILVER_VOL", "name": "SILVER: 20-day realised volatility of daily closes", "candles": "SILVER",
+         "calc": "return_vol", "side": "high", "unit": "% per day", "fresh_days": 6, "added": True, "assets": ("SILVER",),
+         "means": ("how much silver's daily close has moved over the last 20 closed daily bars of SILVER (the name "
+                   "XAGUSD is stored under), the standard deviation of daily % changes. Silver's OWN reading: it is "
+                   "computed from silver's bars only and gold's reading does not enter it. ADDED by the platform")},
+        {"key": "GOLD_SILVER_RATIO", "name": "gold / silver ratio (daily closes)", "candles": "GOLD", "over": "SILVER",
+         "calc": "ratio", "side": "high", "unit": "oz of silver per oz of gold", "fresh_days": 6, "added": True,
+         "descriptive": True,
+         "means": ("gold's daily close divided by silver's, on the days both have a closed bar of the same feed, and "
+                   "where today's ratio sits in its own stored history (`pct` = the share of earlier days with a LOWER "
+                   "ratio). DESCRIPTIVE: it gives no stress word, decides no module's or asset's word and is not "
+                   "counted in any coverage — no rule here says which side of the ratio is stress. ADDED by the "
+                   "platform")},
     ]},
     "FOREX": {"label": "Forex", "indicators": [
         {"key": "FX_FUNDING", "name": "FX funding stress (cross-currency basis)", "series": None,
@@ -252,6 +290,105 @@ def own_series() -> list[str]:
     return out
 
 
+# ── THE DATA CACHE (5.270) ──────────────────────────────────────────────
+# The history behind a reading changes once a day (a daily bar closes) or
+# every few hours (a pull). Before 5.270 every compute loaded all of it
+# again: 23,410 rows per answer at the row counts the box reported on
+# 9 Dec 2026 (measured in the lab, docs/CHANGELOG.md 5.270). Now each
+# input is PROBED with one small aggregate query, and its rows are loaded
+# only when the probe's answer (the fingerprint) differs from the one the
+# cached copy was built on. The ten-year window is counted from today's
+# date, so the first answer of a UTC day loads once more — named, tested.
+#   candles: per source (rows, newest open time, sum of closes, rows
+#            already closed, sum of day numbers, sum of close x day) — a
+#            new bar, a repaired close, a re-timed bar, a bar moved to
+#            another source, and a forming bar that closes at 22:00
+#            without any row changing each move it.
+#   series : (rows, newest period, newest first_seen_at, sum of values,
+#            sum of value x day) — a revision is a new row (the store is
+#            append-only), so it moves it too.
+# Per worker, never shared, never written anywhere. `stats` counts what
+# was done; a test and the resource comparison read it.
+_data: dict = {}
+_data_lock = threading.Lock()
+stats = {"probes": 0, "candle_loads": 0, "series_loads": 0, "rows_loaded": 0, "values_built": 0}
+
+
+def clear_data_cache() -> None:
+    with _data_lock:
+        _data.clear()
+
+
+def _memo(key: str, fp, build):
+    hit = _data.get(key)
+    if hit is not None and hit[0] == fp:
+        return hit[1]
+    val = build()
+    with _data_lock:
+        _data[key] = (fp, val)
+    return val
+
+
+def _DAY_MARK() -> str:
+    """How a daily bar is dated right now — part of every candle fingerprint, so a copy dated by another rule
+    is never served."""
+    return _session_day(datetime(2026, 12, 7, 22, tzinfo=timezone.utc)).isoformat()
+
+
+def _since_dt(since: date) -> datetime:
+    return datetime(since.year, since.month, since.day, tzinfo=timezone.utc)
+
+
+def _candle_fp(db: Session, symbol: str, since: date, now: datetime, seen: dict) -> tuple:
+    """What `symbol`'s stored daily bars look like, per source: (source, rows, newest open time, sum of closes,
+    rows already closed at `now`, sum of the bars' day numbers, sum of close x day number). The last two move
+    when a bar is re-timed or two closes change places — a shifted clock is the fault this project has met.
+    One grouped query; `seen` holds this compute's probes, so a symbol two
+    indicators read is asked once."""
+    from sqlalchemy import Float, case, cast, extract, func
+
+    from app.models.trading import Candle
+    from app.services.market_time import aware
+
+    k = ("c", symbol)
+    if k not in seen:
+        cutoff = now - timedelta(days=1)
+        day = cast(extract("epoch", Candle.ts), Float) / 86400.0 - 19000.0   # the bar's day number, kept small
+        rows = (db.query(Candle.source, func.count(Candle.id), func.max(Candle.ts), func.sum(Candle.close),
+                         func.sum(case((Candle.ts <= cutoff, 1), else_=0)),
+                         func.sum(day), func.sum(Candle.close * day))
+                .filter(Candle.symbol == symbol, Candle.tf == "1d", Candle.ts >= _since_dt(since))
+                .group_by(Candle.source).all())
+        stats["probes"] += 1
+        seen[k] = (symbol, since.isoformat(), _DAY_MARK(),
+                   tuple(sorted((src or "", int(n), aware(newest).isoformat(), round(float(total or 0.0), 6),
+                                 int(closed or 0), round(float(days or 0.0), 4), round(float(mix or 0.0), 3))
+                                for src, n, newest, total, closed, days, mix in rows)))
+    return seen[k]
+
+
+def _series_fp(db: Session, series: str, since: date, seen: dict) -> tuple:
+    """What a stored macro series looks like: (rows, newest period, newest first_seen_at, sum of values, sum of
+    value x day number). A revision is a new row, so the first three move in production; the sums make two
+    different stores of the same shape different too."""
+    from sqlalchemy import Float, cast, extract, func
+
+    from app.models.trading import MacroObservation as O
+
+    k = ("s", series)
+    if k not in seen:
+        day = cast(extract("epoch", O.period), Float) / 86400.0 - 19000.0
+        n, newest, first_seen, total, mix = (
+            db.query(func.count(O.id), func.max(O.period), func.max(O.first_seen_at), func.sum(O.value),
+                     func.sum(O.value * day))
+            .filter(O.series == series, O.period >= since).one())
+        stats["probes"] += 1
+        seen[k] = (series, since.isoformat(), int(n or 0), newest.isoformat() if newest is not None else None,
+                   first_seen.isoformat() if first_seen is not None else None,
+                   round(float(total or 0.0), 6), round(float(mix or 0.0), 3))
+    return seen[k]
+
+
 # ── THE STORE, READ ─────────────────────────────────────────────────────
 
 def _history(db: Session, series: str, since: date) -> list[tuple[date, float]]:
@@ -261,6 +398,8 @@ def _history(db: Session, series: str, since: date) -> list[tuple[date, float]]:
     rows = (db.query(O.period, O.value)
             .filter(O.series == series, O.period >= since)
             .order_by(O.period.asc(), O.first_seen_at.asc(), O.id.asc()).all())
+    stats["series_loads"] += 1
+    stats["rows_loaded"] += len(rows)
     latest: dict[date, float] = {}
     for period, value in rows:
         latest[period] = float(value)                # ascending first_seen: the last wins
@@ -279,9 +418,10 @@ def _daily_closes(db: Session, symbol: str, since: date, now: datetime) -> tuple
     from app.services.market_time import aware
 
     rows = (db.query(Candle.ts, Candle.close, Candle.source)
-            .filter(Candle.symbol == symbol, Candle.tf == "1d",
-                    Candle.ts >= datetime(since.year, since.month, since.day, tzinfo=timezone.utc))
+            .filter(Candle.symbol == symbol, Candle.tf == "1d", Candle.ts >= _since_dt(since))
             .order_by(Candle.ts.asc()).all())
+    stats["candle_loads"] += 1
+    stats["rows_loaded"] += len(rows)
     closed = [(aware(ts), float(c), src or "unknown") for ts, c, src in rows
               if aware(ts) + timedelta(days=1) <= now]
     meta = {"candle_source": None, "other_source_bars": 0, "bad_closes": 0, "forming_bars": len(rows) - len(closed)}
@@ -327,21 +467,63 @@ def _rolling_vol(points: list[tuple[date, float]], calc: str) -> tuple[list[tupl
                  "double_days_in_window": doubles_in_window, "double_days": doubles - doubles_in_window}
 
 
-def _values(db: Session, ind: dict, since: date, now: datetime) -> tuple[list[tuple[date, float]], dict]:
-    """The indicator's own series, oldest first, and what the reader must be told about it."""
+def _closes(db: Session, symbol: str, since: date, now: datetime, seen: dict) -> tuple[list[tuple[date, float]], dict]:
+    """`_daily_closes`, loaded once per fingerprint."""
+    fp = _candle_fp(db, symbol, since, now, seen)
+    return _memo("closes:" + symbol, fp, lambda: _daily_closes(db, symbol, since, now))
+
+
+def _stored(db: Session, series: str, since: date, seen: dict) -> list[tuple[date, float]]:
+    """`_history`, loaded once per fingerprint."""
+    fp = _series_fp(db, series, since, seen)
+    return _memo("series:" + series, fp, lambda: _history(db, series, since))
+
+
+def _inputs_fp(db: Session, ind: dict, since: date, now: datetime, seen: dict) -> tuple:
+    names = [ind["candles"]] + ([ind["over"]] if ind.get("over") else []) if ind.get("candles") else []
+    return (ind.get("calc"), VOL_WINDOW, GAP_DAYS,
+            tuple(_candle_fp(db, n, since, now, seen) for n in names),
+            tuple(_series_fp(db, sid, since, seen) for sid in (ind.get("series") or [])))
+
+
+def _build_values(db: Session, ind: dict, since: date, now: datetime, seen: dict) -> tuple[list[tuple[date, float]], dict]:
+    stats["values_built"] += 1
     calc = ind.get("calc")
     if ind.get("candles"):
-        points, meta = _daily_closes(db, ind["candles"], since, now)
+        points, meta = _closes(db, ind["candles"], since, now, seen)
+        meta = dict(meta)
+        if calc == "ratio":
+            under, umeta = _closes(db, ind["over"], since, now, seen)
+            below = dict(under)
+            # one feed or no ratio: a gold close of one broker over a silver close of another is not a market fact
+            mixed = bool(points and under and meta.get("candle_source") != umeta.get("candle_source"))
+            both = [] if mixed else [(d, round(v / below[d], 6)) for d, v in points if d in below and below[d] > 0]
+            meta["mixed_feeds"] = mixed
+            meta.update(over_source=umeta.get("candle_source"),
+                        one_sided_days=len(points) + len(under) - 2 * len(both),
+                        other_source_bars=meta.get("other_source_bars", 0) + umeta.get("other_source_bars", 0),
+                        bad_closes=meta.get("bad_closes", 0) + umeta.get("bad_closes", 0),
+                        forming_bars=max(meta.get("forming_bars", 0), umeta.get("forming_bars", 0)))
+            return both, meta
     else:
         series = ind["series"]
-        points, meta = _history(db, series[0], since), {}
+        points, meta = _stored(db, series[0], since, seen), {}
         if calc == "diff":
-            second = dict(_history(db, series[1], since))
+            second = dict(_stored(db, series[1], since, seen))
             return [(d, round(v - second[d], 6)) for d, v in points if d in second], meta
     if calc in ("return_vol", "change_vol"):
         vals, vmeta = _rolling_vol(points, calc)
         return vals, {**meta, **vmeta}
     return points, meta
+
+
+def _values(db: Session, ind: dict, since: date, now: datetime, seen: dict | None = None) -> tuple[list[tuple[date, float]], dict]:
+    """The indicator's own series, oldest first, and what the reader must be told about it — built once per
+    fingerprint of its inputs (the data cache above), read from the cache otherwise."""
+    seen = {} if seen is None else seen
+    fp = _inputs_fp(db, ind, since, now, seen)
+    vals, meta = _memo("values:" + ind["key"], fp, lambda: _build_values(db, ind, since, now, seen))
+    return vals, dict(meta)     # the caller publishes `meta` as `detail`: it gets its own copy, never the cached one
 
 
 def _median(xs: list[float]) -> float:
@@ -382,24 +564,36 @@ def _health(db: Session) -> dict:
     return out
 
 
-def _indicator(db: Session, ind: dict, now: datetime, health: dict) -> dict:
+FRESH, AGING = "FRESH", "AGING"
+FRESH_AGE_DAYS = 1          # FRESH = dated today or yesterday; AGING = older, still inside the reading's own limit
+
+
+def _indicator(db: Session, ind: dict, now: datetime, health: dict, seen: dict | None = None) -> dict:
     out = {"key": ind["key"], "name": ind["name"], "state": NO_SOURCE, "word": None,
            "source": None, "series": ind.get("series"), "why": ind.get("why", ""),
            "value": None, "unit": ind.get("unit"), "as_of": None, "age_days": None,
            "fresh_days": ind.get("fresh_days"), "pct": None, "n": 0, "history_from": None,
            "side": ind.get("side"), "calc": ind.get("calc"), "means": ind.get("means", ""),
-           "fetch": None, "added": False, "detail": None}
+           "fetch": None, "added": False, "detail": None,
+           # 5.270 (appended, nothing above renamed)
+           "freshness": None, "descriptive": bool(ind.get("descriptive")),
+           "assets": list(ind["assets"]) if ind.get("assets") else None}
     out["added"] = bool(ind.get("added"))
     if not ind.get("series") and not ind.get("candles"):
         return out
-    vals, meta = _values(db, ind, now.date() - timedelta(days=366 * HISTORY_YEARS), now)
+    vals, meta = _values(db, ind, now.date() - timedelta(days=366 * HISTORY_YEARS), now, seen)
     out["detail"] = meta
     if ind.get("candles"):
-        out["source"] = f"candle table: {ind['candles']} 1d, closed bars" + (
-            f" ({meta['candle_source']})" if meta.get("candle_source") else "")
+        names = ind["candles"] + (f" over {ind['over']}" if ind.get("over") else "")
+        srcs = " / ".join(x for x in (meta.get("candle_source"), meta.get("over_source")) if x)
+        out["source"] = f"candle table: {names} 1d, closed bars" + (f" ({srcs})" if srcs else "")
         if not vals:
-            out.update(state=NO_DATA, why=(f"fewer than {VOL_WINDOW + 1} closed daily bars of {ind['candles']} are "
-                                           "stored: no reading"))
+            out.update(state=NO_DATA, why=(
+                f"{ind['candles']} and {ind['over']} come from different feeds ({srcs}): no ratio is made across feeds"
+                if meta.get("mixed_feeds") else
+                f"no day holds a closed daily bar of both {ind['candles']} and {ind['over']}: no reading"
+                if ind.get("over") else
+                f"fewer than {VOL_WINDOW + 1} closed daily bars of {ind['candles']} are stored: no reading"))
             return out
     else:
         out["source"] = "FRED: " + (" minus ".join(ind["series"]) if ind.get("calc") == "diff" else ind["series"][0])
@@ -413,9 +607,11 @@ def _indicator(db: Session, ind: dict, now: datetime, health: dict) -> dict:
     newest_d, newest_v = vals[-1]
     earlier = [v for _, v in vals[:-1]]
     age = (now.date() - newest_d).days
+    limit = int(ind["fresh_days"])
     out.update(value=newest_v, as_of=newest_d.isoformat(), age_days=age, n=len(earlier),
-               history_from=vals[0][0].isoformat())
-    if age > int(ind["fresh_days"]):
+               history_from=vals[0][0].isoformat(),
+               freshness=FRESH if age <= FRESH_AGE_DAYS else AGING if age <= limit else STALE)
+    if age > limit:
         out.update(state=STALE, why=(f"the newest observation is {age} days old (limit {ind['fresh_days']}): "
                                      "a stale reading gives no word"))
         return out
@@ -432,13 +628,18 @@ def _indicator(db: Session, ind: dict, now: datetime, health: dict) -> dict:
                    why=f"{len(earlier)} earlier observations stored; {MIN_N} are needed to rank against")
         return out
     pct = percentile(newest_v, earlier, ind.get("side", "high"))
+    if out["descriptive"]:
+        out.update(state=DESCRIPTIVE, pct=pct, word=None,
+                   why="descriptive: ranked against its own history, gives no word and stands behind none")
+        return out
     out.update(state=MEASURED, pct=pct, word=word_for(pct), why="")
     return out
 
 
-def _module(key: str, inds: list[dict]) -> dict:
+def _classify(inds: list[dict]) -> dict:
+    """The word a set of CLASSIFYING indicators gives, and exactly what stands behind it. One rule for a module
+    and for an asset: the worst word among the MEASURED ones; UNKNOWN when none is measured."""
     measured = [i for i in inds if i["state"] == MEASURED]
-    blind = [{"key": i["key"], "state": i["state"], "why": i["why"]} for i in inds if i["state"] != MEASURED]
     if measured:
         worst = max(measured, key=lambda i: (_RANK[i["word"]], i["pct"]))
         word, driver = worst["word"], worst["key"]
@@ -446,22 +647,54 @@ def _module(key: str, inds: list[dict]) -> dict:
     else:
         word, driver, as_of = UNKNOWN, None, None
     cover = f"{len(measured)} of {len(inds)} indicators measured"
-    return {"module": key, "label": MODULES[key]["label"], "word": word, "text": TEXT[word],
-            "display": f"{word} ({cover})", "driver": driver,
-            "measured": len(measured), "indicators_total": len(inds), "coverage": cover,
-            "as_of": as_of, "blind": blind, "indicators": inds}
+    fresh = sum(1 for i in measured if i["freshness"] == FRESH)
+    return {"word": word, "text": TEXT[word], "display": f"{word} ({cover})", "driver": driver,
+            "measured": len(measured), "indicators_total": len(inds), "coverage": cover, "as_of": as_of,
+            # 5.270 (appended)
+            "measured_keys": [i["key"] for i in measured],
+            "missing_keys": [i["key"] for i in inds if i["state"] != MEASURED],
+            "completeness": {"measured": len(measured), "of": len(inds),
+                             "pct": round(100.0 * len(measured) / len(inds), 1) if inds else 0.0,
+                             "fresh": fresh, "aging": len(measured) - fresh,
+                             "oldest_age_days": max((i["age_days"] for i in measured), default=None)}}
+
+
+def _module(key: str, inds: list[dict]) -> dict:
+    """A module's word comes from its CLASSIFYING indicators (every one that is not `descriptive`). Where some
+    of them are about named assets (`assets`), `by_asset` holds each named asset's own word — the module's
+    shared indicators plus that asset's own, never another asset's — and `shared` the word of every other name
+    of the module."""
+    judged = [i for i in inds if not i["descriptive"]]
+    blind = [{"key": i["key"], "state": i["state"], "why": i["why"]} for i in judged if i["state"] != MEASURED]
+    named: list[str] = []
+    for i in judged:
+        for a in i["assets"] or []:
+            if a not in named:
+                named.append(a)
+    by_asset = shared = None
+    if named:
+        common = [i for i in judged if not i["assets"]]
+        by_asset = {a: {**_classify([i for i in judged if not i["assets"] or a in i["assets"]]), "basis": "own"}
+                    for a in named}
+        shared = {**_classify(common), "basis": "shared"}
+    return {"module": key, "label": MODULES[key]["label"], **_classify(judged),
+            "blind": blind, "indicators": inds,
+            "descriptive": [i["key"] for i in inds if i["descriptive"]],
+            "by_asset": by_asset, "shared": shared}
 
 
 def compute(db: Session, now: datetime | None = None) -> dict:
     """Every module's word, from the store as it is now."""
     now = now or datetime.now(timezone.utc)
     health = _health(db)
-    modules = [_module(key, [_indicator(db, ind, now, health) for ind in MODULES[key]["indicators"]])
+    seen: dict = {}     # this compute's probes: a table two indicators read is asked once
+    modules = [_module(key, [_indicator(db, ind, now, health, seen) for ind in MODULES[key]["indicators"]])
                for key in ORDER]
     total = sum(m["indicators_total"] for m in modules)
     measured = sum(m["measured"] for m in modules)
     return {"modules": modules, "measured": measured, "indicators_total": total,
-            "coverage": f"{measured} of {total} indicators measured"}
+            "coverage": f"{measured} of {total} indicators measured",
+            "descriptive_total": sum(len(m["descriptive"]) for m in modules)}
 
 
 _cache: dict = {"at": 0.0, "body": None, "computed_at": None}
@@ -497,18 +730,28 @@ def answer(db: Session, symbols: list[str] | None = None, now: datetime | None =
             stored_as = canonical_symbol(asked)
             key = module_of(stored_as)
             m = by_key.get(key) if key else None
+            # 5.270, asset-own-v1: where the module has readings about named assets, this name reads the
+            # module's shared indicators plus ITS OWN — silver never reads gold's volatility, nor gold silver's.
+            c = m
+            if m and m["by_asset"] is not None:
+                c = m["by_asset"].get(stored_as) or m["shared"]
             assets.append({
                 "asked": asked, "stored_as": stored_as, "module": key,
-                "word": m["word"] if m else UNKNOWN,
-                "text": m["text"] if m else TEXT[UNKNOWN],
-                "display": m["display"] if m else f"{UNKNOWN} (no stress module is mapped to this name)",
-                "coverage": m["coverage"] if m else None,
-                "driver": m["driver"] if m else None,
-                "as_of": m["as_of"] if m else None,
+                "word": c["word"] if c else UNKNOWN,
+                "text": c["text"] if c else TEXT[UNKNOWN],
+                "display": c["display"] if c else f"{UNKNOWN} (no stress module is mapped to this name)",
+                "coverage": c["coverage"] if c else None,
+                "driver": c["driver"] if c else None,
+                "as_of": c["as_of"] if c else None,
                 "why": "" if m else "no stress module is mapped to this name — UNKNOWN, never Normal",
+                # 5.270 (appended)
+                "basis": (c.get("basis") or "module") if c else None,
+                "measured_keys": c["measured_keys"] if c else [],
+                "missing_keys": c["missing_keys"] if c else [],
+                "completeness": c["completeness"] if c else None,
             })
     return {
-        "rule": RULE, "word_rule": WORD_RULE,
+        "rule": RULE, "word_rule": WORD_RULE, "asset_rule": ASSET_RULE,
         "words": dict(TEXT),
         "thresholds": {"elevated_pct": ELEVATED_PCT, "critical_pct": CRITICAL_PCT, "min_n": MIN_N,
                        "history_years": HISTORY_YEARS},
@@ -519,7 +762,13 @@ def answer(db: Session, symbols: list[str] | None = None, now: datetime | None =
                   "the measured readings, so a module standing on three says ELEVATED more often than one standing "
                   "on one. An indicator with `added: true` is the platform's own reading from stored prices, not "
                   "one of the proposed indicators. The data is DAILY and one to eight days old (`as_of`): this is "
-                  "not an intraday alarm."),
+                  "not an intraday alarm. 5.270: `freshness` on a reading = FRESH (dated today or yesterday), AGING "
+                  "(older, still inside its own limit `fresh_days`) or STALE (beyond it: no word). An indicator with "
+                  "`assets` is about those names only: in `assets`, GOLD reads the Metals module's shared indicators "
+                  "plus gold's own, SILVER the shared ones plus silver's own, and any other metal the shared ones "
+                  "alone (`basis`). An indicator with `descriptive: true` is ranked and shown but gives no word and "
+                  "is counted in no coverage. `completeness` = how many of the indicators behind a word are "
+                  "measured, and how many of those are FRESH — it measures coverage, not whether the word is right."),
         "authority": ("DISPLAY ONLY. A description of where today sits in the record — not a forecast, not a "
                       "signal, not a gate. No outcome has been measured against these words; no bot may read "
                       "them for a trade without evidence and Shyam's yes."),

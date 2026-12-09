@@ -411,3 +411,262 @@ running (stops after `running 5.267`); when the pull brings no 5.269 (stops befo
 prints only indicators that have a source.
 **JOB 4 after this:** the sweeper is new again. The memory read on the morning of 10 Dec has a night behind it if
 nothing restarts it before.
+
+---
+
+## D6 READ-BACK (his paste, read 11:57 UTC; the route's own stamp is 11:56:07 UTC) — 5.269 IS ON THE BOX AND THE DATE FAULT IS GONE
+
+- **`app 5.269  sweeper 5.269  head dde4120`** — the expected line, word for word. Pull request 185 merged 11:50 UTC
+  on his word ("Build and marge"); `pytest -q` 2878 passed, 50 skipped; CI green.
+- **The four candle readings moved one day and nothing else moved:**
+
+| reading | M1 (5.268, 11:24) | D6 (5.269, 11:56) | value / pct / n |
+|---|---|---|---|
+| GOLD_VOL | `as_of 2026-12-07 age_d 2` | `as_of 2026-12-08 age_d 1` | 1.74357 / 93.6 / 2563 — the same |
+| EURUSD_VOL | 2026-12-07, 2 | 2026-12-08, 1 | 0.288345 / 16.6 / 2577 — the same |
+| BTC_VOL | 2026-12-07, 2 | 2026-12-08, 1 | 4.325873 / 79.8 / 3263 — the same |
+| US100_VOL | 2026-12-07, 2 | 2026-12-08, 1 | 2.26499 / 94.6 / 2565 — the same |
+
+  `history_from` moved with them (2017-01-02 → 2017-01-03): the same bars under the right date. REPO, YIELD_VOL,
+  SPREADS, WTI_VOL, VIX, CREDIT_SPREADS: not one character changed. The six module words and the eight asset lines:
+  unchanged.
+- **NOT SEEN on this paste (the tail only, as with D5):** `running 5.268`, the kept-log line, the sweeper's two
+  lines, the pull, the build. The `&&` chain could not reach the last lines unless each succeeded: inference from
+  the block's shape, not a witness.
+- **The block's own heading was loose** ("every as_of of a volatility reading"): four move, the two FRED-based
+  volatility readings do not. Said to him before the paste.
+- **JOB 4:** the sweeper was recreated at about 11:55 UTC on 9 Dec. Read it on the morning of 10 Dec.
+
+## THE TERMINAL WINDOW'S ANSWER TO THE NOTE OF 11:35 (pasted by Shyam with D6) — read
+
+| their point | read |
+|---|---|
+| 1. box BUILT, Terminal 2.32.0 (carries 2.31.1), pull request 63, draft; not merged, not on the box; switched ON by his word | noted. It will show at their next merge + update. 2.31.1 comes with it: our proof of 5.267 is closed, nothing waits |
+| 2. built from our code and a fixture; not seen against the real route | honest. The first real answer is their first test (as 5.268's was ours) |
+| 3. rules a–d kept; prints `display`, then "as of <as_of> (<n> d old)"; UNKNOWN grey "not measured"; a failed call / 404 / missing name / unknown word → "STRESS: NO ANSWER", the last word not kept | AGREED, and better than asked: no stale word survives a failed call. **One thing to tell them:** an asset's `as_of` is the OLDEST measured reading of its module, and the asset carries no age of ours — their "(n d old)" is their own arithmetic on that date. So US100 reads "as of 2026-12-07" (the VIX and credit spreads) although its own volatility is of 8 Dec, and OIL "as of 2026-12-01" |
+| 4. one request for all names, at most once in 5 minutes, only while a page is open | AGREED. Our answer is cached 120 s per worker; at most 200 names a request |
+| 5. names sent as theirs (GOLD, SILVER, US100, BTC, EURUSD …) | CHECKED HERE against `stress_monitor.module_of` with the 30 names our candle table holds: all 30 map (8 equities incl. VIX, ANT, AAPL, NVDA; 8 crypto; 11 forex incl. DXY; GOLD, SILVER; OIL). None would read UNKNOWN. A name outside those 30: NOT CHECKED |
+| 6. the date prints as sent | 5.269 is on our box since 11:56 UTC: the four candle readings now say 2026-12-08 |
+| 7. owed: the first words on their box | still owed. Ours at 11:56 UTC: GOLD ELEVATED (1 of 3), EURUSD NORMAL (1 of 2), BTC NORMAL (1 of 3), US100 ELEVATED (3 of 3) |
+
+**NOTE FOR THE TERMINAL WINDOW — 9 Dec 2026 (given to Shyam):**
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 11:57 UTC. Answer to your note on 2.32.0.
+1. All seven points read; nothing asked back. "STRESS: NO ANSWER" with the last word dropped is the right rule.
+2. 5.269 is on our box since 11:56 UTC: the as_of fault is fixed. GOLD_VOL, EURUSD_VOL, BTC_VOL, US100_VOL now say
+   as_of 2026-12-08 (were 2026-12-07); no value, percentile or word moved; no field renamed.
+3. One thing your "(n d old)" line should know: an asset's as_of is the OLDEST measured reading of its module, and
+   the asset carries no age from us. So today US100 / US30 read as_of 2026-12-07 (VIX and credit spreads), OIL
+   as_of 2026-12-01 (the oil prices come a week late from their source), GOLD / EURUSD / BTC as_of 2026-12-08.
+   That is correct, not a fault: the word is only as fresh as its oldest part.
+4. Your names: we ran the 30 names our candle table holds through the mapping; all 30 get a module, none reads
+   UNKNOWN (VIX, ANT, AAPL, NVDA -> Equities; DXY -> Forex). A name outside those 30 is not checked.
+5. Our words at 11:56 UTC, to hold against your first screen: GOLD ELEVATED (1 of 3 indicators measured) ·
+   EURUSD NORMAL (1 of 2 indicators measured) · BTC NORMAL (1 of 3 indicators measured) ·
+   US100 ELEVATED (3 of 3 indicators measured). They can change at the next daily close (22:00 UTC).
+6. Still owed by you after your update: the first words your box shows for those four.
+```
+
+## W16 — the Windows VPS (the box of MT5 52834417, `C:\brotherbot`). PowerShell. Read-only (ONE line). NOT TESTED HERE: this container has no PowerShell
+
+```
+$d='C:\brotherbot'; "== W16: before the repair dry run (read-only) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; "-- 1. the tool files --"; foreach($f in 'mt5_repair.py','mt5_compare.py','mt5_reporter.py'){ if(Test-Path "$d\$f"){ $f+'  sha256 '+(Get-FileHash "$d\$f" -Algorithm SHA256).Hash.ToLower()+'  written '+(Get-Item "$d\$f").LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC' } else { $f+'  NOT THERE' } }; "-- 2. the tasks --"; foreach($t in 'BBRepair','BBCompareDaily'){ $t; schtasks /Query /TN $t /V /FO LIST 2>&1 | Select-String 'Status|Last Run Time|Last Result|Next Run Time|Task To Run' | ForEach-Object { '  '+$_.Line } }; "-- 3. the repair run file as it is now --"; if(Test-Path "$d\repair_run.cmd"){ Get-Content "$d\repair_run.cmd" } else { 'repair_run.cmd NOT THERE' }; "-- 4. the daily comparison: when written, its headings, every series that differs, every bar it names --"; $c="$d\compare_daily.txt"; if(Test-Path $c){ 'written '+(Get-Item $c).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC'; $b=Get-Content -Encoding UTF8 $c; $b | Select-String '^mt5_compare|WINDOW:|^series |^bars compared|CLOCK:|OVERALL VERDICT|NOT COMPARED|^report:|^exit code|DIFFERENCES|^\s+(MISSING|EXTRA|DIFFERENT|SHIFTED)\s+(20|\.\.\.)' | ForEach-Object { $_.Line }; 'shown from '+$b.Count+' lines' } else { 'compare_daily.txt NOT THERE' }; "-- 5. terminals --"; Get-Process terminal64 -ErrorAction SilentlyContinue | Select-Object Id,SessionId,Path | Format-Table -AutoSize; "== W16 done =="
+```
+
+**Why before any repair command (LIVE BEFORE COMMAND):** README R2 rewrites `repair_run.cmd` and starts the task
+`BBRepair`. Which tool files are on that box, whether the task exists and is idle, and what the run file holds now
+were last witnessed weeks ago. And the 154 missing and 25 different bars are named only in `compare_daily.txt`.
+**It starts nothing, stops nothing and writes nothing.** `Task To Run` is a file path; a task's password is never
+shown by a query.
+**Built from lines that ran on that box:** the hash and task reads are README's proof line, the file read is
+README's D4, the terminal list is WIN1's. **Not run anywhere as one line.** If PowerShell prints a red error, paste
+it as it is: that is the test.
+**Correct output:** the box's UTC clock · three file lines: `mt5_repair.py  sha256 b9f95354…85ffbf`,
+`mt5_compare.py  sha256 3ad38c5c…5ea5e074` (the two this repository holds; another hash = another version of the
+tool, and the dry run is not written until that is read), `mt5_reporter.py` with its own hash · `BBRepair` and
+`BBCompareDaily` each with Status `Ready`, last run, last result, next run and the `.cmd` it runs · the run file's
+lines (the last thing it was told to do) · the comparison file: written about 02:14 UTC on 9 Dec, `mt5_compare
+1.1.1`, the window headings, the summary `MISSING 154 … DIFFERENT 25 … SHIFTED 0`, `CLOCK: AGREE`, the verdict, then
+28 series lines ending `DIFFERENCES` and under each up to 5 `MISSING` / `DIFFERENT` lines with their UTC minute ·
+the terminals · `== W16 done ==`.
+**What it hides:** the comparison prints at most 5 bars of a kind per series (`... and N more`), so not all 154 are
+named — the dry run names every one; the MT5 / platform price lines under each bar are not shown; MATCH series are
+not shown; the file is overwritten by tomorrow's run at about 02:14 UTC.
+**How to read it, written before the paste:**
+1. Both tool hashes as above and both tasks `Ready` = the dry run can be written for THIS box as README R2 has it.
+2. The series that differ: expected all on 8 Dec — 1m bars 09:53–09:57 MISSING and 09:52 DIFFERENT for most
+   symbols, some single minutes (21:59), and the same hole seen from 15m / 1h if a higher bar was built short.
+   **A differing bar on any day before 8 Dec, or on a 4h / 1d series, is a finding**: the dry run's window is then
+   wider than one day, and that is said before it is written.
+3. `BNB 15m` in the list with bars of 4–5 Dec = my reading that MT5 lacks them too is wrong.
+
+## W16 WAS PASTED INTO BASH ON THE LINUX BOX (his paste of 9 Dec, with the 5.270 request) — NOTHING RAN
+
+His paste ended `W16 done =="` / `-bash: syntax error near unexpected token '.ToUniversalTime'` at the prompt
+`shyam@vmi3221804:/srv/brotherbot$`. W16 is PowerShell for the WINDOWS VPS (the box of MT5 52834417). Bash read the
+whole line, refused it at the first PowerShell call and ran none of it: nothing was read, nothing was written.
+**W16 is still owed, in PowerShell on the Windows box.** Job 2 waits for it.
+
+## 5.270 — BUILT, NOT MERGED, NOT ON THE BOX (9 Dec 2026, stamped 12:30 UTC at commit)
+
+**His words, in order.** (1) ten points for "BrotherBot 5.270" ending "Please provide tests and a resource-usage
+comparison before deployment." (2) a second message narrowing them: "improvements to measurement coverage, not
+changes to trading behaviour … Keep the entire monitor DISPLAY ONLY … Please provide tests confirming that the
+existing trading engine is unaffected." (3) "I wrote that only for your thinking but i want better so that is not
+rules". (4) "But really need combination trading engine that can read all our evidence source".
+
+**Built** (docs/CHANGELOG.md 5.270 has every detail): `SILVER_VOL`; `asset-own-v1` (GOLD and SILVER each read the
+shared Metals indicators plus their OWN; other metals UNKNOWN; other modules unchanged); `GOLD_SILVER_RATIO` as a
+DESCRIPTIVE reading (no word, in no coverage); measured / missing / completeness on every module and asset;
+`freshness` FRESH / AGING / STALE as a NAME for the age (no limit moved); the data cache; the page in three groups.
+
+**NOT built, said to him:** COMEX stocks (investigated, source NOT WITNESSED — block C1 below); a fixed "STALE after
+3 days" (it would make Oil UNKNOWN every day); a "confidence" score (completeness only: no word has been measured
+against an outcome). **His (4), the combination engine: NOT built.** It is a decision engine, and this repository
+may not hold one (Iron Rule 1); the plan that owns it is `docs/V7_SELF_DEPENDENCE_PLAN.md` (Analyze → Train → Shadow
+→ v7 consumes). What exists here already: `combined_context` (combined-context-v1, one evidence synthesis per
+asset, "not a vote, not a score, not a trade signal") and `evidence_board`. The Stress Monitor is in neither.
+Proposed to him as the next step, on his yes: an inventory of every evidence source against the dataset row of the
+plan's section 3 — which are recorded at decision time and which are not — before anything is combined.
+
+**The resource comparison** (lab: throwaway Postgres 16, made-up prices at the box's reported row counts; SILVER's
+count on the box NOT SEEN, gold's assumed; the box's own numbers NOT SEEN):
+
+| per answer computed (five asked names, all six modules) | 5.269 | 5.270 |
+|---|---|---|
+| FIRST answer of a worker: SQL statements | 14 | 26 |
+| FIRST answer: rows loaded into Python | 23,410 | 25,217 |
+| FIRST answer: wall time / CPU time | 1018 ms / 955 ms | 1290 ms / 1190 ms |
+| FIRST answer: peak extra memory | 8.2 MB | 12.2 MB |
+| EVERY LATER answer (median of 20): SQL statements | 14 | 14 |
+| LATER: rows loaded into Python | 23,410 | 12 |
+| LATER: wall time / CPU time | 889 ms / 840 ms | 72 ms / 16 ms |
+| LATER: peak extra memory | 1.35 MB | 0.16 MB |
+| memory still held after 21 answers | 6.7 MB | 11.5 MB |
+| coverage | 10 of 17 indicators measured | 11 of 18 indicators measured |
+
+The ten readings both versions hold: identical to the last digit. Scripts: scratchpad `cmp/seed.py`,
+`cmp/measure.py` (not in the repository; the method is in the changelog entry).
+
+**Tests:** `tests/test_stress_monitor_5270.py` 47; the two older stress files 69, two registry assertions corrected
+with their reason. Full suite: 2925 passed, 50 skipped (505 s).
+
+**What 5.270 does to the box when it is deployed (NOT done; no deploy block is written before his word and a fresh
+read of the box):** app and sweeper are recreated (job 4's sweeper reading starts again); Metals reads "of 4";
+SILVER shows its own word, or `UNKNOWN (0 of 3 …)` if the box holds fewer than 271 closed daily bars of SILVER
+(NOT SEEN); PLATINUM / PALLADIUM / COPPER, if watched, turn UNKNOWN.
+
+## C1 — can the Linux box read CME's silver stocks file? Linux box: vmi3221804. Read-only for the platform; writes ONE file in /tmp (ONE line)
+
+Tested here: `bash -n`, and run once against this container's proxy, which refuses the host — so only the FAILURE
+branch was exercised (`fetch: … http=000 bytes=0`, `NO FILE`). The success branch is NOT tested.
+
+```
+cd /srv/brotherbot && echo "== C1: can this box read CME's silver stocks file (read-only for the platform; writes ONE file: /tmp/cme_silver_stocks.xls) ==" && date -u '+%Y-%m-%d %H:%M:%S UTC' && f=/tmp/cme_silver_stocks.xls && rm -f "$f" && r=$(curl -sS -L -m 25 -A 'Mozilla/5.0 (X11; Linux x86_64)' -o "$f" -w 'http=%{http_code} bytes=%{size_download} type=%{content_type}' https://www.cmegroup.com/delivery_reports/Silver_stocks.xls 2>&1); echo "fetch: $r"; if [ -s "$f" ]; then echo "first 8 bytes:$(head -c 8 "$f" | od -An -tx1)  (d0 cf 11 e0 a1 b1 1a e1 = an old Excel file)"; echo "lines naming registered or eligible: $(grep -a -c -i -E 'registered|eligible' "$f")"; grep -a -o -i -E '(activity date|report date)[^[:cntrl:]]{0,30}' "$f" | head -3; else echo "NO FILE"; fi; echo "== C1 done =="
+```
+
+**What correct output looks like.**
+- `fetch: http=200 bytes=<some tens of thousands> type=application/vnd.ms-excel` (or `octet-stream`), then
+  `first 8 bytes: d0 cf 11 e0 a1 b1 1a e1`, then `lines naming registered or eligible:` above 0 → the box CAN read
+  the file. That proves reach and shape only: the numbers inside are binary and this block does not read them.
+- `http=403`, `http=000`, a `curl:` error, or a small file whose first bytes are `3c 21 44 4f` / `3c 68 74 6d`
+  (an HTML page) → CME refuses this box. COMEX stays NO_SOURCE and that is the finding.
+- The block leaves `/tmp/cme_silver_stocks.xls` on the box (outside the repository; it may be deleted).
+- Even on success nothing is wired: a daily pull, an old-Excel reader, and about a year of collected days come
+  before a first word. That is a build for his yes, not part of 5.270.
+
+## NOTE FOR THE TERMINAL WINDOW — 9 Dec 2026 (5.270; given to Shyam to carry)
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026. Stress Monitor 5.270 is BUILT, NOT merged, NOT on our box.
+Nothing of yours has to change for it; read this before you merge your box so the words do not surprise you.
+
+1. No field is renamed or removed. `display` keeps its shape: "WORD (k of n indicators measured)". Keep printing it.
+2. WHAT CHANGES IN THE WORDS (Metals only, rule `asset_rule: asset-own-v1`):
+   - GOLD reads the Metals shared indicators + gold's own volatility.   "… (k of 3 …)" as before.
+   - SILVER reads the shared indicators + SILVER's OWN volatility (new reading SILVER_VOL). It no longer shows
+     gold's word. GOLD and SILVER can now show different words on the same day. That is intended.
+   - PLATINUM, PALLADIUM, COPPER have no reading of their own: they answer "UNKNOWN (0 of 2 indicators measured)".
+     Before, they showed gold's word. UNKNOWN is the true answer; draw it grey as you already do.
+   - Every other module answers exactly as in 5.269 (ETH still reads BTC's volatility, GBPUSD EURUSD's).
+3. NEW FIELDS you may use or ignore (all appended):
+   per asset: `basis` ("own" | "shared" | "module"), `measured_keys`, `missing_keys`, `completeness`
+              ({measured, of, pct, fresh, aging, oldest_age_days}).
+   per indicator: `freshness` (FRESH = dated today or yesterday · AGING = older, inside its limit · STALE = no word),
+                  `descriptive`, `assets`.
+   per module: `measured_keys`, `missing_keys`, `completeness`, `descriptive`, `by_asset`, `shared`. Top level: `asset_rule`.
+4. A new reading GOLD_SILVER_RATIO is DESCRIPTIVE: state "DESCRIPTIVE", it has a percentile and NO word, and it is
+   in no coverage count. Do not colour it and do not treat it as stress.
+5. Totals move: Metals is "of 4" (was 3), the whole answer "of 18" (was 17).
+6. Call rate: unchanged for you. On our side a repeated answer now loads no history.
+7. Whether SILVER_VOL is MEASURED on our box is NOT SEEN yet: it needs 271 closed daily bars of SILVER there.
+   If it is not, SILVER answers UNKNOWN (0 of 3), not gold's word.
+Still owed by you: the first words on your box for GOLD / EURUSD / BTC / US100 — and now SILVER.
+```
+
+## W16 READ-BACK (his paste; the Windows box's clock 2026-12-09 12:33:05 UTC; read 12:36 UTC)
+
+| part | what it says | reading |
+|---|---|---|
+| 1 tool files | `mt5_repair.py` b9f95354…, `mt5_compare.py` 3ad38c5c…, `mt5_reporter.py` 5a96e41a… | **all three equal the repository's files** (sha256 of the LF files; the reporter is commit `d7edcaa`, 1.12.1, 21 Nov) |
+| 2 tasks | `BBRepair` Ready, last run 3 Dec 15:05 (box local time), result 0, runs `repair_run.cmd`; `BBCompareDaily` last run 9 Dec 03:10 local, result 1, next 10 Dec 03:10 | result 1 = the comparison's own exit code for DIFFERENCES FOUND. The box's local clock is one hour ahead of UTC (03:10 local, file written 02:14 UTC) |
+| 3 run file | **three `--apply --yes` lines of 3 Dec** (1m 2–8 Nov; 15m BTC/ETH 8 Mar 2026; 15m BTC 9 Mar 2025) and three compare lines | **THE RUN FILE STILL HOLDS THE OLD APPLY.** Starting `BBRepair` as it stands would apply those three windows again. The dry-run line of README R2 rewrites the file and refuses to start when `--apply` is in it; nobody starts the task by hand before that |
+| 4 daily comparison | written 02:14 UTC 9 Dec; clock AGREE; window 2–8 Dec; 300 series, 272 MATCH, 28 differ; 295,106 bars, MISSING 154, EXTRA 0, DIFFERENT 25, SHIFTED 0; stored as report 7 | **every named bar is on 8 Dec 2026 between 09:52 and 09:5x UTC, all 1m.** MISSING 09:53–09:57 (some series one or two more, not named: the file prints five per kind); DIFFERENT = the 09:52 bar, the one being formed when the link dropped (stored half-made). No other day, no other timeframe. The 17:57–18:43 gap of INC-0071 is NOT in it: the reporter filled it |
+| 5 terminals | five `terminal64`: `MT5_real` (session 1), `MT5_v18` (0), **`MT5_sensor` twice (sessions 1 and 0)**, IC Markets EU (0) | two processes from the one `MT5_sensor` folder. Named, not judged: that side is not this window's. Whether it is intended is NOT KNOWN |
+
+**Only one `WINDOW:` heading was shown** (past 7 days). The file's other window printed no line my filter keeps
+(a window with nothing to report), or its heading is worded differently — NOT KNOWN which; the totals line covers
+all 300 series either way.
+
+**Job 2 now has its scope:** one UTC day, 8 Dec 2026, timeframe 1m, every symbol (28 series, 154 + 25 bars).
+Next: README R2's dry run for `--tfs 1m --from 2026-12-08 --to 2026-12-08` (the guarded line of the README with
+this one window), then his word and a fresh backup before any apply. 9 Dec's 57 minutes (03:25–04:21 UTC) are a
+second window, after that day is over.
+
+## D7 — update the box to 5.270 (his word, 9 Dec: "Also marge and give final update for box"). Linux box: vmi3221804. RESTARTS app and sweeper (ONE line)
+
+**The live state it stands on:** D6's paste of 11:56 UTC today (`app 5.269  sweeper 5.269  head dde4120`, branch
+`claude/quirky-davinci-8wvfxd`). The block reads the branch and the running version itself before it touches
+anything and stops if either is not what that paste showed.
+
+**Tested here:** `bash -n`; five runs with a stand-in `docker` / `git` (box on 5.269 → full run; run again on
+5.270; wrong branch → stops; unexpected version → stops; a pull that brings no 5.270 → stops before any build);
+the two readers at its end were run FOR REAL against the lab Postgres and a local server (lab output: `11 of 18`,
+XAGUSD behind SILVER_VOL, PLATINUM UNKNOWN 0 of 2, cost first 1,732 ms / 25,205 rows, then 49 ms / 0 rows).
+NOT tested: the real `docker compose build`.
+
+```
+cd /srv/brotherbot && echo "== D7: update the box to 5.270 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.269" ] || [ "$v" = "5.270" ] ; } && f="$HOME/applog-before-5.270.log" && { [ "$v" = "5.270" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.269 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   QueuePool lines: $(grep -cF "QueuePool limit" "$f" 2>/dev/null)   slow pages: $(grep -cF "SLOW PAGE" "$f" 2>/dev/null)   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' brotherbot-sweeper-1 < /dev/null && docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}}' brotherbot-sweeper-1 < /dev/null && git pull --ff-only && grep -q 'VERSION = "5.270"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- the stress route after the update --" ; docker compose exec -T app python -c "import httpx; from app.config import get_settings as g; r=httpx.get('http://127.0.0.1:8000/api/v1/market/stress?symbols=XAUUSD,XAGUSD,PLATINUM,EURUSD,BTCUSD,NAS100,OIL,NOSUCH', headers={'X-Brain-Secret': g().brain_webhook_secret or 'none'}, timeout=60); b=r.json() if r.status_code==200 else {}; print('stress route: http', r.status_code, 'rule', b.get('rule'), b.get('asset_rule'), '|', b.get('coverage'), '| computed_at', b.get('computed_at')); [print(' ', m['label'].ljust(9), m['display'], '| completeness', m['completeness']['pct'], '% | fresh', m['completeness']['fresh'], 'aging', m['completeness']['aging'], '| missing', ','.join(m['missing_keys']) or 'none') or [print('     ', i['key'].ljust(18), i['state'].ljust(19), 'word', i['word'], 'value', i['value'], 'as_of', i['as_of'], 'age_d', i['age_days'], i['freshness'], 'pct', i['pct'], 'n', i['n'], '|', (i['why'] or '')[:90]) for i in m['indicators'] if i['source']] for m in b.get('modules', [])]; [print('  asset', a['asked'], '->', a['stored_as'], a['module'], a['basis'], '|', a['display'], '| behind it:', ','.join(a['measured_keys']) or 'nothing') for a in (b.get('assets') or [])]" < /dev/null ; echo "-- what one answer costs on this box --" ; docker compose exec -T app python -c "import time; from datetime import datetime, timezone; from app.database import SessionLocal; from app.services import stress_monitor as S; db=SessionLocal(); n=datetime.now(timezone.utc); o=[]; [(lambda t, s0: (S.compute(db, n), o.append((round((time.perf_counter()-t)*1000), S.stats['rows_loaded']-s0['rows_loaded'], S.stats['probes']-s0['probes']))))(time.perf_counter(), dict(S.stats)) for _ in range(3)]; print('cost on this box (ms, rows loaded, probes): first', o[0], 'second', o[1], 'third', o[2]); db.close()" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D7 done ==" ; } || echo "== D7 STOPPED: a check or a step above failed; nothing after it ran =="
+```
+
+**What correct output looks like.**
+1. `running 5.269   head before dde4120`.
+2. `app log of 5.269 kept: … lines` — the hour of 5.269, with its QueuePool / slow page / Traceback counts.
+3. the sweeper's memory and `started=2026-12-09T11:5x… restarts=0` (its last reading before this restart).
+4. `Fast-forward` (or `Already up to date.`), two builds, `up`.
+5. **`app 5.270  sweeper 5.270  head <the merge commit>`.**
+6. `stress route: http 200 rule stress-monitor-v1 asset-own-v1 | 11 of 18 indicators measured` — or `10 of 18` if
+   the box holds fewer than 271 closed daily bars of SILVER (then `SILVER_VOL … NOT_ENOUGH_HISTORY` or `NO_DATA`
+   and `asset XAGUSD … UNKNOWN (0 of 3 …)`: a true answer, not a fault). `Metals … (k of 4 …)`.
+   `asset XAUUSD … own | … behind it: GOLD_VOL`; `asset XAGUSD … own | … behind it: SILVER_VOL` (never GOLD_VOL);
+   `asset PLATINUM … shared | UNKNOWN (0 of 2 …)`; `GOLD_SILVER_RATIO  DESCRIPTIVE  word None`.
+   The ten readings of 5.269 keep their value, pct and n of D6 unless a new bar or observation arrived since.
+7. `cost on this box (ms, rows loaded, probes): first (…, about 25,000, 12) second (…, 0, 12) third (…, 0, 12)` —
+   the second and third answer load 0 rows. The lab said 1,732 ms then 49 ms; the box's own numbers are what
+   this line is for.
+8. `Traceback lines since the restart: app 0  sweeper 0`.
+9. `== D7 done ==`. If instead `== D7 STOPPED …` prints, nothing after the failed step ran: paste what is there.
+
+**Named:** the block rebuilds and restarts even when the box already runs 5.270 (a second paste restarts again).
+The route reader sends the read secret in a header and prints none of it. The 60-second wait is inside.
+
+## NO UPDATE FOR FOUR WEEKS (his word, 9 Dec 2026: "then no error and no update untill 4 weeks")
+
+From D7's witness until **6 Jan 2027** this window proposes NO platform update: no new version, no merge, no
+restart. What stays possible, each only on his word: read-only blocks; the candle repair of job 2 (it moves
+real rows, so it needs his word and a fresh backup anyway — it is data, not code); a fix for a fault that stops
+the system, named to him first. "No error" cannot be promised by anyone; what is done for it: D7 prints the
+Traceback counts after the restart, job 4 reads the sweeper on the morning of 10 Dec, and the daily comparison
+on the Windows box keeps witnessing the candles every night.
+
