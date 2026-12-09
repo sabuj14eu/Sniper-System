@@ -1,3 +1,24 @@
+## 2026-12-09 (window S, 15:07 UTC) — 5.271 IS ON THE BOX (D8 READ: `app 5.271  sweeper 5.271  head 429a05f`, 0 TRACEBACKS). OFFICIAL US10Y AND VIX ARE SHOWN WITH THEIR DATES. READ THIS ENTRY FIRST
+
+- **CLOSED — 5.271 on the box.** Proof: D8's paste, read back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`.
+- **Open, the Terminal window's (optional):** draw `/api/v1/macro/readings`. Their list still shows US10Y as
+  RETIRED with no price — right for candles (none since 27 Aug); the yield is on our page `/desk/news-state`.
+- **Open, small, ours, after the freeze:** say a long bar age in days; the earlier value with its date in D8-style reads.
+- **Open, Shyam's to say:** whether TradingView has ended (no Pine alert since 8 Dec 14:33 UTC, the bot window).
+- **Job 4:** the sweeper was recreated at about 15:05 UTC on 9 Dec; its reading before that restart was not pasted.
+- **Job 2:** W18 on or after 12 Dec 00:01 UTC. **The freeze** stands for everything else until 6 Jan 2027.
+- **FOUND ON CI AND FIXED IN THE TEST ONLY (15:28 UTC):** `tests/test_market_state_581.py` ended its window one
+  minute after the minute the test began in; begun in a minute's last seconds, it stored its signal past that
+  end and found no row (`StopIteration`, one of two runs on the docs commit `0a73626`; the other run and both
+  runs on `97eede2` passed). Reproduced here with the first clock reading 61 s old; the window now ends at a
+  clock read after the post. No platform code changed; nothing for the box. Suite: 2942 passed, 50 skipped.
+
+## 2026-12-09 (window S, 15:01 UTC) — 5.271 IS MERGED (`429a05f`, 15:01 UTC, HIS WORD). D8 GIVEN — ITS PASTE IS OWED. THE BOX IS AT 5.270 UNTIL THEN. READ THIS ENTRY FIRST
+
+- D8 (blocks file) restarts app and sweeper. After its paste: read it back; Job 4's clock starts at that minute.
+- The Terminal needs nothing for the update; the note about the macro readings is his to carry.
+- Everything in the entry below stands.
+
 ## 2026-12-09 (window S, 14:50 UTC) — 5.271 BUILT ON HIS "and fix please" (THE NEWS · MACRO CARD), NOT MERGED, NOT ON THE BOX. THE BOT WINDOW: **NO PINE ALERT SINCE 8 DEC 14:33 UTC**; OIL AND US10Y ARE SENT, THEIR STAMP STANDS STILL. READ THIS ENTRY FIRST
 
 - **5.271:** the calendar sentence says the day (events ahead, clock times, the block window); a display-only

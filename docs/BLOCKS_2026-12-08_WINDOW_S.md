@@ -1043,9 +1043,9 @@ cd /srv/brotherbot && echo "== D8: update the box to 5.271 (RESTARTS app and swe
 ```
 
 **What correct output looks like.**
-- `running 5.270   head before 607739d` or a later docs commit · `app log of 5.270 kept: … lines` · the sweeper's
+- `running 5.270   head before 16eb907` (the box's head since D7) · `app log of 5.270 kept: … lines` · the sweeper's
   memory and `restarts=0` BEFORE the restart (Job 4's last reading of this run).
-- `app 5.271  sweeper 5.271  head <the merge commit>`.
+- `app 5.271  sweeper 5.271  head 429a05f`.
 - `news state: http 200 news-state-v1 | calendar post age min <under 180>`, then four rows. Before 18:15 UTC:
   SILVER and GOLD `CLEAR    clear now. HIGH ahead for …: … 19:00 UTC; FOMC Press Conference 19:30 UTC. BLOCK
   18:15 → 20:15 UTC | windows [('12-09T18:15', '12-09T20:15', 4)]`. Between 18:15 and 20:15: `BLOCK … · BLOCK
@@ -1059,3 +1059,131 @@ cd /srv/brotherbot && echo "== D8: update the box to 5.271 (RESTARTS app and swe
 
 **It restarts the sweeper too**, so that both report one version. Job 4's clock starts again at that minute.
 
+## 5.271 MERGED ON HIS WORD ("merge and give D8 and tell if need anything to do terminal", 9 Dec) — `429a05f`, 15:01 UTC. D8 GIVEN — NOT WITNESSED
+
+Pull request 187 was merged into `claude/quirky-davinci-8wvfxd` as `429a05f` after GitHub's tests passed on its
+head `bb14d24` (both runs success, 15:01 UTC). The branch holds `VERSION = "5.271"`. **The box is at 5.270 until
+D8's paste is read.** Two expected lines of D8 above were corrected after the merge: the box's head before is
+`16eb907`, after it `429a05f`.
+
+**The Terminal: nothing has to be done for the update.** The calendar sentence arrives on their card by itself
+(they print `news_state.reason`). Drawing the macro readings is their choice and their work; the note above is
+what he carries to them. Nothing on the Terminal's box is restarted or rebuilt by D8.
+
+## D8 READ-BACK (his paste, from the versions line to the end; read 15:07 UTC) — 5.271 IS ON THE BOX
+
+The lines before `app 5.271 …` were not pasted — I had asked only from that line on. So the sweeper's memory and
+restart count BEFORE this restart are NOT SEEN: my own ask hid Job 4's last reading of that run.
+
+| line | what it says | reading |
+|---|---|---|
+| versions | `app 5.271  sweeper 5.271  head 429a05f` | the merge commit is on the box |
+| news state | http 200, `news-state-v1`, calendar post 48 min old | fresh |
+| SILVER, GOLD, BTC | `CLEAR  clear now. HIGH ahead for …: FOMC Economic Projections, FOMC Statement, Federal Funds Rate 19:00 UTC; FOMC Press Conference 19:30 UTC. BLOCK 18:15 → 20:15 UTC · 1 more window(s) within 24 h`; windows 9 Dec 18:15–20:15 (4 events) and 10 Dec 12:45–14:15 (4 events) | the sentence as built. The second window is tomorrow's (four HIGH events at 13:30 UTC on 10 Dec; their names were not printed by the block). The Fed's events are mapped to BTC too |
+| USDCAD | `BLOCK  HIGH BOC Rate Statement (CAD) released 21 min — inside the 30 min window · BLOCK until 16:00 UTC`; window 14:15–16:00, 3 events | BLOCK says until when; the three Canadian events are one merged window |
+| DXY | bias LIVE neutral, 0.1 h · own bars LIVE, 20 min · **AGREE** | the stamp and our own bars agree |
+| US10Y | bias STALE (41.1 h), no trend · **official DGS10 5.01 as of 2026-12-07, before it 5.01, AGING** · own bars STALE, 149,435 min | the official daily yield is stored and shown with its date. AGING = two days old; the observation for 8 Dec was not stored yet at 15:06 UTC. 149,435 minutes is about 104 days: the last US10Y candle is of 27 Aug, as the retirement record says |
+| VIX | bias NO_ROW · **official VIXCLS 23.26 as of 2026-12-07, before it 21.67, AGING** · own bars LIVE, 20 min · NOT_COMPARED | the missing row is said aloud; the official close is shown; our own VIX bars arrive |
+| errors | `Traceback lines since the restart: app 0  sweeper 0` | none in the first minutes |
+
+Not verified against an outside source: the values 5.01 and 23.26 themselves (they are what the store holds).
+**To polish, not done:** an age of 149,435 minutes should be said in days; the block printed the earlier value
+without its date.
+
+**His question with the paste: "but ?US10YSRC ? — RETIRED —"** (a row of the Terminal's list, as pasted). Read:
+that row is US10Y as a CANDLE series — no source, no price, RETIRED. It is right and 5.271 did not touch it: no
+US10Y candle has arrived since 27 Aug (the 149,435 minutes above). The yield itself is now on the platform page
+`/desk/news-state` and at `/api/v1/macro/readings` (5.01 % as of 7 Dec, FRED daily). The Terminal's row can show
+it only when the Terminal window draws it. The code of that row is NOT SEEN in the Terminal checkout this session
+holds.
+
+**Job 4 restarts here:** app and sweeper were recreated at about 15:05 UTC on 9 Dec.
+
+## NOTE FOR THE TERMINAL WINDOW — DRAW THE MACRO READINGS (asked by Shyam, written 15:36 UTC 9 Dec; replaces the 14:08 note)
+
+His words: "give note for terminal window to draw macro readings. and any update need from you then give me
+command sir." Answer to the second half: **no platform update and no command is needed** — the box is at 5.271
+(`429a05f`, witnessed 15:06 UTC) and the route the note names is already served. PR 188 holds documents and one
+test's race fix; nothing in it changes the box.
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 15:36 UTC. Platform 5.271 IS ON THE BOX (witnessed 15:06 UTC, head 429a05f).
+This replaces my note of 14:08 ("built, not merged"). Nothing of yours breaks. Asked by Shyam: draw the macro readings.
+
+WHAT TO READ: GET /api/v1/macro/readings — same key as /api/v1/news/state. Display only; decide nothing from it.
+  {rule: "macro-readings-v1", as_of, authority, bias_live, bias_of, rows: [{
+     symbol,                                   DXY | US10Y | VIX
+     bias:     {state: LIVE|STALE|NEVER_POSTED|NO_ROW, trend (null unless LIVE), stamp, age_h, limit_h, why, clock},
+     official: null, or {series, name, unit, source, state: MEASURED|STALE|NO_DATA, value, as_of, previous,
+                previous_as_of, change, age_days, limit_days, freshness: FRESH|AGING|STALE|null, meaning, why},
+     own_bars: {tf, state: LIVE|STALE|NONE, newest_bar, age_min, limit_min, source, why},
+     witness:  {word: AGREE|DISAGREE|NOT_COMPARED, why} }]}
+  official is FRED DGS10 (percent) for US10Y and FRED VIXCLS (index points) for VIX. DXY has none (official = null).
+
+WHAT OUR BOX ANSWERED AT 15:06 UTC (so you can check your drawing against it):
+  DXY    bias LIVE neutral (0.1 h)   · official none                              · own bars LIVE 20 min · AGREE
+  US10Y  bias STALE (41.1 h, no trend) · official 5.01 % as of 2026-12-07, AGING  · own bars STALE (last bar 27 Aug)
+  VIX    bias NO_ROW                 · official 23.26 as of 2026-12-07, AGING     · own bars LIVE 20 min · NOT_COMPARED
+  The two official values are what our store holds; nobody here checked them against an outside page.
+
+FIVE DRAWING RULES:
+  1. One line per row, three parts kept apart: the bias (sent by the bot), the official daily value, our own bars.
+     Never merge them into one word.
+  2. An official value is a DATED DAILY CLOSE. Print value + unit + "as of <date>" + freshness word, and the label
+     "FRED daily". Never "live", never coloured as a trend, never an arrow. `change` may be printed as a number only.
+  3. official.state STALE or NO_DATA: print the state and `why`. No number without its date.
+  4. bias.state is printed as it is: STALE stays "STALE" with no trend (trend is null), NO_ROW is printed "NO ROW",
+     NEVER_POSTED as "NEVER POSTED". A missing bias is never shown as neutral and never left out.
+  5. witness DISAGREE on DXY: print it beside the DXY trend in the warning colour. It means: do not lean on that trend.
+
+YOUR LIST ROW "US10Y · SRC ? · — · RETIRED · —" (Shyam pasted it): RETIRED is right — that row is US10Y as a candle
+series and no US10Y candle has reached us since 27 Aug. If you want a number there, it can only be official.value
+with its date and the label "FRED daily, not a price feed" — keep the word RETIRED for the candles.
+
+UNCHANGED: snapshot.news, snapshot.macro, news-state-v1 and its three states. Already told at 14:08 and now live:
+news_state.reason says clock times ("BLOCK 18:15 → 20:15 UTC"), and each news-state row has two appended keys,
+high_events and block_windows [{from, to, events, titles}] (ISO, UTC).
+
+WHY US10Y BIAS STAYS STALE: it is Pine's daily read of the yield and its stamp only moves with a Pine SMART_SCALP
+(last one 7 Dec 22:00:09 UTC, bot window's witness). That is a true reading, not a fault of your card.
+```
+
+## HIS TWO QUESTIONS OF ABOUT 15:30 UTC — TRADINGVIEW, AND "JPMORGAN DOES IT, WHY CAN WE NOT" (answers as given; nothing built)
+
+- **"tradingview will send now alert but any time will subscription will cancel … really need tradingview
+  again?"** Read from the record, not witnessed today: the platform's own work does NOT need TradingView (MT5
+  candles, calendar, Stress Monitor, Trade Desk lanes, macro readings from FRED). The brain's council and v7 DO:
+  Pine is the only sender whose alerts reach them (bot window, 6 Dec and 9 Dec). The recorded replacement rule is
+  the bot window's: EA18 on after about 100 matched fires, TradingView alerts deleted in the same hour, never two
+  senders; the Terminal's parity script is not to be used for a number. If the subscription ends first, v18 and
+  v7 receive no signal and the US10Y / OIL bias stamps stop moving (they read STALE — the Freshness Law holds).
+  **NOT SEEN today:** whether alerts have resumed since 8 Dec 14:33 UTC (his sentence says they do now), the
+  count of matched EA18 fires, the cancel date. The decision is his with the bot window; the platform decides
+  nothing here (Iron Rule 1).
+- **"JPMorgan is reportedly developing AI models designed to forecast … price movements. so why we can not
+  do"** The report itself is NOT SEEN by me. Answer: we can, and the locked plan already is that road —
+  docs/V7_SELF_DEPENDENCE_PLAN.md, Phase 3 TRAIN, under the Model Lab law. What cannot be skipped is the order:
+  Phase 1 exit gate is 200 resolved trade candidates; Phase 2 needs a condition cell at n≥100. The lab has
+  already been used once for exactly this question (Turning Point, Kronos and the analog model, 1h, 19 Nov) and
+  ended NO ROBUST EDGE — every Brier just above its no-model reference. A model is not what is missing; clean
+  candles (Job 2) and enough resolved outcomes are. Nothing is built on this answer; the freeze stands.
+
+**Stamp corrected (read 15:47 UTC):** the note above was written at 15:36:33 UTC by the file's own clock; I had
+stamped it 15:40, and the copy Shyam was given in chat still says 15:40. The content is the same. Full suite
+before this commit: 2942 passed, 50 skipped (ended 15:46 UTC). PR 188's head `c6a4172` green on both runs (15:42).
+
+## THE TERMINAL WINDOW'S ANSWER (pasted by Shyam, read 16:08 UTC 9 Dec) — MACRO READINGS BUILT THERE AS 2.33.0, NOTHING ASKED OF US
+
+Their words, in short: (1) macro readings built as Terminal 2.33.0 — draft, not merged, not on their box; reads
+`GET /api/v1/macro/readings` once per 120 s, rows passed through untouched, the five drawing rules followed;
+(2) the US10Y list row stays RETIRED, no official value put there; (3) the stress box 2.32.0 IS on the
+Terminal's box, reads `/api/v1/market/stress` once per 300 s for all watch symbols in one call; (4) still owed
+to us, waiting for a box paste: Terminal version, first words for GOLD / EURUSD / BTC / US100 / SILVER, the
+request counter numbers; (5) nothing asked of us; noted the freeze to 6 Jan 2027 and that the 1m holes of 8 and
+9 Dec stay holes on the chart.
+
+My reading: both routes exist in the platform code (`api_v1.py` lines 867 and 1117, read today) and no request
+limit was found in `api_v1.py` or `main.py`. NOT SEEN by this window: the Terminal's code for 2.33.0, their box,
+any of point 4. Point 3 changes a line of 11:57 ("2.32.0, not merged") — by their word it is now on their box.
+On point 5, said to Shyam: the Terminal fills nothing; the holes close only by the candle repair with real MT5
+bars (W18 on or after 12 Dec 00:01 UTC, then his word and a fresh backup). No platform change, no command.
