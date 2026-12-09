@@ -1187,3 +1187,55 @@ limit was found in `api_v1.py` or `main.py`. NOT SEEN by this window: the Termin
 any of point 4. Point 3 changes a line of 11:57 ("2.32.0, not merged") — by their word it is now on their box.
 On point 5, said to Shyam: the Terminal fills nothing; the holes close only by the candle repair with real MT5
 bars (W18 on or after 12 Dec 00:01 UTC, then his word and a fresh backup). No platform change, no command.
+
+## PR 188 MERGED ON HIS WORD "so marge" (16:35 UTC 9 Dec) — `abb264c`; NOTHING TO DO ON THE BOX
+
+Witnessed before the merge (16:35 UTC): open, draft, head `f3398f5`, base `claude/quirky-davinci-8wvfxd` at
+`429a05f`, three files (two documents and `tests/test_market_state_581.py`), both check runs success, clean.
+Merged as `abb264c`. No platform code in it: the box stays at 5.271 and needs no update for it (its head will
+read `429a05f` until some later pull — that is not a fault).
+
+## THE TERMINAL WINDOW'S SECOND NOTE (pasted by Shyam with the merge word, read 16:34 UTC)
+
+Their words, in short: (1) their box witnessed 16:06 UTC: Terminal 2.32.0 `c1c0649`; 2.33.0 (macro readings by
+the five rules, stress box in the menu bar) is merged there, update pending; (2) stress box first words, 16:06
+UTC: GOLD ELEVATED (1 of 3, GOLD_VOL), SILVER ELEVATED (1 of 3, SILVER_VOL), EURUSD NORMAL (1 of 2), BTC NORMAL
+(1 of 3), US100 ELEVATED (3 of 3, CREDIT_SPREADS); 11 of 18 measured; all symbols 20 NORMAL, 11 ELEVATED, 0
+UNKNOWN; (3) their counter of every GET they send us, 2 h 26 min since start: 5.4 a second, total 48,323, peak
+in flight 15, no answer 48, slower than 5 s: 5. Last 5 min: `/market/candles` 1255, `/market/snapshot` 144,
+`/chart/candles.json` 97, `/trades` 30, `/readyz` 20, `/signals` 19, `/news/state` 19, `/market/desk` 18,
+`/portfolio` 16, `/accounts` 10, `/market/stress` 1. "More than your count of about 2 per second; the
+difference is not explained on our side." About 720 of the 1255 candle reads are the Market Watch asking the
+newest 1m bar of every symbol each 15 s while a browser is open; not changed, needs Shyam's word. (4) Nothing
+asked of us. This closes the three things they owed (version, first words, counter).
+
+**The difference IS explained, by their own numbers (arithmetic, no new reading):** our "about 2 a second"
+(9 Dec morning read: 6,420–7,288 in every hour from 00:00) counted ONE route, `GET /api/v1/market/candles`, in
+hours with NO browser open. Theirs counts EVERY GET with a browser open. Their last five minutes add to 1,629 =
+5.4 a second. Of the 1,255 candle reads, 720 are the Market Watch; 1,255 − 720 = 535 per 5 minutes = 6,420 an
+hour = 1.8 a second — our floor. One word ("requests a second") was carrying two facts: which routes, and
+whether a browser is open.
+
+**NOT SEEN on our box:** what the 48 unanswered and the 5 slow requests were, and whether our log shows any
+5xx or `QueuePool limit` line under this rate (before 5.267 an evening at this rate gave such lines; after it,
+none in the hours read on 9 Dec morning). Block L1 reads it. The stress words of point 2 are the Terminal's
+print of our route; not compared against our page here.
+
+## BLOCK L1 — LINUX BOX, READ-ONLY (given 16:38 UTC 9 Dec; optional; also Job 4's reading)
+
+```
+cd /srv/brotherbot && echo "== L1: the load since the app started, hour by hour, and the memory of app and sweeper (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' $(docker compose ps -q app sweeper < /dev/null) < /dev/null ; docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}}' $(docker compose ps -q app sweeper < /dev/null) < /dev/null ; echo "-- the app's own log per HOUR (UTC): all answered requests, GET market/candles, answers 5xx, QueuePool lines, SLOW PAGE lines --" ; docker compose logs -t --no-log-prefix app 2>&1 < /dev/null | awk '{ b=substr($1,1,13); seen[b]=1; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) { t[b]++; if (substr($0,RSTART+RLENGTH-3,1)=="5") e[b]++; if (index($0,"GET /api/v1/market/candles")) m[b]++ } if (index($0,"QueuePool limit")) q[b]++; if (index($0,"SLOW PAGE")) { s[b]++; n++; slow[n]=substr($0,1,200) } if (index($0,"Traceback")) tb++ } END { for (b in seen) printf "%s  all=%d  market_candles=%d  5xx=%d  queuepool=%d  slow=%d\n", b, t[b], m[b], e[b], q[b], s[b] | "sort"; close("sort"); print "Traceback lines: " tb+0 "   slow pages: " n+0 "; the last 6:"; for (i=(n>6?n-5:1); i<=n; i++) print slow[i] }' ; echo "== L1 done =="
+```
+
+**It changes nothing:** no restart, no write, no row. **Correct output:** `== L1 …`, the box clock, `branch
+claude/quirky-davinci-8wvfxd  head 429a05f  app 5.271`, two memory lines (app, sweeper), two `started=…
+restarts=N` lines, then one line per hour since the app started (about 15:05 UTC) `2026-12-09T15  all=…
+market_candles=…  5xx=…  queuepool=…  slow=…`, then `Traceback lines: N   slow pages: N; the last 6:` with up to
+six lines, then `== L1 done ==`. **Good reads:** restarts 0, 5xx 0, queuepool 0.
+**What this block hides, named:** it reads the app's own log, which begins when the container was created — the
+hours before 15:05 UTC are not in it; a request that never reached the app (stopped before it, on the way) is
+not in it either, so the Terminal's 48 may not show as 5xx here; the first and last hour lines are part hours.
+**Tested here:** `bash -n`; run against stand-in `docker` and `git` with a seven-line stand-in log (three hour
+lines, one 5xx, one QueuePool, one slow page counted right) and with an empty log. The awk program is the one
+of block M2, which ran on the box on 9 Dec, plus the Traceback count. NOT tested here: the real `docker
+compose ps -q app sweeper`.

@@ -1,3 +1,23 @@
+## 2026-12-09 (window S, 16:38 UTC) — PR 188 MERGED ON HIS WORD (`abb264c`, DOCUMENTS AND ONE TEST; THE BOX STAYS 5.271). THE TERMINAL DRAWS THE MACRO READINGS (THEIR 2.33.0, MERGED THERE, UPDATE PENDING). L1 (READ-ONLY) GIVEN, OPTIONAL. READ THIS ENTRY FIRST, THEN THE ONE BELOW
+
+- **Merged:** pull request 188 on Shyam's word "so marge", 16:35 UTC. No platform code; no update of the box.
+- **Terminal window, their word (two notes, in the blocks file):** macro readings built by the five drawing
+  rules as Terminal 2.33.0, merged there, update of their box pending; stress box 2.32.0 on their box; the US10Y
+  list row stays RETIRED. The three things they owed us (version, first words, request counter) are given.
+- **Their counter: 5.4 GETs a second with a browser open; ours was "about 2 a second".** Explained by
+  arithmetic in the blocks file: ours counted `market/candles` only, with no browser; 1,255 − 720 (Market Watch)
+  = 535 per 5 minutes = 6,420 an hour = our floor. **NOT SEEN on our box:** the 48 unanswered and 5 slow requests
+  of their 2 h 26 min, and whether this rate gives any 5xx or `QueuePool limit` line since 15:05 UTC — block L1.
+- **OPEN — theirs, Shyam's word:** the Market Watch asks the newest 1m bar of every symbol each 15 s (about 720
+  of 1,255 candle reads per 5 minutes while a browser is open). Not changed. Nothing on the platform is proposed
+  for it during the freeze.
+- **Shyam's two questions of about 15:30 UTC (answers in the blocks file, nothing built):** TradingView is still
+  the only sender the brain and v7 hear; the switch waits for the bot window's matched-fire count and is his
+  decision. A forecasting model is Phase 3 of the locked plan; Turning Point on 1h already ended NO ROBUST EDGE.
+- **Unchanged:** JOB 2 waits for W18 on or after 12 Dec 00:01 UTC, then his word and a fresh backup. JOB 4:
+  app and sweeper recreated about 15:05 UTC; L1 gives the reading. JOB 5 untouched. The freeze stands to
+  6 Jan 2027.
+
 ## 2026-12-09 (window S, 15:07 UTC) — 5.271 IS ON THE BOX (D8 READ: `app 5.271  sweeper 5.271  head 429a05f`, 0 TRACEBACKS). OFFICIAL US10Y AND VIX ARE SHOWN WITH THEIR DATES. READ THIS ENTRY FIRST
 
 - **CLOSED — 5.271 on the box.** Proof: D8's paste, read back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`.
