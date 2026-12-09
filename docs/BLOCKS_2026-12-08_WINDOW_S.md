@@ -902,7 +902,7 @@ cd /srv/brotherbot && echo "== N1: what stands behind the Terminal's News and ma
 5. HIGH and MEDIUM events from one hour ago to twelve hours ahead, in UTC, with `silver` / `gold` true where the
    event is mapped to them. **The block shows only these two symbols and hides low-impact events.**
 
-## N1 READ-BACK (his paste; box clock 2026-12-09 14:06:55 UTC; read 14:12 UTC). His word with it: "And no one fix this macro news actual" — HE IS RIGHT
+## N1 READ-BACK (his paste; box clock 2026-12-09 14:06:55 UTC; read 14:08 UTC). His word with it: "And no one fix this macro news actual" — HE IS RIGHT
 
 | table | what the box says | reading |
 |---|---|---|
@@ -929,10 +929,10 @@ right that nobody fixed it.
   READINGS is display-only. Letting them VOTE in a grade is a rule change (`market_map` uses US10Y and DXY as
   macro votes) and needs evidence first. Either is a platform update: the freeze is his word of today.
 
-## NOTE FOR THE BRAIN WINDOW — 9 Dec 2026, 14:12 UTC (given to Shyam to carry)
+## NOTE FOR THE BRAIN WINDOW — 9 Dec 2026, 14:08 UTC (given to Shyam to carry)
 
 ```
-FROM THE PLATFORM WINDOW — 9 Dec 2026, 14:12 UTC. Read on our box at 14:06:55 UTC, table market_bias.
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 14:08 UTC. Read on our box at 14:06:55 UTC, table market_bias.
 Three questions. We change nothing on our side.
 
 1. OIL: last bias post 2026-12-07 22:00:09 UTC (trend neutral, source empty). 28 other rows are newer than

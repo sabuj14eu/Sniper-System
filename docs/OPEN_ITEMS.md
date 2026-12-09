@@ -1,4 +1,4 @@
-## 2026-12-09 (window S, 14:12 UTC) — N1 READ: THE MACRO PART OF THE CARD IS DXY ALONE. OIL AND US10Y BIAS STOPPED IN THE SAME SECOND (7 DEC 22:00:09 UTC); VIX HAS NO ROW. HIS WORD: "no one fix this macro news" — TRUE. NOTE FOR THE BRAIN WINDOW WRITTEN. READ THIS ENTRY FIRST
+## 2026-12-09 (window S, 14:08 UTC) — N1 READ: THE MACRO PART OF THE CARD IS DXY ALONE. OIL AND US10Y BIAS STOPPED IN THE SAME SECOND (7 DEC 22:00:09 UTC); VIX HAS NO ROW. HIS WORD: "no one fix this macro news" — TRUE. NOTE FOR THE BRAIN WINDOW WRITTEN. READ THIS ENTRY FIRST
 
 - **OPEN (sender's side, the brain window):** why OIL and US10Y stopped together; what US10Y is computed from and
   since when it is pushed again (our `RETIRED_SYMBOLS` says nothing pushes it — the box says something did on
