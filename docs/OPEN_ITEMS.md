@@ -1,4 +1,19 @@
-## 2026-12-09 (window S, 12:36 UTC) — HIS WORD: MERGE 5.270, FINAL UPDATE, THEN NO UPDATE FOR FOUR WEEKS (UNTIL 6 JAN 2027). D7 GIVEN — OUTPUT NOT SEEN. W16 READ: JOB 2 IS ONE DAY, 8 DEC, 1m. READ THIS ENTRY FIRST
+## 2026-12-09 (window S, 12:47 UTC) — 5.270 IS MERGED (`16eb907`, 12:47 UTC, HIS WORD). D7 GIVEN — ITS PASTE IS OWED. NEW ASK: COMEX SILVER STOCKS — CME REFUSES SCRIPTS IN ITS OWN WORDS; THE FREE HISTORY IS WEEKLY. FINDINGS WRITTEN, NOTHING BUILT. READ THIS ENTRY FIRST
+
+- **5.270:** pull request 186 merged into `claude/quirky-davinci-8wvfxd` as `16eb907` after CI passed on its head
+  `aed5fbe`. The box: 5.269 at 11:56 UTC (D6); 5.270 is NOT WITNESSED until D7's paste is read.
+- **COMEX (his task of 9 Dec, after the freeze word):** `docs/COMEX_SILVER_SOURCES_2026-12-09.md`. CME answered the
+  one request with HTTP 403 and the sentence that scripts and scraping are prohibited by its Data Terms of Use: **a
+  scheduled CME downloader is NOT proposed.** MetalCharts' free CSV: silver weekly, 168 rows, 22 Sep 2023 → 7 Dec
+  2026, one missing week (1 Dec 2025), sums right on every row, no flow columns, a third party's copy not verified
+  against CME; the original is kept in `docs/data/`. No free official daily history was found.
+  **His decision, none taken:** weekly rows stored and shown as WEEKLY (no percentile, no word) · the CME file
+  handed over by hand · his message to CME · MetalCharts' paid daily API · leave NO_SOURCE. Each is an update,
+  and his word of the same day is no update until 6 Jan 2027.
+- Everything in the entry below stands (the freeze, job 2's scope and the warning about `repair_run.cmd`, job 4,
+  job 5, the open decisions).
+
+## 2026-12-09 (window S, 12:36 UTC) — HIS WORD: MERGE 5.270, FINAL UPDATE, THEN NO UPDATE FOR FOUR WEEKS (UNTIL 6 JAN 2027). D7 GIVEN — OUTPUT NOT SEEN. W16 READ: JOB 2 IS ONE DAY, 8 DEC, 1m. THEN READ THIS ONE
 
 - **5.270:** merged on his word right after this commit (the merge commit did not exist when this line was
   written: read `git log` on the box branch). **D7** (update block, tested with stand-ins and real readers) is in
