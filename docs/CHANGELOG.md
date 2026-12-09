@@ -1,3 +1,29 @@
+## 5.269 — Stress Monitor: a daily bar is dated by the last UTC day it traded in, not by the day it opened
+
+**No schema change. No migration. One label and the age counted from it; no value, percentile or word moves.**
+
+**What the box showed (9 Dec 2026, 11:24 UTC, the first live answer of 5.268).** The six volatility readings
+(`GOLD_VOL`, `EURUSD_VOL`, `BTC_VOL`, `US100_VOL` from the candle table) said `as_of 2026-12-07 age_d 2`. The newest
+daily bar is stamped `2026-12-07 22:00+00` — the broker's day opens at 22:00 UTC — and it closed at 22:00 UTC on
+8 Dec. The reading was 13 hours old and was shown as two days old. `as_of` carried two facts: for a FRED reading it
+is the day the value is OF; for a candle reading it was the day the bar OPENED.
+
+**The fix.** `stress_monitor._session_day(ts)` = the date of (open + 1 day − 1 second): the last UTC day the bar
+traded in. A bar opened at 22:00 (or 21:00 in summer) is dated the next day; a bar opened at 00:00 UTC keeps its
+date. Every closed bar moves together, so the daily changes, the 20-day windows, the percentiles and the words are
+the same numbers (a test computes both ways and compares). `age_days` is counted from the new date: one day less
+for this feed.
+
+**What it changes for a reader.** The fault erred to the stale side: a reading could turn STALE one day early
+(never stay fresh too long). After a normal weekend the old label was already 4 days old on Monday morning against a
+limit of 6 (3 for BTC, which trades every day). The module's `as_of` (the oldest of its measured indicators) follows.
+The FRED readings are not touched. No field changes name or shape; the Terminal window was told (note of 9 Dec).
+
+**Tests.** `tests/test_stress_asof_5269.py` (11): the rule at 22:00, 21:00 and 00:00 UTC, Sunday evening → Monday,
+the box's own case (`2026-12-08`, 1 day), value / percentile / count / word equal under both rules, the forming bar
+still unread, STALE counted from the close, a midnight-stamped feed unmoved, the FRED path untouched. One assertion
+of `tests/test_stress_monitor_5268.py` pinned the old label and is corrected with its reason.
+
 ## 5.268 — the Global Stress Monitor: its engine, `GET /api/v1/market/stress`, and the page `/stress` under EVIDENCE — one word per market module (NORMAL / ELEVATED / CRITICAL), and UNKNOWN where nobody looked
 
 **No schema change. No migration. Display only: nothing here is a signal or a gate, nothing reaches an executor,

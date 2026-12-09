@@ -102,3 +102,312 @@ STILL OWED FROM YOUR SIDE (our note after W15 of 8 Dec): what changed on your si
 and the screen can still paint it green; (b) because "No unusual stress detected" on one indicator of two is true
 only with its coverage beside it; (c) because the newest FRED observation is the previous business day's close.
 **Sent or not:** given to Shyam in chat with this commit; whether the Terminal window received it — NOT SEEN.
+
+---
+
+# 9 DEC 2026 — window S, continued
+
+## D5 READ-BACK (his paste, read at 2026-12-09 11:18 UTC; the paste carries no clock of its own)
+
+```
+ ✔ Container brotherbot-db-1       Healthy                                                                        13.7s
+ ✔ Container brotherbot-sweeper-1  Started                                                                        14.4s
+ ✔ Container brotherbot-app-1      Started                                                                        14.4s
+app 5.268  sweeper 5.268  head 6033070
+```
+
+- **The last line is the expected line, word for word.** App and sweeper answer 5.268 from inside their own
+  containers; the checkout's head is `6033070` (the merge of pull request 184).
+- **WHEN D5 ran: NOT ON THE PASTE.** Between 22:53 UTC on 8 Dec (the merge) and 11:18 UTC on 9 Dec (read here). M1
+  below prints each container's uptime, which dates it.
+- **NOT SEEN on this paste:** `running 5.267`, the `app log kept: … QueuePool lines in it … slow pages in it` line,
+  the sweeper's memory and restart count before the restart, the pull. The chain is joined with `&&`, so the last
+  line could not print unless each succeeded — inference from the block's shape, not a witness. M1 part 1 reads the
+  kept file again, so 5.267's own counts are not lost.
+- **WHAT THIS DOES NOT SAY:** that the Stress Monitor answers, that its FRED names are right, or that the stall
+  stayed away overnight. A version line is not a verdict.
+
+## THE TERMINAL WINDOW'S REPLY OF 9 DEC (pasted by Shyam 11:18 UTC) — read against our two notes of 8 Dec and the Stress note
+
+| their point | our question | read |
+|---|---|---|
+| 1. nothing changed at 18:27; 2.31.0 restarted their container 17:38:55 UTC | note after W15, point 3 | ANSWERED: not theirs, cause not known there. The fall from about 3,000 to about 1,200 candle reads per 10 minutes at 18:27 stays unexplained by a deploy. "What was deployed before 17:00" is not answered in words; their point 3 is the likelier reason no deploy is needed to explain the rate |
+| 2. rate never measured; read from code about 2 a second with no browser, more per open chart | "since when 5 a second" | TWO WITNESSES AGREE ON THE FLOOR: 2 a second = 1,200 per 10 minutes; we counted 989–1,289 per 10 minutes from 18:28 to 18:59. The 2,400–3,850 before and after is above that floor: open charts, or their fault of point 3. How much each: NOT KNOWN until their counter (2.31.1) |
+| 3. cache fault: an answer slower than its lifetime (1.5 / 5 / 10 / 15 s) was stored already expired and asked again at once; every caller of an expired key asked us | not asked — their own finding | A FEEDBACK LOOP WITH OUR STALL: the slower we answered, the more they asked. It did not cause the stall (the cause was reproduced without any Terminal) but it loaded it. Fixed in their 2.31.1, not merged, not on the box |
+| 4. no limit in flight; usually up to 8; worst several tens on a cold cache | note after W15, point 4 | ANSWERED. Several tens at once can take a worker's 15 connections for an instant; 5.267 makes that instant harmless. No pool number is moved on this |
+| 5, 6, 7. their list is their own; RETIRED is printed; no bar is interpolated | answer after W12, points 4–6 | AGREED, nothing owed |
+| 8. rules a, b, c, d accepted; one call, at most once in 5 minutes; not built; behind a switch until Shyam says 5.268 is on our box | Stress note | ACCEPTED AS WRITTEN. Still owed by them after they build: the version, the first words for GOLD / EURUSD / BTC / US100, the call rate |
+
+- **THE ORDER THIS IMPOSES (said to Shyam):** their 2.31.1 changes how hard they ask us. The overnight proof of
+  5.267 must be read (M1) BEFORE 2.31.1 goes on the box — afterwards the heaviest load may never come back and a
+  clean night would prove less.
+- **"5.268 is on the box" for the Terminal's switch** is said after M1 part 8 shows the route answering with
+  words, not on D5's version line.
+- **Theirs, not ours:** "the second Block 2 paste" for their memory fix is the Terminal window's own block; this
+  window does not hold its text.
+
+## M1 — the morning read: jobs 1, 2, 4 and the Stress Monitor in ONE paste. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== M1: the morning read (jobs 1, 2, 4 and the Stress Monitor) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null ; echo "-- 1. the kept logs of the old containers --" ; for f in "$HOME/applog-before-5.267.log" "$HOME/applog-before-5.268.log" ; do if [ -s "$f" ] ; then echo "$f: $(wc -l < "$f") lines, from $(head -1 "$f" | cut -c1-19) to $(tail -1 "$f" | cut -c1-19), QueuePool lines $(grep -cF 'QueuePool limit' "$f"), slow pages $(grep -cF 'SLOW PAGE' "$f")" ; else echo "$f: NOT THERE or empty" ; fi ; done ; echo "-- 2. per HOUR since the app started: all requests, GET market/candles, GET market/stress, answers 5xx, QueuePool lines, SLOW PAGE lines --" ; docker compose logs -t --no-log-prefix app 2>&1 < /dev/null | awk '{ b=substr($1,1,13); seen[b]=1; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) { t[b]++; if (substr($0,RSTART+RLENGTH-3,1)=="5") e[b]++; if (index($0,"GET /api/v1/market/candles")) m[b]++; if (index($0,"GET /api/v1/market/stress")) st[b]++ } if (index($0,"QueuePool limit")) q[b]++; if (index($0,"SLOW PAGE")) { s[b]++; n++; slow[n]=substr($0,1,200) } } END { for (b in seen) printf "%s  all=%d  market_candles=%d  stress=%d  5xx=%d  queuepool=%d  slow=%d\n", b, t[b], m[b], st[b], e[b], q[b], s[b] | "sort"; close("sort"); print "-- 3. slow pages since the app started: " n+0 " in all; the last 12 --"; for (i=(n>12?n-11:1); i<=n; i++) print slow[i] }' ; echo "-- 4. the sweeper --" ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' brotherbot-sweeper-1 brotherbot-app-1 < /dev/null ; docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}} memory={{.HostConfig.Memory}} memory+swap={{.HostConfig.MemorySwap}}' brotherbot-sweeper-1 < /dev/null ; docker compose logs --no-log-prefix --since 60m sweeper 2>&1 < /dev/null | grep -E 'SWEEP MEMORY' | tail -4 | cut -c1-200 ; echo "-- 5. the broker link, the bars since the cut of 8 Dec 17:56, the incidents --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select user_id, internet_ok as mt5_connected_to_broker, mt5_running, latency_ms, updated_at, date_trunc('second', now() - updated_at) as age from vps_status order by updated_at desc nulls last limit 6" -c "select tf, count(distinct symbol) as symbols, max(ts) as newest_bar, date_trunc('second', now() - max(ts)) as age from candles where ts > now() - interval '1 day' and tf in ('1m','15m') group by tf order by tf" -c "select date_trunc('hour', ts) as hour_utc, count(distinct date_trunc('minute', ts)) as minutes_with_a_1m_bar, count(distinct symbol) as symbols from candles where tf = '1m' and ts >= '2026-12-08 17:00+00' group by 1 order by 1" -c "select public_id, severity, status, check_name, left(title, 60) as title, detected_at, resolved_at from incidents where detected_at > now() - interval '12 hours' or resolved_at is null order by detected_at desc limit 12" < /dev/null ; echo "-- 6. STRESS: the pull, in the sweeper's log since it started --" ; docker compose logs -t --no-log-prefix sweeper 2>&1 < /dev/null | grep -E 'stress monitor|stress pull' | tail -4 | cut -c1-200 ; echo "-- 7. STRESS: the pull's receipts and what is stored --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select date_trunc('second', created_at) as pulled_at, status_code, payload::jsonb->>'ok' as ok, payload::jsonb->>'series' as asked, payload::jsonb->>'new' as new_rows, left(payload::jsonb->>'failed', 150) as failed from webhook_logs where endpoint = '/stress/sources' order by id desc limit 3" -c "select series, count(*) as rows, min(period) as oldest, max(period) as newest, max(source) as source from macro_observations where series in ('VIXCLS','BAMLH0A0HYM2','SOFR','IORB','DCOILBRENTEU','DCOILWTICO','DGS10') group by series order by series" -c "select symbol, source, count(*) as daily_bars, min(ts)::date as oldest, max(ts) as newest from candles where tf = '1d' and symbol in ('GOLD','EURUSD','BTC','US100') group by symbol, source order by symbol, source" < /dev/null ; echo "-- 8. STRESS: the route, asked from inside the app --" ; docker compose exec -T app python -c "import httpx; from app.config import get_settings as g; r=httpx.get('http://127.0.0.1:8000/api/v1/market/stress?symbols=XAUUSD,XAGUSD,EURUSD,BTCUSD,NAS100,US30,OIL,NOSUCH', headers={'X-Brain-Secret': g().brain_webhook_secret or 'none'}, timeout=40); b=r.json() if r.status_code==200 else {}; print('stress route: http', r.status_code, 'rule', b.get('rule'), '|', b.get('coverage'), '| computed_at', b.get('computed_at')); [print(' ', m['label'].ljust(9), m['display']) or [print('     ', i['key'].ljust(15), 'ADDED' if i['added'] else 'named', i['state'].ljust(19), 'value', i['value'], 'as_of', i['as_of'], 'age_d', i['age_days'], 'pct', i['pct'], 'n', i['n'], 'from', i['history_from'], '|', (i['why'] or '')[:110]) for i in m['indicators'] if i['source']] for m in b.get('modules', [])]; [print('  asset', a['asked'], '->', a['stored_as'], a['module'], '|', a['display']) for a in (b.get('assets') or [])]" < /dev/null ; echo "== M1 done =="
+```
+
+**Correct output:** the clock; one line with branch, head and both versions; the containers; part 1 two lines
+(one per kept log); part 2 one line per hour; part 3 the slow pages; part 4 four or more lines; part 5 four
+tables; parts 6–8 the Stress Monitor (P2's parts 1–3, word for word); `== M1 done ==`.
+**Tested here:** shell syntax; the whole line run end to end against a fake `docker` and `git`, a made-up app log
+(requests, a 5xx, a QueuePool line, a SLOW PAGE line across three hours — each counted in its hour), a made-up kept
+log, and a throwaway Postgres with made-up rows for all seven queries. Part 8's text is P2's, tested on 8 Dec
+against a local copy of the app. **NOT tested:** the docker lines themselves.
+**What it hides:** part 2 counts per HOUR, so a ten-minute burst is diluted inside its hour (the QueuePool and
+slow counts are still exact); part 3 prints the last 12 slow pages only and cuts each at 200 characters; part 4's
+sweep lines are the last 4 of the last hour; part 5's hourly table has NO ROW for an hour with no 1m bar at all — a
+missing hour is a hole, not a gap in the printing; table 1 shows the six newest reporter rows.
+**How to read it, written before the paste:**
+1. Line 3: `branch claude/quirky-davinci-8wvfxd  head 6033070  app 5.268  sweeper 5.268`. `app Up N hours` dates D5.
+2. Part 1: the 5.268 file = 5.267's whole run (about 20:43 UTC to D5). `QueuePool lines 0` = no stall in that run.
+   Slow pages above 0 are named only in the file. The 5.267 file present = the place to look for the 540 refused
+   waits (job 5); `NOT THERE` = that search has no source.
+3. Parts 2 and 3 are the proof of the stall fix, on 5.268 (which contains 5.267 unchanged): **`queuepool=0` in every
+   hour while `market_candles` is in the thousands or tens of thousands** = no stall. ONE hour with `queuepool`
+   above 0 = the fix did not hold: a finding, no pool number is moved. A slow page of about 30 s on a small route
+   (`/readyz`, a telemetry door) is the stall's shape; 10–20 s on a heavy page with `queuepool=0` is a slow page of
+   its own, recorded with its path. Fewer than about 8 hours of lines = not yet a night: say so, do not conclude.
+4. Part 4: sweeper memory after N hours with `restarts=0`. About 600–850 MiB after a night = a plateau. Above
+   1,500 MiB, or `restarts` above 0 = a finding.
+5. Part 5, table 1: a row under 2 minutes old with `mt5_connected_to_broker = t` = that terminal has its broker
+   NOW; `f` = still cut. Table 2: newest 1m bar within about 3 minutes = bars arrive. Table 3: hour by hour since 8
+   Dec 17:00 — 60 = a whole hour; the hour of 17:00 should say 56 (the cut at 17:56); missing hours and short hours
+   after it are the hole the repair dry run must cover, to the hour (the minutes come from the dry run itself).
+   Table 4: INC-0071 `resolved_at` filled = the board saw the link come back.
+6. Parts 6–8: P2's reading rules, unchanged (in this file, above).
+
+---
+
+## M1 READ-BACK (his paste; box clock 2026-12-09 11:24:32 UTC)
+
+**The paste is in the conversation; its numbers are quoted here in full where they decide something.**
+
+| rule written before the paste | the paste | read |
+|---|---|---|
+| 1. branch, head, versions; uptime dates D5 | `branch claude/quirky-davinci-8wvfxd  head 6033070  app 5.268  sweeper 5.268`; app and sweeper `Up 35 minutes`; sweeper `started=2026-12-09T10:48:46` | **D5 ran at about 10:48 UTC on 9 Dec**, not on the night of the merge. So 5.267 ran the whole night |
+| 2. the kept logs | `applog-before-5.267.log`: 345,647 lines, 8 Dec 16:09:57 → 20:41:21, QueuePool lines 1100, slow pages 474. `applog-before-5.268.log`: 331,870 lines, 8 Dec 20:42:48 → 9 Dec 10:47:29, **QueuePool lines 0, slow pages 2** | **5.267 ran 14 h 05 m without one QueuePool line.** The run before it: 1,100 in 4 h 31 m. The old log IS on the box (job 5's "540 against 23" has its source). The 2 slow pages of the night are named only in the file: NOT SEEN |
+| 3. `queuepool=0` every hour with candles in the thousands; fewer than 8 hours = not a night | on 5.268: 10:48–11:00 `market_candles=1198`, 11:00–11:24 `4022`; queuepool 0, 5xx 0; one slow page `14.5s GET /api/v1/macro/scorecard -> 200` at 11:17:21 | 35 minutes on 5.268: not a night for 5.268, and it does not need one (the night is 5.267's, row above). The Terminal asks at about 1,070–1,640 candle reads per 10 minutes NOW — near its floor of 1,200, not the 3,000–3,850 of the stall's evening. **What the night's load was, hour by hour: NOT SEEN** (the kept file's total line rate was 31 % of the evening's) → M2 part 1. The slow page: a heavy page, queuepool 0, a sync route (it holds a thread, not the loop), during a 108 s sweep (ended 11:18:03) — a slow page of its own, one reading |
+| 4. sweeper about 600–850 MiB after a night, restarts 0 | 724.3 MiB / 3 GiB; `restarts=0`; `SWEEP MEMORY` 693 → 745 MB; started 10:48:46 | **JOB 4 IS NOT ANSWERED BY THIS PASTE: the sweeper is 35 minutes old.** D5 recreated it; its reading after the night was printed by D5 ABOVE the tail he pasted (NOT SEEN), and `restarts=0` of a new container says nothing about the night. No table keeps the history (`engineering_checks` keeps the last run only). What is seen: it reaches about 745 MB within 35 minutes — yesterday's level (748–816 MB) is reached fast, which is a level and not a slow creep, on one reading |
+| 5.1 broker link | user 4 (MT5 52834417) `t`, 343 ms, 1 m 11 s old; user 14 `t`, 54 s old | **52834417 HAS ITS BROKER AGAIN at 11:23 UTC.** Since when: not on this paste. Users 1 and 2: rows of 25 July, they say nothing about today |
+| 5.2 newest bars | 1m 11:22 (2 m 40 s), 15m 11:00, 30 symbols each | bars arrive |
+| 5.3 hour of 17:00 should say 56; short hours = holes | 60 in EVERY hour from 8 Dec 17:00 to 9 Dec 02:00; **42 in 03:00 and 58 in 04:00 on 9 Dec**; symbols 21 in the 22:00 hour, 29 in 23:00 and 00:00 | **MY RULE WAS WRONG AND THE COLUMN IS WEAKER THAN I SAID:** it counts a minute as present when ANY of 30 symbols has a bar, so 60 does not say each symbol is whole, and 56 was never to be expected unless every symbol lost the minute. Read strictly: from 17:56 on 8 Dec some symbol has a bar in every minute (filled after the reconnect, or never lost by all: NOT KNOWN). **On 9 Dec 18 minutes of the 03:00 hour and 2 of the 04:00 hour have no bar for ANY symbol: a second hole, new.** 21 / 29 symbols at 22:00–00:00: the daily break of some markets is the likely reading, NOT CHECKED |
+| 5.4 INC-0071 resolved | not in the table | **MY FILTER HID IT** (12 hours, or open). Every open incident is printed and it is not among them, so it is resolved — when: NOT SEEN. New: **INC-0074 HIGH `terminal has no broker connection` 03:26:34 → 06:05:36 on 9 Dec (a second cut, 2 h 39 m)**, INC-0075 `candle feed slow` 04:46 → 06:05, and **INC-0073 HIGH, OPEN since 02:14:54: `MT5 and the platform hold different candles`** — the outside witness (the daily comparison on the Windows box) found differences. Its counts are in `compare_reports`: NOT READ → M2 |
+| 6–7 stress pull | `stress monitor pulled: 5/5 ok, 9984 new, 0 revised` at 10:51:30; receipt 200, `failed {}`; the five own series hold 784 + 2,529 + 1,960 + 2,167 + 2,544 = 9,984 rows | **THE FIVE FRED NAMES ARE RIGHT** (open since the build: closed). Depth: VIXCLS and DCOILBRENTEU from 12 Dec 2016, SOFR from 2018, IORB from 2021; **BAMLH0A0HYM2 only from 11 Dec 2023** (784 rows: what FRED gives of that series), DCOILWTICO and DGS10 from Oct 2023 (the macro registry's own depth). Daily bars: one source each (`mt5:52834417`), GOLD from 1998, EURUSD 1976, BTC 2011, US100 2012 |
+| 8 the route | `http 200 rule stress-monitor-v1 \| 10 of 17 indicators measured`; Metals ELEVATED (1 of 3), Forex NORMAL (1 of 2), Bonds NORMAL (2 of 3), Crypto NORMAL (1 of 3), Oil ELEVATED (2 of 3), Equities ELEVATED (3 of 3); `NOSUCH → UNKNOWN`; `stress=0` in part 2 | **THE STRESS MONITOR WORKS ON THE BOX**: 10 of 17 is every indicator that has a source. Nobody calls the route yet (the Terminal's box is not built) |
+
+**What the words rest on (to say whenever they are shown):**
+- Metals ELEVATED = gold's own 20-day volatility at its 93.6th percentile since 2017 — the reading the PLATFORM added;
+  COMEX and lease rates have no source. Silver gets the module's word: it is gold's reading.
+- Equities ELEVATED = credit spreads 3.63 at the 95.1st percentile **of three years only** (n 783) and US100's
+  volatility at the 94.6th of ten years; the VIX itself (23.26, 80.9th) is NORMAL.
+- Oil ELEVATED = Brent minus WTI 11.56 $ at the 90.7th percentile (the line is 90), n 767, **8 days old** (as of 1
+  Dec; the limit for that series is 12). By a hair, on old data.
+- Bonds NORMAL with REPO at the 89.5th: half a point under the line.
+
+**FAULT FOUND IN 5.268, MINE — `as_of` of the six volatility readings is one day too old.** The daily bar stamped
+`2026-12-07 22:00+00` is the bar that CLOSED at 22:00 UTC on 8 Dec; the engine dates it by the UTC date it opened, so
+the route says `as_of 2026-12-07 age_d 2` for a reading 13 hours old. It errs to the stale side (it can say STALE a
+day early, never fresh too long), and the percentile and the word are not touched. Fix = date a daily bar by the last
+UTC day it traded in (close minus one second), as release 5.269, with tests. NOT BUILT.
+
+## NOTE FOR THE TERMINAL WINDOW — 9 Dec 2026, 11:35 UTC (given to Shyam to carry)
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 11:35 UTC. Answer to your reply of 9 Dec.
+1. 5.268 IS ON THE PLATFORM'S BOX. Witnessed 11:24 UTC from inside the app: GET /api/v1/market/stress answered 200,
+   rule stress-monitor-v1, "10 of 17 indicators measured". First pull 10:51 UTC, 5 of 5 sources. You may build the
+   small box; switching it on is Shyam's word, after your 2.31.1.
+2. First words at 11:24 UTC, to compare with what your box shows:
+   XAUUSD ELEVATED (1 of 3 indicators measured) · XAGUSD ELEVATED (1 of 3 indicators measured) ·
+   EURUSD NORMAL (1 of 2 indicators measured) · BTCUSD NORMAL (1 of 3 indicators measured) ·
+   NAS100 ELEVATED (3 of 3 indicators measured) · US30 ELEVATED (3 of 3 indicators measured) ·
+   OIL ELEVATED (2 of 3 indicators measured) · a name we do not know -> UNKNOWN.
+   Show `display` as sent (word WITH coverage), never the word alone. Our log counts 0 calls to that route so far.
+3. A fault of ours you will see: `as_of` of the six volatility readings is the UTC date the daily bar OPENED, so it
+   reads one day too old (2026-12-07 for a bar that closed 8 Dec 22:00 UTC). A fix is coming; no field changes name
+   or shape. The FRED readings' `as_of` is right.
+4. Your points 1-7: read, nothing more asked. Your floor of 2 reads a second agrees with what we counted from 18:28
+   to 18:59 on 8 Dec (989-1,289 per 10 minutes). Today at 11:00-11:24 UTC we count about 1,640 per 10 minutes.
+5. Our night: 5.267 ran 14 h 05 m (8 Dec 20:42 -> 9 Dec 10:47 UTC) with 0 QueuePool lines; the run before it had
+   1,100 in 4.5 hours. Your 2.31.1 can go on the box when Shyam says: our proof no longer waits for it.
+6. Still owed by you after you build the box: your version, the first words you show for GOLD / EURUSD / BTC /
+   US100, and how often you call the route.
+```
+
+## M2 — the night of 5.267 hour by hour, the incidents and the holes, and what S4's rows say. Linux box: vmi3221804. Read-only (ONE line)
+
+```
+cd /srv/brotherbot && echo "== M2: the night of 5.267 hour by hour, the incidents, the holes, and what the rows of S4 say ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; f="$HOME/applog-before-5.268.log" ; echo "-- 1. the run of 5.267, per HOUR, from $f: all requests, GET market/candles, answers 5xx, QueuePool lines, SLOW PAGE lines --" ; if [ -s "$f" ] ; then awk '{ b=substr($1,1,13); seen[b]=1; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) { t[b]++; if (substr($0,RSTART+RLENGTH-3,1)=="5") e[b]++; if (index($0,"GET /api/v1/market/candles")) m[b]++ } if (index($0,"QueuePool limit")) q[b]++; if (index($0,"SLOW PAGE")) { s[b]++; n++; slow[n]=substr($0,1,200) } } END { for (b in seen) printf "%s  all=%d  market_candles=%d  5xx=%d  queuepool=%d  slow=%d\n", b, t[b], m[b], e[b], q[b], s[b] | "sort"; close("sort"); print "slow pages in this file: " n+0 "; the last 6:"; for (i=(n>6?n-5:1); i<=n; i++) print slow[i] }' "$f" ; else echo "NOT THERE or empty" ; fi ; echo "-- 2. incidents of the last 48 hours and every open one; 3. what the open ones say; 4. the outside witness, newest 6 reports; 5. 1m bars per symbol on 7, 8 and 9 Dec; 6. BTC 1m: every hole since 8 Dec 00:00 UTC --" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select public_id, severity, status, check_name, service, date_trunc('second', detected_at) as detected, date_trunc('second', resolved_at) as resolved, date_trunc('second', coalesce(resolved_at, now()) - detected_at) as lasted from incidents where detected_at > now() - interval '48 hours' or resolved_at is null order by detected_at" -c "select public_id, left(evidence, 500) as evidence from incidents where resolved_at is null order by detected_at" -c "select id, date_trunc('second', received_at) as received, mt5_login, by_admin, tool_version as tool, left(windows::text, 70) as windows, series, n_match, n_differences as n_diff, n_not_compared as n_not, bars_compared, identical, missing, extra, different, shifted, clock_status as clock, verdict from compare_reports order by id desc limit 6" -c "select symbol, count(*) filter (where ts >= '2026-12-07+00' and ts < '2026-12-08+00') as bars_1m_7dec, count(*) filter (where ts >= '2026-12-08+00' and ts < '2026-12-09+00') as bars_1m_8dec, count(*) filter (where ts >= '2026-12-09+00') as bars_1m_9dec_so_far, count(distinct source) as sources from candles where tf = '1m' and ts >= '2026-12-07+00' group by symbol order by symbol" -c "select prev + interval '1 minute' as first_missing_minute, ts - interval '1 minute' as last_missing_minute, (extract(epoch from ts - prev) / 60)::int - 1 as minutes_missing from (select ts, lag(ts) over (order by ts) as prev from (select distinct ts from candles where symbol = 'BTC' and tf = '1m' and ts >= '2026-12-08+00') d) g where ts - prev > interval '1 minute' order by 1 limit 60" < /dev/null ; echo "-- 7. STOCK HUNTER S4 (group D, regime H). Tables in order: a the runs, b the data they read, c the split, d do the repeated runs agree, e the control H0 (newest run), f the seven scans (newest run, four costs each), g why at the dearest cost, h the verdict words of every row, i the holdout --" ; echo "backtests running: $(docker compose top stockhunter < /dev/null 2>&1 | grep -c stock_hunter_backtest)" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select date_trunc('second', min(written_at)) as first_written, date_trunc('second', max(written_at)) as last_written, count(*) as rows, count(distinct written_at) as run_stamps, count(distinct cost_pass) as cost_passes, count(distinct variant) as variants_with_h0, string_agg(distinct status, ',') as status, left(git_commit, 10) as code, config_version as config, registry_hash as registry, data_fingerprint->>'hash' as data, left(note, 30) as note from sh_research_runs where regime = 'H' and \"group\" = 'D' group by 8, 9, 10, 11, 12 order by 1" -c "select distinct data_fingerprint->>'hash' as data, data_fingerprint#>>'{calendar,from}' as first_session, data_fingerprint->>'last_session_read' as last_session_read, data_fingerprint#>>'{calendar,sessions}' as sessions, data_fingerprint->>'calendar_holes_n' as calendar_holes, data_fingerprint->>'symbols_read' as symbols_read, data_fingerprint->>'symbols_with_history' as with_history, data_fingerprint->>'eligible_name_days' as eligible_name_days, data_fingerprint->>'capped_before_23x5' as capped_before_23x5 from sh_research_runs where regime = 'H' and \"group\" = 'D'" -c "select distinct left(splits::text, 600) as splits from sh_research_runs where regime = 'H' and \"group\" = 'D'" -c "select count(*) as variant_and_cost_cells, count(*) filter (where k = 1) as same_answer_in_every_run, count(*) filter (where k > 1) as answers_differ, min(runs) as fewest_runs, max(runs) as most_runs from (select cost_pass, variant, count(distinct md5(result::text)) as k, count(*) as runs from sh_research_runs where regime = 'H' and \"group\" = 'D' group by 1, 2) t" -c "select r.cost_pass, r.result#>>'{H0,train,ALL,n}' as train_n, r.result#>>'{H0,train,ALL,win_rate_pct}' as train_win_pct, r.result#>>'{H0,train,ALL,mean_r}' as train_mean_r, '[' || coalesce(r.result#>>'{H0,train,ALL,ci_lo}', 'none') || ', ' || coalesce(r.result#>>'{H0,train,ALL,ci_hi}', 'none') || ']' as train_interval_95, r.result#>>'{H0,train,ALL,profit_factor}' as train_pf, r.result#>>'{H0,validation,ALL,n}' as val_n, r.result#>>'{H0,validation,ALL,win_rate_pct}' as val_win_pct, r.result#>>'{H0,validation,ALL,mean_r}' as val_mean_r, '[' || coalesce(r.result#>>'{H0,validation,ALL,ci_lo}', 'none') || ', ' || coalesce(r.result#>>'{H0,validation,ALL,ci_hi}', 'none') || ']' as val_interval_95, r.result#>>'{H0,validation,ALL,profit_factor}' as val_pf, r.result#>>'{H0,validation,ALL,max_drawdown_r}' as val_max_dd_r, r.result#>>'{H0,validation,ALL,mean_cost_r}' as val_cost_r from sh_research_runs r where r.regime = 'H' and r.\"group\" = 'D' and r.written_at = (select max(x.written_at) from sh_research_runs x where x.regime = 'H' and x.cost_pass = r.cost_pass) and r.variant = 'H0' order by array_position(array['s5_c0','s5_c05','s10_c0','s10_c05'], r.cost_pass::text)" -c "select r.cost_pass, replace(r.variant, '_STANDALONE', '') as scan, r.result#>>'{cells,train,ALL,n}' as train_n, r.result#>>'{cells,train,ALL,mean_r}' as train_mean_r, r.result#>>'{cells,train,ALL,ci_lo}' as train_low, r.result#>>'{cells,validation,ALL,n}' as val_n, r.result#>>'{cells,validation,ALL,win_rate_pct}' as val_win_pct, r.result#>>'{cells,validation,ALL,mean_r}' as val_mean_r, '[' || coalesce(r.result#>>'{cells,validation,ALL,ci_lo}', 'none') || ', ' || coalesce(r.result#>>'{cells,validation,ALL,ci_hi}', 'none') || ']' as val_interval_95, r.result#>>'{cells,validation,ALL,profit_factor}' as val_pf, r.result#>>'{vs_H0,validation,ALL,mean_r}' as val_mean_minus_h0, r.result#>>'{holm_adjusted_p,ALL}' as holm_p, r.result#>>'{verdict,ALL,word}' as verdict from sh_research_runs r where r.regime = 'H' and r.\"group\" = 'D' and r.written_at = (select max(x.written_at) from sh_research_runs x where x.regime = 'H' and x.cost_pass = r.cost_pass) and r.variant <> 'H0' order by r.variant, array_position(array['s5_c0','s5_c05','s10_c0','s10_c05'], r.cost_pass::text)" -c "select replace(r.variant, '_STANDALONE', '') as scan, r.result#>>'{verdict,ALL,word}' as verdict, left(r.result#>>'{verdict,ALL,why}', 110) as why_at_the_dearest_cost, r.result#>>'{cells,validation,ALL,plans}' as val_plans, r.result#>>'{cells,validation,ALL,unfilled}' as val_unfilled, r.result#>>'{cells,validation,ALL,stop_and_target_same_bar}' as val_same_bar, r.result->>'blocked_overlap' as blocked_overlap from sh_research_runs r where r.regime = 'H' and r.\"group\" = 'D' and r.written_at = (select max(x.written_at) from sh_research_runs x where x.regime = 'H' and x.cost_pass = r.cost_pass) and r.variant <> 'H0' and r.cost_pass = 's10_c05' order by r.variant" -c "select coalesce(result#>>'{verdict,ALL,word}', '(control H0: no verdict)') as verdict, count(*) as rows_of_every_run, count(*) filter (where (result::jsonb) ? 'holdout') as rows_with_a_holdout_part from sh_research_runs where regime = 'H' and \"group\" = 'D' group by 1 order by 2 desc" -c "select count(*) as holdout_spends_in_all, count(*) filter (where experiment_id like '%|H|%') as of_regime_h, max(spent_at) as newest from sh_research_holdout_spends" < /dev/null ; echo "== M2 done =="
+```
+
+**Correct output:** the clock; part 1 one line per hour of 8 Dec 20:00 → 9 Dec 10:00 and the 2 slow pages; then five
+tables (incidents; what the open ones say; six comparison reports; one line per symbol; BTC's holes); part 7 one line
+`backtests running: 0` and nine tables; `== M2 done ==`.
+**Tested here:** shell syntax; the whole line run end to end against a made-up kept log, a fake `docker`, and a
+throwaway Postgres whose tables were created FROM THE MODELS (`incidents`, `compare_reports`, `candles`,
+`sh_research_runs`, `sh_research_holdout_spends`), the research rows built with the real `cell`, `holm` and `verdict`
+functions in the shape `run_h` writes (three runs × four cost passes × seven scans + H0 = 96 rows), BTC bars with
+three holes cut out (each one printed, to the minute). **NOT tested:** the two docker lines themselves; real rows.
+**What it hides:** part 1 is per hour (the QueuePool and slow counts are exact) and prints the last 6 slow pages;
+table 3 cuts the evidence at 500 characters; table 4 shows six reports; table 5 counts bars, it does not say which
+minutes; table 6 lists BTC's holes only (60 at most) — the other 29 symbols' minutes come from the repair tool's dry
+run; part 7 prints the ALL cell only (the plan is long-only: BUY is ALL and SELL is empty), not the median, the
+scans' drawdown or the by-market-regime cut, and tables e–g read the NEWEST run of each cost pass.
+**How to read it, written before the paste:**
+1. Part 1: `queuepool=0` in every hour is already known from the total. The column to read is `market_candles`:
+   hours at 18,000 or more (3,000 per 10 minutes) = 5.267 held at the load of the stall's evening; hours near 7,000
+   (the Terminal's floor) = it held at the load that came, and the proof at the heavy load stays the reproduction of
+   8 Dec. Either is said as it is. The two slow pages: about 30 s on a small route = the stall's shape, a finding.
+2. Table 2: INC-0071's `resolved` = when the cut of 8 Dec ended; INC-0074 = the cut of 9 Dec.
+3. Tables 3 and 4, the outside witness: `missing` = bars MT5 holds and the platform does not (what a repair would
+   insert); `different` = same minute, other prices; `extra` = ours only. **`shifted` above 0 or `clock` not AGREE =
+   a clock question, not a hole: no repair is planned on it** (A CLOCK NEEDS TWO WITNESSES). `by_admin = f` = the
+   board does not judge that row.
+4. Table 5: a symbol with fewer bars on 8 Dec than on 7 Dec by N = about N minutes short. A size, not a proof: two
+   days are never equal to the minute.
+5. Table 6: BTC trades every minute, so every row is a hole. Expected: 8 Dec 09:53–09:58. A row from 17:56 on 8 Dec =
+   the cut was never filled; no such row = the reporter filled it after the reconnect. 9 Dec 03:xx and 04:xx.
+6. Part 7. a: `rows 96` with `run_stamps 12` = THREE runs of four cost passes (8 rows each: seven scans + the control
+   H0), not one run of 24 — group D has seven standalone scans. b: what was read; `capped_before_23x5 true` = no bar
+   after the 23/5 start of 6 Dec. d: `answers_differ 0` = the same data and seed gave the same answer each time;
+   above 0 = a finding before any verdict is read. e: the control = the same plan on every admitted name, the bar a
+   scan must clear. f: the verdict of each scan at each cost. **CANDIDATE** needs n ≥ 20 in train and validation, the
+   95 % interval above 0 in both, PF ≥ 1.3 after costs, Holm p < 0.05 across the whole registry (120 tests) AND a
+   validation low above H0's mean. **NO EDGE and INCONCLUSIVE are full results.** `val_win_pct` is printed and is
+   never a target. i: `holdout_spends` 0 of regime H = the holdout is sealed.
+7. Not in the rows, from the code: the universe is today's admitted list, delisted names absent (survivorship bias,
+   which flatters every number here, the control included).
+
+---
+
+## M2 READ-BACK (his paste; box clock 2026-12-09 11:31:27 UTC)
+
+**JOB 1 — THE STALL FIX: PROVEN BY HIS RULE** ("every line `queuepool=0` with the Terminal reading in the thousands").
+
+| hours (UTC) | `market_candles` per hour | per 10 minutes | queuepool |
+|---|---|---|---|
+| 8 Dec 20:42–21:00 | 4,063 in 17 min | about 2,360 | 0 |
+| 21:00 / 22:00 / 23:00 | 16,122 / **19,067** / 16,804 | 2,690 / **3,180** / 2,800 | 0 |
+| 9 Dec 00:00 → 10:47 (eleven hours) | 6,420 – 7,288 | 1,070 – 1,215 | 0 |
+
+- **Three hours at the load of the stall's evening** (the stall of 18:20 came at 3,000–3,850 per 10 minutes; the
+  22:00 hour is over my line of 18,000) **and eleven hours at the Terminal's floor: no QueuePool line in any of
+  them.** Before 5.267 the same evening load gave 5 and 11 QueuePool lines within the 17:00 hour.
+- **The Terminal's own number is confirmed by ours:** it said its floor is 2 reads a second with no browser = 7,200
+  an hour; we counted 6,420–7,288 in every hour from 00:00. The evening's higher rate ended at 00:00 UTC: open
+  charts (or its cache fault), as it said.
+- The two slow pages: `10.9s GET /live` at 20:53:02 and `14.0s GET /api/v1/news/calendar` at 21:17:19 — both heavy
+  pages, both in the loaded hours, neither 30 s, queuepool 0. Not the stall's shape. One `5xx` in the 09:00 hour:
+  which route, NOT SEEN.
+- **WHAT THE PASTE HIDES:** an hour's average; the heaviest 10 minutes inside 22:00 is not seen.
+- **No pool number was moved.**
+
+**JOB 2 — what is broken, counted by the outside witness (report 7, 02:14 UTC on 9 Dec, tool 1.1.1, by an admin's key):**
+
+- 300 series (30 symbols × 1m, 15m, 1h, 4h, 1d × two windows), 295,106 bars compared: **294,927 identical, MISSING
+  154, DIFFERENT 25, EXTRA 0, SHIFTED 0, clock AGREE**, 28 series differ. (154 + 25 + 294,927 = 295,106: the counts
+  agree with themselves.) **No clock question: these are holes and 25 bars with other prices.** The five reports
+  before it (4 → 8 Dec) are all MATCH, 300 of 300, missing 0.
+- **So everything the witness found was made on 8 Dec**, and **"BNB 15m of 4–5 Dec" is NOT a hole against MT5:**
+  15m is one of the witness's timeframes and three reports whose window held 4–5 Dec say MATCH. What the platform
+  lacks there MT5 lacks too. It leaves the repair list unless the dry run says otherwise.
+- **BTC, to the minute (it trades every minute):** 8 Dec 09:53–09:57 (5 minutes) and 21:59 (1); **nothing from
+  17:56 — the cut of 8 Dec (INC-0071, 17:57:23 → 18:43:34, 46 minutes) was filled by the reporter after the
+  reconnect.** BTC's count agrees: 1,434 = 1,440 − 6.
+- **9 Dec, new: BTC lacks 03:25 → 04:21, 57 minutes** (INC-0074, 03:26:34 → 06:05:36). The other symbols' counts say
+  the same size (FX 634 of 691 minutes so far = 57 short). The cut lasted 2 h 39 m and only its first 57 minutes
+  are missing: the reporter sent the last ~100 one-minute bars again when it came back — **read from the two cuts'
+  sizes, NOT read in the reporter's code.** The witness has not counted this hole yet (its report was 02:14); the
+  report of 10 Dec will, at about 57 × 30 bars.
+- **THE REPAIR LIST NOW:** 8 Dec, 1m (and whatever the witness's 28 series name): 154 missing + 25 different. 9 Dec,
+  1m, 03:25–04:21: after the day is over (10 Dec). The bars themselves are named only in `compare_daily.txt` on the
+  Windows box: NOT READ.
+- Per-symbol counts 7 Dec against 8 Dec (VIX −83, ADA −57, DOT −37, AAPL +14, NVDA +188): thin markets, a size and
+  not a hole; the witness's 154 for all 300 series is the measure.
+
+**JOB 3 — WHAT S4'S ROWS SAY: NO EDGE. A full result.**
+
+- **The run:** 96 rows = THREE runs (12 stamps, 16:23:39 → 16:47:41 UTC on 8 Dec) × four cost passes × (seven scans +
+  the control). **All three gave the same answer in every one of the 32 cells** (`answers_differ 0`). COMPLETE.
+  Code stamp `unknown-in-container (app version …)`: the container has no git, so the rows name the version, not a
+  commit — config `d019b23500e2`, registry `03fc9c259950`, data `6ee5bc3d3d2e`.
+- **The data:** daily bars 30 Nov 2021 → 4 Dec 2026, 1,259 sessions, no calendar hole, 1,724 names read, 1,677 with
+  history, 1,277,278 eligible name-days; nothing after the 23/5 start. Train 12 Dec 2022 → 2 May 2025; validation 6
+  May 2025 → 19 Feb 2026; **holdout 23 Feb → 4 Dec 2026: sealed, 0 spends.**
+- **The plan every row trades** (long only): buy stop above the scan day's high, stop at its low, targets 1 R and
+  2 R, filled the next session or not at all, out after 5 sessions.
+- **The control (that plan on a sample of every admitted name, no scan): it LOSES.** Validation n 12,631: −0.13 R a
+  trade at the cheapest cost, −0.19 R at the dearest, PF 0.80 → 0.72, wins 38 %, the whole 95 % interval under 0.
+  Costs alone are 0.08–0.14 R a trade.
+- **The seven scans, validation, cheapest → dearest cost:**
+
+| scan | n | mean R a trade | 95 % interval (cheapest) | PF | against the control | word |
+|---|---|---|---|---|---|---|
+| D1 UPTREND | 16,641 | −0.10 → −0.16 | [−0.162, −0.038] | 0.84 → 0.77 | +0.03 | NO EDGE: loses |
+| D2 KNOCKING | 7,783 | −0.09 → −0.14 | [−0.139, −0.040] | 0.85 → 0.76 | +0.04 | NO EDGE: loses |
+| D3 QUIET | 2,306 | −0.44 → −0.53 | [−0.583, −0.267] | 0.49 → 0.42 | −0.31 | NO EDGE: loses, worse than no scan |
+| D4 TIGHTEST | 0 (train 1) | — | — | — | — | INCONCLUSIVE: it never fired |
+| D5 RS | 30,988 | −0.06 → −0.12 | [−0.123, −0.001] | 0.90 → 0.82 | +0.07 | NO EDGE: loses |
+| D6 ALARM | 2,691 | −0.01 → −0.04 | [−0.065, +0.042] | 0.97 → 0.90 | +0.12 → +0.15 | NO EDGE: cannot be told from zero |
+| D7 SURFERS | 30,026 | −0.13 → −0.19 | [−0.187, −0.065] | 0.80 → 0.72 | 0.00 | NO EDGE: loses, same as no scan |
+
+- **Plainly:** no scan makes this plan pay. Five lose with the whole interval under zero in train AND validation;
+  the best, D6 (the breakout alarm), is 0.12–0.15 R better than no scan and still not above zero at any cost; D7 is
+  the control. Holm p is 1.0 everywhere. Nothing may spend the holdout. Survivorship (today's list, no delisted
+  names) flatters every number, the control included — so the truth is no better than this.
+- **What the rows do NOT say:** that the scans are useless as FILTERS. Four of them pick slightly better than no
+  scan (+0.03 to +0.15 R). That is a note, one population, with this one plan: a hypothesis, never a rule.
+- **TWO THINGS FOUND WHILE READING, neither changed (frozen research code; his decision):**
+  1. **The sentence is wrong for five scans.** The rows say `the 95 % interval of net expectancy reaches 0
+     (validation [-0.217, -0.093])`. That interval does not reach 0: it is wholly below it. One word, NO EDGE, and
+     one sentence carry two facts — "cannot be told from zero" (D6) and "loses, with confidence" (the other five).
+     The verdict is right; its reason is worded for the first case only (`stats.verdict`: `ci_lo <= 0`).
+  2. **D4 TIGHTEST cannot fire as written.** The code makes it scans 1 AND 2 AND 3 on the same day plus the
+     narrowest range of 7. Scan 2 wants the day's volume ABOVE its 20-day average; scan 3 wants it BELOW half its
+     50-day average. One trade in 3.4 years of 1,677 names. INCONCLUSIVE here is not "a rare pattern", it is a rule
+     that contradicts itself — or my reading of his wording of 5 Nov ("an intersection") is wrong and it meant ANY
+     of the three. NOT KNOWN which; a change is a new registered variant, his call.
+- **No win-rate target is built.** The win rates are printed (28–44 %) and decide nothing.
+
+**JOB 4:** not in this paste. The sweeper is recreated again by D6 (5.269); a read on the morning of 10 Dec has a
+night behind it if nothing restarts it after D6.
+
+---
+
+## D6 — update the box to 5.269 (his word, 9 Dec: "Build and marge then give final update command for box"). Linux box: vmi3221804. RESTARTS app and sweeper (ONE line)
+
+**Witnessed live before this command was written (M1 11:24:32 and M2 11:31:27 UTC, his pastes):** branch
+`claude/quirky-davinci-8wvfxd`, head `6033070`, app 5.268, sweeper 5.268, the route answering. The block checks the
+branch and the running version again itself and stops if either is not that.
+
+```
+cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v" && { [ "$v" = "5.268" ] || [ "$v" = "5.269" ] ; } && { [ "$v" = "5.269" ] || docker compose logs -t --no-log-prefix app > "$HOME/applog-before-5.269.log" 2>&1 < /dev/null ; } && echo "app log kept: $(wc -l < "$HOME/applog-before-5.269.log") lines in $HOME/applog-before-5.269.log   QueuePool lines in it: $(grep -cF 'QueuePool limit' "$HOME/applog-before-5.269.log")   slow pages in it: $(grep -cF 'SLOW PAGE' "$HOME/applog-before-5.269.log")" && docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' brotherbot-sweeper-1 < /dev/null && docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}}' brotherbot-sweeper-1 < /dev/null && git pull --ff-only && grep -q 'VERSION = "5.269"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && echo "-- the stress route after the update: every as_of of a volatility reading must be one day later than before --" && docker compose exec -T app python -c "import httpx; from app.config import get_settings as g; r=httpx.get('http://127.0.0.1:8000/api/v1/market/stress?symbols=XAUUSD,XAGUSD,EURUSD,BTCUSD,NAS100,US30,OIL,NOSUCH', headers={'X-Brain-Secret': g().brain_webhook_secret or 'none'}, timeout=40); b=r.json() if r.status_code==200 else {}; print('stress route: http', r.status_code, 'rule', b.get('rule'), '|', b.get('coverage'), '| computed_at', b.get('computed_at')); [print(' ', m['label'].ljust(9), m['display']) or [print('     ', i['key'].ljust(15), 'ADDED' if i['added'] else 'named', i['state'].ljust(19), 'value', i['value'], 'as_of', i['as_of'], 'age_d', i['age_days'], 'pct', i['pct'], 'n', i['n'], 'from', i['history_from'], '|', (i['why'] or '')[:110]) for i in m['indicators'] if i['source']] for m in b.get('modules', [])]; [print('  asset', a['asked'], '->', a['stored_as'], a['module'], '|', a['display']) for a in (b.get('assets') or [])]" < /dev/null
+```
+
+**It is D5 with the numbers moved** (5.268 → 5.269, the kept log is `applog-before-5.269.log`) **and one read
+added at the end**: the stress route asked from inside the app (M1's part 8, the text that ran on the box at 11:24).
+**What it does, in order:** refuses on another branch; refuses unless the app runs 5.268 or 5.269; keeps the app's
+whole log in `$HOME/applog-before-5.269.log` (not on a second run); prints the sweeper's memory and start time;
+`git pull --ff-only`; refuses unless the pull brought 5.269; builds app (no cache) and sweeper; restarts BOTH; waits
+60 s; prints the versions; asks the route.
+**Correct output:** `running 5.268` · `app log kept: N lines …   QueuePool lines in it: 0   slow pages in it: 1 or
+more` · the sweeper's two lines · the pull · the build · three `Started` lines · **`app 5.269  sweeper 5.269  head
+<7 characters>`** · `stress route: http 200 … 10 of 17 indicators measured` · and on every line marked `ADDED` from
+the candle table (`GOLD_VOL`, `EURUSD_VOL`, `BTC_VOL`, `US100_VOL`) **`as_of 2026-12-08 … age_d 1`** where M1 showed
+`2026-12-07 … age_d 2` (after 22:00 UTC today: `2026-12-09 … age_d 0`). `value`, `pct` and `n` of those four lines
+must be the SAME numbers as in M1 (1.74357 / 93.6 / 2563 for gold) unless a new daily bar has closed. `YIELD_VOL`,
+`WTI_VOL` and the five named readings do not move at all.
+**Tested here:** shell syntax; five runs against a fake `docker` and `git` — from 5.268 (every line above printed,
+exit 0); a second run on 5.269 (the kept log is not overwritten); on another branch (stops, nothing done); with 5.267
+running (stops after `running 5.267`); when the pull brings no 5.269 (stops before the build, the box stays on
+5.268). **NOT tested:** the real docker and git.
+**What it hides:** the build's own output is long and not read; `sleep 60` is a wait, not a check; the route read
+prints only indicators that have a source.
+**JOB 4 after this:** the sweeper is new again. The memory read on the morning of 10 Dec has a night behind it if
+nothing restarts it before.

@@ -1,3 +1,73 @@
+## 2026-12-09 (window S, 11:43 UTC) — M2 READ: JOB 1 PROVEN, JOB 3 READ (NO EDGE). 5.269 (THE DATE FAULT OF 5.268) BUILT ON HIS WORD. JOB 2: THE REPAIR LIST IS SMALLER AND KNOWN IN SIZE. READ THIS ENTRY FIRST
+
+- **JOB 1 — CLOSED. Proof: M2 part 1, read-back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`.** 5.267 ran 14 h 05 m:
+  three hours at 2,690–3,180 candle reads per 10 minutes (the stall's load) and eleven at the Terminal's floor
+  (about 1,150), `queuepool=0` in every hour. No pool number moved. Hidden: hourly averages.
+- **JOB 3 — CLOSED AS A READING: NO EDGE.** Three identical runs. The plan loses on any name (control −0.13 to −0.19
+  R, PF 0.80–0.72); five scans lose with it, D6 ALARM cannot be told from zero, D4 never fired. Holdout sealed.
+  **Two findings left with Shyam, nothing changed:** (1) the row's sentence "the interval reaches 0" is false for
+  five scans whose interval is wholly below 0 — one word, two facts, in `stockhunter/research/stats.verdict`;
+  (2) D4 TIGHTEST is coded as scans 1 AND 2 AND 3, and scans 2 and 3 want opposite volume — it cannot fire. Whether
+  his wording meant ALL or ANY is his to say; a change is a new registered variant.
+- **JOB 2 — OPEN.** Broker link back. The outside witness (report 7): MISSING 154, DIFFERENT 25, SHIFTED 0, clock
+  AGREE, 28 of 300 series, all made on 8 Dec (the five reports before are MATCH). **"BNB 15m of 4–5 Dec" is not a
+  hole against MT5** (three MATCH reports cover it). The cut of 8 Dec 17:56 was filled by the reporter (BTC shows no
+  hole there). **New: 9 Dec 03:25–04:21, 57 minutes of 1m for every symbol** — repaired only after the day is over.
+  NEXT: a read-only block on the WINDOWS box (the tool files' hashes, the repair task, the offending bars in
+  `compare_daily.txt`), then the R2 dry run for 8 Dec; apply only on his word with a fresh backup.
+- **JOB 4 — OPEN:** D6 recreates the sweeper again. Read its memory and restart count on the morning of 10 Dec.
+- **JOB 5 — untouched, his yes item by item.** `applog-before-5.267.log` is on the box (345,647 lines).
+- **5.269 — `pytest -q`: 2878 passed, 50 skipped. Merged on his word of 9 Dec ("Build and marge"); D6 given, its output NOT SEEN.** One label: a daily bar
+  is dated by the last UTC day it traded in. Until D6's paste is read the box runs 5.268 and shows `as_of` one day
+  old on the six volatility readings.
+- **The Terminal window:** the note of 11:35 UTC (5.268 on the box, the first words, the date fault) was given to
+  Shyam. Owed by them after they build the box: version, first words, call rate.
+
+## 2026-12-09 (window S, 11:35 UTC) — M1 READ: 5.267 RAN 14 HOURS WITH 0 QUEUEPOOL LINES; 52834417 HAS ITS BROKER; THE STRESS MONITOR ANSWERS (10 OF 17). NEW: A SECOND CUT ON 9 DEC 03:26–06:05, INC-0073 OPEN, AND A DATE FAULT OF MINE IN 5.268. M2 GIVEN — OUTPUT NOT SEEN. READ THIS ENTRY FIRST
+
+- **JOB 1 (the stall fix):** D5 ran at about 10:48 UTC on 9 Dec, so 5.267 ran the night: 8 Dec 20:42:48 → 9 Dec
+  10:47:29, 331,870 log lines, **0 QueuePool lines**, 2 slow pages (not named on the paste). The run before it: 1,100
+  QueuePool lines in 4.5 hours. **OPEN:** the load of that night hour by hour (M2 part 1). No pool number was moved.
+- **JOB 2:** user 4 (MT5 52834417) connected to its broker at 11:23 UTC. **NEW HOLES:** 9 Dec, 18 minutes of the
+  03:00 hour and 2 of the 04:00 hour with no bar for any symbol (INC-0074, a second cut, 03:26 → 06:05). **INC-0073
+  HIGH, OPEN since 02:14 UTC: the outside witness found MT5 and the platform holding different candles** — counts not
+  read (M2). The repair dry run comes after M2, for 8 Dec and 4–5 Dec; **9 Dec is not over and the tool was proven on
+  past days only: its holes wait for 10 Dec.**
+- **JOB 3:** the block is written and tested (M2 part 7). Seen already in the code: group D has SEVEN standalone
+  scans, so 96 rows are most likely three runs × four cost passes × (7 + the control), not one run of 24.
+- **JOB 4 — NOT ANSWERED:** D5 recreated the sweeper at 10:48:46; the night's reading was on D5's upper lines, not
+  pasted. Now: 724 MiB after 35 minutes. Needed: those two lines if still on his screen, else a read on 10 Dec with
+  no restart before it.
+- **STRESS MONITOR — PROVEN ON THE BOX:** pull 5/5 (the FRED names are right), 9,984 rows, route 200, 10 of 17.
+  First words: Metals ELEVATED (1 of 3), Forex NORMAL, Bonds NORMAL, Crypto NORMAL, Oil ELEVATED (2 of 3), Equities
+  ELEVATED (3 of 3). The note that tells the Terminal window is in the blocks file (given to Shyam).
+- **OPEN, MINE — 5.268 dates a daily bar by the UTC day it OPENED:** `as_of` of the six volatility readings is one
+  day too old (`2026-12-07` for the bar that closed 8 Dec 22:00 UTC). Stale side only; word and percentile untouched.
+  Fix as 5.269 — NOT BUILT.
+- **MY ERRORS IN M1, named:** table 3's "56 in the 17:00 hour" could never show a per-symbol hole (it counts a minute
+  when ANY symbol has a bar); table 4's filter hid INC-0071.
+- **ONE SLOW PAGE on 5.268:** `14.5s GET /api/v1/macro/scorecard`, 11:17:21, queuepool 0, during a 108 s sweep. One
+  reading; recorded.
+
+## 2026-12-09 (window S, 11:25 UTC) — D5 RAN: THE BOX ANSWERS `app 5.268  sweeper 5.268  head 6033070`. THE TERMINAL WINDOW REPLIED TO BOTH NOTES. M1 (ONE READ-ONLY PASTE FOR JOBS 1, 2, 4 AND THE STRESS MONITOR) GIVEN — OUTPUT NOT SEEN. READ THIS ENTRY FIRST
+
+- **WITNESSED (his paste of D5's tail, read 11:18 UTC; read-back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`):** the
+  expected last line, word for word. When D5 ran: NOT ON THE PASTE. The four lines above the tail: NOT SEEN.
+- **NOT WITNESSED:** that `/api/v1/market/stress` answers on the box; that the five FRED names are right; that the
+  stall stayed away overnight; the broker link of MT5 52834417 (last read 8 Dec 18:33 UTC: cut); the sweeper's
+  memory. **M1 reads all of it in one paste.**
+- **THE TERMINAL'S REPLY, READ (table in the blocks file):** nothing changed on their side at 18:27; their floor of
+  about 2 candle reads a second AGREES with our 989–1,289 per 10 minutes of 18:28–18:59; they found a cache fault of
+  their own that asked us MORE the slower we answered (fixed in their 2.31.1, not on the box); in flight: no limit,
+  usually 8, worst several tens; Stress rules a–d accepted, box not built, behind a switch.
+- **ORDER THAT MATTERS:** M1 before the Terminal's 2.31.1 goes on the box — 2.31.1 lowers the load that the proof
+  of 5.267 needs to have been under.
+- **WHAT EACH JOB NEEDS FROM HIM (his question, 9 Dec):** job 1 — the M1 paste; job 2 — the M1 paste, then one
+  dry-run paste of the repair tool, then his word and a fresh backup for the apply; job 3 — one paste of a
+  read-only block this window still has to write (S4's 96 rows); job 4 — the M1 paste; job 5 — his yes, one item at
+  a time (M1 part 1 says whether the old log for "540 against 23" is on the box).
+- **TELL THE TERMINAL "5.268 IS ON THE BOX" only after M1 part 8 shows the route answering.**
+
 ## 2026-12-08 (window S, 22:30 UTC) — 5.268 BUILT: THE GLOBAL STRESS MONITOR (ENGINE, ROUTE, PAGE UNDER EVIDENCE). NOT ON THE BOX — D5 GIVEN, P2 WRITTEN. 5.267'S OVERNIGHT PROOF IS STILL OWED. READ THIS ENTRY FIRST
 
 - **HIS ORDER (one message, then one more during the build):** the proposal (six modules, the indicators per

@@ -1917,6 +1917,35 @@ market response). **Never:** a win-rate target for the hunters.
 **Do not do without his word:** D5 or any restart; a threshold of `stress-rule-v1`; opening `/stress` to standard
 users; any read of a stress word by a bot, lane or desk; everything §15ap already lists.
 
+## 15ar. WINDOW S, DAY TWO — 9 DEC 2026 (11:43 UTC): 5.268 IS ON THE BOX AND PROVEN; JOB 1 AND JOB 3 CLOSED; 5.269 MERGED ON HIS WORD, D6 GIVEN, NOT WITNESSED. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS. Blocks: `docs/BLOCKS_2026-12-08_WINDOW_S.md`
+
+- **What happened, in order:** he pasted D5's tail (5.268 on the box, 10:48 UTC) and the Terminal window's reply →
+  block M1 (one read for jobs 1, 2, 4 and the Stress Monitor) → M2 (the night per hour, the incidents, the holes,
+  S4's rows) → his word "Build and marge" → 5.269 → D6.
+- **Closed, each with its proof in the blocks file:** job 1 (5.267: 14 hours, three of them at the stall's load,
+  0 QueuePool lines); job 3 (S4: NO EDGE, three identical runs, holdout sealed); the Stress Monitor on the box (pull
+  5 of 5, route 200, 10 of 17); the five FRED names.
+- **Open, in order:** D6's paste (5.269 on the box: `as_of` one day later, numbers unmoved) → job 2: a read-only
+  block on the WINDOWS box before any repair command (the offending bars are only in `C:\brotherbot\
+  compare_daily.txt`), then README R2's dry run for 8 Dec, apply only on his word with a fresh backup; 9 Dec's
+  57-minute hole only after the day is over → job 4 on the morning of 10 Dec (the sweeper must not be restarted
+  before) → job 5 on his yes, one at a time.
+- **Left with him, nothing changed:** S4's NO EDGE sentence is false for five scans; D4 TIGHTEST cannot fire as
+  coded (OPEN_ITEMS, top entry).
+- **Laws learned today:**
+  1. **A count across symbols is not a count per symbol.** My hourly table counted a minute present when ANY of 30
+     symbols had a bar, and I wrote "56 expected" under it. It could never show that. Ask of every aggregate: which
+     fault can this number NOT show?
+  2. **A filter is a claim.** "Last 12 hours or open" hid the one incident the reading rule named. Write the rule
+     first, then check the query can print every row the rule reads.
+  3. **The first live answer is the first test of a label.** 5.268's `as_of` passed 58 tests and was one day wrong
+     on the box, because the tests dated bars the way the code did. A test that shares the code's assumption proves
+     the code agrees with itself (INTERNAL CONSISTENCY IS NOT CORRECTNESS).
+  4. **An update block restarts what a later job needs to read.** D5 recreated the sweeper whose night-long memory
+     was job 4. Before a restart, ask which open job reads this container's age.
+  5. **Give him the next block with the read-back, tested, in the same message.** He pastes within minutes.
+
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
