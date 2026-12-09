@@ -857,3 +857,48 @@ WITNESSED on his box** (it was NOT TESTED here). The run file was not rewritten 
 which ran on 9 Dec. **He says the note of 13:18 UTC was sent to the Terminal window** (his word; their answer NOT SEEN).
 Next: the same W18 line, on or after 12 Dec 2026, 00:01 UTC.
 
+## HIS QUESTION OF 9 DEC, ~14:04 UTC: the Terminal's "News · macro" card for SILVER — "do you think this good? our news and macro not good maybe"
+
+His paste: `News risk LOW · calendar CLEAR`, why `next HIGH mapped to SILVER: Federal Funds Rate in 297 min — outside
+the window`, a list with `in 296m Federal Funds Rate (high)` … `in 326m FOMC Press Conference (high)`, `DXY neutral ·
+LIVE`, `US10Y UNKNOWN · STALE`. **Read in the code, not on the box:**
+
+| what the card shows | where it comes from | finding |
+|---|---|---|
+| `News risk LOW` | `workspace.news_risk`: the next HIGH **USD** event; ≤ 60 min HIGH, ≤ 240 min ELEVATED, else LOW | **true to its rule and misleading as a word.** On the day of the Fed's decision it says LOW until four hours before. LOW here means "nothing in the next 4 hours", and a reader takes it for "a quiet day". One word, two facts |
+| `calendar CLEAR` | `news_state` (`news-state-v1`): BLOCK inside 45 min either side of a HIGH USD event mapped to the symbol | true to its rule. It is a second, different rule beside the first, with a different horizon; the card puts them on one line |
+| `297 min` and `296m` for the same event | the reason rounds to the nearest minute (`news_state._event_dict`), the list rounds down (`decision_snapshot`) | **one event, two numbers.** Small, and a reader who checks will stop trusting both |
+| `US10Y UNKNOWN · STALE` | `market_bias` row older than 24 market-clock hours (`scanner.bias_freshness`) | **the card is honest; the feed behind it is old.** How old and who sends it: NOT SEEN — block N1 |
+| no line for VIX | the card lists only the macro symbols that HAVE a row (`MACRO_SYMBOLS` = DXY, US10Y, VIX) | **a missing reading is shown as nothing.** It should say so. Whether the box has a VIX row: NOT SEEN — block N1 |
+
+What the rules will say later today IF the event stands at 19:00 UTC (computed from the card's minutes and this
+container's clock, 14:04 UTC — not read on the box): News risk ELEVATED from 15:00 UTC, HIGH from 18:00 UTC;
+calendar BLOCK for SILVER 18:15 → 19:45 UTC, and through the press conference (19:30) until 20:15 UTC.
+
+**Not a fault, a limit of the design:** the news side is a calendar of scheduled events only (no headlines; no
+language model on the live path, by law), and the macro side is three trend words.
+
+**Nothing is changed (the freeze). Candidates for after 6 Jan 2027, each on his word:** (1) the day's HIGH events
+and the block times said in one line beside the word, so LOW cannot be read as "quiet day"; (2) one rounding for
+minutes; (3) a macro symbol with no row shown as `UNKNOWN · NO ROW`; (4) the US10Y sender found and named. The
+card itself is the Terminal window's; the words and numbers are ours.
+
+## N1 — what stands behind the News and macro card. Linux box: vmi3221804. Read-only (ONE line)
+
+Tested here against a throwaway Postgres with made-up rows (the five tables printed; a write in the same
+read-only session was refused: `cannot execute DELETE in a read-only transaction`). `docker` was a stand-in.
+
+```
+cd /srv/brotherbot && echo "== N1: what stands behind the Terminal's News and macro card (read-only) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select symbol, trend, source, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS') as updated_at_utc, date_trunc('minute', now() - updated_at) as age from market_bias where symbol in ('DXY','US10Y','VIX') order by symbol" -c "select count(*) as bias_rows, count(*) filter (where now() - updated_at <= interval '24 hours') as newer_than_24h, count(*) filter (where now() - updated_at > interval '24 hours') as older_than_24h from market_bias" -c "select symbol, trend, source, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS') as updated_at_utc, date_trunc('hour', now() - updated_at) as age from market_bias where now() - updated_at > interval '24 hours' order by updated_at" -c "select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS') as newest_calendar_post_utc, date_trunc('minute', now() - created_at) as age, status_code, payload->>'feed_fetched_at' as feed_fetched_at from webhook_logs where endpoint = '/webhooks/brain/news' order by id desc limit 1" -c "select to_char(event_time at time zone 'UTC', 'DD Mon HH24:MI') as event_utc, round(extract(epoch from event_time - now()) / 60) as in_min, currency, impact, left(title, 34) as title, (affected_symbols::jsonb ? 'SILVER') as silver, (affected_symbols::jsonb ? 'GOLD') as gold from economic_events where event_time >= now() - interval '1 hour' and event_time <= now() + interval '12 hours' and impact in ('high','medium') order by event_time, title" < /dev/null ; echo "== N1 done =="
+```
+
+**What correct output looks like.** Five tables, then `== N1 done ==`.
+1. the macro rows: DXY with an age of minutes; US10Y with its age (over 24 hours, or the card would not say
+   STALE) and its `source`; **VIX present or absent** — absent means the card's silence is a missing row.
+2. how many bias rows are newer and older than 24 hours.
+3. every bias row older than 24 hours. A row dated 1970-01-01 is not an old opinion: it is a symbol that only
+   ever sent a spread (`NEVER_POSTED`).
+4. the newest calendar post and its age (over 180 minutes would make the calendar UNKNOWN).
+5. HIGH and MEDIUM events from one hour ago to twelve hours ahead, in UTC, with `silver` / `gold` true where the
+   event is mapped to them. **The block shows only these two symbols and hides low-impact events.**
+

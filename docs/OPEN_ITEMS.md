@@ -1,3 +1,14 @@
+## 2026-12-09 (window S, 14:08 UTC) — HIS QUESTION ON THE TERMINAL'S NEWS · MACRO CARD: FOUR FINDINGS READ IN THE CODE, NOTHING CHANGED (FREEZE). BLOCK N1 GIVEN — OUTPUT NOT SEEN. READ THIS ENTRY FIRST
+
+- **`News risk LOW` on the day of the Fed's decision** is true to `workspace.news_risk` (LOW = no HIGH USD event
+  inside 240 min) and reads as "a quiet day". One word, two facts.
+- **`297 min` and `296m` for one event:** two rounding rules (`news_state` rounds, `decision_snapshot` floors).
+- **`US10Y UNKNOWN · STALE`:** the card is honest; the bias row is older than 24 market-clock hours. Age and
+  sender NOT SEEN until N1.
+- **VIX has no line on the card:** a macro symbol without a row is shown as nothing.
+- Candidates for after 6 Jan 2027, each on his word; written in the blocks file under his question. The card is
+  the Terminal window's, the words and numbers are ours.
+
 ## 2026-12-09 (window S, 13:18 UTC) — W17 READ: ALL 30 SERIES REFUSED BY THE PLATFORM'S 48-HOUR RULE, NOTHING CHANGED (MY FAULT). THE REPAIR IS ONE WINDOW, 8+9 DEC 1m, **FROM 12 DEC 00:01 UTC** (W18 WRITTEN, NOT RUN). CME ROUTE DROPPED (MY READING OF HIS WORD). READ THIS ENTRY FIRST
 
 - **JOB 2 — the only work left before the quiet weeks.** `candle_repair.py` refuses a window whose end is inside
