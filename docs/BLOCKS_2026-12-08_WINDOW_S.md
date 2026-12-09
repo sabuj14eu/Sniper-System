@@ -1099,3 +1099,75 @@ holds.
 
 **Job 4 restarts here:** app and sweeper were recreated at about 15:05 UTC on 9 Dec.
 
+## NOTE FOR THE TERMINAL WINDOW — DRAW THE MACRO READINGS (asked by Shyam, written 15:36 UTC 9 Dec; replaces the 14:08 note)
+
+His words: "give note for terminal window to draw macro readings. and any update need from you then give me
+command sir." Answer to the second half: **no platform update and no command is needed** — the box is at 5.271
+(`429a05f`, witnessed 15:06 UTC) and the route the note names is already served. PR 188 holds documents and one
+test's race fix; nothing in it changes the box.
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 15:36 UTC. Platform 5.271 IS ON THE BOX (witnessed 15:06 UTC, head 429a05f).
+This replaces my note of 14:08 ("built, not merged"). Nothing of yours breaks. Asked by Shyam: draw the macro readings.
+
+WHAT TO READ: GET /api/v1/macro/readings — same key as /api/v1/news/state. Display only; decide nothing from it.
+  {rule: "macro-readings-v1", as_of, authority, bias_live, bias_of, rows: [{
+     symbol,                                   DXY | US10Y | VIX
+     bias:     {state: LIVE|STALE|NEVER_POSTED|NO_ROW, trend (null unless LIVE), stamp, age_h, limit_h, why, clock},
+     official: null, or {series, name, unit, source, state: MEASURED|STALE|NO_DATA, value, as_of, previous,
+                previous_as_of, change, age_days, limit_days, freshness: FRESH|AGING|STALE|null, meaning, why},
+     own_bars: {tf, state: LIVE|STALE|NONE, newest_bar, age_min, limit_min, source, why},
+     witness:  {word: AGREE|DISAGREE|NOT_COMPARED, why} }]}
+  official is FRED DGS10 (percent) for US10Y and FRED VIXCLS (index points) for VIX. DXY has none (official = null).
+
+WHAT OUR BOX ANSWERED AT 15:06 UTC (so you can check your drawing against it):
+  DXY    bias LIVE neutral (0.1 h)   · official none                              · own bars LIVE 20 min · AGREE
+  US10Y  bias STALE (41.1 h, no trend) · official 5.01 % as of 2026-12-07, AGING  · own bars STALE (last bar 27 Aug)
+  VIX    bias NO_ROW                 · official 23.26 as of 2026-12-07, AGING     · own bars LIVE 20 min · NOT_COMPARED
+  The two official values are what our store holds; nobody here checked them against an outside page.
+
+FIVE DRAWING RULES:
+  1. One line per row, three parts kept apart: the bias (sent by the bot), the official daily value, our own bars.
+     Never merge them into one word.
+  2. An official value is a DATED DAILY CLOSE. Print value + unit + "as of <date>" + freshness word, and the label
+     "FRED daily". Never "live", never coloured as a trend, never an arrow. `change` may be printed as a number only.
+  3. official.state STALE or NO_DATA: print the state and `why`. No number without its date.
+  4. bias.state is printed as it is: STALE stays "STALE" with no trend (trend is null), NO_ROW is printed "NO ROW",
+     NEVER_POSTED as "NEVER POSTED". A missing bias is never shown as neutral and never left out.
+  5. witness DISAGREE on DXY: print it beside the DXY trend in the warning colour. It means: do not lean on that trend.
+
+YOUR LIST ROW "US10Y · SRC ? · — · RETIRED · —" (Shyam pasted it): RETIRED is right — that row is US10Y as a candle
+series and no US10Y candle has reached us since 27 Aug. If you want a number there, it can only be official.value
+with its date and the label "FRED daily, not a price feed" — keep the word RETIRED for the candles.
+
+UNCHANGED: snapshot.news, snapshot.macro, news-state-v1 and its three states. Already told at 14:08 and now live:
+news_state.reason says clock times ("BLOCK 18:15 → 20:15 UTC"), and each news-state row has two appended keys,
+high_events and block_windows [{from, to, events, titles}] (ISO, UTC).
+
+WHY US10Y BIAS STAYS STALE: it is Pine's daily read of the yield and its stamp only moves with a Pine SMART_SCALP
+(last one 7 Dec 22:00:09 UTC, bot window's witness). That is a true reading, not a fault of your card.
+```
+
+## HIS TWO QUESTIONS OF ABOUT 15:30 UTC — TRADINGVIEW, AND "JPMORGAN DOES IT, WHY CAN WE NOT" (answers as given; nothing built)
+
+- **"tradingview will send now alert but any time will subscription will cancel … really need tradingview
+  again?"** Read from the record, not witnessed today: the platform's own work does NOT need TradingView (MT5
+  candles, calendar, Stress Monitor, Trade Desk lanes, macro readings from FRED). The brain's council and v7 DO:
+  Pine is the only sender whose alerts reach them (bot window, 6 Dec and 9 Dec). The recorded replacement rule is
+  the bot window's: EA18 on after about 100 matched fires, TradingView alerts deleted in the same hour, never two
+  senders; the Terminal's parity script is not to be used for a number. If the subscription ends first, v18 and
+  v7 receive no signal and the US10Y / OIL bias stamps stop moving (they read STALE — the Freshness Law holds).
+  **NOT SEEN today:** whether alerts have resumed since 8 Dec 14:33 UTC (his sentence says they do now), the
+  count of matched EA18 fires, the cancel date. The decision is his with the bot window; the platform decides
+  nothing here (Iron Rule 1).
+- **"JPMorgan is reportedly developing AI models designed to forecast … price movements. so why we can not
+  do"** The report itself is NOT SEEN by me. Answer: we can, and the locked plan already is that road —
+  docs/V7_SELF_DEPENDENCE_PLAN.md, Phase 3 TRAIN, under the Model Lab law. What cannot be skipped is the order:
+  Phase 1 exit gate is 200 resolved trade candidates; Phase 2 needs a condition cell at n≥100. The lab has
+  already been used once for exactly this question (Turning Point, Kronos and the analog model, 1h, 19 Nov) and
+  ended NO ROBUST EDGE — every Brier just above its no-model reference. A model is not what is missing; clean
+  candles (Job 2) and enough resolved outcomes are. Nothing is built on this answer; the freeze stands.
+
+**Stamp corrected (read 15:47 UTC):** the note above was written at 15:36:33 UTC by the file's own clock; I had
+stamped it 15:40, and the copy Shyam was given in chat still says 15:40. The content is the same. Full suite
+before this commit: 2942 passed, 50 skipped (ended 15:46 UTC). PR 188's head `c6a4172` green on both runs (15:42).
