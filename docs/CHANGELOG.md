@@ -1,3 +1,93 @@
+## 5.270 — Stress Monitor: silver's own volatility, GOLD and SILVER each read their own word, the gold/silver ratio as a description, measured and missing shown apart, and history loaded once instead of per answer
+
+**No schema change. No migration. Display only, as before: nothing here is a signal or a gate, no engine, lane,
+desk, risk rule or sender reads it (tests below), and no threshold or freshness limit of 5.268 moved.**
+
+**Why.** Shyam, 9 Dec 2026: "improvements to measurement coverage, not changes to trading behaviour" — and, on his
+ten points, "I wrote that only for your thinking but I want better, so that is not rules". What follows is what was
+built, and what was NOT.
+
+**Built.**
+- **`SILVER_VOL`** — 20-day realised volatility of SILVER's closed daily bars (the name XAGUSD is stored as); the
+  same method and limits as `GOLD_VOL`, computed from silver's bars alone.
+- **`asset-own-v1`** (`asset_rule` in the answer). An indicator may say which stored names it is ABOUT (`assets`).
+  Such a name reads its module's shared indicators plus its own, never another name's. GOLD: shared + `GOLD_VOL`.
+  SILVER: shared + `SILVER_VOL` — **silver no longer answers with gold's word.** A metal with no reading of its own
+  (PLATINUM, PALLADIUM, COPPER) answers `UNKNOWN (0 of 2 indicators measured)`; before, it answered with gold's
+  volatility word. The MODULE word is still the worst of everything measured in it. Applied to Metals only: ETH
+  still reads BTC's volatility and GBPUSD EURUSD's — the same question, left with Shyam.
+- **`GOLD_SILVER_RATIO`** — gold's daily close over silver's on the days both have a closed bar of the SAME feed
+  (two feeds → no ratio). State `DESCRIPTIVE`: dated, aged and ranked (`pct` = share of earlier days with a lower
+  ratio) like any reading, but it gives no word, is counted in no coverage and stands behind no word. No rule here
+  says which side of the ratio is stress, so none is invented.
+- **Measured and missing apart.** Every module and every asked name carries `measured_keys`, `missing_keys` and
+  `completeness` (`measured`, `of`, `pct`, `fresh`, `aging`, `oldest_age_days`). It is a COMPLETENESS, not a
+  confidence: nothing has measured whether a word is right. The page `/stress` draws three groups per module —
+  measured, not measured, descriptive — and GOLD's and SILVER's own words on the Metals card.
+- **`freshness`** per reading: FRESH (dated today or yesterday), AGING (older, still inside the reading's own
+  limit), STALE (beyond it: no word, exactly as before). It NAMES the age; it moves no limit.
+- **The data cache.** Each input (a symbol's daily bars, a stored series) is probed with one aggregate query; its
+  rows are loaded only when the probe's fingerprint differs from the cached copy's. The fingerprint moves on a new
+  bar, a repaired close, a re-timed bar (the shifted-clock fault), a bar moved to another feed, a bar that closes
+  without any row changing, and a revised observation. GOLD and SILVER are each read once though two readings use
+  them. Per worker, in memory only, nothing written. The ten-year window is counted from today's date, so the
+  first answer of a UTC day loads once more.
+
+**NOT built, and why.**
+- **COMEX registered / eligible stocks: investigated, NOT wired.** The only official source found is CME's daily
+  spreadsheet `delivery_reports/Silver_stocks.xls`: one day per file, no history, no API, an old Excel format that
+  needs a reader this project does not ship. From the development container the host is refused by the proxy, so
+  the file itself is NOT WITNESSED; whether the box may fetch it is NOT KNOWN (block C1 asks). A percentile needs
+  250 daily observations, which could only be collected from the day a pull starts: about one year before the
+  first word. The registry row says so; no number is invented.
+- **"STALE after 3 days" as a fixed rule.** Not applied. The EIA posts its daily oil prices to FRED about once a
+  week (the box showed 8 days), and by the calendar a daily FRED series whose Friday value is posted on Monday is
+  4 days old on Monday morning: a fixed 3-day rule would make Oil UNKNOWN every day and FRED readings STALE after
+  every weekend. Each reading keeps its own limit; the new
+  `freshness` word shows FRESH / AGING / STALE against it.
+- **A confidence score.** Not built under that name (see completeness above).
+
+**Resource use, measured before deployment** — throwaway Postgres 16 in the development container, seeded with
+made-up prices at the ROW COUNTS the box reported on 9 Dec 2026 (daily bars inside ten years: GOLD 2,584, EURUSD
+2,598, BTC 3,284, US100 2,586; SILVER's count is NOT SEEN on the box and gold's was assumed; the seven FRED series
+11,564 rows; 389,641 candle rows in all). One process, the same question 21 times. These are lab numbers on another
+machine: the box's own are NOT SEEN.
+
+| per answer computed (five asked names, all six modules) | 5.269 | 5.270 |
+|---|---|---|
+| FIRST answer of a worker: SQL statements | 14 | 26 |
+| FIRST answer: rows loaded into Python | 23,410 | 25,217 |
+| FIRST answer: wall time / CPU time | 1018 ms / 955 ms | 1290 ms / 1190 ms |
+| FIRST answer: peak extra memory | 8.2 MB | 12.2 MB |
+| EVERY LATER answer (median of 20): SQL statements | 14 | 14 |
+| LATER: rows loaded into Python | 23,410 | 12 |
+| LATER: wall time / CPU time | 889 ms / 840 ms | 72 ms / 16 ms |
+| LATER: peak extra memory | 1.35 MB | 0.16 MB |
+| memory still held after 21 answers | 6.7 MB | 11.5 MB |
+| coverage | 10 of 17 indicators measured | 11 of 18 indicators measured |
+
+Read plainly: the first answer of a worker costs MORE than before (silver's history is new, plus 12 probes), and
+about 5 MB more stays in memory per worker (the cached history). Every later answer loads 12 rows instead of
+23,410; its remaining 72 ms is the database answering the 12 probes, which still read each symbol's daily rows on
+the server. The ten readings both versions hold are the same numbers to the last digit (value, percentile, count,
+date). In production an answer is computed at most once per 120 seconds per worker (`CACHE_S`, unchanged); the
+table is the cost of each such computation. How many workers the box runs was not read for this entry.
+
+**Tests.** `tests/test_stress_monitor_5270.py` (47): silver measured from silver's bars alone and unmoved by
+gold's; gold stressed / silver calm and the reverse; silver without bars UNKNOWN while gold is measured; a metal
+with no reading of its own UNKNOWN; every other module answering as before; the ratio ranked, wordless, in no
+coverage, unable to change a word at its record high, refused across two feeds; COMEX still NO_SOURCE and no CME
+fetch in the code; the thresholds and all twelve freshness limits pinned to their 5.268 numbers; freshness words at
+0, 1, 2, 6 and 7 days; coverage beside every module, asset and shared word; no 5.269 field gone; the cache (second
+answer loads no row; one name reloads on a new bar; repaired close, re-timed bar and closing bar are seen; a cached
+copy cannot be altered by a caller). **The trading side:** no source file outside the monitor's own four names the
+module, its route or its readings (text search, so a string or a URL counts); no template but its page; the module
+imports no engine, desk, lane, risk, order, signal or sender; answering issues only SELECT statements and leaves
+the session clean; the answer holds no BUY / SELL / LONG / SHORT / ENTRY / EXIT / LOT / SIZE / BLOCK / ALLOW / GATE
+word; the route answers GET only. Two assertions of `tests/test_stress_monitor_5268.py` pinned the registry's old
+shape (one added reading per module; four candle names) and are corrected with their reason; `ratio` and the
+`sqlalchemy` import are allowed there.
+
 ## 5.269 — Stress Monitor: a daily bar is dated by the last UTC day it traded in, not by the day it opened
 
 **No schema change. No migration. One label and the age counted from it; no value, percentile or word moves.**

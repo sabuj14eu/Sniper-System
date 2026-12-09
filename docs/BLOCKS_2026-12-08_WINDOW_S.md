@@ -500,3 +500,107 @@ not shown; the file is overwritten by tomorrow's run at about 02:14 UTC.
    **A differing bar on any day before 8 Dec, or on a 4h / 1d series, is a finding**: the dry run's window is then
    wider than one day, and that is said before it is written.
 3. `BNB 15m` in the list with bars of 4–5 Dec = my reading that MT5 lacks them too is wrong.
+
+## W16 WAS PASTED INTO BASH ON THE LINUX BOX (his paste of 9 Dec, with the 5.270 request) — NOTHING RAN
+
+His paste ended `W16 done =="` / `-bash: syntax error near unexpected token '.ToUniversalTime'` at the prompt
+`shyam@vmi3221804:/srv/brotherbot$`. W16 is PowerShell for the WINDOWS VPS (the box of MT5 52834417). Bash read the
+whole line, refused it at the first PowerShell call and ran none of it: nothing was read, nothing was written.
+**W16 is still owed, in PowerShell on the Windows box.** Job 2 waits for it.
+
+## 5.270 — BUILT, NOT MERGED, NOT ON THE BOX (9 Dec 2026, stamped 12:30 UTC at commit)
+
+**His words, in order.** (1) ten points for "BrotherBot 5.270" ending "Please provide tests and a resource-usage
+comparison before deployment." (2) a second message narrowing them: "improvements to measurement coverage, not
+changes to trading behaviour … Keep the entire monitor DISPLAY ONLY … Please provide tests confirming that the
+existing trading engine is unaffected." (3) "I wrote that only for your thinking but i want better so that is not
+rules". (4) "But really need combination trading engine that can read all our evidence source".
+
+**Built** (docs/CHANGELOG.md 5.270 has every detail): `SILVER_VOL`; `asset-own-v1` (GOLD and SILVER each read the
+shared Metals indicators plus their OWN; other metals UNKNOWN; other modules unchanged); `GOLD_SILVER_RATIO` as a
+DESCRIPTIVE reading (no word, in no coverage); measured / missing / completeness on every module and asset;
+`freshness` FRESH / AGING / STALE as a NAME for the age (no limit moved); the data cache; the page in three groups.
+
+**NOT built, said to him:** COMEX stocks (investigated, source NOT WITNESSED — block C1 below); a fixed "STALE after
+3 days" (it would make Oil UNKNOWN every day); a "confidence" score (completeness only: no word has been measured
+against an outcome). **His (4), the combination engine: NOT built.** It is a decision engine, and this repository
+may not hold one (Iron Rule 1); the plan that owns it is `docs/V7_SELF_DEPENDENCE_PLAN.md` (Analyze → Train → Shadow
+→ v7 consumes). What exists here already: `combined_context` (combined-context-v1, one evidence synthesis per
+asset, "not a vote, not a score, not a trade signal") and `evidence_board`. The Stress Monitor is in neither.
+Proposed to him as the next step, on his yes: an inventory of every evidence source against the dataset row of the
+plan's section 3 — which are recorded at decision time and which are not — before anything is combined.
+
+**The resource comparison** (lab: throwaway Postgres 16, made-up prices at the box's reported row counts; SILVER's
+count on the box NOT SEEN, gold's assumed; the box's own numbers NOT SEEN):
+
+| per answer computed (five asked names, all six modules) | 5.269 | 5.270 |
+|---|---|---|
+| FIRST answer of a worker: SQL statements | 14 | 26 |
+| FIRST answer: rows loaded into Python | 23,410 | 25,217 |
+| FIRST answer: wall time / CPU time | 1018 ms / 955 ms | 1290 ms / 1190 ms |
+| FIRST answer: peak extra memory | 8.2 MB | 12.2 MB |
+| EVERY LATER answer (median of 20): SQL statements | 14 | 14 |
+| LATER: rows loaded into Python | 23,410 | 12 |
+| LATER: wall time / CPU time | 889 ms / 840 ms | 72 ms / 16 ms |
+| LATER: peak extra memory | 1.35 MB | 0.16 MB |
+| memory still held after 21 answers | 6.7 MB | 11.5 MB |
+| coverage | 10 of 17 indicators measured | 11 of 18 indicators measured |
+
+The ten readings both versions hold: identical to the last digit. Scripts: scratchpad `cmp/seed.py`,
+`cmp/measure.py` (not in the repository; the method is in the changelog entry).
+
+**Tests:** `tests/test_stress_monitor_5270.py` 47; the two older stress files 69, two registry assertions corrected
+with their reason. Full suite: 2925 passed, 50 skipped (505 s).
+
+**What 5.270 does to the box when it is deployed (NOT done; no deploy block is written before his word and a fresh
+read of the box):** app and sweeper are recreated (job 4's sweeper reading starts again); Metals reads "of 4";
+SILVER shows its own word, or `UNKNOWN (0 of 3 …)` if the box holds fewer than 271 closed daily bars of SILVER
+(NOT SEEN); PLATINUM / PALLADIUM / COPPER, if watched, turn UNKNOWN.
+
+## C1 — can the Linux box read CME's silver stocks file? Linux box: vmi3221804. Read-only for the platform; writes ONE file in /tmp (ONE line)
+
+Tested here: `bash -n`, and run once against this container's proxy, which refuses the host — so only the FAILURE
+branch was exercised (`fetch: … http=000 bytes=0`, `NO FILE`). The success branch is NOT tested.
+
+```
+cd /srv/brotherbot && echo "== C1: can this box read CME's silver stocks file (read-only for the platform; writes ONE file: /tmp/cme_silver_stocks.xls) ==" && date -u '+%Y-%m-%d %H:%M:%S UTC' && f=/tmp/cme_silver_stocks.xls && rm -f "$f" && r=$(curl -sS -L -m 25 -A 'Mozilla/5.0 (X11; Linux x86_64)' -o "$f" -w 'http=%{http_code} bytes=%{size_download} type=%{content_type}' https://www.cmegroup.com/delivery_reports/Silver_stocks.xls 2>&1); echo "fetch: $r"; if [ -s "$f" ]; then echo "first 8 bytes:$(head -c 8 "$f" | od -An -tx1)  (d0 cf 11 e0 a1 b1 1a e1 = an old Excel file)"; echo "lines naming registered or eligible: $(grep -a -c -i -E 'registered|eligible' "$f")"; grep -a -o -i -E '(activity date|report date)[^[:cntrl:]]{0,30}' "$f" | head -3; else echo "NO FILE"; fi; echo "== C1 done =="
+```
+
+**What correct output looks like.**
+- `fetch: http=200 bytes=<some tens of thousands> type=application/vnd.ms-excel` (or `octet-stream`), then
+  `first 8 bytes: d0 cf 11 e0 a1 b1 1a e1`, then `lines naming registered or eligible:` above 0 → the box CAN read
+  the file. That proves reach and shape only: the numbers inside are binary and this block does not read them.
+- `http=403`, `http=000`, a `curl:` error, or a small file whose first bytes are `3c 21 44 4f` / `3c 68 74 6d`
+  (an HTML page) → CME refuses this box. COMEX stays NO_SOURCE and that is the finding.
+- The block leaves `/tmp/cme_silver_stocks.xls` on the box (outside the repository; it may be deleted).
+- Even on success nothing is wired: a daily pull, an old-Excel reader, and about a year of collected days come
+  before a first word. That is a build for his yes, not part of 5.270.
+
+## NOTE FOR THE TERMINAL WINDOW — 9 Dec 2026 (5.270; given to Shyam to carry)
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026. Stress Monitor 5.270 is BUILT, NOT merged, NOT on our box.
+Nothing of yours has to change for it; read this before you merge your box so the words do not surprise you.
+
+1. No field is renamed or removed. `display` keeps its shape: "WORD (k of n indicators measured)". Keep printing it.
+2. WHAT CHANGES IN THE WORDS (Metals only, rule `asset_rule: asset-own-v1`):
+   - GOLD reads the Metals shared indicators + gold's own volatility.   "… (k of 3 …)" as before.
+   - SILVER reads the shared indicators + SILVER's OWN volatility (new reading SILVER_VOL). It no longer shows
+     gold's word. GOLD and SILVER can now show different words on the same day. That is intended.
+   - PLATINUM, PALLADIUM, COPPER have no reading of their own: they answer "UNKNOWN (0 of 2 indicators measured)".
+     Before, they showed gold's word. UNKNOWN is the true answer; draw it grey as you already do.
+   - Every other module answers exactly as in 5.269 (ETH still reads BTC's volatility, GBPUSD EURUSD's).
+3. NEW FIELDS you may use or ignore (all appended):
+   per asset: `basis` ("own" | "shared" | "module"), `measured_keys`, `missing_keys`, `completeness`
+              ({measured, of, pct, fresh, aging, oldest_age_days}).
+   per indicator: `freshness` (FRESH = dated today or yesterday · AGING = older, inside its limit · STALE = no word),
+                  `descriptive`, `assets`.
+   per module: `measured_keys`, `missing_keys`, `completeness`, `descriptive`, `by_asset`, `shared`. Top level: `asset_rule`.
+4. A new reading GOLD_SILVER_RATIO is DESCRIPTIVE: state "DESCRIPTIVE", it has a percentile and NO word, and it is
+   in no coverage count. Do not colour it and do not treat it as stress.
+5. Totals move: Metals is "of 4" (was 3), the whole answer "of 18" (was 17).
+6. Call rate: unchanged for you. On our side a repeated answer now loads no history.
+7. Whether SILVER_VOL is MEASURED on our box is NOT SEEN yet: it needs 271 closed daily bars of SILVER there.
+   If it is not, SILVER answers UNKNOWN (0 of 3), not gold's word.
+Still owed by you: the first words on your box for GOLD / EURUSD / BTC / US100 — and now SILVER.
+```

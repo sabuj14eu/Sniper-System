@@ -1,4 +1,29 @@
-## 2026-12-09 (window S, 11:57 UTC) — 5.269 IS ON THE BOX (D6 READ: `app 5.269  sweeper 5.269  head dde4120`, THE FOUR DATES MOVED, NO NUMBER MOVED). THE TERMINAL'S STRESS BOX IS BUILT (2.32.0, NOT MERGED). W16 (WINDOWS, READ-ONLY) GIVEN FOR JOB 2 — OUTPUT NOT SEEN. READ THIS ENTRY FIRST
+## 2026-12-09 (window S, 12:30 UTC) — 5.270 (STRESS MONITOR: SILVER'S OWN WORD, THE RATIO AS A DESCRIPTION, HISTORY LOADED ONCE) IS BUILT WITH ITS TESTS AND ITS RESOURCE COMPARISON. NOT MERGED, NOT ON THE BOX. W16 STILL OWED (IT WAS PASTED INTO BASH). READ THIS ENTRY FIRST
+
+- **5.270 — waits for his word "merge".** Then, and only then: a fresh read-only look at the box (LIVE BEFORE
+  COMMAND) and the update block. What it holds, what was NOT built and the measured comparison:
+  `docs/CHANGELOG.md` 5.270 and `docs/BLOCKS_2026-12-08_WINDOW_S.md`. Deploying it recreates the sweeper: job 4's
+  reading starts again from that minute.
+- **OPEN with him (his decisions, none taken):**
+  1. **The combination engine** ("really need combination trading engine that can read all our evidence source").
+     NOT built: a decision engine may not live in this repository (Iron Rule 1) and the plan that owns it is
+     `docs/V7_SELF_DEPENDENCE_PLAN.md`. Offered as the first step, on his yes: an inventory of every evidence
+     source against the plan's dataset row — recorded at decision time or not — before anything is combined.
+     `combined_context` and `evidence_board` already exist; the Stress Monitor is in neither.
+  2. **asset-own-v1 beyond Metals:** ETH still reads BTC's volatility, GBPUSD EURUSD's. Same question as silver.
+  3. **COMEX stocks:** source NOT WITNESSED. Block C1 (Linux, read-only, one file in /tmp) asks whether the box
+     can read CME's file. Wiring it is a separate build: a daily pull, an old-Excel reader, about a year of days.
+  4. Left from before: S4's false sentence and D4 TIGHTEST (ALL vs ANY).
+- **NOT SEEN, named:** how many closed daily bars of SILVER the box holds (under 271 → SILVER answers UNKNOWN, not
+  gold's word); the comparison on the box itself (the numbers are a lab's); how many workers the box runs.
+- **JOB 2:** W16 was pasted into bash on the Linux box — bash refused the line, nothing ran. It belongs in
+  PowerShell on the WINDOWS VPS. After its paste: README R2's dry run for 8 Dec; apply only on his word with a
+  fresh backup; 9 Dec's 57 minutes after the day is over.
+- **JOB 4:** sweeper recreated about 11:55 UTC on 9 Dec. Read on the morning of 10 Dec — unless 5.270 is deployed
+  first, which restarts the count. **JOB 5:** his yes, one at a time.
+- **The Terminal window:** a note about 5.270's words and fields is in the blocks file for him to carry.
+
+## 2026-12-09 (window S, 11:57 UTC) — 5.269 IS ON THE BOX (D6 READ: `app 5.269  sweeper 5.269  head dde4120`, THE FOUR DATES MOVED, NO NUMBER MOVED). THE TERMINAL'S STRESS BOX IS BUILT (2.32.0, NOT MERGED). W16 (WINDOWS, READ-ONLY) GIVEN FOR JOB 2 — OUTPUT NOT SEEN. READ THE ENTRY ABOVE FIRST
 
 - **CLOSED — the date fault of 5.268.** Proof: D6's paste, read-back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`:
   GOLD / EURUSD / BTC / US100 volatility `as_of 2026-12-08 age_d 1` with value, percentile and n unchanged; the

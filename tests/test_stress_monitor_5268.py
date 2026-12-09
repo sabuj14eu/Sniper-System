@@ -99,7 +99,7 @@ class TestWhatHeAskedFor:
                     assert len(ind["why"]) > 20, f"{ind['key']} has no source and no reason"
                 else:
                     assert ind["fresh_days"] > 0 and ind["side"] in ("high", "both")
-                    assert ind["calc"] in ("level", "diff", "return_vol", "change_vol")
+                    assert ind["calc"] in ("level", "diff", "return_vol", "change_vol", "ratio")  # ratio: 5.270
 
 
 class TestTheRule:
@@ -347,15 +347,19 @@ class TestWhatThePlatformAdded:
                  "SPREADS", "VIX", "CREDIT_SPREADS"}
         for k in SM.ORDER:
             added = [i for i in SM.MODULES[k]["indicators"] if i.get("added")]
-            assert len(added) == 1, k
-            assert added[0]["key"] not in named and added[0]["key"].endswith("_VOL")
-            assert "ADDED" in added[0]["means"] or "it is not the MOVE index" in added[0]["means"]
-        assert sum(len(SM.MODULES[k]["indicators"]) for k in SM.ORDER) == 17
+            # 5.270: Metals carries gold's and silver's own volatility and the descriptive ratio; the rest one each
+            assert [i["key"] for i in added] == (["GOLD_VOL", "SILVER_VOL", "GOLD_SILVER_RATIO"] if k == "METALS"
+                                                 else [added[0]["key"]]), k
+            for i in added:
+                assert i["key"] not in named and (i["key"].endswith("_VOL") or i.get("descriptive"))
+                assert "ADDED" in i["means"] or "it is not the MOVE index" in i["means"]
+        assert sum(len(SM.MODULES[k]["indicators"]) for k in SM.ORDER) == 19
+        assert sum(1 for k in SM.ORDER for i in SM.MODULES[k]["indicators"] if not i.get("descriptive")) == 18
 
     def test_no_added_reading_uses_a_dated_contract(self):
         """A roll day is one large false return; DXY, VIX and US10Y arrive as dated contracts."""
         used = {i["candles"] for k in SM.ORDER for i in SM.MODULES[k]["indicators"] if i.get("candles")}
-        assert used == {"GOLD", "EURUSD", "BTC", "US100"}
+        assert used == {"GOLD", "SILVER", "EURUSD", "BTC", "US100"}      # SILVER: 5.270, the spot name XAGUSD is stored as
 
     IND = {"key": "T_VOL", "name": "test", "candles": "STRESSTEST", "calc": "return_vol", "side": "high",
            "unit": "% per day", "fresh_days": 6, "added": True}
@@ -550,6 +554,6 @@ class TestItIsADisplayNotAGate:
     def test_the_module_imports_no_sender_and_no_engine(self):
         tree = ast.parse((ROOT / "app" / "services" / "stress_monitor.py").read_text())
         mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
-        assert mods <= {"__future__", "datetime", "sqlalchemy.orm", "statistics",
+        assert mods <= {"__future__", "datetime", "sqlalchemy.orm", "sqlalchemy", "statistics",
                         "app.services.market_time", "app.services", "app.models.trading", "app.models.platform",
                         "app.routers.webhooks", "app.services.snapshots", "app.database", "app.config"}

@@ -1946,6 +1946,34 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   5. **Give him the next block with the read-back, tested, in the same message.** He pastes within minutes.
 
 
+## 15as. WINDOW S, DAY TWO, LATER — 9 DEC 2026 (12:30 UTC): 5.269 IS ON THE BOX (D6 WITNESSED); 5.270 IS BUILT WITH TESTS AND A RESOURCE COMPARISON, NOT MERGED. READ THIS ONE FIRST, THEN THE TOP ENTRY OF OPEN_ITEMS. Blocks: `docs/BLOCKS_2026-12-08_WINDOW_S.md`
+
+- **What happened after 15ar:** D6's paste (5.269 on the box, the four candle dates moved, no number moved) and the
+  Terminal window's answer (their stress box is built, 2.32.0, not merged) → W16 given for job 2 → he pasted W16
+  into bash on the Linux box (nothing ran) together with a ten-point request for 5.270 → a second message narrowing
+  it to "measurement coverage, not trading behaviour" → "that is not rules, I want better" → "really need
+  combination trading engine that can read all our evidence source".
+- **5.270 as built:** `SILVER_VOL`; `asset-own-v1` (Metals only); `GOLD_SILVER_RATIO` descriptive; measured /
+  missing / completeness; `freshness` as a name for the age; a data cache keyed by fingerprints of the stored rows.
+  Lab comparison in the changelog: a repeated answer loads 12 rows instead of 23,410.
+- **Open, in order:** his word on 5.270 (merge → witness the box → update block) · W16 in PowerShell on the Windows
+  VPS → job 2's dry run · C1 if he wants COMEX looked at · job 4 on the morning of 10 Dec · job 5 on his yes ·
+  his answer on the combination engine's first step (the evidence-source inventory).
+- **Laws learned in this stretch:**
+  1. **A LIST OF POINTS IS NOT ALWAYS A LIST OF RULES.** He wrote ten points, then ten narrower ones, then said
+     neither was a rule: "only for your thinking, I want better". Build the intent, say point by point what was
+     NOT built and why, and never call a judgment call his decision.
+  2. **A CACHE KEY IS A CLAIM ABOUT EVERYTHING THAT CAN CHANGE.** The first fingerprint (count, newest stamp, sum
+     of closes) was blind to a re-timed bar — this project's own incident — and to two stores of the same shape.
+     The tests found both before anything left the container. Ask of every cache: which change does it not see?
+  3. **A FASTER ANSWER CAN COST MORE THE FIRST TIME.** 5.270's first answer per worker is slower and holds more
+     memory than 5.269's; only the repeats are cheaper. A comparison that shows one row of the table is a sales
+     sheet. Show cold, warm and held.
+  4. **"ENGINE" IN HIS MOUTH CAN MEAN A READER OR A DECIDER.** A reader of all evidence exists here
+     (`combined_context`); a decider belongs to v7 under the plan. Ask which one before building either.
+  5. **NAME THE BOX AND THE SHELL IN THE BLOCK'S FIRST WORDS.** W16 said "Windows VPS, PowerShell" in its heading
+     and still went into bash. The next Windows block starts with a line that fails loudly and harmlessly in bash.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
