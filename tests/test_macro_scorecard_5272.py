@@ -248,3 +248,67 @@ def test_macro_pull_by_hand_can_take_every_series_and_says_what_is_stored(client
         db.commit()
     finally:
         db.close()
+
+
+# ── the Terminal's card, 10 Dec 2026: "Federal Funds Rate · Actual — (not sent by this calendar feed)" ──────
+def test_the_rate_decision_gets_the_official_target_only_with_two_witnesses(client):
+    """The decision's actual is the target's upper bound EFFECTIVE the day after (FRED:DFEDTARU). It is given
+    only when the series holds that day AND its value on the decision day equals the calendar's `previous` —
+    the second witness that both speak of the same bound. Anything less is no figure, never a guess."""
+    from app.models.trading import MacroObservation
+    from app.services.news_official import policy_rate_actual
+
+    decision = datetime(2037, 12, 9, 19, 0, tzinfo=UTC)
+    db = SessionLocal()
+
+    def obs(day, v):
+        db.add(MacroObservation(series="DFEDTARU", period=day, value=v, source="FRED",
+                                first_seen_at=utcnow(), last_seen_at=utcnow()))
+        db.commit()
+
+    try:
+        db.query(MacroObservation).filter(MacroObservation.series == "DFEDTARU",
+                                          MacroObservation.period >= date(2037, 1, 1)).delete()
+        db.commit()
+        ask = lambda title="Federal Funds Rate", cur="USD", prev="4.00%": policy_rate_actual(db, title, cur, decision, prev)  # noqa: E731
+        obs(date(2037, 12, 9), 4.0)
+        assert ask() is None                                   # the effective day is not stored yet: no figure
+        obs(date(2037, 12, 10), 4.25)
+        hit = ask()
+        assert hit == {"value": 4.25, "unit": "%", "source": "FRED:DFEDTARU period 2037-12-10", "period": "2037-12-10",
+                       "indicator": "Fed funds target range, upper bound, effective the day after the decision"}
+        assert ask(prev="3.75%") is None                       # the witnesses disagree: not the same bound
+        assert ask(prev=None) is None and ask(prev="") is None
+        assert ask(title="FOMC Statement") is None and ask(title="Federal Funds Rate Projection") is None
+        assert ask(cur="CAD") is None
+    finally:
+        db.query(MacroObservation).filter(MacroObservation.series == "DFEDTARU",
+                                          MacroObservation.period >= date(2037, 1, 1)).delete()
+        db.commit()
+        db.close()
+
+
+def test_the_calendar_route_carries_it_beside_the_feeds_untouched_actual(client):
+    from app.models.trading import EconomicEvent, MacroObservation
+
+    now = utcnow().replace(microsecond=0)
+    when = now - timedelta(days=2)
+    db = SessionLocal()
+    try:
+        db.add(EconomicEvent(title="Federal Funds Rate", impact="high", currency="USD", affected_symbols=[],
+                             expected="4.25%", previous="4.00%", actual=None, event_time=when))
+        for day, v in ((when.date(), 4.0), (when.date() + timedelta(days=1), 4.25)):
+            db.query(MacroObservation).filter_by(series="DFEDTARU", period=day).delete()
+            db.add(MacroObservation(series="DFEDTARU", period=day, value=v, source="FRED",
+                                    first_seen_at=utcnow(), last_seen_at=utcnow()))
+        db.commit()
+        body = client.get("/api/v1/news/calendar?hours_back=72&hours_ahead=1", headers=H).json()
+        ev = next(e for e in body["events"] if e["title"] == "Federal Funds Rate" and e["epoch"] == int(when.timestamp()))
+        assert ev["actual"] is None and ev["official_actual"]["value"] == 4.25
+        assert ev["official_actual"]["source"].startswith("FRED:DFEDTARU period ")
+    finally:
+        db.query(EconomicEvent).filter(EconomicEvent.title == "Federal Funds Rate", EconomicEvent.event_time == when).delete()
+        db.query(MacroObservation).filter(MacroObservation.series == "DFEDTARU",
+                                          MacroObservation.period >= when.date()).delete()
+        db.commit()
+        db.close()

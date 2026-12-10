@@ -77,3 +77,48 @@ def official_actuals(db) -> dict:
             "value": f["actual"], "unit": f.get("unit") or "", "source": f["actual_source"],
             "period": f.get("actual_period"), "indicator": f.get("label")}
     return out
+
+
+# ── v5.272 — THE RATE DECISION ──────────────────────────────────────────────────────────────────
+# The Terminal's card on 10 Dec 2026 read "Federal Funds Rate · Actual — (not sent by this calendar
+# feed)" twenty hours after the decision. The engine tracks no indicator for it, so the lookup above
+# never had a figure. The official series does: FRED:DFEDTARU, the target range's upper bound, daily.
+# A decision takes effect the day AFTER the meeting, so the release's figure is that day's value.
+POLICY_SERIES = "DFEDTARU"
+POLICY_TITLE = "federal funds rate"
+POLICY_INDICATOR = "Fed funds target range, upper bound, effective the day after the decision"
+
+
+def policy_rate_actual(db, title, currency, when: datetime, previous) -> dict | None:
+    """The official figure for one "Federal Funds Rate" calendar row, or None. Never raises.
+
+    TWO WITNESSES, or nothing: (1) the series holds the EFFECTIVE day (decision day + 1) — an older
+    day is the rate before the decision and is never carried forward; (2) the series' value ON the
+    decision day equals the calendar's `previous`, which shows both name the same bound. No stored
+    effective day, no parseable previous, or a disagreement: no figure."""
+    try:
+        if (currency or "").upper() != "USD" or (title or "").strip().lower() != POLICY_TITLE:
+            return None
+        from datetime import timedelta
+
+        from app.models.trading import MacroObservation
+        from app.services.macro_scorecard import parse_number
+
+        prev = parse_number(previous)
+        if prev is None:
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        day = when.astimezone(timezone.utc).date()
+        effective = day + timedelta(days=1)
+        got = {}
+        for o in (db.query(MacroObservation)
+                  .filter(MacroObservation.series == POLICY_SERIES, MacroObservation.period.in_([day, effective]))
+                  .order_by(MacroObservation.first_seen_at.asc()).all()):
+            got[o.period] = o.value                        # the newest vintage seen wins
+        if day not in got or effective not in got or abs(got[day] - prev) > 1e-6:
+            return None
+        return {"value": got[effective], "unit": "%", "source": f"FRED:{POLICY_SERIES} period {effective.isoformat()}",
+                "period": effective.isoformat(), "indicator": POLICY_INDICATOR}
+    except Exception:                                      # noqa: BLE001 - the calendar still serves
+        return None

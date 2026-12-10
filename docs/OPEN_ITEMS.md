@@ -11,6 +11,9 @@
   updated on the box is NOT SEEN — two causes fit his paste: the official series had not published November yet
   (hours, heals itself), or the pull is not running (does not). FRED cannot be reached from this window's sandbox,
   so no figure on his board was checked against the source here.
+- **His second paste (the Terminal's card, "terminal never fill"):** the rate decision now gets `official_actual`
+  from FRED:DFEDTARU with two witnesses (5.272). Every other event's Actual needs MT5's calendar export, which
+  has never been compiled or run on the Windows box (owner steps: `agents/mt5_reporter/README.md`). NOT SEEN live.
 - **Open, his to decide (findings, not built):**
   1. "If the forecasts hold" counts the forecast of a release that has already printed (pinned by a 5.51 test).
   2. The macro ENGINE is handed the older row while a release is superseded, so its SOURCE_LAG door (5.143) is
