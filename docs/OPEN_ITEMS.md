@@ -1,3 +1,15 @@
+## 2026-12-10 (macro window, 22:50 UTC) — 5.275 IS ON THE BOX (N3 READ: `app 5.275  sweeper 5.275  head e283a4a`, 0 TRACEBACKS, `16 of 16 series refreshed`). NINE ROWS OF "NOT IN THE CALENDAR", SO HE SAW NO NUMBER. 5.276 (THE PREVIEW) IS BUILT ON HIS WORD, NOT MERGED. READ THIS ENTRY FIRST
+
+- **CLOSED on the box, proof = his N3 paste (pasted twice, same run):** 5.275 runs; the FRED key is set and all 16
+  series refreshed; `scored 0 · new calls 0`; the target periods are the right ones (payrolls, unemployment, CPI: Dec
+  2026 · Core PCE, housing starts, industrial production, retail sales, durable goods: Nov 2026 · claims: week ending
+  12 Dec). Every row `NOT IN THE CALENDAR`: the feed carries the current week and none of the nine is left in it.
+- **His word:** "yes please because i did not see anything. so update and that page will automatically update."
+  5.276 adds the PREVIEW (CHANGELOG, block N4). **NOT SEEN on the box.** Expect on N4: most rows `PREVIEW (not
+  written)` with no market figure; Core PCE and payrolls likely on the persistence rule while an input is waited for.
+- **Still NOT SEEN:** a written call, and a release judged against one. First chance: next week's calendar.
+- **Open, unchanged:** everything in the entry below, and the large-move alarm (his word and his size).
+
 ## 2026-12-10 (macro window, 22:10 UTC) — THE WINDOW WAS REOPENED BY HIS WORD. 5.275 IS BUILT (OUR OWN NUMBER BEFORE EACH RELEASE, ON `/macro`), NOT MERGED, NOT ON THE BOX. HIS QUESTION ABOUT US30 IS ANSWERED, NOTHING BUILT FOR IT. READ THIS ENTRY FIRST
 
 - **A FAULT OF MINE, SAID:** shortly after 21:47 UTC (times in this entry are this window's clock, approximate) I told him "the system does not predict the number itself; that would be a

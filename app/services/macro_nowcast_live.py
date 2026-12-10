@@ -50,6 +50,13 @@ EVIDENCE_FLOOR = 20
 MADE, WAITING, NOT_IN_CAL, TOO_LATE, STALE, NO_PRINTS, TOO_FEW, READY = (
     "CALL MADE", "WAITING FOR AN INPUT", "NOT IN THE CALENDAR", "TOO LATE", "FIRST PRINTS ARE STALE",
     "NO FIRST PRINTS STORED", "TOO FEW RELEASES TO FIT", "READY TO BE WRITTEN")
+# v5.276 — the PREVIEW (Shyam's word, 10 Dec 2026: "i did not see anything"). A row with no written call
+# still shows the number the rule gives today. It is computed on every read, written nowhere and never
+# judged; it is refused when the release it would preview has already happened or is overdue.
+PREVIEW = "PREVIEW — NOT WRITTEN"
+RELEASED_WAIT = "RELEASED — WAITING FOR ITS FIRST PRINT"
+OVERDUE = "RELEASE OVERDUE — FIRST PRINTS ARE STALE"
+PRECISION_LOOKBACK_DAYS = 120
 
 AUTHORITY = ("Our own number for each release, written before it prints and judged after — UNPROVEN: the "
              "6 Nov 2026 test found no rule here that beats \"same as last time\" reliably, and it is shown by "
@@ -76,22 +83,41 @@ def release_fits(period: date, freq: str, release_day: date, pub_days: int | Non
     return end < release_day <= end + timedelta(days=int(pub_days if pub_days is not None else 31) + MONTH_SLACK_DAYS)
 
 
-def calendar_release(db: Session, label: str, now: datetime) -> EconomicEvent | None:
-    """The soonest future USD calendar row the scorecard's own patterns file under `label`."""
+def _label_rows(db: Session, label: str, since: datetime, until: datetime, newest_first: bool = False) -> list[EconomicEvent]:
+    """USD calendar rows the scorecard's own patterns file under `label`, inside (since, until]."""
     from app.services.macro_scorecard import CATEGORIES, _match
 
-    rows = (db.query(EconomicEvent)
-            .filter(EconomicEvent.currency == "USD", EconomicEvent.event_time > now,
-                    EconomicEvent.event_time <= now + timedelta(days=LOOKAHEAD_DAYS))
-            .order_by(EconomicEvent.event_time.asc()).all())
-    for e in rows:
+    q = db.query(EconomicEvent).filter(EconomicEvent.currency == "USD", EconomicEvent.event_time > since,
+                                       EconomicEvent.event_time <= until)
+    q = q.order_by(EconomicEvent.event_time.desc() if newest_first else EconomicEvent.event_time.asc())
+    out = []
+    for e in q.all():
         for _cat, patterns in CATEGORIES:
             hit = _match(e.title, patterns)
             if hit is not None:
                 if hit[0] == label:
-                    return e
-                break                      # the row belongs to another indicator
-    return None
+                    out.append(e)
+                break                      # the row belongs to one indicator only
+    return out
+
+
+def calendar_release(db: Session, label: str, now: datetime) -> EconomicEvent | None:
+    """The soonest future USD calendar row the scorecard's own patterns file under `label`."""
+    rows = _label_rows(db, label, now, now + timedelta(days=LOOKAHEAD_DAYS))
+    return rows[0] if rows else None
+
+
+def calendar_past_rows(db: Session, label: str, now: datetime) -> list[EconomicEvent]:
+    """This indicator's calendar rows whose time has passed, newest first."""
+    return _label_rows(db, label, now - timedelta(days=PRECISION_LOOKBACK_DAYS), now, newest_first=True)
+
+
+def overdue(period: date, freq: str, today: date, pub_days: int | None) -> bool:
+    """Is the release of `period` later than it can be? Then the store is behind, whatever the calendar holds."""
+    if freq == "W":
+        return today > period + timedelta(days=WEEK_MAX_DAYS)
+    end = _shift_month(period, 1) - timedelta(days=1)
+    return today > end + timedelta(days=int(pub_days if pub_days is not None else 31) + MONTH_SLACK_DAYS)
 
 
 def variants_of(label: str) -> list[str]:
@@ -140,6 +166,63 @@ def _surprise_delta(db: Session, label: str) -> tuple[float | None, int]:
     return NOISE_MULT * statistics.pstdev(by_period.values()), len(by_period)
 
 
+def fit_now(db: Session, label: str, variant: str, targets: list[Print], period: date, today: date) -> dict:
+    """The number the rule gives for `period` from what was published on or before `today`. Writes nothing.
+    state OK with value, n_fit, inputs and the two baselines; else the state and the reason."""
+    spec = FAMILY[label]
+    freq = spec["freq"]
+    ins = inputs_for(variant, spec)
+    cache = {(sid, tr): transformed(prints_of(db, sid), tr) for sid, tr, _ in ins}
+    pseudo = Print(period, float("nan"), today + timedelta(days=1))   # inputs published on or before today
+    x_now = _row(ins, cache, freq, pseudo)
+    if x_now is None:
+        missing = [f"{sid} ({tr}, lag {lag})" for sid, tr, lag in ins
+                   if _row([(sid, tr, lag)], cache, freq, pseudo) is None]
+        return {"state": WAITING, "why": "not published yet for this period: " + ", ".join(missing)}
+    X, y = [], []
+    for u in targets:
+        row = _row(ins, cache, freq, u)
+        if row is not None:
+            X.append(row)
+            y.append(u.value)
+    coef = ols(X, y) if len(y) >= MIN_FIT else None
+    if coef is None:
+        return {"state": TOO_FEW, "why": f"{len(y)} usable releases; the fit needs {MIN_FIT}"}
+    return {"state": "OK", "why": "", "value": predict(coef, x_now), "n_fit": len(y),
+            "inputs": {f"{sid}:{tr}:L{lag}": v for (sid, tr, lag), v in zip(ins, x_now)},
+            "persistence": targets[-1].value,
+            "trailing12": sum(u.value for u in targets[-12:]) / len(targets[-12:])}
+
+
+def preview(db: Session, label: str, variant: str, now: datetime) -> dict:
+    """What the rule gives TODAY for the next period, for a row with no written call. Never stored, never
+    judged. Refused when the calendar shows this period's release has passed (its first print is simply not
+    in the store yet) or when the release is overdue — a preview of a published number is not a forecast."""
+    spec = FAMILY[label]
+    freq = spec["freq"]
+    targets = transformed(prints_of(db, spec["target"][0]), spec["target"][1])
+    if not targets:
+        return {"state": NO_PRINTS, "why": f"no first print of {spec['target'][0]} is stored"}
+    period = next_period(targets[-1].period, freq)
+    pub_days = (SERIES.get(label) or {}).get("pub_days")
+    past = calendar_past_rows(db, label, now)
+    for e in past:
+        at = _utc(e.event_time)
+        if release_fits(period, freq, at.date(), pub_days):
+            return {"state": RELEASED_WAIT, "period": period,
+                    "why": f"the calendar shows this release on {at:%d %b %H:%M} UTC; its first print has not "
+                           f"reached the store yet, so no preview of a number already published"}
+    if overdue(period, freq, now.date(), pub_days):
+        return {"state": OVERDUE, "period": period,
+                "why": f"the release of {period:%Y-%m-%d} is overdue and the calendar holds no row for it; the "
+                       f"newest first print stored is {targets[-1].period:%Y-%m-%d} — no preview on a stale store"}
+    fit = fit_now(db, label, variant, targets, period, now.date())
+    if fit["state"] != "OK":
+        return {**fit, "period": period}
+    refs = [past[0].expected, past[0].previous] if past else []
+    return {**fit, "state": PREVIEW, "period": period, "refs": refs}
+
+
 def _cell(label: str, variant: str, state: str, why: str = "", **more) -> dict:
     return {"indicator": label, "variant": variant, "state": state, "why": why, **more}
 
@@ -185,32 +268,15 @@ def make_calls(db: Session, now: datetime | None = None, write: bool = True) -> 
                                    f"the release is {rel:%d %b %H:%M} UTC; a call is made at least {LEAD_HOURS} h "
                                    f"before it or not at all", **base))
                 continue
-            ins = inputs_for(variant, spec)
-            cache = {(sid, tr): transformed(prints_of(db, sid), tr) for sid, tr, _ in ins}
-            day = today + timedelta(days=1)                       # inputs published on or before today
-            pseudo = Print(period, float("nan"), day)
-            x_now = _row(ins, cache, freq, pseudo)
-            if x_now is None:
-                missing = [f"{sid} ({tr}, lag {lag})" for sid, tr, lag in ins
-                           if _row([(sid, tr, lag)], cache, freq, pseudo) is None]
-                cells.append(_cell(label, variant, WAITING,
-                                   "not published yet for this period: " + ", ".join(missing), **base))
-                continue
-            X, y = [], []
-            for u in targets:
-                row = _row(ins, cache, freq, u)
-                if row is not None:
-                    X.append(row)
-                    y.append(u.value)
-            coef = ols(X, y) if len(y) >= MIN_FIT else None
-            if coef is None:
-                cells.append(_cell(label, variant, TOO_FEW, f"{len(y)} usable releases; the fit needs {MIN_FIT}", **base))
+            fit = fit_now(db, label, variant, targets, period, today)
+            if fit["state"] != "OK":
+                cells.append(_cell(label, variant, fit["state"], fit["why"], **base))
                 continue
             if not write:
                 cells.append(_cell(label, variant, READY, "every input is in; the next pass (every "
                                    f"{RUN_EVERY_H} h) writes the call", **base))
                 continue
-            value = predict(coef, x_now)
+            value = fit["value"]
             consensus = to_raw(label, ev.expected)
             delta, n_sur = _surprise_delta(db, label)
             if consensus is None:
@@ -221,13 +287,12 @@ def make_calls(db: Session, now: datetime | None = None, write: bool = True) -> 
             else:
                 side = "ABOVE" if value > consensus + delta else "BELOW" if value < consensus - delta else "NO CALL"
                 note = f"noise band ±{delta:.4g} around the market's forecast"
-            inputs = {f"{sid}:{tr}:L{lag}": v for (sid, tr, lag), v in zip(ins, x_now)}
+            inputs = dict(fit["inputs"])
             inputs["_release"] = {"title": ev.title, "at": rel.isoformat(), "expected": ev.expected, "previous": ev.previous}
             db.add(MacroNowcast(kind="live", segment="", indicator=label, variant=variant, config_hash=CONFIG_HASH,
                                 for_period=period, release_at=rel.date(), made_as_of=today, made_at=now,
-                                inputs=inputs, n_fit=len(y), value=value, consensus=consensus, side=side,
-                                baselines={"persistence": targets[-1].value,
-                                           "trailing12": sum(u.value for u in targets[-12:]) / len(targets[-12:])},
+                                inputs=inputs, n_fit=fit["n_fit"], value=value, consensus=consensus, side=side,
+                                baselines={"persistence": fit["persistence"], "trailing12": fit["trailing12"]},
                                 note=note[:255]))
             db.commit()
             cells.append(_cell(label, variant, MADE, f"made {now:%d %b %H:%M} UTC", new=True, **base))
@@ -373,10 +438,23 @@ def _row_view(db: Session, label: str, cells: dict, now: datetime) -> dict:
         # no open call: the record shown is the rule that has one
         variant, note = "persist", f"the {shown} rule has no judged call yet; the persistence rule's record is shown"
     r = open_rows.get(variant)
+    pv = None
+    if r is None and (cells.get((label, shown)) or {}).get("state") not in (STALE, NO_PRINTS):
+        # no written call for this release: what the rule gives today, the shown rule first, else persistence
+        first = preview(db, label, shown, now)
+        if first["state"] == PREVIEW or shown == "persist":
+            pv, variant, note = first, shown, ""
+        else:
+            second = preview(db, label, "persist", now)
+            if second["state"] == PREVIEW:
+                pv, variant = second, "persist"
+                note = f"the {shown} rule is waiting — {first['state'].lower()}: {first['why']}"
+            else:
+                pv, variant, note = first, shown, ""
     cell = cells.get((label, variant)) or {}
     out = {"label": label, "unit": unit, "variant": variant, "variant_note": note, "ours": None, "market": None,
            "same_as_last": None, "average_12": None, "period": None, "release_at": None, "made_at": None,
-           "gap_to_market": None, "side": None, "side_note": "", "inputs": [],
+           "gap_to_market": None, "side": None, "side_note": "", "inputs": [], "preview": False,
            "definition": definition_of(label), "same_measure": FAMILY[label]["target"][1] == "level",
            "state": cell.get("state") or NO_PRINTS, "why": cell.get("why") or "",
            "test_verdict": _test_verdict(db, label, variant), "record": record_of(db, label, variant), "history": [],
@@ -397,6 +475,16 @@ def _row_view(db: Session, label: str, cells: dict, now: datetime) -> dict:
             zero = display(label, 0.0, refs)
             out["gap_to_market"] = ("the same as the market's forecast, at the calendar's precision" if gap == zero
                                     else f"{gap} {'above' if d > 0 else 'below'} the market's forecast")
+    elif pv is not None and pv["state"] == PREVIEW:
+        refs = pv["refs"]
+        out.update(state=PREVIEW, preview=True,
+                   why=(f"computed now from figures published up to {now:%d %b}; not written, not judged. The call "
+                        f"is written when the calendar shows this release ({cell.get('why') or 'not yet'})"),
+                   ours=display(label, pv["value"], refs), same_as_last=display(label, pv["persistence"], refs),
+                   average_12=display(label, pv["trailing12"], refs), period=_period_text(pv["period"], freq),
+                   inputs=[{"input": k, "value": v} for k, v in pv["inputs"].items()])
+    elif pv is not None and pv["state"] in (RELEASED_WAIT, OVERDUE):
+        out.update(state=pv["state"], why=pv["why"], period=_period_text(pv["period"], freq))
     elif cell.get("for_period"):
         out["period"] = _period_text(cell["for_period"], freq)
     done = (db.query(MacroNowcast)
@@ -432,6 +520,7 @@ def panel(db: Session, now: datetime | None = None) -> dict:
     all_labels = [lab for _c, pats in CATEGORIES for _p, lab, _h in pats]
     return {"rule": RULE, "config_hash": CONFIG_HASH, "as_of": now, "authority": AUTHORITY, "rows": rows,
             "made": sum(1 for r in rows if r["state"] == MADE),
+            "previews": sum(1 for r in rows if r["preview"]),
             "first_prints": {"newest_fetch": newest_fetch, "key_set": key,
                              "note": "" if key else "BB_FRED_API_KEY is not set: first prints are not refreshed, "
                                                     "so no new call can be made and none can be judged"},
@@ -440,7 +529,9 @@ def panel(db: Session, now: datetime | None = None) -> dict:
                                "have no official history to fit; the rest were not in the family)"},
             "how_to_read": ("Our number = a straight-line fit on the figures as FIRST published, using only what "
                             "was published before the call. Market = the calendar's forecast. Same as last = the "
-                            "previous first print. After the release: who was closer.")}
+                            "previous first print. After the release: who was closer. A row marked PREVIEW "
+                            "is the number the rule gives today, before the calendar shows the release: it is "
+                            "recomputed on every page load, written nowhere and never judged.")}
 
 
 # ── the sweeper's job ─────────────────────────────────────────────────────────────────────────

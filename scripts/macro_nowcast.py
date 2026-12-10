@@ -66,8 +66,10 @@ def main(argv=None) -> int:
             print(f"live nowcast: {res['refresh']} · scored {res['scored']} · new calls {res['new_calls']}")
             for r in panel(db)["rows"]:
                 if r["ours"]:
-                    print(f"  {r['label']:24} {r['period']:>22} | ours {r['ours']} | market {r['market'] or '-'} "
-                          f"| same as last {r['same_as_last']} | rule {r['variant']} | record n={r['record']['n']}")
+                    kind = "PREVIEW (not written)" if r["preview"] else "CALL"
+                    print(f"  {r['label']:24} {r['period']:>22} | {kind} ours {r['ours']} | market {r['market'] or '-'} "
+                          f"| same as last {r['same_as_last']} | 12-avg {r['average_12']} | rule {r['variant']} "
+                          f"| record n={r['record']['n']}")
                 else:
                     print(f"  {r['label']:24} {(r['period'] or '-'):>22} | {r['state']}: {r['why'][:150]}")
             return 0
