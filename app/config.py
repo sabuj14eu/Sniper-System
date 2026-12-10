@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     terminal_key: str = ""
     news_pull_in_app: bool = True      # v5.81 — headline feeds fetched by the app's sweeper every 15 min
     macro_pull_in_app: bool = True     # v5.136 — FRED macro series (actuals behind the calendar), pulled by the sweeper every 6 h
+    nowcast_live_in_app: bool = True   # v5.275 — our own number before each release (first prints via the FRED API key), every 6 h
     stress_pull_in_app: bool = True    # v5.268 — the Stress Monitor's own FRED series (VIX, credit spread, SOFR, IORB, Brent), every 6 h
     cot_pull_in_app: bool = True       # v5.109 — the CFTC Commitments of Traders rows, fetched by the sweeper (weekly data, checked every 12 h)
     # v5.26 STARTUP SCHEMA GUARD. "down" (default): a model column the
