@@ -1,3 +1,21 @@
+## 2026-12-10 (macro window, 23:50 UTC) — 5.276 IS MERGED ON HIS WORD ("marge if done", head `8352b94`), NOT ON THE BOX UNTIL N4 IS READ BACK. THE MT5 CALENDAR PIPE WORKS BUT CARRIES NO ACTUAL: 0 OF 450. READ THIS ENTRY FIRST
+
+- **THE BOT WINDOW TOOK THE MT5 CALENDAR EXPORT** (their note 23:04 UTC, brother-developer
+  `docs/MESSAGE_TO_UI_SIDE_2026-12-10_A.md`; host `C:\MT5_sensor`). Both file hashes confirmed on production.
+- **Y9 (their one real run, 23:41 UTC), read:** `received 450, STORED 450, unchanged 0, rejected 0, unverified
+  clock 0, with actual 0`. The pipe and the clock are proven.
+- **R4 (read-only count of the store on the box, 23:46 UTC), read:** `PAST rows 153 | actual 0 | forecast 79 |
+  previous 105`, `FUTURE rows 297 | actual 0`, window 7 Dec 22:00 -> 17 Dec 23:30. Releases hours old (Cleveland
+  Fed Median CPI 10 Dec 16:00, forecast 0.3, previous 0.3) have no actual. Forecast and previous pass through the
+  same `Num()` path, so the export file is not the first suspect: **that terminal's calendar holds no actual.**
+  CAUSE NOT KNOWN. Next witness is theirs: the Calendar tab of the `C:\MT5_sensor` terminal — does it show an
+  actual for a release of today? Asked of them: do not make the service permanent before that is known.
+- **MY EARLIER ENTRIES OVERSTATED THIS.** They say the export "fills" the scorecard rows. In code
+  `macro_scorecard.py` does not read `mt5_calendar_values`; only `GET /api/v1/news/calendar` (`mt5_actual`) does.
+  Filling the nine rows (ISM x4, UMich, CB, NAHB, Pending Home Sales, ADP Weekly) needs a platform build
+  (part 2) — NOT APPROVED, and pointless while the store holds no actual.
+- R4 is stored at no path in the repo (a one-off count); the numbers above are its whole output that matters.
+
 ## 2026-12-10 (macro window, 22:50 UTC) — 5.275 IS ON THE BOX (N3 READ: `app 5.275  sweeper 5.275  head e283a4a`, 0 TRACEBACKS, `16 of 16 series refreshed`). NINE ROWS OF "NOT IN THE CALENDAR", SO HE SAW NO NUMBER. 5.276 (THE PREVIEW) IS BUILT ON HIS WORD, NOT MERGED. READ THIS ENTRY FIRST
 
 - **CLOSED on the box, proof = his N3 paste (pasted twice, same run):** 5.275 runs; the FRED key is set and all 16
