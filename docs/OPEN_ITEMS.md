@@ -1,11 +1,11 @@
-## 2026-12-10 (macro window, 22:40 UTC) — THE WINDOW WAS REOPENED BY HIS WORD. 5.275 IS BUILT (OUR OWN NUMBER BEFORE EACH RELEASE, ON `/macro`), NOT MERGED, NOT ON THE BOX. HIS QUESTION ABOUT US30 IS ANSWERED, NOTHING BUILT FOR IT. READ THIS ENTRY FIRST
+## 2026-12-10 (macro window, 22:10 UTC) — THE WINDOW WAS REOPENED BY HIS WORD. 5.275 IS BUILT (OUR OWN NUMBER BEFORE EACH RELEASE, ON `/macro`), NOT MERGED, NOT ON THE BOX. HIS QUESTION ABOUT US30 IS ANSWERED, NOTHING BUILT FOR IT. READ THIS ENTRY FIRST
 
-- **A FAULT OF MINE, SAID:** at ~21:50 UTC I told him "the system does not predict the number itself; that would be a
+- **A FAULT OF MINE, SAID:** shortly after 21:47 UTC (times in this entry are this window's clock, approximate) I told him "the system does not predict the number itself; that would be a
   new build". False: `macro_nowcast.py` (5.195, his yes of 6 Nov, spec in brother-developer
   `docs/MACRO_NOWCAST_SPEC_2026-11-06.md`) does exactly that, and its P1 test found no rule with skill, so no number
   was shown. I had not read it. He approved a build on my wrong sentence; what was built is the spec's own live
   stage, on the frozen family, and the CHANGELOG says the number is UNPROVEN and why.
-- **HIS WORD (≈22:00 UTC):** "build honest this number showing in system then i can see. It should not need 100%
+- **HIS WORD (between 21:48 and 22:00 UTC):** "build honest this number showing in system then i can see. It should not need 100%
   correct … approve to build." This lifts the freeze for THIS build and overrides the spec's gate (number only after
   skill) for DISPLAY on `/macro`. It does not make the number a signal, and the Evidence Board still makes no call.
 - **5.275, CHANGELOG has the detail and block N3.** NOT SEEN on the box, all of it: whether `BB_FRED_API_KEY` is still
@@ -18,7 +18,7 @@
 - **Open, his to decide, not built:** the 24 of 33 scorecard rows with no rule; a feed route / the Terminal; the
   above/below-the-market side (needs 12 scored calls per indicator); showing the number on the release card (the
   card says "not a forecast" and a guard forbids the Evidence Board a call — the code would move, not the guard).
-- **HIS QUESTION (≈22:30 UTC): "Today US30 down nearly 4% but this system did not print any signal or any message."**
+- **HIS QUESTION (before 22:08 UTC, while the build ran): "Today US30 down nearly 4% but this system did not print any signal or any message."**
   Read in the code, nothing changed: the platform has NO alarm for a large price move — none was ever built. Messages
   go out for mirrored signals, the EA's watch-only notes and the live board's setups, all of which start from a
   sensor firing; a fall is not a setup. The Stress Monitor and the news box change on their pages and send nothing.
