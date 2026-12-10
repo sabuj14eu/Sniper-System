@@ -1,3 +1,27 @@
+## 5.274 — the quick view's news box names its headline, and every indicator is named once (`market-intel-v1`, two display faults of 5.273)
+
+**No schema change. No migration.** Display only; no key added or removed, no rule changed. Both faults were read
+on the box in Shyam's paste of the page, 2026-12-10 16:27 UTC, an hour after 5.273 went on.
+
+- **The news box printed `HIGH` and nothing after it.** A news fact carries `headline`; the box read `title`. The
+  5.273 test handed the box a dict with the key the box wanted, so it passed while the page was wrong. The new test
+  builds the box from the real news board.
+- **A row was named twice in "not counted".** Labor read `6 of 7 indicators counted · not counted: 1 not the latest
+  release · 1 unverified figure` — one row (ADP Weekly), both labels, 8 of 7. Each indicator is now counted, or not
+  counted for its FIRST reason (not the latest release · unverified figure · unchanged · no figure yet · scheduled ·
+  not in the calendar window), so the line always adds up. The scorecard below the boxes was never wrong.
+
+**Read from the same paste, nothing built (his to decide — see OPEN_ITEMS):** PCE and ISM Services Employment can
+never fill (the calendar feed carries no such row); Trade Balance is empty because the only row in the window is
+the advance "Goods Trade Balance", a different report, correctly refused.
+
+**Tests** — `tests/test_market_intel_5273.py` (+2, 12 in all).
+
+**Box update — one line, guarded (stops unless the checkout tracks the production branch and the app reports 5.273
+or 5.274; RESTARTS app and sweeper).** Block N2:
+
+    cd /srv/brotherbot && echo "== N2: update the box to 5.274 and print the six boxes (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.273" ] || [ "$v" = "5.274" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.274"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { docker compose exec -T app python -c "from datetime import datetime, timezone as tz; from app.database import SessionLocal as S; from app.services import evidence_board as eb; db=S(); now=datetime.now(tz.utc); p=eb.panel(db, now); q=p['intel']; print('-- quick view', q['rule'], 'as of', now.strftime('%d %b %H:%M'), 'UTC | board word:', p['summary']['word'], '| fault:', q['fault'] or 'none', '--'); [print(' ', x['label'].ljust(26), x['word'].ljust(12), '|', x['coverage'], '| not counted:', ', '.join(x['not_counted']) or '-', '| lead:', x['lead'][:90] or '-') for x in q['boxes']]; print('-- each macro box adds up (counted + not counted = indicators):', [int(x['coverage'].split(' ')[0]) + sum(int(y.split(' ')[0]) for y in x['not_counted']) == int(x['coverage'].split(' ')[2]) for x in q['boxes'] if x['kind']=='macro']); db.close()" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== N2 done ==" ; } || echo "== N2 STOPPED: a check or a step above failed; nothing after it ran =="
+
 ## 5.273 — the Evidence Board opens with a quick view (six boxes, then one card per upcoming release); a productivity release is no longer read as payrolls; "If the forecasts hold" counts releases still ahead (`market-intel-v1`, `macro-scorecard-v6`)
 
 **No schema change. No migration.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Display and
