@@ -109,7 +109,7 @@ def test_the_pasted_board_at_published_precision_and_who_may_vote(client):
         _index(db, src.SERIES["PPI Core"]["fred"], october, 0.326442)
         _index(db, src.SERIES["PPI"]["fred"], october, 0.347529)
         cat, rows = _inflation(db)
-        assert RULE == "macro-scorecard-v5"
+        assert RULE == "macro-scorecard-v6"     # v5.273: the payrolls matcher and the ahead count
 
         # 1 — published precision decides the direction; the computed figure is kept as it was
         core = rows["CPI Core"]

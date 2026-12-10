@@ -1,3 +1,21 @@
+## 2026-12-10 (macro window, 16:30 UTC) — HIS WORD: "All make good then marge then give final udate command". THE PAYROLLS MATCHER AND THE FORECAST LINE ARE CORRECTED IN 5.273. NOT ON THE BOX UNTIL N1 IS READ BACK
+
+- **R2 on the box (15:57 UTC) confirmed the finding below:** `08 Dec 13:30 Revised Nonfarm Productivity q/q | prev 3.6%
+  exp 4.5%`; the real release `04 Dec 13:30 Non-Farm Employment Change | prev 165K exp 92K`; `12 of 32 NFP rows` in
+  the reaction table are productivity releases.
+- **CLOSED in code, proof `tests/test_macro_fixes_5273.py`:** the three matchers; the "still ahead" count.
+  **OPEN on the box:** N1 must print `after: reaction rows filed as NFP 20 | of which productivity 0` and
+  `-- payrolls row: Non-Farm Employment Change | 04 Dec 13:30 | … prev 165K exp 92K`.
+- **Expected to change on his screen:** Labor's 🔮 line (it counted the productivity forecast as Bullish); every 🔮
+  line now counts releases ahead only, so on a day with nothing scheduled it reads "no release ahead with a
+  forecast". NFP history counts on the release card fall by the 12 removed rows, and some real rows that were
+  "overlapping" only because of a productivity release become clean again.
+- **NOT corrected, on purpose:** `market_map` still maps a "NONFARM" title to its symbols for the news gate — a
+  productivity release IS a USD release, and changing which events gate entries is a risk decision, his word.
+- **STILL OPEN from the paste:** eight rows with no official series (the MT5 calendar export on the Windows box);
+  PCE / ISM Services Employment / Trade Balance NOT_IN_WINDOW — N1 prints the calendar titles that could feed them.
+- The stress words on the card, the rate decision's arrow and a probability column stay his to decide (16:00 entry).
+
 ## 2026-12-10 (macro window, 16:10 UTC) — HIS PASTE OF THE WHOLE SCORECARD, READ: ONE ROW IS VERY LIKELY THE WRONG RELEASE (NON-FARM PAYROLLS = NONFARM PRODUCTIVITY). NOT FIXED — HIS WORD
 
 - **What his paste shows:** `Non-Farm Payrolls · 08 Dec 13:30 · latest -6.0K · previous 3.6% · expected 4.5% · USD Bearish /

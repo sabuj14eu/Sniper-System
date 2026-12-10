@@ -59,7 +59,7 @@ from app.models.trading import EconomicEvent
 from app.services.market_time import aware
 from app.services.news_state import calendar_facts
 
-RULE = "macro-scorecard-v5"
+RULE = "macro-scorecard-v6"
 
 # Why a cell is empty. The whole point of v5.48: "UNKNOWN" was one word
 # for four different situations, and they do not share a fix.
@@ -105,7 +105,10 @@ CATEGORIES = [
     ("Labor market", [
         (r"\badp\b.*weekly|weekly.*\badp\b", "ADP Weekly", True),
         (r"\badp\b", "ADP Employment", True),
-        (r"^(?!.*\badp\b).*non-?farm", "Non-Farm Payrolls", True),
+        # v5.273 — "Revised Nonfarm Productivity q/q" is another report (quarterly, in percent). The
+        # old pattern took any title with "nonfarm": on 2026-12-08 the row showed the productivity
+        # release's date, previous and forecast beside the payrolls figure, and voted.
+        (r"^(?!.*\badp\b)(?!.*productiv).*(non-?farm|payroll)", "Non-Farm Payrolls", True),
         (r"unemployment rate", "Unemployment Rate", False),
         (r"average hourly earnings", "Avg Hourly Earnings MoM", True),
         (r"jobless claims|unemployment claims", "Initial Jobless Claims", False),
@@ -496,12 +499,22 @@ def board(db: Session, now: datetime | None = None,
         f_bull, f_bear = fwd.count(BULLISH), fwd.count(BEARISH)
         forecast = (UNKNOWN if not fwd else BULLISH if f_bull > f_bear
                     else BEARISH if f_bear > f_bull else NEUTRAL)
+        # v5.273 — the same count over releases STILL AHEAD (`next_implies`: the pending release's own
+        # consensus vs its previous). `forecast*` above also counts the forecasts of releases that have
+        # already printed — on the afternoon of a CPI it "forecast" that CPI. Appended keys; the old
+        # ones are untouched and the page names them as settled.
+        ahead = [r["next_implies"] for r in ordered if r["next_implies"] in (BULLISH, BEARISH)]
+        a_bull, a_bear = ahead.count(BULLISH), ahead.count(BEARISH)
+        ahead_verdict = (UNKNOWN if not ahead else BULLISH if a_bull > a_bear
+                         else BEARISH if a_bear > a_bull else NEUTRAL)
         counts = {s: sum(1 for r in ordered if r["state"] == s)
                   for s in (RELEASED, SCHEDULED, NO_FIGURE, NOT_IN_WINDOW)}
         cats.append({"name": cat_name, "rows": ordered, "verdict": verdict,
                      "n": len(known), "bullish": bull, "bearish": bear,
                      "forecast": forecast, "forecast_n": len(fwd),
                      "forecast_bullish": f_bull, "forecast_bearish": f_bear,
+                     "ahead": ahead_verdict, "ahead_n": len(ahead),
+                     "ahead_bullish": a_bull, "ahead_bearish": a_bear,
                      "states": counts, "unverified": unverified, "superseded": superseded_n,
                      "missing": [r["label"] for r in ordered if r["state"] == NOT_IN_WINDOW]})
     return {"rule": RULE, "as_of": now, "lookback_days": lookback_days,
