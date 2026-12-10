@@ -2028,6 +2028,42 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
 - **Law learned: when two numbers disagree by rounding, do not pick a rounding — say a clock time.** The
   rounding inside `news_state` decides when BLOCK begins; moving it to match a list would have moved a threshold.
 
+## 15ax. THE MACRO WINDOW — 10 DEC 2026 (17:00 UTC): **5.272 AND 5.273 ARE ON THE BOX AND WITNESSED; 5.274 IS MERGED ON HIS WORD, N2 GIVEN, NOT WITNESSED.** READ THIS ONE FIRST, THEN THE TOP FIVE ENTRIES OF OPEN_ITEMS. The next prompt is `docs/NEXT_WINDOW_PROMPTS.md` §Q
+
+- **What this window was:** one day on the macro pages, every step started by a paste of his screen. 5.272 the
+  scorecard (published precision, a superseded release does not vote, the rate decision's official figure); 5.273
+  the Evidence Board quick view (six boxes + a card per upcoming release, `market-intel-v1`), the payrolls matcher
+  (`macro-scorecard-v6`, 12 reaction rows pruned on the box), the forecast line counting releases ahead; 5.274 two
+  display faults of 5.273's boxes. Pull requests 190, 191, 192, 193. Blocks M1, R1, R2, N1, N2 are in CHANGELOG /
+  OPEN_ITEMS, each as the tested text.
+- **State:** box `app 5.273  sweeper 5.273  head dddd170` (his N1 paste, 16:27 UTC). 5.274 is display only. He said
+  he reports only if N2 shows an error — so silence after N2 is NOT a witness; if the next window needs 5.274
+  proven, ask for N2's last three lines.
+- **Owed / open:** R1 (the rate decision's official figure, waits on FRED's 10 Dec row); the release card has never
+  been seen with a real release (the calendar held none ahead) — first witness is next week's calendar; the
+  "his to decide" lists of the 14:45, 16:00, 16:30 and 16:50 entries; the MT5 calendar export on the Windows box
+  (it fills eight scorecard rows AND the Terminal's "Actual —"). Window S's thread is untouched: W18 from 12 Dec (15av).
+- **The freeze stands until 6 Jan 2027.** Every build today was lifted by his own words for that build only.
+- **Law learned: A TEST FED THE SHAPE THE CODE WANTS PROVES THE CODE AGREES WITH ITSELF.** The news box read `title`;
+  the test handed it a dict with `title`; the page printed "HIGH" and nothing after it. Build the input from the
+  real producer (`news_facts.board`), not from a dict typed beside the assertion.
+- **Law learned: WHEN A STANDING GUARD FAILS ON NEW CODE, THE CODE MOVES.** The first quick view read the Stress
+  Monitor and said "no probability". Three guards failed (two fences, one wording rule). None was edited; the card
+  links to `/stress` and says "not a probability". Widening a fence is his decision, asked as a question.
+- **Law learned: READ A PASTED ROW FOR ITS UNITS.** `latest -6.0K · previous 3.6% · expected 4.5%` is two releases
+  under one label. It was on his screen in the first paste of the day and I read past it twice. A matcher that
+  takes a word ("nonfarm") takes every report that has the word: three matchers had the same fault.
+- **Law learned: A LONG BLOCK IS NEVER TYPED INTO THE CHAT.** I mistyped M1's last line copying it. Since then the
+  hand-over is one short command that runs the merged, tested block out of the CHANGELOG on the box
+  (`git show origin/<branch>:docs/CHANGELOG.md | grep -m1 '<block title>' | sed 's/^    //' | bash`), and the
+  merged text is diffed against the tested file before it is given.
+- **Law learned: THE TEST DATABASE IS SHARED AND "NOW" IS SHARED TOO.** A test that seeds a headline at the real
+  clock becomes the newest event of every news test after it (four failed). Seed years away, or delete in `finally`.
+- **Law learned: NEVER RUN TWO pytest PROCESSES IN ONE CHECKOUT.** The fixture deletes and rebuilds
+  `test_brotherbot.db`; a focused run during a full run corrupts the full run silently.
+- **This sandbox:** FRED and the page's CSS host are blocked, so no official figure can be checked here and no
+  screenshot is true to the page. Say so; the box is the witness.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

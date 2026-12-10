@@ -104,16 +104,30 @@ def _category_box(cat: dict, now: datetime) -> dict:
     else:
         word, tone, text = "UNKNOWN", "unknown", ("No validated release in the window — UNKNOWN, not Neutral: "
                                                  "this is the absence of a reading.")
-    not_counted = []
-    unchanged = sum(1 for r in rows if r.get("released") and r.get("validated") and not r.get("superseded")
-                    and r.get("vs_previous") == NEUTRAL)
-    for k, label in ((cat.get("superseded", 0), "not the latest release"), (unchanged, "unchanged"),
-                     (cat.get("unverified", 0), "unverified figure"),
-                     (sum(1 for r in rows if r.get("state") == NO_FIGURE and not r.get("superseded")), "no figure yet"),
-                     (sum(1 for r in rows if r.get("state") == SCHEDULED), "scheduled, not released"),
-                     (len(cat.get("missing") or []), "not in the calendar window")):
-        if k:
-            not_counted.append(_plural(k, label))
+    # v5.274 — every indicator is named ONCE: counted, or not counted for its FIRST reason below. A row that
+    # was both "not the latest" and "unverified" was named under both, and Labor read 8 of 7 on the box.
+    reasons = ("not the latest release", "unverified figure", "unchanged", "no figure yet",
+               "scheduled, not released", "not in the calendar window", "no direction")
+    tally = dict.fromkeys(reasons, 0)
+    counted_ids = {id(r) for r in counted}
+    for r in rows:
+        if id(r) in counted_ids:
+            continue
+        if r.get("superseded"):
+            tally["not the latest release"] += 1
+        elif r.get("released") and not r.get("validated"):
+            tally["unverified figure"] += 1
+        elif r.get("released") and r.get("vs_previous") == NEUTRAL:
+            tally["unchanged"] += 1
+        elif r.get("state") == NO_FIGURE:
+            tally["no figure yet"] += 1
+        elif r.get("state") == SCHEDULED:
+            tally["scheduled, not released"] += 1
+        elif not r.get("released"):
+            tally["not in the calendar window"] += 1
+        else:
+            tally["no direction"] += 1
+    not_counted = [_plural(k, label) for label, k in tally.items() if k]
     periods = [aware(r["period"]) for r in counted if r.get("period")]
     nxt = None
     ahead = sorted((r for r in rows if r.get("next_at") and aware(r["next_at"]) >= now),
@@ -126,7 +140,7 @@ def _category_box(cat: dict, now: datetime) -> dict:
                "implies": r.get("next_implies", "UNKNOWN")}
     return {"key": cat["name"].lower().replace(" & ", "-").replace(" ", "-"), "label": cat["name"], "kind": "macro",
             "word": word, "tone": tone, "text": text,
-            "coverage": f"{n} of {len(rows)} indicators counted",
+            "coverage": f"{len(counted)} of {len(rows)} indicators counted",
             "up": [r["label"] for r in counted if r["vs_previous"] == BULLISH],
             "down": [r["label"] for r in counted if r["vs_previous"] == BEARISH],
             "not_counted": not_counted, "newest": max(periods) if periods else None, "next": nxt, "lead": ""}
@@ -154,7 +168,9 @@ def _news_box(news: dict) -> dict:
     return {"key": "news", "label": NEWS_LABEL, "kind": "news", "word": word, "tone": tone, "text": text,
             "coverage": f"{cur} current · {rec} recent · {total} events",
             "up": [], "down": [], "not_counted": [], "newest": None, "next": None,
-            "lead": f"{lead.get('impact_class') or ''} · {lead.get('title') or ''}".strip(" ·") if lead else "",
+            # v5.274 — a news fact carries `headline`; the box read `title` and printed the severity alone
+            "lead": (f"{lead.get('impact_class') or 'UNKNOWN'} · {lead['headline']}" if lead and lead.get("headline")
+                     else ""),
             "feed_age_min": feed.get("age_min")}
 
 

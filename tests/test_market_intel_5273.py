@@ -73,7 +73,7 @@ def test_six_boxes_five_categories_and_the_news_feed_each_with_its_word_and_what
     ]}
     news = {"counts": {"events": 4, "current": 2, "recent": 1, "stale": 1},
             "feed": {"state": "LIVE", "age_min": 12, "note": ""},
-            "events": [{"title": "Strait closed to tankers", "impact_class": "HIGH",
+            "events": [{"headline": "Strait closed to tankers", "impact_class": "HIGH",
                         "freshness": {"state": "CURRENT"}}]}
     bx = boxes(sc, news, NOW)
 
@@ -252,3 +252,54 @@ def test_a_fault_in_the_quick_view_is_said_and_the_board_still_answers(client, u
     html = user_client.get("/evidence-board")
     assert html.status_code == 200 and "quick view unavailable" in html.text
     assert client.get("/api/v1/evidence/board", headers=H).status_code == 200
+
+
+# ── v5.274 — two faults of the quick view, read on the box on 2026-12-10 ───────────────────────
+def test_the_news_box_names_the_headline_of_the_real_news_board(client):
+    """The box read `title`; a news fact carries `headline`. The first test above handed the box a dict
+    with the key the box wanted, so it passed while the page printed "HIGH" and nothing after it. This
+    one builds the box from the real board."""
+    from datetime import timedelta
+
+    from app.models.trading import GeoEvent
+    from app.models.user import utcnow
+    from app.services.market_intel import boxes
+    from app.services.news_facts import board as news_board
+
+    now = utcnow()
+    with SessionLocal() as db:
+        db.query(GeoEvent).filter(GeoEvent.source == "t5274").delete(synchronize_session=False)
+        db.add(GeoEvent(headline="Pipeline shut after blast, exports suspended", source="t5274",
+                        url="https://t5274.example/1", published_at=now - timedelta(minutes=5), fetched_at=now,
+                        category="CONFLICT", severity="HIGH", affected_symbols=["OIL", "GOLD"], mapping_note=""))
+        db.commit()
+        try:
+            nb = boxes({"categories": []}, news_board(db, "", now), now)[-1]
+        finally:
+            # the test database is shared: a headline left here becomes the newest event of every news test after it
+            db.query(GeoEvent).filter(GeoEvent.source == "t5274").delete(synchronize_session=False)
+            db.commit()
+    assert nb["word"] == "ACTIVE"
+    lead = nb["lead"]
+    assert " · " in lead and len(lead.split(" · ", 1)[1]) > 10        # a severity AND a headline, never a bare word
+    assert not lead.endswith("·")
+
+
+def test_every_indicator_is_named_once_counted_or_not():
+    """Labor on the box: `6 of 7 indicators counted · not counted: 1 not the latest release · 1 unverified
+    figure` — one row (ADP Weekly) named twice, so the line added up to 8 of 7."""
+    from app.services.market_intel import boxes
+
+    t = datetime(2034, 2, 13, 13, 30, tzinfo=UTC)
+    rows = [_row("ISM Manufacturing", "USD Bullish", validated=False, superseded=True, period=t),      # both at once
+            _row("ISM Services", "USD Bearish", validated=False, superseded=True, period=t),
+            _row("UMich", "USD Bearish", validated=False, period=t),                                # unverified only
+            _row("GDP", "USD Bullish", period=t), _row("Durable Goods", "USD Bearish", period=t),
+            _row("Industrial Production", "USD Bearish", period=t),
+            _row("Trade Balance", "UNKNOWN", released=False)]
+    cat = _cat("Manufacturing & services", "USD Bearish", 1, 2, rows, superseded=2, missing=["Trade Balance"])
+    cat["unverified"] = 3
+    b = boxes({"categories": [cat]}, {"counts": {}, "feed": {"state": "LIVE"}, "events": []}, NOW)[0]
+    assert b["coverage"] == "3 of 7 indicators counted"
+    assert b["not_counted"] == ["2 not the latest release", "1 unverified figure", "1 not in the calendar window"]
+    assert 3 + sum(int(x.split(" ", 1)[0]) for x in b["not_counted"]) == len(rows)

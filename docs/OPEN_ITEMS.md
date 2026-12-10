@@ -1,3 +1,25 @@
+## 2026-12-10 (macro window, 16:50 UTC) — 5.273 IS ON THE BOX (N1 READ: `app 5.273  sweeper 5.273  head dddd170`, 0 TRACEBACKS). TWO DISPLAY FAULTS OF MINE SEEN IN HIS PASTE, CORRECTED IN 5.274 — NOT ON THE BOX UNTIL N2 IS READ BACK
+
+- **CLOSED on the box, proof = his N1 paste (16:27 UTC):** `pruned 12 row(s)` · `after: reaction rows filed as NFP 20 |
+  of which productivity 0` · `64 rows re-marked` · `payrolls row: Non-Farm Employment Change | 04 Dec 13:30 | latest
+  -6K prev 165K exp 92K | USD Bearish / USD Bearish` · scorecard `macro-scorecard-v6` · quick view `fault: none`.
+- **The boxes agree with the scorecard below them, row for row** (Consumer 0/2, Labor 2/4, Inflation 1/4, Housing
+  2/2, Manufacturing & services 1/2) — checked against his paste of the tables.
+- **"still ahead: n 0" in every category and no release card:** the calendar (posted 11 min before) holds no USD
+  release with a forecast in the next 7 days. Stored fact, not a fault. NOT SEEN: the card with a real release —
+  first witness will be the next week's calendar.
+- **Two faults of mine in 5.273, both display:** the news box's headline (`title` vs `headline`) and a row named
+  twice in "not counted". CHANGELOG 5.274. **OPEN:** N2 must print six lines whose news line has a headline after
+  `lead:` and `adds up: [True, True, True, True, True]`.
+- **The three empty rows, cause now SEEN (N1's own line):** the calendar holds `Core PCE Price Index m/m` only (no
+  headline PCE row, ever), `ISM Services PMI` only (no employment row, ever), and `Goods Trade Balance` (the advance
+  report; the full Trade Balance is not in the 45-day window). **His to decide:** fill PCE from the official series
+  at the Core PCE release time (same report); drop or keep the ISM Services Employment row.
+- **Two boxes stand on little:** Manufacturing & services 3 of 8 (no ISM — proprietary), Consumer 2 of 4 (retail
+  sales of 17 Nov only). The page says so beside the word. The cure is the MT5 calendar export on the Windows box.
+- `117 without closed bars` in the reactions line: (release, asset) pairs older than the stored candles — a data
+  fact that predates this work, not looked into here.
+
 ## 2026-12-10 (macro window, 16:30 UTC) — HIS WORD: "All make good then marge then give final udate command". THE PAYROLLS MATCHER AND THE FORECAST LINE ARE CORRECTED IN 5.273. NOT ON THE BOX UNTIL N1 IS READ BACK
 
 - **R2 on the box (15:57 UTC) confirmed the finding below:** `08 Dec 13:30 Revised Nonfarm Productivity q/q | prev 3.6%
