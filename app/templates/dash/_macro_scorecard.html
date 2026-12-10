@@ -16,6 +16,7 @@
     {{ cov.by_state.SCHEDULED }} scheduled ·
     {{ cov.by_state.NO_FIGURE }} no figure (of which {{ cov.missed }} MISSED while the calendar post was down) ·
     {{ cov.by_state.NOT_IN_WINDOW }} not in window, of {{ cov.indicators }} indicators.
+    {% if cov.superseded %}<b class="text-amber-300">{{ cov.superseded }} released row(s) are NOT THE LATEST release</b> (a newer release has no figure yet; not counted in any verdict).{% endif %}
     <span class="text-slate-500">{{ cov.note }}</span>
   </div>
 </div>
@@ -32,7 +33,7 @@
     <b class="text-white">{{ c.name }}</b>
     <span class="px-2 py-0.5 rounded text-xs font-bold
       {{ {'USD Bullish':'bg-emerald-500/15 text-emerald-300','USD Bearish':'bg-rose-500/15 text-rose-300','USD Neutral':'bg-slate-500/20 text-slate-200'}.get(c.verdict, 'bg-amber-500/15 text-amber-300') }}">
-      Verdict: {{ c.verdict }}{% if c.n %} · {{ c.bullish }}↑ {{ c.bearish }}↓ of n={{ c.n }} validated{% endif %}{% if c.unverified %} · {{ c.unverified }} unverified not counted{% endif %}</span>
+      Verdict: {{ c.verdict }}{% if c.n %} · {{ c.bullish }}↑ {{ c.bearish }}↓ of n={{ c.n }} validated{% endif %}{% if c.unverified %} · {{ c.unverified }} unverified not counted{% endif %}{% if c.superseded %} · {{ c.superseded }} not the latest release, not counted{% endif %}</span>
   </div>
   <table class="w-full text-sm">
     <thead class="text-[11px] uppercase text-slate-500"><tr>
@@ -49,16 +50,18 @@
         <span class="text-[10px] text-slate-600">{{ '↑ USD+' if r.higher_is_usd_bullish else '↓ USD+' }}</span></td>
       <td class="p-2 text-xs text-slate-400">
         {% if r.period %}{{ r.period.strftime('%d %b %H:%M') }}{% else %}—{% endif %}
-        {% if r.next_at and not r.released %}<span class="text-sky-400"> (due)</span>{% endif %}</td>
-      <td class="p-2 text-right font-mono text-slate-100">{{ r.actual or '·' }}</td>
+        {% if r.next_at and not r.released %}<span class="text-sky-400"> (due)</span>{% endif %}
+        {% if r.superseded %}<div class="text-[10px] text-amber-300" title="{{ r.newer_release_why }}">NOT THE LATEST — the {{ r.newer_release_at.strftime('%d %b %H:%M') }} release has no figure yet</div>{% endif %}
+        {% if r.next_at and r.released %}<div class="text-[10px] text-sky-400">next {{ r.next_at.strftime('%d %b %H:%M') }}{% if r.next_expected %} · consensus {{ r.next_expected }}{% endif %}{% if r.next_previous %} vs {{ r.next_previous }}{% endif %}</div>{% endif %}</td>
+      <td class="p-2 text-right font-mono text-slate-100"{% if r.actual and r.actual_published != r.actual %} title="computed from the official series: {{ r.actual }} — shown at the calendar's precision, as the release printed it"{% endif %}>{{ r.actual_published or r.actual or '·' }}</td>
       <td class="p-2 text-right font-mono text-slate-400" title="{{ r.previous_note or '' }}">{{ r.previous or '·' }}{% if r.prior_estimate %} <span class="text-slate-600" title="the calendar's previous: the earlier estimate of the same quarter, not a prior period">est. {{ r.prior_estimate }}</span>{% endif %}</td>
       <td class="p-2 text-right font-mono text-slate-400">{{ r.expected or '·' }}</td>
       {% for v in (r.vs_previous, r.vs_expected) %}
-      <td class="p-2 text-xs font-semibold {{ dir_style.get(v, 'text-amber-300') }}">{{ v }}</td>
+      <td class="p-2 text-xs font-semibold {{ 'text-slate-500' if r.superseded else dir_style.get(v, 'text-amber-300') }}">{{ v }}</td>
       {% endfor %}
       <td class="p-2 text-xs italic {{ dir_style.get(r.expected_implies, 'text-slate-600') }}">{{ r.expected_implies }}</td>
       <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ state_style[r.state] }}"
-            title="{{ r.state_note }}{% if r.actual_source %} · {{ r.actual_source }}{% endif %}">{{ r.state }}</span>{% if r.released and not r.validated %} <span class="text-[10px] text-amber-300" title="{{ r.actual_source }}">UNVERIFIED (lagged) — not counted</span>{% elif r.released and r.actual_source and r.actual_source != 'calendar feed' %} <span class="text-[10px] text-slate-500" title="{{ r.actual_source }}">{{ r.actual_source[:14] }}</span>{% endif %}{% if r.why_kind %} <span class="text-[10px] {{ 'text-rose-300' if r.why_kind == 'MISSED' else 'text-slate-400' }}" title="{{ r.why }}">{{ r.why_kind }}</span>{% endif %}</td>
+            title="{{ r.state_note }}{% if r.actual_source %} · {{ r.actual_source }}{% endif %}">{{ r.state }}</span>{% if r.released and not r.validated %} <span class="text-[10px] text-amber-300" title="{{ r.actual_source }}">UNVERIFIED (lagged) — not counted</span>{% elif r.released and r.actual_source and r.actual_source != 'calendar feed' %} <span class="text-[10px] text-slate-500" title="{{ r.actual_source }}">{{ r.actual_source[:14] }}</span>{% endif %}{% if r.why_kind %} <span class="text-[10px] {{ 'text-rose-300' if r.why_kind == 'MISSED' else 'text-slate-400' }}" title="{{ r.why }}">{{ r.why_kind }}</span>{% endif %}{% if r.source_note %}<div class="text-[10px] text-amber-300/80">{{ r.source_note }}</div>{% endif %}</td>
     </tr>
     {% endfor %}
     {# ── 🔮 THE FORECAST ROW (v5.51) ──────────────────────────────────

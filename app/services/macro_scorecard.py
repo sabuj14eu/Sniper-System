@@ -59,7 +59,7 @@ from app.models.trading import EconomicEvent
 from app.services.market_time import aware
 from app.services.news_state import calendar_facts
 
-RULE = "macro-scorecard-v4"
+RULE = "macro-scorecard-v5"
 
 # Why a cell is empty. The whole point of v5.48: "UNKNOWN" was one word
 # for four different situations, and they do not share a fix.
@@ -179,6 +179,39 @@ def parse_number(v) -> float | None:
         return None
     m = _NUM.search(str(v).replace(",", ""))
     return float(m.group(0)) if m else None
+
+
+def _decimals(text) -> int | None:
+    """How many decimals a calendar figure prints: '0.3%' → 1, '162K' → 0, '1.31M' → 2."""
+    if text in (None, ""):
+        return None
+    m = _NUM.search(str(text).replace(",", ""))
+    if not m:
+        return None
+    frac = re.split(r"[.,]", m.group(0))
+    return len(frac[1]) if len(frac) > 1 else 0
+
+
+def published_text(value: float, unit: str, references) -> str | None:
+    """v5.272 — a figure COMPUTED from the official series, at the precision the
+    calendar itself prints for this row (the finer of its previous and expected).
+
+    The 10 Dec 2026 board read `CPI Core 0.296256% vs 0.3% → USD Bearish`. The
+    release printed 0.3 %; the agency rounds the change it computes from the
+    same published index. Comparing six computed digits with one published
+    digit is arithmetic about rounding. Halves go up, as a release prints
+    them; float noise is removed first; "-0.0" is "0.0". With no reference
+    there is no precision to take, and none is invented: None."""
+    from decimal import ROUND_HALF_UP, Decimal
+
+    places = [d for d in (_decimals(r) for r in references) if d is not None]
+    if not places:
+        return None
+    q = Decimal(1).scaleb(-max(places))
+    d = Decimal(repr(round(float(value), 9))).quantize(q, rounding=ROUND_HALF_UP)
+    if d == 0:
+        d = abs(d)
+    return f"{d}{unit}"
 
 
 def direction(actual, reference, higher_is_bullish: bool) -> str:
@@ -330,6 +363,7 @@ def board(db: Session, now: datetime | None = None,
             e, actual, actual_source, actual_period, lag_note = None, None, None, None, ""
             validated = False
             plist = past.get(label, [])
+            newer = None                                 # v5.272 — a newer release than the row shown
             for i, cand in enumerate(plist):             # newest first
                 # the successor is the nearest NEWER row of the SAME measure
                 successor = next((x for x in reversed(plist[:i])
@@ -337,6 +371,10 @@ def board(db: Session, now: datetime | None = None,
                 a, srcnote, period, ok, note = _resolve(label, cand, successor)
                 if a is not None:
                     e, actual, actual_source, actual_period, validated = cand, a, srcnote, period, ok
+                    # v5.272 — the scan fell back past a release that HAS happened and
+                    # has no figure. The older print is a true fact about its own
+                    # release; it is not the latest reading and may not vote as one.
+                    newer = plist[0] if i > 0 else None
                     break
                 if i == 0:
                     lag_note = note or ""
@@ -366,6 +404,20 @@ def board(db: Session, now: datetime | None = None,
             prev_note = ""
             if e is not None and spec.get("previous_is_prior_estimate") and actual_period is not None:
                 prev_ref, prev_note = _fred_prior(label, actual_period)
+            # v5.272 — THE FIGURE AS PUBLISHED. An actual computed from the official
+            # series is compared at the calendar's own precision; `actual` keeps the
+            # computed figure for every reader that calculates (the engine).
+            shown = actual
+            if actual is not None and validated and recovered is not None:
+                num = parse_number(actual)
+                pub = (published_text(num, spec.get("unit", ""), [prev_ref, e.expected])
+                       if num is not None else None)
+                shown = pub or actual
+            superseded = newer is not None
+            newer_why = ""
+            if superseded:
+                newer_why = lag_note or _why_no_figure(newer)[1]
+            nxt = pending.get(label)
             row = {
                 "label": label, "state": state, "state_note": STATE_NOTE[state],
                 "release_status": release_status,
@@ -380,6 +432,9 @@ def board(db: Session, now: datetime | None = None,
                 "period": aware(e.event_time) if e else None,
                 "impact": e.impact if e else None,
                 "actual": actual,
+                # v5.272 — what the release printed (the calendar's precision); equals
+                # `actual` when the figure is the feed's own or no reference exists
+                "actual_published": shown,
                 "actual_source": (actual_source if recovered is not None
                                   else ("calendar feed" if actual is not None else None)),
                 "actual_period": actual_period,
@@ -388,10 +443,23 @@ def board(db: Session, now: datetime | None = None,
                 "prior_estimate": (e.previous if (e is not None and spec.get("previous_is_prior_estimate")) else None),
                 "expected": e.expected if e else None,
                 "released": state == RELEASED,
-                "vs_previous": (direction(actual, prev_ref, higher)
+                "vs_previous": (direction(shown, prev_ref, higher)
                                 if state == RELEASED else UNKNOWN),
-                "vs_expected": (direction(actual, e.expected, higher)
+                "vs_expected": (direction(shown, e.expected, higher)
                                 if state == RELEASED else UNKNOWN),
+                # v5.272 — a newer release exists and has no figure: this row is the
+                # release BEFORE it. Shown and named; never counted in the verdict.
+                "superseded": superseded,
+                "newer_release_at": aware(newer.event_time) if superseded else None,
+                "newer_release_why": newer_why,
+                # the official series is behind the release shown (NO_FIGURE rows)
+                "source_note": lag_note if state == NO_FIGURE else "",
+                # v5.272 — the NEXT release's own consensus and previous. `expected`
+                # and `previous` above belong to the release in `period`.
+                "next_expected": nxt.expected if nxt is not None else None,
+                "next_previous": nxt.previous if nxt is not None else None,
+                "next_implies": (direction(nxt.expected, nxt.previous, higher)
+                                 if nxt is not None else UNKNOWN),
                 # v5.51 — THE FORWARD ROW. What the consensus implies if the
                 # release lands exactly at forecast. Computable from
                 # `expected` and `previous` alone, which the feed carries
@@ -413,9 +481,11 @@ def board(db: Session, now: datetime | None = None,
             ordered.append(row)
         # v5.137 — only VALIDATED figures vote; an unverified (lagged) row is
         # shown with its direction but counted in `unverified`, never in n.
+        # v5.272 — nor does a SUPERSEDED release: the newest one has no figure yet.
         known = [r["vs_previous"] for r in ordered
-                 if r["vs_previous"] in (BULLISH, BEARISH) and r["validated"]]
+                 if r["vs_previous"] in (BULLISH, BEARISH) and r["validated"] and not r["superseded"]]
         unverified = sum(1 for r in ordered if r["released"] and not r["validated"])
+        superseded_n = sum(1 for r in ordered if r["superseded"])
         bull, bear = known.count(BULLISH), known.count(BEARISH)
         verdict = (UNKNOWN if not known else BULLISH if bull > bear else BEARISH if bear > bull else NEUTRAL)
         # The forward verdict, from forecasts rather than results. Same
@@ -432,7 +502,7 @@ def board(db: Session, now: datetime | None = None,
                      "n": len(known), "bullish": bull, "bearish": bear,
                      "forecast": forecast, "forecast_n": len(fwd),
                      "forecast_bullish": f_bull, "forecast_bearish": f_bear,
-                     "states": counts, "unverified": unverified,
+                     "states": counts, "unverified": unverified, "superseded": superseded_n,
                      "missing": [r["label"] for r in ordered if r["state"] == NOT_IN_WINDOW]})
     return {"rule": RULE, "as_of": now, "lookback_days": lookback_days,
             "lookahead_days": lookahead_days,
@@ -460,7 +530,8 @@ def _coverage(cats: list[dict]) -> dict:
     by_state = {s: sum(1 for r in rows if r["state"] == s)
                 for s in (RELEASED, SCHEDULED, NO_FIGURE, NOT_IN_WINDOW)}
     missed = sum(1 for r in rows if r.get("why_kind") == "MISSED")     # a WHY, not a fifth state
-    return {"missed": missed, "indicators": len(rows), "by_state": by_state,
+    superseded = sum(1 for r in rows if r.get("superseded"))            # v5.272 — released, but not the latest release
+    return {"missed": missed, "superseded": superseded, "indicators": len(rows), "by_state": by_state,
             "released_pct": round(by_state[RELEASED] / total * 100),
             "note": ("a monthly indicator releases once a month and the feed posts one "
                      "week at a time, so a low percentage early in a cycle is expected; "
@@ -605,6 +676,7 @@ def record(db: Session, now: datetime | None = None) -> dict | None:
         inputs={"score": call["score"], "voting": call["voting"],
                 "bullish": call["bullish"], "bearish": call["bearish"],
                 "coverage": b["coverage"], "ref_note": ref_note,
+                "board_rule": b["rule"],          # v5.272 — which scorecard rule this call read
                 "categories": {c["name"]: {"verdict": c["verdict"], "n": c["n"]}
                                for c in b["categories"]},
                 # v5.152 — the forecast record: model version, creation time,

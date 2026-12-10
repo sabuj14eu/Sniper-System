@@ -904,7 +904,7 @@ def news_calendar_feed(hours_back: int = 24, hours_ahead: int = 72, impact: str 
     age = facts.get("age_min")
     state = "EMPTY" if not facts.get("rows_total") else "UNKNOWN" if age is None else (
         "STALE" if age > FEED_MAX_AGE_H * 60 else "FRESH")
-    from app.services.news_official import official_actuals
+    from app.services.news_official import official_actuals, policy_rate_actual
 
     official = official_actuals(db)
     events = []
@@ -919,6 +919,8 @@ def news_calendar_feed(hours_back: int = 24, hours_ahead: int = 72, impact: str 
         # series, beside the feed's `actual` and never in place of it. Absent = the engine has none.
         if ts <= now:
             hit = official["by_release"].get((e.title, int(ts.timestamp())))
+            if not hit:                    # v5.272: the rate decision, from the stored target series
+                hit = policy_rate_actual(db, e.title, e.currency, ts, e.previous)
             if hit:
                 row["official_actual"] = hit
         events.append(row)

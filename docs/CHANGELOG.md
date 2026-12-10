@@ -1,3 +1,86 @@
+## 5.272 — the macro scorecard compares a figure the way the release printed it, a release that has been overtaken no longer votes, and the Evidence Board previews an upcoming release with its own consensus (`macro-scorecard-v5`)
+
+**No schema change. No migration.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Display and
+read-only feed, as before: nothing here is a signal, and no lane, desk, council, slot or executor reads it. The
+macro engine reads the scorecard row's `actual`, `previous`, `expected` — those three keys are byte-for-byte what
+they were; every change is an APPENDED key or a count (Iron Rule 2).
+
+**Why.** Shyam, 10 Dec 2026, the day of the November CPI, with the Inflation board pasted: "this is macro news so
+do you believe this. this report did not update … update all this macro and evidence board … after done merge and
+give update command". His word lifts the freeze (to 6 Jan 2027) for this one fix.
+
+**What the board said, and what was true** (read in the code and reproduced in `tests/test_macro_scorecard_5272.py`
+with his own numbers; the box itself was NOT read from this window — block M1 below reads it):
+- `CPI Core 0.296256% vs 0.3% → USD Bearish`, `Core PCE 0.292525% vs 0.3% → USD Bearish`, `PPI Core 0.326442% vs
+  expected 0.3% → USD Bullish`. The release printed 0.3 % each time. The figure is COMPUTED here from the official
+  index, six digits long, and was compared digit for digit with the calendar's one-decimal figure. Two of the five
+  "bearish" votes in `0↑ 5↓ of n=5 validated` were rounding, not inflation.
+- `CPI Core 10 Nov` and `CPI 10 Nov` shown as RELEASED and counted, on 10 Dec after 13:30 UTC. The December release
+  had happened; the official series did not hold November yet; the scan ("newest past row whose figure is KNOWN",
+  5.136) stepped back one month and said nothing. So the Inflation verdict on CPI day was last month's CPI.
+- `CPI YoY 10 Dec · NO_FIGURE NO ACTUAL`: true, and the reason (the official series had not reached November) sat
+  in a tooltip.
+- Evidence Board, "upcoming": the consensus and previous printed beside an upcoming release were those of the
+  release BEFORE it (the row's own pair), because the row carried only one pair.
+
+**Built.**
+- **`macro_scorecard.published_text`.** A figure computed from the official series is shown and compared at the
+  precision the calendar prints for that row (the finer of its `previous` and `expected`); halves go up, float
+  noise is removed first, `-0.0` is `0.0`; with no reference no precision is invented. New key `actual_published`;
+  `vs_previous` and `vs_expected` read it. `actual` is unchanged (the computed figure, for readers that calculate)
+  and the page keeps it in the cell's title. A feed actual is never rounded.
+- **`superseded`, `newer_release_at`, `newer_release_why`** on every row. True when a newer release of the same
+  indicator is in the past and has no figure. The row is still shown, now marked `NOT THE LATEST — the 10 Dec 13:30
+  release has no figure yet`, its direction cells greyed. **It does not vote**: the category's `n`, `bullish`,
+  `bearish` and verdict count validated rows that are not superseded. `superseded` is counted per category and in
+  `coverage`; the four states and `released_pct` are not redefined (the Evidence Board's 50 % rule reads the same
+  number as before).
+- **`source_note`** on a NO_FIGURE row, printed on the page: the official series' newest period against the
+  release's period.
+- **`next_expected`, `next_previous`, `next_implies`**: the next scheduled release's own pair. The scorecard prints
+  them under the date (`next 15 Dec 13:30 · consensus 0.2% vs 0.3%`); `evidence_board.upcoming` reads them. A row
+  shape from before this release falls back to the old pair.
+- **`evidence_board.unknowns`** lists a superseded row by name with the newer release's time and reason.
+- **`macro-prediction-v1`**: the recorded call's `inputs` gain `board_rule`, so calls made from v5 boards can be
+  cut from those made from v4. The rule itself is unchanged; its input is — said here, not hidden.
+- **The rate decision gets its official figure** (`news_official.policy_rate_actual`, read by `GET
+  /api/v1/news/calendar` as the existing key `official_actual`, which the Terminal already draws as `4.25% (FRED)`).
+  His second paste, the Terminal's card: `Federal Funds Rate · Actual — (not sent by this calendar feed)` twenty
+  hours after the decision. The figure is FRED:DFEDTARU (target range, upper bound) on the day AFTER the decision,
+  and only with two witnesses: that day is stored, and the series' value on the decision day equals the calendar's
+  `previous`. Otherwise no figure. The feed's `actual` is never written.
+- **`python -m scripts.macro_pull --all`** (every registered series in one run; a bare run still takes the
+  rotation's 10 of 31) and `--only CPIAUCSL,CPILFESL`. Each line ends `newest stored <period>`, read from the
+  store after the write.
+
+**NOT built, on purpose — findings, each his to decide (OPEN_ITEMS 2026-12-10).**
+- "If the forecasts hold" still counts the forecast of a release that has already printed (pinned since 5.51 by
+  `test_the_forecast_never_leaks_into_the_results_verdict`). A settled forecast is not a forward one.
+- The macro ENGINE receives the same older row while a release is superseded, so its own 5.143 door (SOURCE_LAG)
+  is not reached in those hours. The engine records calls; changing what it reads is a rule change.
+- **The Terminal's "Actual" for every other event** (ISM, other currencies, anything FRED does not carry) has one
+  source: MT5's own calendar (5.250). `BBCalendarExport.mq5` has never been compiled or run on the Windows box
+  (recorded 3 Dec; NOT SEEN since). The owner steps are in `agents/mt5_reporter/README.md`, "Calendar ACTUALS from
+  MT5". FOMC Statement / Projections / Press Conference have no number at all; the card's sentence for them is the
+  Terminal window's wording.
+- Whether the box's sweeper is pulling at all was not seen. M1 prints the last receipts before it changes anything.
+
+**Tests.** `tests/test_macro_scorecard_5272.py`, 8 tests (full suite 2950 passed, 50 skipped): the precision rule on eight figures; his pasted rows
+(Neutral where it said Bearish, n=2 where it said 4, then the series arrives and the December release is the row
+and votes); a feed actual untouched and a scheduled row superseding nothing; the Evidence Board's preview and
+UNKNOWN list; the page rendered and read as text; the pull script with `--only` and `--all`; the rate decision with and without its two witnesses, and on the route.
+
+**Block M1 — update the box to 5.272, import every official series, print the board. Linux box: vmi3221804.
+RESTARTS app and sweeper. ONE line.** It reads the live state first and stops if the checkout is not on
+`claude/quirky-davinci-8wvfxd` or the running version is not 5.271 / 5.272 (LIVE BEFORE COMMAND).
+
+    cd /srv/brotherbot && echo "== M1: update the box to 5.272, import every official series, print the board (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.271" ] || [ "$v" = "5.272" ] ; } && echo "-- before the update: the last pull and what is stored --" && docker compose exec -T app python -c "from app.database import SessionLocal as S; from app.services import macro_sources as m; db=S(); r=m.last_receipt(db); print('last FRED pull:', r['state'], '|', r['note']); [print(' ', s.ljust(9), 'newest stored', m.newest_period(db, s)) for s in ('CPIAUCSL','CPILFESL','CPIAUCNS','CPILFENS','PPIFIS','PPIFES','PCEPILFE','PCEPI')]; db.close()" < /dev/null && git pull --ff-only && grep -q 'VERSION = "5.272"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- import: every registered official series --" ; docker compose exec -T app python -m scripts.macro_pull --all < /dev/null ; docker compose exec -T app python -c "from datetime import datetime, timedelta, timezone as tz; from app.database import SessionLocal as S; from app.models.trading import EconomicEvent as E; from app.services import macro_scorecard as ms, evidence_board as eb, macro_sources as m; from app.services.news_official import policy_rate_actual as pr; db=S(); now=datetime.now(tz.utc); print('-- calendar rows, inflation, last 45 d and next 9 d --'); [print(' ', e.event_time.strftime('%d %b %H:%M'), (e.title or '')[:34].ljust(34), 'prev', e.previous, 'exp', e.expected, 'actual', e.actual or '-') for e in db.query(E).filter(E.currency=='USD', E.event_time>=now-timedelta(days=45), E.event_time<=now+timedelta(days=9)).order_by(E.event_time).all() if ms._match(e.title, ms.CATEGORIES[2][1])]; b=ms.board(db, now); print('-- board', b['rule'], 'as of', now.strftime('%d %b %H:%M'), 'UTC | coverage', b['coverage']['released_pct'], '% | not the latest:', b['coverage']['superseded'], '--'); [print(' ', c['name'].ljust(26), c['verdict'], '|', c['bullish'], 'up', c['bearish'], 'down of n', c['n'], '| not the latest', c['superseded']) for c in b['categories']]; [print('   ', r['label'].ljust(13), (r['period'].strftime('%d %b %H:%M') if r['period'] else '-').ljust(12), 'latest', str(r['actual_published']).ljust(7), 'computed', str(r['actual']).ljust(10), 'prev', str(r['previous']).ljust(6), 'exp', str(r['expected']).ljust(6), '|', r['vs_previous'], '/', r['vs_expected'], '|', r['state'], ('NOT THE LATEST: ' + r['newer_release_why']) if r['superseded'] else r['source_note']) for r in b['categories'][2]['rows']]; p=eb.panel(db, now); print('-- evidence board:', p['summary']['word'], '|', p['summary']['why'], '| upcoming', [(u['label'], u['at'].strftime('%d %b'), u['consensus'], u['previous']) for u in p['upcoming']][:8]); [print('-- rate decision', e.event_time.strftime('%d %b %H:%M'), 'prev', e.previous, 'forecast', e.expected, '| official:', pr(db, e.title, e.currency, e.event_time, e.previous) or ('no figure yet, DFEDTARU newest stored ' + str(m.newest_period(db, 'DFEDTARU')))) for e in db.query(E).filter(E.title=='Federal Funds Rate', E.event_time>=now-timedelta(days=14), E.event_time<=now).all()]; db.close()" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== M1 done ==" ; } || echo "== M1 STOPPED: a check or a step above failed; nothing after it ran =="
+
+Correct output: `running 5.271   head before …`; the last receipts; `app 5.272  sweeper 5.272`; `macro sources:
+N/31 series OK` with one line per series ending `newest stored …`; the calendar's inflation rows; the Inflation
+board, one line per indicator; the Evidence Board's word; one `-- rate decision` line per decision of the last 14 days; `Traceback lines since the restart: app 0  sweeper 0`;
+`== M1 done ==`. `== M1 STOPPED …`: nothing after the failed step ran; paste everything.
+
 ## 5.271 — the News · macro card: the calendar sentence says the day (events ahead, clock times, the block window), and a display-only "macro readings" table says what stands behind DXY, US10Y and VIX
 
 **No schema change. No migration. No rule, state, window, threshold or rounding moved (a test pins them). The
