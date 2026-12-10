@@ -1,4 +1,38 @@
-## 2026-12-10 (macro window, 14:45 UTC) — 5.272 BUILT ON HIS PASTE OF THE INFLATION BOARD ("do you believe this … update all this macro and evidence board … merge and give update command"). THE BOX WAS NOT READ FROM THIS WINDOW: BLOCK M1 READS IT, UPDATES IT AND IMPORTS — ITS PASTE IS OWED. READ THIS ENTRY FIRST
+## 2026-12-10 (macro window, 15:20 UTC) — 5.272 IS ON THE BOX (M1 READ: `app 5.272  sweeper 5.272  head 715ebb4`, 0 TRACEBACKS). THE BOARD SHOWS THE 10 DEC CPI. ONE THING OPEN: THE RATE DECISION'S FIGURE, DUE WHEN FRED HOLDS 10 DEC. READ THIS ENTRY FIRST
+
+- **CLOSED — 5.272 on the box.** Proof: his paste of M1 (15:15 UTC), read back here. Pull request 190, merge `715ebb4`.
+- **Why the board had not updated: the series had not arrived yet when he looked; nothing is broken.** M1's import
+  read `33/33 series OK · 0 new observations` with CPIAUCSL / CPILFESL / CPIAUCNS / CPILFENS already at 2026-11-01:
+  the sweeper had stored November's CPI by itself before M1 ran. The "before the update" lines of M1 were not in
+  his paste (it begins at the container start), so the last receipt itself is NOT SEEN; the reading rests on "0 new".
+- **The Inflation board after the update (10 Dec 15:15 UTC):** CPI Core 0.2% (prev 0.3%, exp 0.2%) Bearish / Neutral ·
+  CPI Core YoY 2.9% (2.6%, 2.9%) Bullish / Neutral · CPI −0.1% (0.4%, −0.1%) Bearish / Neutral · CPI YoY 3.7% (3.7%,
+  3.7%) Neutral / Neutral · PPI Core 0.3% and PPI 0.3% (13 Nov, their next release is not in the calendar yet) ·
+  Core PCE 0.3% Neutral / Neutral (it read Bearish / Bearish) · verdict Bearish, 1 up 4 down of n 5, none superseded.
+- **The rounding rule has a second witness, from the box's own calendar.** The 10 Dec rows carry as `previous` what
+  the 10 Nov release printed: Core CPI 0.3%, CPI 0.4%. `published_text` gave 0.3% and 0.4% for the same two
+  releases from the series (0.296256, 0.350285). Two of two.
+- **Evidence Board:** BEARISH CONTEXT, 4 bearish vs 0 bullish of 5 voting categories; `upcoming []`.
+- **OPEN — the rate decision.** `rate decision 09 Dec 19:00 prev 4.00% forecast 4.25% | official: no figure yet,
+  DFEDTARU newest stored 2026-12-09`. The figure needs 2026-12-10 in the store AND the 9 Dec value equal to 4.00.
+  Read-only block R1 (below) prints both. Until it prints a figure the Terminal's card keeps its old sentence.
+- **NOT SEEN:** which six rows are "not the latest" in the other four categories (consumer 2, labor 1,
+  manufacturing & services 3) — M1 prints the Inflation rows only. An indicator with no official series is always
+  shown one release behind (its figure is the next release's `previous`), so those are expected among the six.
+- **Corrections to my own words:** 33 series are registered, not 31 (CHANGELOG 5.272 says "10 of 31"). The block
+  I first typed into the chat had a mistyped last line; the one-line command that runs M1 from the merged
+  CHANGELOG replaced it, and his paste ends in the tested form.
+- The three findings "his to decide" in the entry below stand. **The freeze** stands until 6 Jan 2027.
+
+**Block R1 — read-only. Linux box: vmi3221804.** Changes nothing, restarts nothing.
+
+    cd /srv/brotherbot && docker compose exec -T app python -c "from datetime import datetime, timedelta, timezone as tz; from app.database import SessionLocal as S; from app.models.trading import EconomicEvent as E, MacroObservation as O; from app.services.news_official import policy_rate_actual as pr; db=S(); now=datetime.now(tz.utc); print('R1', now.strftime('%d %b %H:%M'), 'UTC | DFEDTARU, newest three stored:', [(str(o.period), o.value) for o in db.query(O).filter(O.series=='DFEDTARU').order_by(O.period.desc(), O.first_seen_at.desc()).limit(3).all()]); [print('rate decision', e.event_time.strftime('%d %b %H:%M'), 'prev', e.previous, 'forecast', e.expected, '| official:', pr(db, e.title, e.currency, e.event_time, e.previous) or 'no figure') for e in db.query(E).filter(E.title=='Federal Funds Rate', E.event_time>=now-timedelta(days=14), E.event_time<=now).all()]; db.close()" < /dev/null
+
+Correct output: `R1 … DFEDTARU, newest three stored: [('2026-12-10', …), ('2026-12-09', …), …]` and
+`rate decision 09 Dec 19:00 … | official: {'value': …, 'source': 'FRED:DFEDTARU period 2026-12-10', …}`.
+`official: no figure` with 2026-12-10 stored means the 9 Dec value is not the calendar's 4.00: paste it.
+
+## 2026-12-10 (macro window, 14:45 UTC) — 5.272 BUILT ON HIS PASTE OF THE INFLATION BOARD ("do you believe this … update all this macro and evidence board … merge and give update command"). THE BOX WAS NOT READ FROM THIS WINDOW: BLOCK M1 READS IT, UPDATES IT AND IMPORTS — ITS PASTE IS OWED
 
 - **5.272 (CHANGELOG):** `macro-scorecard-v5` — a figure computed from the official series is compared at the
   precision the release printed (`0.296256%` against `0.3%` was "USD Bearish"; it is Neutral); a release overtaken
