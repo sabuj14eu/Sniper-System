@@ -1,3 +1,29 @@
+## 2026-12-10 (macro window, 16:00 UTC) — 5.273 BUILT: THE EVIDENCE BOARD'S QUICK VIEW (SIX BOXES + "BEFORE THE NEXT RELEASE"). NOT ON THE BOX UNTIL BLOCK N1 IS RUN AND READ BACK
+
+- **What he asked (his words):** "make evidence board like this 6 box with clear understand … like JPM market intel
+  in advance, macro and news all combine … quick view before macro news come so easy for positioning". His request
+  is the word that lifts the freeze for THIS build only; the freeze stands until 6 Jan 2027 for everything else.
+- **Built:** `market-intel-v1` — see CHANGELOG 5.273. One appended panel key (`intel`), no table, no new
+  measurement, display only.
+- **OPEN — not on the box.** Block N1 (CHANGELOG 5.273) updates and prints the six boxes and the release cards.
+  Live state last witnessed: his M1 paste, 15:15 UTC — `app 5.272  sweeper 5.272  head 715ebb4`. N1 checks the
+  branch and the running version itself and stops if either differs.
+- **HIS TO DECIDE (not built):**
+  1. **No probability and no "expected position".** A bank's note has both. Here that would be a call the platform
+     has not earned (nowcast P1, 2026-11-06). If he wants a probability column it needs its own evidence first.
+  2. **The rate decision has no arrow.** `macro-reactions-v2` gives FOMC no convention, so the card shows only the
+     size of past moves. A rule ("above forecast = USD-positive") is a change to a frozen ruleset: a NEW version, his word.
+  3. **The card is on the platform page only.** The Terminal does not show it (other window's territory). The feed
+     `/api/v1/evidence/board` carries `intel`, so the Terminal can draw it without a platform change.
+  4. **The history counts are small today** (the reaction table started 5.139). Most cells will read "too few" or
+     "luck-sized" for months. That is the true state, shown; it is not a fault of the card.
+  5. **The stress words are not on the card.** His paste was the six stress boxes, and a combined card would show
+     them. That module is fenced by two tests (5.268 / 5.270: only its own route, page and scheduler may read it);
+     the first build read it and both failed. The card links to `/stress` instead. Putting the six words on the card
+     means adding `market_intel.py` to those two allow-lists — a fence moved on purpose, his word.
+- **NOT SEEN:** the page on the box with the box's real rows — only the sandbox render with demo rows (text read back, 6 boxes and 4 cards; the styling host is blocked here, so no picture). N1's print is
+  the first witness.
+
 ## 2026-12-10 (macro window, 15:20 UTC) — 5.272 IS ON THE BOX (M1 READ: `app 5.272  sweeper 5.272  head 715ebb4`, 0 TRACEBACKS). THE BOARD SHOWS THE 10 DEC CPI. ONE THING OPEN: THE RATE DECISION'S FIGURE, DUE WHEN FRED HOLDS 10 DEC. READ THIS ENTRY FIRST
 
 - **CLOSED — 5.272 on the box.** Proof: his paste of M1 (15:15 UTC), read back here. Pull request 190, merge `715ebb4`.

@@ -1,3 +1,55 @@
+## 5.273 — the Evidence Board opens with a quick view: six boxes, then one card per upcoming release with both sides of its forecast (`market-intel-v1`)
+
+**No schema change. No migration.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Display and
+read-only feed: nothing here is a signal, and no lane, desk, council, slot or executor reads it. The Evidence Board
+panel gains ONE appended key, `intel`; every key it had is byte-for-byte what it was (Iron Rule 2). No table is
+written; nothing new is measured — the card is assembled from read models that already existed.
+
+**Why.** Shyam, 2026-12-10, with the Stress Monitor's six boxes pasted: "make evidence board like this 6 box with
+clear understand … like JPM market intel in advance, macro and news all combine … quick view before macro news come
+so easy for positioning". The board's facts were all there but four sections down; before a release he had to read
+the scorecard, the reactions page, the news page and the stress page separately.
+
+**Built** (`app/services/market_intel.py`, `app/templates/dash/_market_intel.html`, one `try` in
+`evidence_board.panel`):
+
+- **Six boxes, the Stress Monitor's shape.** The scorecard's five categories and the geopolitical feed. Each: one
+  word (USD BULLISH / USD BEARISH / NEUTRAL / UNKNOWN; for news ACTIVE / RECENT / QUIET / UNKNOWN), one plain
+  sentence, "n of m indicators counted", which indicators pushed which way, what is NOT counted and why (not the
+  latest release, unchanged, unverified, no figure yet, not in the calendar window), the newest release and what is
+  due next with its own forecast. UNKNOWN says "not Neutral"; a silent news feed is UNKNOWN, never QUIET.
+- **Before the next release.** One card per upcoming USD release instant (next 7 days, at most 4 cards, the rest
+  listed): when and in how long, the platform news gate window, forecast against previous, and a table with BOTH
+  sides of the forecast — ABOVE and BELOW — giving the dollar's side by the fixed convention
+  (`macro_reactions.expected_direction`, unchanged) and, for GOLD, SILVER, US100, DXY and US10Y, the arrow plus what
+  that asset DID after past prints of the family: "5/6 followed · median −0.40 %", the reaction table's own ladder
+  word, and the Evidence-Law label (under 20 is luck-sized). The counts are `macro_reactions.analysis()`'s revealed
+  rows, untouched; the FINAL holdout stays sealed. A release with no convention (the rate decision) gets no arrow —
+  "no fixed direction rule", and the size of past moves instead of a side.
+- **One strip that ties it together:** the board's macro word, a link to the stress page, and the calendar's age (a
+  stale calendar is named, and "nothing ahead" says the feed carries the current week only).
+
+**NOT built, on purpose.** A bank's note gives each scenario a probability. This platform has not earned one — the
+nowcast P1 verdict (2026-11-06) is that no row earned a call, and the board is by Shyam's own decision an evidence
+dashboard, not a predictor. The card says what each side of the forecast means and how often the market agreed; it
+never says which side will print, and it names no position. The Terminal is not changed.
+
+**Caught by the suite before it shipped.** The first build read the Stress Monitor's six words onto the card, and
+wrote "no probability" in its footer. Three standing guards failed: the two fences that keep the Stress Monitor
+readable only by its own route and page (5.268, 5.270), and the Evidence Board's rule that the word "probability"
+appears nowhere above section D except as "not a probability" (5.197). None was moved: the card now links to the
+stress page and its footer says "not a probability". Whether the stress words belong on this card is Shyam's call.
+
+**Tests** — `tests/test_market_intel_5273.py` (10): the Evidence-Law label; six boxes from a scorecard, counted and
+not counted adding up; a silent feed is UNKNOWN; a release with its forecast, both sides and the gate window; the
+rate decision has no rule; the history beside an arrow equals the reaction table's own bucket and is never called
+reliable early; nothing ahead and a stale calendar are said; the panel, the page and `/api/v1/evidence/board` carry it; a fault in the quick view is said and the board still answers.
+
+**Box update — one line, guarded (stops unless the checkout tracks the production branch and the app reports 5.272
+or 5.273; RESTARTS app and sweeper).** Block N1:
+
+    cd /srv/brotherbot && echo "== N1: update the box to 5.273 and print the Evidence Board quick view (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.272" ] || [ "$v" = "5.273" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.273"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)  template boxes $(docker compose exec -T app grep -c intel-box app/templates/dash/_market_intel.html < /dev/null)" && { docker compose exec -T app python -c "from datetime import datetime, timezone as tz; from app.database import SessionLocal as S; from app.services import evidence_board as eb; db=S(); now=datetime.now(tz.utc); p=eb.panel(db, now); q=p['intel']; print('-- quick view', q['rule'], 'as of', now.strftime('%d %b %H:%M'), 'UTC | board word:', p['summary']['word'], '| fault:', q['fault'] or 'none', '--'); [print(' ', x['label'].ljust(26), x['word'].ljust(12), '|', x['coverage'], '| not counted:', ', '.join(x['not_counted']) or '-', '| next:', (x['next']['label'] + ' ' + x['next']['at'].strftime('%d %b %H:%M')) if x['next'] else '-') for x in q['boxes']]; b=q['briefing']; print('-- before the next release |', b['calendar_note'], '|', b['empty_why'] or (str(len(b['releases'])) + ' release(s) with a card, ' + str(len(b['later'])) + ' later'), '| history fault:', b['history_fault'] or 'none'); [print('  ', r['at'].strftime('%a %d %b %H:%M'), r['in_words'], '|', ' + '.join(x['title'] + ' f ' + (x['forecast'] or '-') + ' p ' + (x['previous'] or '-') + ' holds: ' + x['if_forecast_holds'] for x in r['rows']), '| gate', (r['gate']['from'].strftime('%H:%M') + '-' + r['gate']['to'].strftime('%H:%M')) if r['gate'] else '-', '|', ' ; '.join((s['family'] + ' above: ' + ' '.join(a + ' ' + str(c['expected']) + ' ' + str(c['hit']) + '/' + str(c['hit_n']) + ' ' + c['status'] for a, c in s['above']['assets'].items())) if s['convention'] else (s['family'] + ' no rule: ' + ' '.join(a + ' n=' + str(c['n']) for a, c in s['any']['assets'].items())) for s in r['scenarios'])) for r in b['releases']]; print('-- also high impact, no card:', [(x['currency'], x['title'], x['at'].strftime('%d %b %H:%M')) for x in b['schedule']][:8]); db.close()" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== N1 done ==" ; } || echo "== N1 STOPPED: a check or a step above failed; nothing after it ran =="
+
 ## 5.272 — the macro scorecard compares a figure the way the release printed it, a release that has been overtaken no longer votes, and the Evidence Board previews an upcoming release with its own consensus (`macro-scorecard-v5`)
 
 **No schema change. No migration.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Display and
