@@ -1,3 +1,27 @@
+## 5.276 — a row with no written call shows a PREVIEW: the number the rule gives today (`macro-nowcast-live-v1`; nothing is written, nothing is judged)
+
+**His word (10 Dec 2026, after N3 printed nine rows of NOT IN THE CALENDAR):** "yes please because i did not see
+anything. so update and that page will automatically update."
+
+- **`preview()` in `macro_nowcast_live.py`.** For a row with no written call, the same fit on the same first prints,
+  computed on every read of the page, for the period after the newest stored first print. The shown rule first; if
+  it waits for an input, the persistence rule, and the row names what the other waits for. Written nowhere, never
+  judged, no market forecast beside it (the calendar has none yet).
+- **Refused, each with its reason:** when the calendar shows this period's release has already PASSED and its first
+  print is not in the store yet (`RELEASED — WAITING FOR ITS FIRST PRINT`); when the release is overdue and the
+  calendar holds no row (`RELEASE OVERDUE — FIRST PRINTS ARE STALE`); when the calendar's next release does not belong
+  to the period (as in 5.275). A preview of a number already published is not a forecast.
+- **Precision** comes from the indicator's newest past calendar row (its forecast and previous); with none in 120 days
+  the figure shows two decimals and says they are not the calendar's.
+- **The page** marks the number PREVIEW in blue; a written call stays amber. When the calendar brings the release,
+  the sweeper writes the call (5.275's rules, unchanged) and the row changes from PREVIEW to the call by itself.
+- `fit_now()` is the one fit used by the written call and the preview, so the two cannot differ by code.
+  `--job live` prints `PREVIEW (not written)` or `CALL` per row. No schema change, no new setting.
+
+**Block N4 — update the box to 5.276 and print the rows (Linux box `vmi3221804`, RESTARTS app and sweeper):**
+
+    cd /srv/brotherbot && echo "== N4: update the box to 5.276 and print our own number with its previews (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.275" ] || [ "$v" = "5.276" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.276"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { docker compose exec -T app python -m scripts.macro_nowcast --job live < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== N4 done ==" ; } || echo "== N4 STOPPED: a check or a step above failed; nothing after it ran =="
+
 ## 5.275 — our own number before each release, written before it prints and judged after (`macro-nowcast-live-v1`; the frozen family of 5.195, same hash; shown UNPROVEN by Shyam's word of 10 Dec 2026)
 
 **His word (10 Dec 2026):** "if you can build honest this number showing in system then i can see. It should not

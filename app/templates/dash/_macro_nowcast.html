@@ -9,7 +9,7 @@
   <b class="text-amber-300">UNPROVEN.</b> {{ nowcast.authority }}
   <div class="mt-2 pt-2 border-t border-slate-800 text-slate-400">
     {{ nowcast.how_to_read }}
-    · {{ nowcast.made }} of {{ nowcast.rows|length }} rows carry a call now
+    · {{ nowcast.made }} of {{ nowcast.rows|length }} rows carry a written call now, {{ nowcast.previews }} show a preview
     · {{ nowcast.no_rule.n }} of {{ nowcast.no_rule.of }} scorecard rows have no rule: {{ nowcast.no_rule.why }}
     · first prints last fetched {% if nowcast.first_prints.newest_fetch %}{{ nowcast.first_prints.newest_fetch.strftime('%d %b %H:%M') }} UTC{% else %}<span class="text-rose-300">never</span>{% endif %}
     · {{ nowcast.rule }} · family {{ nowcast.config_hash }}
@@ -33,10 +33,10 @@
       <td class="p-2 text-slate-300">{% if r.period %}{{ r.period }}{% else %}—{% endif %}
         {% if r.release_at %}<div class="text-[11px] text-slate-500">prints {{ r.release_at[:16]|replace('T', ' ') }} UTC</div>{% endif %}</td>
       {% if r.ours %}
-      <td class="p-2 text-right"><b class="text-amber-200 text-base">{{ r.ours }}</b>
+      <td class="p-2 text-right">{% if r.preview %}<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/15 text-sky-300">PREVIEW</span> {% endif %}<b class="{{ 'text-sky-200' if r.preview else 'text-amber-200' }} text-base">{{ r.ours }}</b>
         {% if r.gap_to_market %}<div class="text-[11px] text-slate-400">{{ r.gap_to_market }}</div>{% endif %}
         <div class="text-[11px] text-slate-500">{{ r.why }}</div></td>
-      <td class="p-2 text-right text-slate-200">{{ r.market or '— (no forecast in the calendar)' }}</td>
+      <td class="p-2 text-right text-slate-200">{{ r.market or ('— (not in the calendar yet)' if r.preview else '— (no forecast in the calendar)') }}</td>
       <td class="p-2 text-right text-slate-300">{{ r.same_as_last or '—' }}</td>
       <td class="p-2 text-right text-slate-300">{{ r.average_12 or '—' }}</td>
       {% else %}

@@ -261,3 +261,73 @@ def test_the_sweeper_job_is_off_under_pytest_and_respects_its_interval(monkeypat
 
 def test_month_helper_matches_the_seed():
     assert _month(120) == P
+
+
+# ── v5.276 — the PREVIEW: a row with no written call still shows what the rule gives now ──────────────
+def test_a_row_with_no_calendar_release_shows_a_preview_and_writes_nothing(client):
+    from app.services.macro_nowcast_live import PREVIEW, panel
+
+    db = _db()
+    try:
+        _clean(db)
+        _seed_prints(db)                                    # no calendar row at all
+        for _ in range(2):                                  # reading twice writes nothing
+            row = [r for r in panel(db, NOW)["rows"] if r["label"] == LABEL][0]
+        assert row["state"] == PREVIEW and row["preview"] is True and not _live(db)
+        assert "K" in row["ours"] and "precision not from the calendar" in row["ours"]
+        assert row["market"] is None and row["same_as_last"] and row["average_12"] and row["period"] == "Jan 2020"
+        assert row["variant"] == "persist" and "ADPMNUSNERSA" in row["variant_note"]     # leading still waits
+        assert "not written" in row["why"] and "not judged" in row["why"] and "calendar" in row["why"]
+        # an older calendar row of the same indicator lends the preview its precision
+        _event(db, at=datetime(2020, 1, 10, 13, 30, tzinfo=UTC), expected="15K", previous="-3K")
+        row = [r for r in panel(db, NOW)["rows"] if r["label"] == LABEL][0]
+        assert row["state"] == PREVIEW and row["ours"].endswith("K") and "precision" not in row["ours"]
+    finally:
+        _clean(db)
+        db.close()
+
+
+def test_no_preview_of_a_number_that_has_already_printed_or_is_overdue(client):
+    from app.services.macro_nowcast_live import PREVIEW, panel
+
+    db = _db()
+    try:
+        _clean(db)
+        _seed_prints(db)
+        # 1. the calendar shows the release of this period has PASSED and its first print is not stored yet
+        _event(db)                                           # 7 Feb 13:30, the release of Jan 2020
+        row = [r for r in panel(db, RELEASE + timedelta(hours=3))["rows"] if r["label"] == LABEL][0]
+        assert row["state"] == "RELEASED — WAITING FOR ITS FIRST PRINT" and row["ours"] is None and not row["preview"]
+        assert "07 Feb" in row["why"]
+        # 2. no calendar row at all, and the release of this period is long overdue: the store is stale
+        _clean(db)
+        _seed_prints(db)
+        row = [r for r in panel(db, datetime(2020, 4, 1, tzinfo=UTC))["rows"] if r["label"] == LABEL][0]
+        assert row["state"] != PREVIEW and row["ours"] is None and "overdue" in row["why"]
+    finally:
+        _clean(db)
+        db.close()
+
+
+def test_a_written_call_replaces_the_preview_and_the_page_names_the_preview(client, user_client):
+    from app.services.macro_nowcast_live import PREVIEW, make_calls, panel
+
+    db = _db()
+    try:
+        _clean(db)
+        _seed_prints(db)
+        assert [r for r in panel(db, NOW)["rows"] if r["label"] == LABEL][0]["state"] == PREVIEW
+        _event(db)
+        make_calls(db, NOW)
+        row = [r for r in panel(db, NOW)["rows"] if r["label"] == LABEL][0]
+        assert row["state"] == "CALL MADE" and row["preview"] is False and row["market"] == "12K"
+    finally:
+        _clean(db)
+        db.close()
+    db = _db()
+    try:
+        # the real page, at the real clock: rows whose period is long overdue show no number; the words are there
+        page = user_client.get("/macro").text
+        assert "preview" in page.lower() and 'id="nowcast"' in page
+    finally:
+        db.close()
