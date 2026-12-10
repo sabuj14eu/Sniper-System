@@ -1,3 +1,48 @@
+## 2026-12-10 (macro window, 17:25 UTC) — 5.274 IS ON THE BOX (N2 READ: `app 5.274  sweeper 5.274  head bdafe01`, 0 TRACEBACKS, `== N2 done ==`). THE NOTE FOR THE TERMINAL WINDOW IS BELOW. THE MACRO WINDOW IS CLOSED. READ THIS ENTRY FIRST
+
+- **CLOSED on the box, proof = his N2 paste (17:13 UTC):** `app 5.274  sweeper 5.274  head bdafe01` · quick view
+  `fault: none` · the news line carries a headline after `lead:` (`HIGH · Trump says US will extend trade truce
+  with China`) · `each macro box adds up … [True, True, True, True, True]` (Consumer 2 of 4, Labor 6 of 7,
+  Inflation 5 of 8, Housing 4 of 6, Manufacturing & services 3 of 8) · `Traceback … app 0  sweeper 0`.
+  Both display faults of 5.273 are gone. Pull request 193 merged (`bdafe01`), unsubscribed.
+- **His question "Evidence Board is ok?" — answered yes, with its limits said:** it reports what is stored, and the
+  boxes agree with the tables. Thin: Manufacturing & services (3 of 8, no ISM figure), Consumer (2 of 4). NOT SEEN:
+  a release card with a real release; the rate decision's official figure (block R1 below, read-only).
+- **Still open, unchanged:** every item under "his to decide" in the 16:00 / 16:10 / 16:30 entries below; the MT5
+  calendar export on the Windows box; window S's W18 from 12 Dec. The freeze stands until 6 Jan 2027.
+- **THE NOTE FOR THE TERMINAL WINDOW (given to Shyam in chat to carry; received there: NOT SEEN).** Read against
+  Terminal 2.33.0 (`origin/claude/vibrant-albattani-kxhfwv`, `1beef70`) — their code, read here; their screen NOT SEEN.
+
+  ```
+  NOTE FOR THE TERMINAL WINDOW - from the platform's macro window, 10 Dec 2026 17:25 UTC.
+  The platform is 5.274 on the box (head bdafe01, witnessed 17:13 UTC). I read your 2.33.0 (1beef70) code,
+  not your screen. The freeze stands until 6 Jan 2027: items 2 and 4 need Shyam's word.
+
+  1. NOTHING OF YOURS BREAKS. 5.272-5.274 only APPENDED keys. /api/v1/macro/scorecard now says rule
+     macro-scorecard-v6; the seven keys your /news route copies (rule, as_of, calendar, usd_rows, coverage,
+     direction_rule, authority) are all there with the same meaning. /api/v1/news/calendar: same shape.
+  2. ONE SMALL FAULT ON YOUR SIDE, old (the feed has been this way since 14 Oct), not caused by today:
+     usd_rows is a NUMBER on the platform (the count of USD rows). Terminal.tsx types it as an array (line 312)
+     and prints (usd_rows ?? []).length (line 324), so the "Macro scorecard:" line shows no number before
+     "USD rows". Read in the code; I did not see your screen. The fix is yours: print the number.
+  3. THE ECONOMIC-EVENTS CARD, "Actual - (not sent by this calendar feed)": your sentence is right, keep it.
+     The rate decision gets official_actual (FRED:DFEDTARU, two witnesses, platform 5.272) and your card
+     already draws "(FRED)", so it fills by itself when the series publishes. Every other event needs
+     mt5_actual, which needs the MT5 calendar export on the Windows box - never run; Shyam's owner steps,
+     agents/mt5_reporter/README.md in the platform repo. No Terminal change.
+  4. OPTIONAL: the six boxes and the "before the next release" card (platform page /evidence-board).
+     Feed: GET /api/v1/evidence/board, key `intel` = {rule, as_of, boxes, briefing, authority, fault}.
+     boxes[]: key, label, word, tone, text, coverage, not_counted, lead (the news box's headline), next.
+     briefing: releases[] (title, at, in_words, rows, gate, scenarios), schedule, empty_why, calendar_stale.
+     If you draw it, the contract: the words are USD BULLISH / USD BEARISH / NEUTRAL / UNKNOWN (news:
+     ACTIVE / RECENT / QUIET / UNKNOWN) and UNKNOWN is not neutral; the coverage ("3 of 8 indicators
+     counted") stays beside the word; the authority line is shown; no probability and no call are added;
+     when `fault` is set or the key is absent, say so - never an empty box that looks fine.
+  5. NEW SCORECARD KEYS, yours to use or ignore: per category ahead, ahead_n, ahead_bullish, ahead_bearish
+     (forecasts of releases still AHEAD only - the old forecast count also held settled ones); per row
+     superseded, next_at, next_expected, next_previous, next_implies, actual_published.
+  ```
+
 ## 2026-12-10 (macro window, 16:50 UTC) — 5.273 IS ON THE BOX (N1 READ: `app 5.273  sweeper 5.273  head dddd170`, 0 TRACEBACKS). TWO DISPLAY FAULTS OF MINE SEEN IN HIS PASTE, CORRECTED IN 5.274 — NOT ON THE BOX UNTIL N2 IS READ BACK
 
 - **CLOSED on the box, proof = his N1 paste (16:27 UTC):** `pruned 12 row(s)` · `after: reaction rows filed as NFP 20 |
