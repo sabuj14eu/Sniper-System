@@ -1,4 +1,25 @@
-## 2026-12-09 (window S, 15:07 UTC) — 5.271 IS ON THE BOX (D8 READ: `app 5.271  sweeper 5.271  head 429a05f`, 0 TRACEBACKS). OFFICIAL US10Y AND VIX ARE SHOWN WITH THEIR DATES. READ THIS ENTRY FIRST
+## 2026-12-10 (macro window, 14:45 UTC) — 5.272 BUILT ON HIS PASTE OF THE INFLATION BOARD ("do you believe this … update all this macro and evidence board … merge and give update command"). THE BOX WAS NOT READ FROM THIS WINDOW: BLOCK M1 READS IT, UPDATES IT AND IMPORTS — ITS PASTE IS OWED. READ THIS ENTRY FIRST
+
+- **5.272 (CHANGELOG):** `macro-scorecard-v5` — a figure computed from the official series is compared at the
+  precision the release printed (`0.296256%` against `0.3%` was "USD Bearish"; it is Neutral); a release overtaken
+  by a newer one with no figure is marked NOT THE LATEST and does not vote; the Evidence Board previews an upcoming
+  release with its own consensus; `scripts.macro_pull --all`. No schema change. His word lifted the freeze for this
+  one fix; **the freeze stands for everything else until 6 Jan 2027.**
+- **OWED: block M1's paste** (CHANGELOG 5.272, one line, restarts app and sweeper). It answers what this window
+  could not see: when the sweeper last pulled and how that went; the newest period stored for the eight inflation
+  series; which CPI rows the calendar holds for 10 Nov and 10 Dec. Until it is pasted, WHY the board had not
+  updated on the box is NOT SEEN — two causes fit his paste: the official series had not published November yet
+  (hours, heals itself), or the pull is not running (does not). FRED cannot be reached from this window's sandbox,
+  so no figure on his board was checked against the source here.
+- **Open, his to decide (findings, not built):**
+  1. "If the forecasts hold" counts the forecast of a release that has already printed (pinned by a 5.51 test).
+  2. The macro ENGINE is handed the older row while a release is superseded, so its SOURCE_LAG door (5.143) is
+     not reached for those hours; it records calls, so this is a rule change.
+  3. A y/y whose base month was never published (October 2025) can never be computed from the series; the row's
+     note calls that "source lag". One word, two facts.
+- **Version numbers:** window S has pull request 189 (docs) open on the same branch. This release took 5.272.
+
+## 2026-12-09 (window S, 15:07 UTC) — 5.271 IS ON THE BOX (D8 READ: `app 5.271  sweeper 5.271  head 429a05f`, 0 TRACEBACKS). OFFICIAL US10Y AND VIX ARE SHOWN WITH THEIR DATES
 
 - **CLOSED — 5.271 on the box.** Proof: D8's paste, read back in `docs/BLOCKS_2026-12-08_WINDOW_S.md`.
 - **Open, the Terminal window's (optional):** draw `/api/v1/macro/readings`. Their list still shows US10Y as

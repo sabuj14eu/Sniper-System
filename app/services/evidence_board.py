@@ -114,8 +114,13 @@ def upcoming(db: Session, scorecard: dict, now: datetime, days: int = PREVIEW_DA
             if nxt and now <= aware(nxt) <= until:
                 out.append({"label": r["label"], "category": cat["name"], "at": aware(nxt),
                             "in_h": round((aware(nxt) - now).total_seconds() / 3600, 1),
-                            "consensus": r.get("expected"), "previous": r.get("previous"),
-                            "consensus_implies": r.get("expected_implies", "UNKNOWN"),
+                            # v5.272 — the UPCOMING release's own pair. The row's `expected` and
+                            # `previous` belong to the release already printed; a row from before
+                            # that release (no `next_*` keys) falls back to them, as it always did.
+                            "consensus": r["next_expected"] if "next_expected" in r else r.get("expected"),
+                            "previous": r["next_previous"] if "next_previous" in r else r.get("previous"),
+                            "consensus_implies": (r["next_implies"] if "next_implies" in r
+                                                  else r.get("expected_implies", "UNKNOWN")),
                             "checklist": checklist(db, r["label"], now, cat.get("rows"))})
     return sorted(out, key=lambda x: x["at"])
 
@@ -146,6 +151,12 @@ def unknowns(scorecard: dict, series: dict, news: dict, preview: list[dict]) -> 
         for r in cat.get("rows", []):
             if not r.get("released") or not r.get("validated"):
                 out.append({"area": "economic", "what": f"{r['label']}: {r.get('state', 'UNKNOWN')}" + (f" — {r['why']}" if r.get("why") else "")})
+            elif r.get("superseded"):
+                # v5.272 — a figure is on the row, and it is the release BEFORE the newest one
+                at = r.get("newer_release_at")
+                out.append({"area": "economic", "what": (
+                    f"{r['label']}: the {aware(at):%d %b %H:%M} UTC release has no figure yet — the row shows the "
+                    f"release before it, not counted" + (f" — {r['newer_release_why']}" if r.get("newer_release_why") else ""))})
     # `series_status` returns {"rows": [...]} — one row per official series with five statuses
     for st in (series or {}).get("rows", []) if isinstance(series, dict) else []:
         bad = []
