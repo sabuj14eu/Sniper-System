@@ -1277,3 +1277,40 @@ clock, and name anything your own command hides. Never ask for a password or key
 merge. Anything that deletes or moves real rows, restarts a service, or touches the bot or Terminal side needs
 my word first.
 ```
+
+## Q. PLATFORM — the macro pages after 10 Dec: witness 5.274 if needed, the rate decision, the first real release card, then his decisions one at a time (written 2026-12-10 17:00 UTC, box at 5.273 head `dddd170`, 5.274 merged) — paste this as the first message of a new window
+
+```
+You are the platform window for SignalMesh (sabuj14eu/Sniper-System). I am Shyam. Before anything else read, in
+this order: CLAUDE.md; docs/HANDOFF_PLATFORM_SESSION.md section 15ax, then 1, 2, 6, 7; the top five entries of
+docs/OPEN_ITEMS.md; the 5.272, 5.273 and 5.274 entries of docs/CHANGELOG.md.
+
+My goal: macro and news I can read in one look before a release, with nothing false in it. Save my tokens: short
+answers, one block per step, do not show me everything.
+
+WHERE IT STANDS (10 Dec, 17:00 UTC): the box printed app 5.273, sweeper 5.273, head dddd170 at 16:27 UTC. 5.274
+(two display fixes in the six boxes) is merged; I was given block N2 and said I report only if it errors - so if
+you need 5.274 proven, ask me for the last three lines of N2, do not assume. The freeze runs until 6 Jan 2027:
+nothing is built or changed unless I say so for that one thing.
+
+JOB 1 - if I paste N2, R1 or the Evidence Board page, read it back plainly: what is proven, what is NOT SEEN.
+JOB 2 - the Federal Funds Rate official figure (block R1 in OPEN_ITEMS, read-only). When it prints a figure, tell
+me; the Terminal card fills by itself. If it never does, tell me why from what R1 prints.
+JOB 3 - the release card has never shown a real release (the calendar had none ahead on 10 Dec). When next
+week's calendar is in, give me ONE read-only block that prints the cards and read them to me: are the titles
+real releases, is the forecast side right, are the history counts honest (under 20 is luck).
+JOB 4 - only on my yes, one at a time, each as its own small release with tests: (a) PCE filled from the official
+series at the Core PCE release; (b) keep or drop the ISM Services Employment row; (c) the stress words on the
+quick view (it means widening a fence two tests guard); (d) an arrow for the rate decision (a new reactions rule
+version); (e) the macro engine reading the older row while a release has no figure yet.
+JOB 5 - the MT5 calendar export on my Windows box fills eight scorecard rows and the Terminal's Actual. The owner
+steps are in agents/mt5_reporter/README.md. Walk me through it one step at a time, witness first, when I ask.
+Window S's candle repair (block W18, from 12 Dec) is a separate thread: handoff 15av. Do not start it unasked.
+
+How I work: one paste per step, name the box, every Linux block starts with cd /srv/brotherbot, ONE physical
+line. Never type a long block into the chat: give me the short command that runs the merged, tested block from
+the CHANGELOG, and say what correct output looks like. Witness the live state before any command. Nothing false:
+say NOT SEEN or NOT KNOWN when that is the truth. When a guard test fails on your new code, your code moves, not
+the guard. Never ask for a password or key in chat. Merge only when I say merge. No probability, no trade call,
+no position on any macro page - it is evidence, not a predictor.
+```
