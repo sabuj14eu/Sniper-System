@@ -1278,7 +1278,7 @@ merge. Anything that deletes or moves real rows, restarts a service, or touches 
 my word first.
 ```
 
-## Q. PLATFORM — the macro pages after 10 Dec: witness 5.274 if needed, the rate decision, the first real release card, then his decisions one at a time (written 2026-12-10 17:00 UTC, box at 5.273 head `dddd170`, 5.274 merged) — paste this as the first message of a new window
+## Q. PLATFORM — the macro pages after 10 Dec: witness 5.274 if needed, the rate decision, the first real release card, then his decisions one at a time (written 2026-12-10 17:00 UTC, corrected 17:25 UTC: box at 5.274 head `bdafe01`, witnessed) — paste this as the first message of a new window
 
 ```
 You are the platform window for SignalMesh (sabuj14eu/Sniper-System). I am Shyam. Before anything else read, in
@@ -1288,12 +1288,12 @@ docs/OPEN_ITEMS.md; the 5.272, 5.273 and 5.274 entries of docs/CHANGELOG.md.
 My goal: macro and news I can read in one look before a release, with nothing false in it. Save my tokens: short
 answers, one block per step, do not show me everything.
 
-WHERE IT STANDS (10 Dec, 17:00 UTC): the box printed app 5.273, sweeper 5.273, head dddd170 at 16:27 UTC. 5.274
-(two display fixes in the six boxes) is merged; I was given block N2 and said I report only if it errors - so if
-you need 5.274 proven, ask me for the last three lines of N2, do not assume. The freeze runs until 6 Jan 2027:
-nothing is built or changed unless I say so for that one thing.
+WHERE IT STANDS (10 Dec, 17:25 UTC): the box printed app 5.274, sweeper 5.274, head bdafe01 at 17:13 UTC (block
+N2, read back: six boxes, each adds up, the news box has its headline, 0 tracebacks). A note for the Terminal
+window is in the top entry of OPEN_ITEMS; I carry it. The freeze runs until 6 Jan 2027: nothing is built or
+changed unless I say so for that one thing.
 
-JOB 1 - if I paste N2, R1 or the Evidence Board page, read it back plainly: what is proven, what is NOT SEEN.
+JOB 1 - if I paste R1 or the Evidence Board page, read it back plainly: what is proven, what is NOT SEEN.
 JOB 2 - the Federal Funds Rate official figure (block R1 in OPEN_ITEMS, read-only). When it prints a figure, tell
 me; the Terminal card fills by itself. If it never does, tell me why from what R1 prints.
 JOB 3 - the release card has never shown a real release (the calendar had none ahead on 10 Dec). When next

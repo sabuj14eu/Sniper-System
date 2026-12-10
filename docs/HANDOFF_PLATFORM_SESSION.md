@@ -2028,7 +2028,7 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
 - **Law learned: when two numbers disagree by rounding, do not pick a rounding — say a clock time.** The
   rounding inside `news_state` decides when BLOCK begins; moving it to match a list would have moved a threshold.
 
-## 15ax. THE MACRO WINDOW — 10 DEC 2026 (17:00 UTC): **5.272 AND 5.273 ARE ON THE BOX AND WITNESSED; 5.274 IS MERGED ON HIS WORD, N2 GIVEN, NOT WITNESSED.** READ THIS ONE FIRST, THEN THE TOP FIVE ENTRIES OF OPEN_ITEMS. The next prompt is `docs/NEXT_WINDOW_PROMPTS.md` §Q
+## 15ax. THE MACRO WINDOW — 10 DEC 2026 (17:00 UTC, corrected 17:25 UTC): **5.272, 5.273 AND 5.274 ARE ON THE BOX AND WITNESSED (N2 at 17:13 UTC: `app 5.274  sweeper 5.274  head bdafe01`, 0 tracebacks). WHERE THIS SECTION BELOW STILL SAYS "5.274 NOT WITNESSED", THIS LINE WINS. THE NOTE FOR THE TERMINAL WINDOW IS IN THE TOP ENTRY OF OPEN_ITEMS. THE WINDOW IS CLOSED.** READ THIS ONE FIRST, THEN THE TOP FIVE ENTRIES OF OPEN_ITEMS. The next prompt is `docs/NEXT_WINDOW_PROMPTS.md` §Q
 
 - **What this window was:** one day on the macro pages, every step started by a paste of his screen. 5.272 the
   scorecard (published precision, a superseded release does not vote, the rate decision's official figure); 5.273
