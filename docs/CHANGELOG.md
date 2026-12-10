@@ -1,3 +1,41 @@
+## 5.275 — our own number before each release, written before it prints and judged after (`macro-nowcast-live-v1`; the frozen family of 5.195, same hash; shown UNPROVEN by Shyam's word of 10 Dec 2026)
+
+**His word (10 Dec 2026):** "if you can build honest this number showing in system then i can see. It should not
+need 100% correct but i want to see … approve to build." The 6 Nov spec held the number back until a row showed skill
+(P2 shadow → P3 column), and the P1 test found none. This release is his decision to SEE the number anyway. It is
+shown UNPROVEN, on `/macro` only, beside the market's forecast and "same as last time".
+
+- **New `app/services/macro_nowcast_live.py`.** For each of the nine indicators the frozen `FAMILY` names (Non-Farm
+  Payrolls, Unemployment Rate, Core PCE, CPI, Housing Starts, Industrial Production, Initial Jobless Claims, Retail
+  Sales MoM, Durable Goods) and each of its variants, ONE call per release, from the 5.195 least-squares fit on first
+  prints. `macro_nowcast.py` is not edited; the config hash is still `ca36271cefe6c159`, so the offline test's stored
+  rows are the record of these same rules and are quoted beside each number.
+- **A call is written only when it is a forecast:** the calendar holds the release; the release is at least 12 h
+  away; the release date falls where the release of the period after the newest stored first print must fall (else
+  FIRST PRINTS ARE STALE, refused); every input was published by today (else WAITING FOR AN INPUT, named). A call is
+  never re-made. It is scored once, from the FIRST print.
+- **No above/below the market yet.** The side needs the indicator's own surprise spread; under 12 scored calls it is
+  UNKNOWN and says so. The number is shown regardless.
+- **What a number measures is said on the row.** A CHANGE (payrolls, CPI m/m, retail sales…) is first print to first
+  print; the headline and the market's forecast measure from the previous period's REVISED figure. For payrolls the
+  two can differ by tens of thousands. Levels (unemployment rate, housing starts, claims) are the same measure.
+- **`/macro` has a new section, "🔭 Our number before the release"**, above the scorecard: our number, market, same
+  as last, 12-average, the record (n, closer than the market k/n, closer than same-as-last k/n, UNPROVEN under 20), the
+  6 Nov verdict on that rule, and up to six judged releases per row. The page only reads; a fault is said in place.
+- **The sweeper runs it every 6 h** (`BB_NOWCAST_LIVE_IN_APP`, default on): refresh first prints (needs
+  `BB_FRED_API_KEY`; without it NOT RUNNABLE is said and no call is made on stale prints), score, make.
+  `python -m scripts.macro_nowcast --job live` runs one pass by hand and prints each row.
+- **Fences kept:** the scorecard, the macro engine, the desk, the Evidence Board and the quick view do not read the
+  live nowcast (tested); the Evidence Board still makes no call. Nothing here reaches an executor.
+- **Schema:** none. `macro_nowcasts` and `macro_first_prints` exist since 5.195. One new setting, default on.
+- **Not built, said:** the 24 of 33 scorecard rows outside the family have no number (ISM and other proprietary series
+  have no official history; the rest were not declared on 6 Nov — adding them is a new family, a new hash, his word).
+  No feed route; the Terminal does not show it.
+
+**Block N3 — update the box to 5.275 and run one pass (Linux box `vmi3221804`, RESTARTS app and sweeper):**
+
+    cd /srv/brotherbot && echo "== N3: update the box to 5.275 and run one pass of our own number (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.274" ] || [ "$v" = "5.275" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.275"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { docker compose exec -T app python -m scripts.macro_nowcast --job live < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== N3 done ==" ; } || echo "== N3 STOPPED: a check or a step above failed; nothing after it ran =="
+
 ## 5.274 — the quick view's news box names its headline, and every indicator is named once (`market-intel-v1`, two display faults of 5.273)
 
 **No schema change. No migration.** Display only; no key added or removed, no rule changed. Both faults were read
