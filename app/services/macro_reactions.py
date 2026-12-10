@@ -87,7 +87,10 @@ FAMILIES: list[tuple[str, str]] = [
     (r"pce price", "PCE"),
     (r"\bppi\b|producer price", "PPI"),
     (r"\badp\b", "ADP"),
-    (r"non-?farm|payroll", "NFP"),
+    # v5.273 — not "Nonfarm Productivity" (a quarterly report in percent): 12 of the 32 rows filed as
+    # NFP on the box (2026-12-10) were productivity releases. A productivity title is no family, so
+    # `prune_non_releases` removes those rows and `record_all` re-marks the overlaps they caused.
+    (r"^(?!.*productiv).*(non-?farm|payroll)", "NFP"),
     (r"unemployment rate", "UNEMPLOYMENT"),
     (r"average hourly earnings", "WAGES"),
     (r"unemployment claims|jobless claims", "CLAIMS"),

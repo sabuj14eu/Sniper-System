@@ -1,3 +1,72 @@
+## 2026-12-10 (macro window, 16:30 UTC) — HIS WORD: "All make good then marge then give final udate command". THE PAYROLLS MATCHER AND THE FORECAST LINE ARE CORRECTED IN 5.273. NOT ON THE BOX UNTIL N1 IS READ BACK
+
+- **R2 on the box (15:57 UTC) confirmed the finding below:** `08 Dec 13:30 Revised Nonfarm Productivity q/q | prev 3.6%
+  exp 4.5%`; the real release `04 Dec 13:30 Non-Farm Employment Change | prev 165K exp 92K`; `12 of 32 NFP rows` in
+  the reaction table are productivity releases.
+- **CLOSED in code, proof `tests/test_macro_fixes_5273.py`:** the three matchers; the "still ahead" count.
+  **OPEN on the box:** N1 must print `after: reaction rows filed as NFP 20 | of which productivity 0` and
+  `-- payrolls row: Non-Farm Employment Change | 04 Dec 13:30 | … prev 165K exp 92K`.
+- **Expected to change on his screen:** Labor's 🔮 line (it counted the productivity forecast as Bullish); every 🔮
+  line now counts releases ahead only, so on a day with nothing scheduled it reads "no release ahead with a
+  forecast". NFP history counts on the release card fall by the 12 removed rows, and some real rows that were
+  "overlapping" only because of a productivity release become clean again.
+- **NOT corrected, on purpose:** `market_map` still maps a "NONFARM" title to its symbols for the news gate — a
+  productivity release IS a USD release, and changing which events gate entries is a risk decision, his word.
+- **STILL OPEN from the paste:** eight rows with no official series (the MT5 calendar export on the Windows box);
+  PCE / ISM Services Employment / Trade Balance NOT_IN_WINDOW — N1 prints the calendar titles that could feed them.
+- The stress words on the card, the rate decision's arrow and a probability column stay his to decide (16:00 entry).
+
+## 2026-12-10 (macro window, 16:10 UTC) — HIS PASTE OF THE WHOLE SCORECARD, READ: ONE ROW IS VERY LIKELY THE WRONG RELEASE (NON-FARM PAYROLLS = NONFARM PRODUCTIVITY). NOT FIXED — HIS WORD
+
+- **What his paste shows:** `Non-Farm Payrolls · 08 Dec 13:30 · latest -6.0K · previous 3.6% · expected 4.5% · USD Bearish /
+  USD Bearish · RELEASED FRED:PAYEMS`. A payrolls release is not on 8 Dec at 13:30 beside nothing, and its previous
+  and forecast are not percentages. The Unemployment Rate and Avg Hourly Earnings rows of the same report are 04 Dec.
+- **Reproduced in the code, here:** `_match("Revised Nonfarm Productivity q/q")` returns `Non-Farm Payrolls`
+  (pattern `^(?!.*\badp\b).*non-?farm`), and `macro_reactions.family_of` returns `NFP` for the same title
+  (pattern `non-?farm|payroll`). So the row took the productivity release's date, previous and forecast, then FRED's
+  payrolls change as its "actual", compared thousands with percent, and VOTED (Labor 2 up 4 down of n 6).
+- **NOT SEEN:** the calendar row's title on the box. Block R2 (read-only, below) prints it and counts the reaction
+  rows filed under NFP whose title says productivity.
+- **If R2 confirms, the correction is two new versions, not an edit in place:** the scorecard matcher
+  (`macro-scorecard-v6`) and the reactions family rule (`macro-reactions-v3`, with the rebuild script). The 5.273
+  release card would otherwise draw a productivity release as an NFP card. **His word first.**
+- **Also read in the paste, nothing new built:** (a) the 🔮 "If the forecasts hold" line counts forecasts that have
+  already printed (Inflation 1 up 4 down is today's CPI, settled) — finding 1 of the 14:45 entry, still his to
+  decide; (b) eight rows have no official series and are one release behind or empty (UMich, CB, ISM x3, ADP
+  Weekly, NAHB, Pending Home Sales) — the one thing that fills them is the MT5 calendar export on the Windows box
+  (owner steps: `agents/mt5_reporter/README.md`, never run); (c) PCE, ISM Services Employment and Trade Balance are
+  NOT_IN_WINDOW — why is NOT SEEN (no such row in the feed, or a title the patterns miss).
+
+**Block R2 — read-only. Linux box: vmi3221804.** Changes nothing, restarts nothing.
+
+    cd /srv/brotherbot && docker compose exec -T app python -c "from datetime import datetime, timedelta, timezone as tz; import re; from app.database import SessionLocal as S; from app.models.trading import EconomicEvent as E, MacroReaction as R; db=S(); now=datetime.now(tz.utc); print('R2', now.strftime('%d %b %H:%M'), 'UTC | USD calendar rows whose title has nonfarm, last 45 d:'); [print(' ', e.event_time.strftime('%d %b %H:%M'), e.title, '| prev', e.previous, 'exp', e.expected, 'actual', e.actual or '-') for e in db.query(E).filter(E.currency=='USD', E.event_time>=now-timedelta(days=45)).order_by(E.event_time).all() if re.search('non-?farm', (e.title or '').lower())]; print('reaction rows filed as NFP whose title says productivity:', db.query(R).filter(R.family=='NFP', R.event_title.ilike('%productiv%')).count(), 'of', db.query(R).filter(R.family=='NFP').count(), 'NFP rows'); db.close()" < /dev/null
+
+## 2026-12-10 (macro window, 16:00 UTC) — 5.273 BUILT: THE EVIDENCE BOARD'S QUICK VIEW (SIX BOXES + "BEFORE THE NEXT RELEASE"). NOT ON THE BOX UNTIL BLOCK N1 IS RUN AND READ BACK
+
+- **What he asked (his words):** "make evidence board like this 6 box with clear understand … like JPM market intel
+  in advance, macro and news all combine … quick view before macro news come so easy for positioning". His request
+  is the word that lifts the freeze for THIS build only; the freeze stands until 6 Jan 2027 for everything else.
+- **Built:** `market-intel-v1` — see CHANGELOG 5.273. One appended panel key (`intel`), no table, no new
+  measurement, display only.
+- **OPEN — not on the box.** Block N1 (CHANGELOG 5.273) updates and prints the six boxes and the release cards.
+  Live state last witnessed: his M1 paste, 15:15 UTC — `app 5.272  sweeper 5.272  head 715ebb4`. N1 checks the
+  branch and the running version itself and stops if either differs.
+- **HIS TO DECIDE (not built):**
+  1. **No probability and no "expected position".** A bank's note has both. Here that would be a call the platform
+     has not earned (nowcast P1, 2026-11-06). If he wants a probability column it needs its own evidence first.
+  2. **The rate decision has no arrow.** `macro-reactions-v2` gives FOMC no convention, so the card shows only the
+     size of past moves. A rule ("above forecast = USD-positive") is a change to a frozen ruleset: a NEW version, his word.
+  3. **The card is on the platform page only.** The Terminal does not show it (other window's territory). The feed
+     `/api/v1/evidence/board` carries `intel`, so the Terminal can draw it without a platform change.
+  4. **The history counts are small today** (the reaction table started 5.139). Most cells will read "too few" or
+     "luck-sized" for months. That is the true state, shown; it is not a fault of the card.
+  5. **The stress words are not on the card.** His paste was the six stress boxes, and a combined card would show
+     them. That module is fenced by two tests (5.268 / 5.270: only its own route, page and scheduler may read it);
+     the first build read it and both failed. The card links to `/stress` instead. Putting the six words on the card
+     means adding `market_intel.py` to those two allow-lists — a fence moved on purpose, his word.
+- **NOT SEEN:** the page on the box with the box's real rows — only the sandbox render with demo rows (text read back, 6 boxes and 4 cards; the styling host is blocked here, so no picture). N1's print is
+  the first witness.
+
 ## 2026-12-10 (macro window, 15:20 UTC) — 5.272 IS ON THE BOX (M1 READ: `app 5.272  sweeper 5.272  head 715ebb4`, 0 TRACEBACKS). THE BOARD SHOWS THE 10 DEC CPI. ONE THING OPEN: THE RATE DECISION'S FIGURE, DUE WHEN FRED HOLDS 10 DEC. READ THIS ENTRY FIRST
 
 - **CLOSED — 5.272 on the box.** Proof: his paste of M1 (15:15 UTC), read back here. Pull request 190, merge `715ebb4`.

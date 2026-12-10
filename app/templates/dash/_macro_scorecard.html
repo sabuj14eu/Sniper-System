@@ -59,7 +59,7 @@
       {% for v in (r.vs_previous, r.vs_expected) %}
       <td class="p-2 text-xs font-semibold {{ 'text-slate-500' if r.superseded else dir_style.get(v, 'text-amber-300') }}">{{ v }}</td>
       {% endfor %}
-      <td class="p-2 text-xs italic {{ dir_style.get(r.expected_implies, 'text-slate-600') }}">{{ r.expected_implies }}</td>
+      <td class="p-2 text-xs italic {{ 'text-slate-500' if r.released else dir_style.get(r.expected_implies, 'text-slate-600') }}"{% if r.released %} title="this release has already printed: its forecast is settled"{% endif %}>{{ r.expected_implies }}{% if r.released and r.next_at and r.next_implies != 'UNKNOWN' %}<div class="not-italic text-[10px] {{ dir_style.get(r.next_implies, 'text-slate-500') }}">next: {{ r.next_implies }}</div>{% endif %}</td>
       <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ state_style[r.state] }}"
             title="{{ r.state_note }}{% if r.actual_source %} · {{ r.actual_source }}{% endif %}">{{ r.state }}</span>{% if r.released and not r.validated %} <span class="text-[10px] text-amber-300" title="{{ r.actual_source }}">UNVERIFIED (lagged) — not counted</span>{% elif r.released and r.actual_source and r.actual_source != 'calendar feed' %} <span class="text-[10px] text-slate-500" title="{{ r.actual_source }}">{{ r.actual_source[:14] }}</span>{% endif %}{% if r.why_kind %} <span class="text-[10px] {{ 'text-rose-300' if r.why_kind == 'MISSED' else 'text-slate-400' }}" title="{{ r.why }}">{{ r.why_kind }}</span>{% endif %}{% if r.source_note %}<div class="text-[10px] text-amber-300/80">{{ r.source_note }}</div>{% endif %}</td>
     </tr>
@@ -75,12 +75,14 @@
     <tr class="border-t-2 border-slate-700 bg-slate-800/40">
       <td class="p-2 text-xs font-bold text-slate-300" colspan="7">
         🔮 If the forecasts hold
-        <span class="font-normal text-slate-500">— consensus vs previous, not a result</span></td>
-      <td class="p-2 text-xs font-bold {{ dir_style.get(c.forecast, 'text-amber-300') }}">
-        {{ c.forecast }}</td>
+        <span class="font-normal text-slate-500">— releases still ahead only: consensus vs previous, not a result</span>
+        {# v5.273 — the count over every stored forecast is kept, named as what it is #}
+        {% if c.forecast_n %}<div class="font-normal text-[10px] text-slate-500">the column above is each shown release's own forecast, most already printed: {{ c.forecast_bullish }}↑ {{ c.forecast_bearish }}↓ n={{ c.forecast_n }} — settled, not ahead</div>{% endif %}</td>
+      <td class="p-2 text-xs font-bold {{ dir_style.get(c.ahead, 'text-amber-300') }}">
+        {{ c.ahead }}</td>
       <td class="p-2 text-[10px] text-slate-500">
-        {% if c.forecast_n %}{{ c.forecast_bullish }}↑ {{ c.forecast_bearish }}↓ n={{ c.forecast_n }}
-        {% else %}no forecast stored{% endif %}</td>
+        {% if c.ahead_n %}{{ c.ahead_bullish }}↑ {{ c.ahead_bearish }}↓ n={{ c.ahead_n }}
+        {% else %}no release ahead with a forecast{% endif %}</td>
     </tr>
     </tbody>
   </table>

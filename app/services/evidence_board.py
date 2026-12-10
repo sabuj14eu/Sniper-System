@@ -27,12 +27,15 @@ THE LAWS, as they shape the page:
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
 from app.models.trading import MacroFirstPrint, MacroObservation
 from app.services.market_time import aware
+
+log = logging.getLogger("brotherbot.evidence_board")
 
 RULE = "evidence-board-v1"
 BULLISH, BEARISH, MIXED, INSUFFICIENT = "BULLISH CONTEXT", "BEARISH CONTEXT", "MIXED EVIDENCE", "INSUFFICIENT EVIDENCE"
@@ -202,7 +205,18 @@ def panel(db: Session, now: datetime | None = None) -> dict:
     revisions = db.query(MacroObservation).filter(MacroObservation.revision_of.isnot(None)).count()
     prints = db.query(MacroFirstPrint.series).distinct().count()
     summary = summarize(sc.get("categories", []), (sc.get("coverage") or {}).get("released_pct"))
-    return {"rule": RULE, "as_of": now, "summary": summary, "scorecard": sc, "engine": eng, "series": series,
+    # v5.273 — the quick view (six boxes + before-the-next-release card). Appended key; the page and
+    # the feed must still answer if it faults, and the fault is said rather than drawn as an empty card.
+    try:
+        from app.services.market_intel import intel as market_intel
+
+        quick = market_intel(db, sc, news, now)
+    except Exception as exc:
+        log.exception("evidence board: quick view failed")
+        quick = {"rule": "market-intel-v1", "as_of": now, "boxes": [], "briefing": None, "stress": None,
+                 "fault": f"quick view unavailable ({type(exc).__name__}: {str(exc)[:120]})"}
+    return {"rule": RULE, "as_of": now, "summary": summary, "intel": quick,
+            "scorecard": sc, "engine": eng, "series": series,
             "news": news, "upcoming": prev, "conflicts": conflicts(sc, eng),
             "unknowns": unknowns(sc, series if isinstance(series, dict) else {}, news, prev),
             "quality": {"revisions_seen": revisions, "first_print_series": prints,
