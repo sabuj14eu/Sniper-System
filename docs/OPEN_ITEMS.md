@@ -1,3 +1,28 @@
+## 2026-12-10 (macro window, 16:10 UTC) — HIS PASTE OF THE WHOLE SCORECARD, READ: ONE ROW IS VERY LIKELY THE WRONG RELEASE (NON-FARM PAYROLLS = NONFARM PRODUCTIVITY). NOT FIXED — HIS WORD
+
+- **What his paste shows:** `Non-Farm Payrolls · 08 Dec 13:30 · latest -6.0K · previous 3.6% · expected 4.5% · USD Bearish /
+  USD Bearish · RELEASED FRED:PAYEMS`. A payrolls release is not on 8 Dec at 13:30 beside nothing, and its previous
+  and forecast are not percentages. The Unemployment Rate and Avg Hourly Earnings rows of the same report are 04 Dec.
+- **Reproduced in the code, here:** `_match("Revised Nonfarm Productivity q/q")` returns `Non-Farm Payrolls`
+  (pattern `^(?!.*\badp\b).*non-?farm`), and `macro_reactions.family_of` returns `NFP` for the same title
+  (pattern `non-?farm|payroll`). So the row took the productivity release's date, previous and forecast, then FRED's
+  payrolls change as its "actual", compared thousands with percent, and VOTED (Labor 2 up 4 down of n 6).
+- **NOT SEEN:** the calendar row's title on the box. Block R2 (read-only, below) prints it and counts the reaction
+  rows filed under NFP whose title says productivity.
+- **If R2 confirms, the correction is two new versions, not an edit in place:** the scorecard matcher
+  (`macro-scorecard-v6`) and the reactions family rule (`macro-reactions-v3`, with the rebuild script). The 5.273
+  release card would otherwise draw a productivity release as an NFP card. **His word first.**
+- **Also read in the paste, nothing new built:** (a) the 🔮 "If the forecasts hold" line counts forecasts that have
+  already printed (Inflation 1 up 4 down is today's CPI, settled) — finding 1 of the 14:45 entry, still his to
+  decide; (b) eight rows have no official series and are one release behind or empty (UMich, CB, ISM x3, ADP
+  Weekly, NAHB, Pending Home Sales) — the one thing that fills them is the MT5 calendar export on the Windows box
+  (owner steps: `agents/mt5_reporter/README.md`, never run); (c) PCE, ISM Services Employment and Trade Balance are
+  NOT_IN_WINDOW — why is NOT SEEN (no such row in the feed, or a title the patterns miss).
+
+**Block R2 — read-only. Linux box: vmi3221804.** Changes nothing, restarts nothing.
+
+    cd /srv/brotherbot && docker compose exec -T app python -c "from datetime import datetime, timedelta, timezone as tz; import re; from app.database import SessionLocal as S; from app.models.trading import EconomicEvent as E, MacroReaction as R; db=S(); now=datetime.now(tz.utc); print('R2', now.strftime('%d %b %H:%M'), 'UTC | USD calendar rows whose title has nonfarm, last 45 d:'); [print(' ', e.event_time.strftime('%d %b %H:%M'), e.title, '| prev', e.previous, 'exp', e.expected, 'actual', e.actual or '-') for e in db.query(E).filter(E.currency=='USD', E.event_time>=now-timedelta(days=45)).order_by(E.event_time).all() if re.search('non-?farm', (e.title or '').lower())]; print('reaction rows filed as NFP whose title says productivity:', db.query(R).filter(R.family=='NFP', R.event_title.ilike('%productiv%')).count(), 'of', db.query(R).filter(R.family=='NFP').count(), 'NFP rows'); db.close()" < /dev/null
+
 ## 2026-12-10 (macro window, 16:00 UTC) — 5.273 BUILT: THE EVIDENCE BOARD'S QUICK VIEW (SIX BOXES + "BEFORE THE NEXT RELEASE"). NOT ON THE BOX UNTIL BLOCK N1 IS RUN AND READ BACK
 
 - **What he asked (his words):** "make evidence board like this 6 box with clear understand … like JPM market intel
