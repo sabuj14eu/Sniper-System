@@ -19,6 +19,20 @@
   Core PCE 0.1%, CPI 0.2%, Housing Starts 1.27M, Industrial Production 0.0%, Claims 220K, Retail Sales 1.0%,
   Durable Goods -0.1%), `record n=0` on all, 0 tracebacks, `== N4 done ==`. No written call and no judged
   release has been seen yet; the first comes when the calendar shows one of the nine.
+- **`/macro` SECTION PASTED BY HIM (11 Dec ~00:15 UTC), READ:** renders as built — 0 written, 9 previews, each
+  with its 6 Nov verdict. Cosmetic, mine, not fixed: the quoted MAE is in raw units (claims `61464.913`) while
+  the row shows K.
+- **BOT WINDOW NOTES 00:06 + 00:10 UTC AND Z17, READ.** File re-read three times on the box: past rows carry
+  forecast/previous, never actual, never revised (0 of 153). Two terminal processes run on the one
+  `C:\MT5_sensor` data folder (pid 6204 session 0 since 18 Oct; pid 4984 desktop since 24 Nov). Z17:
+  `...\MetaQuotes\Terminal\Community\Calendar` holds 3 files, NEWEST WRITE 20 NOV 15:11 UTC — the first concrete
+  candidate for a calendar base that stopped updating. Supporting, from our store: weekly releases of 10 Dec
+  (EIA Natural Gas, bill auctions) have NO previous. NOT PROVEN. The Calendar-tab screenshot (7 Dec, with
+  actuals) is from an unidentified terminal and shares no row with the file.
+- **THEIR OFFER (a raw `actual_value` print in the .mq5): DECLINED FOR NOW** — a recompile and Shyam's hands,
+  while cheaper witnesses exist: same event in tab and file (Cleveland Fed Median CPI m/m, 10 Dec, value_id
+  327138), the three Calendar files' names/times, which pid hosts the service. If those do not settle it, the
+  diagnostic print is written HERE (they do not edit the file), as a new hash, on his word.
 - R4 is stored at no path in the repo (a one-off count); the numbers above are its whole output that matters.
 
 ## 2026-12-10 (macro window, 22:50 UTC) — 5.275 IS ON THE BOX (N3 READ: `app 5.275  sweeper 5.275  head e283a4a`, 0 TRACEBACKS, `16 of 16 series refreshed`). NINE ROWS OF "NOT IN THE CALENDAR", SO HE SAW NO NUMBER. 5.276 (THE PREVIEW) IS BUILT ON HIS WORD, NOT MERGED. READ THIS ENTRY FIRST
