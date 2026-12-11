@@ -33,6 +33,16 @@
   while cheaper witnesses exist: same event in tab and file (Cleveland Fed Median CPI m/m, 10 Dec, value_id
   327138), the three Calendar files' names/times, which pid hosts the service. If those do not settle it, the
   diagnostic print is written HERE (they do not edit the file), as a new hash, on his word.
+- **R5 (dating the snapshot from our store, 00:31 UTC), READ — LEANS TO A FROZEN BASE, DOES NOT PIN ITS DATE.**
+  Of 27 same-name pairs 5+ days apart, the only 7 whose first row has a previous are EUR rows of DIFFERENT
+  countries under one name (monthly; my proxy was too wide). Every genuinely weekly row shown (BRL Foreign
+  Exchange Flows, JPY Foreign Bond Investment, JPY Foreign Investment in Japan Stocks) has NO previous on
+  either date. Against the feed (20 matched): previous same 10, differ 1, MT5 none 3; forecast same 1,
+  differ 8, MT5 none 2 — MT5's forecasts are not the consensus the feed holds (USD CPI m/m: MT5 0.1, feed
+  -0.1%). No value demonstrably published after 20 Nov was found. AGAINST A CLEAN "FROZEN 13-26 NOV": USD CPI
+  y/y, Core CPI y/y and the 30-Year Bond Auction of 10 Dec have no previous although that figure would
+  normally be out by mid-Nov. The picture he sent again is the 7 Dec one (live calendar, no title bar, no row
+  in common with the file): which terminal it is from is still NOT WITNESSED.
 - R4 is stored at no path in the repo (a one-off count); the numbers above are its whole output that matters.
 
 ## 2026-12-10 (macro window, 22:50 UTC) — 5.275 IS ON THE BOX (N3 READ: `app 5.275  sweeper 5.275  head e283a4a`, 0 TRACEBACKS, `16 of 16 series refreshed`). NINE ROWS OF "NOT IN THE CALENDAR", SO HE SAW NO NUMBER. 5.276 (THE PREVIEW) IS BUILT ON HIS WORD, NOT MERGED. READ THIS ENTRY FIRST
