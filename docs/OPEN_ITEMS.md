@@ -14,6 +14,11 @@
   `macro_scorecard.py` does not read `mt5_calendar_values`; only `GET /api/v1/news/calendar` (`mt5_actual`) does.
   Filling the nine rows (ISM x4, UMich, CB, NAHB, Pending Home Sales, ADP Weekly) needs a platform build
   (part 2) — NOT APPROVED, and pointless while the store holds no actual.
+- **N4 READ (11 Dec, ~00:00 UTC): 5.276 IS ON THE BOX.** `app 5.276  sweeper 5.276  head 8352b94`, `16 of 16
+  series refreshed · scored 0 · new calls 0`, nine rows `PREVIEW (not written)` (NFP 99K, Unemployment 3.9%,
+  Core PCE 0.1%, CPI 0.2%, Housing Starts 1.27M, Industrial Production 0.0%, Claims 220K, Retail Sales 1.0%,
+  Durable Goods -0.1%), `record n=0` on all, 0 tracebacks, `== N4 done ==`. No written call and no judged
+  release has been seen yet; the first comes when the calendar shows one of the nine.
 - R4 is stored at no path in the repo (a one-off count); the numbers above are its whole output that matters.
 
 ## 2026-12-10 (macro window, 22:50 UTC) — 5.275 IS ON THE BOX (N3 READ: `app 5.275  sweeper 5.275  head e283a4a`, 0 TRACEBACKS, `16 of 16 series refreshed`). NINE ROWS OF "NOT IN THE CALENDAR", SO HE SAW NO NUMBER. 5.276 (THE PREVIEW) IS BUILT ON HIS WORD, NOT MERGED. READ THIS ENTRY FIRST
