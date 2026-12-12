@@ -143,3 +143,14 @@ def test_admin_only(user_client, academy_dir):
     for s in SECTIONS + ["/file/pdf", "/file/pdf?download=1"]:
         r = user_client.get("/admin/academy" + s, follow_redirects=False)
         assert r.status_code in (302, 303, 401, 403), s
+
+
+def test_only_the_inline_pdf_may_be_framed_and_only_by_us(admin_client, academy_dir):
+    """5.279: the app-wide X-Frame-Options DENY made browsers refuse the Book tab's preview."""
+    _install(academy_dir)
+    pdf = admin_client.get("/admin/academy/file/pdf")
+    assert pdf.headers["x-frame-options"] == "SAMEORIGIN"
+    assert pdf.headers["content-security-policy"] == "frame-ancestors 'self'"
+    for path in ("/admin/academy/file/pdf?download=1", "/admin/academy/file/source",
+                 "/admin/academy/file/evidence", "/admin/academy", "/admin/academy/book", "/admin"):
+        assert admin_client.get(path).headers["x-frame-options"] == "DENY", path

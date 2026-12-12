@@ -298,5 +298,13 @@ def academy_file(key: str, download: int = 0, user: User = Depends(admin_user)):
     if not path.is_file():
         raise HTTPException(404, "Academy file not installed")
     disposition = "inline" if inline and not download else "attachment"
-    return FileResponse(path, media_type=media_type, filename=Path(name).name,
+    resp = FileResponse(path, media_type=media_type, filename=Path(name).name,
                         content_disposition_type=disposition)
+    if key == "pdf" and disposition == "inline":
+        # The Book tab shows this PDF in a frame on OUR page. The app-wide
+        # X-Frame-Options: DENY (main.security_headers, setdefault) made every
+        # browser refuse it. Only this one response relaxes to same-origin;
+        # every other page and file keeps DENY.
+        resp.headers["X-Frame-Options"] = "SAMEORIGIN"
+        resp.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
+    return resp

@@ -1,3 +1,22 @@
+## 5.279 — the Academy's book preview was refused by every browser: the inline PDF may now be framed by our own page only
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. One response header on one
+route. Nothing writes, dispatches or routes.
+
+- **Symptom (Shyam, 2026-12-12, production 5.278):** the Book tab's preview stayed empty ("your browser blocks inline
+  PDFs"); the PDF itself was served 200 `application/pdf` inline.
+- **Root cause:** `main.security_headers` sets `X-Frame-Options: DENY` on every response, the PDF included, so the
+  browser refused to show it inside the Book tab's frame, even from the same site.
+- **Why 5.278's check missed it:** it confirmed the PDF response and the frame element, not that the browser DISPLAYED
+  the PDF in the frame; the headless browser used had no PDF viewer, so an empty frame looked the same either way.
+- **Fix:** `/admin/academy/file/pdf` served INLINE (not `?download=1`) sends `X-Frame-Options: SAMEORIGIN` and
+  `Content-Security-Policy: frame-ancestors 'self'`. Every other page and file keeps `DENY`.
+- **Witnessed:** full Chromium (with its PDF viewer), same page, same login: on 5.278 the frame stays empty with
+  `DENY`; on 5.279 the book's first page is drawn in the frame.
+- Tests: `tests/test_academy_5277.py::test_only_the_inline_pdf_may_be_framed_and_only_by_us` (inline PDF SAMEORIGIN
+  + frame-ancestors 'self'; download, source, evidence, the academy pages and /admin stay DENY).
+- Known, unrelated: `tests/test_audit_se01_5240.py` (two tests) fail on 5.276-5.278 without this change too.
+
 ## 5.278 — TRADING ACADEMY becomes a learning portal: top tabs, the book first, acceptance read from the evidence (no file table)
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Same routes' security as 5.277:
