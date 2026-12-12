@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.database import SessionLocal, init_db
 from app.deps import LoginRequired, PageForbidden, login_redirect_handler, page_forbidden_handler
 from app.routers import (
+    academy,
     account_misc,
     accounts,
     admin,
@@ -280,7 +281,8 @@ for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, f
                api_outlook,          # v5.210 outlook read routes (GET only; the Terminal's doors to three pages)
                source_cards,         # v5.217 Source Cards (read-only; one card per trade source, never pooled)
                stress_page,          # v5.268 Stress Monitor (read-only display; one word per market module)
-               ai_chart):            # v5.238 AI chart window (the Terminal's Ask-AI doors; an opinion, never a signal)
+               ai_chart,             # v5.238 AI chart window (the Terminal's Ask-AI doors; an opinion, never a signal)
+               academy):             # v5.277 Trading Academy (admin menu; read-only files)
     app.include_router(module.router)
 
 

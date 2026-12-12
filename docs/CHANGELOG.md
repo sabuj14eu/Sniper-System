@@ -1,3 +1,26 @@
+## 5.277 — TRADING ACADEMY in the admin menu (`/admin/academy`): the beginner's book, read-only, DRAFT until a person accepts it
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. No reporter change. One new
+admin page and one read-only file route. Nothing here writes, dispatches or routes.
+
+- **Why:** the SignalMesh Trading Academy (book PDF, source zip, completion evidence, terminology audit) needs one
+  place in the platform where an admin can open it.
+- **Menu:** `🎓 Trading Academy` in the admin sidebar, admin-only (`admin_user`).
+- **Files come from the box, not the image:** `BB_ACADEMY_DIR` (default `/srv/brotherbot/academy`), mounted READ-ONLY
+  by docker-compose from `./academy` beside `docker-compose.yml`. Folder absent = the page says NOT INSTALLED.
+- **Closed list:** only four named files are served (`SignalMesh-Trading-Academy.pdf`,
+  `SignalMesh-Trading-Academy-source.zip`, `docs/COMPLETION_EVIDENCE.md`, `docs/TERMINOLOGY_AUDIT.md`); no path from
+  the request reaches the filesystem. Each is shown with size and modified time (UTC).
+- **FINAL is a human decision, never inferred:** the page shows DRAFT — acceptance pending unless the first line of
+  `RELEASE_STATUS` in that folder is exactly `FINAL`. The beginner chart test and the second terminology reader are
+  still open, so it stays DRAFT.
+- **Deploy note:** `docker-compose.yml` gains a volume, so the app container must be RECREATED (`up -d app`), not only
+  restarted.
+- Tests: `tests/test_academy_5277.py` — menu entry, NOT INSTALLED, DRAFT by default, exact-FINAL rule, closed file
+  list (no other file, no traversal), admin-only.
+- Known, unrelated: `tests/test_audit_se01_5240.py::test_d_missing_candles_are_not_ready` and
+  `::test_d_no_candles_at_all_in_the_window` fail on 5.276 without this change too (pre-existing).
+
 ## 5.276 — a row with no written call shows a PREVIEW: the number the rule gives today (`macro-nowcast-live-v1`; nothing is written, nothing is judged)
 
 **His word (10 Dec 2026, after N3 printed nine rows of NOT IN THE CALENDAR):** "yes please because i did not see

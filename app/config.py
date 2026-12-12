@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # explicit choice written in the environment, never the default.
     schema_guard: str = "down"
     sentry_dsn: str = ""
+    # v5.277 — TRADING ACADEMY (admin menu). The built book is NOT in the
+    # image: it is placed on the box and mounted read-only (docker-compose).
+    academy_dir: str = "/srv/brotherbot/academy"
 
     # v5.224 REGISTRATION GUARD (services/reg_guard.py). The DNS check asks
     # whether an email's domain can receive mail at all before a code is sent

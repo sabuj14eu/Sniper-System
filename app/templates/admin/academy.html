@@ -1,0 +1,49 @@
+{% extends "admin/_base.html" %}
+{% block content %}
+<div class="flex flex-wrap items-center gap-3 mb-2">
+  <h1 class="text-2xl font-bold text-white">🎓 SignalMesh Trading Academy</h1>
+  {% if not installed %}
+  <span class="px-2 py-0.5 rounded text-xs font-semibold bg-slate-800 text-slate-300">NOT INSTALLED</span>
+  {% elif status == 'FINAL' %}
+  <span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-900 text-emerald-300">FINAL</span>
+  {% else %}
+  <span class="px-2 py-0.5 rounded text-xs font-semibold bg-amber-900 text-amber-300">DRAFT — acceptance pending</span>
+  {% endif %}
+</div>
+<p class="text-sm text-slate-400 mb-6 max-w-3xl">
+  The beginner's book for the SignalMesh terminal and charts. Teaching material only — it shows no live data and
+  places nothing.
+  {% if installed and status != 'FINAL' %}
+  It becomes FINAL only when the acceptance tasks in the completion evidence are done and a person records that
+  decision; until then, read it as a draft.
+  {% endif %}
+</p>
+
+{% if not installed %}
+<div class="rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-300 max-w-3xl">
+  The academy folder is not present on this server, so there is nothing to show yet.
+</div>
+{% else %}
+<table class="text-sm mb-6 max-w-3xl w-full">
+  <thead><tr class="text-left text-slate-500 border-b border-slate-800">
+    <th class="py-2 pr-4">File</th><th class="py-2 pr-4">Size</th><th class="py-2 pr-4">Modified</th><th class="py-2"></th></tr></thead>
+  <tbody>
+  {% for f in files %}
+  <tr class="border-b border-slate-900">
+    <td class="py-2 pr-4">{{ f.label }} <span class="text-slate-500">· {{ f.name }}</span></td>
+    {% if f.present %}
+    <td class="py-2 pr-4">{{ f.size_kb }} KB</td><td class="py-2 pr-4">{{ f.modified }}</td>
+    <td class="py-2"><a class="text-sky-400 hover:underline" href="/admin/academy/file/{{ f.key }}" {% if f.inline %}target="_blank"{% endif %}>{{ 'Open' if f.inline else 'Download' }}</a></td>
+    {% else %}
+    <td class="py-2 pr-4 text-slate-500" colspan="3">missing</td>
+    {% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if has_pdf %}
+<iframe src="/admin/academy/file/pdf" title="SignalMesh Trading Academy (PDF)"
+        class="w-full rounded-xl border border-slate-800 bg-white" style="height:80vh"></iframe>
+{% endif %}
+{% endif %}
+{% endblock %}
