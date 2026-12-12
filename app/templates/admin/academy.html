@@ -1,49 +1,214 @@
 {% extends "admin/_base.html" %}
 {% block content %}
-<div class="flex flex-wrap items-center gap-3 mb-2">
-  <h1 class="text-2xl font-bold text-white">🎓 SignalMesh Trading Academy</h1>
-  {% if not installed %}
-  <span class="px-2 py-0.5 rounded text-xs font-semibold bg-slate-800 text-slate-300">NOT INSTALLED</span>
-  {% elif status == 'FINAL' %}
-  <span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-900 text-emerald-300">FINAL</span>
-  {% else %}
-  <span class="px-2 py-0.5 rounded text-xs font-semibold bg-amber-900 text-amber-300">DRAFT — acceptance pending</span>
-  {% endif %}
+{% set pdf = files.pdf %}
+{% macro btn(href, label, primary=false, newtab=false) -%}
+<a href="{{ href }}" {% if newtab %}target="_blank" rel="noopener"{% endif %}
+   class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition
+          {{ 'bg-amber-500 text-slate-950 hover:bg-amber-400' if primary else 'bg-slate-800 text-slate-100 hover:bg-slate-700 border border-slate-700' }}">{{ label }}</a>
+{%- endmacro %}
+{% macro badge(s) -%}
+{% set tone = {'Complete':'bg-emerald-900/60 text-emerald-300 border-emerald-700',
+               'Pending':'bg-amber-900/50 text-amber-300 border-amber-700',
+               'In progress':'bg-sky-900/50 text-sky-300 border-sky-700'}.get(s, 'bg-slate-800 text-slate-300 border-slate-700') %}
+<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold border {{ tone }}">{{ s }}</span>
+{%- endmacro %}
+{% macro missing(what) -%}
+<div class="rounded-2xl border border-rose-900 bg-rose-950/40 p-5 text-sm text-rose-200">
+  ⚠️ {{ what }} is not on this server yet. Nothing can be shown until it is installed in the academy folder.
 </div>
-<p class="text-sm text-slate-400 mb-6 max-w-3xl">
-  The beginner's book for the SignalMesh terminal and charts. Teaching material only — it shows no live data and
-  places nothing.
-  {% if installed and status != 'FINAL' %}
-  It becomes FINAL only when the acceptance tasks in the completion evidence are done and a person records that
-  decision; until then, read it as a draft.
-  {% endif %}
-</p>
+{%- endmacro %}
+
+{# ── breadcrumb ── #}
+<nav class="text-xs text-slate-500 mb-4" aria-label="Breadcrumb">
+  <a href="/admin" class="hover:text-slate-300">Admin</a> <span class="mx-1">›</span>
+  <a href="/admin/academy" class="hover:text-slate-300">Trading Academy</a>
+  {% if section != 'overview' %}<span class="mx-1">›</span><span class="text-slate-300">{{ section_label }}</span>{% endif %}
+</nav>
+
+{# ── header ── #}
+<header class="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-6 md:p-8 mb-6">
+  <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div>
+      <div class="text-xs tracking-[0.25em] text-amber-400 font-semibold mb-2">🎓 LEARNING PORTAL</div>
+      <h1 class="text-2xl md:text-3xl font-extrabold tracking-wide text-white">SIGNALMESH TRADING ACADEMY</h1>
+      <p class="text-sm text-slate-400 mt-2 max-w-2xl">A beginner's book on the SignalMesh terminal and charts. Teaching material only:
+        it shows no live data and places nothing.</p>
+    </div>
+    <div class="shrink-0">
+      {% if not installed %}
+      <span class="inline-block px-4 py-2 rounded-xl text-sm font-bold bg-slate-800 text-slate-300 border border-slate-700">NOT INSTALLED</span>
+      {% elif status == 'FINAL' %}
+      <span class="inline-block px-4 py-2 rounded-xl text-sm font-bold bg-emerald-900/60 text-emerald-300 border border-emerald-700">FINAL</span>
+      {% else %}
+      <span class="inline-block px-4 py-2 rounded-xl text-sm font-bold bg-amber-900/50 text-amber-300 border border-amber-700">DRAFT — ACCEPTANCE PENDING</span>
+      {% endif %}
+    </div>
+  </div>
+</header>
+
+{# ── top tabs (the portal's own menu) ── #}
+<nav class="flex gap-1 overflow-x-auto border-b border-slate-800 mb-6 -mx-1 px-1" aria-label="Academy sections">
+  {% for key, suffix, icon, label in sections %}
+  <a href="/admin/academy{{ suffix }}" {% if section == key %}aria-current="page"{% endif %}
+     class="whitespace-nowrap px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition
+            {{ 'border-amber-400 text-white' if section == key else 'border-transparent text-slate-400 hover:text-white hover:border-slate-600' }}">
+    <span class="mr-1">{{ icon }}</span>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+{% if final_with_open %}
+<div class="rounded-2xl border border-rose-800 bg-rose-950/50 p-4 text-sm text-rose-200 mb-6">
+  ⚠️ RELEASE_STATUS says FINAL, but the completion evidence still lists {{ open_rows|length }} open task(s). Check before publishing.
+</div>
+{% endif %}
 
 {% if not installed %}
-<div class="rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-300 max-w-3xl">
-  The academy folder is not present on this server, so there is nothing to show yet.
-</div>
+  {{ missing('The academy folder') }}
 {% else %}
-<table class="text-sm mb-6 max-w-3xl w-full">
-  <thead><tr class="text-left text-slate-500 border-b border-slate-800">
-    <th class="py-2 pr-4">File</th><th class="py-2 pr-4">Size</th><th class="py-2 pr-4">Modified</th><th class="py-2"></th></tr></thead>
-  <tbody>
-  {% for f in files %}
-  <tr class="border-b border-slate-900">
-    <td class="py-2 pr-4">{{ f.label }} <span class="text-slate-500">· {{ f.name }}</span></td>
-    {% if f.present %}
-    <td class="py-2 pr-4">{{ f.size_kb }} KB</td><td class="py-2 pr-4">{{ f.modified }}</td>
-    <td class="py-2"><a class="text-sky-400 hover:underline" href="/admin/academy/file/{{ f.key }}" {% if f.inline %}target="_blank"{% endif %}>{{ 'Open' if f.inline else 'Download' }}</a></td>
+
+{# ══════════ OVERVIEW ══════════ #}
+{% if section == 'overview' %}
+<div class="grid gap-6 lg:grid-cols-3">
+  <section class="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <h2 class="text-lg font-semibold text-white mb-1">Acceptance progress</h2>
+    <p class="text-xs text-slate-500 mb-4">Read from docs/COMPLETION_EVIDENCE.md{% if files.evidence.present %} · {{ files.evidence.modified }}{% endif %}</p>
+    {% if rows %}
+    <div class="overflow-x-auto"><table class="w-full text-sm">
+      <thead><tr class="text-left text-slate-500 border-b border-slate-800">
+        <th class="py-2 pr-4 font-medium">Acceptance requirement</th><th class="py-2 font-medium">Status</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr class="border-b border-slate-800/60">
+        <td class="py-3 pr-4"><div class="text-slate-100">{{ r.task }}</div><div class="text-xs text-slate-500">{{ r.said }}</div></td>
+        <td class="py-3">{{ badge(r.status) }}</td></tr>
+      {% endfor %}
+      </tbody></table></div>
     {% else %}
-    <td class="py-2 pr-4 text-slate-500" colspan="3">missing</td>
+    <p class="text-sm text-slate-400">UNKNOWN — the completion evidence could not be read, so no requirement is shown as done.</p>
     {% endif %}
-  </tr>
+  </section>
+  <section class="rounded-2xl border border-slate-800 bg-slate-900 p-6 flex flex-col">
+    <h2 class="text-lg font-semibold text-white mb-4">📘 The book</h2>
+    {% if pdf.present %}
+    <dl class="text-sm space-y-2 mb-6">
+      <div class="flex justify-between"><dt class="text-slate-500">Pages</dt><dd class="text-slate-100">{{ pages if pages else 'not readable' }}</dd></div>
+      <div class="flex justify-between"><dt class="text-slate-500">Edition</dt><dd class="text-slate-100">{{ edition or '—' }}</dd></div>
+      <div class="flex justify-between"><dt class="text-slate-500">Last updated</dt><dd class="text-slate-100">{{ pdf.modified }}</dd></div>
+      <div class="flex justify-between"><dt class="text-slate-500">Size</dt><dd class="text-slate-100">{{ pdf.size_mb }} MB</dd></div>
+    </dl>
+    <div class="mt-auto flex flex-col gap-2">
+      {{ btn('/admin/academy/book', '📖 Read the book', primary=true) }}
+      {{ btn('/admin/academy/file/pdf?download=1', '⬇️ Download PDF') }}
+    </div>
+    {% else %}{{ missing('The book PDF') }}{% endif %}
+  </section>
+</div>
+<div class="grid gap-4 sm:grid-cols-3 mt-6">
+  {% for key, href, icon, title, action in [('evidence','/admin/academy/evidence','📝','Completion Evidence','View'),
+                                           ('terminology','/admin/academy/terminology','📚','Terminology Audit','View'),
+                                           ('source','/admin/academy/source','📦','Source Package','Download')] %}
+  <a href="{{ href }}" class="group rounded-2xl border border-slate-800 bg-slate-900 p-5 hover:border-amber-500/60 transition">
+    <div class="text-2xl mb-2">{{ icon }}</div>
+    <div class="font-semibold text-white">{{ title }}</div>
+    <div class="text-xs text-slate-500 mt-1">{{ files[key].modified if files[key].present else 'not installed' }}</div>
+    <div class="text-sm text-amber-400 mt-3 group-hover:underline">{{ action }} →</div>
+  </a>
   {% endfor %}
-  </tbody>
-</table>
-{% if has_pdf %}
-<iframe src="/admin/academy/file/pdf" title="SignalMesh Trading Academy (PDF)"
-        class="w-full rounded-xl border border-slate-800 bg-white" style="height:80vh"></iframe>
+</div>
+
+{# ══════════ BOOK ══════════ #}
+{% elif section == 'book' %}
+{% if pdf.present %}
+<section class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+  <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-5">
+    <div>
+      <h2 class="text-xl font-bold text-white">Trading Academy{% if pages %} — {{ pages }} Pages{% endif %}</h2>
+      <p class="text-sm text-slate-400 mt-1">
+        Edition {{ edition or '—' }} · last updated {{ pdf.modified }} · {{ pdf.size_mb }} MB
+        {% if fingerprint %}· build <code class="text-slate-300">{{ fingerprint }}</code>{% endif %}</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      {{ btn('/admin/academy/file/pdf', '📖 Open Book', primary=true, newtab=true) }}
+      {{ btn('/admin/academy/file/pdf?download=1', '⬇️ Download PDF') }}
+    </div>
+  </div>
+  <div class="relative hidden md:block rounded-xl overflow-hidden border border-slate-800 bg-slate-950" style="height:82vh">
+    <div id="pdf-loading" class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-400 text-sm">
+      <div class="h-8 w-8 rounded-full border-2 border-slate-700 border-t-amber-400 animate-spin"></div>
+      Loading the book…
+    </div>
+    <iframe id="pdf-frame" src="/admin/academy/file/pdf#view=FitH" title="SignalMesh Trading Academy (PDF)"
+            class="relative w-full h-full bg-white opacity-0 transition-opacity duration-300" onload="academyPdfShown()"></iframe>
+  </div>
+  <script>
+    // Show the book once it has loaded; never keep it hidden: some browsers send no load event for a PDF.
+    function academyPdfShown() {
+      document.getElementById('pdf-loading').style.display = 'none';
+      document.getElementById('pdf-frame').classList.remove('opacity-0');
+    }
+    setTimeout(academyPdfShown, 6000);
+  </script>
+  <div class="md:hidden rounded-xl border border-slate-800 bg-slate-950 p-5 text-sm text-slate-300">
+    On a phone the book reads best in your PDF viewer: tap <strong class="text-white">Open Book</strong>.
+  </div>
+  <p class="text-xs text-slate-500 mt-3">If the preview stays empty, your browser blocks inline PDFs — use Open Book or Download PDF.</p>
+</section>
+{% else %}{{ missing('The book PDF') }}{% endif %}
+
+{# ══════════ DOCUMENTS ══════════ #}
+{% elif section in ('evidence', 'terminology') %}
+{% set f = files[section] %}
+{% if f.present and doc %}
+<article class="rounded-2xl border border-slate-800 bg-slate-900 p-6 md:p-8 text-sm text-slate-300 max-w-5xl">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-4 border-b border-slate-800">
+    <div class="text-xs text-slate-500">{{ f.name }} · {{ f.modified }} · {{ f.size_kb }} KB</div>
+    {{ btn('/admin/academy/file/' ~ section, '📄 Plain text', newtab=true) }}
+  </div>
+  {{ doc }}
+</article>
+{% else %}{{ missing(f.label) }}{% endif %}
+
+{# ══════════ SOURCE ══════════ #}
+{% elif section == 'source' %}
+{% set f = files.source %}
+{% if f.present %}
+<section class="rounded-2xl border border-slate-800 bg-slate-900 p-6 max-w-2xl">
+  <div class="text-3xl mb-3">📦</div>
+  <h2 class="text-lg font-semibold text-white">Source package</h2>
+  <p class="text-sm text-slate-400 mt-1 mb-4">The book's chapters, exercises, answer keys and build tools as one zip.</p>
+  <dl class="text-sm space-y-2 mb-5">
+    <div class="flex justify-between"><dt class="text-slate-500">File</dt><dd class="text-slate-100">{{ f.name }}</dd></div>
+    <div class="flex justify-between"><dt class="text-slate-500">Size</dt><dd class="text-slate-100">{{ f.size_mb }} MB</dd></div>
+    <div class="flex justify-between"><dt class="text-slate-500">Last updated</dt><dd class="text-slate-100">{{ f.modified }}</dd></div>
+  </dl>
+  {{ btn('/admin/academy/file/source', '⬇️ Download source package', primary=true) }}
+</section>
+{% else %}{{ missing('The source package') }}{% endif %}
+
+{# ══════════ RELEASE ══════════ #}
+{% elif section == 'release' %}
+<div class="grid gap-6 lg:grid-cols-2">
+  <section class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <h2 class="text-lg font-semibold text-white mb-3">Release status</h2>
+    <p class="text-sm mb-4">Current: {% if status == 'FINAL' %}{{ badge('Complete') }} <strong class="text-emerald-300">FINAL</strong>{% else %}<strong class="text-amber-300">DRAFT — acceptance pending</strong>{% endif %}</p>
+    <p class="text-sm text-slate-400 leading-relaxed">The book becomes FINAL only by a person's decision, written as the first
+      line <code class="px-1 rounded bg-slate-800 text-sky-300">FINAL</code> of <code class="px-1 rounded bg-slate-800 text-sky-300">RELEASE_STATUS</code>
+      in the academy folder on the server. This page never decides it, and it warns if FINAL is set while tasks are still open.</p>
+  </section>
+  <section class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+    <h2 class="text-lg font-semibold text-white mb-3">Before FINAL</h2>
+    {% if rows %}
+    <ul class="space-y-3 text-sm">
+      {% for r in rows %}
+      <li class="flex items-start justify-between gap-3"><span class="text-slate-200">{{ r.task }}</span>{{ badge(r.status) }}</li>
+      {% endfor %}
+    </ul>
+    <p class="text-xs text-slate-500 mt-4">{{ open_rows|length }} open · read from docs/COMPLETION_EVIDENCE.md</p>
+    {% else %}
+    <p class="text-sm text-slate-400">UNKNOWN — the completion evidence could not be read.</p>
+    {% endif %}
+  </section>
+</div>
 {% endif %}
 {% endif %}
 {% endblock %}

@@ -1,3 +1,29 @@
+## 5.278 — TRADING ACADEMY becomes a learning portal: top tabs, the book first, acceptance read from the evidence (no file table)
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Same routes' security as 5.277:
+admin-only, the same closed list of four files, nothing writes, dispatches or routes. No compose change.
+
+- **Why:** the 5.277 page was a file table. Shyam asked for an educational product inside SignalMesh, not a folder
+  browser, with the sections as a menu at the top (the admin sidebar keeps its one entry).
+- **Top tabs**, one route each: Academy Overview (`/admin/academy`), Trading Academy Book (`/book`), Completion
+  Evidence (`/evidence`), Terminology Audit (`/terminology`), Source Files (`/source`), Acceptance & Release Status
+  (`/release`). Breadcrumb, header with SIGNALMESH TRADING ACADEMY and the release badge, cards, phone layout.
+- **Nothing typed in.** Page count is COUNTED in the PDF (page objects; "not readable" when it cannot be counted,
+  never guessed: the installed book reads 156). Dates are the files' own mtimes (UTC). Edition is the evidence
+  file's title. A build fingerprint (sha256, 12 chars) names the PDF. Every acceptance row is READ from
+  `docs/COMPLETION_EVIDENCE.md` (one row per numbered task, status from the heading's own words; "Second reader
+  review" when the evidence lists it as open). Unreadable evidence = UNKNOWN, never done.
+- **Book tab:** large inline preview with a loading indicator, Open Book (new tab), Download PDF
+  (`/file/pdf?download=1`, the same closed list, attachment instead of inline). On a phone: Open Book.
+  The frame stays hidden behind the spinner until the PDF loads, and shows itself after 6 s regardless (some browsers
+  send no load event for a PDF).
+- **Documents** are rendered from their Markdown by a small renderer that escapes everything first.
+- **FINAL** still only from `RELEASE_STATUS`; the page now warns when FINAL is set while the evidence lists open tasks.
+- The status classifier matches the word as a pattern, not as the quoted retired literal (`services/legend.py`).
+- Tests: `tests/test_academy_5277.py` (16) — every tab with the not-installed state, tabs and badge on every page,
+  rows derived from the evidence, unreadable evidence is UNKNOWN, pages counted (the `/Pages` node excluded),
+  documents escaped, download switch, exact-FINAL rule, FINAL-with-open warning, closed file list, admin-only.
+
 ## 5.277 — TRADING ACADEMY in the admin menu (`/admin/academy`): the beginner's book, read-only, DRAFT until a person accepts it
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. No reporter change. One new
