@@ -1,0 +1,257 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 🪪 SOURCE CARDS (v5.217, source-cards-v1). READ-ONLY: this template holds no form, no button, no input and no
+   link that changes anything. Every figure comes from `source_cards.page` (stored rows); the only words typed
+   here are labels. No result is coloured: the tones below mark the GROUP a card belongs to, never its outcome. #}
+{% macro val(x) %}{% if x is none or x == '' %}<span class="text-slate-500">UNKNOWN</span>{% else %}{{ x }}{% endif %}{% endmacro %}
+{% macro amount(x, c) %}{% if x is none %}<span class="text-slate-500">UNKNOWN</span>{% elif c.unit == 'R' %}{{ '%+.2f' | format(x) }} R{% else %}{{ '%+.2f' | format(x) }} {{ c.currency }}{% endif %}{% endmacro %}
+{% macro row(label) %}<div class="flex justify-between gap-3 py-1 border-b border-slate-800/70"><dt class="text-slate-500 shrink-0">{{ label }}</dt><dd class="text-right text-slate-200">{{ caller() }}</dd></div>{% endmacro %}
+
+{% macro card(c, tone) %}
+<div class="sc-card rounded-xl border {{ tone }} bg-slate-900/60 p-4 text-xs" data-card="{{ c.id }}" data-group="{{ c.group }}" data-extra="{{ '1' if c.extra else '0' }}">
+  <div class="flex flex-wrap items-baseline gap-2">
+    <span class="font-mono text-[11px] text-slate-500">{{ c.id }}</span>
+    <span class="sc-name text-base font-black text-white">{{ c.name }}</span>
+    <span class="sc-evidence ml-auto rounded border border-slate-600 px-2 py-0.5 text-[10px] font-bold tracking-wider text-slate-200">{{ c.evidence }}</span>
+  </div>
+  <div class="mt-1 text-[11px] text-slate-500"><code>{{ c.technical }}</code>{% if c.extra %} · <b class="text-slate-300">a second cell of this source — shown apart, never added to the card beside it</b>{% endif %}</div>
+  {% if c.slot == 'A3' and not c.extra %}
+  <div id="sc-autolive" class="mt-3 mb-1 rounded-lg border-2 border-amber-600 bg-amber-950/30 p-3 text-[11px] text-amber-100">
+    <b class="block text-amber-300">READ THIS BEFORE THE NUMBER — <code>auto-live-v1</code> is not the <code>auto-v1</code> lane.</b>
+    <code>auto-live-v1</code> is v7's own copy of the auto-v1 lane's idea, running inside the v7 bot. The trades counted here are real orders it placed on the demo account.
+    It is not the lane's trade: the engine asks for a stop of <b>{{ p.autolive.asked_stop_atr }} ATR</b> and v7's stop engine placed about <b>{{ p.autolive.placed_stop_atr }} ATR</b>,
+    so reward-to-risk is about {{ p.autolive.rr_placed }} where the design says {{ p.autolive.rr_design }}.
+    <span class="block mt-1 text-amber-200/80">Those stop figures are quoted from {{ p.autolive.source }} on {{ p.autolive.date }} — this platform does not store a stop in ATR, so it cannot recompute them. The same journal read: {{ p.autolive.journal }}.</span>
+    <span class="block mt-1">This card's win rate ({% if c.win_rate is none %}UNKNOWN{% else %}{{ '%.1f' | format(c.win_rate) }} % of {{ c.n }} closed{% endif %}) belongs only to this route's own execution record.
+    It is <b>NOT</b> the performance of the original auto-v1 lane, and the lane's paper record (its own card in GROUP B) is <b>not a forecast</b> of this engine. The two records are kept completely apart.</span>
+  </div>
+  {% endif %}
+  {% if c.slot == 'A7' and not c.extra %}
+  <div id="sc-lanelive" class="mt-3 mb-1 rounded-lg border-2 border-amber-600 bg-amber-950/30 p-3 text-[11px] text-amber-100">
+    <b class="block text-amber-300">READ THIS BEFORE THE NUMBER — <code>lane-live-v3</code> trades the lanes' plan, and it is still not the paper trade.</b>
+    What it is: {{ p.lanelive.what }}. {{ p.lanelive.gate | capitalize }}.
+    <span class="block mt-1"><b>What is NOT the paper trade:</b> {{ p.lanelive.not_paper }}.</span>
+    <span class="block mt-1">So this card's record is its own. The paper cards of the same lanes (GROUP B) are <b>not a forecast</b> of it, and it is <b>never added</b> to <code>auto-live-v1</code>: same door, another engine, another stop.</span>
+    <span class="block mt-1 text-amber-200/80">Quoted from {{ p.lanelive.source }}, {{ p.lanelive.date }} — the platform has checked none of it against a filled order yet.</span>
+  </div>
+  {% endif %}
+  <dl class="mt-3">
+    {% call row('Signal born') %}{{ c.born }}{% endcall %}
+    {% call row('Final decision') %}{{ c.decides }}{% endcall %}
+    {% call row('Account') %}{% if c.login == 'PAPER' %}<b>PAPER</b>{% elif c.login %}<span class="font-mono">{{ c.login }}</span> (demo){% elif c.sensor_rows and c.sensor_rows.accounts %}sensor rows name <span class="font-mono">{{ c.sensor_rows.accounts | join(', ') }}</span>{% else %}{{ val(none) }} — no row names one{% endif %}{% endcall %}
+    {% call row('State now') %}<b class="sc-state">{{ c.state }}</b><div class="text-[10px] text-slate-500">from {{ c.state_from }}</div>{% endcall %}
+    {% call row('Heartbeat age') %}<span class="sc-heartbeat">{{ c.heartbeat }}</span>{% endcall %}
+    {% call row('Closed trades' if c.unit == 'money' else 'Evaluated plans') %}<b class="sc-n">{{ c.n }}</b>{% if c.unit == 'money' and c.open_now %} <span class="text-slate-500">(+{{ c.open_now }} open now, not counted)</span>{% endif %}{% if c.unit == 'R' and c.proposed is not none %} <span class="text-slate-500">of {{ c.proposed }} proposed</span>{% endif %}{% endcall %}
+    {% call row('Wins') %}<span class="sc-wins">{{ c.wins }}</span>{% if c.n %} <span class="text-slate-500">· losses {{ c.losses }}{% if c.flat %} · flat {{ c.flat }}{% endif %}</span>{% endif %}{% endcall %}
+    {% call row('Win rate') %}<span class="sc-winrate">{% if c.win_rate is none %}{{ val(none) }}{% else %}<b>{{ '%.1f' | format(c.win_rate) }} %</b>{% endif %}</span>{% endcall %}
+    {% call row('95 % interval (Wilson)') %}<span class="sc-ci">{% if c.ci %}{{ '%.1f' | format(c.ci[0]) }} – {{ '%.1f' | format(c.ci[1]) }} %{% else %}{{ val(none) }}{% endif %}</span>{% endcall %}
+    {% call row('Break-even win rate') %}<span class="sc-breakeven">{% if c.break_even is none %}{{ val(none) }}{% else %}<b>{{ '%.1f' | format(c.break_even) }} %</b>{% endif %}</span><div class="text-[10px] text-slate-500">avg win {{ amount(c.avg_win, c) }} · avg loss {{ amount(c.avg_loss, c) }}</div>{% endcall %}
+    {% call row('Net result') %}<span class="sc-net">{{ amount(c.net, c) }}</span>{% if c.per is not none %}<div class="text-[10px] text-slate-500">{{ amount(c.per, c) }} per {{ 'trade' if c.unit == 'money' else 'plan' }}</div>{% endif %}{% endcall %}
+    {% call row('First ' ~ ('trade' if c.unit == 'money' else 'plan')) %}<span class="sc-first">{{ c.first_label }}</span>{% endcall %}
+    {% call row('Last ' ~ ('trade' if c.unit == 'money' else 'plan')) %}<span class="sc-last">{{ c.last_label }}</span>{% if c.days_spanned %}<div class="text-[10px] text-slate-500">{{ c.days_spanned }} day(s) spanned · last one {{ c.last_age }} ago{% if c.unit == 'R' %} · born on {{ c.days }} distinct day(s){% endif %}</div>{% endif %}{% endcall %}
+    {% call row('Evidence Law') %}<b>{{ c.evidence }}</b> <span class="text-slate-500">(n = {{ c.n }})</span>{% if c.evidence_why %}<div class="text-[10px] text-slate-500">{{ c.evidence_why }}</div>{% endif %}{% endcall %}
+  </dl>
+
+  <p class="sc-reading mt-2 text-[11px] text-slate-300">Win rate against break-even: {{ c.reading }}.</p>
+  <p class="mt-1 text-[10px] text-slate-500">What the number contains: {{ c.costs }}.</p>
+  <p class="mt-1 text-[10px] text-slate-500">What kind of record: {{ c.record }}.</p>
+  {% if c.state_note %}<p class="mt-1 text-[10px] text-slate-500">State: {{ c.state_note }}.</p>{% endif %}
+  {% if c.twin_note %}<p class="sc-twin mt-2 text-[11px] text-slate-300">{{ c.twin_note }}</p>{% endif %}
+  {% if c.cuts %}
+  <div class="sc-cuts mt-3">
+    <div class="text-[11px] text-slate-300">This card's closed trades, cut — every line is its own sample with its own count; a line under 20 is counts only.</div>
+    {% for cut in c.cuts %}
+    <div class="overflow-x-auto"><table class="mt-2 w-full text-[10px]">
+      <thead class="text-slate-500"><tr><th class="text-left">{{ cut.title }}</th><th class="text-right">closed</th><th class="text-right">wins</th><th class="text-right">win %</th><th class="text-right">interval</th><th class="text-right">break-even</th><th class="text-right">net</th><th class="text-left pl-2">evidence</th></tr></thead>
+      <tbody>{% for r in cut.rows %}
+        <tr class="border-t border-slate-800 text-slate-300"><td>{{ r.label }}</td><td class="text-right">{{ r.n }}</td><td class="text-right">{{ r.wins }}</td>
+          <td class="text-right">{% if r.win_rate is none %}UNKNOWN{% else %}{{ '%.1f' | format(r.win_rate) }}{% endif %}</td>
+          <td class="text-right">{% if r.ci %}{{ '%.0f' | format(r.ci[0]) }}–{{ '%.0f' | format(r.ci[1]) }}{% else %}UNKNOWN{% endif %}</td>
+          <td class="text-right">{% if r.break_even is none %}UNKNOWN{% else %}{{ '%.1f' | format(r.break_even) }}{% endif %}</td>
+          <td class="text-right">{% if r.net is none %}UNKNOWN{% else %}{{ '%+.2f' | format(r.net) }}{% endif %}</td>
+          <td class="pl-2">{{ r.evidence }}</td></tr>{% endfor %}
+        {% if not cut.rows %}<tr class="border-t border-slate-800 text-slate-500"><td colspan="8">no closed trade yet — nothing to cut</td></tr>{% endif %}
+      </tbody></table></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+
+  {% if c.decisions %}
+  <p class="sc-decisions mt-2 text-[10px] text-slate-500">v7 decision rows mirrored for this cell: {{ c.decisions.rows }} · traded {{ c.decisions.traded }}{% if c.decisions.refused_by_mode %} · <b class="text-slate-300">refused by the source gate: {{ c.decisions.refused_by_mode }}</b> (first {{ c.decisions.refused_first_label }}, last {{ c.decisions.refused_last_label }}) — the control sample of a closed door, not errors{% endif %}.</p>
+  {% endif %}
+  {% if c.sensor_rows is defined and c.sensor_rows %}
+  <p class="mt-2 text-[10px] text-slate-500">Rows this sensor has posted to the platform: <b class="text-slate-300">{{ c.sensor_rows.signals }}</b>{% if not c.sensor_rows.signals %} — it has never submitted a signal. The card is shown because a door that exists and is silent is a fact{% endif %}.</p>
+  {% endif %}
+
+  {% if c.symbols %}
+  <details class="mt-3">
+    <summary class="cursor-pointer text-[11px] text-slate-400">The {{ c.symbols | length }} per-symbol cell(s) behind this card (each is its own sample)</summary>
+    <div class="overflow-x-auto"><table class="mt-2 w-full text-[10px]">
+      <thead class="text-slate-500"><tr><th class="text-left">symbol</th><th class="text-right">plans</th><th class="text-right">wins</th><th class="text-right">win %</th><th class="text-right">interval</th><th class="text-right">break-even</th><th class="text-right">net R</th><th class="text-right">days</th><th class="text-left pl-2">evidence</th></tr></thead>
+      <tbody>{% for s in c.symbols %}
+        <tr class="border-t border-slate-800 text-slate-300"><td>{{ s.symbol }}</td><td class="text-right">{{ s.n }}</td><td class="text-right">{{ s.wins }}</td>
+          <td class="text-right">{% if s.win_rate is none %}UNKNOWN{% else %}{{ '%.1f' | format(s.win_rate) }}{% endif %}</td>
+          <td class="text-right">{% if s.ci %}{{ '%.0f' | format(s.ci[0]) }}–{{ '%.0f' | format(s.ci[1]) }}{% else %}UNKNOWN{% endif %}</td>
+          <td class="text-right">{% if s.break_even is none %}UNKNOWN{% else %}{{ '%.1f' | format(s.break_even) }}{% endif %}</td>
+          <td class="text-right">{% if s.net is none %}UNKNOWN{% else %}{{ '%+.2f' | format(s.net) }}{% endif %}</td>
+          <td class="text-right">{{ s.days }}</td><td class="pl-2">{{ s.evidence }}</td></tr>{% endfor %}
+      </tbody></table></div>
+  </details>
+  {% endif %}
+</div>
+{% endmacro %}
+
+<div id="source-cards" data-rule="{{ p.rule }}">
+<h1 class="text-xl font-bold text-white">🪪 Source Cards — one card per trade source</h1>
+<p class="text-[11px] text-slate-500 mt-1 mb-4">Read-only · rule <code>{{ p.rule }}</code> · join <code>{{ p.join_rule }}</code> · read {{ p.now.strftime('%d %b %Y %H:%M') }} UTC{% if p.ready %} · figures computed {{ p.snap_age }} ago ({{ p.snap_state }}){% endif %}</p>
+
+<div id="sc-plain" class="rounded-xl border border-sky-800 bg-slate-900/60 p-4 mb-4 text-xs text-slate-300">
+  <b class="text-slate-100">In plain words.</b> Each card below is <b>one</b> source of trades, with its own record and nothing else's.
+  <ul class="mt-2 space-y-1 text-[11px] text-slate-400">
+    <li>• <b class="text-slate-200">GROUP A</b> places real orders on a <b>demo</b> account — results in money. <b class="text-slate-200">GROUP B</b> is <b>paper</b> — it places nothing, results in R. <b class="text-slate-200">GROUP C</b> is not a source at all.</li>
+    <li>• Read <b class="text-slate-200">win rate</b> and <b class="text-slate-200">break-even</b> together. A source that wins 28 % needs its wins to be big; one that wins 58 % can still lose. Break-even is the win rate at which that card's own average win and average loss earn nothing.</li>
+    <li>• <b class="text-slate-200">GROUP S</b> is the <b>senders</b> — Pine v18, the MT5 EA sensor, the NQ-EA: what each one sent, and what became of it, line by line. It holds no money and no R; the money a sender's signals earned is on the GROUP A cards.</li>
+    <li>• There is <b class="text-slate-200">no total, no ranking and no "best" card</b>, and no card is green or red. Money and R are never on one scale.</li>
+    <li>• {{ p.law }}. <b class="text-slate-200">UNKNOWN</b> means the platform holds no row to answer with — it is never shown as 0.</li>
+    <li>• This page changes nothing. It has no button and no switch; nothing here turns a source on or off or reaches a bot.</li>
+  </ul>
+</div>
+
+{% if not p.ready %}
+<div id="sc-computing" class="rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-xs text-slate-300">
+  <b>{{ p.snap_state }}.</b> The cards are being counted in the background and are not loaded yet{% if p.snap_error %} (last error: {{ p.snap_error }}){% endif %}.
+  Nothing is shown rather than zeros: "not loaded yet" and "no trades" are two different facts. Reload in a minute.
+</div>
+{% else %}
+
+{# ── GROUP A ────────────────────────────────────────────────────────────── #}
+<section id="group-a" class="mb-8">
+  <h2 class="text-sm font-black tracking-wider text-sky-300">GROUP A — DEMO EXECUTION SOURCES <span class="font-normal text-slate-500">· real orders on demo accounts · results in account money</span></h2>
+  <p class="text-[11px] text-slate-500 mb-3">Each card counts only the closed trades that its own key joins to it. v7's source gate, as its heartbeat reports it: <b class="text-slate-300">{{ p.gate.state }}</b>{% if p.gate.state == 'MEASURED' %} · source_gate = {{ p.gate.mode }}{% endif %} — {{ p.gate.note }}.</p>
+  <div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
+    {% for c in p.group_a %}{{ card(c, 'border-sky-900') }}{% endfor %}
+  </div>
+
+  <div id="sc-tickets" class="mt-4 rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-xs">
+    <h3 class="text-sm font-bold text-slate-200">Ticket verification — how each trade reached its card, and the ones that reached none</h3>
+    <p class="text-[11px] text-slate-500 mt-1">A trade joins a card by its MT5 ticket only — never by symbol, side or time. A trade that joins nothing is kept and listed here; it is in no card's statistics and is not given to any source.</p>
+    {% for l in p.ledgers %}
+    <div class="sc-ledger mt-3 border-t border-slate-800 pt-3" data-login="{{ l.login }}">
+      <div class="text-slate-200"><b>Account <span class="font-mono">{{ l.login }}</span></b> ({{ l.arm }}) — <span class="sc-cov"><b>{{ l.expected }}</b> ticket(s) expected · <b>{{ l.matched }}</b> matched · <b>{{ l.unmatched | length }}</b> unmatched</span>{% if l.expected %} · coverage {{ '%.1f' | format(100 * l.matched / l.expected) }} %{% endif %}</div>
+      <div class="text-[10px] text-slate-500 mt-1">Key: {{ l.key }} (<code>{{ l.rule }}</code>). Account read from: {{ l.account.login_source }}.
+        {% if not l.account.rows %}<b class="text-slate-300">No account row for this login is stored — its trades are UNKNOWN here, not zero.</b>{% elif l.account.rows > 1 %}This login is stored under {{ l.account.rows }} account rows ({{ l.account.names | join(', ') }}); they are read as one account.{% endif %}
+        {% if l.copies_set_aside %}{{ l.copies_set_aside }} ticket(s) were stored twice under two account rows and are counted once.{% endif %}
+        {% if l.comment_checks %}Second key (broker comment): {% for k, v in l.comment_checks.items() %}{{ k }} {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}.{% endif %}
+        {% if l.account.label_differs %}<b class="text-slate-300">The heartbeat names a login other than the one this page was written for — read that as a finding.</b>{% endif %}
+      </div>
+      <div class="text-[10px] text-slate-500 mt-1">Where the matched ones sit (counts of trades, open ones included — not a result): {% for c in l.cards %}{{ c.id }} <code>{{ c.technical }}</code> {{ c.trades }}{% if not loop.last %} · {% endif %}{% endfor %}{% if not l.cards %}no card holds a trade of this account{% endif %} · in cards {{ l.in_cards }} + unmatched {{ l.unmatched | length }} = {{ l.in_cards + (l.unmatched | length) }} of {{ l.expected }}.</div>
+      {% if l.witness %}<div class="text-[10px] text-slate-500 mt-1">Dated witness, for comparison only: on {{ l.witness.at }} the box printed {{ l.witness.expected }} expected · {{ l.witness.matched }} matched · {{ l.witness.unmatched }} unmatched ({{ l.witness.source }}). Trades opened since then move the live line above; fewer matched than that witness would be a finding.</div>{% endif %}
+      {% if l.unmatched %}
+      <div class="overflow-x-auto"><table class="sc-unmatched mt-2 w-full text-[10px]">
+        <thead class="text-slate-500"><tr><th class="text-left">ticket</th><th class="text-left">symbol</th><th class="text-left">side</th><th class="text-left">status</th><th class="text-left">opened</th><th class="text-left">closed</th><th class="text-right">net</th><th class="text-left pl-2">why it joined nothing</th></tr></thead>
+        <tbody>{% for t in l.unmatched %}
+          <tr class="border-t border-slate-800 text-slate-300"><td class="font-mono">{{ t.ticket or 'no ticket' }}</td><td>{{ t.symbol }}</td><td>{{ t.direction }}</td><td>{{ t.status }}</td><td>{{ t.opened_label }}</td><td>{{ t.closed_label if t.status == 'closed' else '—' }}</td><td class="text-right">{% if t.status == 'closed' %}{{ '%+.2f' | format(t.net) }}{% else %}—{% endif %}</td><td class="pl-2 text-slate-400">{{ t.why }}</td></tr>{% endfor %}
+        </tbody></table></div>
+      {% else %}<div class="text-[10px] text-slate-500 mt-1">No unmatched ticket on this account.</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{# ── GROUP B ────────────────────────────────────────────────────────────── #}
+<section id="group-b" class="mb-8">
+  <h2 class="text-sm font-black tracking-wider text-violet-300">GROUP B — PAPER SOURCES <span class="font-normal text-slate-500">· place nothing, ever · counted by plans · results in R, never money</span></h2>
+  <p class="text-[11px] text-slate-500 mb-3">A plan is one entry level inside a lane; its first resolved fill is its result. Paper R is gross — no spread, no commission, no broker. A paper lane may propose a question; only a source's own filled trades may answer it.</p>
+  <div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
+    {% for c in p.group_b %}{{ card(c, 'border-violet-900') }}{% endfor %}
+  </div>
+</section>
+
+{# ── GROUP S — signal senders (v5.230, signal-senders-v1) ─────────────────── #}
+<section id="group-s" class="mb-8" data-rule="{{ p.senders_rule }}">
+  <h2 class="text-sm font-black tracking-wider text-amber-300">GROUP S — SIGNAL SENDERS <span class="font-normal text-slate-500">· what each sensor SENT and what became of it · counted by signals or plans · no money, no R</span></h2>
+  <p class="text-[11px] text-slate-500 mt-1">A sender is not a trade source: it fires, and something else decides. Each card is one sender's own rows. <b class="text-slate-300">There is no headline win rate</b> — a sender fires several kinds of signal and each kind is its own strategy, so the rates are in the tables, one line per kind, never added together. No R is stored for a signal: the break-even shown is the <b class="text-slate-300">PLANNED</b> one, from the signals' own reward-to-risk — a plan, not a result.</p>
+  {% if not p.senders_loaded %}
+  <div id="ss-loading" class="mt-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-xs text-slate-300"><b>NOT LOADED YET.</b> The sender cards are counted in the background with the rest of this page; the figures above were computed before this group existed. Reload in a few minutes. Nothing is shown rather than zeros.</div>
+  {% elif p.senders_fault %}
+  <div id="ss-fault" class="mt-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-xs text-slate-300"><b>COULD NOT BE READ.</b> The sender cards failed while being counted ({{ p.senders_fault }}). The groups above are not affected. Nothing is shown rather than zeros.</div>
+  {% else %}
+  <div class="grid grid-cols-1 gap-4 mt-3">
+    {% for c in p.group_s %}
+    <div class="ss-card rounded-xl border border-amber-900 bg-slate-900/60 p-4 text-xs" data-card="{{ c.id }}" data-group="S">
+      <div class="flex flex-wrap items-baseline gap-2">
+        <span class="font-mono text-[11px] text-slate-500">{{ c.id }}</span>
+        <span class="ss-name text-base font-black text-white">{{ c.name }}</span>
+        <span class="ss-state ml-auto rounded border border-slate-600 px-2 py-0.5 text-[10px] font-bold tracking-wider text-slate-200">{{ c.state }}</span>
+      </div>
+      <div class="mt-1 text-[11px] text-slate-500"><code>{{ c.technical }}</code></div>
+      <dl class="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-x-8">
+        {% call row('Signal born') %}{{ c.born }}{% endcall %}
+        {% call row('Who decides on it') %}{{ c.judged_by }}{% endcall %}
+        {% call row('Sent') %}<b class="ss-sent">{{ c.sent }}</b>{% if c.days %} <span class="text-slate-500">on {{ c.days }} distinct day(s)</span>{% endif %}{% endcall %}
+        {% call row('With an outcome') %}<b class="ss-n">{{ c.with_outcome }}</b> <span class="text-slate-500">· without one {{ c.without_outcome }}</span>{% endcall %}
+        {% call row('First row') %}{{ c.first_label }}{% endcall %}
+        {% call row('Last row') %}{{ c.last_label }}{% if c.last_age and c.last %} <span class="text-slate-500">· {{ c.last_age }} ago</span>{% endif %}{% endcall %}
+      </dl>
+      {% if c.statuses %}<p class="mt-2 text-[11px] text-slate-400">What became of them, in the row's own word: {% for word, n in c.statuses %}<span class="text-slate-200">{{ word }}</span> {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}.</p>{% endif %}
+      {% if c.shadow %}<p class="mt-2 text-[11px] text-amber-300 ss-shadow">Of the rows above, <b>{{ c.shadow }}</b> are SHADOW WITNESSES (the brain journaled and mirrored the alert and refused it before the council and before any dispatch). They sit inside the word "rejected" and are not refusals on merit.</p>{% elif c.shadow is none and c.id in ("S1", "S2") %}<p class="mt-2 text-[11px] text-slate-500">Shadow witnesses inside these rows: NOT COUNTED (the read was refused).</p>{% endif %}
+      {% if c.note %}<p class="mt-2 text-[11px] text-slate-300">{{ c.note }}.</p>{% endif %}
+      {% for t in c.tables %}
+      <div class="ss-table mt-3 overflow-x-auto">
+        <div class="text-[11px] text-slate-300">{{ t.title }}</div>
+        <table class="mt-1 w-full text-[11px]">
+          <thead class="text-slate-500"><tr>
+            <th class="text-left font-normal">{{ 'plan kind / instrument' if t.kind == 'ea' else 'type / instrument' }}</th>
+            <th class="text-right font-normal">{{ 'plans' if t.kind == 'ea' else 'sent' }}</th>
+            {% if t.kind == 'ea' %}<th class="text-right font-normal">filled</th><th class="text-right font-normal">no fill</th><th class="text-right font-normal">running</th>{% endif %}
+            <th class="text-right font-normal">with outcome</th><th class="text-right font-normal">wins</th><th class="text-right font-normal">losses</th>
+            {% if t.kind != 'ea' %}<th class="text-right font-normal">flat</th>{% endif %}
+            <th class="text-right font-normal">win rate</th><th class="text-right font-normal">95 % interval</th>
+            <th class="text-right font-normal">avg planned R:R</th><th class="text-right font-normal">planned break-even</th><th class="pl-2 text-left font-normal">Evidence</th>
+          </tr></thead>
+          <tbody>{% for r in t.rows %}
+            <tr class="ss-row border-t border-slate-800 text-slate-300" title="{{ r.reading }}">
+              <td class="font-mono">{{ r.label }}</td><td class="text-right">{{ r.sent }}</td>
+              {% if t.kind == 'ea' %}<td class="text-right">{{ val(r.filled) }}</td><td class="text-right">{{ val(r.no_fill) }}</td><td class="text-right">{{ val(r.running) }}</td>{% endif %}
+              <td class="text-right">{{ r.n }}</td><td class="text-right">{{ r.wins }}</td>
+              <td class="text-right">{{ r.losses }}{% if t.kind == 'ea' and r.false_break %} <span class="text-slate-500">({{ r.false_break }} false break)</span>{% endif %}</td>
+              {% if t.kind != 'ea' %}<td class="text-right">{{ r.flat }}</td>{% endif %}
+              <td class="text-right">{% if r.win_rate is none %}{{ val(none) }}{% else %}{{ '%.1f' | format(r.win_rate) }} %{% endif %}</td>
+              <td class="text-right">{% if r.ci %}{{ '%.1f' | format(r.ci[0]) }} – {{ '%.1f' | format(r.ci[1]) }} %{% else %}{{ val(none) }}{% endif %}</td>
+              <td class="text-right">{% if r.avg_rr is none %}{{ val(none) }}{% else %}{{ '%.2f' | format(r.avg_rr) }}{% endif %}</td>
+              <td class="text-right">{% if r.planned_be is none %}{{ val(none) }}{% else %}{{ '%.1f' | format(r.planned_be) }} %{% endif %}</td>
+              <td class="pl-2">{{ r.evidence }}</td>
+            </tr>
+            <tr class="text-slate-500"><td colspan="{{ 13 if t.kind == 'ea' else 11 }}" class="pb-1 pl-3 text-[10px]">{{ r.reading }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endfor %}
+      <p class="mt-3 text-[10px] text-slate-500">What an outcome is here: {{ c.outcome_is }}.</p>
+      <p class="mt-1 text-[10px] text-slate-500">What the numbers contain: {{ c.costs }}. The planned break-even is 1 ÷ (1 + the average planned reward-to-risk): it assumes a win pays its first target in full and a loss its whole stop.</p>
+      <p class="mt-1 text-[10px] text-slate-500">What kind of record: {{ c.record }}.</p>
+      {% if c.see %}<p class="mt-1 text-[10px] text-slate-400">Where the money is: {{ c.see }}.</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+{# ── GROUP C ────────────────────────────────────────────────────────────── #}
+<section id="group-c" class="mb-4 rounded-xl border-2 border-dashed border-slate-600 p-4">
+  <h2 class="text-sm font-black tracking-wider text-slate-300">GROUP C — NOT TRADING SOURCES <span class="font-normal text-slate-500">· shown once so the question does not come back · no statistics, not compared with any card above</span></h2>
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-3">
+    {% for c in p.group_c %}
+    <div class="sc-notsource rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-xs" data-card="{{ c.id }}" data-group="C">
+      <div class="flex flex-wrap items-baseline gap-2"><span class="font-mono text-[11px] text-slate-500">{{ c.id }}</span><span class="text-base font-black text-white">{{ c.name }}</span><span class="ml-auto rounded border border-slate-600 px-2 py-0.5 text-[10px] font-bold tracking-wider text-slate-200">NOT A SOURCE</span></div>
+      <p class="mt-2 text-[11px] text-slate-300">{{ c.what }}</p>
+      <p class="mt-1 text-[11px] text-slate-400">{{ c.why_not }}</p>
+      <p class="mt-1 text-[10px] text-slate-500">Stored here: {{ c.stored }}.</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

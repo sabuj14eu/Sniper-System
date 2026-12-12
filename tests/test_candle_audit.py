@@ -243,7 +243,8 @@ def test_every_delete_path_is_explicitly_scoped():
 
 
 # ── DST: the assumption the whole grid test rests on (bot box, 21 Aug) ──
-# The broker is EET/EEST. MT5 returns history in server wall-clock, so a
+# The broker keeps New York + 7 h (v5.213; believed EET/EEST until then). MT5
+# returns history in server wall-clock, so a
 # CORRECT series has two daily grids across the year and a scalar-
 # converted one has a single wrong grid. Correct data can look corrupt;
 # corrupt data can look immaculate. These tests pin both directions.
@@ -379,17 +380,25 @@ def test_single_season_series_admits_it_cannot_answer(client):
 
 
 def test_dst_boundary_arithmetic():
-    """Last Sunday of March and October 2026, and the guard around the
-    switch where an hour of doubt makes the season itself doubtful."""
-    from app.services.candle_audit import _last_sunday, is_summer
+    """v5.213 — the broker's seasons are NEW YORK's (second Sunday of
+    March, first Sunday of November), not Europe's. This test used to
+    pin the last Sundays of March and October; the reporter's own log of
+    2026-11-01 says otherwise (app/services/broker_clock.py)."""
+    from app.services.candle_audit import is_summer
 
-    assert _last_sunday(2026, 3) == 29 and _last_sunday(2026, 10) == 25
     assert is_summer(datetime(2026, 7, 1, tzinfo=timezone.utc)) is True
     assert is_summer(datetime(2026, 1, 1, tzinfo=timezone.utc)) is False
-    assert is_summer(datetime(2026, 11, 1, tzinfo=timezone.utc)) is False
+    # THE WEEKS BETWEEN THE TWO CALENDARS: Europe is on winter time, the
+    # broker is still at UTC+3. The old rule answered False here.
+    assert is_summer(datetime(2026, 10, 28, 12, tzinfo=timezone.utc)) is True
+    assert is_summer(datetime(2026, 3, 17, 12, tzinfo=timezone.utc)) is True
+    assert is_summer(datetime(2026, 3, 3, 12, tzinfo=timezone.utc)) is False
+    assert is_summer(datetime(2026, 11, 2, 12, tzinfo=timezone.utc)) is False
     # Within two hours of the switch: no answer, rather than a wrong one.
-    assert is_summer(datetime(2026, 3, 29, 1, 0, tzinfo=timezone.utc)) is None
-    assert is_summer(datetime(2026, 10, 25, 1, 30, tzinfo=timezone.utc)) is None
+    assert is_summer(datetime(2026, 11, 1, 6, 30, tzinfo=timezone.utc)) is None
+    assert is_summer(datetime(2026, 3, 8, 7, 30, tzinfo=timezone.utc)) is None
+    # The European switch is an ordinary moment now.
+    assert is_summer(datetime(2026, 10, 25, 1, 30, tzinfo=timezone.utc)) is True
 
 
 def test_mixed_offsets_block_the_purge_entirely(client):
@@ -599,7 +608,7 @@ def test_depth_probe_lands_on_the_door_the_reporter_actually_knocks_on(
     r = user_client.post("/api-access/keys/new",
                          data={"label": "depth", "permissions": "write"},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
 
     resp = user_client.post(
         "/api/v1/heartbeat/feed-depth",
@@ -636,7 +645,7 @@ def test_depth_probe_canonicalises_the_broker_name(client, user_client):
     r = user_client.post("/api-access/keys/new",
                          data={"label": "depth2", "permissions": "write"},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     resp = user_client.post(
         "/api/v1/heartbeat/feed-depth",
         headers={"Authorization": f"Bearer {key}"},

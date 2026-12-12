@@ -51,6 +51,38 @@ def rsi(closes: list[float], period: int = 14) -> float | None:
     return round(100 - 100 / (1 + rs), 1)
 
 
+RSI_RULE = "simple average of the last 14 changes (not Wilder's)"
+
+
+def rsi_wilder(closes: list[float], period: int = 14) -> float | None:
+    """Wilder's RSI of the last close — BESIDE `rsi`, never instead of it (v5.248, FIVE_CHECKS item 8).
+
+    `rsi` above is the simple-average form: it reads only the last `period` changes, and returns 100.0 for a
+    series that did not move. Scan conditions, saved scans, ScanObservation snapshots and the backtest / Model
+    Lab feature all read that number, so it stays exactly what it is. This is the standard one:
+      seed    = the plain mean of the FIRST `period` gains and of the first `period` losses
+      then    avg = (avg * (period - 1) + this change's gain or loss) / period, for every later change
+      RSI     = 100 - 100 / (1 + avg gain / avg loss)
+    It uses every close it is handed, so its value depends on how much history that is (the snapshot hands it
+    up to 121 closed bars; after ~100 smoothing steps the seed's weight is under 0.1 %).
+    Returns None under period + 1 closes, and None for a series with no gain and no loss at all: 0 / 0 is not a
+    reading (UNKNOWN), where `rsi` says 100.0. All gains -> 100.0, all losses -> 0.0. DISPLAY ONLY: no gate,
+    scan condition or stored row reads it."""
+    if len(closes) < period + 1:
+        return None
+    avg_g = avg_l = 0.0
+    for a, b in zip(closes[:period], closes[1:period + 1]):
+        avg_g += max(b - a, 0.0)
+        avg_l += max(a - b, 0.0)
+    avg_g, avg_l = avg_g / period, avg_l / period
+    for a, b in zip(closes[period:-1], closes[period + 1:]):
+        avg_g = (avg_g * (period - 1) + max(b - a, 0.0)) / period
+        avg_l = (avg_l * (period - 1) + max(a - b, 0.0)) / period
+    if avg_l == 0:
+        return 100.0 if avg_g > 0 else None
+    return round(100 - 100 / (1 + avg_g / avg_l), 1)
+
+
 def atr(candles: list[Candle], period: int = 14) -> float | None:
     if len(candles) < period + 1:
         return None
@@ -59,6 +91,26 @@ def atr(candles: list[Candle], period: int = 14) -> float | None:
         c, prev = candles[i], candles[i - 1]
         trs.append(max(c.high - c.low, abs(c.high - prev.close), abs(c.low - prev.close)))
     return round(sum(trs) / period, 5)
+
+
+ATR_RULE = "simple mean of the last 14 true ranges (not Wilder's)"
+
+
+def atr_wilder(candles: list[Candle], period: int = 14) -> float | None:
+    """Wilder's ATR of the last bar — BESIDE `atr`, never instead of it (indicator check 2026-12-03). WIRED TO
+    NOTHING: no gate, lane, scan condition or stored row reads it; `atr` above is what the frozen engines read.
+      TR      = max(high - low, |high - previous close|, |low - previous close|), from the second bar on
+      seed    = the plain mean of the first `period` TR
+      then    ATR = (ATR * (period - 1) + this TR) / period, for every later bar
+    It uses every bar it is handed, so its value depends on how much history that is. None under period + 1 bars."""
+    if len(candles) < period + 1:
+        return None
+    trs = [max(candles[i].high - candles[i].low, abs(candles[i].high - candles[i - 1].close),
+               abs(candles[i].low - candles[i - 1].close)) for i in range(1, len(candles))]
+    a = sum(trs[:period]) / period
+    for tr in trs[period:]:
+        a = (a * (period - 1) + tr) / period
+    return round(a, 5)
 
 
 def session_vwap(candles: list[Candle]) -> float | None:
@@ -77,6 +129,12 @@ def session_vwap(candles: list[Candle]) -> float | None:
 
 
 def volume_ratio(candles: list[Candle], lookback: int = 20) -> float | None:
+    # v5.248 — a NULL volume in the bars this reads is UNKNOWN (None): it used to raise TypeError, and it is
+    # never read as 0 or as a ratio of 1.0. No door in this repository writes NULL (the column is NOT NULL and
+    # every writer coerces); for every non-NULL input the result below is unchanged (property-tested against
+    # the pre-change function, tests/test_null_volume.py).
+    if len(candles) >= lookback + 1 and any(c.volume is None for c in candles[-lookback - 1:]):
+        return None
     if len(candles) < lookback + 1 or not any(c.volume for c in candles[-lookback - 1:-1]):
         return None
     avg = sum(c.volume for c in candles[-lookback - 1:-1]) / lookback
@@ -204,6 +262,10 @@ def build_snapshot(db: Session, symbol: str, tf: str = "15m", user_id: int | Non
         "last_bar_ts": _aware(candles[-1].ts) if candles else None,
         "tf": tf,
         "rsi": rsi([c.close for c in candles]) if candle_fresh else None,
+        # v5.248 — append-only: `rsi` above is the SIMPLE-AVERAGE form and is what scan conditions and
+        # ScanObservation rows read. Wilder's figure rides beside it for the page; nothing gates on it.
+        "rsi_wilder": rsi_wilder([c.close for c in candles]) if candle_fresh else None,
+        "rsi_rule": RSI_RULE,
         "atr": a,
         "vwap_dist_atr": vwap_dist_atr,
         "volume_ratio": volume_ratio(candles) if candle_fresh else None,

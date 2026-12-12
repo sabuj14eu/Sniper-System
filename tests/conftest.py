@@ -8,8 +8,12 @@ os.environ["BB_SECRET_KEY"] = "test-secret-key-for-pytest-only-0123456789"
 os.environ["BB_BRAIN_WEBHOOK_SECRET"] = "test-brain-secret"
 os.environ["BB_SWEEPER_ENABLED"] = "false"
 os.environ["BB_COT_PULL_IN_APP"] = "false"
+os.environ["BB_NOWCAST_LIVE_IN_APP"] = "false"  # v5.275: no first-print fetch or call-writing thread under pytest
+os.environ["BB_STRESS_PULL_IN_APP"] = "false"  # v5.268: no FRED fetch thread under pytest
 os.environ["BB_MACRO_PULL_IN_APP"] = "false"  # v5.136: no FRED fetch thread under pytest   # v5.111: a sweep in a test must not start a real CFTC fetch thread (sqlite lock)
 os.environ["BB_COOKIE_SECURE"] = "false"      # TestClient speaks http://testserver
+os.environ["BB_REG_DNS_CHECK"] = "false"      # v5.224: no resolver under pytest; the DNS reader is tested on its own
+os.environ["BB_REG_POW_BITS"] = "8"            # v5.224: the browser proof at a size Python solves in microseconds
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -84,3 +88,35 @@ def page_content(text: str) -> str:
     import re
 
     return re.sub(r'data-server-ms="\d+"', "", text)
+
+
+def registration_fields(**overrides) -> dict:
+    """v5.224 — what a real browser adds to the registration form: a signed
+    ticket issued long enough ago to be a person, the proof the page's script
+    computes, the answer to the visible question, and EMPTY honeypots. Tests
+    that register through the form merge this into their data; a test of the
+    guard overrides one field to break exactly one thing."""
+    import time
+
+    from app.services import reg_guard
+
+    t = reg_guard.issue_ticket(now=time.time() - 30)
+    fields = {"ticket": t["ticket"], "pow": reg_guard.solve_pow(t["nonce"], t["pow_bits"]),
+              "answer": str(t["a"] + t["b"]), "website": "", "fax_number": ""}
+    fields.update(overrides)
+    return fields
+
+
+def clear_registration_log() -> None:
+    """Every test client posts from the same address ("testclient"), and the
+    guard counts posts per address per hour: a test that registers starts
+    from an empty log so an earlier test's posts are not its rate limit."""
+    from app.database import SessionLocal
+    from app.models.platform import RegistrationAttempt
+
+    db = SessionLocal()
+    try:
+        db.query(RegistrationAttempt).delete()
+        db.commit()
+    finally:
+        db.close()

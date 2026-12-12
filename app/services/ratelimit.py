@@ -18,6 +18,7 @@ LIMITS = {
     "login": (8, 300),        # 8 attempts / 5 min per phone+IP
     "login_fail": (10, 900),  # 10 failures / 15 min per phone -> lockout
     "otp_send": (4, 600),     # 4 SMS / 10 min per phone
+    "otp_send_ip": (6, 600),  # v5.224: 6 re-sends / 10 min per address asking
     "register": (5, 3600),    # 5 registrations / hour per IP
     "forgot": (5, 3600),
 }

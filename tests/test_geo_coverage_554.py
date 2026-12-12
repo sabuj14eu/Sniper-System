@@ -121,12 +121,12 @@ def test_the_desk_says_not_covered_rather_than_staying_quiet(client, user_client
                           volume=1, source="t554"))
         db.commit()
 
-        page = user_client.get("/desk?symbol=USDJPY")
+        page = user_client.get("/desk/context?symbol=USDJPY")
         assert page.status_code == 200
         assert "DOES NOT COVER USDJPY" in page.text
         assert "dollar and the yen" in page.text, "the gap must name its reason"
 
-        covered = user_client.get("/desk?symbol=GOLD")
+        covered = user_client.get("/desk/context?symbol=GOLD")
         assert covered.status_code == 200
         assert ">GOLD<" in covered.text, "the fallback did not swap the symbol"
         assert "DOES NOT COVER" not in covered.text

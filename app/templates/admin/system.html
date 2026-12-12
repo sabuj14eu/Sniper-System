@@ -12,6 +12,20 @@
 
 <div class="grid lg:grid-cols-2 gap-6">
 <div class="space-y-6">
+  {# v5.224 — the emergency Registration Closed switch. The same switch, with the guard's log, is on /admin/registrations. #}
+  <div class="bg-slate-900 border {{ 'border-slate-800' if registration_open else 'border-rose-500/50' }} rounded-xl p-5" id="registration-switch">
+    <h3 class="font-semibold text-white mb-2">Registration
+      <span class="text-xs px-2 py-0.5 rounded-full {{ 'bg-emerald-500/20 text-emerald-400' if registration_open else 'bg-rose-500/20 text-rose-400' }}">{{ 'OPEN' if registration_open else 'CLOSED' }}</span></h3>
+    <p class="text-sm text-slate-500 mb-4">Closed = the form is not shown and every registration post is refused on the server. Existing accounts are not affected.
+      <a class="text-brand" href="/admin/registrations">What the guard refused →</a></p>
+    <form method="post" action="/admin/registrations/switch"
+          onsubmit="return confirm('{{ 'CLOSE registration for everyone?' if registration_open else 'Open registration again?' }}')">
+      <input type="hidden" name="state" value="{{ 'off' if registration_open else 'on' }}">
+      <button class="{{ 'bg-rose-600 hover:bg-rose-500' if registration_open else 'bg-emerald-600 hover:bg-emerald-500' }} text-white font-bold px-5 py-2 rounded-xl">
+        {{ 'Close registration' if registration_open else 'Open registration' }}</button>
+    </form>
+  </div>
+
   <div class="bg-slate-900 border {{ 'border-rose-500/50' if maintenance=='on' else 'border-slate-800' }} rounded-xl p-5">
     <h3 class="font-semibold text-white mb-2">Maintenance mode</h3>
     <p class="text-sm text-slate-500 mb-4">Blocks the user area with a 503; public site, admin, API and webhooks stay reachable.</p>

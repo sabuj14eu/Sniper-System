@@ -13,8 +13,9 @@ from app.models.trading import CopierLink, MT5Account, VPSStatus
 from app.models.user import User, utcnow
 from app.security import decrypt_secret, encrypt_secret
 from app.services.audit import audit
+from app.services import public_status
 from app.services.billing import current_plan
-from app.services.notify import send_telegram
+from app.services.engineering import HEARTBEAT_STALE_MIN
 from app.templating import templates
 
 router = APIRouter(tags=["accounts"])
@@ -29,6 +30,23 @@ def _own_account(db: Session, user: User, account_id: int) -> MT5Account:
     if acc is None or acc.user_id != user.id:
         raise HTTPException(404, "Account not found")
     return acc
+
+
+def _account_holds(db: Session, acc: MT5Account) -> dict:
+    """v5.240 (audit DB-06) — every row that hangs off an MT5 account: the
+    trades (the ONLY ORM cascade from the account: `MT5Account.trades`,
+    all + delete-orphan) and the copier links (two plain foreign keys — no
+    cascade, so a delete fails on Postgres and leaves a dangling link on
+    SQLite). Counted in the database, every status."""
+    from sqlalchemy import or_
+
+    from app.models.trading import Trade
+
+    q = db.query(Trade).filter(Trade.account_id == acc.id)
+    return {"trades": q.count(),
+            "live": q.filter(Trade.status.in_(("open", "pending"))).count(),
+            "copier_links": db.query(CopierLink).filter(or_(CopierLink.master_account_id == acc.id,
+                                                            CopierLink.slave_account_id == acc.id)).count()}
 
 
 # --- MT5 -------------------------------------------------------------------
@@ -63,13 +81,35 @@ def mt5_add(
             f"/mt5?error=Your {plan.name} plan allows {plan.max_mt5_accounts} MT5 account(s). Upgrade to add more.",
             status_code=302,
         )
+    # Audit DB-07 — one (server, login) is one account. A second registration by the same user gave a heartbeat
+    # two rows to land on and counted one broker deal twice. Refused in plain words, and the refusal is audited.
+    # (Another USER holding the same login is not refused here: it is written on the audit log, see below.)
+    from app.services.account_resolve import server_key
+
+    server, login = server.strip(), login.strip()
+    same = [a for a in db.query(MT5Account).filter_by(login=login).order_by(MT5Account.id).all()
+            if server_key(a.server) == server_key(server)]
+    mine = next((a for a in same if a.user_id == user.id), None)
+    if mine is not None:
+        from urllib.parse import quote
+
+        audit(db, "mt5_connect", f"add REFUSED {broker}/{login} on {server} — already registered as account "
+                                 f"#{mine.id} ({mine.account_name}); nothing was added or changed",
+              user_id=user.id, request=request)
+        return RedirectResponse("/mt5?error=" + quote(
+            f"NOT ADDED — login {login} on server {server} is already registered here as \"{mine.account_name}\". "
+            "One login on one server is one account. To change its password use Update credentials on that "
+            "account; to stop using it press Deactivate."), status_code=302)
     acc = MT5Account(
         user_id=user.id, broker=broker, server=server, login=login,
         password_enc=encrypt_secret(password), password_kind=password_kind,
         account_name=account_name or f"{broker} {login}",
     )
     db.add(acc)
-    audit(db, "mt5_connect", f"add {broker}/{login}", user_id=user.id, request=request, commit=False)
+    audit(db, "mt5_connect", f"add {broker}/{login}"
+          + (f" — NOTE: this (server, login) is also registered under another user (account row(s) "
+             f"{', '.join('#' + str(a.id) for a in same)}); reports from each user's key reach that user's row"
+             if same else ""), user_id=user.id, request=request, commit=False)
     db.commit()
     return RedirectResponse("/mt5", status_code=302)
 
@@ -117,10 +157,33 @@ def mt5_action(
         # Mark a pending test; the executor agent reports back via heartbeat.
         acc.status = "active" if acc.password_enc else "error"
     elif action == "delete":
+        # v5.240 (audit DB-06) — the journal is the truth (Iron Rule 5) and
+        # `MT5Account.trades` cascades: deleting the account deleted every
+        # trade under it, notes and signal attribution included. An account
+        # that holds anything is NOT deleted; the refusal is on the audit log.
+        held = _account_holds(db, acc)
+        if held["trades"] or held["copier_links"]:
+            from urllib.parse import quote
+
+            ident = f"account #{acc.id} {acc.broker}/{acc.login} ({acc.account_name})"
+            parts = []
+            if held["trades"]:
+                parts.append(f"{held['trades']} trade(s) in the journal ({held['live']} open or pending)")
+            if held["copier_links"]:
+                parts.append(f"{held['copier_links']} copier link(s)")
+            audit(db, "mt5_connect", f"delete REFUSED {ident} — holds {' and '.join(parts)}; nothing was deleted or changed",
+                  user_id=user.id, request=request)
+            return RedirectResponse("/mt5?error=" + quote(
+                f"NOT DELETED — {acc.account_name} (login {acc.login}) holds {' and '.join(parts)}. "
+                "Deleting the account would delete them, and the journal is never deleted from this page. "
+                "To take the account out of use press Deactivate: it stays on record with its history."
+                + (" Remove its copier link(s) on the Copier page first." if held["copier_links"] else "")),
+                status_code=302)
         db.delete(acc)
     else:
         raise HTTPException(400, "Unknown action")
-    audit(db, "mt5_connect", f"{action} account #{account_id}", user_id=user.id, request=request, commit=False)
+    audit(db, "mt5_connect", f"{action} account #{account_id} {acc.broker}/{acc.login} ({acc.account_name})",
+          user_id=user.id, request=request, commit=False)
     db.commit()
     return RedirectResponse("/mt5", status_code=302)
 
@@ -143,11 +206,70 @@ def mt5_logs(account_id: int, request: Request, db: Session = Depends(get_db), u
 # --- Telegram --------------------------------------------------------------
 
 
+TG_TEST_TEXT = "✅ SignalMesh connected. This is the test message you asked for — nothing else to do."
+
+
+def _tg_stored(tg) -> dict:
+    """What is stored, without showing it: the bot's public id (the digits
+    before the colon — public in every t.me link) and nothing of the secret
+    half. v5.239 (audit RC-10): it used to add the token's last four
+    characters, which then travelled in a redirect URL and a JSON reply.
+    Not even part of a secret is shown (Iron Rule 4)."""
+    if not tg or not tg.bot_token_enc:
+        return {"has": False, "note": "no token stored"}
+    try:
+        token = decrypt_secret(tg.bot_token_enc)
+    except ValueError:
+        return {"has": False, "note": "a token is stored but cannot be read (the platform key changed) — paste it again"}
+    from app.services.notify import token_problem
+
+    bot_id = token.split(":")[0] if ":" in token else "?"
+    return {"has": True, "shape_problem": token_problem(token),
+            "note": f"token stored · bot id {bot_id}"}
+
+
+def _tg_apply(db: Session, user: User, bot_token: str, chat_id: str | None) -> tuple[TelegramSettings, str | None]:
+    """Store what the form carried. Returns (settings, problem): a token whose
+    shape is wrong is NOT stored — it is what a browser's password autofill
+    leaves in this field, and storing it replaces a working token."""
+    import re
+
+    from app.services.notify import clean_token, token_problem
+
+    tg = db.query(TelegramSettings).filter_by(user_id=user.id).first()
+    if tg is None:
+        tg = TelegramSettings(user_id=user.id)
+        db.add(tg)
+    token = clean_token(bot_token)
+    if token:
+        problem = token_problem(token)
+        if problem:
+            return tg, problem
+        try:
+            unchanged = bool(tg.bot_token_enc) and decrypt_secret(tg.bot_token_enc) == token
+        except ValueError:
+            unchanged = False
+        if not unchanged:
+            tg.bot_token_enc = encrypt_secret(token)
+            tg.verified = False
+            user.telegram_connected = False
+    if chat_id is not None:
+        cid = "".join(chat_id.split())
+        if cid and not re.match(r"^(-?\d{3,20}|@[A-Za-z0-9_]{4,64})$", cid):
+            return tg, ("That chat ID is not a Telegram chat ID: it is a number such as 6662202325 "
+                        "(a group's starts with -100), or a public channel's @name.")
+        if cid != (tg.chat_id or ""):
+            tg.chat_id = cid
+            tg.verified = False
+            user.telegram_connected = False
+    return tg, None
+
+
 @router.get("/telegram")
 def telegram_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     tg = db.query(TelegramSettings).filter_by(user_id=user.id).first()
-    return _page(request, "telegram", user, "telegram", tg=tg,
-                 msg=request.query_params.get("msg"))
+    return _page(request, "telegram", user, "telegram", tg=tg, stored=_tg_stored(tg),
+                 msg=request.query_params.get("msg"), err=request.query_params.get("err"))
 
 
 @router.post("/telegram/save")
@@ -158,17 +280,19 @@ def telegram_save(
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
 ):
-    tg = db.query(TelegramSettings).filter_by(user_id=user.id).first()
-    if tg is None:
-        tg = TelegramSettings(user_id=user.id)
-        db.add(tg)
-    if bot_token:
-        tg.bot_token_enc = encrypt_secret(bot_token.strip())
-        tg.verified = False
-    tg.chat_id = chat_id.strip()
+    from urllib.parse import quote
+
+    tg, problem = _tg_apply(db, user, bot_token, chat_id)
+    if problem:
+        db.rollback()
+        return RedirectResponse("/telegram?err=" + quote("NOT SAVED — " + problem), status_code=302)
     audit(db, "setting_change", "telegram settings", user_id=user.id, request=request, commit=False)
     db.commit()
-    return RedirectResponse("/telegram", status_code=302)
+    stored = _tg_stored(tg)
+    return RedirectResponse("/telegram?msg=" + quote(
+        f"Saved — {stored['note']} · chat ID {tg.chat_id or 'not set'}. "
+        "Now press Send test message: the bot is only connected once a real message arrives."),
+        status_code=302)
 
 
 @router.post("/telegram/events")
@@ -184,16 +308,58 @@ async def telegram_events(request: Request, db: Session = Depends(get_db), user:
 
 
 @router.post("/telegram/test")
-def telegram_test(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    tg = db.query(TelegramSettings).filter_by(user_id=user.id).first()
-    if not tg or not tg.bot_token_enc or not tg.chat_id:
-        return RedirectResponse("/telegram?msg=Set bot token and chat ID first.", status_code=302)
-    ok = send_telegram(decrypt_secret(tg.bot_token_enc), tg.chat_id, "✅ Brother Bot connected. Test message OK.")
-    tg.verified = ok
-    user.telegram_connected = ok
+def telegram_test(request: Request, bot_token: str = Form(""), chat_id: str | None = Form(None),
+                  db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """v5.223 — the test sends a REAL message and reports Telegram's own
+    answer. What is typed in the form is stored first, so paste → test works
+    without a separate Save; `verified` becomes true only when Telegram
+    confirms delivery. The page asks with `X-Requested-With: fetch` and gets
+    JSON; a plain form post gets the same words on a redirect."""
+    from urllib.parse import quote
+
+    from fastapi.responses import JSONResponse
+
+    from app.services.notify import telegram_test as run_test
+
+    wants_json = request.headers.get("x-requested-with") == "fetch"
+
+    def answer(result: dict):
+        if wants_json:
+            return JSONResponse(result)
+        said = (f"Telegram said: {result['detail']}. " if result.get("asked") else
+                f"Telegram was not reached ({result['detail']}). ")
+        text = (f"Test message delivered ✅ — {result['hint']}" if result["ok"] else
+                f"NOT DELIVERED — {said}{result['hint']}")
+        return RedirectResponse("/telegram?" + ("msg=" if result["ok"] else "err=") + quote(text), status_code=302)
+
+    tg, problem = _tg_apply(db, user, bot_token, chat_id)
+    if problem:
+        db.rollback()
+        return answer({"ok": False, "stage": "token", "bot": "", "asked": False,
+                       "detail": "nothing was sent: the text is not a bot token", "hint": problem,
+                       "stored": _tg_stored(db.query(TelegramSettings).filter_by(user_id=user.id).first())["note"]})
     db.commit()
-    return RedirectResponse(f"/telegram?msg={'Test message sent ✅' if ok else 'Send failed — check token/chat ID.'}",
-                            status_code=302)
+    if not tg.bot_token_enc:
+        return answer({"ok": False, "stage": "token", "bot": "", "asked": False, "detail": "no bot token is stored",
+                       "hint": "Paste the token from @BotFather first.", "stored": "no token stored"})
+    try:
+        token = decrypt_secret(tg.bot_token_enc)
+    except ValueError:
+        return answer({"ok": False, "stage": "token", "bot": "", "asked": False,
+                       "detail": "the stored token cannot be read",
+                       "hint": "The platform key changed since it was saved. Paste the token again.",
+                       "stored": _tg_stored(tg)["note"]})
+    result = run_test(token, tg.chat_id, TG_TEST_TEXT)
+    tg.verified = result["ok"]
+    user.telegram_connected = result["ok"]
+    audit(db, "telegram_test", f"ok={result['ok']} stage={result['stage']} bot={result['bot']} "
+          f"telegram={result['detail'][:120]} · "
+          + " ".join(f"{st['step']}={'ok' if st['ok'] else 'FAIL'}/{st['seconds']}s" for st in result.get("steps", [])),
+          user_id=user.id, request=request, commit=False)
+    db.commit()
+    result["stored"] = _tg_stored(tg)["note"]
+    result["chat_id"] = tg.chat_id
+    return answer(result)
 
 
 # --- SMS preferences -------------------------------------------------------
@@ -226,7 +392,13 @@ async def sms_save(request: Request, db: Session = Depends(get_db), user: User =
 @router.get("/vps")
 def vps_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     vps = db.query(VPSStatus).filter_by(user_id=user.id).first()
-    return _page(request, "vps", user, "vps", vps=vps, now=utcnow())
+    now = utcnow()
+    # UI-03 (v5.240): what the row says is shown as CURRENT only while its
+    # heartbeat is inside engineering.HEARTBEAT_STALE_MIN — the window the
+    # engineering board judges the same row by (via public_status.judge).
+    hb = public_status.judge(None, vps.updated_at if vps else None, now)
+    return _page(request, "vps", user, "vps", vps=vps, now=now, hb=hb,
+                 window_min=HEARTBEAT_STALE_MIN)
 
 
 @router.post("/vps/restart")

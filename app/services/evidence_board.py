@@ -4,7 +4,12 @@ Shyam's approval, 2026-11-06 ("CHECKLIST = YES"): an evidence dashboard, not a t
 A SEPARATE PRESENTATION LAYER: this module only READS the builders the pages already use
 (`macro_scorecard.board`, `macro_engine_snapshot.engine_context`, `news_facts.board`,
 `macro_sources.series_status`, the first prints and the nowcast FAMILY) and arranges them. It stores
-nothing, computes no probability, fits no model, and no engine reads it (Iron Rule 1; tested).
+nothing, computes no probability, fits no model, and NOTHING THAT CAN REACH AN EXECUTOR READS IT; the
+research layer records it (Iron Rule 1; tested). That sentence replaced "no engine reads it" in v5.202,
+on Shyam's delegation of 2026-11-18, when the bot side's read-only research layer asked to record the
+board as non-voting context through `GET /api/v1/evidence/board`. The protection is the same one: no
+lane, planner, council, slot or executor imports this module — its only readers are its page and that
+GET route, which imports no decider and can write nothing (`tests/test_evidence_routes_5202.py`).
 
 THE LAWS, as they shape the page:
 - EVIDENCE SEPARATION IS MANDATORY. Economic releases and geopolitical headlines are two evidence
@@ -22,12 +27,15 @@ THE LAWS, as they shape the page:
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
 from app.models.trading import MacroFirstPrint, MacroObservation
 from app.services.market_time import aware
+
+log = logging.getLogger("brotherbot.evidence_board")
 
 RULE = "evidence-board-v1"
 BULLISH, BEARISH, MIXED, INSUFFICIENT = "BULLISH CONTEXT", "BEARISH CONTEXT", "MIXED EVIDENCE", "INSUFFICIENT EVIDENCE"
@@ -109,8 +117,13 @@ def upcoming(db: Session, scorecard: dict, now: datetime, days: int = PREVIEW_DA
             if nxt and now <= aware(nxt) <= until:
                 out.append({"label": r["label"], "category": cat["name"], "at": aware(nxt),
                             "in_h": round((aware(nxt) - now).total_seconds() / 3600, 1),
-                            "consensus": r.get("expected"), "previous": r.get("previous"),
-                            "consensus_implies": r.get("expected_implies", "UNKNOWN"),
+                            # v5.272 — the UPCOMING release's own pair. The row's `expected` and
+                            # `previous` belong to the release already printed; a row from before
+                            # that release (no `next_*` keys) falls back to them, as it always did.
+                            "consensus": r["next_expected"] if "next_expected" in r else r.get("expected"),
+                            "previous": r["next_previous"] if "next_previous" in r else r.get("previous"),
+                            "consensus_implies": (r["next_implies"] if "next_implies" in r
+                                                  else r.get("expected_implies", "UNKNOWN")),
                             "checklist": checklist(db, r["label"], now, cat.get("rows"))})
     return sorted(out, key=lambda x: x["at"])
 
@@ -141,6 +154,12 @@ def unknowns(scorecard: dict, series: dict, news: dict, preview: list[dict]) -> 
         for r in cat.get("rows", []):
             if not r.get("released") or not r.get("validated"):
                 out.append({"area": "economic", "what": f"{r['label']}: {r.get('state', 'UNKNOWN')}" + (f" — {r['why']}" if r.get("why") else "")})
+            elif r.get("superseded"):
+                # v5.272 — a figure is on the row, and it is the release BEFORE the newest one
+                at = r.get("newer_release_at")
+                out.append({"area": "economic", "what": (
+                    f"{r['label']}: the {aware(at):%d %b %H:%M} UTC release has no figure yet — the row shows the "
+                    f"release before it, not counted" + (f" — {r['newer_release_why']}" if r.get("newer_release_why") else ""))})
     # `series_status` returns {"rows": [...]} — one row per official series with five statuses
     for st in (series or {}).get("rows", []) if isinstance(series, dict) else []:
         bad = []
@@ -186,7 +205,18 @@ def panel(db: Session, now: datetime | None = None) -> dict:
     revisions = db.query(MacroObservation).filter(MacroObservation.revision_of.isnot(None)).count()
     prints = db.query(MacroFirstPrint.series).distinct().count()
     summary = summarize(sc.get("categories", []), (sc.get("coverage") or {}).get("released_pct"))
-    return {"rule": RULE, "as_of": now, "summary": summary, "scorecard": sc, "engine": eng, "series": series,
+    # v5.273 — the quick view (six boxes + before-the-next-release card). Appended key; the page and
+    # the feed must still answer if it faults, and the fault is said rather than drawn as an empty card.
+    try:
+        from app.services.market_intel import intel as market_intel
+
+        quick = market_intel(db, sc, news, now)
+    except Exception as exc:
+        log.exception("evidence board: quick view failed")
+        quick = {"rule": "market-intel-v1", "as_of": now, "boxes": [], "briefing": None, "stress": None,
+                 "fault": f"quick view unavailable ({type(exc).__name__}: {str(exc)[:120]})"}
+    return {"rule": RULE, "as_of": now, "summary": summary, "intel": quick,
+            "scorecard": sc, "engine": eng, "series": series,
             "news": news, "upcoming": prev, "conflicts": conflicts(sc, eng),
             "unknowns": unknowns(sc, series if isinstance(series, dict) else {}, news, prev),
             "quality": {"revisions_seen": revisions, "first_print_series": prints,
@@ -194,5 +224,6 @@ def panel(db: Session, now: datetime | None = None) -> dict:
             "separation": ("economic releases and geopolitical headlines are two evidence types; the summary word "
                            "is computed from released figures only, and a headline's keyword class is an inference, "
                            "never a direction"),
-            "authority": ("display and read-only; no engine reads this page; it gates nothing, routes nothing, "
-                          "places nothing; the validated Trade Desk production plan remains the only executable decision")}
+            "authority": ("display and read-only; nothing that can reach an executor reads this page — the research "
+                          "layer records it as non-voting context; it gates nothing, routes nothing, places nothing; "
+                          "the validated Trade Desk production plan remains the only executable decision")}

@@ -90,8 +90,10 @@ def test_one_ticket_under_two_users_is_named_once_as_a_twin(client, user_client)
     _trade(user_client, key1, "TW-TK", "TWSILV", "SELL", signal_id="TW-TWIN", sl=102.0)  # widened
     db = SessionLocal()
     try:
+        # v5.223: an API key works only for an APPROVED account, so the second
+        # writer in this scenario is one — stated here, not assumed by a default.
         u2 = User(email="twin2@example.com", password_hash=hash_password("twin2pass"), name="Twin 2",
-                  referral_code="reftwin2")
+                  referral_code="reftwin2", approval_status="APPROVED")
         db.add(u2)
         db.flush()
         db.add(MT5Account(user_id=u2.id, broker="IC", server="Demo", login="52901228", status="active"))

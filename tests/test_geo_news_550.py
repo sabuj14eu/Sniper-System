@@ -249,7 +249,7 @@ class TestTheDeskShowsIt:
             # rendering the full feed, which pushed levels and the
             # production plan below the fold; it keeps a summary and a
             # link. So the desk is asserted for the SUMMARY...
-            page = user_client.get("/desk?symbol=GOLD")
+            page = user_client.get("/desk/context?symbol=GOLD")
             assert page.status_code == 200
             assert "📰 NEWS CONTEXT" in page.text
             assert "View News" in page.text

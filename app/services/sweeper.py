@@ -3,9 +3,12 @@
 1. Bot-offline detection: active MT5 accounts whose heartbeat went stale get
    one 'bot_offline' notification per outage (Iron Rule 5: silence is the
    signal, not a green endpoint).
-2. Risk enforcement: daily-loss limit and max-consecutive-losses breaches
-   engage the emergency stop automatically, audited and notified. Executors
-   poll /api/v1 for the stop flag.
+2. Risk flag: daily-loss limit and max-consecutive-losses breaches set the
+   platform's emergency-stop FLAG automatically, audited and notified.
+   NO EXECUTOR READS THAT FLAG (audit RM-01): no route serves it to one —
+   this docstring said "Executors poll /api/v1 for the stop flag" until
+   5.238 and no such route ever existed. The executors obey their own
+   GLOBAL_STOP / kill switch. The flag is a record; it halts nothing.
 3. Subscriptions: expiry reminders 3 days out; auto-renew from wallet at
    expiry (one retry per sweep while past_due); downgrade to expired when
    renewal cannot be paid.
@@ -14,7 +17,10 @@ Called from the app lifespan task; also callable directly (tests, cron).
 """
 from __future__ import annotations
 
+import os
 import logging
+import time
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
@@ -22,6 +28,7 @@ from sqlalchemy.orm import Session
 from app.models.billing import Plan, Subscription
 from app.models.trading import MT5Account, RiskLimits, Trade
 from app.models.user import AuditLog, User, utcnow
+from app.services import stop_flag
 from app.services.notify import notify_user
 
 log = logging.getLogger("brotherbot.sweeper")
@@ -55,7 +62,8 @@ def sweep_offline_bots(db: Session) -> int:
 
 
 def sweep_risk(db: Session) -> int:
-    """Engage emergency stop on daily-loss or consecutive-loss breaches."""
+    """Set the platform's emergency-stop flag on daily-loss or consecutive-loss
+    breaches. A record and a notification — no executor reads it (RM-01)."""
     stopped = 0
     today = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     for limits in db.query(RiskLimits).filter(RiskLimits.emergency_stop.is_(False)).all():
@@ -88,9 +96,9 @@ def sweep_risk(db: Session) -> int:
             limits.emergency_stop_at = utcnow()
             stopped += 1
             db.add(AuditLog(user_id=limits.user_id, actor="system", action="risk_change",
-                            detail=f"AUTO EMERGENCY STOP: {reason}"))
-            notify_user(db, limits.user_id, "margin_warning", "🛑 Auto emergency stop",
-                        f"Trading halted automatically: {reason}. Review and resume from the Risk Manager.",
+                            detail=stop_flag.audit_auto(reason)))
+            notify_user(db, limits.user_id, "margin_warning", stop_flag.NOTIFY_AUTO_TITLE,
+                        stop_flag.notify_auto_body(reason),
                         telegram_event="system_alert", commit=False)
     db.commit()
     return stopped
@@ -164,6 +172,29 @@ def _macro_pull() -> str:
         return "fault"
 
 
+def _stress_pull() -> str:
+    """v5.268 — the Stress Monitor's own series (FRED), pulled by the app itself. Display data only."""
+    try:
+        from app.services.stress_monitor import maybe_pull
+
+        return maybe_pull()
+    except Exception as exc:                     # noqa: BLE001
+        log.warning("stress pull scheduling fault: %s", exc)
+        return "fault"
+
+
+def _nowcast_live() -> str:
+    """v5.275 — our own number before each release: refresh first prints, score what printed, write what can
+    honestly be written. Display and evidence only; nothing reads the rows but the /macro page."""
+    try:
+        from app.services.macro_nowcast_live import maybe_run
+
+        return maybe_run()
+    except Exception as exc:                     # noqa: BLE001
+        log.warning("live nowcast scheduling fault: %s", exc)
+        return "fault"
+
+
 def _cot_pull() -> str:
     """v5.109 — the CFTC Commitments of Traders rows (weekly), pulled by the app itself."""
     try:
@@ -173,6 +204,114 @@ def _cot_pull() -> str:
     except Exception as exc:                     # noqa: BLE001
         log.warning("cot pull scheduling fault: %s", exc)
         return "fault"
+
+
+# v5.226 — HOW LONG A SWEEP TAKES, AND WHERE. The loop is "sleep 60 s, sweep, repeat" and this file's own comment
+# says a sweep is a minute. On 2026-11-24 the box's watchers recorded at 17:02:16 and 17:08:00 and not again by
+# 17:13:30: a round was taking five to eight minutes, the ten watchers together 1.3–5.9 s of it, and nothing recorded
+# what took the rest. `timed()` wraps one sweep: a second thread looks at the sweep's stack once a second and counts
+# which function `run_sweep` is inside. It changes no step and no order; it reads a stack. The result is kept in
+# LAST_SWEEP for the watcher `sweep_cadence` and logged at WARNING when a sweep passes SLOW_SWEEP_S.
+LAST_SWEEP: dict = {}
+SLOW_SWEEP_S = 180
+
+
+SWEEP_STALE_MIN = 10
+
+
+def process_status(db, now=None) -> tuple[str, str, str]:
+    """(word, colour, why) for the admin page's sweeper line — from the sweep's own last REPORT, not from a
+    switch. v5.236: the sweep runs in its own process, so `BB_SWEEPER_ENABLED` in a web worker says nothing
+    about it; the line used to print UP whenever that flag was true (a status from a setting, Iron Rule 5).
+    The watcher `sweep_cadence` is written by every sweep: its age is the heartbeat."""
+    from datetime import datetime, timezone
+
+    from app.models.platform import EngineeringCheck
+
+    row = db.query(EngineeringCheck).filter_by(name="sweep_cadence").first()
+    last = getattr(row, "last_run_at", None)
+    if last is None:
+        return "UNKNOWN", "yellow", "no sweep has reported yet (the first one after a start takes a few minutes)"
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=timezone.utc)
+    age = ((now or datetime.now(timezone.utc)) - last).total_seconds() / 60
+    if age > SWEEP_STALE_MIN:
+        return "STALE", "red", f"the last sweep reported {age:.0f} min ago (over {SWEEP_STALE_MIN}) — is the sweeper service running?"
+    return "UP", "green", f"its own process (service `sweeper`) · last report {age:.0f} min ago"
+
+
+_QUIET_THREADS = {"MainThread", "sweep-timer"}
+_QUIET_PREFIXES = ("asyncio", "AnyIO", "ThreadPoolExecutor", "pool-", "Thread-", "QueueFeederThread")
+
+
+def rss_mb() -> float | None:
+    """This process's resident memory in MB, from /proc (Linux); None where that cannot be read. v5.236 — on
+    1 Dec 2026 the worker that ran the sweep was found at 2.3 GB after 26 minutes, and nothing said which step
+    took it. The sampler below now notes the memory with the time, so the next paste names the step."""
+    try:
+        with open("/proc/self/statm", encoding="ascii") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1048576
+    except (OSError, ValueError, IndexError, AttributeError):
+        return None
+
+
+@contextmanager
+def timed(sample_s: float = 1.0):
+    import sys
+    import threading
+    from collections import Counter
+    from pathlib import Path
+
+    me = threading.get_ident()
+    t0 = time.monotonic()
+    stop = threading.Event()
+    tally: Counter = Counter()
+    grew: Counter = Counter()                    # v5.236 — MB of resident memory gained while each step was running
+    rss0 = rss_mb()
+    seen = {"rss": rss0}
+
+    def sampler() -> None:
+        while not stop.wait(sample_s):
+            try:
+                frame, chain = sys._current_frames().get(me), []
+                while frame is not None:
+                    chain.append(frame)
+                    frame = frame.f_back
+                label = "outside run_sweep"
+                for i, f in enumerate(chain):                  # chain[0] is the deepest frame
+                    if f.f_code.co_name == "run_sweep":
+                        callee = chain[i - 1] if i else None
+                        label = (f"{Path(callee.f_code.co_filename).stem}.{callee.f_code.co_name}" if callee is not None
+                                 else f"run_sweep itself (line {f.f_lineno})")
+                        break
+                tally[label] += sample_s
+                now_mb = rss_mb()
+                if now_mb is not None and seen["rss"] is not None and now_mb > seen["rss"]:
+                    # v5.237 — memory is the PROCESS's, and the sweep is not its only thread: the snapshots
+                    # (evidence-lab took 545 s on 1 Dec) compute in background threads of the same process.
+                    # A gain is filed under the step AND the background threads alive at that moment, so a
+                    # step is never blamed alone for memory another thread took.
+                    others = sorted(th.name for th in threading.enumerate()
+                                    if th.ident != me and th.name not in _QUIET_THREADS and not th.name.startswith(_QUIET_PREFIXES))
+                    grew[label + (f" [while {', '.join(others[:3])} ran]" if others else "")] += now_mb - seen["rss"]
+                seen["rss"] = now_mb
+            except Exception:                    # noqa: BLE001 — a timer must never be the thing that breaks a sweep
+                return
+
+    thread = threading.Thread(target=sampler, daemon=True, name="sweep-timer")
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        seconds = time.monotonic() - t0
+        where = [(k, round(v, 1)) for k, v in tally.most_common(5)]
+        LAST_SWEEP.clear()
+        LAST_SWEEP.update(finished=time.time(), seconds=round(seconds, 1), where=where, rss_start_mb=rss0,
+                          rss_end_mb=rss_mb(), grew=[(k, round(v)) for k, v in grew.most_common(4) if v >= 1])
+        if seconds > SLOW_SWEEP_S:
+            log.warning("SLOW SWEEP %.0f s — where the time went: %s", seconds,
+                        ", ".join(f"{k} {v:.0f} s" for k, v in where) or "not sampled")
 
 
 def run_sweep(db: Session) -> dict:
@@ -225,6 +364,47 @@ def run_sweep(db: Session) -> dict:
             result["lane_scored"] = n
     except Exception:
         log.exception("phase-1 collector failed")
+    # JOB 4 — the v2 lane engines record their own rows (OFF unless BB_LANES_V2_RECORD=true; a no-op then).
+    try:
+        from app.services.lanes_v2 import record_all_v2
+
+        n = record_all_v2(db)
+        if n:
+            result["lane_obs_v2"] = n
+    except Exception:
+        db.rollback()
+        log.exception("lanes-v2 recorder failed")
+    # lane-resolve-v2 — the SECOND reading of the same rows, in its own columns and its own step, so a
+    # failure here cannot reach the v1 scorer above. Returns 0 while the columns are not migrated.
+    try:
+        from app.services.collector_v2 import resolve_all_v2
+
+        n = resolve_all_v2(db)
+        if n:
+            result["lane_scored_v2"] = n
+    except Exception:
+        db.rollback()
+        log.exception("lane-resolve-v2 failed")
+    # v5.208 — the analyst ledger: a pending outside call whose target, invalidation or expiry the closed
+    # candles have reached gets its outcome filled ONCE. A filled row is never read again.
+    try:
+        from app.services.analyst_ledger import resolve_pending
+
+        n = resolve_pending(db)
+        if n:
+            result["analyst_calls"] = n
+    except Exception:
+        log.exception("analyst ledger resolve failed")
+    # v5.210 — the system records its own daily reading as a call (system-daily-call-v1): nobody types it.
+    # After the resolve above, so a call the candles have just closed frees its asset for the next daily bar.
+    try:
+        from app.services.analyst_ledger import record_system_calls
+
+        n = record_system_calls(db)
+        if n:
+            result["system_calls"] = n
+    except Exception:
+        log.exception("system daily call failed")
     # v5.12 — warm the desk's evidence line. It is cached for 10 minutes
     # but a cold miss costs 2.2 s, and the person paying it would be
     # whoever opened the Trade Desk first after a restart — exactly the
@@ -380,11 +560,24 @@ def run_sweep(db: Session) -> dict:
                 result[f"cand_{k}"] = v
     except Exception:
         log.exception("candidate funnel failed")
+    # v5.235 — copy the SignalMesh Terminal's v18 fires into their OWN table (GET only; never the
+    # `signals` mirror, never a lane, gate or executor). The terminal being down costs this step only.
+    try:
+        from app.services.terminal_v18 import pull as _terminal_pull
+
+        tp = _terminal_pull(db)
+        if tp.get("added"):
+            result["terminal_v18_added"] = tp["added"]
+    except Exception:
+        db.rollback()
+        log.exception("terminal v18 pull failed")
     if any(result.values()):
         log.info("sweep: %s", result)
     result["news_pull"] = _news_pull()
     result["cot_pull"] = _cot_pull()
     result["macro_pull"] = _macro_pull()
+    result["stress_pull"] = _stress_pull()
+    result["nowcast_live"] = _nowcast_live()
     # v5.82 — the live opportunity board: build from the newest snapshots,
     # reconcile against the stored setup states, send the transition
     # alerts. The ONLY place that writes live_opp_states or sends — a

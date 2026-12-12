@@ -1,4 +1,4 @@
-"""v5.202 — TRADING ACADEMY in the admin menu (/admin/academy).
+"""v5.277 — TRADING ACADEMY in the admin menu (/admin/academy).
 
 Read-only. The built book is not in the image: it is placed on the box in
 `settings.academy_dir` (mounted read-only by docker-compose) and this router

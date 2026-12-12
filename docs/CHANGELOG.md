@@ -1,4 +1,4 @@
-## 5.202 — TRADING ACADEMY in the admin menu (`/admin/academy`): the beginner's book, read-only, DRAFT until a person accepts it
+## 5.277 — TRADING ACADEMY in the admin menu (`/admin/academy`): the beginner's book, read-only, DRAFT until a person accepts it
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. No reporter change. One new
 admin page and one read-only file route. Nothing here writes, dispatches or routes.
@@ -16,10 +16,3902 @@ admin page and one read-only file route. Nothing here writes, dispatches or rout
   still open, so it stays DRAFT.
 - **Deploy note:** `docker-compose.yml` gains a volume, so the app container must be RECREATED (`up -d app`), not only
   restarted.
-- Tests: `tests/test_academy_5202.py` — menu entry, NOT INSTALLED, DRAFT by default, exact-FINAL rule, closed file
+- Tests: `tests/test_academy_5277.py` — menu entry, NOT INSTALLED, DRAFT by default, exact-FINAL rule, closed file
   list (no other file, no traversal), admin-only.
-- Known, unrelated: `tests/test_exit_replay_5123.py::test_the_desk_says_how_many_v18_prints_were_set_aside` fails
-  with and without this change (pre-existing).
+- Known, unrelated: `tests/test_audit_se01_5240.py::test_d_missing_candles_are_not_ready` and
+  `::test_d_no_candles_at_all_in_the_window` fail on 5.276 without this change too (pre-existing).
+
+## 5.276 — a row with no written call shows a PREVIEW: the number the rule gives today (`macro-nowcast-live-v1`; nothing is written, nothing is judged)
+
+**His word (10 Dec 2026, after N3 printed nine rows of NOT IN THE CALENDAR):** "yes please because i did not see
+anything. so update and that page will automatically update."
+
+- **`preview()` in `macro_nowcast_live.py`.** For a row with no written call, the same fit on the same first prints,
+  computed on every read of the page, for the period after the newest stored first print. The shown rule first; if
+  it waits for an input, the persistence rule, and the row names what the other waits for. Written nowhere, never
+  judged, no market forecast beside it (the calendar has none yet).
+- **Refused, each with its reason:** when the calendar shows this period's release has already PASSED and its first
+  print is not in the store yet (`RELEASED — WAITING FOR ITS FIRST PRINT`); when the release is overdue and the
+  calendar holds no row (`RELEASE OVERDUE — FIRST PRINTS ARE STALE`); when the calendar's next release does not belong
+  to the period (as in 5.275). A preview of a number already published is not a forecast.
+- **Precision** comes from the indicator's newest past calendar row (its forecast and previous); with none in 120 days
+  the figure shows two decimals and says they are not the calendar's.
+- **The page** marks the number PREVIEW in blue; a written call stays amber. When the calendar brings the release,
+  the sweeper writes the call (5.275's rules, unchanged) and the row changes from PREVIEW to the call by itself.
+- `fit_now()` is the one fit used by the written call and the preview, so the two cannot differ by code.
+  `--job live` prints `PREVIEW (not written)` or `CALL` per row. No schema change, no new setting.
+
+**Block N4 — update the box to 5.276 and print the rows (Linux box `vmi3221804`, RESTARTS app and sweeper):**
+
+    cd /srv/brotherbot && echo "== N4: update the box to 5.276 and print our own number with its previews (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.275" ] || [ "$v" = "5.276" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.276"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { docker compose exec -T app python -m scripts.macro_nowcast --job live < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== N4 done ==" ; } || echo "== N4 STOPPED: a check or a step above failed; nothing after it ran =="
+
+## 5.275 — our own number before each release, written before it prints and judged after (`macro-nowcast-live-v1`; the frozen family of 5.195, same hash; shown UNPROVEN by Shyam's word of 10 Dec 2026)
+
+**His word (10 Dec 2026):** "if you can build honest this number showing in system then i can see. It should not
+need 100% correct but i want to see … approve to build." The 6 Nov spec held the number back until a row showed skill
+(P2 shadow → P3 column), and the P1 test found none. This release is his decision to SEE the number anyway. It is
+shown UNPROVEN, on `/macro` only, beside the market's forecast and "same as last time".
+
+- **New `app/services/macro_nowcast_live.py`.** For each of the nine indicators the frozen `FAMILY` names (Non-Farm
+  Payrolls, Unemployment Rate, Core PCE, CPI, Housing Starts, Industrial Production, Initial Jobless Claims, Retail
+  Sales MoM, Durable Goods) and each of its variants, ONE call per release, from the 5.195 least-squares fit on first
+  prints. `macro_nowcast.py` is not edited; the config hash is still `ca36271cefe6c159`, so the offline test's stored
+  rows are the record of these same rules and are quoted beside each number.
+- **A call is written only when it is a forecast:** the calendar holds the release; the release is at least 12 h
+  away; the release date falls where the release of the period after the newest stored first print must fall (else
+  FIRST PRINTS ARE STALE, refused); every input was published by today (else WAITING FOR AN INPUT, named). A call is
+  never re-made. It is scored once, from the FIRST print.
+- **No above/below the market yet.** The side needs the indicator's own surprise spread; under 12 scored calls it is
+  UNKNOWN and says so. The number is shown regardless.
+- **What a number measures is said on the row.** A CHANGE (payrolls, CPI m/m, retail sales…) is first print to first
+  print; the headline and the market's forecast measure from the previous period's REVISED figure. For payrolls the
+  two can differ by tens of thousands. Levels (unemployment rate, housing starts, claims) are the same measure.
+- **`/macro` has a new section, "🔭 Our number before the release"**, above the scorecard: our number, market, same
+  as last, 12-average, the record (n, closer than the market k/n, closer than same-as-last k/n, UNPROVEN under 20), the
+  6 Nov verdict on that rule, and up to six judged releases per row. The page only reads; a fault is said in place.
+- **The sweeper runs it every 6 h** (`BB_NOWCAST_LIVE_IN_APP`, default on): refresh first prints (needs
+  `BB_FRED_API_KEY`; without it NOT RUNNABLE is said and no call is made on stale prints), score, make.
+  `python -m scripts.macro_nowcast --job live` runs one pass by hand and prints each row.
+- **Fences kept:** the scorecard, the macro engine, the desk, the Evidence Board and the quick view do not read the
+  live nowcast (tested); the Evidence Board still makes no call. Nothing here reaches an executor.
+- **Schema:** none. `macro_nowcasts` and `macro_first_prints` exist since 5.195. One new setting, default on.
+- **Not built, said:** the 24 of 33 scorecard rows outside the family have no number (ISM and other proprietary series
+  have no official history; the rest were not declared on 6 Nov — adding them is a new family, a new hash, his word).
+  No feed route; the Terminal does not show it.
+
+**Block N3 — update the box to 5.275 and run one pass (Linux box `vmi3221804`, RESTARTS app and sweeper):**
+
+    cd /srv/brotherbot && echo "== N3: update the box to 5.275 and run one pass of our own number (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.274" ] || [ "$v" = "5.275" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.275"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { docker compose exec -T app python -m scripts.macro_nowcast --job live < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== N3 done ==" ; } || echo "== N3 STOPPED: a check or a step above failed; nothing after it ran =="
+
+## 5.274 — the quick view's news box names its headline, and every indicator is named once (`market-intel-v1`, two display faults of 5.273)
+
+**No schema change. No migration.** Display only; no key added or removed, no rule changed. Both faults were read
+on the box in Shyam's paste of the page, 2026-12-10 16:27 UTC, an hour after 5.273 went on.
+
+- **The news box printed `HIGH` and nothing after it.** A news fact carries `headline`; the box read `title`. The
+  5.273 test handed the box a dict with the key the box wanted, so it passed while the page was wrong. The new test
+  builds the box from the real news board.
+- **A row was named twice in "not counted".** Labor read `6 of 7 indicators counted · not counted: 1 not the latest
+  release · 1 unverified figure` — one row (ADP Weekly), both labels, 8 of 7. Each indicator is now counted, or not
+  counted for its FIRST reason (not the latest release · unverified figure · unchanged · no figure yet · scheduled ·
+  not in the calendar window), so the line always adds up. The scorecard below the boxes was never wrong.
+
+**Read from the same paste, nothing built (his to decide — see OPEN_ITEMS):** PCE and ISM Services Employment can
+never fill (the calendar feed carries no such row); Trade Balance is empty because the only row in the window is
+the advance "Goods Trade Balance", a different report, correctly refused.
+
+**Tests** — `tests/test_market_intel_5273.py` (+2, 12 in all).
+
+**Box update — one line, guarded (stops unless the checkout tracks the production branch and the app reports 5.273
+or 5.274; RESTARTS app and sweeper).** Block N2:
+
+    cd /srv/brotherbot && echo "== N2: update the box to 5.274 and print the six boxes (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.273" ] || [ "$v" = "5.274" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.274"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { docker compose exec -T app python -c "from datetime import datetime, timezone as tz; from app.database import SessionLocal as S; from app.services import evidence_board as eb; db=S(); now=datetime.now(tz.utc); p=eb.panel(db, now); q=p['intel']; print('-- quick view', q['rule'], 'as of', now.strftime('%d %b %H:%M'), 'UTC | board word:', p['summary']['word'], '| fault:', q['fault'] or 'none', '--'); [print(' ', x['label'].ljust(26), x['word'].ljust(12), '|', x['coverage'], '| not counted:', ', '.join(x['not_counted']) or '-', '| lead:', x['lead'][:90] or '-') for x in q['boxes']]; print('-- each macro box adds up (counted + not counted = indicators):', [int(x['coverage'].split(' ')[0]) + sum(int(y.split(' ')[0]) for y in x['not_counted']) == int(x['coverage'].split(' ')[2]) for x in q['boxes'] if x['kind']=='macro']); db.close()" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== N2 done ==" ; } || echo "== N2 STOPPED: a check or a step above failed; nothing after it ran =="
+
+## 5.273 — the Evidence Board opens with a quick view (six boxes, then one card per upcoming release); a productivity release is no longer read as payrolls; "If the forecasts hold" counts releases still ahead (`market-intel-v1`, `macro-scorecard-v6`)
+
+**No schema change. No migration.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Display and
+read-only feed: nothing here is a signal, and no lane, desk, council, slot or executor reads it. The Evidence Board
+panel gains ONE appended key, `intel`; every key it had is byte-for-byte what it was (Iron Rule 2). No table is
+written; nothing new is measured — the card is assembled from read models that already existed.
+
+**Why.** Shyam, 2026-12-10, with the Stress Monitor's six boxes pasted: "make evidence board like this 6 box with
+clear understand … like JPM market intel in advance, macro and news all combine … quick view before macro news come
+so easy for positioning". The board's facts were all there but four sections down; before a release he had to read
+the scorecard, the reactions page, the news page and the stress page separately.
+
+**Built** (`app/services/market_intel.py`, `app/templates/dash/_market_intel.html`, one `try` in
+`evidence_board.panel`):
+
+- **Six boxes, the Stress Monitor's shape.** The scorecard's five categories and the geopolitical feed. Each: one
+  word (USD BULLISH / USD BEARISH / NEUTRAL / UNKNOWN; for news ACTIVE / RECENT / QUIET / UNKNOWN), one plain
+  sentence, "n of m indicators counted", which indicators pushed which way, what is NOT counted and why (not the
+  latest release, unchanged, unverified, no figure yet, not in the calendar window), the newest release and what is
+  due next with its own forecast. UNKNOWN says "not Neutral"; a silent news feed is UNKNOWN, never QUIET.
+- **Before the next release.** One card per upcoming USD release instant (next 7 days, at most 4 cards, the rest
+  listed): when and in how long, the platform news gate window, forecast against previous, and a table with BOTH
+  sides of the forecast — ABOVE and BELOW — giving the dollar's side by the fixed convention
+  (`macro_reactions.expected_direction`, unchanged) and, for GOLD, SILVER, US100, DXY and US10Y, the arrow plus what
+  that asset DID after past prints of the family: "5/6 followed · median −0.40 %", the reaction table's own ladder
+  word, and the Evidence-Law label (under 20 is luck-sized). The counts are `macro_reactions.analysis()`'s revealed
+  rows, untouched; the FINAL holdout stays sealed. A release with no convention (the rate decision) gets no arrow —
+  "no fixed direction rule", and the size of past moves instead of a side.
+- **One strip that ties it together:** the board's macro word, a link to the stress page, and the calendar's age (a
+  stale calendar is named, and "nothing ahead" says the feed carries the current week only).
+
+**NOT built, on purpose.** A bank's note gives each scenario a probability. This platform has not earned one — the
+nowcast P1 verdict (2026-11-06) is that no row earned a call, and the board is by Shyam's own decision an evidence
+dashboard, not a predictor. The card says what each side of the forecast means and how often the market agreed; it
+never says which side will print, and it names no position. The Terminal is not changed.
+
+**Caught by the suite before it shipped.** The first build read the Stress Monitor's six words onto the card, and
+wrote "no probability" in its footer. Three standing guards failed: the two fences that keep the Stress Monitor
+readable only by its own route and page (5.268, 5.270), and the Evidence Board's rule that the word "probability"
+appears nowhere above section D except as "not a probability" (5.197). None was moved: the card now links to the
+stress page and its footer says "not a probability". Whether the stress words belong on this card is Shyam's call.
+
+**Two corrections, read from the scorecard Shyam pasted on 2026-12-10 and approved by him ("All make good then
+merge"). Both confirmed on the box before a line was written.**
+
+- **A productivity release was read as Non-Farm Payrolls.** His paste: `Non-Farm Payrolls · 08 Dec 13:30 · latest
+  -6.0K · previous 3.6% · expected 4.5%`. Read-only block R2 printed the calendar row behind it: `08 Dec 13:30 Revised
+  Nonfarm Productivity q/q | prev 3.6% exp 4.5%`, with the real release at `04 Dec 13:30 Non-Farm Employment Change |
+  prev 165K exp 92K`; and `reaction rows filed as NFP whose title says productivity: 12 of 32`. Three matchers took
+  any title containing "nonfarm": the scorecard's (`macro_scorecard.CATEGORIES`), the reaction table's
+  (`macro_reactions.FAMILIES`) and the direction ledger's (`direction_evidence._FAMILY_WORDS`). All three now refuse
+  a title that says productivity. Consequences: the scorecard row is the payrolls release with its own previous and
+  forecast (`macro-scorecard-v6`); a productivity title is no reaction family, so `prune_non_releases` removes the
+  stored rows and `record_all` re-marks the overlap counts those releases caused on real ones — the measurements of
+  real releases are not touched (ruleset stays `macro-reactions-v2`, as when speeches were removed in 5.140).
+  Block N1 prints the count before and after (expect 32 → 20, productivity 12 → 0).
+- **"🔮 If the forecasts hold" counted forecasts that had already printed.** On the afternoon of the 10 Dec CPI the
+  Inflation line read `1↑ 4↓ n=5` — the forecasts of that same CPI, settled hours earlier. Each category gains four
+  APPENDED keys, `ahead`, `ahead_n`, `ahead_bullish`, `ahead_bearish`: the same count over releases still ahead
+  (`next_implies`). The line on the page shows those; the old `forecast*` keys are byte-for-byte what they were
+  (the 5.47 test that pins them is untouched) and the page names them "settled, not ahead". A printed row's own
+  forecast cell is greyed, with the next release's implication under it where one is scheduled.
+
+**Tests** — `tests/test_macro_fixes_5273.py` (4): a productivity title is not payrolls on the scorecard, in the
+reaction families (and its stored rows are pruned) or in the direction ledger; the forecast line counts only
+releases ahead, rendered. `tests/test_market_intel_5273.py` (10): the Evidence-Law label; six boxes from a scorecard, counted and
+not counted adding up; a silent feed is UNKNOWN; a release with its forecast, both sides and the gate window; the
+rate decision has no rule; the history beside an arrow equals the reaction table's own bucket and is never called
+reliable early; nothing ahead and a stale calendar are said; the panel, the page and `/api/v1/evidence/board` carry it; a fault in the quick view is said and the board still answers.
+
+**Box update — one line, guarded (stops unless the checkout tracks the production branch and the app reports 5.272
+or 5.273; RESTARTS app and sweeper; runs `scripts.macro_reactions` once to prune and re-mark).** Block N1:
+
+    cd /srv/brotherbot && echo "== N1: update the box to 5.273, clean the payrolls rows, print the scorecard and the Evidence Board quick view (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.272" ] || [ "$v" = "5.273" ] ; } && docker compose exec -T app python -c "from app.database import SessionLocal as S; from app.models.trading import MacroReaction as R; db=S(); print('before: reaction rows filed as NFP', db.query(R).filter(R.family=='NFP').count(), '| of which productivity', db.query(R).filter(R.family=='NFP', R.event_title.ilike('%productiv%')).count()); db.close()" < /dev/null && git pull --ff-only && grep -q 'VERSION = "5.273"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)  template boxes $(docker compose exec -T app grep -c intel-box app/templates/dash/_market_intel.html < /dev/null)" && { echo "-- reaction table: prune the non-payroll rows, re-mark overlaps (400 days) --" ; docker compose exec -T app python -m scripts.macro_reactions < /dev/null | sed -n 1p ; docker compose exec -T app python -c "from datetime import datetime, timedelta, timezone as tz; from app.database import SessionLocal as S; from app.models.trading import EconomicEvent as E, MacroReaction as R; from app.services import evidence_board as eb; db=S(); now=datetime.now(tz.utc); print('after: reaction rows filed as NFP', db.query(R).filter(R.family=='NFP').count(), '| of which productivity', db.query(R).filter(R.family=='NFP', R.event_title.ilike('%productiv%')).count()); p=eb.panel(db, now); sc=p['scorecard']; print('-- scorecard', sc['rule'], 'as of', now.strftime('%d %b %H:%M'), 'UTC --'); [print(' ', c['name'].ljust(26), c['verdict'].ljust(12), '|', c['bullish'], 'up', c['bearish'], 'down of n', c['n'], '| still ahead:', c['ahead'], c['ahead_bullish'], 'up', c['ahead_bearish'], 'down of n', c['ahead_n'], '| settled forecasts n', c['forecast_n']) for c in sc['categories']]; [print('-- payrolls row:', r['title'], '|', r['period'].strftime('%d %b %H:%M') if r['period'] else '-', '| latest', r['actual_published'], 'prev', r['previous'], 'exp', r['expected'], '|', r['vs_previous'], '/', r['vs_expected'], '|', r['state']) for c in sc['categories'] for r in c['rows'] if r['label']=='Non-Farm Payrolls']; print('-- empty rows, what the calendar holds (USD, last 45 d):', sorted({e.title for e in db.query(E).filter(E.currency=='USD', E.event_time>=now-timedelta(days=45)).all() if any(w in (e.title or '').lower() for w in ('pce', 'trade balance', 'ism services'))})); q=p['intel']; print('-- quick view', q['rule'], '| board word:', p['summary']['word'], '| fault:', q['fault'] or 'none', '--'); [print(' ', x['label'].ljust(26), x['word'].ljust(12), '|', x['coverage'], '| not counted:', ', '.join(x['not_counted']) or '-', '| next:', (x['next']['label'] + ' ' + x['next']['at'].strftime('%d %b %H:%M')) if x['next'] else '-') for x in q['boxes']]; b=q['briefing']; print('-- before the next release |', b['calendar_note'], '|', b['empty_why'] or (str(len(b['releases'])) + ' release(s) with a card, ' + str(len(b['later'])) + ' later'), '| history fault:', b['history_fault'] or 'none'); [print('  ', r['at'].strftime('%a %d %b %H:%M'), r['in_words'], '|', ' + '.join(x['title'] + ' f ' + (x['forecast'] or '-') + ' p ' + (x['previous'] or '-') + ' holds: ' + x['if_forecast_holds'] for x in r['rows']), '| gate', (r['gate']['from'].strftime('%H:%M') + '-' + r['gate']['to'].strftime('%H:%M')) if r['gate'] else '-', '|', ' ; '.join((s['family'] + ' above: ' + ' '.join(a + ' ' + str(c['expected']) + ' ' + str(c['hit']) + '/' + str(c['hit_n']) + ' ' + c['status'] for a, c in s['above']['assets'].items())) if s['convention'] else (s['family'] + ' no rule: ' + ' '.join(a + ' n=' + str(c['n']) for a, c in s['any']['assets'].items())) for s in r['scenarios'])) for r in b['releases']]; print('-- also high impact, no card:', [(x['currency'], x['title'], x['at'].strftime('%d %b %H:%M')) for x in b['schedule']][:8]); db.close()" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== N1 done ==" ; } || echo "== N1 STOPPED: a check or a step above failed; nothing after it ran =="
+
+## 5.272 — the macro scorecard compares a figure the way the release printed it, a release that has been overtaken no longer votes, and the Evidence Board previews an upcoming release with its own consensus (`macro-scorecard-v5`)
+
+**No schema change. No migration.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Display and
+read-only feed, as before: nothing here is a signal, and no lane, desk, council, slot or executor reads it. The
+macro engine reads the scorecard row's `actual`, `previous`, `expected` — those three keys are byte-for-byte what
+they were; every change is an APPENDED key or a count (Iron Rule 2).
+
+**Why.** Shyam, 10 Dec 2026, the day of the November CPI, with the Inflation board pasted: "this is macro news so
+do you believe this. this report did not update … update all this macro and evidence board … after done merge and
+give update command". His word lifts the freeze (to 6 Jan 2027) for this one fix.
+
+**What the board said, and what was true** (read in the code and reproduced in `tests/test_macro_scorecard_5272.py`
+with his own numbers; the box itself was NOT read from this window — block M1 below reads it):
+- `CPI Core 0.296256% vs 0.3% → USD Bearish`, `Core PCE 0.292525% vs 0.3% → USD Bearish`, `PPI Core 0.326442% vs
+  expected 0.3% → USD Bullish`. The release printed 0.3 % each time. The figure is COMPUTED here from the official
+  index, six digits long, and was compared digit for digit with the calendar's one-decimal figure. Two of the five
+  "bearish" votes in `0↑ 5↓ of n=5 validated` were rounding, not inflation.
+- `CPI Core 10 Nov` and `CPI 10 Nov` shown as RELEASED and counted, on 10 Dec after 13:30 UTC. The December release
+  had happened; the official series did not hold November yet; the scan ("newest past row whose figure is KNOWN",
+  5.136) stepped back one month and said nothing. So the Inflation verdict on CPI day was last month's CPI.
+- `CPI YoY 10 Dec · NO_FIGURE NO ACTUAL`: true, and the reason (the official series had not reached November) sat
+  in a tooltip.
+- Evidence Board, "upcoming": the consensus and previous printed beside an upcoming release were those of the
+  release BEFORE it (the row's own pair), because the row carried only one pair.
+
+**Built.**
+- **`macro_scorecard.published_text`.** A figure computed from the official series is shown and compared at the
+  precision the calendar prints for that row (the finer of its `previous` and `expected`); halves go up, float
+  noise is removed first, `-0.0` is `0.0`; with no reference no precision is invented. New key `actual_published`;
+  `vs_previous` and `vs_expected` read it. `actual` is unchanged (the computed figure, for readers that calculate)
+  and the page keeps it in the cell's title. A feed actual is never rounded.
+- **`superseded`, `newer_release_at`, `newer_release_why`** on every row. True when a newer release of the same
+  indicator is in the past and has no figure. The row is still shown, now marked `NOT THE LATEST — the 10 Dec 13:30
+  release has no figure yet`, its direction cells greyed. **It does not vote**: the category's `n`, `bullish`,
+  `bearish` and verdict count validated rows that are not superseded. `superseded` is counted per category and in
+  `coverage`; the four states and `released_pct` are not redefined (the Evidence Board's 50 % rule reads the same
+  number as before).
+- **`source_note`** on a NO_FIGURE row, printed on the page: the official series' newest period against the
+  release's period.
+- **`next_expected`, `next_previous`, `next_implies`**: the next scheduled release's own pair. The scorecard prints
+  them under the date (`next 15 Dec 13:30 · consensus 0.2% vs 0.3%`); `evidence_board.upcoming` reads them. A row
+  shape from before this release falls back to the old pair.
+- **`evidence_board.unknowns`** lists a superseded row by name with the newer release's time and reason.
+- **`macro-prediction-v1`**: the recorded call's `inputs` gain `board_rule`, so calls made from v5 boards can be
+  cut from those made from v4. The rule itself is unchanged; its input is — said here, not hidden.
+- **The rate decision gets its official figure** (`news_official.policy_rate_actual`, read by `GET
+  /api/v1/news/calendar` as the existing key `official_actual`, which the Terminal already draws as `4.25% (FRED)`).
+  His second paste, the Terminal's card: `Federal Funds Rate · Actual — (not sent by this calendar feed)` twenty
+  hours after the decision. The figure is FRED:DFEDTARU (target range, upper bound) on the day AFTER the decision,
+  and only with two witnesses: that day is stored, and the series' value on the decision day equals the calendar's
+  `previous`. Otherwise no figure. The feed's `actual` is never written.
+- **`python -m scripts.macro_pull --all`** (every registered series in one run; a bare run still takes the
+  rotation's 10 of 31) and `--only CPIAUCSL,CPILFESL`. Each line ends `newest stored <period>`, read from the
+  store after the write.
+
+**NOT built, on purpose — findings, each his to decide (OPEN_ITEMS 2026-12-10).**
+- "If the forecasts hold" still counts the forecast of a release that has already printed (pinned since 5.51 by
+  `test_the_forecast_never_leaks_into_the_results_verdict`). A settled forecast is not a forward one.
+- The macro ENGINE receives the same older row while a release is superseded, so its own 5.143 door (SOURCE_LAG)
+  is not reached in those hours. The engine records calls; changing what it reads is a rule change.
+- **The Terminal's "Actual" for every other event** (ISM, other currencies, anything FRED does not carry) has one
+  source: MT5's own calendar (5.250). `BBCalendarExport.mq5` has never been compiled or run on the Windows box
+  (recorded 3 Dec; NOT SEEN since). The owner steps are in `agents/mt5_reporter/README.md`, "Calendar ACTUALS from
+  MT5". FOMC Statement / Projections / Press Conference have no number at all; the card's sentence for them is the
+  Terminal window's wording.
+- Whether the box's sweeper is pulling at all was not seen. M1 prints the last receipts before it changes anything.
+
+**Tests.** `tests/test_macro_scorecard_5272.py`, 8 tests (full suite 2950 passed, 50 skipped): the precision rule on eight figures; his pasted rows
+(Neutral where it said Bearish, n=2 where it said 4, then the series arrives and the December release is the row
+and votes); a feed actual untouched and a scheduled row superseding nothing; the Evidence Board's preview and
+UNKNOWN list; the page rendered and read as text; the pull script with `--only` and `--all`; the rate decision with and without its two witnesses, and on the route.
+
+**Block M1 — update the box to 5.272, import every official series, print the board. Linux box: vmi3221804.
+RESTARTS app and sweeper. ONE line.** It reads the live state first and stops if the checkout is not on
+`claude/quirky-davinci-8wvfxd` or the running version is not 5.271 / 5.272 (LIVE BEFORE COMMAND).
+
+    cd /srv/brotherbot && echo "== M1: update the box to 5.272, import every official series, print the board (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.271" ] || [ "$v" = "5.272" ] ; } && echo "-- before the update: the last pull and what is stored --" && docker compose exec -T app python -c "from app.database import SessionLocal as S; from app.services import macro_sources as m; db=S(); r=m.last_receipt(db); print('last FRED pull:', r['state'], '|', r['note']); [print(' ', s.ljust(9), 'newest stored', m.newest_period(db, s)) for s in ('CPIAUCSL','CPILFESL','CPIAUCNS','CPILFENS','PPIFIS','PPIFES','PCEPILFE','PCEPI')]; db.close()" < /dev/null && git pull --ff-only && grep -q 'VERSION = "5.272"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- import: every registered official series --" ; docker compose exec -T app python -m scripts.macro_pull --all < /dev/null ; docker compose exec -T app python -c "from datetime import datetime, timedelta, timezone as tz; from app.database import SessionLocal as S; from app.models.trading import EconomicEvent as E; from app.services import macro_scorecard as ms, evidence_board as eb, macro_sources as m; from app.services.news_official import policy_rate_actual as pr; db=S(); now=datetime.now(tz.utc); print('-- calendar rows, inflation, last 45 d and next 9 d --'); [print(' ', e.event_time.strftime('%d %b %H:%M'), (e.title or '')[:34].ljust(34), 'prev', e.previous, 'exp', e.expected, 'actual', e.actual or '-') for e in db.query(E).filter(E.currency=='USD', E.event_time>=now-timedelta(days=45), E.event_time<=now+timedelta(days=9)).order_by(E.event_time).all() if ms._match(e.title, ms.CATEGORIES[2][1])]; b=ms.board(db, now); print('-- board', b['rule'], 'as of', now.strftime('%d %b %H:%M'), 'UTC | coverage', b['coverage']['released_pct'], '% | not the latest:', b['coverage']['superseded'], '--'); [print(' ', c['name'].ljust(26), c['verdict'], '|', c['bullish'], 'up', c['bearish'], 'down of n', c['n'], '| not the latest', c['superseded']) for c in b['categories']]; [print('   ', r['label'].ljust(13), (r['period'].strftime('%d %b %H:%M') if r['period'] else '-').ljust(12), 'latest', str(r['actual_published']).ljust(7), 'computed', str(r['actual']).ljust(10), 'prev', str(r['previous']).ljust(6), 'exp', str(r['expected']).ljust(6), '|', r['vs_previous'], '/', r['vs_expected'], '|', r['state'], ('NOT THE LATEST: ' + r['newer_release_why']) if r['superseded'] else r['source_note']) for r in b['categories'][2]['rows']]; p=eb.panel(db, now); print('-- evidence board:', p['summary']['word'], '|', p['summary']['why'], '| upcoming', [(u['label'], u['at'].strftime('%d %b'), u['consensus'], u['previous']) for u in p['upcoming']][:8]); [print('-- rate decision', e.event_time.strftime('%d %b %H:%M'), 'prev', e.previous, 'forecast', e.expected, '| official:', pr(db, e.title, e.currency, e.event_time, e.previous) or ('no figure yet, DFEDTARU newest stored ' + str(m.newest_period(db, 'DFEDTARU')))) for e in db.query(E).filter(E.title=='Federal Funds Rate', E.event_time>=now-timedelta(days=14), E.event_time<=now).all()]; db.close()" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== M1 done ==" ; } || echo "== M1 STOPPED: a check or a step above failed; nothing after it ran =="
+
+Correct output: `running 5.271   head before …`; the last receipts; `app 5.272  sweeper 5.272`; `macro sources:
+N/31 series OK` with one line per series ending `newest stored …`; the calendar's inflation rows; the Inflation
+board, one line per indicator; the Evidence Board's word; one `-- rate decision` line per decision of the last 14 days; `Traceback lines since the restart: app 0  sweeper 0`;
+`== M1 done ==`. `== M1 STOPPED …`: nothing after the failed step ran; paste everything.
+
+## 5.271 — the News · macro card: the calendar sentence says the day (events ahead, clock times, the block window), and a display-only "macro readings" table says what stands behind DXY, US10Y and VIX
+
+**No schema change. No migration. No rule, state, window, threshold or rounding moved (a test pins them). The
+decision snapshot's `news` and `macro` are untouched: they are journaled as evidence. Nothing here is a signal,
+a gate, a grade or a vote, and no engine, lane, desk or sender reads the new table (a test searches for it).**
+
+**Why.** Shyam, 9 Dec 2026, the day of the Fed's decision, with the Terminal's card pasted: "do you think this
+good? our news and macro not good maybe" — then, after the box and the bot window were read: "and fix please".
+His word of the same morning was no update until 6 Jan 2027; "fix please" lifts it for this one fix.
+
+**What the card said, and what was true** (block N1 on the box, 14:06:55 UTC; the bot window's note
+`brother-developer · docs/MESSAGE_TO_UI_SIDE_2026-12-09_B.md`):
+- `News risk LOW · calendar CLEAR`, why `Federal Funds Rate in 297 min — outside the window`, beside a list that
+  said `in 296m`. True to both rules; one event with two numbers, and a word that reads as "a quiet day".
+- `US10Y UNKNOWN · STALE`. The row is still sent every 30 minutes; its clock is the sender's `as_of`, which is
+  the last Pine SMART_SCALP (7 Dec 22:00:09 UTC). No Pine alert of any kind had arrived since 8 Dec 14:33 UTC.
+- no line for VIX: no bias row exists; none was ever sent.
+- So the macro part of the card was DXY alone, and DXY's bias comes from a dated broker contract through a
+  sender that checks no candle age.
+
+**Built.**
+- **`news-state-v1`, the sentence only.** CLEAR with HIGH events ahead now reads, for example, `clear now. HIGH
+  ahead for SILVER: FOMC Economic Projections, FOMC Statement, Federal Funds Rate 19:00 UTC; FOMC Press
+  Conference 19:30 UTC. BLOCK 18:15 → 20:15 UTC`. Clock times, not a second minute count. BLOCK keeps its words
+  and ends `· BLOCK until 20:15 UTC`. A time on another UTC date carries its date (`10 Dec 00:30`).
+- **Two keys appended to every branch of the news state:** `high_events` (the HIGH events mapped to the symbol in
+  the next 24 h) and `block_windows` (their windows, merged where they touch: `from`, `to`, `events`, `titles`).
+  They DESCRIBE the rule; the state is still decided event by event, as before (a test walks both edges).
+- **`services/macro_readings.py`, rule `macro-readings-v1`, `GET /api/v1/macro/readings` and a table on
+  `/desk/news-state`.** Per macro symbol:
+  `bias` — LIVE with its trend, STALE with NO trend, NEVER_POSTED, or NO_ROW said aloud;
+  `official` — the newest stored observation of FRED `DGS10` (US10Y) or `VIXCLS` (VIX), the one before it, the
+  difference, its date, its age and FRESH / AGING / STALE on the Stress Monitor's own limits. A daily close
+  published the next business day: not a live quote. DXY has none (FRED's dollar indexes are another instrument);
+  `own_bars` — the platform's newest CLOSED 15m bar of that name, aged with the scanner's own limit;
+  `witness` — where the bias is LIVE and bars exist: AGREE, or DISAGREE when the stamp is fresh while the bars
+  stopped. It tests that one failure and is not a second source of the trend.
+
+**NOT built, on purpose.**
+- **No trend from the official series.** A direction for the yield or VIX would be a new rule; it needs evidence
+  first (`market_map` lets US10Y and DXY vote in a grade).
+- **The word LOW is not changed.** `workspace.news_risk` is read by conditions; its values stay. The sentence
+  beside it now says what is ahead.
+- **The card itself is the Terminal's.** It already prints the news state's sentence, so the calendar part shows
+  there without a change. The macro readings need a line drawn on their side: a note is written for them.
+- **Nothing on the sender's side.** The age check for `DXY_Z6` is the bot window's proposal and Shyam's decision.
+
+**Tests.** `tests/test_news_macro_card_5271.py`, 17 tests (full suite 2942 passed, 50 skipped): the sentence on the Fed's day, merged windows against
+the states at both edges, BLOCK until, another date, every branch's keys, the wire form; the three rows as the
+box stood on 9 Dec, STALE and NO_DATA, the limits held equal to the Stress Monitor's (which this module may not import: its own guard), DISAGREE / AGREE / NOT_COMPARED,
+the bias gate against `scanner.bias_freshness` at the real clock; the route with and without a key, the page;
+and four that nothing else moved.
+
+## 5.270 — Stress Monitor: silver's own volatility, GOLD and SILVER each read their own word, the gold/silver ratio as a description, measured and missing shown apart, and history loaded once instead of per answer
+
+**No schema change. No migration. Display only, as before: nothing here is a signal or a gate, no engine, lane,
+desk, risk rule or sender reads it (tests below), and no threshold or freshness limit of 5.268 moved.**
+
+**Why.** Shyam, 9 Dec 2026: "improvements to measurement coverage, not changes to trading behaviour" — and, on his
+ten points, "I wrote that only for your thinking but I want better, so that is not rules". What follows is what was
+built, and what was NOT.
+
+**Built.**
+- **`SILVER_VOL`** — 20-day realised volatility of SILVER's closed daily bars (the name XAGUSD is stored as); the
+  same method and limits as `GOLD_VOL`, computed from silver's bars alone.
+- **`asset-own-v1`** (`asset_rule` in the answer). An indicator may say which stored names it is ABOUT (`assets`).
+  Such a name reads its module's shared indicators plus its own, never another name's. GOLD: shared + `GOLD_VOL`.
+  SILVER: shared + `SILVER_VOL` — **silver no longer answers with gold's word.** A metal with no reading of its own
+  (PLATINUM, PALLADIUM, COPPER) answers `UNKNOWN (0 of 2 indicators measured)`; before, it answered with gold's
+  volatility word. The MODULE word is still the worst of everything measured in it. Applied to Metals only: ETH
+  still reads BTC's volatility and GBPUSD EURUSD's — the same question, left with Shyam.
+- **`GOLD_SILVER_RATIO`** — gold's daily close over silver's on the days both have a closed bar of the SAME feed
+  (two feeds → no ratio). State `DESCRIPTIVE`: dated, aged and ranked (`pct` = share of earlier days with a lower
+  ratio) like any reading, but it gives no word, is counted in no coverage and stands behind no word. No rule here
+  says which side of the ratio is stress, so none is invented.
+- **Measured and missing apart.** Every module and every asked name carries `measured_keys`, `missing_keys` and
+  `completeness` (`measured`, `of`, `pct`, `fresh`, `aging`, `oldest_age_days`). It is a COMPLETENESS, not a
+  confidence: nothing has measured whether a word is right. The page `/stress` draws three groups per module —
+  measured, not measured, descriptive — and GOLD's and SILVER's own words on the Metals card.
+- **`freshness`** per reading: FRESH (dated today or yesterday), AGING (older, still inside the reading's own
+  limit), STALE (beyond it: no word, exactly as before). It NAMES the age; it moves no limit.
+- **The data cache.** Each input (a symbol's daily bars, a stored series) is probed with one aggregate query; its
+  rows are loaded only when the probe's fingerprint differs from the cached copy's. The fingerprint moves on a new
+  bar, a repaired close, a re-timed bar (the shifted-clock fault), a bar moved to another feed, a bar that closes
+  without any row changing, and a revised observation. GOLD and SILVER are each read once though two readings use
+  them. Per worker, in memory only, nothing written. The ten-year window is counted from today's date, so the
+  first answer of a UTC day loads once more.
+
+**NOT built, and why.**
+- **COMEX registered / eligible stocks: investigated, NOT wired.** The only official source found is CME's daily
+  spreadsheet `delivery_reports/Silver_stocks.xls`: one day per file, no history, no API, an old Excel format that
+  needs a reader this project does not ship. From the development container the host is refused by the proxy, so
+  the file itself is NOT WITNESSED; whether the box may fetch it is NOT KNOWN (block C1 asks). A percentile needs
+  250 daily observations, which could only be collected from the day a pull starts: about one year before the
+  first word. The registry row says so; no number is invented.
+- **"STALE after 3 days" as a fixed rule.** Not applied. The EIA posts its daily oil prices to FRED about once a
+  week (the box showed 8 days), and by the calendar a daily FRED series whose Friday value is posted on Monday is
+  4 days old on Monday morning: a fixed 3-day rule would make Oil UNKNOWN every day and FRED readings STALE after
+  every weekend. Each reading keeps its own limit; the new
+  `freshness` word shows FRESH / AGING / STALE against it.
+- **A confidence score.** Not built under that name (see completeness above).
+
+**Resource use, measured before deployment** — throwaway Postgres 16 in the development container, seeded with
+made-up prices at the ROW COUNTS the box reported on 9 Dec 2026 (daily bars inside ten years: GOLD 2,584, EURUSD
+2,598, BTC 3,284, US100 2,586; SILVER's count is NOT SEEN on the box and gold's was assumed; the seven FRED series
+11,564 rows; 389,641 candle rows in all). One process, the same question 21 times. These are lab numbers on another
+machine: the box's own are NOT SEEN.
+
+| per answer computed (five asked names, all six modules) | 5.269 | 5.270 |
+|---|---|---|
+| FIRST answer of a worker: SQL statements | 14 | 26 |
+| FIRST answer: rows loaded into Python | 23,410 | 25,217 |
+| FIRST answer: wall time / CPU time | 1018 ms / 955 ms | 1290 ms / 1190 ms |
+| FIRST answer: peak extra memory | 8.2 MB | 12.2 MB |
+| EVERY LATER answer (median of 20): SQL statements | 14 | 14 |
+| LATER: rows loaded into Python | 23,410 | 12 |
+| LATER: wall time / CPU time | 889 ms / 840 ms | 72 ms / 16 ms |
+| LATER: peak extra memory | 1.35 MB | 0.16 MB |
+| memory still held after 21 answers | 6.7 MB | 11.5 MB |
+| coverage | 10 of 17 indicators measured | 11 of 18 indicators measured |
+
+Read plainly: the first answer of a worker costs MORE than before (silver's history is new, plus 12 probes), and
+about 5 MB more stays in memory per worker (the cached history). Every later answer loads 12 rows instead of
+23,410; its remaining 72 ms is the database answering the 12 probes, which still read each symbol's daily rows on
+the server. The ten readings both versions hold are the same numbers to the last digit (value, percentile, count,
+date). In production an answer is computed at most once per 120 seconds per worker (`CACHE_S`, unchanged); the
+table is the cost of each such computation. How many workers the box runs was not read for this entry.
+
+**Tests.** `tests/test_stress_monitor_5270.py` (47): silver measured from silver's bars alone and unmoved by
+gold's; gold stressed / silver calm and the reverse; silver without bars UNKNOWN while gold is measured; a metal
+with no reading of its own UNKNOWN; every other module answering as before; the ratio ranked, wordless, in no
+coverage, unable to change a word at its record high, refused across two feeds; COMEX still NO_SOURCE and no CME
+fetch in the code; the thresholds and all twelve freshness limits pinned to their 5.268 numbers; freshness words at
+0, 1, 2, 6 and 7 days; coverage beside every module, asset and shared word; no 5.269 field gone; the cache (second
+answer loads no row; one name reloads on a new bar; repaired close, re-timed bar and closing bar are seen; a cached
+copy cannot be altered by a caller). **The trading side:** no source file outside the monitor's own four names the
+module, its route or its readings (text search, so a string or a URL counts); no template but its page; the module
+imports no engine, desk, lane, risk, order, signal or sender; answering issues only SELECT statements and leaves
+the session clean; the answer holds no BUY / SELL / LONG / SHORT / ENTRY / EXIT / LOT / SIZE / BLOCK / ALLOW / GATE
+word; the route answers GET only. Two assertions of `tests/test_stress_monitor_5268.py` pinned the registry's old
+shape (one added reading per module; four candle names) and are corrected with their reason; `ratio` and the
+`sqlalchemy` import are allowed there.
+
+## 5.269 — Stress Monitor: a daily bar is dated by the last UTC day it traded in, not by the day it opened
+
+**No schema change. No migration. One label and the age counted from it; no value, percentile or word moves.**
+
+**What the box showed (9 Dec 2026, 11:24 UTC, the first live answer of 5.268).** The six volatility readings
+(`GOLD_VOL`, `EURUSD_VOL`, `BTC_VOL`, `US100_VOL` from the candle table) said `as_of 2026-12-07 age_d 2`. The newest
+daily bar is stamped `2026-12-07 22:00+00` — the broker's day opens at 22:00 UTC — and it closed at 22:00 UTC on
+8 Dec. The reading was 13 hours old and was shown as two days old. `as_of` carried two facts: for a FRED reading it
+is the day the value is OF; for a candle reading it was the day the bar OPENED.
+
+**The fix.** `stress_monitor._session_day(ts)` = the date of (open + 1 day − 1 second): the last UTC day the bar
+traded in. A bar opened at 22:00 (or 21:00 in summer) is dated the next day; a bar opened at 00:00 UTC keeps its
+date. Every closed bar moves together, so the daily changes, the 20-day windows, the percentiles and the words are
+the same numbers (a test computes both ways and compares). `age_days` is counted from the new date: one day less
+for this feed.
+
+**What it changes for a reader.** The fault erred to the stale side: a reading could turn STALE one day early
+(never stay fresh too long). After a normal weekend the old label was already 4 days old on Monday morning against a
+limit of 6 (3 for BTC, which trades every day). The module's `as_of` (the oldest of its measured indicators) follows.
+The FRED readings are not touched. No field changes name or shape; the Terminal window was told (note of 9 Dec).
+
+**Tests.** `tests/test_stress_asof_5269.py` (11): the rule at 22:00, 21:00 and 00:00 UTC, Sunday evening → Monday,
+the box's own case (`2026-12-08`, 1 day), value / percentile / count / word equal under both rules, the forming bar
+still unread, STALE counted from the close, a midnight-stamped feed unmoved, the FRED path untouched. One assertion
+of `tests/test_stress_monitor_5268.py` pinned the old label and is corrected with its reason.
+
+## 5.268 — the Global Stress Monitor: its engine, `GET /api/v1/market/stress`, and the page `/stress` under EVIDENCE — one word per market module (NORMAL / ELEVATED / CRITICAL), and UNKNOWN where nobody looked
+
+**No schema change. No migration. Display only: nothing here is a signal or a gate, nothing reaches an executor,
+and no engine, lane or desk reads it** (a test parses the source tree and fails if one starts to). New:
+`app/services/stress_monitor.py`, one route in `app/routers/api_v1.py`, the page `app/routers/stress_page.py` +
+`dash/stress.html` with its line in the EVIDENCE menu, one step in the sweep, one switch (`BB_STRESS_PULL_IN_APP`,
+default on).
+
+**Why.** Shyam's proposal of 8 Dec 2026: six modules (Metals, Forex, Bonds, Crypto, Oil, Equities), the indicators
+he named for each, three outputs — NORMAL "No unusual stress detected.", ELEVATED "Market pressure increasing.",
+CRITICAL "Exceptional market dislocation." — shown as a small box per asset on the Terminal. His split the same day:
+the platform makes the engine (a named source per indicator, the store, the word per asset); the Terminal window
+draws the box from this route; the bot side writes no code for it.
+
+**What is measured today, and what is not.** Eleven indicators were named. A free, official, machine-readable
+source is wired for FOUR, all from FRED:
+
+| module | indicator | source | state in 5.268 |
+|---|---|---|---|
+| Equities | VIX | FRED `VIXCLS` | wired |
+| Equities | credit spreads | FRED `BAMLH0A0HYM2` (ICE BofA US High Yield OAS) | wired |
+| Bonds | repo | FRED `SOFR` minus `IORB` | wired |
+| Bonds | MOVE | — | NO SOURCE: proprietary (ICE BofA), not on FRED |
+| Oil | spreads | FRED `DCOILBRENTEU` minus `DCOILWTICO` (Brent − WTI) | wired |
+| Oil | inventory | — | NO SOURCE: the EIA's API needs a key |
+| Metals | COMEX stocks | — | NO SOURCE: daily spreadsheets, no API |
+| Metals | lease rates | — | NO SOURCE: no free official series |
+| Forex | FX funding stress | — | NO SOURCE: cross-currency basis is dealer quotes |
+| Crypto | funding | — | NO SOURCE YET: public on exchange futures APIs; the box's reach to them is not tested |
+| Crypto | liquidations | — | NO SOURCE: aggregator APIs need a key |
+
+**"Most of data you have already in system … do not make any false data" (Shyam, during the build).** Read
+against the tables: the system stores NONE of the seven sourceless indicators — no COMEX stock, no lease rate, no
+funding rate, no liquidation count, no MOVE, no crude inventory, no cross-currency basis (the CFTC rows on
+`/external` are positions, not warehouse stocks). Nothing stands in for one under its name. What the system does
+hold is PRICE, so each module also carries ONE reading the platform ADDED, marked `added: true` and named for what
+it is — the 20-day realised volatility of a reference instrument, ranked against its own record like every other:
+
+| module | added reading | from |
+|---|---|---|
+| Metals | `GOLD_VOL` | candle table, GOLD 1d, closed bars |
+| Forex | `EURUSD_VOL` | candle table, EURUSD 1d |
+| Crypto | `BTC_VOL` | candle table, BTC 1d |
+| Equities | `US100_VOL` | candle table, US100 1d |
+| Bonds | `YIELD_VOL` (basis points a day; NOT the MOVE index, which is implied) | macro store, `DGS10` |
+| Oil | `WTI_VOL` | macro store, `DCOILWTICO` |
+
+The four candle names were chosen for having no contract roll (the broker's VIX, DXY and US10Y are dated
+contracts; a roll day is one large false return that would hold a 20-day window up for a month). A candle reading
+uses closed daily bars of ONE feed (the one holding the newest bar; a second feed stamped at another hour would
+halve every return), gives NO word when its 20-day window spans a hole of more than 5 days or holds a date with
+two bars (`GAP_IN_WINDOW` — two bars on one date is the wrong-clock parallel series), and counts the holes and
+double dates in its history (`detail`), the other feed's bars left out and any close of zero.
+
+So 17 indicators are registered: 11 he named (4 wired) and 6 added. A module's word can therefore stand on an
+added reading alone — Metals on GOLD's volatility, with COMEX and lease rates blind — and SILVER then reads the
+METALS word decided by `GOLD_VOL`: the answer names the `driver`. UNKNOWN's sentence is "Not measured. This is not
+Normal". A module is never NORMAL because nothing was read (Freshness Law: missing is not low). Every answer
+carries `coverage` ("1 of 3 indicators measured") and the names it is blind to; `display` joins the word and the
+coverage so a reader cannot print one without the other. **The worst of k:** a module standing on three readings
+says ELEVATED more often than one standing on one; said on every answer.
+
+**The page.** `/stress`, in the EVIDENCE menu: six cards (word, sentence, coverage, driver, oldest reading), then
+per module every indicator with its source, state, word, value, date, age against its limit, percentile and the
+size of the record it was ranked against; NO SOURCE rows by name with the reason; the platform's readings carry an
+"added by the platform" mark. No form, no button. UNKNOWN is grey and never NORMAL's colour. Not on the standard
+users' allow-list (admin and full access only) — opening it further is his decision.
+
+**The rule (`stress-rule-v1`).** An indicator's newest observation is ranked against its own stored history: `pct`
+= the share of earlier observations strictly below it (for Brent − WTI: strictly nearer the history's median, so a
+gap abnormal in either direction counts). `pct >= 90` → ELEVATED, `pct >= 99` → CRITICAL, else NORMAL. A module's
+word is the worst word among its MEASURED indicators. No word is given — the indicator is unmeasured — when fewer
+than 250 earlier observations are stored, when the newest one is older than its limit (7 days; 12 for the oil
+prices, which FRED receives weekly), or when no row is stored. **90, 99, 250 and the ten-year window are this
+release's own choices, not measured against any outcome**; they are on every answer (`thresholds`) and change only
+under a new rule name. "Unusual" means unusual against the window printed beside the number (`history_from`, `n`).
+
+**The store and the pull.** `macro_observations`, the macro engine's append-only table (a corrected value is a new
+row). The sweeper pulls the module's own five series every 6 hours in its own thread with `macro_sources`' fetcher,
+keeps ten years on the first fetch, and writes one receipt row (`/stress/sources`). WTI is already pulled by the
+macro registry and is read, not pulled twice. A series that fails is named with its HTTP word on the indicator
+(`fetch`, `why`).
+
+**The route.** `GET /api/v1/market/stress` behind the read secret or an API key, like the other market routes; a
+plain `def` (5.267: no query on the event loop); a worker re-reads the store at most every 120 s (`computed_at`).
+`symbols=XAUUSD,EURUSD,BTCUSD` answers name by name: the stored name, its module, the module's word, `display`,
+`coverage`. A name with no module answers UNKNOWN with that reason, never a default.
+
+**Not tested from here, said plainly.** How deep and how whole the box's daily series of GOLD, EURUSD, BTC and
+US100 are is NOT KNOWN here (US100 1d was 3,705 bars on 8 Dec, block W12; the other three were not read) — block P2
+prints them. The five FRED ids could not be asked from the build container (no route to
+FRED). The first pull on the box is their test: a wrong id reads `NO_DATA` with `SOURCE_UNAVAILABLE: HTTP 404` on
+its indicator and the module says UNKNOWN or stands on its other indicator. The data is DAILY and one to eight days
+old: this is not an intraday alarm, and the answer says so.
+
+**Tests.** `tests/test_stress_monitor_5268.py`, 58: his modules and sentences word for word; the percentile and the
+two thresholds; UNKNOWN for an empty store, a stale reading, a short history, half a spread, a refused series; the
+worst measured indicator decides and the coverage travels with the word; a corrected value is the one read; the
+pull stores, repeats without adding, and writes its receipt; the route's door, verbs and per-name answers; the
+added readings (calm is NORMAL, a violent fortnight CRITICAL, a forming bar never read, a hole in the window gives
+no word, an old hole is counted, a second feed is left out, none uses a dated contract, none wears a proposed
+name); the page rendered empty and with rows, with no form on it; nothing that decides imports the module.
+
+## 5.267 — no database query waits on the event loop any more: the 30-second stalls of 8 Dec (18:20–18:27 UTC) and the `QueuePool limit` errors behind the Internal Server Error
+
+**No schema change. No migration. No pool number changed. Nothing here writes a row it did not write before or
+reaches an executor.** Two changes: `app/main.py` (the maintenance gate) and `app/database.py` (which engine a
+session uses).
+
+**The evidence (blocks W13, W14, W15 of 8 Dec 2026).** 18:20:02–18:27 UTC: 1,073 `QueuePool limit of size 5 overflow
+10 reached, connection timed out, timeout 30.00` lines; `/readyz` 500 eighteen times; answers per minute fell from
+392–740 to **48, 48, 55** with four workers; 22 requests finished in the same five seconds, each after 30.6–33.0 s
+and each answered 200 — they had waited for a worker that answered nobody. The database was not slow (the sweeper's
+sweeps took their usual 38–52 s through it) and was idle afterwards (33 connections of 100). Smaller stalls at
+17:00, 17:10, 17:20. The same error text is in the 1 Dec entries (13 and 52 lines).
+
+**The cause, reproduced on a throwaway Postgres with the default pool (5 + 10) and one worker.** A query made ON
+THE EVENT LOOP waits, when all 15 connections are out, for one to come back. Worker threads give a connection back
+in a request's teardown, and the teardown is scheduled by the loop that is waiting — so the wait is circular and
+only the 30 s pool timeout ends it. Two places queried on the loop: the `maintenance_gate` middleware (every
+ordinary page and `/readyz`) and about thirty `async def` routes (the EA telemetry doors, the brain's mirror doors).
+
+| the load | before | with 5.267 |
+|---|---|---|
+| 60 ordinary requests, each holding a session 0.3 s | 2.1 s, all 200 | 2.1 s, all 200 |
+| the same + one `GET /readyz` | 31.9 s; `/readyz` 500; 16 of 60 → 500 | 2.1 s, all 200 |
+| the same 60 + 30 posts to an `async` route that queries | over 120 s (three runs); 5–15 of 90 answered | 2.2–2.4 s, all 200 |
+
+**What changed.**
+1. **`maintenance_gate` reads its flag in a worker thread** (`run_in_threadpool(_maintenance_is_on)`). The same
+   query, the same answer, at the same moment of the request; the exempt paths are the same.
+2. **A transaction that BEGINS on the event loop takes its connection from `database.loop_engine`** — a second
+   engine on the same URL with no pool (`NullPool`: open, use, close) — so it cannot wait on connections the threads
+   hold. A session in a worker thread uses the pooled `engine` exactly as before. The choice is made once per
+   transaction (kept from the first ask, forgotten when the outermost transaction ends or the session is closed), so
+   one transaction never spans two connections. `db.bind` still answers the pooled engine.
+
+**What it costs.** One new database connection per transaction that begins on the loop — the door posts, about 215
+per 10 minutes on the box today (telemetry 156, brain signal 53, scenario 6 in W14) — opened and closed at once. The sweeper and both hunters run no event loop:
+nothing changes for them.
+
+**What it does not do.** The `async def` routes still run their queries on the loop, so a slow query there still
+holds its worker for that query's length. Moving them into threads is the complete cure and is its own release
+(docs/OPEN_ITEMS.md). The default pool size is not changed: it no longer decides whether a worker stalls.
+
+**Tests.** `tests/test_maintenance_gate_off_the_loop_5267.py` (4): the flag is never read on the loop thread — for
+`/readyz` and for a page; an exempt path does not read it; maintenance mode still closes the site at once and keeps
+`/login` and `/api/` open. `tests/test_loop_sessions_never_wait_5267.py` (6): a thread session uses the pool; a
+session on the loop uses the engine without a pool; ONE transaction keeps ONE connection when it starts on the loop
+and continues in a thread (measured through the pool's own count — a first version of this change failed exactly
+there); a closed session chooses again; what the loop side writes the thread side reads; `db.bind` still answers. Full `pytest -q`: 2809 passed, 50 skipped.
+
+**One older test made certain (test only).** `test_registration_guard_5224 … [pow-<lambda>1]` posted the fixed
+text "999999999" as a wrong proof against a random nonce; at the tests' 8-bit proof that text is VALID for one nonce
+in 256, and one of two CI runs of the same commit failed on it (8 Dec, `assert 302 == 200`). The case now builds a
+proof checked to be wrong for its own ticket. The guard's code is not touched.
+
+**Deploy:** app and sweeper, the usual shape, no migration. After it: `QueuePool limit` lines per 10 minutes in the
+app's log should be 0 with the Terminal reading at its usual rate — that count is the proof, not the version print.
+
+## 5.266 — `GET /api/v1/market/instruments`: the names this platform holds a series for, so a reader stops inferring "no feed" from a silent chart
+
+**No schema change. No migration. One new read route and one new service file; nothing existing changes its answer.
+Nothing here writes a row or reaches an executor.**
+
+**The evidence.** The Terminal window's note of 8 Dec 2026, 17:47 UTC: it lists NAS100, DOGE, LINK and US30Y as
+instruments and found no 1m or 15m bar for any of them, and it showed US10Y's 103-day-old 15m series beside
+`market_status.open = true`. Read on the box (block W12, 18:08:57 UTC): the candle table has **no row at all** under
+DOGE, LINK, US30Y or NAS100; NAS100 is an ingest alias of US100 (`webhooks.SYMBOL_ALIASES`); US10Y is retired
+(`engineering.RETIRED_SYMBOLS`) and its 1d bars come from another source and are another instrument
+(series-identity-v1). Every one of those facts existed. No read route carried them together, so the reader had to
+infer from silence.
+
+**What is new — `services/instruments.py` (instruments-v1) and the route:**
+- `instruments`: the candle table's own rows, grouped by symbol → timeframe → source, with bars, oldest and newest.
+  Never a configured list: a name is there because a bar is stored under it. Each carries the blocks every market
+  response already carries (`retired`, `instrument`, `market_status`) and `stored_for` (the aliases folded into it).
+- **A name absent from the list has NO series here** — the answer says so in `means`. That is a different fact from
+  "quiet market" and from "retired".
+- `aliases.map` is the ingest's own map, unchanged, with the rule in words.
+- `?names=NAS100,DOGE,US10Y` answers the reader's own list name by name: `asked`, `stored_as`, `held`, `is_alias`,
+  `timeframes`, `retired`. At most 200 names.
+- A yield-named symbol says what the name means and that each series' SOURCE decides which instrument its bars are.
+- The count is one pass over the table, so it is a snapshot (300 s), computed in a background thread, **not** warmed
+  by the sweeper (the sweeper's memory is not touched). The answer says when it was counted (`computed_at`, `age_s`,
+  `snap_state`). Before the first count after a restart it answers `state: COMPUTING` with `instruments: null` and
+  `held: null` — null is "not read", never "none held".
+- Auth: the same as the other market routes (`api_or_brain`): a read-only API key or the bots' read secret.
+
+**Found, not changed.** `api_v1._INSTRUMENT_KIND` still calls US10Y a "DATED FUTURES CONTRACT price"; since 5.157 the
+name means the Treasury yield and the 1d series is the yield. One name, two statements. It is on every market
+response for US10Y, so changing it is its own decision — recorded in docs/OPEN_ITEMS.md, not touched here.
+
+**Tests.** `tests/test_market_instruments_5266.py` (21): the door (401 without a key, read-only key enough, the read
+secret enough, no write verb routed, no candle written); the list is the table; a name with no bar is not listed; a
+retired name carries its record beside its old series; the alias map is the ingest map; the lookup answers an alias,
+a dated contract, an unknown name and a retired one; too many names is refused; cold is said, not faked. Also run for
+real against a throwaway Postgres outside test mode: first answer COMPUTING, second OK.
+
+**Deploy:** app only is enough (the sweeper does not use it); the usual shape, no migration.
+
+## 5.265 — card A4 on `/sources` reads v7's PULLBACK switch from the heartbeat: the gate alone no longer says ARMED; the sweeper's 3 GB cap stays 3 GB when the host gets swap
+
+**No schema change. No migration. Nothing here writes a row or reaches an executor.** One card reads two more keys of a
+heartbeat row it already reads. One line in `docker-compose.yml` keeps an existing limit where it is.
+
+**The evidence.** On 8 Dec 2026 card A4 ("v7 · raw Pine mirror") said **ARMED from 05:04 to 13:18 UTC** while v7 traded
+nobody's PULLBACK (the bot window's notes A–C: a box auto-upgrade restarted `sniper-bot` at 05:04:22 UTC with the switch
+empty; it was set again at 13:18:47). The card read `source_gate=pine` — the door is open — and printed a word that
+needs a second fact. W9 (14:33 UTC) showed the heartbeat had no key for that second fact. The bot window added it:
+`pullback_systems`, v7 main `6becc8f`, live from **15:11:18 UTC** (their notes D and E; witnessed by them in v7's stored
+heartbeat at 15:13:19 UTC as `['BSV18']`). Its arrival at THIS platform's door is not yet witnessed — block W11 reads it.
+
+**What changed — `source_cards.gate_words`, card A4 only, and only when the gate says `pine`:**
+
+| the heartbeat says | card A4 says |
+|---|---|
+| `pullback_systems` is a list that names BSV18, `paused` false | **ARMED** |
+| the same, `paused` true | **ARMED — STOPPED BY v7's PAUSE** |
+| the same, no `paused` key | **ARMED**, and the note says a pause is not known |
+| a list without BSV18 (`[]` = nobody's) | **GATE OPEN — PULLBACK OFF** |
+| the key is absent (a bot from before 15:11 UTC, 8 Dec) | **GATE OPEN — PULLBACK SWITCH NOT REPORTED** — not OFF, not ARMED |
+| anything that is not a list (`"UNKNOWN"`, null) | **GATE OPEN — PULLBACK SWITCH UNKNOWN** |
+
+The gate still outranks the switch (`source_gate=council` → REFUSED BY THE GATE whatever the switch says) and a stale
+heartbeat still outranks both (UNKNOWN). The state line names both keys as its source and the note prints what the
+heartbeat said. `page()` takes the two keys from the SAME fresh heartbeat it already reads for `engine_arm`.
+
+**One older assertion changed**, because it pinned the fault: `test_source_cards_5217` expected ARMED from the gate
+alone; it now expects NOT REPORTED for that heartbeat and ARMED once the list names BSV18.
+
+**Not changed, written down.** Cards A2, A3, A7 do not read `paused` — whether v7's loss pause stops every door is the
+bot window's to say. Card A6's v7 cells still follow the gate alone. `/api/v1/sources/senders` (the Terminal's route)
+carries group S only; nothing it serves moved.
+
+**`docker-compose.yml`: `memswap_limit: 3g` on the sweeper.** The cap of 5.236 (`mem_limit: 3g`) was set on a host with
+no swap, so it meant 3 GB in all. A swap file is proposed for the box (Shyam's order of 8 Dec, item 3). With swap on the
+host and no `memswap_limit`, Docker lets a capped container use as much swap again as its memory: the cap would become
+6 GB without anyone deciding it. Equal values = the sweeper gets no swap and its cap stays where it was set. No effect
+while the host has no swap. **Not tested with Docker here** (none in this environment); the key is the Compose
+Specification's own. If Compose refused it, `docker compose build` would stop the deploy line before any container is
+touched.
+
+**Proof.** `tests/test_source_card_a4_pullback_5265.py` (seven tests; the six that carry the card were watched failing on
+5.264 first); `/sources` rendered with four heartbeats and card A4 read each time.
+
+## 5.264 — the EA pages say which account the EA runs on: LIVE — REAL MONEY when the EA says `real`, never a fixed "DEMO"
+
+**No schema change. No migration. No threshold moved. Nothing here writes a row or reaches an executor.** Words on
+three pages are now read from a column those pages already read. The pages stay ANALYSIS ONLY — NOT A TRADE SIGNAL.
+
+**The evidence (Shyam's paste of block W9, box clock 2026-12-08 14:33:39 UTC).** `metal_telemetry`, by EA and
+`account_mode`: CryptoScalper **real** 152,423 kept (newest 17 s old), ForexScalper **real** 136,910 (37 s),
+MetalScalper **real** 42,793 (38 s); **demo** 126 + 6 kept, the newest from 10 Oct 2026 (58 days old), none for
+metals. So every snapshot the three pages have drawn for weeks came from a real-money account — under a header that
+read `MODE: ANALYSIS ONLY — DEMO`, a label `ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL`, plans marked `OBSERVED FROM
+DEMO EA`, a witness sentence "on a DEMO MT5" and a footer "the witness must be a DEMO account". The truth was on
+the page only as one small red note. Shyam's decision of 8 Dec 2026 (relayed in the bot window's note C): that
+terminal keeps running on real money — **show it as LIVE**.
+
+**Why it said DEMO (code read).** The words were constants: `LABEL`, `OBSERVED`, two strings in each board, three
+lines of `dash/metal.html`. One word carried two facts — "this page is analysis only" (true, a property of the
+platform) and "the EA is on a demo account" (a reading, and false).
+
+**What changed.**
+- `metal_analysis.account_words(account_mode, has_row)` — the one place the account's words are made:
+  `real` → **LIVE — REAL MONEY**, `demo` → **DEMO** (word for word as before), any other value → **ACCOUNT MODE NOT
+  STATED**, no snapshot → **ACCOUNT NOT KNOWN**. Nothing is inferred from a server name, a balance or a missing key.
+- `/metal`, `/crypto`, `/forex`: the header reads `MODE: ANALYSIS ONLY · ACCOUNT: <word>` (rose when LIVE); the
+  label, the plans' and swing cards' provenance, the witness and authority sentences follow the newest snapshot of
+  the symbol shown. The red note now reads "REAL ACCOUNT IS REPORTING — real money, LIVE by the owner's decision of
+  8 Dec 2026; every figure below is a real account's". The section "DEMO EA / MT5 STATUS" is "EA / MT5 STATUS".
+- The law text "the witness must be a DEMO account · there is no automatic path from DEMO to REAL" is removed from
+  the footer by that decision; in its place: "the account (DEMO or LIVE) is the EA's own statement in each
+  snapshot · this page sends nothing to any account".
+- The telemetry doors' answer: **`label` keeps its value** (the sender is an EA on real money whose source was not
+  read from here — append-only); a new key `account_word` is added beside it.
+
+**Not changed, on purpose.** `quality()` (FRESH / STALE / UNKNOWN, the two clocks), every section's rows, the door's
+refusals, retention, and the fact that no lane, council, planner, slot or executor reads this table. With no
+snapshot the page used to say DEMO; it now says ACCOUNT NOT KNOWN — `tests/test_metal_analysis_5105.py` carries
+that one changed expectation and the renamed section title.
+
+**Not seen.** Whether the EAs' own payload `label` still says "DEMO" on the real account (the page shows it only in
+the raw fold-out, verbatim). Whether the EA reads the door's answer at all.
+
+**Proof.** `tests/test_ea_account_mode_5264.py` (four tests, all watched failing on 5.263 first); the page was
+rendered with a `real` snapshot and its account lines read.
+
+## 5.263 — a terminal that runs is not a terminal that is connected: the board goes RED when a reporter says its MT5 has no broker
+
+**No schema change. No migration. No threshold moved.** One watcher reads one more field of a row it already reads;
+one label on one page says what the field is. Nothing here writes a row or reaches an executor.
+
+**The evidence (Shyam's pastes of 8 Dec 2026: blocks W4, W5, WIN1, W6; the bot window's notes A–C).** The MT5 terminal
+of 52834417 (v7) lost its broker at 09:52:20 UTC and came back by itself at 11:38:52. For 106 minutes its reporter
+posted every minute — `mt5_running = true`, `internet_ok = false` — about 1,470 candle posts every 10 minutes were
+answered 200 with the same frozen bars, v7 held an open USTEC sell it could not manage, and v7 itself logged nothing
+("your card is the alarm — please keep it loud", note A). The same morning 52834417 was also off 07:51–08:11 UTC and
+52901228 (v18) 05:47–06:02 UTC. The board said nothing each time.
+
+**Why it said nothing (code read).** `engineering.check_heartbeats` judged a fresh row by `mt5_running` and
+`ea_running` only: that row reads "1 reporting, terminals up", GREEN. `check_candle_freshness` is honest but turns
+AMBER at 90 minutes of open time. `internet_ok` was drawn in one place, `/vps`, as "Internet ✓/✗" — and the only
+sender of that field is the MT5 reporter, which fills it from `terminal_info().connected`: the TERMINAL's link to its
+broker. The VPS had internet all morning.
+
+**What changed.**
+- `check_heartbeats`: a FRESH heartbeat that reports MT5 running and `internet_ok = false` is **RED** —
+  "user N (MT5 login) MT5 running, NOT CONNECTED TO ITS BROKER" — and opens the incident "heartbeat fresh, terminal
+  has no broker connection" with what it means (no order can be placed, modified or closed; its candles stop while
+  its posts answer 200; read the terminal's Journal). MT5 not running keeps its own words and is not said twice. A
+  STALE row is judged as stale, never by what it last said about its broker.
+- `/vps`: the flag reads "Broker connection ✓/✗".
+- Three older test fixtures built a healthy reporter without stating the flag (the model's default is false; every
+  real reporter sends it). They now state `internet_ok=True`. No assertion of theirs changed.
+
+**Known limit, written down, not solved here.** The heartbeat row keeps the LAST word only: a drop shorter than a
+reporter cycle (60 s) may never be seen, and one that happens to be caught opens an incident that the next GREEN run
+closes. There is no "disconnected since" on the row, so no grace period is applied — a grace period would be a
+threshold, and none was asked for. The incident's own history is the record of how long it lasted.
+
+**Proof.** `tests/test_broker_connection_5263.py` (six tests; the three that carry the new behaviour were watched
+failing on 5.262 first).
+
+## 5.262 — the Evidence Lab reads columns, not whole rows: 2,403 MB → 516 MB at 191,250 lab rows (measured off the box), and not one number changes
+
+**No schema change. No migration. No rule, threshold, floor, bucket, verdict or wording change.** Nine queries ask
+the database for fewer columns; every line of arithmetic after them is untouched. Nothing here writes a row.
+
+**The evidence (Shyam's pastes, 2026-12-08, blocks W1 and W2).** `brotherbot-sweeper` sat at 2.15–2.47 GB of its
+3 GB cap with 10 restarts (killed 10:13 and 10:58 box time); `snapshot evidence-lab computed in` read 511–560 s
+against a 600 s life. W2: `lab_rows 191,375`, `context` 690 B and `macro` 94 B per row, ~3,300 lab rows added per
+weekday. The cause was reproduced before it was touched: the lab's sections each ran
+`db.query(LaneObservation)….all()` — one full ORM object per lab row, its `context`, `macro` and `wait_reasons`
+JSON parsed and held — to read three to nine scalar columns. Measured **12.1 MB per 1,000 lab rows**
+(45k → 633 MB, 90k → 1,178 MB, 180k → 2,270 MB), and the rule written before W2 came back predicted
+191,375 × 12.1 ≈ 2,316 MB. Shyam: "Please fix sir."
+
+- **`app/services/evidence_integrity.py`** — seven loads (`distance_funnel`, `contamination_report`,
+  `distance_consistency`, `_far_rows`, `news_cut`, `mfe_mae_report`, `birth_provenance`) now select only the
+  columns they read, through `_cols(...)`, which carries the reason. `far_bucket_arithmetic` and `far_bucket_cuts`
+  read `_far_rows` and inherit it. `_far_rows` still answers `.id` (`scripts/v2_fence_witness.py` reads it).
+- **`app/services/desk.py`** — the same for `distance_confounders` and `fill_rate_by_distance`.
+- **No section reads `context`, `macro` or `wait_reasons`** — none ever did; they were only carried. So nothing
+  had to be streamed, and the test's list of sections allowed to select `context` is empty on purpose.
+- WHERE clauses and signatures are unchanged; no ORDER BY was added. The rows are plain column rows that answer
+  the same names (`r.outcome`, `r.entry_dist_atr`, …).
+
+**Measured, same harness, scratch Postgres 16, 425,000 rows of which 191,250 lab rows:**
+
+| `evidence_lab.lab(db)` | before (ce5f7c4) | 5.262 |
+|---|---|---|
+| process high-water | **2,403 MB** | **516 MB** |
+| RSS when the lab returns | 1,966 MB | 476 MB |
+| lab total | 132.0 s | 13.3 s |
+| dist_stats | 14.8 s → RSS 503 MB | 0.8 s → 105 MB |
+| funnel | 14.7 s → 517 MB | 0.8 s → 108 MB |
+| contamination | 16.0 s → 770 MB | 2.4 s → 109 MB |
+| consistency | 16.0 s → 1,979 MB | 1.6 s → 327 MB |
+| far_math / far_cuts | 4.1 s / 5.3 s → 1,978 MB | 0.5 s / 0.5 s → 331 MB |
+| news_cut | 17.0 s → 2,041 MB | 1.4 s → 334 MB |
+| mgmt_evidence | 8.9 s → 2,020 MB | 0.4 s → 334 MB |
+| births | 17.1 s → 2,030 MB | 1.4 s → 336 MB |
+| dist_cuts | 17.0 s → 1,967 MB | 1.7 s → 338 MB |
+
+The process starts at 85 MB. Most of what remains is not rows: the scratch fill makes EVERY lab row a
+`distance_consistency` mismatch, so that section returns a 191,250-entry list (about 220 MB, and a second copy
+when the lab's value is shaped). The box's list is whatever its real mismatches are.
+
+**Not one number changes — two proofs, and they are different claims.**
+1. `tests/test_evidence_lab_memory_5262.py` seeds 1,500 rows into its own in-memory database (every bucket edge,
+   every outcome, v1 and v2 engines, BUY/SELL/WAIT, the incident window, the three birth lags, reproducing /
+   non-reproducing / within-rounding / unverifiable distances) and compares all 56 outputs — nine loads, every
+   `engine=` they accept, the two far readers — with `tests/fixtures/evidence_lab_golden_5262.json`, which was
+   written by the code BEFORE the change and is never regenerated. A second test fails if any of those statements
+   selects `macro`, `wait_reasons` or `context`, or leaves a `LaneObservation` object in the session; it was
+   watched failing on the old code first.
+2. At box scale, old code against new on the same 191,250 rows: all 56 outputs byte for byte identical with
+   Postgres's scan order pinned (`synchronize_seqscans=off`, no parallel workers).
+
+**Found on the way, NOT changed (it is older than this release).** With Postgres's defaults the ORDER of an
+unfiltered scan is not fixed between two runs: on a table this size a scan starts where the previous one stopped,
+and the far-bucket query runs on two parallel workers — old query and new query get the identical plan. Every
+count and rounded figure came out the same regardless; what moves is the listing order of
+`distance_consistency`'s mismatches. Adding an ORDER BY would fix that order and is a behaviour change, so it is
+left for a decision of its own.
+
+**NOT KNOWN until it is deployed and read on the box:** the sweeper's real figure. Read it from the sweeper's own
+log — the `SWEEP MEMORY` lines and `snapshot evidence-lab computed in` — not from this table. Not touched:
+source-cards warming, the sweeper's 3 GB cap, the Terminal.
+
+## 5.261 — Stock Hunter calendar: 2025-01-09 is a closure, not a hole in every symbol; Juneteenth from 2022 only
+
+**No schema change. No migration. No production rule, threshold or gate change.** Only PAST dates move, so the live
+scanner's calendar for today and every future day is unchanged (a test pins the other years).
+
+**The evidence (Shyam's paste, 2026-12-07, manifest `bf1d-20261207-225218-7c4f`).** The 5.260 backfill ran clean
+(peak 133 MB, COMPLETE, 1,134,767 bars inserted, no anomaly, no kernel kill) but read `symbols_complete: 0`,
+`symbols_with_holes: 1647`. The read-only check: the hole date was **2025-01-09 in 1,639 symbols**, 1,635 symbols had
+exactly ONE hole, and SPY/QQQ have bars on 01-08 and 01-10 and none on 01-09 — the NYSE/Nasdaq closure for President
+Carter's National Day of Mourning, which no yearly rule produces. The data was right; the calendar was wrong.
+
+- **`stockhunter/clock.py`**: `SPECIAL_CLOSURES` (one-off exchange closures, each with its reason), folded into
+  `nyse_holidays`. Juneteenth counts only from 2022 (the NYSE was open on 2021-06-18).
+- **Effect on R2**: `daily.collect` treats an exchange day without a benchmark bar as a calendar hole and admits no
+  stock whose 20-session window spans one — so 2025-01-09 would have silently removed ~20 sessions of Jan–Feb 2025
+  from every variant and from H0. It is now not a hole. The backfill's per-symbol `holes` stop counting it.
+- **Real gaps stay real**: 8 symbols carry 44–814 missing sessions (thin or halted names); the universe rule (20
+  consecutive sessions) already keeps them out where they are broken. Nothing was filled.
+- Test: `tests/test_stock_hunter_5261.py`.
+
+## 5.260 — Stock Hunter: the daily backfill (and R2) can no longer take the box down — date slices, a memory ceiling, a page guard, per-symbol isolation
+
+**No schema change. No migration. No production rule, threshold, gate, cost or lifecycle change.** Research and
+data-loading paths only; the scanner's provider path is byte-for-byte unchanged (a test runs it over 200 pages).
+
+**The evidence (Shyam's paste, 2026-12-07).** S3 (`--days 1260`) stored batches 1–2 then stopped with no output.
+`dmesg`: the kernel OOM-killed the backfill's python inside `brotherbot-stockhunter-1` at 22:48:22 (anon-rss
+3.0 GB), and five minutes later the **signalmesh-terminal uvicorn** (3.0 GB) — a live service paid for a research
+job. Box: 11 GB RAM, ~7 GB in normal use, no swap. The brain (brother-brain.service) was not hit. A local run of
+one 200-symbol batch peaks at ~305 MB, so 3 GB is NOT explained by the normal path; an abnormal page volume from
+the provider is the likeliest cause and is NOT proven — the guard below turns it into a named, recorded anomaly
+instead of a guess.
+
+- **Date slices.** Each batch is fetched in windows of `--chunk-days` (default 120) and upserted + committed per
+  slice; nothing accumulates across slices (`del` + `gc.collect()`). Insert-ignore, as before.
+- **Memory ceiling.** After every slice the process reads its own RSS; above `--max-rss-mb` (default 1200) it
+  stops cleanly: manifest `INCOMPLETE`, a `MEMORY_CEILING` failed-batch entry, exit code 1. It never waits for the
+  kernel to choose a victim. R2 (`collect`) checks the same ceiling every 50 symbols and raises `MemoryCeiling`.
+- **Page guard** (`alpaca.aggregates_many(max_bars=…)`, used only by the backfill): more bars than the window can
+  hold (+10 %) raises `TOO_MANY_BARS` naming the heaviest symbols; a repeated page token raises `PAGE_LOOP`.
+- **Isolation.** On either, the slice is retried symbol by symbol; the clean ones are stored, the bad one is
+  recorded in `anomalies` / `anomalous_symbols` and the run reads `INCOMPLETE` — nothing fabricated, nothing hidden.
+- **Status honesty.** `COMPLETE` only with no failed batch and no anomaly; the exit code follows it.
+- Manifest ids gain a 4-hex suffix (two runs in one second collided in the tests).
+- Tests: `tests/test_stock_hunter_5259.py` (memory ceiling, R2 ceiling, the page guard both ways, isolation);
+  `tests/test_stock_hunter_5192.py` now runs the backfill in 2-day slices.
+
+## 5.259 — Stock Hunter R2: regime H — the seven Group D scans as STANDALONE DAILY PLANS over the backfilled history, beside a control; and as PRE-FILTERS on B0 (regime L)
+
+**No schema change. No migration. No production rule, threshold, gate, cost, cap, family or lifecycle rule
+changes** (config `d019b23500e2` untouched; the 5.184 pin test holds). Research tables only (`sh_research_runs`,
+`sh_research_holdout_spends`, both from 5.192). Nothing here writes a signal, an alert or a card, and nothing
+reaches an executor (a test reads the module for it). Shyam, 2026-12-07: "You have permission to do anything for
+improve performance" — answered with the work the R1 reading named, not with a threshold moved toward a win rate.
+
+**Why this, and not "60 % win rate".** R1 (5.193) already showed the win rate can be bought without moving the
+money: E1_BUFFER_0_5 lifts wins 24 → 35 % and the mean stays where it was. The loss is TIMING and COSTS — a
+5-minute setup on bars 15 minutes old enters after the move (0.25–0.50 ATR away: −0.15 R, interval below 0;
+filled 1–2 bars late: −0.25 R) and pays 0.12–0.21 R per trade against +0.06 R gross. The seven-day report of
+2026-12-07 says the same (−0.072 R after costs, n=268). Design §11.3 point 3 names the structural answer: a daily
+plan entered the next session, where the delay is irrelevant and costs are a few percent of R. This is that test.
+
+- **`stockhunter/research/daily.py`** (new): completed `1d` bars per symbol (one symbol in memory at a time); the
+  universe rebuilt PER DAY by the frozen rule (`config/stock_universe.yaml`: every one of 20 sessions present,
+  close ≥ $5, 20-day dollar volume ≥ $20 M, shares ≥ 500 k) over today's admitted list — **survivorship bias,
+  printed on every report**; the seven scans exactly as registry v2 words them (`groups.D.fixed`, no threshold
+  search; a scan that cannot be evaluated is False — UNKNOWN is never a pass); the registered plan: BUY STOP at the
+  scan day's high, stop at its low, TP1 1 R recorded, exit at 2 R, filled on the NEXT session only, five-session
+  time stop marked to the close, one plan per symbol at a time (BLOCKED-OVERLAP counted).
+- **Control H0**: the same plan on every admitted name-day (a deterministic 1-in-10 sample by sha1 of
+  symbol|date), no scan. **A CANDIDATE must also clear it** (validation interval above H0's mean), so "the scan
+  helps" is measured against "any name, same plan", never against zero — and H0 carries the same survivorship.
+- **Daily-bar convention, disclosed:** a daily bar cannot order stop and target, so the STOP is taken first and
+  the count is reported (dropping such bars as AMBIGUOUS, the intraday rule, would drop mostly losing days and
+  flatter the result). A gap through the stop exits at the open, worse than the stop.
+- Same ruler as R1: 60/20/20 by session with a 1-session embargo (a trade closing in the next slice belongs to
+  neither), block bootstrap by session, Holm over all 40 × 3, the verdict rules, the holdout spent once per
+  experiment id and only for a CANDIDATE. SPY market regime per session (design §6) as a descriptive cut.
+- **Group D pre-filters** (`D*_PREFILTER`, regime L): a B0 signal is kept when its symbol passed the scan at the
+  last completed day BEFORE the signal's session (`PrefilterCache`), else excluded with the reason.
+- **`stats.block_bootstrap`**: a resample's mean is now summed from per-session totals instead of a pooled list
+  (H cells carry 10⁴–10⁵ trades). Same draws, but NOT bit-equal — adding in another order moves a mean by ~1e-17,
+  and on 3-decimal R values that used to decide whether an exactly-zero mean counted as "≤ 0" (the independent
+  review found p moving in 7 of 400 cases). A resample mean within 1e-9 of 0 now counts as 0, so the result no
+  longer depends on summation order; a test holds the new code equal to the 5.192 pooling under that rule on 400
+  random 3-decimal cases. R1's recorded numbers could differ only in such exact-zero cases.
+- CLI: `--group D` (regime L: the pre-filters) · `--group D --regime H --cost-pass all` (one pass over the
+  history, shared by the four cost passes) · `--variant D6_ALARM_STANDALONE --regime H --spend-holdout`.
+- Measured here on 300 made-up symbols × 1,000 sessions: one pass 66 s, the statistics ≈ 60 s per cost pass,
+  peak 68 MB. On random-walk data every scan read NO EDGE at H0's level — the answer a correct engine gives.
+- **D4 TIGHTEST is expected to be empty or near it**: registered as "an intersection" of scans 1–3, and scans 2
+  and 3 together need the day's volume above its 20-day average AND under half its 50-day average. Locked wording
+  (design §11.1 decision 3); reported as INCONCLUSIVE n=0, not edited.
+- Tests `tests/test_stock_hunter_5259.py` (13).
+
+**23/5 (checked 2026-12-07, before the merge, at Shyam's request).** Nasdaq and NYSE Arca opened a 21:00–04:00
+New York overnight session on Sunday 2026-12-06 (public: Nasdaq, Morgan Lewis, Databento). What Alpaca's `1Day`
+bar now spans, and which date it is stamped with, is NOT witnessed: the provider keys a daily bar by the New York
+date of its 04:00 stamp (`alpaca._bar`), and a bar stamped at the overnight start (20:00/21:00 the evening before)
+would land on the PREVIOUS date — a parallel, wrong series (the CLOCK law). So: **regime H stops at 2026-12-04
+(the last session before the change) unless `--allow-after-23x5` is given**, which is for after the box has shown
+the new bars; a pre-filter that needs a daily bar after the change reads UNAVAILABLE. Every report prints the last
+session read and whether it was capped. **The live hunter is not changed** (its clock still says 04:00–20:00; it
+is frozen, and changing it on a news article is a guess) — the read-only S0 block prints the stored bars around
+the change so the next release is built on what the box holds. Recorded in OPEN_ITEMS.
+
+**Review fixes before the merge:** a plan whose symbol has no bar on its time-stop session is OPEN, never marked
+to an earlier close; today's unfinished daily bar is never read; the B0 drawdown criterion is stated as NOT applied
+in regime H (it was described as applied in a comment — wrong, corrected); exchange days with no benchmark bar
+are counted on the report. **Independent review (second model, same day) found three more, all fixed:** an OPEN
+plan caused by one missing bar blocked its symbol to the end of the history (17 of 25 later trades vanished in its
+case — now blocked only to the time-stop session); the bootstrap sentence above; and a benchmark-calendar hole
+inside a 20-session window let a stock with its own gap pass (such a window is now never admitted). Tests → 13.
+
+**Data.** Every scan needs 260 completed days before its first scan day (registered). The 5.192 backfill fetched
+300, so the sample would be ~60 sessions — too thin to separate anything. The deploy runbook therefore runs the
+same backfill script deeper (`--days 1260`, ~5 years, free plan, insert-ignore: no stored bar is touched, every
+gap recorded in `sh_data_manifests`) before the run.
+
+## 5.258 — the hit check replays a print from the right time on the finest bars (hit-replay-v2); the three wrongly joined trades get a repair command that runs only on a read plan
+
+**No schema change. No migration. No frozen engine changed (`resolve_detailed` is untouched). No new route.
+BEHAVIOUR CHANGED in one read model, approved by Shyam on 6 Dec 2026 ("build A"): what /hits and
+`scripts.signal_hit_check` report. The old rule's numbers stay beside the new ones. One command can change rows
+(three trade links) and only when a person runs it with the digest of a plan they have read — also his word,
+same day. The platform still dispatches nothing (Iron Rule 1). Deploy: runbook **BT0–BT3**.**
+
+### 1. hit-replay-v2 (`scripts/signal_hit_check.py`)
+
+**What was wrong, measured on the box (HC1, 6 Dec 23:18 UTC, 8,150 NQ-EA prints in 14 days).** 8,134 carried a
+fire time exactly 2 h AFTER the platform heard them (the EA stamps broker server time as UTC: audit EA-03 /
+DB-16), and the hit check started every replay at that stamp. On 1,848 of the 1,944 DISAGREE rows the EA had said
+its last word before the page's first bar opened. Same 7,457 prints: the page 36.6 % wins / -2193 R; 1m bars from
+the corrected time 51.1 % / -425 R; the EA's own word 49.7 %. The "43.7 % not approved against 35.5 % approved"
+on the page was this artefact.
+
+**The rule now.**
+- **Clock** (`replay_clock`): the sender's fire time, unless it is LATER than the time the platform heard the
+  print — a print cannot fire after it was heard — then the heard time. "Later" means by more than 60 s (`CLOCK_JITTER_S`: two honest
+  clocks differ by a moment; the EA's stamps are whole hours out). Nothing is subtracted from the stamp; no
+  offset is guessed. A fire time long BEFORE the hearing (a late delivery) is left as the sender wrote it.
+- **Bars**: the finest closed feed that is there for the WHOLE stretch the print needs — 1m, else 5m, else 15m
+  (`_SymbolBars.covered`: every closed 15m bar from the print to the deciding bar, or the whole horizon when
+  nothing decided, must hold at least 12 closed 1m bars / 3 closed 5m bars). A hole sends the row to the next
+  coarser feed; it is never read as "nothing happened". Fine bars are held as plain numbers (`_FineBars`,
+  `_Slice`) and fed to the same frozen `resolve_detailed`; a test holds the two readings equal on random markets.
+  Fine feeds are read in the rolling-days view only (the page); the soak-window view keeps 15m bars.
+- Unchanged: bars that OPEN after the print (`ts > start`), 48 h counted in bars of the feed used, entry touched
+  = fill, same-bar SL-first, CANNOT SEPARATE, every verdict rule, no costs.
+
+**What a reader sees.** Each row: `rule`, `clock` (FIRED / HEARD), `clock_note`, `clock_ahead_s`, `fired_at`,
+`heard_at`, `replay_tf`, and `old` = hit-replay-v1's own answer for that row. Each cell: `old` (decided, TP1, SL,
+win %, net R). The report: `rule`, `clock` (how many stamps were after the hearing, by whole hours),
+`replay_tfs`, `old` totals and how many rows changed outcome. /hits shows the rule box, the clock counts and two
+"old" columns. A new cut **never filled (pending / cancelled)**: prints whose sender says no order filled — they
+were in neither "approved" (status approved / executed / closed; for the EA arms: the EA says it FILLED) nor
+"rejected", and a TP1 or SL there is the candles touching a plan that was never a trade.
+
+**Speed, measured here on 8,000 made-up prints (PostgreSQL 16): 20 s on 5.257 → 8.1 s**, with the new replays
+included. A profile put over half the time in two single reads per print (`_executor_word`, `broker_word`); they
+are now two reads for everyone (`_Words`), and a test holds the whole report equal to the one-by-one reading.
+NOT MEASURED on the box, where 5.257 took 586 s against my 20 s — the hit check now writes its stage seconds to
+the sweeper's log (`hit check stages: … second witness … bars … replay … state …`) so the next reading is a
+witness.
+
+### 2. The trades joined to another instrument (`services/trade_link_repair.py`, `scripts/repair_trade_links.py`)
+
+`trade_links` has been RED since it was built: three trades on the box sit on a row that prints another
+instrument (joined on a shared id before 5.257). The command, per such trade: **RE-POINT** when the same sender's
+id holds exactly one row of the trade's own instrument; else **UNLINK** — the trade stands with no signal (the
+truth the platform holds), the bot's mapping is kept, and when the trade's own row exists the ordinary heartbeat
+joins it there by itself (tested). `plan` reads only and prints a digest; `--apply <digest> --actor <who>` does
+exactly that plan or refuses. Each change is written on the timeline of the row it leaves (`attribution_removed`
+/ `attribution_moved`) and joins, and in the audit log. This is an explicit, owner-ordered exception to
+attribution-v1's "SET, never cleared"; it makes no link the shipped key did not name.
+
+### Tests
+`tests/test_hit_replay_v2_5258.py` (9), `tests/test_trade_link_repair_5258.py` (3). One wording pin updated
+(`test_news_now_578`: the population line now names the feeds and the clock).
+
+## 5.257 — one signal is arm + id + symbol (a second symbol under one id no longer overwrites the first); the hit check's 79-minute compute; five control checks and the window record on /admin/engineering; a WATCH ONLY Telegram message for the MT5 sensor EA
+
+**No schema change. No migration. No frozen engine changed. No new route. Nothing deleted, nothing moved, no
+existing row rewritten. BEHAVIOUR CHANGED in four places, each approved by Shyam on 6 Dec 2026 ("Approved all"):**
+(1) where a mirrored signal is STORED when its id is already held by another arm or symbol; (2) which row of a
+shared id a trade is joined to; (3) how fast the hit check computes — its report is the same, byte for byte;
+(4) one new Telegram message, on by default, with its own switch. The platform still dispatches nothing (Iron
+Rule 1). Deploy: runbook **BS0–BS2**.
+
+### 1. ONE SIGNAL = ARM + SIGNAL ID + SYMBOL (`identity-v1`, `services/signal_identity.py`)
+
+**What was wrong.** A Pine id and an MT5 EA id hold no symbol (audit PINE-01, BS5-03). Two symbols firing on one
+bar arrive under ONE id. `signals.signal_id` is unique and the door looked a post up by the id alone, so the
+later post overwrote the earlier row in place: symbol, arm, entry, stop, target. Counted on the box on 6 Dec 2026
+(read-only blocks SI1 and SI2, both pasted): **58 ids carried more than one symbol, 19 ids were posted by two
+arms, 60 signals had no row of their own, 43 rows printed a symbol they were not born with (v18 27, mt5 15,
+v7 1), and 3 trades were joined to the row of another instrument** (tickets 1970266786, 1968376617, 1982513719).
+Since 2026-12-06 18:46:44 UTC a v7 trade and a v18 trade can also carry one `PB-` id on one symbol.
+
+**What changed.** A post finds its row by the id it sent AND its arm AND its symbol.
+- The FIRST identity under an id keeps the id as its row key, exactly as before.
+- A post under a known id for ANOTHER arm or symbol gets its OWN row, keyed `<sent id>~<arm>~<SYMBOL>`. Both
+  rows say so once on their timelines (stage `shared_id`). Nothing is overwritten.
+- A post that names no arm, or no symbol (a status update, an orphan close, `UNKNOWN`), cannot be told apart: it
+  goes where it went before. One instrument under two names (XAUUSD, GOLD) is one identity.
+- The sender's id stays verbatim in `raw_payload["signal_id"]` on every row and is what the door answers with.
+  The answer gains a `row` key ONLY when a row of its own was used; every other answer is unchanged.
+- `/api/v1/signals` appends `sent_signal_id`, `shared_id` (true on every row of a shared id) and `identity_rule`.
+- `DecisionEvent.signal_ref` written by the signal door is the row's key, so each decision points at its own row.
+
+**The join.** A mapping (account:ticket, or the v7 position comment) still names the ID and nothing else.
+`link_guard.choose_row` picks, among the rows of THAT id only: the row of the trade's own instrument; if two arms
+hold that instrument, the row whose own post carried the ticket, then the mapping's arm (`v18_ticket` speaks for
+v18 and mt5 — the brain decides both; `v7_comment` for v7). No single answer → the row the key named, as before,
+and the 3 Dec veto still refuses another instrument. It never looks outside the id, so it cannot make a link the
+key did not name. A chosen sibling row is written once on its timeline (`shared_id_join`).
+`services/attribution.py` still reads no symbol and no direction (held structurally by two tests). A mapping
+that arrives under the row key from one door and under the sent id from the other is one mapping, not a conflict.
+
+**NOT in this release (each needs Shyam's separate word):** the 60 signals that never got a row are not rebuilt
+(the door log holds every post since 31 Jul 2026); the 43 overwritten rows are not corrected; the 3 trades are
+not re-pointed. The board now shows all three counts every sweep (below).
+
+**Known limits, said plainly.** A post with no symbol under a shared id lands on the first row, whoever it was
+for. An id shared by two arms on one symbol where neither post carries the ticket and both arms can own the
+mapping is not decided: the row the key named is kept. `signal_ref` rows written by the DECISION door still
+carry the sent id (that door stores no signal row).
+
+### 2. THE HIT CHECK TOOK 79 MINUTES FOR A 10-MINUTE SNAPSHOT — and my first diagnosis of why was wrong
+
+**What was measured on the box (SW3, SW4, 6 Dec 2026).** `snapshot hits-14 computed in 4741.1s` against a 600 s
+life; 8,446 signals in its 14 days (NQ-EA 8,131); every megabyte the sweeper gained (to 2.3–2.6 GB of 3 GB) was
+gained while that thread was alive.
+
+**What I proposed, and what the profile said.** I told Shyam the fix was "read each symbol's bars once". Before
+writing it I profiled the unchanged code on a PostgreSQL copy with 1,000 made-up signals over 75 days of 15m
+bars for six symbols: **97 % of the time was `market_state.compute`, called once per signal for the
+state-at-print cut** (53,000 true-range calls through the candle objects per call). The per-signal candle read
+was 2 %. The fix I named would have saved 2 %.
+
+**What changed (`market_state.Series` / `compute_series`, `signal_hit_check._SymbolBars`).** One symbol's bars
+are turned into plain numbers once, with each bar's true range and log return worked out once; the state for a
+print is read from those numbers; prints inside one 15m bar share one answer; and the bars already read for the
+state cut also serve each signal's replay (only where that list is known to be complete: `until` is now —
+a finished soak window reads per signal as before).
+
+**NOT A NEW RULE.** `market_state.compute` (market-state-v1) is not touched and stays the rule.
+`compute_series` must return the same dict, key for key and bit for bit — the same floats added in the same
+order. `tests/test_hit_check_speed_5257.py` holds that on random series (five shapes, 100+ windows, every state),
+on windows cut out of a longer series, and on the whole report: every signal and candle the suite stores,
+replayed both ways, one report.
+
+**Measured here (PostgreSQL 16 copy, the same 1,000 signals, whole report hashed):** 75.9 s before, 5.4 s after
+(14×), the report's SHA-1 identical. With 8,400 made-up signals (the box's size): 20.6 s after, peak memory of
+the process 231 MB; the "before" at that size was not run here (about 640 s by proportion). **On the box: NOT
+MEASURED YET** — the box's number is the sweeper log line
+`snapshot hits-14 computed in N s` after the deploy (runbook BS2). Whether the memory falls with it is NOT KNOWN
+until that paste; the cause of the restarts themselves (kernel log) is still NOT SEEN. Whether NQ-EA belongs in
+the hit check at all is not decided and is not changed: the population is the same.
+
+### 3. /admin/engineering — five control checks, and what the last window wrote down
+
+Each of these was true on the box for days while the board was green, because no watcher looked
+(`services/control_checks.py`; report-only — none opens an incident, deletes, moves or repairs anything):
+
+| check | reads | colour |
+|---|---|---|
+| `shared_signal_ids` | ids that named two signals in 7 days; rows printing a symbol they were not born with | AMBER while overwritten rows exist |
+| `trade_links` | trades joined to a signal of another instrument, by ticket | RED while any exists |
+| `snapshot_cadence` | each sweep-warmed snapshot's compute time against its own life | AMBER over 1 life, RED over 3 |
+| `sweeper_memory` | the sweeping process against its container limit | AMBER 70 %, RED 85 % |
+| `signal_arms` | who posted in 24 h, how many, when last | AMBER for an arm name no page knows |
+
+`snapshot_cadence` and `sweeper_memory` read the process that runs them: true for the sweeper (which runs the
+board every sweep), UNKNOWN from a web worker (the "Run checks now" button) until the next sweep overwrites it.
+On the box today the honest board is expected to show `trade_links` RED (3 trades) and `shared_signal_ids` AMBER
+(43 rows): both are waiting for Shyam's word, and they stay coloured until then.
+
+**The window record.** The page now opens with the eight newest headings of `docs/OPEN_ITEMS.md` and the newest
+release heading of this file, **as shipped in the build** (the Dockerfile copies the two files; before, no doc
+was in the image). It is what the window WROTE, not a measurement, and the panel says so. A note written after a
+build shows after the next build.
+
+### 4. Telegram — one WATCH ONLY message per new MT5 sensor EA signal (`sensor_watch`)
+
+Shyam's ask (bot note I, 6 Dec 2026 18:58 UTC): see what the EA fires while nothing trades it. On a NEW `mt5` row
+that is a signal — the EA's own journal line `event: fired`, or the brain's shadow witness of an EA alert — with a
+side, an entry and a stop, every approved user with a verified bot gets one message whose first line is
+`WATCH ONLY - NOT TRADED`: side, symbol, sender `MT5 sensor EA (BSmt5)` with the label as sent, strategy, grade,
+timeframe, entry, SL, TP, the sender's id, and `received HH:MM UTC` from the PLATFORM's clock. One message per
+row, so one per arm + id + symbol, sent at the first post that is the fire (it need not be the first line the
+EA's journal stores); a re-post sends nothing. Like every alert it also writes an in-app notification. Stale or backfilled rows are not alerted and say why
+on the timeline (the same `alert_freshness` as the approved alert). It has its own switch on /telegram
+(`sensor_watch`, appended to `TELEGRAM_EVENTS`), **ON by default** like every event.
+
+**What the message does not claim.** "NOT TRADED" is the platform's own fact: this message places no order and
+the row is no approved plan. Whether the EA trades its own account is NOT KNOWN in this window (asked of the bot
+window, not answered) and the message does not say.
+
+**Not built:** the SignalMesh V18 indicator's own message (waits for the Terminal window: who sends it, so a
+signal is not sent twice). NQ-EA rows send nothing (580 a day). The brain's approved message is unchanged — and
+still sent only when the row is CREATED approved: a row first stored by the EA's journal and approved by the
+brain later sends no approved message. Recorded in OPEN_ITEMS; not changed here.
+
+### Tests
+
+`tests/test_identity_5257.py` (12), `tests/test_hit_check_speed_5257.py` (7), `tests/test_control_page_5257.py`
+(15). One existing assertion edited: `test_session_cards_5102` pinned `session_cards` as the LAST Telegram event;
+it now pins its position (14), since `sensor_watch` is appended after it.
+
+## 5.256 — a shadow witness never hides the brain's plan and is never counted as a rejection; the brain's `decision_path` is printed verbatim
+
+**No schema change. No migration. No frozen engine changed. No new route. BEHAVIOUR CHANGED in which stored row
+is "the brain's newest row" (display and read models only: the platform never trades and dispatches nothing): a
+row the brain only WITNESSED is stepped over. No such row exists yet — the brain's shadow list is empty and its
+deploy has not happened — so nothing on the box reads differently until it does.** Deploy: runbook **AS0–AS2**.
+**This release must be on the box BEFORE a name is written into the brain's `SHADOW_SYSTEMS`.**
+
+**Why (bot window, 6 Dec 2026 14:17 UTC).** The brain can now take a sender's alerts in SHADOW: each alert is
+journaled, mirrored here, and refused before any council spend and before any dispatch, with `decision_path:
+"gate:ShadowGate"` and `rejected_by: "ShadowGate"`. EA18 has never sent one alert to the brain (their J1; our AR3:
+411 `mt5` rows, all the EA's own journal), and Shyam says the TradingView subscription ends soon — shadow is how
+EA18 gets witnessed beside TradingView before anything depends on it.
+
+- **The fault this prevents (found by reading 5.255, not seen on the box).** A shadow row passes brain-door-v1:
+  door BRAIN, status `rejected`. EA18's alert of a bar arrives seconds after TradingView's alert of the same bar.
+  Under 5.255 its witness would be "the brain's newest row" for the symbol and the APPROVED Pine plan beneath it
+  would read WAIT on the planner, the brain view and the Radar — the masking that 5.254 removed, back by another
+  door. `tests/test_shadow_5256.py` fails on exactly that with the rule switched off.
+- **shadow-v1 (`services/brain_door.py`).** `is_shadow(row payload)`: `decision_path` is `gate:ShadowGate` — the
+  spelling the bot window confirmed on the mirror row (15:08 UTC). `rejected_by: ShadowGate` is deliberately NOT
+  the test: a shadow SYMBOL row (NVDA since 2 Sep) carries it and WAS judged; it stays an ordinary brain row.
+  `newest_brain_signal` and `newest_brain_signals`
+  step over such a row under BOTH arms (any sender can be named in the brain's list). The door does not change:
+  the row did pass the brain's door. A symbol with nothing but witnesses has no brain plan.
+- **`decision_path` verbatim.** `brain_door.decision_path` returns the brain's own word (`council` · `grade_path`
+  · `manage` · `gate:<Name>` · `unknown`) or None when the row carries no key. It is never read off the council
+  object: the mirror always writes one, `0 / 0` when no agent ran.
+  - `GET /api/v1/signals`: three append-only keys per row — `decision_path`, `shadow`, `shadow_rule`.
+    `?door=brain` still returns witnesses; they say `shadow: true` and their `sender` ends `· shadow witness`.
+  - Signal Feed: a `Decided by:` line (the word, or "path not sent on this row — not guessed") and a SHADOW
+    WITNESS line. The `v18` door word was "the six-agent council" for every brain row; it is now "decided by the
+    brain" — a grade-path or gate decision was being called the council's.
+  - `sender_system` (the new key on the brain's closed-trade rows, whose `system` is fixed `v18`) is read first
+    for the feed's "From:" line.
+- **Counted apart.** Sender cards S1 and S2 carry `shadow` — the witnesses inside the arm, which sit inside the
+  status word `rejected` (NOT COUNTED when the database refuses the read; never zero). `scripts.signal_hit_check`
+  keeps them out of its `rejected` cells and prints a `shadow witness` cell.
+- **NOT in this release (still open, said so in OPEN_ITEMS):** the S1 card reading closes from the decision
+  door; S2 split fully by door; the two BTC tickets joined to another symbol's signal.
+- Tests: `tests/test_shadow_5256.py` (9). `tests/test_feed.py`: one pinned phrase follows the door word.
+
+## 5.255 — the Trade Desk is three pages (the first builds only the plan and the lanes); an EA18 alert the brain decided is read as the brain's row
+
+**No schema change. No migration. No frozen engine changed. Two new GET routes (`/desk/context`, `/desk/evidence`).
+BEHAVIOUR CHANGED in which stored row is "the brain's plan" (display and read models only: the platform never
+trades and dispatches nothing): an `mt5` row that carries the brain's mirror keys can now be the plan. No such row
+has arrived since 3 Dec, so nothing on the box reads differently until EA18 sends.** Deploy: runbook **AR0–AR3**.
+
+**A. Speed (Shyam, 6 Dec: "this website super slow so may be trade desk can splite some data to other page").**
+- **Measured on the box that morning** (`scripts.page_timing`, app 5.254, head `ebfd1ed`): `/desk?symbol=BTC` 62.2 s
+  (504 at the gateway), `/live` 33.7, `/desk` 23.4, `/desk?symbol=LTC` 22.1, `/desk?symbol=GOLD` 14.1, `/radar` 11.9.
+  The profile of `/desk?symbol=GOLD` named no single culprit: about twenty-five read models per load.
+- **The desk is three pages over one builder (`intel._desk_page`):** `/desk` builds the plan state and the lanes
+  only; `/desk/context` the context cards (bias, alignment, market state, news, outlook, trend, fact pack, brief,
+  position); `/desk/evidence` the lanes with their decision chains, the evidence summary and the verdict board.
+  A read model is built only on a page that draws it. Nothing was removed: `/desk?view=full` is the old single
+  page, call for call. The brief and budget buttons return to `/desk/context`. Standard users reach the two new
+  pages (the same read-only sections they had on `/desk`).
+- **Three reads answer the same from fewer rows** (the old reads are kept as witnesses in the tests):
+  `desk.tracked_symbols` walks the symbol index instead of `SELECT DISTINCT symbol` over the candle table (4.4 s in
+  the profile; used by the desk, the Radar, the brain view and the recorder); `feed_diag._coverage` asks the unique
+  key for each symbol's newest stamp instead of grouping a whole timeframe (3.4 s); `desk.setup_class_history`
+  reads two columns once per minute instead of every evaluated round as an object once per lane (3.4 s, 3 calls).
+- **NOT MEASURED on the box yet.** Here, on a throwaway PostgreSQL 16 with 8.5 million candle rows: the DISTINCT
+  read 0.29 s against 0.07 ms per walk step; the grouped read 0.20 s against 0.08 ms per symbol. That box is not
+  his box. The gain is owed as a number: block **AR2** times old and new pages in one run.
+- **NOT explained:** why BTC took 62 s (not profiled). **NOT addressed:** `/live` 33.7 s, `/radar` 11.9 s beyond
+  the symbol read, `/live/journal`, `/evidence-board`.
+
+**B. Senders (Shyam, 6 Dec: TradingView's subscription ends soon; EA18 will be the sender).**
+- **The fault that was waiting:** "the brain's row" meant `system == v18`. The brain mirrors its decision on an
+  EA18 alert with `system: BSmt5`, which this platform files under the arm `mt5` — beside the EA's own journal
+  lines (`BS-MT5`, `kind: event`), which nobody decides. On switch day the planner (5.254), the brain view (5.234)
+  and the Radar would have shown NO brain plan beside brain-approved plans, captioned "not judged by the council".
+- **Rule `brain-door-v1` (`services/brain_door.py`):** the door is read from what the row carries. BRAIN = a `v18`
+  row, or an `mt5` row with the two keys only the brain's mirror writes (`council` as an object, and
+  `executor_account`) that is not an event. SELF_POSTED = `kind: event` or the label `BS-MT5` without those keys.
+  UNKNOWN = an `mt5` row of neither shape; it is called neither. OTHER_SENDER = every other arm.
+- **Read by it:** `planner.build_plan` (`signal_rule` is now `brain-rows-only-v2`; new append-only key
+  `plan_sender`), `brain_view` (plan, other senders, sender names), the Radar's decision column (it had the
+  any-sender fault 5.254 fixed in the planner: another sender's newer row stood there), the Signal Feed's door word.
+- **The Radar reads all its symbols' brain rows in one grouped query** (`brain_door.newest_brain_signals`). The
+  per-symbol form walks the whole table for a symbol that has other senders' rows and no `v18` row: 50 ms for
+  one such symbol against 18 ms for thirty symbols, on 433,000 rows here. Not measured on the box.
+- **Never merged:** `Signal.system` stays `v18` for TradingView rows and `mt5` for EA18 rows; the sender is named
+  on every row ("EA18 on MT5 (BSmt5)", "TradingView Pine v18", "session caller", "MT5 EA journal").
+- **API, append-only:** `GET /api/v1/signals` takes `door=brain|self_posted|unknown|other_sender` and every row
+  carries `door`, `door_rule`, `sender`, `sender_label`. `system=` is unchanged. The decision snapshot (and so
+  `/api/v1/market/snapshot` and `/market/desk`) carries `signal_rule` and `plan_sender`. A reader that asks `system=v18`
+  for "the brain's signals" goes silent on switch day; `door=brain` is that question. Header `X-Door-Scan`.
+- **Radar words (bot window, 6 Dec):** the page no longer says signals "pass the full council" (about three of four
+  Pine fills took the grade path); it says "decided by the brain". The bias column names its source; a
+  `market_engine` row reads "no council opinion on this row". The `council opinion` label is kept.
+- **NOT done:** the S2 sender card on `/sources` still counts both doors of `mt5` in one card; the feed's `v18`
+  door word still says "the six-agent council". Both in OPEN_ITEMS.
+- **The platform switches nothing on.** EA18 is switched on at the EA, by the bot side, on Shyam's word.
+- Tests written with the change: `tests/test_desk_split_5255.py` (13), `tests/test_brain_door_5255.py` (10); 48
+  older tests now ask the page that holds their section.
+- **A test's clock, fixed (test only):** `test_data_health_5225` seeded its data hole 30 h before the wall clock;
+  on a Sunday that is a Saturday, where no gap is counted. The same commit was green in CI on Thu 3 Dec and red
+  on Sun 6 Dec. The seed now pins the hole to Tuesday-Thursday; the validator is untouched.
+
+## 5.254 — another sender's row no longer hides the brain's plan (the planner read the newest signal of ANY sender)
+
+**No schema change. No migration. No route change. No frozen engine changed. BEHAVIOUR CHANGED in the planner's
+choice of signal (display: the platform never trades): a symbol can now read READY / EXPIRED / BRAIN REJECTED from
+the brain's own newest row where it read WAIT or NO TRADE because an EA row sat on top.** Deploy: runbook **AQ1**.
+
+- **Seen on the box, 3 Dec 18:20 UTC (Shyam: "everyone finds trades but the brain cannot"):** `BTC | v18 approved
+  12-03 17:48 | newer_rows 1 | newest NQ-EA pending`; USDJPY approved 2 Dec 11:30 under 86 newer rows. Brain rows
+  of 7 days: approved 17, rejected 52. Per-symbol read (AO2): 18 symbols `bias: NO ROW`.
+- **Cause:** `planner.build_plan` took the newest `signals` row of any sender in 48h. The NRTR EAs write hundreds a
+  day under `NQ-EA`; none goes through the council. `brain_view` fixed the same fault on 25 Nov (5.234); the
+  planner kept it.
+- **Fix:** the plan is the brain's newest row (`system == v18`, which includes the session caller's `SC-` ids).
+  New append-only plan keys `signal_rule = brain-rows-only-v1` and `other_sender_newest` (system, status, time).
+  Test written first and seen failing (WAIT where READY was due):
+  `tests/test_plan_state_reason.py::test_another_senders_newer_row_does_not_hide_the_brains_plan`.
+- **NOT a platform matter, Shyam's decisions on the bot side:** 18 symbols get no bias and no v18 signal at all
+  (the brain does not look at them); the council rejected 52 of 69 in 7 days.
+- DecisionRecord rows written before this release keep the old reading; nothing is rewritten.
+
+## 5.253 — the v2 fence witness read a busy box as a failed rollback, and a clock age as an unstable reader
+
+**No schema change. No migration. No route change. No engine changed. One script and its test.** Deploy: runbook
+block **AP1**.
+
+- **Seen on the box, 3 Dec, 5.252 (the fixed script's first run on PostgreSQL):** 20 of 21 readers `SAME` with and
+  without 440 v2 rows; `workspace.radar_rows NOT JUDGED UNSTABLE`; `v2 rows 454 (before 440) - NOT UNCHANGED`;
+  `VERDICT: ROLLBACK CHECK FAILED`.
+- **Read here:** the count went UP by 14. A delete that had been committed would have left about 14 rows, not 454.
+  The sweeper recorded 14 new v2 rows while the witness ran; the check compared two totals on a live table. That
+  is a fault of the check, not of the rollback. It is still only an inference until the next run reads unchanged.
+- **Fix 1:** the rollback is judged on the rows that existed at the start (id <= the newest v2 id seen then);
+  rows recorded meanwhile are printed on their own line.
+- **Fix 2:** `radar_rows` carries clock ages (candle `age_min`, bias `stale_h`) that move between two calls. The
+  witness now compares its lane-derived part only (`adaptive` per symbol). The fixture fence test still compares
+  the whole row.
+- **Standing result from that run:** 20 v1 read models were identical with and without the v2 rows on box data.
+
+## 5.252 — the v2 fence witness could not judge on PostgreSQL (fixed); the plan state now says WHY (the Terminal's INVALIDATED was the adapter's word for NO TRADE)
+
+**No schema change. No migration. No route change. No engine changed. PART 1: one script and its test. PART 2: new keys, display only.** Deploy: runbook
+block **AO1**.
+
+- **Seen on the box, 3 Dec (its first run on PostgreSQL):** `v2 rows seen: 124`, then 21 of 21 readers `NOT JUDGED
+  ERROR RuntimeError: a reader tried to COMMIT`, `after ROLLBACK … v2 rows 124 (before 124) - unchanged`, `VERDICT:
+  INCOMPLETE`. Nothing was changed on the box; nothing was proven either.
+- **Cause:** on PostgreSQL each reader runs inside a savepoint, and SQLAlchemy fires `before_commit` when a
+  savepoint is RELEASED. The guard that stops a reader from committing the delete refused the witness's own
+  savepoint release. SQLite takes no savepoint here, so every test passed. The lower-cost agent had said this
+  path was never executed; it should not have been handed over unrun, and that is this window's fault.
+- **Fix:** the guard is lifted only for the witness's own savepoint release; a reader's own commit is still
+  refused (`tests/test_v2_fence_witness.py::test_savepoint_release_is_not_refused_but_a_readers_commit_still_is`,
+  which runs the savepoint path on SQLite). The header line now says the isolation actually used.
+- Still true: the fence is NOT yet proven on box data. The next AN3 run is the proof or the finding.
+
+**PART 2 — why the Terminal says INVALIDATED for most live symbols (Shyam, 3 Dec: "this brain is sick")**
+
+- **Found (read here, two hops verified by hand):** the platform planner says `NO TRADE` when there is no plan;
+  the Terminal adapter renames `NO TRADE` to INVALIDATED (`normalize.py:46`). One word carried two facts: "no plan
+  was ever possible" and "a plan existed and its stop was touched". A symbol with no fresh, directional bias gets
+  no zone and falls to the planner's last line, `NO TRADE: no setup`. The planner makes no plans of its own: a
+  plan exists only while the brain's newest approved signal is under 12h old.
+- **Built (display only; no planner logic, status, threshold or schema changed):** new append-only keys on the
+  snapshot's `decision` block that say WHICH cause it is. Terminal 2.27.0 shows them.
+- NOT SEEN on the box: which cause each symbol has (bias row missing, bias older than 24h, brain rejected, news).
+  EURUSD (bias bearish, INVALIDATED) is not explained until the read-only line of runbook AO2 is pasted.
+- Not built, Shyam's decisions: the bias feed if it is dead; a newer rejected signal hiding an older approved
+  plan (`planner.py:264`); rewording the planner's own "no setup" reason.
+
+**Fragment — "INVALIDATED" in the Terminal's Plan column (3 Dec 2026)**
+
+**Finding.** The platform never says INVALIDATED for "no plan". `planner.build_plan` has four statuses; INVALIDATED is produced in
+exactly one place (`_standing`, planner.py ~L133): an approved brain signal inside its 12h life whose stop a stored closed 15m bar
+touched. Every other "nothing to plan" outcome is `NO TRADE` (stale candles, news HIGH, newest brain signal rejected, no/neutral/stale
+bias and no signal). The Terminal's adapter maps `NO TRADE -> INVALIDATED` (normalize.py `SUMMARY`). Plans are not "created on a
+schedule": `build_plan` derives the plan on every read from the newest Signal row of the last 48h; nothing is sticky.
+
+**Change (display only, append-only).** New module `app/services/plan_state.py` (`explain`) names the cause from the plan dict that
+`build_plan` already produced; `decision_snapshot.build_decision_snapshot` appends six NEW keys to the `decision` block:
+`plan_state_code`, `plan_state_reason`, `plan_state_since`, `plan_state_since_basis`, `next_plan_at` (always null: the planner owns no
+schedule), `next_plan_note`. Codes: READY, STOP_TOUCHED, STOP_UNKNOWN, BIAS_CONFLICT, PLAN_EXPIRED, ZONE_NO_ENTRY, NO_CANDLES,
+DATA_STALE, NEWS_HIGH, BRAIN_REJECTED, BIAS_STALE, BIAS_UNKNOWN, BIAS_NEUTRAL, NO_SETUP.
+No status, gate, threshold, level or frozen engine changed; `_as_recorded` and the fingerprint are untouched. No schema change, no migration.
+The new keys also ride into `DecisionRecord.context` (a JSON column, verbatim) — additive.
+Tests: tests/test_plan_state_reason.py.
+
+**Proposals NOT built (logic, need Shyam's decision).**
+1. If most symbols are BIAS_UNKNOWN/BIAS_STALE on a live market, the cure is the bias feed (webhooks.py upserts `MarketBias`; BIAS_MAX_AGE_H=24 on the market clock), not the planner.
+2. `build_plan` looks only at the NEWEST signal of 48h: one later rejected signal hides an earlier still-standing approved plan (NO TRADE: brain rejected). Whether that is intended is an evidence question.
+3. A "no setup" NO TRADE with an unknown bias says "conditions not met this session" although nothing was evaluated; reword at the source only on approval.
+
+## 5.251 — the indicators checked against textbook formulas and TA-Lib; a box witness for the v2-lane fence
+
+**No schema change. No migration. No route change. No engine changed; no number a frozen engine reads was
+touched.** Deploy: runbook block **AN1**. Full table: `docs/INDICATOR_CHECK_2026-12-03.md`.
+
+- **Why (Shyam, 3 Dec): "all those indicators were made by a model, so check them."** Result in one line: EMA,
+  VWAP (UTC-day anchor), Wilder RSI on the position card and the house rules equal their references; **the value
+  called ATR14 is the simple mean of 14 true ranges, not Wilder's (up to 19% apart on random walks); the RSI the
+  conditions use is not Wilder's (up to 27 points apart at the worst bar).** Both are pinned as KNOWN DEVIATIONS
+  and labelled; neither is changed, because frozen engines and recorded history read them. A Wilder-based engine
+  would be a NEW versioned engine and is NOT built.
+- Checked on synthetic series only. NOT SEEN on box data. EA-reported panel indicators, stockhunter/cryptohunter,
+  Pine and the Terminal port were NOT checked.
+- Built by a lower-cost agent, failing tests first; the ATR finding was recomputed by hand here and the witness
+  script's rollback path was read line by line. The witness has NEVER run on Postgres.
+
+**Indicator check (FIVE_CHECKS check 3) — tests, one new function wired to nothing, honest labels. NO schema change, NO number any engine reads changed.**
+
+- `tests/test_indicator_reference.py` (81 cases): every indicator with a standard definition is compared with an
+  independent textbook reference written in the test, on a hand-derived 5-bar series and on five seeded 500-bar random
+  walks, and with TA-Lib 0.8.3 as a second witness (tests skip without it; TA-Lib is not a dependency).
+- Result: EMA (SMA seed), Wilder RSI (`rsi_wilder`, position card), compression, volume ratio, VWAP on the UTC day, the
+  swing rule, the market-state measures and the 200-day ratio are IDENTICAL to the reference. `scanner.atr` is a simple
+  mean of 14 true ranges (not Wilder: max relative difference 0.15-0.19 on the walks) and `scanner.rsi` is the simple-average
+  RSI (max 24-27 RSI points from Wilder's). Both are pinned as `KNOWN_DEVIATION` tests; nothing frozen was changed.
+- NEW, beside the old one, wired to nothing: `scanner.atr_wilder` (+ `ATR_RULE`). A test fails if any other file names it.
+- Labels (display only, text appended): the market-state card says "ATR14 / ATR100 (simple mean of TR, not Wilder)";
+  the chart's event-move line says "range-ATR ... (mean of high-low over the last 14 bars, gaps not counted)" because that
+  number (`market_map`) is a mean RANGE, not ATR; the desk / chart ATR(15m) labels carry a hover note.
+- `scripts/v2_fence_witness.py` (`python -m scripts.v2_fence_witness`): the live-database witness of the v2-lane fence.
+  One transaction; reads every v1 reader; deletes the v2 rows INSIDE it; reads again; ALWAYS rolls back and re-counts.
+  Refuses autocommit; a commit inside it is refused. Tested on SQLite only (`tests/test_v2_fence_witness.py`).
+- `scripts/integrity_report.py`: heading 2 now says what the condition is (`close_time < open_time`, strictly) and an INFO line
+  counts rows with `close_time = open_time`, which the list never contained.
+
+## 5.250 — four v2 lane engines beside the frozen ones (recording OFF by default); the calendar's ACTUAL from MT5; a plan the price has already passed says so
+
+**Schema: ONE NEW TABLE `mt5_calendar_values` (created on start by `create_all`; no ALTER, no migration script).
+MIGRATION NOTE: backup -> deploy -> restart -> verify logs; nothing else. The v2 lanes add NO schema: they need
+`scripts.migrate_resolve_v2` already applied (5.248, done on the box 3 Dec).** Deploy: runbook block **AM1**.
+No frozen engine changed (source hashes pinned). No gate, threshold, lot size or risk limit moved. Nothing here
+can emit a signal. `BB_LANES_V2_RECORD` is **false** by default: with it off the sweeper step runs no query.
+
+- Built by two lower-cost agents in their own worktrees, failing tests first. Read here: the first Job 4 build
+  was sent back because many v1 read models queried `lane_observations` with no engine filter and would have
+  pooled v2 rows into v1 numbers; it returned with `tests/test_lane_readers_fence.py` (20 readers identical with
+  v2 rows present). Proven on fixture data only: NOT SEEN on the box.
+- The MQL5 file is **NOT COMPILED** and has never run on MT5. How many MT5 events match the feed's, and whether
+  the broker clock passes the two-witness check, are NOT KNOWN until a first push.
+- NOT DONE: the Terminal sentence does not read `entry_state` yet; no plan-count column for the v2 board; no
+  Engineering check for MT5 calendar staleness.
+
+**PART 1 — JOB 4, FIRST BUILD (v2 lane engines)**
+
+**JOB 4, first build -- strategy logic: the v2 lane engines (auto-v2, scalp-v2, session-v2, swing-v2)**
+
+MIGRATION NOTE: NONE. No schema change. v2 rows live in `lane_observations` under their own engine names; their
+reading uses the five lane-resolve-v2 columns that scripts/migrate_resolve_v2.py (5.248) already added. Recording
+needs those columns (it records nothing and logs a warning if they are missing).
+
+- NEW `app/services/lanes_v2.py`. Each v2 lane is its v1 twin with exactly two declared differences: structure read
+  by `structure.classify_v2` (flat top = one swing; equal high is not a lower high) and the row's session word by
+  `market_time.session_of_v3` (Sunday evening is not WEEKEND). v1 functions are CALLED, not edited (`tf_candidate`,
+  `autonomous_candidate`, `_rules`, `distance_note`); only a v1 STRUCTURE refusal can become a setup; every other
+  gate, level, stop, target, R:R floor and horizon is v1's. Hash pins of the frozen sources: tests/test_lanes_v2.py.
+- RECORDING IS OFF BY DEFAULT: `BB_LANES_V2_RECORD=true` (setting `lanes_v2_record`) turns it on; off, the sweeper
+  step `record_all_v2` returns before any query. Idempotent per (symbol, engine, closed bar).
+- SCORING: a v2 trade row is stored with `outcome = PENDING_V2` and `ruleset = lane-resolve-v2`, so the frozen v1
+  sweep (it only touches outcome == 'PENDING') never scores it. The ONLY reading is lane-resolve-v2 in the
+  outcome_v2 columns, with the v1 twin's horizon (12/24/48/120 h). The v1 `outcome` of a v2 row stays PENDING_V2.
+- DISPLAY (Part B): the desk page's verdict-board payload gains a NEW key `v2_lanes` (added by `routers.intel._desk_verdict_board`, cached 5 min; `desk.verdict_board` itself is unchanged) and a box listing each v2 engine x setup class as
+  its own row (n < 20 = luck, ~100 to judge, CANNOT SEPARATE first-class), never pooled with v1; /evidence gains a
+  section `lane_v2`. The 'v1 beside v2' table and the Phase-1 tape (`/api/v1/evidence/lanes`) list v1 engines only.
+  No v1 headline number changes.
+- PART C: new desk-payload key `entry_state` on every lane candidate (`desk.price_vs_entry`, rule
+  price-vs-entry-v1): PAST / AHEAD / UNKNOWN / NOT_APPLICABLE, with `beyond_stop` and `r_if_filled`. The old keys
+  (`distance`, `live_distance`) are unchanged.
+- TESTS: tests/test_structure_v2.py and tests/test_session_clock_v3.py asserted "wired into nothing"; they now name
+  lanes_v2.py as the one allowed caller.
+- FENCE (review): every v1 reader of `lane_observations` that had no engine filter is now limited to the four v1
+  engines (`lane_words.LANE_ENGINES`): desk.distance_confounders / fill_rate_by_distance, the seven
+  evidence_integrity readers, adaptive_profile.symbol_card, workspace.radar_rows, lane_cells.compute /
+  compute_plans, source_cards (_plan_rows, _plans_proposed, last-written), market_behaviour.evidence,
+  collector.coverage, plus scripts/outcome_replay.py, health_report.py, reply_witness.py; integrity_readonly.sql
+  Q15a no longer counts PENDING_V2 as "outcome set but not evaluated". tests/test_lane_readers_fence.py.
+
+**PART 2 — CALENDAR ACTUALS FROM MT5**
+
+**MT5 calendar actuals (display only)**
+
+The news feed never carries the released ACTUAL. The MT5 terminal does (MQL5 calendar API; the MetaTrader5
+Python package has none). New, append-only, beside the feed:
+
+- `agents/mt5_reporter/mql5/BBCalendarExport.mq5` (MQL5 Service, NOT COMPILED) writes the terminal's calendar for
+  [now-3d, now+7d] to `bb_calendar.csv` in the Common files folder every 5 minutes (temp file + move). No network,
+  no secret, no trade call. Raw server stamp + `TimeGMT-TimeTradeServer` captured at write time.
+- `agents/mt5_reporter/mt5_calendar_push.py` 1.0.0 reads that CSV and POSTs it to the new route; `--dry-run`; refuses a
+  file older than 30 min; prints the receiver's own counts (stored / unchanged / rejected / unverified clock).
+- `POST /api/v1/calendar/mt5-actuals` (write-scope key). Body `{tool: "mt5_calendar_push", tool_version, rows: [...]}`,
+  rows = the CSV rows as strings (`value_id, event_id, time_server, written_server, written_gmt, gmt_offset_s, country,
+  currency, event, importance, unit, multiplier, actual, forecast, previous, revised_previous`). Reply:
+  `{ok, received, stored, unchanged, rejected, rejected_reasons, unverified_clock, with_actual, stale_file, file_age_s}`.
+- `GET /api/v1/news/calendar`: NEW keys only. Per event `mt5_actual` (only when certain: same currency, UTC time
+  within 5 min, name agrees with the same m/m-y/y-core-flash qualifiers, exactly one pair); top level `mt5`
+  (state NEVER/FRESH/STALE, last push, counts) and `mt5_events` (MT5 values not matched, under their own MT5 name).
+  The feed's own `actual` and `news_state` / `news_lens` / every gate are untouched.
+- Downloads: `/downloads/mt5-calendar-push.py` and `/downloads/BBCalendarExport.mq5` (+ `.sha256`).
+- Clock: the row's own offset is checked against `broker_clock` at the write instant; disagreement -> row stored with
+  NO UTC time (clock_status UNVERIFIED) and never shown; across a clock change the calendar converts at the event's
+  instant; a stamp inside a change window is undecided.
+
+**MIGRATION NOTE.** New table `mt5_calendar_values`, created by `create_all` on start (like `compare_reports`);
+no column is added to an existing table, so there is NO migration script and no ALTER. Order as always: backup ->
+deploy -> restart -> verify. Verify: `GET /api/v1/news/calendar` carries `mt5.state` (NEVER until the first push).
+Rollback is dropping nothing: the old code ignores the table.
+
+Evidence/tests: `tests/test_mt5_calendar_actuals.py`, `tests/test_mt5_calendar_push.py`.
+
+## 5.249 — the comparison no longer calls a right bar "shifted"; the repair can mend the clock-change day; the five checks' status of 3 Dec
+
+**No schema change. No migration. No route change. No engine changed.** Deploy: runbook block **AL1** (rebuilds
+`app` and `sweeper`: the two tool files are served from the image). Tools: `mt5_compare` **1.1.1** sha256
+`3ad38c5c43f5c952e6b5b6854f6b982dce7fcf92807ef715987508815ea5e074`; `mt5_repair` **1.0.2** sha256
+`b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf`. Until the Windows box fetches 1.1.1 the
+daily report is sent by a file this deployment no longer serves and reads TOOL NOT RECOGNISED on a MATCH.
+
+- **Why (his pastes of 3 Dec):** the daily witness read DIFFERENCES FOUND with `DOT 1m · identical 8673 of 8673 ·
+  SHIFTED 15 (by nine different hours)`; and BTC / ETH 15m on 8 Mar 2026 and BTC 15m on 9 Mar 2025 are still 64
+  bars one hour late each, because 1.0.1 narrowed the clock-change day away.
+- Built by a lower-cost agent in its own worktree, failing tests first; the diff was read and the suite run here.
+- **NOT KNOWN / NOT RUN:** neither tool has run on Windows in this version. The autumn fall-back hour was not
+  examined (October was repaired by 1.0.1 and compares MATCH). A doubled stamp in the MIDDLE of a window used to
+  skip the series and is now handled by the same rule.
+- `docs/FIVE_CHECKS_2026-12-02.md` gains the status table of 3 Dec (check 3 PASS as labelled and tested; check 4
+  PARTIAL).
+
+**tools2 — mt5_compare 1.1.1 and mt5_repair 1.0.2 (no schema change, no platform code change)**
+
+**mt5_compare 1.1.0 -> 1.1.1 — false SHIFTED.** DOTUSD 1m (3 Dec 2026): compared 8673, identical 8673, yet SHIFTED 15
+and the verdict DIFFERENCES. Cause (confirmed): the shift vote skipped only rows in `identical`, which is built from the
+compared window; platform rows in the look-up margin that equal MT5's own bar at their own time were still tested
+against bars k hours away, and a thin market's flat 1m bars coincide. A platform row that equals MT5's own bar at its
+own time (looked up in `m_all`) is now never a shift candidate, wherever it lies. A row with no MT5 bar loaded at its
+time cannot be judged right and stays a candidate (the EXTRA ROW case). The real case still found: 64 rows in place
+holding MT5's bar one hour earlier (test). sha256 3ad38c5c43f5c952e6b5b6854f6b982dce7fcf92807ef715987508815ea5e074.
+
+**mt5_repair 1.0.1 -> 1.0.2 — the clock-change day is repaired.** 1.0.1 narrowed a window by the whole first/last UTC day
+when two MT5 bars shared a UTC time, so the 64 late rows of 8 Mar 2026 (and 9 Mar 2025) were never repaired. Now every
+non-doubled bar is sent as on any other day. For a doubled stamp the bar with the LATER server stamp is sent: the live
+reporter pushes in MT5's order and `upsert_candles_report` keeps the last word of a batch; mt5_compare is last-wins too.
+The line says `DOUBLED STAMP n at <UTC>`. A doubled stamp in the middle of a window is handled the same way (1.0.1 skipped
+the series). Dry run default, one POST per series, every guard (--apply --yes --actor --backup-file) unchanged; no
+other day behaves differently (regression test). sha256 b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf.
+Pins updated: agents/mt5_reporter/README.md (W2, repair fetch line, proof-run `$r=`/`$c=`).
+
+## 5.248 — the five checks and the integrity list, worked: a second outcome reading beside the frozen one, two standing Engineering checks with MT5 as the outside witness, integrity guards and dry-run tools, honest indicator words
+
+**SCHEMA CHANGE — five nullable columns on `lane_observations` (one migration command, below) and ONE NEW TABLE
+`compare_reports` (made by `create_all` at start-up; no command).** No existing column is altered; the migration
+updates no row. **No frozen engine is edited** (`collector.resolve_detailed`, `ai_analyst._resolve`, auto-v1,
+scalp/session/swing-v1, structure-v1, session-clock-v2 are byte-for-byte what they were). No gate, threshold, lot
+size or risk limit moves. Nothing here can emit a signal or reach an executor. Built by four agents in separate
+worktrees, each with a failing test first; every diff was read and the whole suite run again here before the merge.
+**Nothing of it was witnessed on the box.**
+
+**MIGRATION NOTE.** Order: backup -> build -> migrate -> restart -> verify (runbook block **AK1**, one line):
+
+    docker compose run --rm --no-deps app python -m scripts.migrate_resolve_v2 --apply
+
+It adds `outcome_v2`, `outcome_r_v2`, `fill_bar_v2`, `v2_detail`, `evaluated_v2_at` with `ADD COLUMN IF NOT EXISTS`
+and can be run again. The new web code answers 503 from its schema guard until the columns exist, so the migration
+runs BEFORE `up`. After the restart `/readyz` reads `"schema":"MATCH"`. Three unique indexes exist only as the last,
+explicit step of a tool and are NOT part of this deploy (integrity part, below). Tools served: `mt5_compare`
+**1.1.0** sha256 `d0497a56edbe7be9da0875687bf569fdcf62f0b63f7c0df5f854a56880c0523b`; `mt5_repair` 1.0.1 unchanged.
+
+**Decisions left to Shyam (nothing below is wired or applied):** applying any dedupe tool or unique index (moves
+real rows); which of account rows 4 and 5 should exist; wiring `structure-v2` (swing ties) into a NEW lane engine;
+`session-clock-v3` for the recorders; Wilder RSI as a condition; publishing the v2 outcome columns to the bot box;
+whether `approved_without_ticket` is RED or AMBER, and its 30 min / 72 h / 26 h constants; a re-score of the
+shifted weeks.
+
+### 5.248 part 1 — lane-resolve-v2
+
+**lane-resolve-v2 — A SECOND OUTCOME READING BESIDE THE FROZEN ONE: the fill bar may fill and stop out, it may not take profit**
+
+**SCHEMA CHANGE — five nullable columns on `lane_observations`.** `outcome_v2 VARCHAR(16)`, `outcome_r_v2 DOUBLE
+PRECISION`, `fill_bar_v2 VARCHAR(32)`, `v2_detail JSON`, `evaluated_v2_at TIMESTAMP WITH TIME ZONE`. No default, no
+index, no constraint; no existing column is altered and no row is updated by the migration. **No frozen engine is
+changed**: `collector.resolve_detailed`, `collector.resolve_all` and `ai_analyst._resolve` are byte-for-byte what they
+were (a test pins the SHA-256 of their source), and every stored `outcome`, `outcome_r`, `ruleset`, `evaluated_at`
+stays as written. No gate, threshold, lane entry/exit, reporter or ingest route changes; nothing here can emit a
+signal or reach an executor.
+
+**MIGRATION** (order as 5.223: backup -> build -> migrate -> restart -> verify; the migration runs BEFORE the new
+code is started, and it can be run again):
+
+    docker compose run --rm --no-deps app python -m scripts.migrate_resolve_v2 --apply
+
+Without `--apply` it only reads and prints the ALTER lines it would run. The same thing by hand is five
+`ALTER TABLE lane_observations ADD COLUMN IF NOT EXISTS ...` lines (the startup schema guard prints them when they
+are missing). **This command is written from the repository, not from the box: per LIVE BEFORE COMMAND it needs the
+read-only witness block first** (branch and head of the checkout, reported version, `\d lane_observations`).
+After the restart `/readyz` must read `"schema":"MATCH"`.
+
+- **Why (docs/FIVE_CHECKS_2026-12-02.md, section 3+4, findings 1 and 4).** The frozen resolver credits a
+  take-profit on the very bar that fills the limit: BUY entry 100, SL 99, TP 103; one bar O 103.5 H 104 L 100
+  C 100.2 -> TP1 +3.0R, although the high came before the fill. One bar's OHLC cannot say which came first. And the
+  v1 sweep scores a row at the first sweep after `bar_ts + horizon` with whatever closed candles exist at that
+  moment, once.
+- **The rule (`app/services/resolve_v2.py`, pure, imports nothing).** The fill bar may fill and may stop out; the
+  target counts from the next bar on. Same-bar SL-first stays. When the 1m candles inside the fill bar exist they
+  decide it: target on a 1m bar strictly after the fill minute, no stop before -> TP1. `fill_bar_v2` records why:
+  `NO_TP_CONFLICT`, `TP_AFTER_FILL_1M`, `NO_TP_AFTER_FILL_1M` (1m shows the target was not reached after the fill),
+  `CONSERVATIVE_NO_1M`, `CONSERVATIVE_CANNOT_SEPARATE`. v2 differs from v1 only where v1 took profit on the fill bar
+  (property test, 4,000 random series, the frozen function itself as the oracle).
+- **One piece of code, not two.** `probe` and `inside_bar` of the read-only replay (5.247) moved to
+  `resolve_v2.py`; `scripts/outcome_replay.py` imports them from there. Its tests are unchanged and green, and it
+  still writes nothing.
+- **The sweep (`app/services/collector_v2.py: resolve_all_v2`, called from `sweeper.run_sweep` in its own
+  try-block after the v1 step).** Fills only the five v2 columns, write-once, BUY/SELL rows with an entry only (a
+  WAIT stays NULL). It scores a row only when the window's last bar has closed by the clock **and a settle grace of
+  2 hours has passed** (`V2_SETTLE_GRACE`; the reporter pushes every 60 s, so two hours covers a restart or a short
+  disconnect and is one sixth of the shortest horizon). An empty window is never scored; after v1's own 7 days it
+  becomes `NO_DATA` in the v2 columns. At most 300 rows a sweep, oldest first.
+- **The first sweeps after the migration read every historical BUY/SELL row** (about 18,000 an hour). Those rows are
+  read on the candles held THAT day, which need not be the candles v1 read (later bars, the 5.244 repair).
+  `v2_detail.v1_same_candles` is what the frozen rule says on those same candles, so "the rule changed the
+  outcome" and "the candles changed" can be told apart on the row.
+- **Code ahead of its migration.** Web: the schema guard answers 503 naming the five columns and their ALTERs (as
+  for any missing column). Sweeper: the v2 step returns 0 and writes nothing; the frozen recorder and v1 scorer
+  keep working, because the model keeps the five columns out of the statements they issue (`deferred`, a NULL
+  server default, `eager_defaults` off). Tested on SQLite in the suite and run once by hand on Postgres 16
+  (INSERT, v1 scoring, guard DOWN, migration, guard MATCH, v2 read).
+- **Display: one page, one added panel.** `/evidence` gains "Lane outcomes, read twice — v1 beside ruleset v2
+  (target not counted on the fill bar)": per engine, v1 and v2 win rate and total R **on the same rows** (the rows
+  v2 has read), the count of fill-bar take-profits not kept, and the n<20 label. **No headline number on any page
+  is changed**: the desk, the verdict board, lane cells, source cards and `/api/v1/evidence/lanes` read v1 exactly
+  as before. The v2 columns are NOT published on the API: `api_evidence.LANE_COLUMNS_NOT_PUBLISHED`
+  names the five, and the existing test that compares the tape with the model
+  (`tests/test_evidence_routes_5202.py`) now reads "published or named as withheld" — one assertion changed, so the
+  next unlisted column still fails it. Publishing v2 to the bot box is the owner's decision.
+- **Not done, and said.**
+  - `session_candidates` and `decision_records` have NO v2 reading. It is not a small symmetric diff: two more
+    tables, three lanes on one of them (bot / ai / auto), so eight or more columns, two more sweeps, a second
+    migration. The read-only replay already measures all three tables under the conservative rule.
+  - `scripts/signal_hit_check.py` and `gate_audit` still use the frozen rule.
+  - v2 does not correct MAE / MFE (v1's include the fill bar's whole range); v2 stores neither.
+  - A bar that arrives after the 2-hour grace is still not seen: v2 is write-once too. The replay finds those.
+  - A `fill_bar_v2` verdict trusts the stored 1m bars as they are; a gap in the 1m series can read
+    `CONSERVATIVE_CANNOT_SEPARATE` or `NO_TP_AFTER_FILL_1M` where a complete series would say otherwise. Both are
+    the conservative side.
+- **NOT KNOWN.** How many stored outcomes v2 reads differently: nothing here ran on the box's rows or candles.
+  How long the back-read takes on the box, and what the sweep's duration is while it runs. Whether two hours is
+  the right grace for this feed's real outages (it is a declared constant, not a measurement).
+- **Files.** New: `app/services/resolve_v2.py`, `app/services/collector_v2.py`, `scripts/migrate_resolve_v2.py`,
+  `tests/test_resolve_v2.py`. Changed: `app/models/trading.py` (five columns), `app/services/sweeper.py` (one
+  step), `app/services/evidence_lab.py` (one section), `app/templates/dash/evidence.html` (one panel),
+  `scripts/outcome_replay.py` (imports the two functions instead of defining them),
+  `app/routers/api_evidence.py` (the withheld list), `tests/test_evidence_routes_5202.py` (one assertion).
+
+### 5.248 part 2 — the outside witness
+
+**(fragment: witness) — two standing Engineering checks: `mt5_outside_witness` and `approved_without_ticket`**
+
+**SCHEMA: ONE NEW TABLE `compare_reports`, created by `create_all` at startup (`init_db`, on the restart of
+`app`; the startup schema guard then measures it). No existing table or column changes, so no ALTER and no
+migration command to run.** One new route: `POST /api/v1/heartbeat/compare-report`. No engine changed. Nothing
+here sends anything to the brain, a bridge or an executor. Deploy rebuilds `app` and `sweeper` (the tool file
+is served from the image; the sweeper runs the checks). Tools: `mt5_compare` **1.1.0** sha256
+`d0497a56edbe7be9da0875687bf569fdcf62f0b63f7c0df5f854a56880c0523b` (was 1.0.2 `789cd2f0…479f`); `mt5_repair`
+1.0.1 unchanged (`77943cbc…d675`), it imports `mt5_compare` and its tests pass against 1.1.0.
+
+- **Why (five checks of 2 Dec, sections 2 and 5):** every Engineering check compared the platform with itself;
+  for weeks the 1m..30m candles of the clock-mismatch weeks sat one hour late and the board stayed green. The
+  only outside witness, the MT5 comparison, was run by hand. And nothing said "approved but no ticket".
+- **`mt5_compare.py --report` (1.1.0).** Without the flag the tool is as before: nothing but GET. With it, ONE
+  POST after the run of the summary only: versions and sha256 of the tool and the reporter, MT5 login, window
+  labels, symbols / timeframes / bars asked for, the SUMMARY counts (series, MATCH, DIFFERENCES, NOT COMPARED,
+  bars compared, identical, MISSING, EXTRA, DIFFERENT, SHIFTED), clock status, verdict and its sentence, exit
+  code, start and finish UTC. No bar. The platform's answer is printed (`report: STORED ... as #n` or `NOT
+  STORED (why)`) and never changes the verdict or the exit code. New option `--past-days N`: one rolling window
+  of the N whole UTC days before today, after the newest bars (a fixed `--from/--to` goes stale in a daily task).
+- **The route.** `api_user_write` (the reporter's key, write scope: the same door as the heartbeats and the
+  repair). It inserts one `compare_reports` row and answers what it stored, whether the sender's file is the one
+  this deployment serves, and whether the board will judge the row. Append-only: no route updates or deletes.
+- **`mt5_outside_witness`.** The newest report per MT5 login, judged only when sent with an ADMIN's key (any
+  registered user may hold a write key; theirs is stored, counted and named, never judged). States, never merged:
+  MATCH fresh by the served tool with consistent counts = GREEN · DIFFERENCES FOUND = RED with the counts ·
+  NOT COMPARABLE = AMBER · older than `WITNESS_STALE_H` = 26 h on the platform's own clock = STALE, AMBER,
+  whatever it last said · a MATCH from a file whose sha256 this deployment does not serve = TOOL NOT RECOGNISED,
+  AMBER · a MATCH whose own counts are not a match's = INCONSISTENT REPORT, AMBER · no report ever = NEVER
+  REPORTED, UNKNOWN. A MATCH says what the tool compared and no more; the detail prints the size.
+- **`approved_without_ticket`.** Reads the mirror only. v18: `signals` rows the council approved, against the
+  executor's word as `soak._executor_word` reads it, a broker row joined by attribution-v1, or a stored
+  attribution. v7: the `decision_events` rows v7 mirrored as accepted / executed / approved, grouped by signal
+  id, against `order_id` / `ticket` on any v7 row of that id, an executor-stage refusal, or a stored attribution.
+  Window `AWT_WINDOW_H` = 72 h, grace `AWT_GRACE_MIN` = 30 min. Per system: OK · APPROVED WITHOUT TICKET (RED,
+  ids named, one incident per system) · NOTHING APPROVED · CANNOT MEASURE (no row of that system reached the
+  mirror in the window). The board is UNKNOWN, not green, while either system CANNOT MEASURE.
+- **What it cannot say.** A flagged approval means the MIRROR holds no ticket and no refusal for it, not that
+  nothing was placed. An approval that never reached the mirror is invisible to it. Whether a ticket is a real
+  position is the reporter's trade row (`soak` dimension 1), not this check.
+- **NOT RUN / NOT KNOWN.** No Windows run: the tool's `--report` and `--past-days`, the D1-D4 lines of the
+  README ("The standing check") and the time the 1m week takes are untested on the box. NOT KNOWN: whether the
+  reporter's key on the box belongs to an admin (if not, reports read NOT JUDGED and the board stays NEVER
+  REPORTED); whether v7's live rows carry `order_id` on every placement and whether "accepted" always means
+  "sent to the bridge" (if not, `approved_without_ticket` will be red on v7 on its first run, and that is a
+  reading to bring back, not to tune away); whether session-caller approvals since 1 Dec ("council-only") are
+  meant to have no ticket.
+- README: W2 and the proof-run line carry the 1.1.0 hash. `docs/RUNBOOK_USER_APPROVAL_5223.md` line 1400 and
+  CHANGELOG 5.245 quote the 1.0.2 hash as the history of that deploy and were left as written.
+- Tests: `tests/test_outside_witness.py` (25), `tests/test_approved_without_ticket.py` (17);
+  `tests/test_mt5_compare_5242.py` now pins "no verb but GET, and the one report POST under its flag".
+
+### 5.248 part 3 — integrity
+
+**Fragment for docs/CHANGELOG.md — integrity**
+
+Answers the integrity findings of the 2026-12-03 (00:10 UTC) entry of OPEN_ITEMS. **Nothing here deletes, moves or
+rewrites an existing row by itself**: every tool is a dry run until `--apply --yes --actor … --expect N
+--backup-file …`; nothing runs at start-up or in the sweeper. No model gained a column or an index.
+
+**What changed**
+
+- **DB-07, a login on two account rows.**
+  - `services/account_resolve.py` is the one place a reported `account_login` becomes a row
+    (`/api/v1/heartbeat/account`, `/api/v1/heartbeat/trade`; both used `.first()` with no order). Rule
+    `account-resolve-v1`: the server the report names if a row carries it, then the newest heartbeat (never-heard
+    last), then status active, then the lowest id. When more than one row matched: a warning on every call and ONE
+    audit row a day (`mt5_login_ambiguous`, actor `system`).
+  - `/mt5/add` refuses a second registration of the same (server, login) by the same user ("NOT ADDED — …"),
+    audited. Server compared without letter case and outer blanks; both are now stored trimmed. The same login
+    under ANOTHER user is not refused; the audit row of the add says so. **Production's double is of that kind**
+    (row 4 is user 4, row 5 is user 14, OPEN_ITEMS F1), so this guard alone would not have stopped it.
+  - `scripts/dedupe_account_twins.py` (new): per doubled (server, login) it prints every row, the LIVE row, each
+    ticket stored under both, which copy would be archived and which are LEFT with the reason, and the open /
+    pending rows on the row that is not live. An apply archives only copies under a non-live row whose ticket the
+    live row also holds, and only when the kept row loses nothing. No account row is touched; no trade is
+    re-pointed. Undo: `scripts.quarantine_seed --restore BATCH`.
+- **`event_reactions`.** More than one row per (event, asset, ruleset) is BY DESIGN when a leg became measurable
+  later. The fault is the same measurement twice. The recorder now asks the table (not its pass-start snapshot)
+  before it writes, and an asset named twice in one event's list is one row. `scripts/dedupe_reaction_twins.py`
+  (new) archives a row only when every recorded field equals the row written before it for its key.
+  **No unique index on (event_id, asset, ruleset) is offered: it would forbid the superseding row.**
+- **`economic_events`.** `/webhooks/brain/news` stored one event twice when a batch carried it twice (the session
+  does not autoflush); it flushes per event now. When several rows of a title are within 30 minutes it takes the
+  row AT that time, else the first stored — it was the database's choice and could retime a neighbour onto an
+  occupied minute.
+- **`decision_events`.** `/webhooks/brain/decision` stored an identity once per repeat INSIDE one batch (same
+  cause). Fixed. `scripts/dedupe_decision_twins.py` now prints how many twin rows it does NOT cover (rows with no
+  identity that share signal_ref, status and event_time).
+- **trades.** `services/link_guard.py`: a trade is never linked to a signal of another instrument, on canonical
+  names (XAUUSD is GOLD), at both doors (the shipped mapping and a `signal_id` in the report). Refused once on
+  that signal's timeline (`attribution_refused`). A signal stored with a blank symbol cannot be compared and is
+  not refused. Existing links are not rewritten; `scripts/integrity_report.py` (new, read-only) lists them.
+- **signals.** `services/signal_integrity.py`: read-time `integrity_flags` (FUTURE_DATED, SENDER_CLOCK_SKEW,
+  STOP_WRONG_SIDE, BLANK_SYMBOL, BLANK_DIRECTION) — derived, never stored, never a reason to refuse a payload.
+  `/api/v1/signals` carries the key (append-only). A fire time AHEAD of the platform clock now counts age from
+  receipt in `brain_view._plan`, `brain_view._other_plans` and `alignment` ("validated plan"): a plan heard 30 h
+  ago with a stamp two hours ahead read "VALID · approved -2.0h ago", counted. It is the v5.124 rule of
+  `market_facts.signal_fact`, shared; no threshold moved.
+- **`audit_logs`.** The ORM refuses to edit or delete an audit row (`AuditImmutable`).
+  `user_admin.delete_user` still clears `user_id` and prefixes the detail on a deleted user's rows: one Core UPDATE
+  statement, which mapper events do not see. Reported, not changed.
+- **`scripts/integrity_readonly.sql`** (24 result sets + per-label rows, SELECT only, run read-only on PostgreSQL
+  16): Q11d knows `closed`; Q11e no longer counts the `mt5` and `NQ-EA` senders (Q11k lists every label); Q03i is
+  INFO and Q03i2 counts exact copies; Q03j2 splits decision twins by identity; Q01b shows the optional indexes;
+  Q18a-e count candle rows that break the OHLC / grid rules, all time (no constraint is added).
+
+**MIGRATION NOTE**
+
+**No ALTER is needed for this release**: no table gained a column, and `create_all` creates nothing new.
+Three unique indexes exist ONLY as the last, explicit step of a tool. Each is refused while a row would violate
+it and is never created at start-up. In order, after a fresh `scripts/backup.sh`:
+
+1. `uq_mt5_account_user_server_login` — `CREATE UNIQUE INDEX IF NOT EXISTS uq_mt5_account_user_server_login ON
+   mt5_accounts (user_id, lower(trim(server)), login)`.
+   Dry: `cd /srv/brotherbot && docker compose exec -T app python -m scripts.dedupe_account_twins --create-index user`
+2. `uq_mt5_account_server_login` (platform-wide) — `… ON mt5_accounts (lower(trim(server)), login)`. **Refused
+   today** while rows 4 and 5 both exist; which row should exist is Shyam's decision (OPEN_ITEMS F1) and no tool
+   here merges or removes an account row.
+3. `uq_economic_event` — `CREATE UNIQUE INDEX IF NOT EXISTS uq_economic_event ON economic_events (title, currency,
+   event_time)`. Dry: `… python -m scripts.dedupe_reaction_twins --create-index events`
+
+Undo of an index: `DROP INDEX <name>;`. Undo of an archive batch: `python -m scripts.quarantine_seed --restore
+BATCH --apply --yes --actor <name> --dump-file /backups/<fresh backup>`.
+
+**NOT DONE, on purpose**
+
+- Rows 4 and 5 are not merged; row 4's remaining history and its open / pending ghost rows are reported only.
+- The 14 wrong-symbol links, the 19 close-before-open rows and the flagged signals are listed, not corrected.
+- **Broker open / close times: no column was added.** The reporter does not send them
+  (`agents/mt5_reporter/mt5_reporter.py` reads `pos.time` and the deals' `time` only to name the session).
+- A fire time skewed but already in the PAST (the 24,161) still dates its row; `plan_history.plan_outcome` still
+  computes age from `fired_at` without the clock-ahead rule.
+- `dedupe_decision_twins` still deletes with the row's fields in the audit log (its 5.38 form); it was not moved
+  to the quarantine archive.
+- No database constraint on candles.
+
+### 5.248 part 4 — indicators and words
+
+**indicators fragment — FIVE_CHECKS 2026-12-02, section "3 + 4": items 2, 3, 5, 6, 7, 8, 9 and the known-answer tests**
+
+5.248. No schema change, no migration. No gate, threshold, engine result or
+stored value was changed; every correction is a new function BESIDE the old one, a new key BESIDE the old one, or
+words on a page. Nothing here was witnessed on the box.
+
+**Known-answer tests (tests only — `tests/test_indicator_known_answers.py`, 18 tests).** ATR, RSI, EMA, VWAP,
+compression, volume ratio and the HH/HL / LH/LL classifier now each have hand-computed cases with the arithmetic
+in the docstring, for `scanner.py`, `backtest.precompute`, `structure.classify`, `market_state._atr`,
+`session_state.atr_series` and both `_ema_series`. They pin what the platform DOES, and say where that is not the
+textbook: ATR is the plain mean of the last 14 true ranges (4.0 where Wilder gives 3.78 on the test bars); `rsi` is
+the plain mean of the last 14 changes (75.0 where Wilder gives 58.1), and a flat series reads 100.0; the "session"
+VWAP is anchored at 00:00 UTC and weights a zero-volume bar 1.0; compression is the population stdev of closes over
+their mean; the backtest's first RSI / compression / volume-ratio value is one bar later than the scanner's.
+
+**Item 8 — RSI is not Wilder's.** `scanner.rsi` is read by scan conditions, saved scans, `ScanObservation.snapshot`
+and (same arithmetic) the backtest / Strategy Factory / Model Lab feature, so it is unchanged. NEW
+`scanner.rsi_wilder` beside it (None for a flat series; display only). The snapshot gains `rsi_wilder` and
+`rsi_rule`. `/scanner` prints "RSI simple" and "RSI Wilder" in two columns, and the RSI inputs on `/scanner`,
+`/strategy`, `/factory` and the Model Lab feature line say "simple average, not Wilder's".
+
+**Item 6 — NULL volume.** No door in this repository writes one: the model column is NOT NULL (default 0.0) and
+`webhooks._apply_candle`, `webhooks._bar_fault` and `candle_repair._parse_bars` all coerce with `float(... or 0)`.
+NOT KNOWN: whether the table on the box carries the NOT NULL constraint. `scanner.volume_ratio` and the volume
+ratio inside `backtest.precompute` now answer None (UNKNOWN) where a NULL is read instead of raising. For non-NULL
+input not one value moves: 300 random series against verbatim copies of the pre-change functions
+(`tests/test_null_volume.py`). The VWAP weight (`volume or 1.0`) is not changed.
+
+**Item 7 — the unfinished week on the position card.** `value` and `text` of the "Price ÷ 200-week average" and
+"Weekly RSI" rows are unchanged (the Terminal reads them through /api/v1). Each row gains
+`includes_unfinished_week`, `closed_weeks_value`, `closed_weeks_text`, `unfinished_note`; mid-week the card prints
+"includes the unfinished week (the week of Monday …) — on closed weeks only: …". The week is the ISO week the card
+already groups by, so a 24/5 market still reads "unfinished" on a Saturday.
+
+**Item 9 — two words that named something else.** `session_stats.vwap_side` keeps its value; `day_open_side` and
+`vwap_side_note` are added (it compares the last close with the day's first open, never with VWAP; no template
+prints it). The lanes' entry is the lowest low / highest high of a bar window, not a confirmed swing: the desk and
+three-lane pages now print `lane_words.entry_words(candidate)` ("BUY LIMIT at the lowest low of the last 40 closed
+15m bars (the window minimum — not a confirmed swing) …"). The engines' own `why` string is byte-for-byte unchanged
+(frozen engines; collector stores it), so `/api/v1` and stored `LaneObservation.context.why` still carry the old
+words.
+
+**Item 2 — swing ties. NOT WIRED.** `structure.classify` (structure-v1) and the inline copy in
+`backtest.precompute` are unchanged; a test documents that a two-bar flat top is counted as two swing highs and
+reads MIXED. NEW `structure.classify_v2` (structure-v2): a plateau is one swing, and an equal high is not a lower
+high. **It is called by nothing.** Wiring it would make the four lanes build setups where they wait today — a
+change to a live gate and to the populations already measured — so it is the owner's decision and, by the
+constitution, a new versioned engine, not an edit to auto-v1 / scalp-v1 / session-v1 / swing-v1.
+
+**Item 5 — Sunday evening is not the weekend. NOT WIRED INTO RECORDERS.** `market_time.session_of`
+(session-clock-v2) is unchanged and is still what every recorder writes. NEW `session_of_v3` /
+`current_session_v3` / `week_closed` (session-clock-v3): WEEKEND is the closed trading week by the predicate
+`market_status` already uses (Friday 22:00 UTC to Sunday 22:00 UTC); every other half-hour equals v2 (tested over a
+winter and a summer week). Two displays use it: the Workspace SESSION badge, and the clock strip on every page
+(which said "CLOSED" for all of Sunday). The 22:00 UTC hours are the platform's existing fixed constants in both
+DST seasons; the real turn is 17:00 New York (21:00 UTC in summer) and was not moved here.
+
+**Item 3 — the lanes do not share gates.** The verdict board gains `lane_gates` and the desk page prints, above
+the table, each lane's bar window and WAIT codes and what only auto-v1 (NEWS_HIGH, BIAS_CONFLICT, NO_LEVELS) and
+only the timeframe lanes (NO_HISTORY, INSTRUMENT_RETIRED, NO_ATR) wait on. A test compares the declared codes with
+the reason codes in the engines' source, so the line cannot drift from the code. Display only.
+
+**Found and NOT changed (for the owner):** the clock strip's session words still come from the legacy fixed-UTC
+table (New York 13:00–21:00 UTC), not the exchange clocks of session-clock-v2 — one hour off for New York in
+summer; only its weekend test was corrected. `/api/v1` session `now` and every recorder still read v2. The
+backtest's volume-ratio, RSI and compression series start one bar later than the scanner's.
+
+## 5.247 — a read-only replay of every candle-scored outcome; the proof run of the candle repair as one guarded line
+
+**No schema change. No migration. No route change. No engine changed.** Deploy: runbook block **AJ1** (rebuilds
+`app` and `sweeper` so the script is in the image). Tools unchanged: `mt5_repair` 1.0.1, `mt5_compare` 1.0.2.
+
+- **What was open (3 Dec):** the repair is applied in four periods and not proven; "19,976 lane observations born
+  in the window" is the size of a population, not of the damage; and finding 1 of the five checks (the frozen
+  resolver can credit a take-profit on the bar that fills the limit) was NOT MEASURED on real rows.
+- **`scripts/outcome_replay.py` (new, read-only):** for each scored row of `lane_observations`,
+  `session_candidates` and `decision_records` it reads the scorer's own candle window as it is TODAY and walks the
+  frozen rules again. It prints, per table, lane and window class: SAME / CHANGED against the stored outcome (so
+  the shifted weeks are counted by what would actually read differently, with every other week as the control);
+  FILL-BAR TP, each put to the 1m candles inside the bar (TARGET AFTER FILL / TARGET NOT AFTER / CANNOT SEPARATE /
+  NO 1m CANDLES); and a CONSERVATIVE reading (the fill bar may fill and may stop, not take profit) beside the
+  stored win rate and sum of R. **It is a measurement of a possible rule, not a rule.** It writes nothing: the
+  test parses the file and refuses `commit`, `add`, `delete`, `execute`; the frozen resolvers are not imported.
+- **Its walk is pinned to the frozen engines:** 3,000 random series, both directions, must give the same outcome
+  and R as `collector.resolve_detailed` and `ai_analyst._resolve`, and all four outcomes must be entered.
+- **The proof run** (`agents/mt5_reporter/README.md`, "The proof run"): one guarded Windows line, one read line.
+- **What it cannot say:** why a row outside the shifted weeks reads CHANGED (later bars, or the sweep-time window
+  of finding 4); anything about v7's or v18's real trades, which are broker facts and were never scored on candles.
+- Tests: `tests/test_outcome_replay_5247.py` (6).
+
+## 5.246 — the Radar lists every tracked market, not only those the brain has a bias for
+
+**No schema change. No migration.** Deploy: runbook block **AI1** (rebuilds `app` and `sweeper`).
+
+- **Shyam, 2 Dec:** "this page do not have all assets". `/radar` built its rows from `MarketBias` only, so a
+  symbol the brain never pushed a bias for had no row although the platform stores its candles.
+- Now: bias symbols UNION `desk.tracked_symbols` (every symbol with stored candles), macro symbols left out as
+  before. A row without a bias reads **`no brain bias` / "tracked by candles only"** in the Brain bias column and
+  still shows the platform's own Live market column. **Nothing is inferred for it: no zone, no score.**
+- **NOT MEASURED:** the page's time with about three times the rows (one snapshot a row). If it is slow on the
+  box that is a finding to bring back, not to live with.
+- Test: `tests/test_radar_all_assets_5246.py`.
+
+## 5.245 — the repair tool no longer skips a market that was closed when the window opens, nor a whole series over one clock-change bar
+
+**No schema change. No migration. No route change.** Deploy: runbook block **AH1** (rebuilds `app` and `sweeper`,
+only because the two tool files are served from the image). Tools: `mt5_repair` 1.0.1 sha256 `77943cbca96119c351d4020440056a6be953707856a7ede93d97c591c5f7d675`,
+`mt5_compare` 1.0.2 sha256 `789cd2f0f89a310c6aba6ce70c49c8c94521657b7e1270883dc9c10f28ec479f`.
+
+- **The first dry run on the box (Shyam's pastes, 2 Dec; it changed nothing; the terminal list was the same after):**
+  four periods, 150 series each. Planned: 37 series in autumn 2026 (crypto only), 0 in spring 2026, 3 in autumn
+  2025, 0 in spring 2025. Skip reasons over all four: 413 "nothing held by the platform", **140 "MT5's history
+  does not reach back before the window"**, **7 "1 MT5 bar(s) share a UTC time with another"** (BTC / ETH in both
+  March periods). Rows planned in autumn 2026: overwrite 74,633, insert 6,247, remove 1,172, identical 4,425.
+- **Cause 1 (read in the code, then shown by the paste):** the window opens on a Sunday 00:00 UTC and the read
+  looks 13 h back, so no symbol that closes for the weekend has a bar before it. 1.0.0 called that a short
+  history. 1.0.1 asks MT5 for the ONE bar before the window (`copy_rates_from`, count 1) before saying so. Some of
+  the 140 may be truly short histories (1m a year back); the next dry run separates them.
+- **Cause 2:** one bar in the hour the broker calendar springs forward converts to the UTC time of another. 1.0.1:
+  a collision in the margin around the window is ignored (it is never sent); one on the window's FIRST or LAST UTC
+  day NARROWS the window by that whole day and the line says `NARROWED ... that day is NOT repaired`; one anywhere
+  else still skips the series. `mt5_compare` 1.0.2 only adds which UTC time collided (`collided`).
+  **NOT KNOWN:** which server stamp is the true one in that hour, i.e. the instant the broker itself changes its
+  clock. The narrowed Sunday stays as it is and is named open.
+- **The read line of 5.244 hid every SKIPPED line and each period's count line** (a case-insensitive filter of my
+  own). Replaced: only "nothing held by the platform" is hidden now.
+- Tests: `tests/test_candle_repair_5244.py` 19 (a window opening on a closed weekend; a clock-change collision
+  narrows; a collision mid-window skips).
+
+## 5.244 — the candle WINDOW REPAIR (dry run by default) and OFFICIAL ACTUALS beside the calendar feed's own
+
+**No schema change. No migration** (`quarantined_rows` of 5.241 holds the archive). Deploy: runbook block **AG1**
+(rebuilds `app` and `sweeper`). The update itself moves no row; a repair happens only when the Windows tool is run
+with `--apply`. Tool `mt5_repair` 1.0.0, sha256 `b6c0e9da8d8d182b3ffd0c74885b092b91ef4688ab212490fb393377228c13ed`.
+
+- **What the comparison found (Shyam's pastes, 2 Dec, tool 1.0.1 run in Windows session 0, started no terminal):**
+  - the live edge: 600 of 600 bars identical to MT5; the clock agreed on three witnesses;
+  - a control week after both clock changes (9-13 Nov 2026): 88 of 90 series MATCH;
+  - **the weeks in which the US and the EU clocks disagree: every 1m / 5m / 15m / 30m bar is stamped ONE HOUR LATE,
+    in place of the right bar, for every symbol the platform holds there (crypto and FX included); 1h holds the
+    correct series plus one stray bar a day in the closed hour; 4h and 1d MATCH.** 26-30 Oct 2026: 133 of 210
+    series differ, 192,771 shifted rows. Mar 2026 and Oct 2025: the same picture where the platform holds history.
+  - prices are never wrong: 0 DIFFERENT outside VIX. **Not explained:** VIX 15m in the control week, 215 bars
+    differing by up to 0.65 (a futures contract; the roll is the suspicion, not a finding). **Also seen:** in Mar
+    2026 the 15m rows the v18 account's terminal wrote for EURUSD / USDJPY / US100 / US30 are on the right time but
+    18 to 540 bars are missing.
+- **`POST /api/v1/market/candles/repair`** (`services/candle_repair.py`): the body is the AUTHORITATIVE set of
+  closed bars of one symbol and timeframe for a window. The reply always carries the plan (platform rows,
+  identical, would overwrite / insert / remove, examples). `dry_run` is true unless said otherwise. An apply, in
+  one transaction: archives every row it will overwrite or remove into `quarantined_rows` under a
+  `candle-repair-<UTC>-<6 hex>` batch, writes, reads the window back and answers what is STORED, and writes the
+  audit log with the actor.
+  - **Refused, nothing changed:** a timeframe outside 1m..1h; a window over 31 days; a window ending inside the
+    last 48 h (the live edge is never touched); a bar off the grid, outside the window, duplicated or failing the
+    push's own bar rule; fewer bars than 80 % of the platform's rows in the window (a short MT5 history must not
+    wipe data); an apply without an actor, without a fresh backup file in `/backups` (under 6 h, the quarantine
+    tool's gate), **or with a key whose owner is not an admin**. The dry run says `apply_allowed_for_this_key`.
+- **`agents/mt5_reporter/mt5_repair.py`** (served at `/downloads/mt5-repair.py` with its `.sha256`): the
+  comparison tool's own reading code, session guard and settings. Reads the window from MT5, sends it to the
+  route, prints one line a series. Writes only with `--apply --yes --actor --backup-file`. It skips a series the
+  platform holds nothing for, one MT5 has no bar for, and one whose MT5 history does not reach back before the
+  window. One batch id a run, so a run is restored as one unit.
+- **Restore:** `python -m scripts.quarantine_seed --restore candle-repair-...` (a dry run; it prints the apply
+  line). Removed rows come back, overwritten rows return to their old values. **It does not delete rows the repair
+  inserted** (they were never in the archive), so it is not a byte-exact undo; the backup is.
+- **THE WINDOW MUST RUN FROM CLOCK CHANGE TO CLOCK CHANGE**, not Monday to Friday: a series stamped +1 h leaves its
+  last hour past a Friday close, and 24/7 symbols are shifted through the weekend.
+- **Official actuals (`services/news_official.py`, `GET /api/v1/news/calendar`, append-only).** Witnessed: 202
+  released calendar events in 14 days, 0 with an actual (the feed never sends one), while the macro engine held 24
+  of 33 US indicators with an actual from the official series, each tied to a calendar row. A released event now
+  carries `official_actual` {value, unit, source, period, indicator} when the engine tied that indicator to THIS
+  row (same title, same release instant) and its snapshot is under six hours old. The feed's `actual` is never
+  touched. The reply gains `official` (rule, state, counts). US indicators only; other currencies get no key.
+  The macro nowcast holds 8,578 BACKTEST rows and no live one, so no forecast of ours is shown: its skill test
+  decides that, not this release.
+- **Shyam, 2 Dec:** "as a bad asset do not block because then we can analysis." Nothing on the platform blocks an
+  asset; the lanes and recorders keep every symbol. The bench of an asset is the bot side's and is his to tell it.
+- **NOT VERIFIED:** nothing in the repair has run against Postgres or a real MT5 (tests are SQLite with a fake
+  terminal; the row lock is a no-op there); its speed at 7,000 rows a series is unmeasured; two repairs racing on
+  one window are untested. The first dry run on the box is the first real evidence.
+- Tests: `tests/test_candle_repair_5244.py` 16 (full suite 2383 passed), `tests/test_official_actuals_5244.py` 2.
+
+## 5.243 — the MT5 comparison tool refuses to attach across Windows sessions (found in W1, before the tool met a terminal)
+
+**No schema change. No migration.** Deploy: runbook block **AF1** (rebuilds `app` and `sweeper`; only the served
+tool file and the version change). Tool `mt5_compare` 1.0.1, sha256 `e8a56556ffb4e99c00de6902d70fcba0f0d27d6b9cfc24687df198991f74b8c9`.
+
+- **What W1 showed (Shyam's paste, 2 Dec, read-only):** the reporter's terminal (IC Markets EU) runs in Windows
+  **session 0** — a service started it — while the remote-desktop PowerShell is **session 1**, the same account.
+  One terminal path was already running TWICE, once in each session. 5.242's guard compared only the owning
+  account, so it would have answered "running, same account: attach" — and an attach from session 1 may start a
+  second copy of the v7 trading terminal instead of joining the first.
+- **The change:** `terminal_running` also reads the Windows session of each matching terminal and of the tool
+  itself (`ProcessIdToSessionId`). No matching terminal in the tool's own session -> it refuses with a sentence
+  naming both sessions, and nothing is attached. A session that cannot be read -> "cannot tell" (the existing
+  NOTE), never "fine". Off Windows nothing changes.
+- **A second check, after the attach:** the terminal's process ids are listed before and after `initialize()`; a
+  terminal that exists only afterwards is named in a WARNING, printed twice (at the attach and as the last line).
+  The tool does not close it.
+- **How it is run instead:** in session 0, by a one-shot scheduled task under the service's own account, writing
+  `--out` to a file that is read afterwards (`agents/mt5_reporter/README.md`). The account's password is typed at
+  the Windows prompt, never in a command or in chat.
+- **Still true:** nothing in the tool has met a real MT5. W1 was a read of the box, not a run of the tool.
+- Tests: `tests/test_mt5_compare_5242.py` 31 (two new: other session refused, same session joined, unreadable =
+  cannot tell, two copies across sessions; a terminal started by the attach is named).
+
+## 5.242 — MT5 against the platform: the read-only comparison tool for the Windows VPS (audit acceptance criterion 1), and `before=` on the candles read route
+
+**No schema change. No migration.** Deploy: runbook block **AE1** (rebuilds `app` and `sweeper`). Nothing on the
+platform's data changes; the Windows tool only reads.
+
+- **Why:** the audit's first acceptance criterion is still "platform candles = broker candles: NOT VERIFIED". Every
+  check so far compares the platform with itself, and internal consistency is not correctness. Shyam, 1 Dec:
+  "give for windows vps mt5 command".
+- **`agents/mt5_reporter/mt5_compare.py`** (served at `/downloads/mt5-compare.py` with its `.sha256`, like the
+  reporter). It imports the reporter beside it — the SAME settings, key and per-bar time conversion — attaches to
+  the running terminal with no login argument, and makes only READ calls (`copy_rates_*`, `symbol_info*`,
+  `account_info`, `terminal_info`); a test pins the set of MT5 calls, the absence of any trading call and of any
+  HTTP verb but GET. It never selects a symbol into Market Watch and never prints the key.
+  - Bar by bar on the UTC open time, closed and settled bars only, prices equal to within half a point:
+    MISSING (MT5 has it, the platform does not) · EXTRA (the platform has it, MT5 does not) · DIFFERENT (with the
+    size in points) · **SHIFTED** (the platform holds MT5's bar of N hours away — told apart as an extra row beside
+    the series or a row in place of MT5's own bar; believed only when three rows show the same shift).
+  - **The clock witness:** the newest closed 1m bar of a 24/7 instrument and of one FX instrument against three
+    clocks — MT5's raw server time, the reporter's conversion, this machine's UTC — and the platform's newest bar.
+    A disagreement blocks the verdict MATCH. It witnesses today's season only, and says so.
+  - **Past windows:** `--from / --to`, and two named windows in a default run — the DST-mismatch week 26-30 Oct
+    2026 (GOLD, SILVER, US100 on 15m and 1h) and the winter week 12-16 Jan 2026 (US100, GOLD on 1h) — with the
+    broker's own daily break read from MT5 alone (the server hour that holds no 1h bar): the direct witness of
+    which daylight-saving rule the server follows.
+  - Verdict MATCH / DIFFERENCES FOUND / NOT COMPARABLE; a series that could not be read is NOT COMPARED and the run
+    is then never MATCH. A guard refuses to attach when no running terminal matches, or it belongs to another
+    Windows account (it would START a second terminal otherwise).
+- **`GET /api/v1/market/candles?before=`** (append-only, optional): the newest `n` closed bars that open before a
+  time, echoed in the reply — so a reader can page back; without it the route answers exactly as before.
+- **What sent us here (Shyam's blocks G1 / G2, 1-2 Dec, read-only):** 3,833,305 candles; live edge on schedule; 0
+  duplicates; 5 impossible bars (LTC 1d ×3 of 2011-12, BTC 1d and 4h of 2018-03-16 — the audit's five, MD-15).
+  **Bars stamped INSIDE the New York 17:00 break for GOLD, SILVER, OIL, GER40, US500 exactly in the weeks when US
+  and EU daylight-saving disagree** (1h: 12 each March, 4 each late October, year after year; 15m: 48 and 16), and
+  for US100 / US30 1h on every Mon-Thu of two winters (Nov 2024-Mar 2025, Nov 2025-Mar 2026). The reporter has
+  converted through New York + 7 h since its clock fix; the pattern is history written under the earlier rule (the
+  European calendar; a scalar offset on a deep backfill) — one hour late, and where a correct copy came later, a
+  second parallel series. `candle_report` agrees (55 of 59 timeframe comparisons agree; "every disagreement is in
+  OLDER bars and the live edge agrees"; 2 shifted copies in BTC 1h). **Still platform data against itself: the
+  tool above is the witness that decides.** Two accounts wrote the 15m history (…1228 from Mar to 7 Aug 2026 for
+  EURUSD / USDJPY / US100 / US30; …4417 since 3-4 Aug) — the older stretch is inside the same question.
+- **NOT verified anywhere but on fake data:** the tool has never met a real terminal; the PowerShell blocks have
+  never run. Block **W1** (read-only) is read back before anything is downloaded or attached.
+- Tests: `tests/test_mt5_compare_5242.py` (29).
+
+## 5.241 — the tool that takes the seeder's fabricated rows out of the journal (audit DB-17, CRITICAL): dry run by default, backup required, archived not deleted, reversible
+
+**Schema: ONE NEW TABLE `quarantined_rows`, created by `create_all` at startup. No existing table or column
+changes. No migration script.** Deploy: runbook block **AD1** (backup -> pull -> rebuild -> verify). **Deploying
+5.241 moves NOTHING: the tool runs only when Shyam runs it (AD2 dry run, AD3 apply).**
+
+- **Witnessed on production (Shyam's block E1, 1 Dec 21:30 UTC) — the audit's numbers to the cent:** 80 signals with
+  the seeder's id shape `SIG-YYYYMMDD-NNNN`, ALL created May-July (none after July: the shape names seed rows only):
+  v18 approved 31 / rejected 21, v7 approved 22 / rejected 6. **53 trades linked to them, all on account row 4
+  ("V18-AI"), tickets 90000001-90000079, +1,583.97** (v18 31 trades +1,163.39; v7 22 trades +420.58). That
+  account's 73 real trades sum **-123.56**. Rows 3 and 5 hold no seed trade (150 real -327.41; 157 real -236.80).
+- **`scripts/quarantine_seed.py`.** DRY RUN unless `--apply --yes --actor NAME --dump-file FRESH_BACKUP`.
+  - **Selection is a conjunction no flag widens:** a signal only if its id fully matches the shape AND it was
+    created before 2026-07-26 AND every trade linked to it carries a seed ticket (`900000NN`); a trade only if
+    linked to such a signal. A seed-shaped id created later, a seed-shaped old signal with a real ticket, a real
+    trade on the same account and a seed ticket on a real signal all stay (each is a test decoy).
+  - **Totals guard:** refuses unless it finds exactly what was witnessed (80 as 31/21/22/6, 53 trades, +1,583.97,
+    one account) — or the totals the operator has just read from his own dry run (`--expect-signals/-trades/-profit`).
+  - **Archived, never blindly deleted:** in one transaction every selected row and every dependent row
+    (`signal_events`, `decision_events`, `signal_attributions`, `desk_messages` by ticket) is copied as a full JSON
+    snapshot into `quarantined_rows` (append-only: the ORM refuses UPDATE and DELETE), then removed from the live
+    tables children first; three checks inside the transaction (archive = selection; live tables hold none; the
+    account's remaining trades have the same count and sum as before); one audit row; commit only if all pass,
+    else roll back and name the check. A `session_candidates` row pointing at a selected signal is a REFUSAL.
+  - **Reversible:** `--restore BATCH` puts a batch back (parents first, each row read back against the archive).
+  - **Reported, not moved:** the seeder's four calendar events (`--with-events` moves them and their reactions),
+    its five `server_nodes` and three `brokers` (never touched: the pages judge them STALE / UNKNOWN since 5.239).
+- `services/backup_gate.check_dump` — the backup acceptance check of `purge_users`, shared, unchanged in behaviour.
+- **Limits, said plainly:** a reporter heartbeat that changes a real trade on that account between the tool's two
+  reads makes check (c) fail and the move roll back — run it again; the archive guard is ORM-level (raw SQL could
+  still edit it); the 80 / 53 / 1,583.97 path has run only as a refusal on the test database and on a throwaway
+  PostgreSQL — **the dry run on the box is its first real witness.**
+- Tests: `tests/test_quarantine_seed_5241.py` (10), also run once on PostgreSQL 16.
+
+## 5.240 — audit batch 2: a READY plan no longer survives its stop (SE-01); old signals are not alerted as new (TG-01); admin and VPS health from heartbeats (UI-02, UI-03); each user sees only their own exposure (RM-05); an account that holds trades is not deleted (DB-06)
+
+**No schema change. No migration.** No frozen engine, gate threshold, lane entry/exit, outcome recorder or risk limit
+changes; nothing is deleted or edited in the database. Deploy: runbook block **AC1** (rebuilds `app` and `sweeper`).
+**Approval:** Shyam's word of 1 Dec (19:37 and 19:50 UTC), as recorded under 5.239. Each fix has a regression test
+that FAILS on 5.239. Register: sabuj14eu/brother-developer `docs/audit_2026-11/`.
+
+- **SE-01 — READY is checked against the plan's own stop.** New read model `services/plan_validity`, called as the
+  last step of the path that used to return READY (`planner._standing`): every stored CLOSED 15m bar since the plan
+  was made is read (`closed_only`); BUY `low ≤ SL` / SELL `high ≥ SL` → **INVALIDATED** with the bar and its price,
+  and the plan carries no levels. A window that is not fully stored → **WAIT, "stop state UNKNOWN"** — never READY on
+  missing candles (Freshness Law). **The order type is decided ONCE**, from the last bar closed when the plan was
+  made, and no longer flips LIMIT↔STOP with the live price; the traded-through guard in `live_opps` can therefore
+  fire now. A display-only gate row `STOP_INTACT` is appended to the plan's gate trace.
+  **What will be seen:** fewer READY plans (the audit measured up to 57 % of v18's approved plans with a stop touch
+  inside the 12 h window); `decision.status` on `/api/v1/market/snapshot` can read `"INVALIDATED"`; at the deploy a
+  live PINE row stored under the old order-type key ends once with "order type changed", and rows price has traded
+  through leave the board with their reason.
+  **NOT changed, on purpose (Shyam's decision owed):** the AI research lane's recorder (`ai_analyst.bot_snapshot`,
+  `maybe_auto_rounds`) reads the plan AS COMPUTED BEFORE this check (`plan["_as_recorded"]`), so the recorded
+  bot-lane population and what the frozen `_resolve` scores are exactly what they were — which means that record
+  still says READY for a stopped-out plan. Limits: bid bars (a SELL stop triggers on the ask); the bar the plan was
+  made in counts; holes are judged by `terminal_v18._gap_ok`. NOT done: SE-03/04/05, TP1-before-fill, the AI lane's
+  own order-type flip, the readers that judge the Signal directly (`alignment`, `market_map`, `signal_lifecycle`).
+- **TG-01 — a signal that fired more than 12 h ago is stored, not alerted.** `webhooks.alert_freshness` reads the
+  payload's OWN time (`fired_at`, then `ts`, then `timestamp`) against `planner.SIGNAL_FRESH_H` (imported): older →
+  no in-app alert and no Telegram, one `telegram_skipped` row with the reason and both timestamps. No own time →
+  alerted as before and the row says none was given (never guessed). A payload the sender marks `backfill` is
+  history even without a time. A 2-3 h broker-clock skew (EA-03) does not suppress a fresh alert — tested both ways.
+  The Telegram message now prints **"Fired (sender's own stamp)"** and **"Received"** as two named lines when they
+  differ by more than a minute ("Time:" alone was the receive time).
+- **UI-02 — `/admin`, `/admin/servers`, `/admin/brokers`** judge health with the public page's `judge` (15 min,
+  `engineering.HEARTBEAT_STALE_MIN`): STALE with its age, UNKNOWN when never reported; the summary line is counted
+  from judged states; stored cpu/ram/latency are shown only for a LIVE row (they were seed-random); heartbeat
+  times carry year and UTC. **On the box the operator's landing page goes from green to grey/amber — true.**
+- **UI-03 — `/vps` shows "EA running / MT5 running" in green only inside the same 15 min window** the engineering
+  board uses; older = STALE with age, the old values in grey as "last reported"; never reported = UNKNOWN (it used
+  to print red "stopped" and 0 % for a row no agent had ever written). Page and board agree at 14 and 16 minutes.
+- **RM-05 — exposure on `/desk`, `/live`, `/live/journal`, `/three-lane` is the reader's own.** `live_opps.
+  user_exposure` scopes accounts and trades by user IN THE QUERY; `mt5_exposure` (platform-wide) is unchanged and
+  stays the sweeper's read — session cards, the live board's Telegram reconcile and every gate compute what they
+  computed (asserted row for row). **A user with no MT5 account now reads "MT5 UNKNOWN" and BLOCKED on their own
+  pages** (before, they inherited the operator's state): fail-closed, and a product decision for Shyam.
+- **DB-06 — `POST /mt5/{id}/delete` refuses an account that holds a trade or a copier link**, says how many, writes
+  the refusal to the audit log with the actor, and points to Deactivate. An empty account is deleted as before.
+  Limit: Deactivate is weak — a running reporter's heartbeat sets the status back; a soft-delete column is the
+  schema option, not done.
+- Tests: `test_audit_se01_5240.py` (10), `test_audit_tg01_5240.py` (12), `test_audit_ui02_5240.py` (15),
+  `test_audit_ui03_5240.py` (10), `test_audit_rm05_5240.py` (9), `test_audit_db06_5240.py` (4).
+- **Found by this batch and left open (OPEN_ITEMS):** `mgmt.panel` is a second cross-tenant read on `/desk` and
+  `/chart` and feeds decision facts; the live-opportunity Telegram alert carries platform-wide account names and
+  lots; stored session cards size lots from the platform's first master balance; `/api/v1/evidence/context`
+  answers platform-wide; `dashboard.html` shows a trade latency with no age; no node or broker heartbeat sender
+  exists, so those rows can never read LIVE.
+
+## 5.239 — audit batch 1: seven things the platform said or stored that were not true (TG-02, DB-02, MD-01, UI-01, RM-01, API-02, RC-10) and the seeder's production guard (DB-17, code half)
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder or risk limit changes; nothing is
+deleted or edited in the database. Deploy: runbook block **AB1** (rebuilds `app` and `sweeper`).
+**Approval:** Shyam, 1 Dec 19:37 UTC: "you have master audit report so solve that", and 19:50 UTC: "most rules is
+very old so permission approved for better performance" — recorded as his word for the audit's platform items.
+Each fix below has a regression test that FAILS on 5.238. Register: sabuj14eu/brother-developer `docs/audit_2026-11/`.
+
+- **TG-02 — a failed Telegram send is no longer recorded as sent.** `notify_user` returns what happened
+  (`sent` / `failed` + class / `skipped`); the signal's timeline row reads `telegram_sent` ONLY when every attempted
+  send was accepted, otherwise `telegram_partial`, `telegram_failed` or `telegram_skipped`, with attempted /
+  accepted / failed counts and the failure classes (`HTTP 403 ×2`, `no answer (ReadTimeout)`) in the row's payload.
+  A timeout counts as failed and is not re-sent. Rows written before this release keep their old words. A query
+  that filters `stage = 'telegram_sent'` now sees only fully accepted fan-outs. NOT done: clearing a user's
+  `verified` on 403, retries, a per-recipient delivery column (schema).
+- **DB-02 — "stored: true" is true.** `attribution.record` and `spread_history.record_sample` lost an insert race
+  with `db.rollback()`, which discarded the CALLER's pending rows (the signal, the earlier items of a decision or
+  bias batch, the v7 heartbeat artifact) while the route still counted them. Both now use a SAVEPOINT, as
+  `upsert_candles_report` already did. Four routes were affected: `/brain/signal`, `/brain/decision`,
+  `/brain/bias`, `/brain/artifact` (v7_heartbeat). This is one door through which a mirrored row could be lost
+  while the sender was told it arrived (the bot window's note of 1 Dec, §2).
+- **MD-01 — a bar that cannot be a bar is refused, counted and never stored** (both candle doors): NaN / ±inf,
+  a price ≤ 0, high below low, open or close outside low..high, a non-numeric or negative volume or spread. The
+  reply gains `rejected_invalid`, `rejected_reasons` and `rejected_examples` (append-only; no key renamed or
+  removed); `rejected_malformed` now also counts these, so the deployed reporter's "sent N, stored M" stays
+  explained without an agent release. A bad bar never alters the bar already held. NOT refused: off-grid
+  timestamps (a correct 4h/1d series has two seasonal grids — no refusal grid is defined) and old dates (broker
+  history really starts in 1976). The five bad bars already stored (MD-15) are untouched.
+- **UI-01 — the public `/status` page stops calling seed rows "ok".** New read model `services/public_status`: a
+  health word only with a heartbeat inside `engineering.HEARTBEAT_STALE_MIN` (15 min, imported, not copied); older
+  = STALE with its age; never reported = UNKNOWN; brokers (no heartbeat column exists) = UNKNOWN, their seed
+  latency no longer shown. **On the box every node will read STALE (about 129 days) and every broker UNKNOWN,
+  because nothing has ever sent these rows a heartbeat — the page is honest and not green until one exists.**
+  `/admin`, `/admin/servers`, `/admin/brokers` (UI-02) and `/vps` (UI-03) are NOT changed; `public_status.judge`
+  is ready for them. The seeder no longer stamps a heartbeat nobody sent.
+- **RM-01 — the emergency stop is relabelled; what it does is unchanged.** Wording in one module
+  (`services/stop_flag`): the button, banner, notification, Telegram alert (button and the sweeper's auto-trip),
+  new audit rows and three marketing lines now say it is a platform record the v18 and v7 executors do not read,
+  that it stops no trading by itself, and where the executors' own stop is. `docs/DEPLOYMENT.md` said executors
+  poll the flag and that the button halts them — corrected.
+- **API-02 — no one-time secret in a URL.** A new API key, a TOTP seed and an admin's temporary password were put
+  in the Location of a redirect (access logs, browser history). Each is now rendered once in the body of the POST
+  that minted it (`Cache-Control: no-store`); the GET pages no longer read the old query parameters. No store was
+  added (four web workers: an in-memory one would lose the value). A browser refresh on the result page re-submits
+  the POST and mints another — the browser asks first. A source scan test refuses a redirect built around a secret.
+- **RC-10 — the Telegram page no longer shows the last four characters of the bot token** (it travelled in a
+  redirect message and a JSON reply). It shows the bot's public id only.
+- **DB-17, code half — `scripts.seed` refuses a production environment, with no override.** Refused when the
+  settings or this process's `BB_ENV` say production (`prod` and `live` count). **The 53 fixture trades and 80
+  fixture signals already in the journal are NOT touched: the list, Shyam's reading and the quarantine are the
+  next step.** `docs/DEPLOYMENT.md` no longer tells an operator to seed production.
+- Tests: `tests/test_audit_tg02_5239.py` (11), `test_audit_db02_5239.py` (5), `test_audit_md01_5239.py` (34),
+  `test_audit_ui01_5239.py` (7), `test_audit_rm01_5239.py` (5), `test_audit_api02_5239.py` (4),
+  `test_audit_seed_guard_5239.py` (9). 22 existing test files read a new API key from the page body instead of the
+  redirect.
+- **Left open, written in OPEN_ITEMS:** a production bootstrap (plans + first admin) now that the seeder refuses
+  production; `/metrics?token=` (a long-lived secret a scraper may put in a URL); `/api/v1/heartbeat/trade` rolls
+  the session back on a ticket race (looks benign, not verified); a pre-existing test-order dependence
+  (`test_user_approval_5223` before `test_admin_notice_5226` fails 2 tests on 5.238 too).
+
+## 5.238 — the AI chart window: the Terminal's "Ask AI" doors (your own model and key; an opinion, never a signal)
+
+**Schema: THREE NEW TABLES `ai_model_keys`, `ai_chat_turns`, `ai_plans`, created by `create_all` at startup. No
+existing table or column changes. No migration script.** Deploy: runbook block **AA1** (read-only witness), then
+**AA2** (backup -> pull -> rebuild `app` AND `sweeper` -> verify). AA2 carries 5.237 too, so it REPLACES Z1.
+
+- **Why (Shyam, 1 Dec):** "one page so I can add any model with an API key … I will not send picture, AI should read
+  the chart from the terminal … when I ask entry SL TP for gold it analyses and gives entry … this AI page should work
+  in the terminal window". Agreed with the bot window the same day (OPEN_ITEMS, 1 Dec 17:10 UTC).
+- **THE LINE THAT HOLDS:** the AI reads and explains, it never trades. No lane, gate, desk, scanner, webhook,
+  sweeper, executor, Telegram path, v7 or the brain reads these tables — a test reads every file of `app/` and fails
+  if anything outside the AI window's own three files names them. No route turns an answer into an order.
+- **The provider table (in `ai_ledger.py`, re-exported by `services/ai_providers.py`, because the one-door guard allows provider addresses in the ledger only)** — "any model" as one table: Anthropic, OpenAI, Gemini, DeepSeek, xAI, Groq, Mistral,
+  OpenRouter, and "custom" (any OpenAI-compatible server; https and a PUBLIC address only, so a user's request can
+  never make this server call its own database, the Docker network or the cloud metadata address). Pure shaping
+  and reading; the key travels in a header, never in a URL.
+- **`ai_ledger.call_chat`** — the ledger stays the ONLY place that calls a model: every attempt leaves an `ai_calls`
+  row (lane `CHART_CHAT` / `CHART_TEST`). The provider's error BODY is never stored or returned (some echo part of
+  the key in a 401) — only the HTTP status. Cost is left 0 and labelled "user key": it is not the platform's money,
+  so it does not count against the platform's weekly budget; the user's own daily limit per model stops it instead.
+- **The key:** accepted once, `encrypt_secret` at rest, never returned — not even its last characters (audit RC-10).
+  Add, change, key replacement and delete each write the audit log with the actor. Delete wipes the key and keeps
+  the row, so the plans it wrote keep their author.
+- **`services/ai_chart.py` — one question:** the Terminal sends symbol, timeframe, visible range and the levels drawn
+  (never a picture). THIS server builds the numbers from its own store: the research lane's BLIND market context
+  (no bot decision, council or grade — so a plan is the model's own, never an echo), the last closed candles of the
+  chart's timeframe plus 1h and 4h, each part with source, time and FreshnessStatus. The chat has memory (the last 8
+  turns of the thread).
+- **A plan (entry / SL / TP) is an "AI plan - not validated, not a signal":** the model ends every answer with a
+  `PLAN:` line. **REFUSED_STALE** when candles, bias or news are not LIVE (the model is told PLAN_ALLOWED: no and why;
+  a plan it writes anyway is stored as refused and never scored); **INVALID** when the levels are on the wrong side
+  or the entry is more than 3 ATR from the last close; otherwise **ACCEPTED**. Every plan carries the stamps of its
+  data (last closed bar per timeframe, bias and news with freshness, the snapshot fingerprint). Its levels and
+  stamps are written once — an ORM guard refuses an edit or a delete.
+- **Scoring (`ai-plan-score-v1`), on stored CLOSED 15m candles, when the scorecard is read** (not in the sweeper,
+  whose memory is under watch): filled when a bar trades through the entry within 12 h else NO_FILL; stop first when
+  one bar touches both (on the fill bar only the stop is read); TP1 = a win at its R; 24 h after the fill = EXPIRED;
+  a hole in the stored candles = DATA_HOLE, never a result. No costs, no spread.
+- **Scorecard:** per model, never pooled; each model cut by side × with / against the validated bias, n in every
+  cell, LUCK under 20, about 100 to judge, CANNOT SEPARATE is a result. A paper population: it may PROPOSE a rule,
+  only filled trades may justify one.
+- **Routes (session login, NOT under `/api/`, so the CSRF origin check covers every POST):** `GET/POST
+  /ai/models.json`, `POST /ai/models/{id}/update|delete|test`, `POST /ai/ask.json`, `GET /ai/history.json`,
+  `GET /ai/plans.json`. Standard-access accounts are refused (the allow-list holds no button that spends); admin and
+  full-access accounts may use them. The Terminal (2.19.0) is served under this site at `/terminal/` and calls them
+  on the same origin; it holds no key.
+- **The box must reach the provider:** AA1 checks that the app container can open https://api.anthropic.com.
+- Tests: `tests/test_ai_chart_5238.py` (14); `tests/test_ai_ledger.py` (the one-door guard) still passes unchanged — the provider table lives in the ledger.
+- **NOT built:** a picture of the chart (numbers first; the agreement made it optional) and any reading of an AI
+  answer by anything else.
+
+## 5.237 — after the 504s: the sweeper no longer reads "unhealthy"; its memory reading names background threads; one memory line a sweep
+
+**No schema change. No migration.** Nothing the sweep does is changed; the web service is not changed at all.
+Only the `sweeper` container needs rebuilding. **NOT merged until Shyam merges it.**
+
+- **Witnessed after 5.236 (Shyam's pastes, 1 Dec 13:50 and 14:02 UTC):** four web workers of one age at about
+  200 MB each, **0 worker deaths, 0 pool waits, 0 slow pages in 6,671 requests**, no dead processes under the
+  master; the app container at 766 MB (it was 3.0-3.5 GB). The 504s' mechanism is gone.
+- **`docker-compose.yml` — `sweeper.healthcheck.disable: true`.** Docker printed `sweeper | running | (unhealthy)`
+  because the image's HEALTHCHECK asks port 8000 for `/readyz` and the sweeper serves no port. A status that can
+  only be wrong is removed; the sweeper's health is its own last report (admin page; watcher `sweep_cadence`).
+- **`sweeper.timed` files a memory gain under the step AND the background threads alive at that moment.** The
+  first reading said `live_opps.sweep +271 MB` (1,677 -> 1,957 MB in one sweep) while the evidence-lab snapshot
+  was computing for 545 s in another thread of the same process — so that step is NOT yet shown to be the cause.
+- **`sweeper_proc.run_once` logs one `SWEEP MEMORY` line a sweep** (seconds, MB before and after, what gained),
+  so the trend over an hour is in `docker compose logs sweeper` without another release.
+- Tests: `tests/test_sweeper_followup_5237.py` (3).
+- **NOT known yet:** whether the sweeper's memory levels off under its 3 GB limit or climbs to it (block Y3
+  reads the container's restart count and its memory now).
+
+## 5.236 — the 504s: the sweep leaves the web workers and runs in its own process; a worker is no longer killed for a 5 s pause; the economic calendar on a read route
+
+**No schema change. No migration.** No gate, threshold of a lane or engine, recorder, reporter or ingest route
+changes; nothing the sweep DOES is changed. **One new compose service (`sweeper`) and one changed start command.**
+Deploy: runbook block **Y1** (it builds and starts BOTH `app` and `sweeper`), then **Y2** fifteen minutes later.
+
+- **THE INCIDENT (Shyam, 1 Dec: "app signalmash most time 504 Gateway Time-out"), as witnessed on the box (blocks
+  X1 and X2):** the app container at 190-280 % CPU; requests waiting up to 165 s on a route that costs 40 ms; about
+  eight worker deaths in six hours, each logged as uvicorn's own pair "Waiting for child process [pid]" / "Child
+  process [pid] died" — its supervisor KILLING a worker that did not answer a health ping within 5 s. The worker
+  that ran the sweep was 26 minutes old with 26 CPU-minutes and **2.3 GB**; the two workers that never swept were
+  sixty hours old at about 500 MB. The sweep ran as a thread in whichever worker won a file lock; that worker
+  grew, paused, was killed with every request it held, and the lock passed to its replacement — 85 times in sixty
+  hours (the 85 dead `python` processes under the master are the helpers those workers left behind).
+- **`app/sweeper_proc.py` + compose service `sweeper`:** the same `sweeper.run_sweep`, the same 60 s pause, in a
+  process that serves no request. `init: true`; **`mem_limit: 3g`** — why a sweep gathers that much memory is NOT
+  known yet, so if it outgrows the limit the kernel stops that container only and compose starts it again; the
+  box, the database and the web workers are not touched. The `app` service runs with `BB_SWEEPER_ENABLED=false`.
+- **`--timeout-worker-healthcheck 30`** in the image's command (uvicorn's default is 5): a threshold moved on
+  purpose and for this reason only — a busy worker is not a hung one, and the kill drops live requests.
+- **`sweeper.timed` notes memory with time** (`rss_mb`, from /proc): the watcher `sweep_cadence` now also prints
+  the sweeping process's memory before and after, and which steps gained it. That is the next finding, not a fix.
+- **The admin page's sweeper line** comes from the sweep's own last report (`sweeper.process_status`: UP / STALE
+  after 10 minutes / UNKNOWN), no longer from the `BB_SWEEPER_ENABLED` switch (a status from a setting).
+- **`BB_TERMINAL_STATUS_PATH`** (set by compose to the shared `feedstate` volume for both services): the copy
+  status of 5.235 is written by the sweep and read by the page — now two containers.
+- **`GET /api/v1/news/calendar?hours_back=&hours_ahead=&impact=`** (key or brain secret; read-only; rule
+  `news-calendar-v1`): the stored economic events with the feed's own `forecast`, `previous`, `actual` (null =
+  UNKNOWN) and `calendar.state` FRESH / STALE / EMPTY / UNKNOWN. Shyam: "tell terminal make news like tradingview".
+- **`deps.api_key_auth` writes `last_used_at` at most once every 300 s.** Every API call used to UPDATE and COMMIT
+  the key's row: 131,711 writes of two rows in the six hours read.
+- `scripts/ea_context_cut.py` (25 Nov, read-only, block W1) rides along; it is imported by nothing.
+- Tests: `tests/test_sweeper_proc_5236.py` (6), `tests/test_calendar_and_key_write_5236.py` (3),
+  `tests/test_ea_context_cut_5234.py` (5). One real sweep was run through the new entry point on a seeded database.
+- **NOT verified here:** the two containers on the box; that 3 GB is enough for the sweep to finish its rounds
+  between restarts; that the 504s end — block Y2 reads worker ages, deaths, slow pages and the sweep's memory.
+  **NOT fixed:** why the sweep gathers memory; the 539 dead processes under `cryptohunter`; the Terminal's and the
+  reporter's request rates (asked of their windows).
+
+## 5.235 — Terminal v18 signals: the Terminal's recalculated Pine v18.12 fires, recorded here and measured on the platform's own candles
+
+**Schema: ONE NEW TABLE `terminal_v18_signals`, created by `create_all` at startup. No existing table or column
+changes. No migration script.** Deploy as always: backup -> pull -> rebuild -> verify logs. One new optional setting,
+`BB_TERMINAL_KEY` (see below); without it the copy does nothing and the page says NOT CONFIGURED.
+
+- **Why (Shyam, 28 Nov):** "this should automatically send signal to signalmesh and signalmesh record that … after a
+  week we can check performance … main future plan no more pine signal if this work, because cost minimise". The
+  SignalMesh Terminal 2.18.0 (sabuj14eu/DESKTOPINTERFACE, `docs/V18.md`) recalculates the Pine v18.12 on this
+  platform's own closed candles for every live asset and records each fire with the Pine's alert string.
+- **`services/terminal_v18.pull`**, run once a minute by the sweeper (fail-soft: the terminal being down costs this
+  step only): GET `{BB_TERMINAL_URL}/api/terminal/v18/signals` with the operator header `X-Terminal-Key`, insert each
+  fire not yet held. The terminal is read with GET only; it cannot write here, and nothing here writes to it.
+- **`terminal_v18_signals` is its OWN table — never `signals`.** These fires came from no TradingView alert and no
+  council, and no lane, gate, desk, executor or Telegram path reads them (Iron Rule 1). Kept apart so the two
+  populations can be compared, never pooled (Evidence Authority). Append-only: an ORM guard refuses UPDATE and DELETE.
+- **Performance is measured, not stored**: `/terminal-signals` (nav: Workspace → Terminal v18 Signals) scores every
+  fire from the platform's stored CLOSED candles with the terminal's own score-v1 rule (restated in the module so
+  the two sides are two witnesses): SMART_SCALP entered at the close, PULLBACK a limit entered by a later bar; stop
+  first when one bar touches both; TP2 implies TP1; 48-bar horizon (12 h on 15m). Per engine and symbol, LIVE and
+  BACKFILL apart, win rate and average R with the Evidence Law word (LUCK under 20, about 100 to judge). Phone
+  layout: cards instead of the wide table.
+- **`BB_TERMINAL_URL`** defaults to `http://signalmesh-terminal:8090` (the terminal container on the same Docker
+  network). **`BB_TERMINAL_KEY`** = the terminal's COLLECT key (`SMT_V18_COLLECT_KEY`, terminal 2.18.0): it opens
+  `GET /api/terminal/v18/signals` and no other terminal route — never the terminal's operator key. Generated once on
+  the box and written to both `.env` files without being printed.
+- **Fixes from the independent audit before release (28 Nov):** the 48-bar horizon counts STORED bars (a market
+  break no longer leaves a fire OPEN forever); a HOLE in the stored candles (not a weekend, not a <= 2 h daily
+  break) reads DATA HOLE and is never scored (Freshness Law); a push is not delivered until counted — the terminal's
+  total is compared with the rows held and an older backfill is re-read; the copy status is a heartbeat shared by
+  every worker (a file beside the sweeper lock) with its age, STALE after 5 minutes; one candle query per series,
+  not per fire; avg R shows its n; "TP1 → EXPIRED" is named; malformed rows are skipped and counted; levels on the
+  wrong side read NOT SCORABLE; the terminal's error text is shown to admins only.
+- Tests: `tests/test_terminal_v18_5235.py` (12): copied once into its own table and never into `signals`; append-only;
+  terminal down / unconfigured never raises; the collect key travels in a header; the scoring rules; horizon across a
+  break; a hole is never a result; wrong-side levels; TP1 → EXPIRED; counts compared and an older backfill re-read;
+  a malformed row skipped; the page with the sample-size word; the page needs a login.
+- **Not verified here:** the page's look (the sandbox cannot load the page's stylesheet); the copy against the real
+  terminal on the box; parity of the terminal's fires with the real Pine (`scripts/v18_parity.py` in the terminal repo).
+
+## 5.234 — whose plan is it: the "brain plan" is the brain's own row; the EAs' newest plan is shown beside it under its own name
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes;
+nothing is written. One read model, one page, one optional query parameter. **Merged on Shyam's word of 25 Nov** ("No ask me do what is best token nearly end") —
+the full suite ran here (2,147 passed); GitHub's own runners still start no job.
+
+- **The fault (Shyam, 25 Nov: "Live brain trading it is not generate signalmash brain. it is come from EA").**
+  `brain_view._plan` took the newest signal of ANY sender with status pending / approved / executed and the page
+  called it "Latest brain plan". The NRTR EAs post several hundred plans a day under system `NQ-EA`; neither they
+  nor the MT5 EA sensor (`mt5`) go through the council. So the "brain plan" was the EA's nearly always. The
+  Terminal's BRAIN PLAN quotes this rule and reads `/api/v1/signals` (the newest rows of every sender), so it showed
+  the same. One sender's fact under another sender's name.
+- **`brain_view._plan`** now reads system `v18` only, and says who the sender is (`sender`); a session caller's
+  call (id `SC-…`, mirrored by the brain under v18) is named as the caller's — and NOT as paper: block U2b on the
+  box showed 24 `SC-` signals with the executor's own closed-trade reports, against the constitution's word. A symbol only an EA posted for has NO brain
+  plan (NEVER_POSTED) — not the EA's.
+- **`brain_view._other_plans`** (new key `other_plans` on the view): the newest plan of each OTHER sender for the
+  symbol, one row a sender, under its own name, with LIVE / STALE by the same 12h lifecycle and the reward ÷ risk
+  to the first target computed from the three prices. Printed under the plan box as "Other senders' newest plan —
+  NOT the brain's".
+- **`GET /api/v1/signals?system=`** — optional, exact (`v18`, `mt5`, `NQ-EA`). Without it the answer is unchanged.
+  The Terminal is told (`docs/MESSAGE_TO_TERMINAL_2026-11-25_C.md`).
+- **The labels claim nothing they cannot know.** A v18 row says "decided by the brain", not "judged by the
+  council": the bot side's journal (25 Nov) shows two dispatch modes, `council_live` and `pinetrust_live` (the
+  grade path, no council) — 16 of the 24 executed session-caller calls took the second.
+- Tests: `tests/test_whose_plan_5234.py` (6). Run here: the full suite — see the line below.
+- **Not verified here:** the look of the new lines on `/brain-view`; that the EA's rows on the box carry the
+  statuses this rule reads (block U2a reads it); the Terminal's side.
+
+## 5.233 — the long-term position card (desk page, Evidence Board, a read route for the Terminal); the sender cards on a read route
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes; no
+candle is written, moved or deleted. One read-only card on two pages; three read routes. **Merged with 5.232 on
+Shyam's word of 25 Nov** ("2 yes approved … just finish emergency work and marge").
+
+- **Why (Shyam, 25 Nov, showing a public "accumulation radar" for Bitcoin).** "we try to make forecast card 2/3 times
+  fails so if you can make and show on desk page or somewhere and terminal can take and show each asset under
+  indicator tab … we need card forecast for Evidence Board also." The earlier attempts failed for a reason this
+  platform measured: its own tests of calling tops and bottoms ended NO ROBUST EDGE (Turning Point, 19 Nov). A
+  card that prints a direction without an edge would lie with confidence, so this one measures and does not
+  predict — and says so on its face.
+- **`services/position_card.py`, rule `position-card-v1`.** Per asset, from this platform's own CLOSED DAILY candles:
+  price ÷ its 200-day average (with the share of days in our own history on which that ratio stood lower than
+  now); price ÷ its 200-week average; the weekly RSI (14, Wilder); its place in the 52-week range; how far below
+  the highest bar WE HOLD, and how many days ago that was — said as "the history stored here", never as an
+  all-time high.
+- **What it refuses.** A score, a "confluence" count, a BUY or SELL word, a colour. Those lines are all computed
+  from one price series: several of them agreeing is one fact seen several ways. A line that cannot be computed
+  reads UNKNOWN (under 200 closed daily bars no 200-day figure is shown — the floor never lowers); a series whose
+  newest daily bar is more than five days old is STALE and prints no reading. A fault is a card that says so.
+- **Where it shows.** The desk page, under everything else, for the selected asset; the Evidence Board, as section
+  E, one card per asset with a daily series (retired ones left out) — beside the macro and geopolitical evidence
+  and added to neither. Each asset's card is cached for a quarter of an hour.
+- **For the Terminal:** `GET /api/v1/market/position?symbol=` (one card, with the usual market block) and
+  `GET /api/v1/market/positions` (every asset). And, on Shyam's yes of the same day, **`GET /api/v1/sources/senders`**
+  — GROUP S of `/sources` exactly as the page draws it; `loaded: false` while the cards are still being counted.
+  It holds no pooled figure to quote.
+- **What it is not, and what would make it more.** Nothing reads it — no gate, lane, engine or bot (a test searches).
+  Whether any of these lines says something about what price does NEXT is a Model Lab question: out-of-sample,
+  with a holdout, able to end NO ROBUST EDGE. That work is not in this release and is not promised by it.
+- **A test that failed for being right.** `test_security_verify_5225` asserted that the text "0 routes asked" does
+  not appear — meaning "no check asked zero routes". With three read routes added the key check asked 50 and
+  refused all 50, and "50 routes asked" contains that text. The check is now written as a whole number. No gate
+  changed and nothing was let through: the security run itself read PASS on that line.
+- **Tests:** `tests/test_position_card_5233.py` (7). Full suite: 2,140 passed and that one failed in the full run;
+  after the correction its file passes (9), so 2,141.
+
+## 5.232 — what the first reading of GROUP S on the box showed, and two things the Terminal found in our source
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes; no
+candle is written, moved or deleted. Two cards say what is true of their own sender; one key is APPENDED to the
+market routes; one label on the desk page is corrected. **A draft — not merged, not on the box.**
+
+- **Pine's signals are typed by their id.** On the box all 741 Pine v18 signals fell on one line, UNKNOWN: the card
+  looked for the type in the payload's `type` and `signal` keys, and the brain's mirror of a Pine alert carries
+  neither (its keys were read on the box, 25 Nov — none names a type). The id does: `PB-SELL-20261125103000`. So
+  where the payload names no type, the letters before the id's first dash are the line — printed as the sender
+  wrote them, `PB- (id prefix)`; only the two prefixes this platform already documents are spelled out
+  (`SS-` SMART_SCALP, `SC-` session caller). We had assumed where the type lives instead of reading a row.
+- **The MT5 EA sensor's card says its own sentences.** 5.230 printed the council's — "the council decides", "the
+  brain's journal word" — for a sender that posts its own events straight to this platform (OPEN_ITEMS, 14 Oct;
+  on the box its status words are cancelled / closed / pending). The builder now takes those sentences from its
+  caller, so one sender's cannot be printed for another. The third instance of that fault in three days, and the
+  first one closed in the code's shape and not only in its words.
+- **`retired` on every `/api/v1/market/*` answer** (append-only; asked by the Terminal). `null`, or `{since, reason}`
+  — the record of `engineering.RETIRED_SYMBOLS`, unchanged. No route said a symbol was retired, so the Terminal
+  read US10Y as a quiet market. A record without a date or a reason retires nothing (fails closed), as before.
+- **The desk's bias check no longer says "neutral/unavailable".** Found by the Terminal window reading our source:
+  for a bias with no word the label printed NEUTRAL and NO WORD in one phrase. It now reads "has no word — NOT
+  VALID, which is not neutral". The check's verdict (`ok`) is untouched; this is its label only.
+- **Tests:** `tests/test_terminal_asks_5232.py` (3), `tests/test_signal_senders_5230.py` (the id prefix on both
+  readers; each sender's own sentences). Full suite: 2,134 passed.
+
+## 5.231 — what the box's own read (Q1, 24 Nov 22:54 UTC) showed: the recorder reads its stored rows once; a stop the sender's row says was moved is MOVED; the EA's card is one grouped read
+
+**No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; no candle is
+written, moved or deleted. What the recorder WRITES does not change. **A draft with 5.229 and 5.230 — not merged, not
+on the box.** Each item is one line of Shyam's paste of Q1.
+
+- **W8 — the recorder's remaining cost was 1,699 small questions.** After 5.228 the pass measures 11 of 1,699
+  pairs and skips 1,688 — and still asked the database, pair by pair, which row was stored: 7.7 s for the pass
+  with 0.1 s of measuring, and 39 to 68 s inside a sweep. `reaction._newest_stored` reads the stored rows of the
+  thirty days ONCE and picks the newest per (event, asset), the same choice `.order_by(created_at.desc()).first()`
+  made. The test that runs the old loop beside the new one over four passes still holds: identical rows.
+  **Not claimed: the sweep's new length.** On the box it read 152 s outside the nightly dump and 194–253 s inside
+  it, with `collector.record_all` (54–75 s) now the largest step; that step is not touched here.
+- **W7 — the NQ-EA's stop was MOVED, and the row itself says so.** `NQ:XAGUSD:NQ-P1795557600`: armed 20:20 UTC with
+  its stop at 41.09 (the right side of a SELL at 40.899), placed, filled 20:55, and at 21:04 posted `sl_moved` with
+  the stop at 40.882 — a lock below the entry. The row carries `risk 0.191`, the plan's own stop distance, and
+  entry + risk is exactly 41.09. So `health_report` D3 now reads the row's own `risk`: when it puts the plan's
+  stop on the right side and the stop shown is another, the sender moved it — named as moved, not failed. A row
+  with no `risk` (v7's) says nothing of the kind and still fails; a `risk` equal to the distance shown proves it
+  was sent that way, and fails. **Three verdicts in two days on one shape of row** — excused by a story (5.226),
+  failed with another sender's fact (5.227), failed as unknown (5.229) — and the answer was on the row all the time.
+- **The EA's card is one grouped read.** W7 counted 11,635 NQ-EA signals in thirty days — the EA is by far the
+  largest sender. `signal_senders` no longer brings its payloads out one by one: the database groups them by the
+  EA's own words and each group is counted n times through the read model's own classification; the row-by-row
+  read stays as the fallback, and a test holds the two equal. The card for a REAL account says so in words.
+- **The EA's card is named for what it is.** System `NQ-EA` is Shyam's three NRTR EAs — metal, crypto, forex — on
+  his own account (this file's own record of 10 October, which we had not read before asking the bot side whose
+  it was). The card says so, says they run outside the brain, v7 and every gate, and gains a third table: **one
+  line per EA, by the magic number and version on its rows.**
+- **`scripts/senders_check.py`, read-only** — the first witness of GROUP S on the box's own database: whether each
+  grouped read works on PostgreSQL or falls back (with the database's own error), and every card with its lines.
+  The tests run on SQLite; this is how the difference is seen instead of assumed.
+- **GROUP C, one sentence.** The real account's text said no card measures anything that trades there. The NQ-EA
+  names its account mode as real on its own rows and now has a card in GROUP S; the sentence says that, and that
+  the rows do not state which login it is.
+- **Tests:** `tests/test_followup_5226.py` (the moved stop, and a `risk` that proves nothing moved),
+  `tests/test_signal_senders_5230.py` (a group of n is n plans; the two EA readers equal; the box check),
+  `tests/test_reaction_skip_5228.py` unchanged and passing. Full suite: 2,131 passed.
+
+## 5.230 — `/sources` gains GROUP S, the signal senders: a card for Pine v18, for the MT5 EA sensor and for the NQ-EA
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes; no
+candle is written, moved or deleted. One page gains one group; nothing on it decides, arms or reaches a bot.
+**A draft — not merged, not on the box.**
+
+- **Why (Shyam, 2026-11-24, on `/sources`).** "there have 2 EA send signal to web. so that performance i want to see,
+  also i want to see card pine v18 also … all different, because then we can take their decision and update
+  signalmesh for best performance." The page had one card per source of TRADES. Pine was on it only as the
+  council's trades (A1), the MT5 EA sensor only as the trades an arm took on its alerts and a count of rows (A6),
+  and **the NQ-EA — the metal scalper that has journaled its own plans here since 5.106 — had no card at all.**
+- **GROUP S — SIGNAL SENDERS (`services/signal_senders.py`, rule `signal-senders-v1`).** One card per sensor, from
+  its own rows in `signals` and nothing joined to them: **S1 Pine v18** (system `v18`, the session caller's rows
+  left out), **S2 MT5 EA sensor** (system `mt5`), **S3… NQ-EA**, one card per account mode (demo / real / not
+  stated). Each card: what was sent, on how many days, what became of it in the row's own status word, how many
+  have an outcome and how many do not, the first and the last row.
+- **No headline win rate, on purpose.** The page's first law is "one cell, never a pool". A sensor fires several
+  kinds of signal and each is its own strategy (the constitution: PULLBACK is validated; SMART_SCALP's grades
+  are anti-predictive), so a pooled rate would be the number the page exists to refuse. The rates are in two
+  tables per card — **by signal type** (for the EA: **by plan kind**) and by instrument — one line per cell, each
+  with its own count, Wilson interval, Evidence word and one neutral reading. No line is added to another,
+  ranked, coloured or called best.
+- **What an outcome is, said on the card.** For Pine and the MT5 sensor: the brain's own journal word for a signal
+  it traded — a signal the council rejected has none, so a line's rate is "of those traded and closed", and the
+  rejected ones are counted as WITHOUT an outcome, never as losses. For the NQ-EA: the EA's own word for its own
+  plan, read by `ea_performance` unchanged (a win is "reached TP1", a loss is "hit SL" or a false break; a plan
+  that never filled is neither).
+- **No R is stored for a signal, so the break-even is the PLANNED one and is labelled so:** 1 ÷ (1 + the average
+  planned reward-to-risk of the rows), assuming a win pays its first target in full and a loss its whole stop;
+  costs are in no figure. A measured break-even and a net are UNKNOWN and are not printed as 0. Each card says
+  where the MONEY of its alerts is (A1, A2, A4 for Pine; A6 for the MT5 sensor); for the NQ-EA money is UNKNOWN
+  here — the platform joins no ticket to an EA plan.
+- **Cheap, and it cannot take the page down.** Pine and the MT5 sensor are ONE grouped read each — the database
+  takes the type words out of the payload, no payload leaves it; if a database refuses that read the same rows
+  are read one by one (a test holds the two equal). A fault is caught and shown as a named fault in the group;
+  a snapshot computed before this release reads NOT LOADED YET, never an empty group; every card and row is
+  completed against one shape where it is served (the lesson of 5.218).
+- **Not verified here: the look.** The page styles itself from a script this environment cannot load, so the
+  group was read as unstyled HTML with sample rows — every card, table and sentence present — and not as it
+  will appear. The first look on the box is the test of that.
+- **Tests (`tests/test_signal_senders_5230.py`, 9):** types kept apart and a side not taken for a type; the planned
+  break-even and UNKNOWN without a plan; the session caller's rows left out of Pine's card only; rejected is not
+  a loss; the EA per account mode with its own words; stored rows reaching their own card; the two readers
+  equal; the fallback and the named fault; the page rendered strictly with no control and no ranking word; an
+  old snapshot and a thin card. Full suite: 2,130 passed.
+
+## 5.229 — the health report speaks per sender; three read-only sections for what the first night on the box left open
+
+**No schema change. No migration.** No gate, threshold, lane, engine, recorder, reporter or ingest route changes; no
+candle is written, moved or deleted. One report line is split in two; one read-only tool gains three sections.
+**A draft — not merged, not on the box.** From Shyam's paste of P2 (24 Nov, 22:16 UTC), the first reading of 5.228
+on the box, and the bot side's fifth note.
+
+- **A FAULT OF OURS, one day old: `health_report` D3 said v7's fact about another sender's row.** 5.227 printed,
+  beside every stop found between the entry and the target, "v7 reports the stop AS PLACED and never rewrites
+  it". On the box that night a second such row appeared — `NQ:XAGUSD:NQ-P1795557600`, system `NQ-EA`, SELL, entry
+  40.899, sl 40.882 — and the line said of the EA what only v7's journal had established. The EA posts the same
+  plan again on every event (armed, filled, tp1 …), so on ITS rows a stop that moved is entirely possible; whether
+  this one moved or was sent that way is not known here. The line is now one sentence per sender: v7's keeps its
+  words; any other system's says that it is NOT established and where the answer is read. Both still fail — a
+  shape that should not be is a finding to ask about — and neither is explained by the other's fact.
+- **`scripts.reply_witness`, three sections (`--only W6,W7,W8`), read-only:**
+  - **W6** — the broker's contract as `instrument_specs` holds it, for the eleven instruments the bot side asked
+    for (BTC, ETH, LTC, XRP and seven currency pairs) and the three it has witnessed. The table is written by the
+    reporter's heartbeat; the tool says so, and says "NO ROW" where nothing was ever witnessed.
+  - **W7** — every signal of thirty days with its stop on the wrong side, with what the SENDER's rows say: the
+    payload's own `risk` beside |entry − sl|, its event and status words, and every post of that signal with the
+    stop each carried. One stop on every post was sent that way; a stop that changes between posts was moved.
+  - **W8** — what the reaction recorder still measures on every sweep after 5.228: the pairs, by reason, with the
+    seconds each group costs. It measures and discards; a test counts the table before and after.
+  The tool's last line now carries the version and the time, because three pastes in one evening lost their
+  first lines.
+- **Tests:** `tests/test_reply_witness_5227.py` (four added, 11), `tests/test_followup_5226.py` (the D3 test also
+  holds the per-sender line). Full suite: 2,121 passed.
+
+## 5.228 — the reaction recorder asks before it measures (the slow sweep); what it writes does not change
+
+**No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; no candle is
+written, moved or deleted. One function of one outcome recorder is changed, and the change cannot alter a row it
+writes. **On Shyam's word of 24 Nov ("so finish 1 to 4 then marge"), merged together with 5.227.**
+
+- **Why.** On the box `reaction.record_reactions` took 204 s of a 332 s sweep (K3, 24 Nov). It ran `measure_event`
+  — four or five reads of the candle table — for EVERY (event, asset) of the last thirty days on every sweep, and
+  only then looked at the stored row and wrote nothing. The sweep runs in a thread of one of the four workers, so
+  that cost was late lane resolution (late evidence), slow pages on that worker (`evidence/context` up to 23.3 s,
+  `/dashboard` 69.3 s once) and a bias read on the bot side whose 15-second limit was only luck away.
+- **Why "skip a complete row" was not enough, found while writing it.** The first design skipped a stored row whose
+  two macro legs are both counted. On the box that skips almost nothing: US10Y is retired (no bar since 27 August),
+  so EVERY row of the last thirty days carries a yield leg that reads UNKNOWN — each one "could still be upgraded"
+  in principle, and each one was re-measured every minute for a leg that can never arrive. The retired leg, not
+  the complete rows, is where the time went.
+- **What it does now.** `_upgraded_legs` is read backwards. A stored row can be superseded only when (a) a leg it
+  holds as not-counted measures as counted now, or (b) its yield leg reads OK on note-price bars and measures as
+  CONVERTED now. Both need the fresh leg to come back counted, and `_leg` can only do that when the macro symbol
+  has at least one bar around the event. So the pass reads the bar TIMES of DXY and US10Y once (5m and 15m, the
+  thirty days), and a stored row whose candidate legs have no bar inside the widest window any timeframe would
+  read (240 minutes before, 35 after) is not measured. Every other pair — never recorded, or with a missing leg
+  that now has bars — goes through `measure_event` exactly as before, and `_upgraded_legs` still decides.
+- **What is written does not change; `reaction-v1` is not renamed.** Same rows, same values. One difference in
+  TIME, said plainly: the macro bars are read at the start of the pass, so a bar that arrives while the pass runs
+  upgrades its row on the next sweep, a minute later, not this one.
+- **What it does NOT fix.** A pair that has never produced a row (an asset with no candles, an event with no bar
+  under it) is still asked every sweep, as before — skipping it could change what is written the day its bars
+  arrive. How many of those the box holds is not known; `sweep_cadence` says after the deploy (runbook P2), and
+  the number it prints is the measurement. Nothing is claimed about the sweep's new length until then.
+- **Tests (`tests/test_reaction_skip_5228.py`, 3):** the implication for every combination of seven stored and
+  seven fresh states on both legs and three kinds of stored yield base (7,203 combinations: whenever the old rule would
+  supersede, the skip names that leg); the window is never narrower than `_leg`'s on either timeframe; and the
+  old loop, copied into the test, run beside the new one over four passes on the same tables — a complete row, a
+  blind row with no feed, a blind row whose feed arrives, a pair never recorded, an open window: identical rows,
+  fewer measured. A deliberate break of the skip fails the first test. Full suite: 2,117 passed.
+
+## 5.227 — a stop between the entry and the target is a WRONG stop, not a moved one; the second server's backup key opens ONE door; the read-only counts the bot side asked for
+
+**No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; nothing here
+reads a signal or a level, and **no candle is written, moved or deleted**. One report line is corrected, one
+host-side program and one read-only tool are added, one Windows script is reworked. **A draft — not merged, not on
+the box.** It answers the bot side's reply of 24 Nov (their W1, W2 and L1 blocks of 19:43–19:45 UTC), which Shyam
+relayed the same evening with the words "Please solve".
+
+- **A FAULT OF OURS, CORRECTED: `scripts.health_report` D3 called a wrong stop "MOVED INTO PROFIT".** The box's one
+  odd signal (`v7-GBPUSD:AL-BUY-GBPUSD-1793151900`, BUY, entry 1.32977, sl 1.33, received already closed) has its
+  stop above its entry. 5.226 reasoned that such a stop "cannot exist before the fill", named it a break-even move,
+  and stopped failing it — an inference from a shape, and wrong. The bot side read its journal and its code: the
+  stop was 1.33 **when the order was placed** (`core/sl_engine.py` rounds every stop to two decimals; it meant
+  1.3294), the break-even move never rewrites the stop v7 reports, and so on every v7 row `sl` is the stop as
+  placed. From 5.227 the row FAILS again, as the first production run had it, and the line beside it says what it
+  is and that it is NOT a break-even or trailed stop. **The health report will print one FAIL in D3 until that
+  signal is 30 days old (27 Nov, 02:08 UTC). That FAIL is true; the correction of the stop engine is the bot
+  side's and Shyam's (stops are P0).** The test that held the wrong reading is rewritten and says why.
+- **`scripts/offsite_door.py` — the only thing the Windows box's backup key can run.** 5.226's pull script used
+  `scp`. The bot side read the Windows box: OpenSSH 9.5, whose `scp` speaks SFTP, so the key's line on the Linux
+  box would have had to allow SFTP — and an SFTP key that may write its receipt back may write ANY file of its
+  Linux user (`authorized_keys`, this checkout, the brain's, v7's). A key without a passphrase, kept on the
+  machine the executors run on, must not be that. The key now gets no SFTP, no terminal and no forwarding
+  (`restrict`), one source address (`from=`), and this program as its forced command. It answers three words:
+  `last` (print LAST.json), `get` (stream the ONE dump LAST.json names, and only if the last run was good),
+  `receipt` (read at most 4 kB of JSON, keep six checked fields, write OFFSITE.json). Anything else — another
+  word, any argument, a path — is refused and logged. **The copy is slowed here to 4 MB a second** (their fourth
+  point: it shares the line the orders use); the caller cannot raise it. It runs on the host with the system
+  Python and imports nothing of the platform. The receipt is still not believed on its word: the watcher compares
+  it with the dump's own sha256, and a test stores a receipt with another sha256 and reads AMBER.
+- **`scripts/offsite_pull.ps1`, reworked for what the Windows box turned out to be** (their four points, each
+  taken): no `scp`; a known-hosts file of its own, written once by hand from a fingerprint read on both boxes —
+  the script refuses to start without it and passes `StrictHostKeyChecking=yes`, because `BatchMode` cannot answer
+  the first-connection question; the dump is read as BYTES from the process (PowerShell 5.1's `>` re-encodes a
+  program's output as text and would have damaged every copy — the sha256 check would have refused it nightly);
+  the account is Administrator, the one every service there already uses. **Still NOT TESTED: it was written where
+  there is no Windows.** What is held by a test: it calls no `scp` or `sftp`, and speaks only the door's three words.
+- **`scripts/reply_witness.py`, read-only — our count beside each of theirs.** W1: their 25 one-hour bars (five
+  instruments, one of each class, 26–30 October), found in our table BY THEIR FOUR PRICES, with the stamp we hold
+  each under beside its true hour. W2: which of our VIX timeframes prints December's numbers (20.02 in the hour
+  13 Nov 16:00; 21.57 in the hour 16 Nov 20:00), and five bars from before the roll for them to lay their own
+  beside. W3: v7 signals with the stop on the wrong side, GBPUSD by its stop, whole-cent stops by instrument.
+  W4: the platform's paper lane PLANS (`lane-cells-v2`) on GOLD, US100 and SILVER, by side and by the bias on the
+  plan's first resolved bar, cut FOUR ways — WITH, AGAINST, NEUTRAL, NOT VALID — with n and distinct days in every
+  cell and the Evidence word beside it; for 22–24 Nov, the last 30 days with and without the clock-change week,
+  and all time. W5: first bar, last bar and count of every 1h, 15m and 5m series — the depth a re-send should
+  reach. It SELECTs and prints; a test counts four tables before and after and searches the file for a write.
+- **Added the same evening, after the bot side read the draft and the box answered L1 (still the draft):**
+  - `scripts/offsite_pull.ps1` is **plain ASCII**. Windows PowerShell 5.1 reads a script without a byte-order mark
+    in the machine's code page; the long dash is E2 80 94 there and 0x94 is a curly quote it takes as a double
+    quote, so five `Fail "…"` strings ended early and the file would not have parsed (the bot side read the bytes).
+    A test refuses any byte above 127. It also calls `ssh.exe` by its full path, not a scheduled task's PATH.
+  - **`GET /downloads/offsite-pull.ps1` and `.sha256`** (`_AGENT_FILES`): the Windows box has no checkout, and a
+    file reaches it the way the reporter does, with the hash computed from the same bytes. The script holds no
+    secret. Served as `text/plain`.
+  - `scripts/reply_witness.py`: W2 now asks whether the bar that holds the high CONTAINS December's hour (on the
+    box it called the 4h bar of 13 Nov 14:00, high 20.02, "neither" — the label was wrong, the data was not); W3
+    prints every system column with its count, so no row is silently outside it.
+  - `tests/test_bias_word_5227.py`: the desk route gives a bias word — neutral, bullish or bearish — only when
+    the bias is LIVE; a stale or absent bias leaves the route with no word. It answers the bot side's question
+    about its nine "neutral" reads, and it is the join their new `bias_class` rests on.
+- **What this release does NOT do.** It does not fix the slow sweep (`reaction.record_reactions` — still on
+  Shyam's word); it does not send, move or delete a candle; it does not install the off-site pull (the
+  `authorized_keys` line is written only after the Linux box's own `sshd` has been read — runbook L1).
+- **Tests:** `tests/test_offsite_door_5227.py` (27), `tests/test_reply_witness_5227.py` (7),
+  `tests/test_followup_5226.py` (one rewritten), `tests/test_bias_word_5227.py` (4). Full suite: 2,114 passed.
+
+## 5.226 — a nightly backup that is verified, counted and watched; a restore drill in its own container; the candle history audit; the admin notice test
+
+**No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes; nothing here
+reads a signal or a level. One watcher is ADDED to the health board (`backup_freshness`); four tools are added or
+rewritten. A second watcher is added (`sweep_cadence`) and each sweep is timed. **Merged on Shyam's word of 24 Nov ("after
+finish marge")**, after his pastes of H1, H3, H4, H5 and H6 were read. The line is runbook K1 — it also sets the
+platform's own address in `.env` (it was the example address) and saves the old container's log before replacing it.
+
+- **Why (Shyam, 2026-11-24, after 5.225 printed `5.225 production` and the security run ended FAIL 0).** Six items
+  "before SignalMesh is declared production-ready": a scheduled backup with retention, integrity verification,
+  failure notices and a copy off the server — top priority; Telegram notices for the admin account; the sweeper,
+  the six exceptions and the host web server; the restore drill and the page timings, in a quiet period, memory
+  watched, isolated; the historical candles with instruments, timeframes, exact dates and counts; one final table.
+  "Do not delete or overwrite historical records without a verified correction plan." Nothing is.
+- **`scripts/backup.sh`, rewritten.** The script that stood there dumped, deleted by AGE (`find -mtime +14
+  -delete`), verified nothing and told nobody — a job that stops, or starts writing broken files, deletes its own
+  last good backup on day 15. Now: the dump (custom format, lowest CPU priority) is written to `.partial`; it is
+  renamed only after `pg_restore --list` has read its table of contents and found the tables that must be in it,
+  and it is not under 60 % of the previous good one; a sha256 is written beside it; **retention is by COUNT of
+  verified files, never by age**; a failure writes `LAST.json`, tells every admin through the platform
+  (`scripts/backup_alert.py`) and deletes nothing. One run at a time (`flock`); refuses to start without room on
+  the disk. It touches only `backups/nightly/` — never a hand-made `pre-*` file.
+- **OFF THE SERVER is a setting, and until it is set the job says so.** With `backups/offsite.env` naming an
+  rclone remote, the verified file is copied and its SIZE IS READ BACK from the remote ("the upload returned 0" is
+  not "the file is there"; a test makes an upload that succeeds and leaves an empty file). Without it `LAST.json`
+  reads `NOT CONFIGURED — this backup exists only on the server it backs up`. Which remote is Shyam's decision
+  (cost, account, where the passphrase lives); the dump holds password hashes, addresses and the encrypted MT5
+  credentials, so the remote must encrypt on this side.
+- **`backup_freshness`, the tenth watcher** (`services/engineering.py`). On 24 Nov nothing had failed — the job did
+  not exist, and nothing can report its own absence. So the backup is judged as every feed here is: by the AGE of
+  the newest VERIFIED file. UNKNOWN (never GREEN) before any backup exists; AMBER at 26 h, RED with an incident
+  at 50 h or when the last run failed; and **AMBER while the backup exists only on this server** — good is not a
+  pass. It reads a directory and one JSON file; it runs nothing.
+- **`scripts/restore_drill.sh`.** The V5 block restored into a scratch database INSIDE the production PostgreSQL —
+  the live server's memory, WAL and checkpoints, on a box with 1.1 GB free. This starts a second PostgreSQL from
+  the same image with no network, its own volume, 768 MB and one CPU; restores there; prints each table's count
+  beside the live one; removes the container and the volume whatever happened. A watchdog logs available memory
+  every 15 s and kills the drill under a floor; it refuses to start under 900 MB available or without disk for a
+  second copy. It reads the live database once, by SELECT.
+- **`scripts/candle_history.py`, read-only.** `candle_report` compares the timeframes at three moments; run twice
+  46 minutes apart on the box it named a DIFFERENT disagreeing bar each time (VIX 1h 11:00 then 12:00; XRP 4h
+  05:00 then 09:00) — the fault is a stretch of history, and a sample cannot date it. This compares EVERY 4h bar
+  with its 1h bars, every 1h with its 15m, every 15m with its 5m; says for each disagreement whether reading the
+  finer bars 1, 2 or 3 hours earlier or later makes them agree; joins them into runs with first and last stamp;
+  counts bars stored twice 1, 2 and 3 hours apart against a control at 5, 7 and 11 hours; classifies every gap on
+  15m, 1h and 4h (weekend · daily break · shared by 3+ instruments · isolated) and counts the bars; and confirms
+  the last three days per instrument. **It says which two series disagree and by how many hours — it cannot say
+  which is right; that needs a third witness and is the correction plan.**
+- **A fault of 5.225, corrected.** The control `candle_report` gained for shifted copies asked "one and two bars
+  either side of the hour" — on a 1h series that is 2 h and 3 h, sizes a broker-clock error really has. On the box
+  it filed US100, US30, EURUSD and USDJPY under "coincidence" against a control that may itself have been copies.
+  The control is now 5, 7 and 11 hours on every timeframe. Also: its "feed outage" class named US Labor Day
+  (7 Sep) and the clock-change hour of 25 Oct as outages — it is now "shared silence (outage, maintenance or
+  holiday)", with both ends dated.
+- **`scripts/admin_notice_test.py`.** The only saved bot was under #3, a normal user; a registration notice goes to
+  each ADMIN through the bot on that admin's own account, so none ever received one. The tool prints, per admin,
+  whether Telegram reaches it and why not; with `--deliver` it sends a real test message, then calls the
+  platform's own `announce_registration` for a made-up applicant and records Telegram's answer to every message,
+  the account whose bot sent it and the chat it went to — and repeats that with every non-admin Telegram row
+  removed. All of it inside one rolled-back transaction; only the messages are real.
+- **`.gitignore`**: `backups/` (the box's `git status` showed it untracked after 5.225; it holds database dumps) and
+  `docker-compose.override.yml` (the box's own: port 127.0.0.1:8100 and the Caddy service off — nginx on the host
+  serves the site).
+- **AFTER THE BOX'S PASTES OF 17:03–17:40 UTC (H1, H3, H4, H5, H6) — what they showed, and what was added for it.**
+  - **`base_url` on the box is the example address, `https://app.yourdomain.com`.** Every link the platform writes
+    is built from it: the login link in the "your account is approved" e-mail and the review link in the
+    registration notice point to somebody else's domain, and the form-origin check accepts a post naming that
+    host (the session cookie is SameSite=Lax, so an outside page cannot ride a session through it — but the
+    exception should not exist). `security_verify` passed production four times without looking. It now FAILS on
+    an address that is not HTTPS, is a placeholder or is local. The fix on the box is one `.env` line: runbook K1.
+  - **The sweep is alive and slow, and nothing recorded where.** Watchers ran at 17:02:16 and 17:08:00 and not
+    again by 17:13:30; the ten watchers together took 1.3–5.9 s. `sweeper.timed()` now wraps each sweep: a second
+    thread reads the sweep's stack once a second and counts which function `run_sweep` is inside — it changes no
+    step and no order. The watcher `sweep_cadence` reports "the previous sweep took N s · where: …" (AMBER over
+    180 s; no incident — what to do about a slow step is decided after it is named), and a sweep over 180 s is
+    logged as `SLOW SWEEP` with the same breakdown.
+  - **The one "wrong" signal was sent that way, already closed**: a v7 BUY with its stop 2.3 pips above its entry.
+    A stop between the entry and the target cannot exist before the fill — it is a stop moved into profit, and
+    v7's policy moves to break-even at +1R. `health_report` now counts and NAMES such rows (INFO) and fails only a
+    stop beyond the target or a target on the wrong side. Asked of the bot side, to confirm from its journal.
+  - **"Manage with this 2 server" — the off-site copy is the second server's RECEIPT.** `scripts/offsite_pull.ps1`
+    runs on the Windows box: reads `LAST.json`, pulls the newest verified dump, computes its sha256 there, writes
+    `OFFSITE.json` back, keeps three. `backup_freshness` goes GREEN only when that receipt names a dump still held
+    here with that dump's own sha256. **The PowerShell script is NOT tested** (no Windows where it was written).
+  - **The candle audit, extended** after its first run: every 15m and 5m bar against 4h directly (1h and 15m agree
+    with each other inside stretches where both disagree with 4h — two series shifted by the same hour pass every
+    test against one another); **section W, a third witness** — the same hours on Binance, stored by the Crypto
+    Hunter and stamped in UTC by the exchange, laid over our 1h and 4h bars at −2 … +2 hours inside the weeks the
+    two clock rules differ, with a control on the last three weeks that must read "on time" and a margin an
+    almost-tie cannot cross; and **a fault of the first version corrected**: it counted this broker's weekend
+    closures of crypto in older years, and its daily break, as 30,619 "missing" bars. The report from the first
+    run, with the correction plan, is `docs/CANDLE_HISTORY_2026-11-24.md`.
+  - **Three of this side's own diagnostic filters were wrong** (runbook H4): `grep -r` does not follow the symlinks
+    `sites-enabled` is made of; the header filter wanted `x-frame:` where the header is `x-frame-options:`; the
+    exception filter wanted a colon after an error name that has none. K0 is the corrected block, and it runs
+    BEFORE the deploy — a container's log is lost when the container is replaced, which is also why the six
+    exceptions of the morning can no longer be read.
+  - **Found, not changed:** the crypto hunter's container was "Up 4 weeks" — the deploy line rebuilds and restarts
+    `app` only, so the hunters run the image they were started from. Whether the line should recreate them is a
+    decision, not a side effect.
+- Tests: `test_backup_5226.py` (15 — the script run as it is with stand-ins for the two containers; four ways a
+  dump can be worthless, each kept out and announced; retention by count; an off-site copy that "succeeds" empty;
+  the watcher in every state), `test_candle_history_5226.py` (5), `test_admin_notice_5226.py` (3),
+  `test_followup_5226.py` (8 — the address, the moved stop, the sweep timer, the receipt).
+- **Verified here, by hand, beyond the suite:** `backup.sh` against a real PostgreSQL 16 (three runs, `KEEP=2`: a
+  real `pg_dump -Fc`, a real `pg_restore --list`, the third run removed the first; then a database missing a
+  required table — refused, nothing removed, notice sent). `restore_drill.sh` against the same server in its
+  no-container mode: a `.dump` and a `.sql.gz` restored and counted; a truncated dump FAILED; a watchdog abort; a
+  refused start.
+- **NOT verified, and said:** the drill's container lines (`docker run … --network none --memory …`) — no Docker
+  daemon here; the script stops with NOT STARTED and its reason if any of them fails, and the first run on the
+  box is their test. rclone against a real remote. Everything on the box.
+
+## 5.225 — /admin/data answered 504: the dataset table is a snapshot, its clock is read live; and a verification tool that proves the gates on the live database and leaves nothing behind
+
+**No schema change. No migration.** No gate, threshold, lane, engine, reporter or ingest route changes. Two admin
+pages read differently; three read-only tools are added; and — from the first production run of those tools (the
+block "THE FIRST PRODUCTION RUN" below) — production stops serving `/redoc` and `/openapi.json`, a worker that
+loses the table-creation race at start asks again, the two hunters lose a healthcheck they could never answer, and
+the Caddyfile holds the Terminal's route the box has carried since 6 Nov. **The line resets the box's Caddyfile
+first** — only if it is byte for byte the file this release commits (its git blob is compared), because git
+refuses to pull over a locally changed file even when the incoming one is identical:
+
+    cd /srv/brotherbot && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && { [ "$(git hash-object Caddyfile)" != "efd83f85d457def5cce05bcd5fcb89f1becfb4fd" ] || git checkout -- Caddyfile; } && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)" && git status --short
+
+- **Why (Shyam, 2026-11-24).** `https://app.signalmesh.dev/admin/data — 504 Gateway Time-out`, and an order for a
+  complete security and health verification before the platform is called production-ready — "not only the
+  Telegram and registration changes".
+- **The 504, traced.** The page was "23 s, unprofiled" in OPEN_ITEMS since 10 Oct; the candle table then gained
+  nine instruments and several back-fills. On every request it ran a DISTINCT over the whole table to find the
+  datasets, a COUNT over each (the whole table again), a DISTINCT of `source` over each (again), and loaded the
+  newest 5,000 bars of each of ~250 datasets as ORM objects — about 1.25 million objects a view. Its cache was
+  keyed by the newest bar, so every 1m and 5m dataset missed it on every view, and it lived in one worker of four.
+  `/admin/services` ran two more passes over the table for one line of text.
+- **Measured before it was changed** (a local PostgreSQL 16, 4,114,000 bars in 238 datasets, an idle machine):
+  `/admin/data` 18.5 s a view. **After:** 0.2 s for the first view (it says COMPUTING), 4.4 s for the scan in a
+  background thread, then 0.1–0.8 s a view; `/admin/services` 2.0 s → 0.01 s. The box is slower and shared; the
+  number that matters is its own — `scripts.page_timing --only /admin/data,/admin/services` after the deploy.
+- **`app/services/data_health.py` (`data-health-v2`)** — the law of 5.130, a heavy read model is a snapshot,
+  never a request. The heavy half (datasets, counts, sources, the integrity scan) is one grouped pass and a
+  bounded five-column read per dataset, off the request path, shared through one `snapshot:data-health` row.
+  The integrity numbers come from the SAME `backtest.validate_candles` as before (a test compares them with the
+  ORM read), and the verdict words and thresholds did not move. The live half — the newest bar of each dataset
+  and its schedule verdict — is one indexed lookup per dataset on every request: a ten-minute-old ON SCHEDULE on
+  a 1m feed would be stale data in the present tense. The page says how old the scan is, and COMPUTING or FAILED
+  with the error, never a blank. The scan is NOT warmed by the sweeper: the pass over the candle table is the
+  expensive thing on a box shared with v7 and the brain; it runs on first ask and when a reader finds it older
+  than twenty minutes.
+- **`scripts.security_verify`** — the verification, on the live database, through the application's own routes.
+  Every account it needs (pending, rejected, standard, full, admin, super-admin) is created inside ONE database
+  transaction, used with a genuine session cookie and a genuine API key, and the transaction is rolled back; the
+  last section counts seven tables before and after. It asks every login-gated route (139) as a pending and a
+  rejected account, every API route (47) with a pending account's key, every route outside the standard list
+  (122) as a standard account, every admin route as a full-access non-admin; suspends through the admin's own
+  action and asks again with the same cookie and key; tries the five admin actions as a non-admin; posts a role
+  to the registration and profile forms; lists every route with no login gate against a written public list;
+  reads the kept accounts by id and fails on any approved account or admin nobody named; checks the settings
+  (production, Secure cookie, secrets not the defaults, the seed passwords dead, security headers, CSRF origin);
+  posts what the bots posted and requires no account, no code and one log row. **Every denial has a control
+  beside it** — the same request from an approved account must succeed — because a tool that can only say
+  "denied" proves nothing. `--deliver` also sends ONE real Telegram message per saved bot and ONE real email to
+  the super-admin's own address, and reads Brevo's delivery statistics. Lines are PASS / FAIL / WARN / NOT TESTED;
+  NOT TESTED is never counted as PASS; exit code 1 on any FAIL.
+- **The tool was made to fail before it was trusted.** A test opens the approval gate on purpose and the tool
+  names the pending session, the pending key and the candle write; another opens the page list and it names the
+  closed pages and buttons — while the admin area stays shut, because that gate is the role and not the list.
+- **`scripts.health_report`** — the engines and the database, READ-ONLY (a test spies every statement: SELECT and
+  server settings only). It prints the platform's own watchers as the sweeper last recorded them (and whether the
+  sweeper is recording at all), then per section: signals arriving by system; the decision stream of both
+  systems; entry / SL / TP on the last 30 days' signals — the stop and the target on the correct sides of the
+  entry for the direction; the signal history by month; trades opened and closed, closes without a time, MT5
+  heartbeats; the performance statistics computed there and then with the pages' own functions; row counts and
+  newest row of 22 historical tables; the schema guard, connections, long statements, lock waits, invalid
+  indexes, the six largest tables; ingest errors of 24 h; the backups the container can see. A quiet market is
+  not a broken engine: where a watcher already judges a feed on its market clock, its verdict is used, not a
+  second opinion. What the database cannot show is printed NOT TESTED with what can show it (the arithmetic
+  behind the levels lives in the brain and v7; a page drawing is `scripts.page_timing`; the Terminal has its own
+  acceptance run; a backup is proven only by a restore).
+- **`scripts.candle_report`** — Shyam's third list of 24 Nov: live candle updates, timestamps and time zones,
+  M1 / M5 / M15 / H1 / H4, history, no stale / duplicated / missing candles, source and delay, market closures,
+  "the actual last-candle timestamp and data age for each instrument". READ-ONLY. Section 1 is that table. The
+  verdicts are the platform's own rules (Data Health's schedule rule on the feed clock; `_weekend_closure` and
+  the learned breaks; `candle_audit.season_check` on 4h; `twin_check`'s one-hour-copy rule) plus two witnesses
+  of its own, because internal consistency is not correctness: the newest bars of the 24/7 instruments against
+  the server clock (a whole-hour error cannot hide there), and every 1h bar against its 15m / 5m / 1m bars and
+  every 4h bar against its 1h bars at the newest hour, a week back and a month back — a timeframe an hour off
+  does not agree with the others even though every stamp sits on a perfect grid. A test shifts older 1h bars
+  by an hour and requires exactly that line; others delete an hour of 5m bars, copy a bar, add a future bar, stop
+  a feed and put bars inside a weekend. NOT claimed: the reporter's own push delay (its log has it).
+- **All three tools run on the box BEFORE this release is merged**, read from the pull request's branch and piped into
+  the running container — the checkout and the running service are not touched:
+  `git fetch origin <branch> && git show FETCH_HEAD:scripts/<tool>.py | docker compose exec -T app python -`.
+  Shyam, 2026-11-24: nothing is PASS from reading code, and the merge waits for the report.
+- **THE FIRST PRODUCTION RUN (Shyam's pastes of V1, V2, V3, V6, V7 — 2026-11-24, 13:28–13:40 UTC, the box on
+  5.224) AND WHAT IT CHANGED HERE.** The report with every line is OPEN_ITEMS, the entry "THE PRODUCTION REPORT" of 24 Nov. Two
+  kinds of thing came back.
+  - **Real, fixed in this release.** (1) *The route map was public in production.* `docs_url=None` only ever
+    removed Swagger; FastAPI's `/redoc` and `/openapi.json` kept answering 200 with every route, the admin's
+    included — found by asking the app, in both modes. All three are now off when `BB_ENV=production`. (2) *Four
+    workers raced `create_all`* when 5.224 added a table: three tracebacks (`pg_type_typname_nsp_index`,
+    `pg_class_relname_nsp_index`) and three workers restarted by their master. `init_db` now asks a second time;
+    a second failure is raised. (3) *Both hunters print "unhealthy"*: the image's healthcheck asks
+    `127.0.0.1:8000/readyz` of a process that serves no HTTP. Switched off for those two services (effective when
+    they are next recreated); `health_report` D8 reads their own heartbeat tables instead. (4) *The Caddyfile on the
+    box differed from the repository* by the five lines the Terminal's `scripts/setup.sh` inserted on 6 Nov. The
+    repository now holds them, byte for byte (blob `efd83f8`, the one the box's `git diff` printed). `.gitignore`
+    gains `.env.bak*` and `*.bak.[0-9]*` — the box has one of each, and the first is a copy of the secrets file.
+  - **Real, NOT fixable from here — the box runs `BB_ENV=development`.** Consequences read from the code and the
+    running app: `/api/docs`, `/redoc`, `/openapi.json` public; `/metrics` open to anyone unless a token is set
+    (user, account and ticket counts); the application sends no HTTPS-only header; a wallet deposit is written
+    `completed` instead of `pending`; an SMS code with no SMS provider is PRINTED INTO THE LOG instead of dropped.
+    One line in `.env`, Shyam's to change: runbook G1.
+  - **The tools' own faults — a verdict for the wrong reason is worse than none.** `security_verify` passed
+    `/metrics`, the API documentation and the HTTPS-only header BECAUSE the box was in development (`or not
+    is_production`): three checks that could not say no. They now judge what an anonymous reader is served,
+    whatever the mode. `health_report` called eleven correct BUY signals wrong (tp2 `0.0` is "no second target",
+    not a price); said "the sweep loop is stopped" on ONE reading of eight minutes (now PASS ≤ 5, WARN to 30
+    with "read it again", FAIL beyond — one reading cannot tell slow from stopped); printed a negative statement
+    age. `candle_report` read retired US10Y as four STALE feeds (retired instruments are now listed and judged by
+    nothing); printed "299 holes" as one FAIL where the shown ones were one hour missing on every 24/7
+    instrument and one instrument's daily break (now three classes: a feed OUTAGE — the same gap on 3+
+    instruments, candles really missing, counted once; a DAILY BREAK — the same hour on 3+ days, nothing missing;
+    ISOLATED — the rest); and called ADA and DOT 1m shifted copies (now with a control: the same test one and two
+    bars either side of the hour — a copy from a clock error is a peak at 60 minutes, coincidence is level).
+- Tests: `tests/test_data_health_5225.py` (6), `tests/test_security_verify_5225.py` (9), `tests/test_candle_report_5225.py` (7)
+  and `tests/test_final_check_5225.py` (10 — one per finding above). The full suite caught the
+  report tool crashing on an open incident (a row production has and the seed data lacks) before it was pasted
+  anywhere, and a DATE column it could not read as a time; each section is now fault-isolated, any shape of
+  "newest" is read as a time or as "never", and tests run the tool with both.
+- **Not verified, and said:** the box's own timing of the two pages; and the tool's run on the box — its output
+  there is the verification, not this entry.
+
+## 5.224 — THE REGISTRATION GUARD: a bot's form post creates nothing and mails nobody; the emergency Registration Closed switch; the Telegram test checks the chat before it sends
+
+**One new table, `registration_attempts`, created by `create_all` at start — no ALTER, no migration to run.** No gate,
+threshold, lane, engine, reporter or ingest route changes; nothing here reads a signal or a level. The approval
+system of 5.223 is unchanged: an admin still decides every account.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (Shyam, 2026-11-24).** 5.223 on the box removed sixty accounts — three more had registered between the
+  witness and the purge. None ever verified an address; all were form posts. 5.223 kept them out; it did not stop
+  the form: each post still wrote a `users` row and made the platform send one code email through Brevo to an
+  address nobody had proven. His order: registration stays OPEN for real people; a suspicious post creates no
+  pending account and spends no email; refusals are logged for the admin; an emergency switch closes registration.
+- **The guard** (`app/services/reg_guard.py`, `reg-guard-v1`) runs before a user row exists and before any email.
+  A refusal writes one `registration_attempts` row and nothing else. In order: the admin's switch · a flood stop ·
+  two HONEYPOT inputs nobody sees · the form's SIGNED TICKET (absent, forged, older than two hours, posted sooner
+  than four seconds after the form was served, or already used) · a PROOF the page's script computes in the
+  browser (about 260,000 short hashes, a third of a second; a client that does not run the page has no answer) ·
+  posts per network address per hour · the visible QUESTION ("what is 4 + 7?"), bound into the ticket · the
+  ADDRESS (syntax; reserved names; a built-in list of 204 disposable-mail domains; the admin's own block list;
+  and whether the domain can receive mail at all — MX, else an address record — asked of DNS) · one address named
+  at most three times a day · three accepted registrations per network address per day · twenty verification
+  emails an hour for the whole platform. The counts are read from the log table, so the four workers share them
+  (the old in-process "5 an hour" was up to twenty).
+- **No outside service.** The bot protection is the ticket, the proof and the question — "CAPTCHA or equivalent".
+  No visitor is sent to a third party and no key is needed. Said plainly: it stops form-posting bots, which is
+  what the sixty were; a bot that drives a real browser and reads the question can pass, and then still has to
+  verify a real mailbox and be approved by an admin. A third-party CAPTCHA is one template block away if it comes
+  to that; it needs Shyam's own site key.
+- **What the page says.** A reason a person can fix is said in words (the answer, the address, a limit, closed).
+  A bot signature gets one sentence that names no check, with the attempt's number (`R-123`) for a real person to
+  quote. It never says "code sent" when none was — that was the v4.92 fault and is not repeated to fool a bot.
+- **A resolver needs a second witness too.** The DNS check believes "this domain does not exist" only from a
+  resolver that can, in the same minutes, find gmail.com's mail servers. Found while testing: the build
+  container's resolver answers NXDOMAIN to everything, and the first version of the check would have refused
+  gmail.com. A resolver like that now reads UNKNOWN, and UNKNOWN never blocks a registration.
+- **The admin is told when the address is VERIFIED, not at the form post.** A registration is complete when its
+  mailbox is proven; that is when the notice (in-app, and on the admin's own Telegram bot) is sent, and only
+  verified registrations are in the "decide now" panel and the menu badge. Changed from 5.223, which told the
+  admin at the post — with bots posting, that would have been a notice per bot.
+- **`/admin/registrations`** (menu: Registration guard): the switch; accepted and refused counts for 24 h and
+  7 d, by reason; the most refused addresses; the last 200 posts with reason, address typed, network address and
+  browser; the domain lists; and the registrations that passed and never verified, with a button that removes
+  those older than N days — an admin's press, each removal audited through `delete_user`, never a timer.
+- **Registration Closed** — `registration_open = off`, switched on `/admin/registrations` and on the Super Admin
+  page, audited (`registration_switch`). Closed: the form is not drawn and a post is refused on the server.
+  Accounts that exist are not touched.
+- **Two holes closed on the way.** `POST /verify/resend` mailed a code to ANY address typed into it, account or
+  not — an open door for spending Brevo mails on strangers; it now sends only to an account still waiting to
+  verify, with a limit per asking address as well as per mailbox. And a phone number alone is no longer a
+  registration: its code went nowhere (no SMS provider), so such a row could never be verified.
+- **Telegram** (`notify.telegram_test`). On 2026-11-24 the box reached Telegram from host and container in 0.1 s
+  (P1), so the `ReadTimeout` of 23 Nov is not a standing network fault; what the stored token and chat answer is
+  T1 in the runbook, not yet pasted. In code: the test is now three steps and shows all three with Telegram's
+  own words and seconds — token (`getMe`), chat (`getChat`: does this bot know this chat, i.e. was START
+  pressed), message (a real `sendMessage`). A read-only call is asked twice before "no answer"; a message is
+  re-sent only when the first request provably never left. "Connected" is still set by a delivered message alone.
+- Tests: `tests/test_registration_guard_5224.py` (17 tests, 37 cases) — for every refusal: no user row, no email, no notice, one
+  log row with its reason; a real post passes; a ticket works once; the address checks; the DNS reader on
+  real-shaped replies and its second witness; the limits per address, per mailbox and platform-wide; the flood
+  stop; the switch (and that a non-admin cannot press it); the resend route; the admin page; the unverified
+  clean-up. Existing registration tests now post what a browser posts (`conftest.registration_fields`).
+  Driven in a headless browser as well: the proof computed in 0.33 s, the honeypot box off-screen and out of the
+  tab order, a too-fast post, a fill-every-field bot and a bare form post all refused with no row in `users`.
+- **Not verified, and said:** the DNS check against a real resolver (this container has none that tells the
+  truth) — the line after the deploy prints three domains; and no Telegram message was delivered from here.
+
+## 5.223 — REGISTRATION IS A REQUEST AN ADMIN DECIDES; a user opens a short list of pages; the Telegram test says what Telegram said
+
+**SCHEMA CHANGE — four columns on `users`.** `approval_status VARCHAR(24) NOT NULL DEFAULT 'PENDING_APPROVAL'`,
+`approval_by_id INTEGER REFERENCES users(id)`, `approval_at TIMESTAMP WITH TIME ZONE`,
+`access_level VARCHAR(16) NOT NULL DEFAULT 'standard'`, and the plain index `ix_users_approval_status`.
+**The migration locks out every account that is not named in it** — that is its purpose. No gate, threshold, lane,
+engine, reporter or ingest route changes; nothing here reads a signal or a level.
+
+Deploy is NOT the standard line. The order is backup → build → migrate → restart → verify → purge, each step one
+paste, after the read-only witness block: **`docs/RUNBOOK_USER_APPROVAL_5223.md`**. The migration is
+`scripts.migrate_user_approval --approve <ids> --full <ids>` (it adds the columns and approves exactly the ids
+named, one audit row each); run before the restart, the old code keeps serving on the new columns untouched, and
+the new code starts on a schema the guard recognises. Started without it, the guard answers 503 with the ALTERs.
+
+- **Why (Shyam, 2026-11-23).** About sixty accounts he did not recognise: random-looking emails, phones and
+  countries. Traced in code, not on the box: `POST /register` wrote a `users` row for anyone who posted the form;
+  the emailed code was the only step before a session (`/verify` called `_start_session`); nobody approved
+  anything because no approval existed. Three things made that worse than it looks. (1) Every account could open
+  every user page and press every button — `POST /api-access/keys/new` minted a WRITE-scope API key, which may
+  post candles into the shared series; `/soak/start`, `/desk/ai-budget-reset`, `/desk/brief`, `/factory/run`,
+  `/modellab/train` were open the same way. (2) The three alert fan-outs (approved signal, live opportunity,
+  session cards) selected "every user not banned or suspended", so each unrecognised row received a notification
+  row per alert. (3) The row was written BEFORE the address was verified, so a form post alone made an account.
+- **Account status** (`app/models/user.py`): PENDING_APPROVAL · APPROVED · REJECTED · SUSPENDED. Three are stored
+  in `approval_status`; SUSPENDED is APPROVED + the existing `is_suspended` — one fact, one column.
+  `User.has_access` (APPROVED, not suspended, not banned) is the one question every gate asks; an unknown word in
+  the column reads as no access. The model default AND the database default are PENDING_APPROVAL.
+- **The gates, on the server** (`app/deps.py`): `_resolve_user` — a session is a user only while `has_access`
+  (read on every request: a rejection or suspension takes effect on the next click, whatever cookie is held);
+  `api_key_auth` — a key is only as good as its owner's approval; `current_user` — the page list below.
+  `/verify` no longer starts a session for an unapproved account, `/login` answers a correct password with the
+  status page and an audit row (`login_denied`), and the status is shown only after the password or the code
+  proved who is asking. The Terminal inherits all of it: its sign-in probe is `/chart/levels.json`.
+- **Page access** (`app/services/access.py`, `page-access-v1`): an ALLOW list for the standard user — Terminal
+  (the two chart JSON routes), Trade Desk and its read-only sub-pages, v7 Desk, Live, Signal Feed, Signal History,
+  Chart, and the user's own Profile / Security / Telegram / Support. Nothing that spends, records, trains, starts
+  or mints. `access_level = full` opens every user page; the admin area is `role`, and no page changes a role. The
+  dashboard menu draws from the same list (a test walks every menu entry against the gate). A refused page is a
+  403 that says so. Seeded accounts are approved and full by an explicit line in `scripts/seed.py`.
+- **Admin** (`/admin/users`, `/admin/users/history`, the user page; `app/services/user_admin.py`): pending
+  registrations with Approve / Reject on the admin dashboard, the Users page and the Notifications centre, a count
+  badge on every admin page; status filters with counts; suspend / reactivate; page access standard / full;
+  delete; who decided and when on every row. Each decision writes its own audit row — `user_approve`,
+  `user_reject`, `user_suspend`, `user_reactivate`, `user_access_level`, `user_delete` — with the admin
+  (`actor = admin:<id>`), the user, the action and the time. Refused on the server: a non-admin; an admin's own
+  account; a super-admin by a plain admin; deleting any admin; deleting an account that owns data or whose API key
+  was used in the last seven days. A deleted account's audit rows are KEPT by name with the reference cleared.
+- **Registration notice** (`user_admin.announce_registration`): every admin with access gets a `registration`
+  notification (name, email, phone, country, time, status, the link to decide) and the same text on their OWN
+  Telegram bot if they connected one — no new bot. What the stranger typed is HTML-escaped for Telegram.
+  Approval and rejection each send the person one email; the decision is saved first, and a refused mail is said
+  on the admin's screen, never hidden.
+- **Alerts** go to approved accounts only: the three fan-outs filter on it, and `notify_user` sends no Telegram
+  message for an account without access whatever the caller selected.
+- **Telegram** (`/telegram`, `app/services/notify.py`). Three causes of "nothing happens" / "Send failed — check
+  token/chat ID", all in the code: the token field was `type=password`, which browsers fill with the site's saved
+  login password — then stored as the token; Save answered with no message at all; and Send test was a SEPARATE
+  form that carried nothing typed, so it tested whatever was stored before. And `send_telegram` threw away
+  Telegram's answer, so every failure read the same. Now: one form (Save and Send test both carry what is typed),
+  a plain-text field with autofill off and a line that reads back what was pasted, a wrong-shaped text REFUSED
+  rather than stored over a working token, a loading state, and `telegram_test` = `getMe` then a REAL
+  `sendMessage` reporting the stage that failed and Telegram's own sentence ("chat not found" → press START).
+  "Connected" is set only by a delivered message. The token is never rendered, returned or logged (the httpx
+  request logger, which prints the URL and therefore the token at INFO, is held at WARNING).
+- **Brevo** (`/admin/email`, `app/services/mailer.py`): the page names the mail route a send would use right now
+  (provider, admin form or .env, key present) and the last send's record (`email_last`: when, through what,
+  accepted or refused with the provider's words; recipient masked). "Check the Brevo key now" asks Brevo with the
+  key IN SERVICE and answers ACTIVE or REFUSED — never the key. Not known from here and not claimed: whether the
+  box's key is the one Brevo's warning names; the witness block and that button answer it.
+- **Tools.** `scripts.migrate_user_approval` (above) and `scripts.purge_users --keep <ids>`: without flags a
+  read-only audit of every account (verified, ever logged in, sessions, API keys and last use, what it owns, the
+  registration IP); with `--apply --yes --dump-file <fresh backup>` it removes every account not on the list.
+  Ids, never names; a missing id or an admin left off the list is a refusal; an account that owns data is left
+  and named unless `--include-with-data`.
+- **Three existing tests were changed, said here so nobody reads it as a loosened test.** Two asserted the
+  behaviour this release removes: `test_smoke.test_registration_with_email_code` and
+  `test_account_recovery_by_email` expected a session straight after the emailed code. One built an account
+  directly and used its API key: `test_two_witnesses_542` now states that its second writer is APPROVED (the
+  new gate refused the key, as designed).
+- **Rehearsed before it was handed over**, on a local PostgreSQL 16 with a 60-account database built THROUGH the
+  5.222 code: the witness block ran on the old code; the new code on the un-migrated table read DOWN with the
+  four columns named; the migration approved exactly ids 1, 2, 3, 4, 14; the OLD code kept serving on the
+  migrated table and a registration in that gap landed PENDING_APPROVAL; the purge with a real `pg_dump` removed
+  56 of 61, kept the five, left no orphan row, kept 63 audit rows by name and touched no trade, MT5 account or
+  API key of a kept account. A rehearsal is not the box: W1 in the runbook is.
+- Tests: `tests/test_user_approval_5223.py` (27) — every row of Shyam's table on the server: a genuine session
+  cookie and a genuine API key refused while pending; approve / reject / suspend / reactivate with their audit
+  rows; a standard user on 16 closed pages and 9 closed buttons; a non-admin on every admin action; the menu and
+  the gate as one list; fan-out and Telegram silence without access; delete keeping the audit trail; the purge
+  tool's refusals; the migration on an old-shape table; Telegram at each failing stage with the token nowhere in
+  an answer or a log; the mail route and last-send record; what a stranger typed in the form never inside an
+  inline handler on an admin page (found in this release's own delete dialog during review, before it shipped).
+
+## 5.222 — the raw-name tool MOVES the only copy of a bar to the canonical name (`--move-only-copies`); the US10Y retirement record gains today's fact
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. **Deploying this release
+deletes and moves nothing**: the tool runs only when Shyam runs it, with `--apply --yes` and a fresh backup.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why.** The dry run on the box (5.221, 2026-11-22) proved 97,243 of the 97,406 raw-name rows to be copies and
+  LEFT 163 — every one "only under the raw name": the oldest hour of each fine-timeframe series (15m 4 bars, 30m
+  2, 1h 1, 5m 12, 1m 57 or 58), because the canonical back-fill of 10 November ran about an hour after the raw
+  one with the same depth. Deleting them would lose the only copy of 163 bars; leaving them keeps three dead
+  names alive. So they are moved.
+- **`scripts.remove_raw_name_series --move-only-copies`** (`candle_audit.move_to_canonical`,
+  `raw_name_proof(...)["movable"]`). After the proven copies of a name are deleted, a row that is the only copy
+  of its bar takes the canonical name when: the canonical series holds no bar on that stamp; the timeframe is
+  finer than 4h (on 1d and 4h a lone row may be a late-stamp bar — the candle repair decides those); and the
+  stamp lies where the old reporter's calendar and the broker's agree (`stamp_is_calendar_safe`: outside the
+  weeks between the two clock changes). The unique key refuses the whole batch if a stamp was taken since the
+  proof. **The canonical series GAINS those rows**; the tool prints its row count before and after. Same gate
+  as a delete: `--apply`, `--yes`, a fresh backup naming the raw symbol. Without the flag the tool behaves
+  exactly as in 5.221.
+- **`engineering.RETIRED_SYMBOLS["US10Y"]`** gains one dated sentence (bot side's catalogue read, 2026-11-22):
+  the v7 terminal lists a ten-year contract again (UST10Y_H7, TY_Z6_CFD), so "no successor" is no longer true
+  of that terminal; the retirement stands, nothing pushes it, and a note price needs its own name first —
+  with its suffix stripped it would be written under US10Y, which now means the yield.
+- Tests: `tests/test_candle_cleanup_5221.py` gains 3 (8 in the file) — which stamps are calendar-safe; the only
+  copy moves and the 1d row, the gap-week row and the other-volume row do not, the canonical count is
+  before + moved, a second run does nothing; a move onto a stamp taken since moves nothing.
+
+## 5.221 — TWO CLEAN-UP TOOLS: the candle repair gains `--rule prices | partner` for one series (DXY); a tool for series left under raw broker names (BNBUSD, DE40, DOTUSD)
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. **Deploying this release
+deletes nothing**: both tools run only when Shyam runs them, and delete only with `--apply --yes` and a fresh
+backup that names the series. No page changes.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+From Shyam, 2026-11-22: "DXY's rows and the leftover BNBUSD / DE40 / DOTUSD rows. please finish this also."
+Both were his decisions, held open since 10 and 21 November.
+
+- **`scripts.repair_candle_copies --rule five | prices | partner`.** The default is unchanged — five identical
+  values — and every run of 21–22 November reads the same. DXY's 47 wrong-stamp rows were left by it because
+  their right-stamp partner holds another value: the volume only on 43, an open or a low as well on 4 dailies.
+  `prices`: the partner holds the same four prices; its volume may differ. `partner`: a right-stamp partner
+  EXISTS, whatever it holds — the wrong-stamp row is SUPERSEDED, not a copy, and the tool prints both rows'
+  values for each before anything goes. **A wider rule takes exactly ONE symbol per run** (refused otherwise),
+  and a row with no partner is never removed under any rule. `candle_audit.copy_proof(rule=…)` returns
+  `superseded`.
+- **`scripts.remove_raw_name_series --pairs RAW:CANONICAL,…`** (`candle_audit.raw_name_proof`). A row under a raw
+  name is removed only when (1) the ingest folds that name into the canonical one TODAY (`canonical_symbol`), so
+  it can never be written again — a name it does not fold is REFUSED; and (2) the canonical series holds the
+  same bar: the same stamp and five identical values, or on 1d and 4h the same five values one hour away (where
+  the repair left the bar). A raw-name row that is the ONLY copy of its bar is LEFT and named. The canonical
+  series is never touched and its row count is printed before and after. `--rule prices` as above.
+- **What a deletion costs here.** DXY under `partner`: four daily bars lose a second reading of their open or
+  low (the kept bar is the one on the broker's own stamp; the removed values are printed and stay in the
+  backup). The raw names: nothing — only bars the canonical series holds are removed.
+- Tests: `tests/test_candle_cleanup_5221.py`, 5 — the default rule equals 5.215's; what each wider rule takes
+  and that no rule takes a partnerless row; one symbol per run, and apply still needs `--yes` and a backup; a
+  raw-name row is a copy only against the same bar (an hour away on 15m is another bar), a name the ingest
+  does not fold is refused; the raw-name tool behind a stale, a missing and a good backup, the canonical rows
+  unchanged, a second run deletes nothing. The 12 tests of 5.215 pass unchanged.
+
+## 5.220 — `sender` on `GET /api/v1/trades` (append-only): who sent a v7 trade, from the read-time ticket join
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. Nothing is stored:
+`trades.signal_id` and attribution-v1 are untouched, and every old key of the route keeps its value.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+From the bot side's ask to the Terminal ("name the sender on LANELIVE trades as for the other sensors"), the
+Terminal's finding that it cannot (195 of 195 trades read "not stated"; no route serves it), and Shyam's word of
+2026-11-22: "Build sender".
+
+- **Two keys appended to every row of `GET /api/v1/trades`:**
+  `sender` — `{"sensor_system", "route", "engine", "rule": "v7-ticket-join-v1"}`, exactly what v7's own decision
+  row says of the trade whose MT5 ticket it carries (the join `/sources` already makes); a key the row did not
+  carry is `null`, never a default (a trade decided before v7 wrote a route reads `route: null`; a
+  `pine_mirror` row with no sensor reads `sensor_system: null`). Otherwise `null`.
+  `sender_state` — which fact a row's `sender` is: **JOINED** · **NOT_JOINED** (a trade of v7's account that no
+  row names, or whose two keys disagree — listed on `/sources`) · **NOT_COVERED** (another account: the join
+  is v7's account only; the council's trades keep their stored `signal_id`) · **NOT_LOADED** (the join is not
+  computed yet after a deploy, or the trade is newer than the last compute — ten minutes; NOT a statement
+  about the trade).
+- **Why a second key.** The shape offered to the Terminal was `sender` alone, null "when no row carries the
+  ticket". Building it showed a bare null would carry four facts. One word per fact; the Terminal's "not
+  stated" should be printed for NOT_JOINED only.
+- **Where it comes from.** The `source-cards` snapshot gains `senders` (v7's login, ticket → what the row
+  says, and the unjoined tickets); `source_cards.sender_lookup` reads it. Off the request path like the cards;
+  a fault in it reads NOT_LOADED and cannot take the route down (tested).
+- Tests: `tests/test_trade_sender_5220.py`, 5 — one sender per ticket and null where the row said nothing; the
+  four states, a newer ticket is NOT_LOADED, a compute that throws is NOT_LOADED; the route end to end with a
+  LANELIVE row, a route-less row, an unjoined ticket and another account's ticket, every old key present,
+  nothing written; the route answering with the join cold; one import and one call. Two pins of 5.217 moved
+  with their reason (the builder returns `senders`; the trades route names the module).
+
+## 5.219 — SOURCE CARDS: the lane engine `lane-live-v3` has its own card (A7); REGISTERED at the gate is not ARMED; a lane engine's trades cut by alignment and month
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. Only `/sources` is
+touched; nothing is written. Deploying deletes nothing. Carries the 5.218 fix (the box may still run 5.217).
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+From the bot side's message of 2026-11-21 ~22:40 UTC, relayed by Shyam ("also update this"): his decision — v7
+trades the lane plan directly on demo, no shadow; `lane-live-v3` armed on 52834417; `auto-live-v1` paused (dry).
+
+- **A7 — `v7 · lane engine (lane-live-v3)`**, cell `independent_bot × engine lane-live-v3 × LANELIVE`. Its own
+  card, never pooled with `auto-live-v1` (same door, another engine, another stop). An engine the page has no
+  name for is a second cell under ITS OWN name (`v7 · engine <name>`), never under auto-live-v1's.
+- **What it is NOT, printed above its numbers** (quoted from the bot side, dated): it enters at MARKET after the
+  touching bar closes (`entry` is that close; the lane's level is `level`) and has no 12 h / 24 h horizon, so its
+  record is not the paper lane's. The paper cards of scalp-v1 and auto-v1 carry the pointer the other way: which
+  demo engines trade this lane's idea, and that neither record is a forecast of the other.
+- **Cut by alignment, by month, and by lane × symbol × side — n in every cell** (`trade_cuts`). The alignment
+  is the word v7 wrote on its own decision row (`alignment`, one of the seven append-only keys of v7 `cfd6b39`);
+  a row that carries none reads NOT RECORDED, never guessed from the side. Every line has its own Evidence
+  word; a line under 20 is counts only. An empty cell is printed with n 0 and UNKNOWN.
+- **A FAULT OF 5.217, FIXED: "ARMED" MEANT "REGISTERED".** The heartbeat's `independent_engines` lists what the
+  source gate lets through. Whether an engine is armed or runs dry is a second switch on the bot box
+  (`AUTO_LIVE_ARM`, `LANE_LIVE_ARM`) that the heartbeat does not carry — and tonight both engines are registered
+  while one is dry. 5.217 and 5.218 would have printed ARMED on the paused `auto-live-v1`. Now (`engine_state`):
+  the heartbeat's own `engine_arm` ({engine: "armed" | "dry"}) decides when the bot sends it (asked, append-only)
+  — ARMED or PAUSED (DRY RUN); without it the card prints what was DECLARED, with who said it and when, as
+  `PAUSED — DECLARED, NOT MEASURED` / `ARMED — DECLARED, NOT MEASURED`; an engine with no declaration reads
+  `REGISTERED — ARM NOT REPORTED`. **A declared pause is withdrawn (UNKNOWN) the moment a decision row from that
+  engine PLACES AN ORDER after it** — a dry engine places nothing (a later row that only closes an old position
+  does not count). A stale heartbeat is UNKNOWN as before.
+- Stored times are normalised to UTC (`_iso`), so a month or a day cut is UTC whatever zone the database
+  session returns.
+- Tests: 3 new, 3 moved with their reason (seven named cards; REGISTERED is not ARMED). 26 in the file.
+
+## 5.218 — FIX: `/sources` answered 500 on the box (the session caller's card lacked one key); every card now has ONE shape
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. Only `/sources` is
+touched; no other page read this code. Deploying deletes nothing.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **SYMPTOM.** Shyam, minutes after the 5.217 deploy: `Internal Server Error - https://app.signalmesh.dev/sources`.
+- **ROOT CAUSE.** GROUP B gains a fifth card when the brain's session-caller rows are mirrored. 5.217 built that
+  one card as a hand-written dict beside the shared builders and left out the key `per` (net per plan). The
+  template formats `per` as a number; Jinja's "undefined" is not `none`, so it reached the format and raised.
+  Reproduced locally by adding session-caller rows to the seeded database: `'dict object' has no attribute 'per'`.
+- **AFFECTED.** `/sources` only, and only where session-caller rows exist — which is the box, always. Nothing was
+  written and no other page was touched.
+- **WHY THE TESTS MISSED IT.** No test and no screenshot held a session-caller row, so the fifth card was never
+  drawn before the box drew it. The 5.217 acceptance summary said "all cards render" of a page that had never
+  rendered its conditional card. A path that only real rows reach was not seeded.
+- **FIX.** `source_cards.complete`: every card is completed against one shape (`outcome_stats` on an empty list
+  plus `CARD_EXTRAS`) where it is built AND where it is served, so a key a builder forgets prints UNKNOWN and can
+  never raise. The session caller's card starts from the same `plan_block` as a lane card. The ticket ledger's
+  account gets the same treatment (`ACCOUNT_SHAPE`; `label_differs` was missing on the council's account — it
+  read as false by luck). The internal key `own` no longer leaves the builder (it is `extra`).
+- **RISKS.** None to data. A missing key now reads UNKNOWN instead of failing loudly, so the shape test below is
+  what keeps a forgotten key from hiding.
+- **TEST PLAN (3 new, 23 in the file).** Every card has the same key set whoever built it (demo cell, second
+  cell, empty door, lane, session caller); the page renders with session-caller rows through the real route AND
+  under Jinja's `StrictUndefined` (any attribute the template reads that a card lacks raises in the test); the
+  branches only real rows reach — the MT5 sensor HAS posted, a second cell beside a named card — are served from
+  a snapshot and rendered strictly.
+
+## 5.217 — SOURCE CARDS (`/sources`): one card per trade source, its win rate beside its break-even; v7 trades joined to their cell by ticket AT READ TIME
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. Nothing is written by
+this release at all: the join is done when the page is counted and stores nothing, so `trades.signal_id`,
+attribution-v1 and every existing page's numbers are exactly as they were. Deploying deletes nothing.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+From Shyam's ask of 2026-11-21 and the bot side's `MESSAGE_TO_UI_SIDE_2026-11-21_SOURCE_CARDS.md`. Read-only:
+one GET, no form, no button, no parameter. The OFF switch of the 10 November spec is NOT built.
+
+- **`/sources` (EVIDENCE group in the menu), rule `source-cards-v1`** — `app/services/source_cards.py`,
+  `app/routers/source_cards.py`, `dash/source_cards.html`. Three groups, never mixed:
+  **GROUP A — demo execution, in account money:** A1 Brain council (account 52901228) · A2 v7 council forward ·
+  A3 v7 own engine `auto-live-v1` · A4 v7 raw Pine mirror · A5 v7 route not recorded · A6 MT5 EA sensor (shown
+  when it has posted nothing: NEVER POSTED). **GROUP B — paper, in R, counted by PLANS:** one card per desk lane
+  engine (scalp-v1, auto-v1, session-v1, swing-v1), the per-symbol cells behind each; the brain's session caller
+  only if its rows are mirrored. **GROUP C — not a source:** the evidence layer and the real account 13132434,
+  with no statistics.
+- **Every card, one layout:** where the signal is born, who decides, the account or PAPER, state now and the
+  heartbeat's age, closed trades (or evaluated plans), wins, win rate, its 95 % Wilson interval, the break-even
+  win rate from that cell's own average win and average loss, net (money or R, never on one scale), first and
+  last, the Evidence word (under 20 UNPROVEN · 20–99 EARLY · 100+ JUDGEABLE), one neutral sentence putting the
+  interval beside the break-even (BELOW / ABOVE / CONTAINS — cannot be separated; no sentence under 20), what
+  costs are inside the number, and what kind of record it is (forward demo fills, or forward paper — neither is
+  a backtest). **No result is coloured. No total, no rank, no "best".** A value the rows cannot give prints
+  UNKNOWN, never 0.
+- **THE v7 TICKET JOIN, rule `v7-ticket-join-v1` (Shyam's yes of 2026-11-21, for this page).** A trade of v7's
+  account joins the v7 decision row whose `order_id` is its MT5 ticket and takes that row's route, engine and
+  sensor. The broker comment is a second key that may only confirm or refuse: present and not matching is a
+  CONFLICT and the trade joins nothing. Two rows of one order naming two routes: CONFLICT. No symbol, no side, no
+  time window. **Unmatched tickets are kept**: listed on the page by ticket with the reason, in no card's
+  statistics, and the counts reconcile (in cards + unmatched = tickets held). A dated witness (118 of 121 on
+  2026-11-21 01:10 UTC) is printed beside the live count. **This is NOT the attribution-v1 change:** nothing is
+  linked in the database; that stays its own release on its own yes.
+- **A cell the six names do not cover gets its own card, never a share of another:** a `pine_mirror` row that
+  names no sensor, a second engine inside `independent_bot`, a row born at the MT5 sensor (it sits on A6
+  whichever door carried it). One MT5 login stored under two account rows (52901228 is) is read as one account
+  and a ticket stored twice is counted once, said on the page.
+- **State now** is the v7 heartbeat's `source_gate` inside its staleness window: ARMED / REFUSED BY THE GATE;
+  a stale or silent heartbeat reads UNKNOWN. The council's own executor is not behind that heartbeat, so A1
+  reads the brain's own status post and says so. Paper reads PAPER.
+- **On A3, above the numbers:** `auto-live-v1` is v7's own copy of the auto-v1 lane's idea; asked stop 1.00 ATR,
+  placed about 2.90 ATR — QUOTED from v7's journal with its source and date, because this platform stores no
+  stop in ATR; the card's win rate is its own execution record, not the lane's, and the lane's paper record is
+  not a forecast of it.
+- **Off the request path.** The figures are a snapshot (`source-cards`, ten minutes, warmed by the sweeper);
+  only the clocks are read on the request. A cold snapshot says COMPUTING — never a page of zeros.
+- **GROUP B's plan is the plan of `lane-cells-v2`** (one entry level inside engine × structure × side × symbol;
+  the first resolved fill speaks; under 20 distinct days the count does not speak). It is read per plan here
+  because a break-even needs winning and losing R apart; a test holds the two readers equal.
+- Tests: `tests/test_source_cards_5217.py`, 20 — the bot side's own figures for auto-live-v1 (60 / 17 / 32.58 /
+  −23.02) come out as 28.3 %, 18.5–40.8, break-even 41.4; empty is UNKNOWN; the join (ticket only, comment
+  confirms or refuses, silent row is not a disagreement, two named routes are); six named cards always; a second
+  cell is its own card; unmatched kept and reconciled; no total or rank; plans equal to lane-cells-v2; state from
+  the heartbeat, stale is UNKNOWN; the stored rows end to end and **the join writes nothing**; the page (twelve
+  cards, three groups in order, every label on every card, the A3 sentence once, no button / form / input /
+  select / link, no performance colour); login required, GET only; cold is COMPUTING; no engine imports it.
+
+## 5.216 — A FEED'S "LIVE" IS NOT A MARKET'S "OPEN" (`display_state`); the repair now judges rows beside a clock change
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. Deploying deletes nothing.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **`display_state` beside `freshness.state` (append-only).** The Terminal window traced the "live on a Saturday"
+  Shyam saw on US100, US30, VIX and DXY to OUR word: `freshness.state` on `GET /api/v1/market/candles` (and the
+  snapshot's `freshness.candles.state`) read LIVE while `market_status.open` was false. LIVE is the FEED's word —
+  the newest closed bar is inside its limit on the market clock, which stands still while the market is shut —
+  and it reads as "this market is trading". One word carrying two facts. **`state` is not changed** (the lane
+  engines gate on it; what they record must stay comparable). New: `freshness.display_state` (CLOSED whenever
+  the market is shut, else the feed's word), `freshness.market_open` and `freshness.state_means` on the candles
+  route; a top-level `feed_display` object with the same three on `/api/v1/market/snapshot` and `/market/desk`.
+- **The repair judges rows beside a clock change (`candle_audit.copy_proof`).** 5.215 left any row within two
+  hours of a change unjudged, because its season is undecided: LTC 4h kept 16 such rows, SOL 4h 7, XRP 4h 7, and
+  the bot side rightly keeps those three series held (the 1 November change is inside a 4h lane's window). The
+  rule itself can still answer: a stamp is one the corrected reporter writes iff its server wall clock is a bar
+  boundary and converting that wall clock back gives the same instant. So beside a change a row on that grid is
+  right; a row off it with an identical-values partner on it is a proven copy; anything else is left, named
+  "beside a clock change", and the series reads NOT YET. Nothing else about the proof changes.
+- Tests: `tests/test_candle_repair_5215.py` gains 3 — Sunday 1 November 2026 on 4h (the rule's bars at 01:00Z,
+  05:00Z and the five-hour bar at 10:00Z are right; the 06:00Z copy goes; a stray row stays and is named);
+  `_feed_display` on a closed and an open market; the candles route carrying both words. Three expectations of
+  5.215 changed with their reason (a row beside a change is now counted and named instead of skipped).
+
+## 5.215 — THE CANDLE REPAIR TOOL: a wrong-stamp row is removed only when it is a PROVEN copy of a right-stamp row
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. **Deploying this release
+deletes nothing**: the tool runs only when Shyam runs it, and deletes only with `--apply --yes` and a fresh backup.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(As always: after a read-only witness, or as the self-checking block in `docs/RUNBOOK_2026-11-21.md`.)
+
+- **In plain words.** For months the reporter stamped some bars on the wrong hour. The corrected reporter has now
+  sent every bar again on the right hour (211,493 bars, 2026-11-21 18:06–18:10 UTC). So thirteen instruments hold
+  many daily and 4-hour bars TWICE: once right, once wrong. This tool removes the wrong one — and only when it
+  can prove the right one is there with exactly the same numbers. A bar never loses its data.
+- **`candle_audit.copy_proof(db, symbol, tf)` (reads only).** A wrong-stamp row is a proven copy when: its season
+  is decided (not within two hours of a clock change); its stamp is off the grid `broker_clock` gives for that
+  season; and a row at +1h, −1h, −2h or −3h from it IS on that grid with all five values identical. Everything
+  else is LEFT and named: `NO PARTNER`, or `PARTNER HAS ANOTHER <FIELD>` saying which value differs.
+- **4h and 1d only.** On 1h and below a one-hour shift lands on another bar's slot; "off the grid" does not
+  exist there and the proof refuses rather than guess. The gap weeks on those timeframes are a separate plan.
+- **`python -m scripts.repair_candle_copies --symbols …`** — a dry run by default. It deletes only with
+  `--apply`, `--yes` and `--dump-file`: a backup the container can see (`./backups` on the host is `/backups`),
+  written in the last 6 hours, and mentioning the symbol; otherwise that series is SKIPPED and named. Symbols must
+  be named; there is no "all". The one delete it uses is the existing `purge_ids`, with the ids the proof
+  returned. After each series it proves again and prints whether the right-stamp count is unchanged. Per series
+  it ends with one word: REPAIRED, READY (dry run), NOT YET (n rows are not a proven copy), or SKIPPED.
+- **A LIMIT, STATED.** "Right stamp" is the grid of the best-known rule (New York + 7 h), witnessed back to 2016.
+  For older bars the tool still only removes a row whose identical twin stays, so no data is lost either way; but
+  which of the two stamps is true before 2016 is not witnessed.
+- **APPLIED 2026-11-21 18:52 UTC:** 36,623 proven copies removed; 24 of 26 series REPAIRED; DXY 1d and 4h left
+  (47 rows whose partner holds another volume, open or low). Details in OPEN_ITEMS of that date.
+- **POPULATION BOUNDARY.** The day the tool is applied, every reader of 1d and 4h on those instruments sees one
+  bar per day and six per trading day instead of doubled ones: Market Outlook gives US100, US30, EURUSD and
+  USDJPY a call again, and the swing lane's inputs change. Write the date beside this entry when it runs.
+- Tests: `tests/test_candle_repair_5215.py` (9) — the three kinds of copy and the two that are not; the gap week
+  (the LATE row goes, the reverse of the old calendar); refusal of fine timeframes; 4h on its own grid; the dry
+  run deletes nothing; `--apply` without `--yes`, without a backup, with the wrong backup, with a stale backup;
+  exactly the proven copies go, every right-stamp row stays, a second run deletes nothing; a series whose wrong
+  rows are all copies ends REPAIRED; no new delete path anywhere.
+
+## 5.214 — LANE CELLS COUNTED BY PLANS (`lane-cells-v2`), beside the bar count; reporter 1.12.1 — a tick is a witness only if it advances
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. v1 is not edited.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(Handed over only after a read-only witness of the box, or as the self-checking block in
+`docs/RUNBOOK_2026-11-21.md`. Reporter 1.12.1 is deployed on the Windows box by the bot side, separately.)
+
+### Platform: one plan, one result
+
+- **In plain words.** A lane keeps one plan — the same entry price — for several bars in a row. Our history
+  counted every bar as a separate result. So a cell that said "n=1,138" really held 557 plans, and the words
+  POSITIVE and NEGATIVE were printed with more confidence than the data has. On the box, of 122 cells that carried
+  one of those two words, 72 lose it when each plan is counted once (the bot side raised it; counted 2026-11-21).
+- **`lane-cells-v2` (`services/lane_cells.compute_plans`, a second snapshot beside v1).** Inside a cell (engine ×
+  structure × side × symbol) a plan is ONE ENTRY LEVEL. Not entry and stop: the desk's stop is `entry ∓ SL_ATR ×
+  atr` and moves every bar. The plan's FIRST resolved fill speaks (one plan in seven has bars that resolved
+  differently, so this is a stated choice: the bar the plan was born on, the only one without hindsight). A plan
+  that returns at the same entry after a pause is the same plan. Each cell carries plans, ΣR, ΣR², wins, losses,
+  the bars those plans stood for, and the days they were born on.
+- **A floor on days, written before any count of days was read: `DAYS_FLOOR = 20`.** Counting plans removes the
+  repeats of one plan; it does not make the plans of one afternoon independent. A cell's word is UNKNOWN (reason
+  `days floor`) until its plans were born on 20 or more distinct UTC days — the same number as the floor on n.
+  The interval is still printed; it is the word that is held.
+- **`desk.lane_history_plans` (rule `lane-history-v3`)** — the same cell, the same pooling rule (own cell at 20+
+  plans, else all symbols; a single stock never pooled), counted by plans, with `evidence-verdict-v2` on the
+  plans and the days floor.
+- **WHERE IT SHOWS, all as NEW keys (append-only):** each lane gains `own_history_plans` and
+  `own_history_plans_line`; the verdict board's rows gain `plans`, and the board gains a `plans` block with the
+  note and the four counts; the WHY row "Measured history" gains `verdict_plans`, `plans_line` and the sentence
+  "THIS COUNT IS PER BAR, an upper bound — by plans (lane-cells-v2): …". The desk page gets a "By plans" column
+  and an "In plain words" box telling the reader to read that column. `GET /api/v1/market/desk` carries all of
+  it through the existing payload.
+- **WHAT DID NOT CHANGE, on purpose.** `lane_history` (rule `lane-history-v2`, cells `lane-cells-v1`) returns
+  exactly what it did: its keys, its n (bars), its words. **The ✓/✗ on the WHY row and the V1 / V2 columns still
+  follow the bar count** — they are now labelled "by bars" and called an upper bound, but the tick itself is
+  not moved in this release (OPEN_ITEMS: owed, with the fixtures of four test files that pin it).
+- **For the bot side:** read `own_history_plans` for the veto when you are ready; `days` and `bars_n` ride with it.
+- Tests: `tests/test_lane_plans_5214.py` (9) — one entry level is one plan whatever its stop does and its first
+  fill speaks; days are a union, never a sum; thirty losing plans in three days read UNKNOWN with the interval
+  still printed while the bar cell beside them is unchanged; enough plans on enough days speak; back-off and the
+  single-stock rule; not-loaded is a state; the board, the page and the WHY row; v2 is a second snapshot and no
+  recorder or planner reads it. `test_platform_5128.py`: the warm list gains `lane-cells-v2`.
+
+### Platform: every market response says whether the market is open
+
+- **`market_status` on every `/api/v1/market/*` response (append-only):** `open`, `kind` (24/7 or 24/5), `why`,
+  and on a closed market `next_open_utc` and `reopens_in`. Shyam, Saturday 2026-11-21: the Terminal showed US100,
+  US30, VIX and DXY as live. The platform's clock read CLOSED for all four; the desk PAGE printed it and no read
+  route carried it, so a reader could only guess from a heartbeat. It is the approximate global week (Friday
+  22:00 UTC to Sunday 22:00 UTC; crypto 24/7), not the broker's session table, and says so.
+- `test_lane_cells_5206.py::test_a_loaded_snapshot_answers_every_cell_without_reading_the_table` now loads BOTH
+  snapshots into memory: the board reads two, and the property — zero reads of `lane_observations` on a page
+  load — is asserted for both.
+
+### Reporter 1.12.1: a tick is a witness only if it advances between two reads
+
+- **Why (the bot side, from the reporter's own log).** On Friday 20 November at 22:40:21 UTC the V18 reporter
+  logged `+1h (agreed by BTCUSD, ETHUSD, XRPUSD)` and stopped its candle pushes for seventeen hours. Nothing had
+  changed: every market, crypto included, stopped ticking at the weekly close, and an hour later three equally
+  old ticks agreed on an hour less. The staleness rule compared each tick with the NEWEST tick on the box;
+  staleness that is shared is invisible to it. In 1.12.0 the same reading is "DISAGREE, no change near" — a
+  sticky stop every Friday.
+- **Rule 4 in `detect_broker_offset`.** The reporter remembers each symbol's last tick time. A symbol whose tick
+  did not advance since the previous read is not a witness. If nothing advanced, the clock is UNDETECTABLE —
+  "cannot measure", never a disagreement. The first read of a process has no previous read, so it reads again
+  after `BB_TICK_RESAMPLE_S` (5 s, up to three times). When the server's own clock steps back at the autumn
+  change, one read cannot measure and the next one can.
+- **Consequence, stated:** starting a reporter while no 24/7 symbol is ticking still REFUSES TO RUN, as before,
+  now with the reason "no symbol's tick advanced between two reads".
+- Tests (`tests/test_reporter_offset.py`, 4 new): the Friday replay (undetectable, no pause, no hold); a symbol
+  that answers but does not move adds nothing; the clock stepping back; the structural pin. The tick stubs of two
+  test files now move one second per read, because a still tick is no longer a witness; three pins of `1.12.0`.
+
+## 5.213 — THE BROKER'S CLOCK IS NEW YORK + 7 HOURS, NOT EUROPE'S; reporter 1.12.0 (the calendar, the last bar before a break, three account fields)
+
+**SCHEMA CHANGE — three nullable columns on `mt5_accounts`. Run the migration BEFORE the restart** (the schema
+guard puts the app DOWN on a missing column):
+
+    ALTER TABLE mt5_accounts ADD COLUMN IF NOT EXISTS used_margin DOUBLE PRECISION;
+    ALTER TABLE mt5_accounts ADD COLUMN IF NOT EXISTS margin_level DOUBLE PRECISION;
+    ALTER TABLE mt5_accounts ADD COLUMN IF NOT EXISTS trade_mode INTEGER;
+
+**Two deploys, in this order, each after its own read-only witness (LIVE BEFORE COMMAND):** the platform first
+(Linux box: backup, the three ALTERs, pull, build, restart, printed version), then reporter 1.12.0 on the Windows
+box by the bot side (both services, one restart each). The platform accepts 1.11.0 and 1.12.0 heartbeats alike.
+No gate, threshold, lane decision or engine changes. No deletion: **the stored candles are NOT repaired by this
+release.**
+
+> **CORRECTION, 2026-11-21 16:50 UTC (left as written below, annotated here): this entry says trade times were
+> stamped one hour late in the gap weeks. They were not. `trades.open_time` and `close_time` are the platform's
+> own clock at the heartbeat that first shows the position; the reporter's converted deal time feeds only the
+> `session` label. Checked on twenty trades against v7's journal (OPEN_ITEMS, same date). Only CANDLES were late.
+
+- **In plain words.** The broker's server clock is seven hours ahead of New York. It goes to winter time when the
+  US does (1 November 2026), not when Europe does (25 October). Our reporter and our audit both believed it
+  followed Europe. For about four weeks of every year — three in March, one in autumn — every bar and every
+  trade time was stamped one hour late, and the audit called that right.
+- **The witness (the reporter's own log on the Windows box, read by Shyam 2026-11-21; box time is UTC+1):**
+  `06:22:48 UTC broker UTC offset detected: +3h` is the last +3h line of 1 November and `06:55:13 UTC broker
+  offset CHANGED … was +3h, now reads +2h` the first of the new one. One change is on record. March and the
+  earlier years are the rule's prediction; a read-only check of the gold break hour in stored rows is owed
+  (OPEN_ITEMS 2026-11-21 02:00 UTC) and nothing is deleted before it.
+  **ADDED BEFORE THE MERGE:** that check ran (recorded by the bot side, OPEN_ITEMS 2026-11-21 evening): the
+  gap weeks are one hour late in 13 of 13 GOLD weeks (2023–2026) and 35 of 35 SILVER weeks (2016–2026). The
+  rule holds in March and in earlier years, not only on the day of the log.
+- **One rule, one place: `app/services/broker_clock.py` (`broker-clock-v1`).** `offset_s`, `wall_to_utc`,
+  `season`. `candle_audit.is_summer` and `expected_residues` now ask it; `_last_sunday` and the EU months are
+  gone. A stamp within two hours of a change is UNDECIDED: the server moved somewhere between 06:22 and 06:55,
+  not on the stroke of 06:00. **What the audit prints will change:** bars one hour late in the gap weeks now
+  show under the broker's summer at the wrong hour. That is the fault becoming visible, not new damage.
+- **Reporter 1.12.0 (`agents/mt5_reporter/mt5_reporter.py`), four changes, one restart:**
+  1. **The calendar.** `server_epoch_to_utc`: server wall clock − 7 h is New York's wall clock; New York's
+     calendar gives UTC. `BB_BROKER_TZ` now names the reference zone (default `America/New_York`) and
+     `BB_BROKER_TZ_SHIFT_H` the shift (default 7 for New York, 0 otherwise). **If a service has
+     `BB_BROKER_TZ=Europe/Athens` set, it keeps the old calendar — remove it.** Trade open and close times go
+     through the same conversion.
+  2. **The calendar is checked against the measured clock EVERY cycle**, not only at start. This is the hole
+     that hid the fault: a process running since before 25 October compared its measurement only with the
+     offset in use. Now: agree → carry on (a change both agree on is ADOPTED and logged `MOVED WITH ITS
+     CALENDAR` — no more four days without candles after a change); disagree within 6 hours of a calendar change
+     (`BB_CLOCK_CHANGE_WINDOW_H`) → candles HELD, asked again next cycle; disagree otherwise → pushes STOP,
+     sticky. A pin (`BB_BROKER_UTC_OFFSET`) the calendar has left stops pushes too.
+  3. **The last bar before a break** (Shyam: yes, 2026-11-21; `docs/REPORTER_LAST_BAR_SPEC_2026-11-19.md`).
+     `_push_rates` reads from position 0 and keeps that bar only when its own end — computed in server time,
+     then converted — is at least 5 seconds behind the box's UTC clock (`bar_is_closed`). A forming bar is never
+     sent; the platform still refuses `ts + tf > now` on its own clock. No tick is consulted.
+  4. **Change B** (Shyam: yes): `margin`, `margin_level`, `trade_mode` on the account heartbeat, read off
+     `mt5.account_info()`, left out when the terminal does not offer them.
+- **Platform side of change B:** `AccountHeartbeat` takes the three optional fields; `MT5Account.used_margin`,
+  `margin_level`, `trade_mode`; `GET /api/v1/accounts` returns `margin`, `margin_level`, `trade_mode` — `null`
+  until a reporter has sent them. Nothing is derived; `trade_mode` is the broker's number (0 demo, 1 contest,
+  2 real). A heartbeat without the fields leaves the stored values as they are.
+- **POPULATION BOUNDARIES — write the deploy date of reporter 1.12.0 beside each:**
+  (a) **The last bar.** From that date the engines see the last bar of every session about an hour earlier (two
+  days earlier across a weekend). A 15m lane can produce a paper candidate on it inside a closed market, so
+  `lane_observations` gains "born into a break" rows it did not have. Derivable at read time from the learned
+  feed clock; no column records it.
+  (b) **The gap weeks.** Bars pushed live between 2026-10-25 and 2026-11-01 are one hour late in the table, and
+  so are the gap weeks of every back-fill. Lane observations and system calls born in that week were evaluated
+  on them. They are not edited; the bot side leaves them out of any replay.
+- **KNOWN LIMITS, stated.** (1) Inside the hours around a change the server's wall clock repeats or skips an hour
+  at a moment only the broker knows; only 24/7 symbols trade then; no rule stamps those bars for certain.
+  (2) A hold longer than about 100 minutes loses 1m bars for those symbols (a cycle sends the newest 100).
+  (3) `probe_depth` still counts from position 1. (4) Whether the broker followed New York under the older US
+  rules (before 2007) is not known.
+- **NOT IN THIS RELEASE:** the candle repair (frozen until this is deployed on both boxes and the gold-break
+  witness is read); the back-fill; stored trade times of the gap week; the v7 ticket join; the reaction ledgers
+  (Shyam: after the repair is finished and witnessed).
+- Tests: `tests/test_broker_clock_5213.py` (20) — the dates of the log; a gap-week daily bar at 21:00 UTC in five
+  years; the reporter's copy of the rule equal to the platform's over 2005–2030; a series converted through
+  Athens now shows its 20 late bars; the 25 October replay (held, then stopped); 1 November as it should have
+  gone (held, quiet, adopted); a stale pin; the last bar sent after its period, a forming bar not, the grace
+  second by second, Friday's bar on Saturday, the 25-hour day, nothing sent while paused or held, no tick in the
+  decision; the three fields end to end and `null` until reported. Changed, each with its reason:
+  `test_candle_audit.py::test_dst_boundary_arithmetic` (pinned the European dates),
+  `test_reporter_offset.py` (three tests pinned "compare with the offset in use"; `Europe/Athens` in the
+  refusal), the three pins of reporter `1.11.0`, and
+  `test_api_accounts_5201.py::test_no_credential_and_nothing_the_platform_does_not_store` (pinned the three
+  keys ABSENT; they are now present and `null` until reported — its intent, nothing guessed and no derived
+  `is_demo`, is kept).
+
+## 5.212 — A CELL'S "STALE" MEANS OLD DATA, NOT "A REFRESH IS DUE"; and a correction: Anthropic's 4h lane HAS history
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. One display word and
+one wrong sentence of this log.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (the Terminal window, on the box, 2026-11-20 23:30 UTC):** all 248 verdict-board cells read `STALE` while
+  the note beside them said "computed 10 min ago … refreshed about every 10 minutes". It asked whether that was
+  intended. It was not.
+- **In plain words:** the history cells are recomputed in the background about every 10 minutes. The word STALE
+  was being switched on the second a recompute became DUE, and off when it finished. So for about a minute in
+  every ten, every cell called itself stale although nothing was wrong with it. A reader takes STALE to mean "do
+  not trust this"; here it only meant "the next refresh is on its way".
+- **The fix (`lane_cells.cell_state`):** a loaded cell's word is decided by its age alone — FRESH up to 30 minutes
+  (three refresh cycles), STALE beyond that. STALE now means the background refresh has missed two cycles in a
+  row, which is a real fault, and the board then says so in amber: "HISTORY CELLS ARE 41 MIN OLD — the background
+  refresh is behind". The numbers are served in both states; they change only when a new paper fill is scored.
+  `verdict_board` gains `cells_stale` (append-only). "Not loaded yet" (COMPUTING / COLD / FAILED) is unchanged.
+- **CORRECTION to 5.211, which said "ANT's 4h and 1d lanes will read NO_HISTORY for weeks". That was wrong, and
+  it was written without counting.** The Terminal window saw ANT's Swing (4h) lane holding a setup and asked which
+  was right. The lane is. A lane needs 60 closed bars of its own timeframe; a 24/5 instrument prints about six 4h
+  bars a day, so seventeen trading days are about a hundred 4h bars, and the reporter's ordinary cycle sends the
+  newest hundred of each timeframe. There is also no daily lane on the desk at all (the lanes are 15m, 15m, 1h
+  and 4h). **What IS short for ANT is the DAILY read:** `/market-outlook` needs 60 closed daily bars, ANT has
+  about 17, so it reads UNKNOWN there and gets no system call until roughly late January 2027. The lane's own
+  measured history is n=0 and — being a single stock — never borrowed, so its WHY reads UNPROVEN. The bar counts
+  on the box are still owed by a read-only count (OPEN_ITEMS).
+- Tests: `tests/test_lane_cells_5206.py` gains 8 — a cell FRESH at 0, 2, 10 and 30 minutes and STALE past 30,
+  with the snapshot's own scheduling word shown to differ; the board's `cells_stale` and both note wordings; the
+  fresh window wider than the refresh interval; an unknown age never called fresh; the page's amber line.
+
+## 5.211 — APPLE AND ANTHROPIC beside NVDA: the alias before the feed; one writer, one series; a single stock is never pooled
+
+**No schema change. No migration.** No gate, threshold, lane decision or engine changes. Nothing trades: v7 has no
+stock in its symbol map and this adds none. Two names are prepared for a feed that has not sent a bar yet.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (the bot side, on Shyam's instruction, 2026-11-20):** "add Apple and Anthropic beside NVDA". Witnessed
+  tradable on the v7 terminal: `AAPL.NAS-24` (Apple 24/5 CFD, 259 dailies from 2025-11-12) and `ANT.NAS-24`
+  (Anthropic 24/5 CFD, 17 dailies from 2026-11-04).
+- **`SYMBOL_ALIASES`: `AAPL.NAS-24` → `AAPL`, `ANT.NAS-24` → `ANT`.** The alias lands BEFORE the feed: the bot
+  side's Windows block sends nothing until `GET /api/v1/news/state?symbols=AAPL.NAS-24,ANT.NAS-24` answers rows
+  named AAPL and ANT (tested, exactly that read). On 2026-11-10 three symbols sat under raw names because the
+  feed came first.
+- **`AAPL.NAS` is deliberately NOT aliased.** It is the regular-hours CFD of the same company (5,000 dailies from
+  2007). Folded onto `AAPL` beside the 24/5 series it would be two clocks under one key — the US100 fault of the
+  same morning. If it is ever sent it is stored under its own raw name, visible and separate (tested).
+- **`market_time.SINGLE_STOCKS` gains AAPL and ANT:** the New York exchange clock and its five liquidity tiers,
+  as NVDA has. **`precision.SYMBOL_DECIMALS`: both 2**, the broker's tick, set before the first bar. NVDA keeps
+  the rounding it has always been recorded under.
+- **A single stock's history cell is never pooled (`lane-history-v2`, was v1).** Under 5.202 a symbol whose own
+  cell held fewer than 20 fills borrowed the all-symbols cell, saying so. For a stock that would print FX,
+  metals and crypto history on AAPL's or ANT's lane. A single stock's cell is now its own at any n — "n=3, under
+  20; a single stock is never pooled with other assets" — and reads UNKNOWN until it has earned its sample. This
+  applies to NVDA too: its lane rows stop borrowing. Every other asset backs off exactly as before.
+- **What the pages will say about the short history:** a lane without 60 closed bars reads WAIT · NO_HISTORY with
+  the count it holds ("only 17 closed 4h bars stored — 60 needed"). ANT's 4h and 1d lanes will read that for
+  weeks. Nothing is padded and nothing is borrowed.
+  **[WRONG as written — corrected in 5.212: seventeen days are about a hundred 4h bars, so the 4h lane has
+  history; it is the DAILY read on Market Outlook that is short.]**
+- **NOT added, on purpose** (the bot side did not ask, and each is its own decision): the Daily Brief and AI round
+  (`scanner_page.CORE_UNIVERSE` — it costs AI budget), headline coverage (`geo_news`, so `/api/v1/news/facts`
+  answers `covered: false` for both — a gap in the rules, not a quiet day), the macro market map, and the live
+  bridge's broker-name map.
+- Tests: `tests/test_single_stocks_5211.py` (8) — the two aliases and the name that must not fold; the
+  `news/state` read; bars sent under the broker name landing on the canonical series with no raw-name rows; the
+  single-stock clock in both seasons and the weekend; two decimals; the never-pooled cell beside one that still
+  backs off; `/desk`, `/chart`, `market/desk` and `market/snapshot` rendered for AAPL and ANT; a 17-bar series
+  reading NO_HISTORY with its count.
+
+## 5.210 — THE SYSTEM RECORDS ITS OWN READING: one call per asset from the daily trend, scored by candles. Nobody types it.
+
+**No schema change. No migration.** The rows go into `analyst_calls` (5.208) under their own rule id. No gate,
+threshold, lane, engine or existing recorded column changes; nothing here reaches an executor.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(Witness the box first — branch, head, printed version — before pasting it: LIVE BEFORE COMMAND.)
+
+- **Why (Shyam, 2026-11-20, looking at the deployed 5.209):** Market Outlook — "I like." The ledger's form — "I do
+  not want to enter what other people tell, so this is not helpful for me. This system should do alone. We do not
+  trade for what other people tell." Turning Point — "I like, but I do not understand what price they are
+  talking about."
+- **The system's own calls (rule `system-daily-call-v1`, frozen before one outcome exists — forward-only, so
+  there is no past to fit):** whenever an asset's daily structure on Market Outlook reads UP or DOWN, the sweeper
+  writes one call under the analyst name **SignalMesh daily**: price moves **one daily ATR with the structure**
+  (target) before it moves **one daily ATR against it** (invalidation). Both distances are equal, so a driftless
+  coin is right exactly half the time, and the hit rate itself answers the question the page could not —
+  *did the daily trend continue more often than it turned?* The distance is the Turning Point question's own
+  (1.0 × ATR(14) of closed daily bars), not a new number. The reference price is the newest closed 1h close, like
+  every row; resolution is the ledger's (closed 1h bars that open after the stamp).
+- **Guards:** no call when the reading is NO CLEAR TREND, UNKNOWN, stale, thin or a SERIES FAULT — UNKNOWN is not
+  a direction, and no call is not a failed call. One call per asset at a time (overlapping calls are one piece of
+  evidence counted twice) and at most one per daily bar. 30 days to resolve. The job runs inside the sweep in its
+  own try-block, after the ledger's resolve step, and looks at most every ten minutes.
+- **Whose rows:** owned by the first superadmin, shown in every user's ledger, first on the page and marked THE
+  SYSTEM'S OWN — all assets together, one population. Nobody can void one, its owner included.
+- **`/analyst-ledger` is now the "Call Ledger"** on the menu and its heading. The form for an outside analyst's
+  call stays, folded shut and labelled optional. Nothing about `analyst-ledger-v1` changes.
+- **`/market-outlook` gains a fourth box — "How often has the daily trend continued? — counted, not guessed":**
+  the system's scoreboard verdict (UNPROVEN under 20 finished calls, whatever the numbers), the counts for all
+  assets and for the chosen one, and the call open on that asset now with its two prices.
+- **`/turning-points` gains "In plain words"** — it is the score of an old exam, not today's price; what the
+  model was asked; what "came true" and "happens anyway" mean — and each box shows **which prices its question
+  was about**, read from its newest stored row (price then, one ATR then, the two levels).
+- **Three read routes, so the Terminal can show the same three things** (`app/routers/api_outlook.py`; GET only,
+  the read secret or an API key, each the page's own read model verbatim with its rule, `as_of` and a `plain`
+  sentence): `GET /api/v1/market/outlook?symbol=` (the three answers, the core-universe table, the system's
+  record), `GET /api/v1/ledger/system` (the system's calls and scoreboard — outside analysts' rows are a user's
+  own and are not handed out), `GET /api/v1/turning-points?rows=0|1` (the test record; the stored rows only when
+  asked for). UNKNOWN and SERIES FAULT are 200s that say so. The Terminal's opening prompt is
+  `docs/NEXT_WINDOW_PROMPTS.md` §E.
+- **Plain language is now a written requirement** (Shyam: "I want SignalMesh can understand stupid people like
+  me" — his words; the requirement is that a page explains itself to someone who is not a quant): §D of the same
+  file carries it for every later page.
+- **What is NOT claimed:** that the daily trend continues. The two models tested this week say price patterns did
+  not predict the next move; this is the same question asked forward, in the open, where it cannot be fitted.
+  Expect a hit rate near 50% and UNPROVEN for the first weeks. A week gives a handful of calls, not a verdict.
+- Tests: `tests/test_system_calls_5210.py` (6) — a DOWN and an UP reading each write one symmetric call and a
+  mixed or twin-bar series writes none; one at a time, one per daily bar, the throttle; after a call resolves the
+  next waits for a new daily bar; the rows shown to another user, first, unvoidable by anyone, the manual form
+  folded; the Market Outlook box and Turning Point's plain words with prices from the row; the three read routes
+  (401 without a credential, the page's own answers with one, a series fault as a 200); the sweeper's order.
+
+## 5.209 — MARKET OUTLOOK: three questions per asset, answered from closed daily candles (`/market-outlook`)
+
+**No schema change. No migration.** One GET page and one read model. No gate, threshold, lane, engine or recorded
+column changes; nothing is written. Phase S1 of `docs/MARKET_SCENARIOS_SPEC_2026-11-20.md`.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(Witness the box first — branch, head, printed version — before pasting it: LIVE BEFORE COMMAND.)
+
+- **Why (Shyam, 2026-11-20):** "One thing I want SignalMesh to become particularly good at is answering three
+  questions: where is the market probably heading, at which price level does the opportunity become interesting,
+  what evidence would prove the analysis wrong."
+- **The page** (EVIDENCE menu, "Market Outlook"; `?symbol=`): a table of the core universe, then for the chosen
+  asset three boxes, each built only from closed DAILY bars (rule `market-scenarios-v1`):
+  1. **Where has price been heading?** The daily structure, measured by the existing `structure-v1` classifier:
+     UP so far (higher highs and higher lows), DOWN so far (lower highs and lower lows), NO CLEAR TREND (the
+     swings disagree — measured, and not a direction), or UNKNOWN.
+  2. **At which level does it get interesting?** In a downtrend the nearest resistance above (where a seller of
+     rallies looks) and the support whose break continues the structure, each with the next level beyond it; the
+     mirror in an uptrend; with no trend, the nearest level on each side. Levels are highs and lows of closed
+     daily bars — prior day, prior week, 20-day and 60-day ranges, the classifier's own last two swing highs and
+     lows — each named with its bar's date and its distance in percent and in daily ATRs.
+  3. **What would prove this wrong?** A daily CLOSE beyond the last confirmed swing high (downtrend) or swing low
+     (uptrend) — the structure the reading rests on. With no trend there is nothing to break, and the page says so.
+- **Why question one says "has been", not "will be".** This platform tested on its own candles whether price
+  patterns predict the next move — two models, 1h and daily — and closed it with no robust edge (5.204–5.207).
+  And `intel._system_monthly` already refuses to turn "timeframes agree" into a direction. So the page prints a
+  measured state and the levels that continue or break it, says on its face that this is a state to trade around
+  and not a forecast, and **prints no probability and no confidence word** (the Outlook model refuses that word
+  by name). "Probably heading" becomes answerable only when phase S3 has counted what followed each state.
+- **Other readings of the same asset are shown apart and never added into one word:** the platform's 200-day
+  average with the counted context (`trend_context`, fetched by the router — no service imports it), the bias the
+  brain pushed (through `bias_fact`, with its staleness), and the brain's weekly and monthly outlook.
+- **Withheld rather than wrong:** a series with two daily bars on one date reads SERIES FAULT and shows no answer
+  (US100's two clocks, OPEN_ITEMS 2026-11-20); under 60 closed daily bars or a newest bar more than 4 days old on
+  the market clock reads UNKNOWN. UNKNOWN is never a direction.
+- **No new rule and no new number:** structure is `structure.classify`, ATR is `scanner.atr`, unchanged. The read
+  model copies the bars it reads and touches no stored row.
+- Tests: `tests/test_market_outlook_5209.py` (6) — a downtrend's three answers tied to the classifier's own swing
+  high; the uptrend mirror and a mixed structure that is not a direction; twin bars, a thin series and a stale one
+  withheld; the page through the real route with no probability or confidence word in its answers and the fault
+  branch rendered; GET-only, login-gated, no forbidden import, nothing else reading it; the release note.
+
+## 5.208 — ANALYST LEDGER: outside analysts' calls, recorded before their outcome and scored by candles (`/analyst-ledger`)
+
+**SCHEMA: ONE NEW TABLE, `analyst_calls`.** No existing table or column changes, so no ALTER: `create_all` makes
+the table when the new container starts, and the startup schema guard reads it from metadata. Migration note
+(Iron Rule 6): back up first (`pg_dump`), then deploy; to undo, drop the one table — nothing else refers to it.
+No gate, threshold, lane, engine or recorded column changes.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(Witness the box first — branch, head, printed version — before pasting it: LIVE BEFORE COMMAND.)
+
+- **Why (Shyam, 2026-11-20):** a trader on X whose pinned post reads "my gold trade played out to perfection", now
+  calling gold down to 3,370 on a head and shoulders. "Maybe he uses some pattern, I do not know." A feed of
+  winners cannot answer that: the calls that failed are not in it. The system already has the cure and uses it on
+  itself — write the call down before the outcome, never edit it, let candles resolve it.
+- **The page** (EVIDENCE menu, "Analyst Ledger"): a form to record a call — analyst, symbol, direction, target,
+  the level that proves it wrong (optional: left empty when the analyst gave none), an expiry (required), when it
+  was posted, a link, their words — a scoreboard per analyst, and every call with its result. Each user's ledger
+  is their own.
+- **The rules, fixed as `analyst-ledger-v1`:**
+  - The server stamps the time and takes the reference price from the newest closed 1h candle. Neither can be typed.
+  - **Refused:** a target price has already passed, an invalidation on the wrong side of the price, no expiry or
+    one more than 366 days away, a symbol with no closed 1h candle in a week.
+  - Only candles that OPEN at or after the stamp count. A call written more than 24 h after it was posted is
+    marked LATE ENTRY and still scored from when it was written.
+  - TARGET HIT and INVALIDATED are touches by a closed 1h bar's high or low; a bar reaching both is BOTH IN ONE
+    BAR — counted, never guessed. EXPIRED takes the last close before the expiry.
+  - **The verdict is on the mean R, where no skill is zero** (target = +reward ÷ risk, wrong = −1, expired = the
+    move toward the target over the risk), with its 90% interval: ABOVE NO SKILL, BELOW NO SKILL, or CANNOT
+    SEPARATE; under 20 resolved calls with an invalidation level it reads UNPROVEN whatever the numbers are.
+    Beside the hit rate stands what a driftless coin would have made on the same levels (risk ÷ (risk + reward)
+    each) — a near target with a far stop is "right" 80% of the time and still loses, and the page shows it.
+  - A call with no invalidation can only reach its target or run out of time; it has no R and cannot lift a verdict.
+- **Append-only.** No edit route, no delete route. A pending call can be VOIDED with a reason (a typing mistake):
+  it stays on the page and is counted nowhere; a call with an outcome cannot be voided. Recording and voiding are
+  audit-logged with their actor.
+- **Outcomes are filled ONCE** by the sweeper (`analyst_ledger.resolve_pending`, its own try-block); the GET
+  writes nothing and shows an outcome the candles already imply as "not stored yet". A filled row is never read
+  again, so a later repair of the candles cannot rewrite the record.
+- **Information only.** No engine, lane, gate, v7 or brain reads it (tested: nothing but the router and the
+  sweeper imports the module; the table has no lot, ticket, order, account or confidence column).
+- **Also in this release — a spec, not code:** `docs/MARKET_SCENARIOS_SPEC_2026-11-20.md`, the answer to Shyam's
+  outline for a Market Outlook page (daily directional read, a frozen family of chart patterns with confirmation,
+  target and invalidation, and each pattern's own counted record). It maps every row of his table to a read model
+  that already exists, refuses the "confidence" word by the Outlook model's own rule, and scores a pattern exactly
+  as this ledger scores an analyst. Nothing in it is built; each phase needs his yes.
+- Tests: `tests/test_analyst_ledger_5208.py` (8) — the refusals; target, invalidation, both-in-one-bar, expiry and
+  pending; bars before the stamp and after the expiry ignored; the scoreboard's floors and the 80%-hit-rate loser;
+  recording through the real route with the price read from the candle; the GET writing nothing and the sweep
+  filling once, unmoved by a later candle repair; void (reason required, owner only, row kept); routes, columns
+  and imports; the release note.
+
+## 5.207 — TURNING POINT RECORD: the holdout's answer is part of the cell's word
+
+**No schema change. No migration.** Display only: one read model and its template. No gate, threshold, lane,
+engine, sampler or recorded column changes; no row is written. (Built as 5.205 on 2026-11-20; 5.206 — the other
+platform window's lane cells — merged first, so this release takes the next number above it.)
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(Witness the box first — branch, head, printed version — before pasting it: LIVE BEFORE COMMAND.)
+
+- **Found on the box, 2026-11-20.** BTC 1h (analog) read EDGE CANDIDATE on search — TOP right 0.57 against 0.48,
+  n=112 — the one candidate of 16 judged words. Its holdout was spent once: 517 points, **TOP 0.55 against 0.52,
+  n=33 (+0.03 where +0.14 is needed); BOTTOM 0.38 against 0.45, n=47.** The candidate did not hold. But 5.204's
+  page takes its word from the search segment alone, so with those rows stored it headlines "EDGE CANDIDATE — NOT
+  CONFIRMED … the holdout decides, once" beside a holdout that has already decided. One word carrying two facts.
+- **Now:** a candidate whose holdout is spent reads **CANDIDATE HELD ON ITS HOLDOUT** or
+  **CANDIDATE FAILED ITS HOLDOUT**, with one sentence in its box saying which word cleared the floor on search and what the unseen data
+  said. A failed candidate counts as NO ROBUST EDGE in the headline, which names it and says that about that many
+  are expected from noise at that number of cells. A held one headlines "… — SHADOW CALLS NEXT": it opens the 14
+  shadow days, not a card.
+- **Confirmation is the SAME word.** 5.204's gate compared cell words, so TOP on search and BOTTOM on the holdout
+  would have passed gate two. A different word appearing on the holdout is a new claim on spent data; it now
+  reads FAILED (tested).
+- The gate box is unchanged in wording and now correct for this case: BTC reads ✓ search, ✗ holdout — "NO FORECAST
+  CARD — stopped at: P1 holdout".
+- Tests: `tests/test_turning_point_holdout_5207.py` (5) — the BTC shape fails and the headline is NO ROBUST EDGE
+  naming it; another word on the holdout is not a confirmation; the same word holding opens shadow and no card;
+  the page rendered through the real route says the candidate is closed; the release note.
+## 5.206 — LANE CELLS: the desk's history cells come from a shared snapshot, not from the table on every page load (`/desk?symbol=BTC` was 31.8 s)
+
+**No schema change. No migration.** One new `system_settings` row (`snapshot:lane-cells`), written by the app.
+No gate, threshold, level, lane decision, engine or recorded column changes. The numbers on the page do not
+change; where they are read from does. (5.205 is the other platform window's pending release; this number
+leaves it free.)
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (Shyam's `page_timing` on the box, 2026-11-20, 5.204):** `/desk?symbol=BTC` 31.8 s — AT RISK of a 504 —
+  where 2026-10-10 read 14 s. `page_timing --profile "/desk?symbol=BTC"` named it: **`desk.lane_history`, 8
+  calls, 22.7 s of 51 profiled**, up to 6.8 s for one cell. That is 5.202 and 5.203: each lane's own history and
+  the eight cells of the verdict board each read `lane_observations` on the request. It was cheap under test
+  because the test table is small — the v5.12 and v5.128 lesson, a third time, and this time the regression was
+  this window's own.
+- **`services/lane_cells.py` (rule `lane-cells-v1`):** ONE grouped read of the resolved fills per engine ×
+  structure × side × symbol — n, ΣR, ΣR², wins, losses — as a `snapshots.Snapshot`: computed by the sweeper,
+  shared by all four workers through one row, refreshed about every 10 minutes. Those five numbers give every
+  figure a cell prints (mean, sample deviation, so the 90% interval), for the symbol's own cell and for the
+  all-symbols cell it backs off to. `desk.lane_history` reads the snapshot and touches no table (tested: with a
+  snapshot in memory, a lane's cell and all eight board cells issue zero statements on `lane_observations`).
+  The figures equal the rows' own to nine decimals (tested against `verdict.spread_of`).
+- **A cell that is not loaded yet says so.** After a deploy or restart the snapshot starts cold; until the first
+  compute lands each cell's `state` is COMPUTING (or FAILED with its error) and the page prints "HISTORY CELLS
+  NOT LOADED YET — reload in a minute". It is never shown as n=0, never as "no measured history", and no v1 or
+  v2 word is drawn from it; the lane's WHY reads "UNPROVEN — conditions hold, measured history not loaded yet".
+  Loaded, the board says how old the cells are ("history cells computed 4 min ago").
+- **The desk's symbol list is read once in five minutes per worker** (`intel._desk_symbols`): `tracked_symbols`
+  is a DISTINCT over the whole candle table and cost 3.0 s of every desk load. The cache is on the page's own
+  helper, NOT on `tracked_symbols`: the lane recorder walks that list every sweep, and caching it there would
+  change when a new symbol starts being recorded (tested).
+- **What you will see:** the first desk load after this deploy shows the amber NOT LOADED YET line for up to a
+  minute; after that the same numbers as before. `/desk?symbol=BTC` should lose roughly the 14 s the cells cost
+  (the unprofiled share of 22.7 s) plus about 3 s. **Not fixed here, measured and still owed:** the per-symbol
+  reads that were already slow in October — `combined_context` 8.2 s, the adaptive card 4.8 s, the lane chains
+  3.9 s in the same profile (`market_behaviour.evidence` ×6 is 7.5 s of them). OPEN_ITEMS 2026-11-20.
+- `market/desk` (the API) is faster by the same amount; its payload gains `state` and `cells_age_s` on each
+  history cell and `cells_ready` / `cells_note` on `verdict_board` (append-only).
+- Tests: `tests/test_lane_cells_5206.py` (6) — the summed cell against the rows; zero table reads with a loaded
+  snapshot; COMPUTING and FAILED cells, on the WHY row and on the board; both branches of the page line; the
+  snapshot registered for the sweeper and read by no engine or recorder; the recorder's symbol list uncached.
+
+## 5.204 — TURNING POINT: the test record on a page (`/turning-points`), and the ANALOG challenger sampler in the same harness
+
+**No schema change. No migration.** No gate, threshold, level, lane, engine or recorded column changes. One GET page
+and one new sampler for the research harness. Nothing here forecasts today's market, and nothing reads either.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+(Witness the box first — branch, head, printed version — before pasting it: LIVE BEFORE COMMAND.)
+
+- **Why (Shyam, 2026-11-19):** "I tried to make a forecast card, it stored some data — can you finish this", then
+  "Kronos model — maybe you can make better than Kronos model". The card was not left unfinished by accident: its
+  spec put an offline skill test before any card, and that test ended the project on 2026-11-06 with NO ROBUST EDGE
+  on GOLD 1h and SILVER 1h (OPEN_ITEMS 2026-11-05). A forecast card on a model that lost to the base rate would be a
+  number dressed as a signal. Two things could honestly be finished, and both are here.
+- **1 · The record — `/turning-points`** (EVIDENCE menu, "Turning Point (test record)"). What `tp_calls` holds,
+  read back by the harness's own pure report (`skill_test.cell_report`) on every load — **no verdict is typed into
+  the page**. One box per cell (symbol × timeframe × model revision, never pooled): how often each word was said,
+  how often it came true, how often that outcome happens anyway, the lift, the noise floor at that n, the harness's
+  verdict; the Brier of each side against its reference (base·(1−base), computed from the rows, not the typed
+  0.25) with "worse than no model on both sides" when it is; the holdout's state; every stored row behind a fold,
+  overlapping rows marked not counted. Headline from the cells: NO RECORD / UNPROVEN / NO ROBUST EDGE /
+  EDGE CANDIDATE — NOT CONFIRMED, with the best-of-N disclosure.
+- **Why there is no forecast card, on the page itself:** three gates read from rows — a word clears its noise floor
+  on the search segment; the same word holds on the holdout, spent once; shadow calls stored for 14 days. The box
+  says "NO FORECAST CARD — stopped at: …" and names the first gate not passed. The page states it holds no reading
+  for today. Rows from the fake sampler are counted apart and never enter a cell; rows under another question hash
+  are counted and not re-read.
+- **2 · The challenger — sampler `analog`** (`turning_point/analog.py`, revision `analog-v1-49c89ab3c554`): the 32
+  most similar past states of the SAME symbol (four numbers per bar, all in ATR units: the move over 24 bars, the
+  move over 4 bars, the distance from the 96-bar mean, ATR14/ATR96), and what price really did over the next 24
+  bars, rescaled by ATR. Every path is a real stretch of stored closed candles; neighbours' futures had closed at
+  or before the as-of bar (point-in-time) and do not overlap each other; deterministic; no torch, no weights, no
+  download. It answers the SAME frozen question (hash `88c19c433d611210` unchanged) through the SAME harness —
+  search 80%, holdout once, the noise floor — as its own population. One variant, no tuning knob: its parameters
+  are its revision (pinned by test), and a changed number is a new population.
+- **What is NOT claimed: that it beats Kronos.** It has NOT RUN on real candles — this session has none. The only
+  measured facts: on a synthetic random walk it finds no candidate and its Brier sits at the no-model reference;
+  on a synthetic series with a planted regime it reads EDGE CANDIDATE on search and holds on the holdout (the
+  proof that the harness can say yes, without which a no means nothing); a call costs about 10 ms at 6,000 bars
+  against Kronos's ~250 s. **Stated before anything is measured:** the likely verdict on real 1h candles is again
+  NO ROBUST EDGE — direction over 24 bars is close to a coin. What the speed buys is a JUDGEABLE n (hundreds of
+  independent points per cell, every symbol) instead of 58.
+- **Harness changes, Kronos untouched:** a sampler that declares `min_history` is handed the closed bars up to the
+  as-of bar (`sampler.draw`) and its grid starts where its library is 2,000 bars deep; every other sampler is
+  called exactly as before. `--sampler analog` on `measure`, `skill`, `call`. A thin library is UNKNOWN / TOO_FEW,
+  never a word.
+- Tests: `tests/test_turning_point_record_5204.py` (11) — the GOLD-shaped loser reads NO ROBUST EDGE from rows with
+  its exact counts; a candidate is named and the card still does not open (then holdout passes and it still waits
+  for shadow); the headline's four words; fake rows and another question's rows; the page rendered through the
+  real route with the gate and "no reading for today"; GET-only, login-gated, nothing else imports the record; the
+  analog revision pinned; its paths real, point-in-time, non-overlapping, deterministic and scale-free; the
+  harness's no on a walk and yes on a planted edge; the analog through `run_cell` and `make_call` with the holdout
+  spent once and a pre-5.204 sampler called without the new keyword.
+
+## 5.203 — VERDICT BOARD: evidence-verdict-v1 beside v2 for every lane, in its own box under the desk lanes and on `market/desk`
+
+**No schema change. No migration.** No gate, threshold, level, lane decision, engine or recorded column changes.
+Display and one append-only key on a read route. Nothing reads the board.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (Shyam, 2026-11-19, reading GOLD's desk on 5.202):** three lanes said WAIT and one held a setup, so the
+  only place evidence-verdict-v2 could be seen was the last line of one card's WHY block. "I want to see v2 card
+  … so make new box."
+- **The box** (`/desk`, directly under the four lane cards, id `verdict-board`): "🧪 Evidence verdict — V1 beside
+  V2 · SYMBOL". Eight rows — Scalp, Intraday, Session, Swing × the two setup classes (HH/HL-BUY, LH/LL-SELL) —
+  shown whether or not a lane holds a setup now. Per row: n, expectancy, the 90% interval, V2's word, V1's word,
+  and what V2 changes: **SAME WORD**, **TICK WITHDRAWN** (V1 ticked a mean the interval cannot separate from
+  zero), **CROSS WITHDRAWN** (the same on the losing side), or **UNDER THE FLOOR** (n < 20: neither rule speaks).
+  A lane's live setup is marked "◀ this lane's setup now". A summary line counts the ticks and crosses V2
+  withdraws; a cell answered from all symbols (the symbol's own cell under 20) says so.
+- **No new population, rule or threshold.** Each cell is `desk.lane_history` (5.202) and the two words are
+  `desk.history_verdicts`, the one function the lane's own Measured history row now calls too — so the board's
+  row for a lane's live setup IS that lane's WHY row (tested). The floor is 20, as everywhere.
+- **What the box is NOT, and says on its face:** a comparison of two WORDS on the same numbers, not of which
+  rule performs better. That needs the outcomes that followed each word, scored out of sample; nothing has
+  collected them yet (OPEN_ITEMS 2026-11-19).
+- **`GET /api/v1/market/desk` gains `verdict_board`** (top level, beside `desk`; append-only): the same dict the
+  page renders, so the Terminal — which recalculates nothing — can show the same box. A board that cannot be
+  built is a named `fault` on the payload and on the page, never a missing key and never a 500.
+- The opening prompt for the Terminal window that will show these (lane history, the break word, both verdicts
+  and this board): `docs/NEXT_WINDOW_PROMPTS.md` §C.
+- Tests: `tests/test_verdict_board_5203.py` (10) — eight cells in the lanes' order; the tick and the cross V2
+  withdraws, and the two cells where both rules agree; a thin cell and a backed-off cell; an empty table as eight
+  UNKNOWNs; the live-setup row equal to the lane's own WHY row; the box rendered under the lanes with every row;
+  the live-setup branch entered through the real page; the fault branch rendered; API-to-page parity cell by
+  cell; no engine, recorder or planner reading it.
+
+## 5.202 — EVIDENCE READ ROUTES: the desk and the snapshot open to the read secret; four GETs for the research layer; a lane's history is its own engine's; a word beside DATA_STALE; evidence-verdict-v2 beside v1
+
+**No schema change. No migration.** No gate, threshold, level, lane decision, engine, lifecycle rule or recorded
+column changes. No reporter change. Read routes and display only; nothing here writes, dispatches or routes.
+
+    cd /srv/brotherbot && git pull --ff-only && docker compose build --no-cache app && docker compose up -d app && sleep 60 && docker compose exec -T app python -c "import app; print(app.__version__)"
+
+- **Why (the bot side's message of 2026-11-18, on Shyam's instruction, and its addendum of 2026-11-19):** a
+  read-only research layer now runs beside v7 (`brother_sniper_v7/evidence_layer`). It GETs this platform's
+  evidence, labels each reading, and records an assessment in its own store; nothing reads its verdict and it can
+  reach no webhook, bridge or executor. Witnessed on the box: with the brain secret, six evidence routes answered
+  200 and `market/desk` and `market/snapshot` answered 401; four of the five sources it was asked to combine had no
+  door a program could use. This release is those doors, plus three of the four findings the bot side raised in
+  this repository's code. The fourth (the reporter) is confirmed and is NOT in this release — see the end.
+- **`GET /api/v1/market/desk` and `/api/v1/market/snapshot` accept `api_or_brain`** (were `api_user`). Shyam's
+  word: no new key — the bots already hold the read secret. The secret names no user, so the two user-scoped
+  blocks of the snapshot (`exposure`, `history`) and the plan's MT5 placement are **UNKNOWN** for that caller —
+  the snapshot builder's own "no user scope" word — and the payload says so in a new `caller_scope` block:
+  UNKNOWN IS NOT FLAT. A user's API key reads exactly what it read before. The snapshot builds for **VIX and
+  US500** like any other symbol (`market.structure`, `market.last_close`, `market.last_bar_ts`,
+  `freshness.candles.state`; tested for both). `market.structure` is null when the classifier measured nothing —
+  on stale bars or with fewer than two confirmed swings — and null is UNKNOWN, never MIXED.
+- **Four new GETs** (`app/routers/api_evidence.py`, `api_or_brain`), each the builder's own dict with `as_of` and
+  the builder's `rule` on it:
+  - `GET /api/v1/evidence/board` → `evidence_board.panel()`.
+  - `GET /api/v1/positioning/cot?symbol=` → `cot.board()`. Stored weeks only; a GET never starts a CFTC pull
+    (tested). A symbol with no CFTC market here (US100, DXY, …) answers `tracked: false` with the reason, and no
+    neighbouring market is offered as a proxy.
+  - `GET /api/v1/evidence/context?symbol=&lane=` → `alignment.evidence_alignment()` + `combined_context.compact()`
+    over the same fact pack the desk page builds, with the rows `compact()` was read from. `lane` is scalp /
+    intraday / session / swing (default intraday, the page's own); an unknown lane is a 400, never a silent
+    fall-back to intraday.
+  - `GET /api/v1/evidence/lanes?engine=&symbol=&since=&after_id=&limit=&decision=` → resolved `lane_observations`
+    rows, every column, oldest first, paged. **The order is the RESOLUTION order** (`evaluated_at`, then `id`),
+    not the bar order: a swing candidate born on Monday resolves on Saturday, and a reader paging by bar time
+    would walk past it for ever. One resolve sweep stamps many rows with one instant, so the cursor has two
+    parts — send `next.since` and `next.after_id` back exactly as given. PENDING rows are never handed out.
+    The payload carries the Evidence Authority sentence: paper lanes are a hypothesis generator, never a gate
+    authority.
+- **The two pinned sentences change, as asked.** "No engine reads the Evidence Board / the COT board" becomes
+  **"nothing that can reach an executor reads it; the research layer records it"** (decided on Shyam's
+  delegation), on both pages, in both builders' `authority` and in both tests. The protection is the same and is
+  now pinned twice: the new router declares GET only, names no write and no network call, and imports no decider;
+  and no planner, lane engine or recorder imports either builder (`tests/test_evidence_routes_5202.py`).
+- **Finding A — the desk's "Measured history" row was another engine's number on three lanes, and it was not
+  display-only.** `desk.setup_class_history` counts `DecisionRecord.auto_r` — the auto-v1 15m rounds of the AI
+  comparison lab, every symbol pooled, keyed by structure and side — and `desk_view` printed it on all four lanes
+  as each lane's own. The bot side read it as display only; one step further in the same function, `validity`
+  chooses **UNPROVEN** or **PLAUSIBLE** from that row's n, so a 4h Swing lane could read "PLAUSIBLE — conditions
+  hold, sample exists" on the strength of 15m rounds it never produced. Each lane now reads ITS OWN engine in
+  `lane_observations` (`desk.lane_history`, rule `lane-history-v1`): resolved fills only (TP1 / SL / TIMEOUT with
+  an R — the cell every other table uses), engine × symbol × structure × side, backing off to all symbols when the
+  symbol's own cell is under 20 and saying which level answered. Engines are never pooled. The lab number keeps
+  its exact value under the `history` key with its population named and `applies_to_lane` beside it, and appears
+  as a reference row only on the Intraday lane, whose engine it counts. **What you will see:** the row's numbers
+  differ per lane, and a lane whose own engine has under 20 resolved fills of that setup class now reads UNPROVEN
+  where it may have read PLAUSIBLE. The floor is still 20. No lane decision, level or recorded row moves.
+- **Finding B — a word beside DATA_STALE.** Through the metals daily break every GOLD lane said DATA_STALE: the
+  lane gate ages a bar on `market_reference_time`, which knows the FX weekend and no symbol's own break. The gate
+  is NOT changed (the engines are frozen, and `tf_candidate`, `autonomous_candidate` and the recorder do not read
+  the new word — tested). A stale lane gains a second fact from the learned feed clock of v5.135, measured over
+  OPEN minutes only (`desk.stale_context`, rule `stale-context-v1`): **SCHEDULED BREAK** (inside its limit once
+  the symbol's learned break hours are left out), **NOT A BREAK** (silent while its market was open), **BREAK
+  UNKNOWN** (under 14 days of bars — never inferred from silence). On the page: `DATA_STALE · SCHEDULED BREAK`
+  under the WAIT, with the open-minute count and "the gate is unchanged: the lane stays WAIT". In the payload:
+  `lanes[].c.stale_context`. A feed that dies inside a break reads SCHEDULED BREAK only until the market reopens;
+  45 open minutes later it reads NOT A BREAK — a dead feed cannot excuse itself. The three words are registered
+  on the desk legend (`/desk/legend`, group "Stale lane — break or feed?"); the legend audit refused the release
+  until they were.
+- **Finding D — `evidence-verdict-v2`, BESIDE v1.** v1 gives POSITIVE ✓ to n≥20 and a mean above zero, so +0.020R
+  over n=99 wore a green tick. v2 (`services/verdict.py`) draws the two-sided 90% interval of the mean
+  (mean ± 1.645·sd/√n, sample sd — the same arithmetic as the bot side's `history.cell`, so both sides print the
+  same word on the same numbers): POSITIVE only when the whole interval is above zero, NEGATIVE only when it is
+  below, otherwise **CANNOT SEPARATE**. v1 is not edited and is still computed everywhere. On the desk's Measured
+  history row the ✓/✗ now follows v2 when the history carries its spread, and v1 is printed beside it
+  ("CANNOT SEPARATE ? … · v1 beside it: POSITIVE ✓ …"); both dicts are in the payload (`verdict`, `verdict_v2`).
+  A history with no spread has no interval and keeps v1's tick, exactly as before. **Not yet carrying v2:** the
+  Adaptive card, the Evidence Lab and the fact pack's cell verdict still show v1 alone (OPEN_ITEMS 2026-11-19).
+- **Found while opening the route (not changed):** `build_decision_snapshot` adds a private `_plan` handle (the ORM
+  Signal and the raw scan) that its docstring says is "never serialized"; `market/snapshot` and `market/desk` have
+  serialised it to API-key readers since v5.46. Payloads are redacted at ingest, so no secret is in it. Removing a
+  key an existing reader may hold is its own decision under the append-only law, so API-key payloads are untouched;
+  the brain caller, being new, never receives it. OPEN_ITEMS 2026-11-19.
+- **A test that pinned a calendar date had rotted (fixed).** `tests/test_exit_replay_5123.py` dated its fixture
+  2026-09-12; on 2026-11-11 that trade left the `/v7` page's 60-day window and the suite has been red on this
+  branch's head since — the same fault as 5122 (PR #101), the same fix: the fixture is dated from today.
+- **NOT in this release — Finding C, the reporter holds the last bar before a break until the reopen.** Confirmed
+  in `agents/mt5_reporter/mt5_reporter.py`: `_push_rates` reads `copy_rates_from_pos(…, max(start_pos, 1), …)`, so
+  the bar at position 0 is always treated as forming, and across a break it is the last CLOSED bar. Two
+  independent witnesses (the Terminal's Finding E from production, the bot side from the code). The fix is a
+  reporter release, it needs clock arithmetic in the one file whose clock has corrupted data before, and it
+  changes WHEN the engines see the last bar of a session — which the Terminal's own note calls Shyam's decision.
+  It is specified in `docs/REPORTER_LAST_BAR_SPEC_2026-11-19.md` and waits for his yes.
+- Specs written, nothing built: `docs/REACTION_LEDGERS_SPEC_2026-11-19.md` (geopolitical and COT reaction ledgers —
+  yes to both, decided on Shyam's delegation). The reply to the bot side: `docs/MESSAGE_TO_BOT_SIDE_2026-11-19.md`.
+- Tests: `tests/test_evidence_routes_5202.py` (39) — auth on all six routes (no credential and a wrong secret
+  401; the read secret and a read-only key 200); the brain caller's `caller_scope` and UNKNOWN exposure; the
+  snapshot for VIX and US500; each route against its builder, with a parity check on the alignment; the lane tape
+  paged two rows at a time across a shared stamp with no repeat and no skip; GET-only and import-graph pins; the
+  per-engine cell and its back-off; UNPROVEN / PLAUSIBLE from the lane's own sample; v2 on the reported case and at
+  its boundaries; the break word inside the break, after the reopen and with no history; the frozen engines and
+  the recorder never reading it; the WAIT block rendered with and without the word.
 
 ## 5.201 — READ API: one row per MT5 account (`GET /api/v1/accounts`); trade rows name their ticket, account and attributed signal
 

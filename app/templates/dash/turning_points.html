@@ -1,0 +1,127 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 🔮 TURNING POINT — TEST RECORD (v5.204). Read-only. Every word below is recomputed from tp_calls rows by the
+   harness's own report; no verdict is typed here. This page shows NO reading for today's market. #}
+{% set o = p.overall %}
+{% set word_style = {'NO ROBUST EDGE':'text-amber-300 border-amber-700', 'NO RECORD':'text-slate-300 border-slate-600',
+                     'UNPROVEN':'text-slate-300 border-slate-600', 'OTHER QUESTION':'text-slate-400 border-slate-700',
+                     'CANDIDATE FAILED ITS HOLDOUT':'text-amber-300 border-amber-700'} %}
+{% macro pct(x) %}{% if x is none %}—{% else %}{{ '%.0f' | format(x * 100) }}%{% endif %}{% endmacro %}
+{% macro num(x, f='%.3f') %}{% if x is none %}—{% else %}{{ f | format(x) }}{% endif %}{% endmacro %}
+
+<h1 class="text-xl font-bold text-white">🔮 Turning Point — the test record</h1>
+<p class="text-[11px] text-slate-500 mt-1 mb-4">{{ p.authority }} · source: table <code>tp_calls</code> · read {{ p.as_of.strftime('%d %b %H:%M') }} UTC</p>
+
+{# ── in plain words (v5.210) ────────────────────────────────────────────── #}
+<div id="tp-plain" class="rounded-xl border border-sky-800 bg-slate-900/60 p-4 mb-4 text-xs text-slate-300">
+  <b class="text-slate-100">In plain words.</b> This page is <b>not about today's price</b>. It is the score of an old exam.
+  A computer model was shown hundreds of moments from the past and asked one question each time:
+  <b>"From here, will price first FALL by one ATR, or first RISE by one ATR?"</b>
+  (ATR is the usual size of one bar on that chart — each box below shows what it was in price.)
+  <ul class="mt-2 space-y-1 text-[11px] text-slate-400">
+    <li>• <b class="text-slate-200">PROBABLE TOP</b> = the model said "it falls first". <b class="text-slate-200">PROBABLE BOTTOM</b> = "it rises first".</li>
+    <li>• <b class="text-slate-200">came true</b> = how often the model was right. <b class="text-slate-200">happens anyway</b> = how often price did that with no model at all.</li>
+    <li>• If "came true" is not clearly higher than "happens anyway", the model knows nothing. That is what NO ROBUST EDGE means — and it is why no forecast card was built.</li>
+  </ul>
+</div>
+
+{# ── 1. the verdict, from rows ──────────────────────────────────────────── #}
+<div id="tp-verdict" class="rounded-xl border {{ word_style.get(o.word, 'text-emerald-300 border-emerald-700') }} bg-slate-900/70 p-4 mb-4">
+  <div class="flex flex-wrap items-baseline gap-3">
+    <span class="text-2xl font-black">{{ o.word }}</span>
+    <span class="text-xs text-slate-400">{{ o.why }}</span>
+  </div>
+  <div class="text-[11px] text-slate-500 mt-2">
+    {{ p.total_rows }} stored row(s): {{ p.skill_rows }} skill-test · {{ p.shadow_rows }} shadow/live
+    {%- if p.fake_rows %} · {{ p.fake_rows }} from the fake sampler (never counted as evidence){% endif %}
+    · question <code>{{ p.config_hash }}</code>: which is touched first within {{ p.question.horizon_bars }} bars, now −{{ p.question.atr_mult }}·ATR or now +{{ p.question.atr_mult }}·ATR, judged on closes; a word only at P ≥ {{ p.question.threshold }}
+  </div>
+</div>
+
+{# ── 2. why there is no forecast card ───────────────────────────────────── #}
+<div id="tp-gate" class="rounded-xl border border-slate-700 bg-slate-900/60 p-4 mb-5 text-xs">
+  <div class="font-bold text-slate-200">{{ p.gate.why }}</div>
+  <div class="text-[11px] text-slate-400 mt-1">This page holds <b class="text-slate-200">no reading for today</b>: every row below is a replayed bar from history, scored against what price did next. It is not a forecast and nothing trades on it. A card that shows a direction opens only when all three gates read ✓ — a model that does not beat always-guessing-the-usual-outcome would be a number dressed as a signal.</div>
+  <ul class="mt-2 space-y-1 text-[11px]">
+    {% for s in p.gate.steps %}
+    <li><span class="{{ 'text-emerald-300' if s.passed else 'text-rose-300' }} font-bold">{{ '✓' if s.passed else '✗' }}</span>
+      <span class="text-slate-300">{{ s.name }}</span>{% if s.note %} <span class="text-slate-500">— {{ s.note }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+{# ── 3. one box per cell: symbol × timeframe × model revision — never pooled ─ #}
+<h2 class="text-sm font-bold text-slate-200 mb-1">Cells examined: {{ p.cells | length }}</h2>
+<p class="text-[11px] text-slate-500 mb-3">One cell = one symbol, one timeframe, one model revision. Cells are never added together. Selection bias: with {{ p.cells | length }} cell(s) examined, any "best" cell is the best of {{ p.cells | length }}. Evidence Law: n&lt;20 is luck, about 100 to judge.</p>
+
+{% if not p.cells %}
+<div class="rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-xs text-slate-400">No skill-test row is stored. Nothing was tested, so nothing is known in either direction — an empty table is not a clean result.</div>
+{% endif %}
+
+{% for c in p.cells %}
+<div class="tp-cell rounded-xl border border-slate-700 bg-slate-900/60 p-4 mb-4 text-xs" data-cell="{{ c.symbol }}|{{ c.tf }}|{{ c.model_revision }}">
+  <div class="flex flex-wrap items-baseline gap-3">
+    <span class="text-base font-black text-white">{{ c.symbol }} · {{ c.tf }}</span>
+    <span class="font-bold {{ word_style.get(c.word, 'text-emerald-300').split(' ')[0] }}">{{ c.word }}</span>
+    <span class="text-[11px] text-slate-500">model {{ c.model_repo or '—' }} @ <code>{{ c.model_revision[:16] }}</code> · {{ c.rows }} row(s) · computed {{ c.computed_from.strftime('%Y-%m-%d') }}{% if c.computed_to.date() != c.computed_from.date() %} … {{ c.computed_to.strftime('%Y-%m-%d') }}{% endif %} · holdout {{ c.holdout_state }}</span>
+  </div>
+  {% if c.candidate_words and c.holdout %}
+  <div class="text-[11px] text-slate-400 mt-2">On the search segment <b class="text-slate-200">{{ c.candidate_words | join(' and ') }}</b> cleared the noise floor. On the holdout — data the search never touched, spent once — {% if c.held_words %}<b class="text-emerald-300">{{ c.held_words | join(' and ') }} cleared it again</b>. That opens shadow calls, not a card.{% else %}<b class="text-amber-300">it did not</b>. The candidate is closed; the holdout is never run again.{% endif %}</div>
+  {% endif %}
+  {% if not c.readable %}
+  <div class="text-[11px] text-slate-400 mt-2">These rows answer another question (config <code>{{ c.config_hash }}</code>, not this build's <code>{{ p.config_hash }}</code>). They are counted and kept; this page does not re-read them under a rule they were not made for.</div>
+  {% endif %}
+  {% for seg_name, seg in (('SEARCH — the first 80% of history', c.search), ('HOLDOUT — the newest 20%, spent once', c.holdout)) %}
+  {% if seg %}
+  <div class="mt-3 text-[11px] text-slate-400">
+    <b class="text-slate-300">{{ seg_name }}</b> · {{ seg.points }} point(s), {{ seg.independent }} independent (outcome windows that do not overlap) · bars replayed {{ seg.first_as_of.strftime('%Y-%m-%d') }} … {{ seg.last_as_of.strftime('%Y-%m-%d') }}
+  </div>
+  {% if seg.example %}<div class="text-[11px] text-sky-200/80 mt-1">Which prices? Example from this box's newest tested moment ({{ seg.example.as_of.strftime('%d %b %Y %H:%M') }} UTC): price was <b>{{ seg.example.price | px(c.symbol) }}</b> and one ATR was <b>{{ seg.example.atr | px(c.symbol) }}</b>, so the question was "does it reach <b>{{ seg.example.down_at | px(c.symbol) }}</b> first, or <b>{{ seg.example.up_at | px(c.symbol) }}</b> first?"</div>{% endif %}
+  <div class="overflow-x-auto mt-1">
+  <table class="w-full text-[11px]">
+    <thead class="text-slate-500"><tr>
+      <th class="text-left p-1">the model said</th><th class="text-right p-1">times</th><th class="text-right p-1">came true</th>
+      <th class="text-right p-1" title="How often that outcome happens anyway, whatever the model says">happens anyway</th>
+      <th class="text-right p-1" title="Came true minus happens anyway">lift</th>
+      <th class="text-right p-1" title="The lift sampling noise alone can produce at this n (one-sided 95%)">noise floor</th>
+      <th class="text-left p-1">verdict</th></tr></thead>
+    <tbody>
+    {% for w, d in seg.words.items() %}
+    <tr class="border-t border-slate-800">
+      <td class="p-1 text-slate-300">{{ w }}</td>
+      <td class="p-1 text-right">{{ d.n }}</td>
+      <td class="p-1 text-right">{{ d.hits }} ({{ pct(d.hit_rate) }})</td>
+      <td class="p-1 text-right">{{ pct(d.base_rate) }}</td>
+      <td class="p-1 text-right {{ 'text-rose-300' if d.lift is not none and d.lift <= 0 else 'text-slate-300' }}">{% if d.lift is none %}—{% else %}{{ '%+.0f' | format(d.lift * 100) }} pts{% endif %}</td>
+      <td class="p-1 text-right">+{{ '%.0f' | format(d.lift_needed * 100) }} pts</td>
+      <td class="p-1 text-slate-300">{{ d.verdict }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="text-[11px] text-slate-500 mt-1">
+    what happened over these points: down first {{ pct(seg.base.down) }} · up first {{ pct(seg.base.up) }} · neither {{ pct(seg.base.none) }}
+    · confidence error (Brier, lower is better): down {{ num(seg.brier_down) }} against {{ num(seg.brier_ref_down) }} for always answering the usual rate · up {{ num(seg.brier_up) }} against {{ num(seg.brier_ref_up) }}
+    {%- if seg.brier_down is not none and seg.brier_ref_down is not none and seg.brier_down > seg.brier_ref_down and seg.brier_up > seg.brier_ref_up %} — <b class="text-rose-300">worse than no model on both sides</b>{% endif %}
+  </div>
+  <details class="mt-2 text-[11px] text-slate-500"><summary class="cursor-pointer">the stored rows ({{ seg.points }}){% if seg.rows_hidden %} — newest {{ seg.rows | length }} shown, {{ seg.rows_hidden }} older not listed{% endif %}</summary>
+    <div class="overflow-x-auto"><table class="w-full mt-1">
+      <thead><tr><th class="text-left p-1">bar (UTC)</th><th class="text-right p-1">P down first</th><th class="text-right p-1">P up first</th><th class="text-right p-1">P neither</th><th class="text-left p-1">word then</th><th class="text-left p-1">what happened</th><th class="text-left p-1">right?</th><th class="text-left p-1">counted</th></tr></thead>
+      <tbody>
+      {% for r in seg.rows %}
+      <tr class="border-t border-slate-800"><td class="p-1">{{ r.as_of.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td class="p-1 text-right">{{ num(r.p_down, '%.2f') }}</td><td class="p-1 text-right">{{ num(r.p_up, '%.2f') }}</td><td class="p-1 text-right">{{ num(r.p_range, '%.2f') }}</td>
+        <td class="p-1">{{ r.word }}</td><td class="p-1">{{ r.outcome or 'not filled' }}</td>
+        <td class="p-1">{% if r.hit is none %}—{% elif r.hit %}<span class="text-emerald-300">yes</span>{% else %}<span class="text-rose-300">no</span>{% endif %}</td>
+        <td class="p-1">{{ 'yes' if r.counted else 'no — overlaps the point before' }}</td></tr>
+      {% endfor %}
+      </tbody></table></div>
+  </details>
+  {% endif %}
+  {% endfor %}
+</div>
+{% endfor %}
+
+<p class="text-[11px] text-slate-500 mt-4">Spec and decisions: brother-developer <code>docs/TURNING_POINT_CARD_SPEC_2026-11-05.md</code> · this repository <code>docs/OPEN_ITEMS.md</code>. A new model or a new question is a new population: it gets its own cell here, and is never mixed into an old one.</p>
+{% endblock %}

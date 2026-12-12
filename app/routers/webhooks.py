@@ -86,6 +86,22 @@ SYMBOL_ALIASES = {
     # was never measured. So the alias lands BEFORE the reporter's symbol
     # list changes, which is the only ordering that costs nothing.
     "NVDA.NAS-24": "NVDA", "NVDA.NAS": "NVDA", "NVDAUSD": "NVDA",
+    # v5.211 — APPLE and ANTHROPIC, ALIAS BEFORE FEED again (bot side, on
+    # Shyam's instruction, 2026-11-20). The v7 reporter will send each
+    # company's 24/5 CFD and nothing else: "AAPL.NAS-24" and "ANT.NAS-24",
+    # witnessed tradable on the v7 terminal. The alias lands first; the
+    # reporter refuses to send until /api/v1/news/state answers rows named
+    # AAPL and ANT (the 2026-11-10 lesson: DE40, BNBUSD and DOTUSD sat under
+    # raw names because the feed arrived before the alias).
+    #
+    # DELIBERATELY ABSENT: "AAPL.NAS", the regular-hours CFD of the same
+    # company (5,000 dailies from 2007). Folding a regular-hours series and
+    # a 24/5 series onto one name is two clocks under one key — the US100
+    # fault found that same morning, where one index held two stamps of the
+    # same bars. ONE WRITER, ONE SERIES: if AAPL.NAS is ever sent it is
+    # stored under its own raw name, visible and separate, never merged.
+    # (NVDA.NAS above predates this rule; nobody sends it — see OPEN_ITEMS.)
+    "AAPL.NAS-24": "AAPL", "ANT.NAS-24": "ANT",
 }
 
 
@@ -230,9 +246,16 @@ async def brain_signal(
     if not signal_id:
         raise HTTPException(422, "signal_id required")
 
-    sig = db.query(Signal).filter_by(signal_id=signal_id).first()
+    # v5.257 (identity-v1) — ONE SIGNAL = ARM + SIGNAL ID + SYMBOL. An id holds no symbol, so two symbols firing
+    # on one bar arrive under one id; the later post used to overwrite the earlier row in place (58 ids, 60 signals
+    # with no row of their own, counted on the box 6 Dec 2026). A post under a known id for ANOTHER arm or symbol
+    # now gets its own row; `sent_id` stays the sender's, verbatim, in the answer and in raw_payload.
+    from app.services import signal_identity
+
+    sent_id = signal_id
+    sig, signal_id, shares_with = signal_identity.locate(db, sent_id, payload)
     duplicate_of = None
-    if sig is None:
+    if sig is None and shares_with is None:
         # v3.3 (audit item 8): ingest idempotency by Pine identity. The brain
         # historically minted a RANDOM signal_id per delivery, so a restart or
         # TradingView retry re-sent the same Pine signal under a new id and
@@ -264,6 +287,11 @@ async def brain_signal(
     if created:
         sig = Signal(signal_id=signal_id)
         db.add(sig)
+    # what the sender is answered with: its own id (or, on a Pine re-delivery, the first-seen id, as since v3.3)
+    answer_id = sent_id if duplicate_of is None else signal_id
+    # v5.257 — `row` is added to the answer ONLY when this signal was stored under its own row key (the id was
+    # already held by another arm or symbol); every other answer is byte-for-byte what it was.
+    row_word = {"row": signal_id} if shares_with is not None else {}
     prev_status = None if created else sig.status
 
     # v3.2 (audit PLAT-P0-1): the brain sends Pine's own label ("BSv18",
@@ -323,6 +351,19 @@ async def brain_signal(
     db.flush()
     # v5.34 — if this mirror row names the executor's ticket, it is a
     # mapping too (same append-only contract as /brain/decision).
+    if created and shares_with is not None:
+        # Visible on BOTH timelines, once per new row: an id that names two signals is a fact a reader must see.
+        db.add(SignalEvent(
+            signal_id=sig.id, stage="shared_id",
+            detail=f"the sender's id {sent_id!r} was already stored for {shares_with.system} "
+                   f"{shares_with.symbol or '(no symbol)'}; this {sig.system} {sig.symbol} signal is kept as its "
+                   f"OWN row ({signal_identity.RULE}: one signal = arm + id + symbol) — nothing was overwritten",
+            payload={"sent_signal_id": sent_id, "row": sig.signal_id, "other_row": shares_with.signal_id}))
+        db.add(SignalEvent(
+            signal_id=shares_with.id, stage="shared_id",
+            detail=f"the sender's id {sent_id!r} arrived again for {sig.system} {sig.symbol}; that signal is kept "
+                   f"as its own row {sig.signal_id!r} ({signal_identity.RULE}) — this row was not changed",
+            payload={"sent_signal_id": sent_id, "row": shares_with.signal_id, "other_row": sig.signal_id}))
     if payload.get("ticket") and payload.get("executor_account"):
         from app.services.attribution import ingest_decision
 
@@ -400,19 +441,153 @@ async def brain_signal(
     db.commit()
 
     # Fan out Telegram alerts to users who opted in, on approved signals only.
-    if created and sig.status == "approved":
+    # v5.257 — and ONE watch-only message for a new MT5 sensor EA signal (Shyam's ask, 6 Dec 2026): its own
+    # Telegram switch (`sensor_watch`), its own first line, never the words of an approved plan.
+    from app.services.notify import sensor_watch_message
+
+    watch_text = sensor_watch_message(sig, payload, sent_id) if sig.status != "approved" else None
+    if watch_text and not created:
+        # ONE message per row, whichever post is the fire: the EA's journal writes several lines per signal and
+        # the first one stored need not be `fired`. A row that already has its watch record gets no second.
+        # The record must name THIS row's key: an event is tied to a row by number only, and the key is what
+        # says it is this signal's.
+        if any((e.payload or {}).get("telegram_event") == "sensor_watch"
+               and (e.payload or {}).get("row") == sig.signal_id for e in
+               db.query(SignalEvent).filter(SignalEvent.signal_id == sig.id,
+                                            SignalEvent.stage.like("telegram_%"))):
+            watch_text = None
+    if (created and sig.status == "approved") or watch_text:
         from app.models.user import User
 
-        event = "buy" if sig.direction == "BUY" else "sell"
-        recipients = db.query(User).filter_by(is_banned=False, is_suspended=False).all()
-        for u in recipients:
-            notify_user(db, u.id, "trade_opened", f"{sig.direction} {sig.symbol}",
-                        format_signal_message(sig), telegram_event=event, commit=False)
-        db.add(SignalEvent(signal_id=sig.id, stage="telegram_sent",
-                           detail=f"alert fan-out to {len(recipients)} users"))
+        event = "sensor_watch" if watch_text else ("buy" if sig.direction == "BUY" else "sell")
+        recipients = db.query(User).filter_by(is_banned=False, is_suspended=False,
+                                              approval_status="APPROVED").all()   # v5.223: approved accounts only
+        # v5.239 (audit TG-02) — the record says what happened, per send. It
+        # used to read "telegram_sent — alert fan-out to N users" where N was
+        # the approved accounts, whatever Telegram answered (403, 400, 429, a
+        # timeout) and even when nobody had a bot. "sent" is now written only
+        # when every attempted send was accepted by the Bot API.
+        # v5.240 (audit TG-01) — STALE SIGNAL ≠ current opportunity. A backfill
+        # or a replay is stored above exactly as before, but it is not a new
+        # alert: `alert_freshness` reads the signal's OWN time from the payload.
+        fresh = alert_freshness(payload, sig.created_at)
+        if not fresh["alert"]:
+            db.add(SignalEvent(signal_id=sig.id, stage="telegram_skipped",
+                               detail=f"not alerted (no in-app alert, no Telegram) — {fresh['why']}",
+                               payload={"recipients": len(recipients), "attempted": 0, "accepted": 0,
+                                        "failed": 0, "not_attempted": len(recipients), "failures": {},
+                                        "freshness": fresh, "telegram_event": event, "row": sig.signal_id}))
+            db.commit()
+            return {"ok": True, "signal_id": answer_id, "stored": True, **row_word}
+        if watch_text:
+            outcomes = [notify_user(db, u.id, "system", f"WATCH ONLY - NOT TRADED · {sig.direction} {sig.symbol}",
+                                    watch_text, telegram_event=event, commit=False)
+                        for u in recipients]
+        else:
+            outcomes = [notify_user(db, u.id, "trade_opened", f"{sig.direction} {sig.symbol}",
+                                    format_signal_message(sig), telegram_event=event, commit=False)
+                        for u in recipients]
+        stage, detail, counts = telegram_fanout_record(len(recipients), outcomes)
+        db.add(SignalEvent(signal_id=sig.id, stage=stage,
+                           detail=(("WATCH ONLY message (sensor_watch) — " if watch_text else "")
+                                   + f"{detail} · {fresh['why']}"),
+                           payload={**counts, "freshness": fresh, "telegram_event": event, "row": sig.signal_id}))
         db.commit()
 
-    return {"ok": True, "signal_id": signal_id, "stored": True}
+    return {"ok": True, "signal_id": answer_id, "stored": True, **row_word}
+
+
+# v5.240 (audit TG-01) — the payload keys that carry a signal's OWN time, in
+# the order they are believed. `fired_at` is when the sensor spoke (Pine via
+# the v18 mirror; the EAs); `ts` / `timestamp` is the sender's event time, the
+# same key this ingest already reads as `DecisionEvent.event_time` (the brain's
+# re-mirror tool sets it to the ORIGINAL decision time, the v7 backfill to the
+# trade's). The v7 live mirror sends none of them.
+OWN_TIME_KEYS = ("fired_at", "ts", "timestamp")
+
+
+def alert_freshness(payload: dict, received_at) -> dict:
+    """Is this newly stored approved signal a CURRENT opportunity that may be
+    alerted as new? (audit TG-01; Freshness Law: STALE SIGNAL ≠ current
+    opportunity.) Decides the alert only — never what is stored.
+
+    * own time older than the platform's one signal lifecycle
+      (`planner.SIGNAL_FRESH_H`, read here, never re-decided) → no alert;
+    * the sender marks the row `backfill` (the same reading of that key as the
+      DecisionEvent re-dating in `brain_signal`) → no alert: history by the
+      sender's own word;
+    * NO own time in the payload → alerted exactly as before, and the record
+      says the age was not checked. A missing time is never guessed.
+
+    KNOWN CLOCK FAULT (audit EA-03 / DB-16): the EA senders stamp `fired_at`
+    with broker server wall-clock labelled as UTC — 2-3 h AHEAD of the truth.
+    A fresh signal therefore reads 2-3 h "in the future" (a negative age: not
+    stale, alerted), and a 2-3 h error in either direction is far inside the
+    12 h window, so the skew cannot suppress a genuinely fresh alert. The
+    price is the other edge: a row stamped ahead is refused 2-3 h later than
+    its true age. The stamp is NOT corrected here — that would be guessing
+    an offset from one witness (A CLOCK NEEDS TWO WITNESSES)."""
+    from app.routers.planner import SIGNAL_FRESH_H
+    from app.services.market_time import aware
+
+    received = aware(received_at) if received_at is not None else utcnow()
+    own, field = None, ""
+    for key in OWN_TIME_KEYS:
+        own = parse_event_ts(payload.get(key))
+        if own is not None:
+            field = key
+            break
+    backfill = bool(payload.get("backfill"))
+    age_h = None if own is None else round((received - own).total_seconds() / 3600, 2)
+    out = {"alert": True, "own_time": own.isoformat() if own else None, "own_time_field": field,
+           "received_at": received.isoformat(), "age_h": age_h, "fresh_h": SIGNAL_FRESH_H,
+           "backfill": backfill}
+    stamps = (f"{field} {own:%Y-%m-%d %H:%M} UTC, received {received:%Y-%m-%d %H:%M} UTC"
+              if own else f"received {received:%Y-%m-%d %H:%M} UTC")
+    if own is not None and age_h > SIGNAL_FRESH_H:
+        out["alert"] = False
+        out["why"] = (f"the signal fired {age_h:.1f} h before it was received ({stamps}); a signal "
+                      f"older than {SIGNAL_FRESH_H} h is stored as history, not alerted as new"
+                      + (" · the sender marked it backfill" if backfill else ""))
+    elif backfill:
+        out["alert"] = False
+        out["why"] = ("the sender marked it backfill: stored as history, not alerted as new ("
+                      + (f"fired {age_h:.1f} h before receipt; " if own else "no fire time of its own in the payload; ")
+                      + stamps + ")")
+    elif own is None:
+        out["why"] = ("the sender gave no fire time of its own (no fired_at, ts or timestamp): "
+                      f"age not checked, alerted on receipt ({stamps})")
+    else:
+        out["why"] = f"signal fired {age_h:.1f} h before receipt ({stamps}; alerted while ≤ {SIGNAL_FRESH_H} h)"
+    return out
+
+
+def telegram_fanout_record(recipients: int, outcomes: list) -> tuple[str, str, dict]:
+    """(stage, detail, counts) for the timeline row of one alert fan-out.
+    Stage: telegram_sent (every attempt accepted) · telegram_partial (some
+    failed) · telegram_failed (none accepted) · telegram_skipped (no send was
+    attempted). `outcomes` are `notify_user` results; a stand-in that returns
+    nothing counts as not attempted, never as sent."""
+    got = [o if isinstance(o, dict) else {} for o in outcomes]
+    accepted = sum(1 for o in got if o.get("telegram") == "sent")
+    failures: dict[str, int] = {}
+    for o in got:
+        if o.get("telegram") == "failed":
+            why = str(o.get("why") or "refused")
+            failures[why] = failures.get(why, 0) + 1
+    failed = sum(failures.values())
+    attempted = accepted + failed
+    counts = {"recipients": recipients, "attempted": attempted, "accepted": accepted,
+              "failed": failed, "not_attempted": recipients - attempted, "failures": failures}
+    head = f"in-app alert to {recipients} approved user{'' if recipients == 1 else 's'} · Telegram: "
+    if not attempted:
+        return ("telegram_skipped",
+                head + "0 attempted (no recipient has a verified bot with this alert switched on)", counts)
+    text = f"{attempted} attempted, {accepted} accepted by Telegram, {failed} failed"
+    if failures:
+        text += " (" + ", ".join(f"{why} ×{n}" for why, n in sorted(failures.items())) + ")"
+    stage = "telegram_sent" if not failed else ("telegram_partial" if accepted else "telegram_failed")
+    return stage, head + text, counts
 
 
 DECISION_STATUSES = {"accepted", "executed", "rejected", "blocked", "filtered",
@@ -476,6 +651,10 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
     payload = _redact_secret(payload)
     items = payload if isinstance(payload, list) else [payload]
     stored, skipped = 0, 0
+    # `_decision_seen` asks the DATABASE and the session does not autoflush: an identity repeated INSIDE one
+    # batch was stored once per repeat (213 exact twins in 90 days on the box, 3 Dec 2026). The identities
+    # stored so far in THIS request are remembered here.
+    in_batch: set[tuple] = set()
     for item in items:
         if not isinstance(item, dict):
             continue
@@ -485,9 +664,11 @@ async def brain_decision(request: Request, db: Session = Depends(get_db),
             continue
         # v5.38 — a re-posted outcome or reconstruction row is ONE row.
         ident = decision_identity(item)
-        if ident is not None and _decision_seen(db, ident):
+        if ident is not None and (ident in in_batch or _decision_seen(db, ident)):
             skipped += 1
             continue
+        if ident is not None:
+            in_batch.add(ident)
         if status == "ok":
             status = "accepted"
         status = EXECUTOR_STATUSES.get(status, status)
@@ -677,6 +858,49 @@ def _apply_candle(row, o, h, l, cl, c: dict, source: str) -> bool:
     return changed
 
 
+def _bar_fault(o: float, h: float, l: float, cl: float, c: dict) -> str | None:
+    """Audit MD-01 — why this bar cannot be a real bar, or None.
+
+    Until now the only value check was `float()`, and `float()` accepts
+    NaN, inf and anything a sender types: bars read back as (1, 0.5, 2, -3),
+    (1, 1, 1, NaN) and (inf, 1, 1, 1). One such row poisons ATR, structure,
+    MFE/MAE and every backtest verdict built on the series, and the five
+    zero-low crypto bars found live (MD-15) came in through this door.
+
+    The OHLC rule is the one `backtest.validate_candles` already reports
+    after the fact (low <= open, close <= high) — applied here BEFORE the
+    write, so a refused bar is counted in the reply instead of discovered
+    in a report. Volume 0 is legal (a quiet bar); a missing volume or
+    spread stays what it was. No timestamp-grid rule lives here: the 4h/1d
+    grid is seasonal (two grids, see candle_audit) and no module defines a
+    refusal grid, so the grid stays the audit's business, not the door's.
+    """
+    import math
+
+    if not all(math.isfinite(x) for x in (o, h, l, cl)):
+        return "non_finite"
+    if min(o, h, l, cl) <= 0:
+        return "non_positive"
+    if h < l:
+        return "high_below_low"
+    if not (l <= o <= h and l <= cl <= h):
+        return "outside_high_low"
+    try:
+        vol = float(c.get("v", c.get("volume", 0)) or 0)      # the same read as _apply_candle
+    except (TypeError, ValueError):
+        return "bad_volume"
+    if not math.isfinite(vol) or vol < 0:
+        return "bad_volume"
+    if c.get("spread") is not None:
+        try:
+            spread = float(c["spread"])
+        except (TypeError, ValueError):
+            return "bad_spread"
+        if not math.isfinite(spread) or spread < 0:
+            return "bad_spread"
+    return None
+
+
 def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
                           source: str = "") -> dict:
     """Idempotent candle upsert. Returns a REPORT, not just a count.
@@ -697,6 +921,15 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
     if a concurrent writer wins one of them the whole set falls back to
     the per-row path, which updates the winner's row instead of crashing
     the batch. Same values either way; the report is unchanged.
+
+    Audit MD-01 — a bar whose VALUES cannot be a bar (non-finite, <= 0,
+    high below low, open/close outside high..low, a negative or
+    non-numeric volume/spread) is REFUSED, never stored, and never applied
+    to a row already held. The report is extended append-only:
+    `rejected_malformed` counts it (the reporter already reads and logs
+    that key, so the gap between sent and stored is explained without an
+    agent release), `rejected_invalid` is that share of it, and
+    `rejected_reasons` / `rejected_examples` say why and which.
     """
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
 
@@ -705,6 +938,9 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
     symbol = canonical_symbol(symbol)
     stored = 0
     rejected_future = rejected_forming = rejected_bad = 0
+    rejected_invalid = 0
+    reasons: dict = {}                           # why -> count, over everything in rejected_malformed
+    examples: list = []                          # the first few refused bars, by ts — never their values
     first_future_ts = None
     # Integrity guard: a candle stamped in the future is a timezone bug at
     # the source (MT5 sends broker-server time). Refuse it — bad clocks must
@@ -727,8 +963,9 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
                 if ts.tzinfo is None:
                     ts = ts.replace(tzinfo=_tz.utc)
             o, h, l, cl = (float(c[k]) for k in ("o", "h", "l", "c"))
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError, OSError, AttributeError):
             rejected_bad += 1
+            reasons["unparseable"] = reasons.get("unparseable", 0) + 1
             continue
         if ts > max_ts:
             rejected_future += 1        # clock bug at the agent
@@ -737,6 +974,14 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
             continue
         if tf_sec and ts + _td(seconds=tf_sec) > now:
             rejected_forming += 1       # still forming -> closed bars only
+            continue
+        fault = _bar_fault(o, h, l, cl, c)
+        if fault:
+            rejected_bad += 1           # MD-01: refused by value, counted, named
+            rejected_invalid += 1
+            reasons[fault] = reasons.get(fault, 0) + 1
+            if len(examples) < 5:
+                examples.append({"ts": ts.isoformat(), "why": fault})
             continue
         parsed[_ts_key(ts)] = (ts, o, h, l, cl, c)
 
@@ -785,6 +1030,7 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
                     stored += 1
                 else:
                     rejected_bad += 1
+                    reasons["lost_race"] = reasons.get("lost_race", 0) + 1
 
     if rejected_future:
         # LOUD on purpose: this is the shifted-clock signature.
@@ -794,10 +1040,19 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
             "BB_BROKER_UTC_OFFSET on the reporter box; bars already stored "
             "from a wrong offset need scripts/audit_candle_offsets.py.",
             symbol, tf, rejected_future, first_future_ts, now)
+    if rejected_invalid:
+        log.warning(
+            "candle ingest %s %s (source %r): REFUSED %s bar(s) whose values "
+            "cannot be a bar — %s; first at %s. Nothing was stored for them "
+            "and no held bar was changed.",
+            symbol, tf, source, rejected_invalid, reasons, examples[0]["ts"])
     return {"stored": stored, "rejected_future": rejected_future,
             "rejected_forming": rejected_forming,
             "rejected_malformed": rejected_bad,
-            "received": len(rows)}
+            "received": len(rows),
+            "rejected_invalid": rejected_invalid,
+            "rejected_reasons": reasons,
+            "rejected_examples": examples}
 
 
 @router.post("/brain/candles")
@@ -970,11 +1225,17 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
         # is the SAME event — update its time, never store a twin.
         from datetime import timedelta as _td
 
-        exists = (db.query(EconomicEvent)
-                  .filter(EconomicEvent.title == title,
-                          EconomicEvent.event_time >= event_time - _td(minutes=30),
-                          EconomicEvent.event_time <= event_time + _td(minutes=30))
-                  .first())
+        near = (db.query(EconomicEvent)
+                .filter(EconomicEvent.title == title,
+                        EconomicEvent.event_time >= event_time - _td(minutes=30),
+                        EconomicEvent.event_time <= event_time + _td(minutes=30))
+                .order_by(EconomicEvent.id).all())
+        # WHICH row, when more than one is near: the one AT this time if there is one (then nothing is
+        # retimed), else the first stored. It was `.first()` with no order — the database's choice — and it
+        # could retime an earlier row onto the minute a later row already held: two rows, one key.
+        from app.services.market_time import aware as _aware
+
+        exists = next((e for e in near if _aware(e.event_time) == _aware(event_time)), near[0] if near else None)
         def _econ(key, *alts):
             for k in (key, *alts):
                 v = item.get(k)
@@ -1019,6 +1280,9 @@ async def brain_news(request: Request, db: Session = Depends(get_db),
             actual=_econ("actual"),
             event_time=event_time,
         ))
+        # The session does not autoflush: without this the existence check above cannot see an event stored
+        # earlier in the SAME batch, and one event posted twice in one batch became two rows.
+        db.flush()
         stored += 1
     # v5.43 — the FETCH clock: news_state reads when the calendar last
     # posted, not only when its events are; a feed that stops posting

@@ -64,9 +64,20 @@ def _coverage(db: Session, tf: str) -> dict:
     desk, so caching it per symbol would have run the same aggregation
     nineteen times a minute to produce nineteen identical answers.
     """
-    rows = (db.query(Candle.symbol, func.max(Candle.ts))
-            .filter(Candle.tf == tf).group_by(Candle.symbol).all())
-    return {s: aware(ts) for s, ts in rows if ts is not None}
+    # v5.255 — the same answer, one index probe per symbol. The grouped read
+    # (`max(ts) ... WHERE tf = :tf GROUP BY symbol`) walks every row of the
+    # timeframe to return about thirty stamps: 3.4 s on the box (profile of
+    # 6 Dec 2026), and this cache is cold once a minute in each of four
+    # workers. `(symbol, tf, ts)` is the candle table's unique key, so the
+    # newest stamp of one symbol and timeframe is its last index entry.
+    from app.services.desk import tracked_symbols
+
+    out = {}
+    for s in tracked_symbols(db):
+        ts = db.query(func.max(Candle.ts)).filter(Candle.symbol == s, Candle.tf == tf).scalar()
+        if ts is not None:
+            out[s] = aware(ts)
+    return out
 
 
 def feed_diagnosis(db: Session, symbol: str, tf: str = "15m",

@@ -170,7 +170,7 @@ def test_no_ema200_and_withheld_trend_are_different_states(client):
 
 
 def test_the_desk_legend_explains_both_causes_not_only_the_first(user_client):
-    r = user_client.get("/desk")
+    r = user_client.get("/desk/context")
     assert r.status_code == 200
     body = r.text
     assert "no EMA200" in body and "WITHHELD" in body
@@ -322,7 +322,7 @@ def test_a_historical_brief_never_wears_a_present_tense_live_chip(client, user_c
     finally:
         db.close()
 
-    body = user_client.get("/desk?symbol=ZBRIEF").text
+    body = user_client.get("/desk/context?symbol=ZBRIEF").text
     assert "🕰 HISTORICAL BRIEF" in body
     assert "8h 46m" in body
     # LIVE survives, but only ever in the past tense.

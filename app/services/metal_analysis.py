@@ -43,9 +43,19 @@ the EA sent, labelled "server", never converted. Candle ages arrive
 already computed on the EA's clock (`*_age_sec`), so no cross-clock
 subtraction happens here.
 
-DEMO. The witness must be a DEMO account. A snapshot that says
-`account_mode: real` is stored (the truth is never dropped) and the page
-carries a red flag saying the witness is wrong.
+THE ACCOUNT IS WHAT THE EA SAYS IT IS (5.264). This page was written for a
+DEMO witness and said "DEMO" in a fixed header. Counted on the box on 8 Dec
+2026 14:33 UTC: the three NRTR EAs (the MT5_real terminal) had 332,126 kept
+snapshots saying `account_mode: real`, the newest seconds old; the newest
+`demo` snapshot was from 10 Oct 2026 (132 kept, none for metals) — under a
+header that still read DEMO, with the truth in a small red note beneath it.
+Shyam's decision of 8 Dec 2026: that terminal keeps running on real money
+and is shown as LIVE. So the header, the label, the "observed from" words
+and the witness sentence are all read from the newest snapshot's own
+`account_mode` (`account_words`): real -> LIVE — REAL MONEY, demo -> DEMO,
+not stated -> NOT STATED, no snapshot -> NOT KNOWN, never a guess. Nothing
+else changed: the page is
+still analysis only and still reaches no signal, lane, gate or executor.
 """
 from __future__ import annotations
 
@@ -59,8 +69,27 @@ from app.services.market_time import aware
 
 RULE = "metal-analysis-v1"
 SOURCE = "NRTR_QML_MetalScalper"
-LABEL = "ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL"
+LABEL = "ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL"      # the DEMO wording, and the door's unchanged answer
 OBSERVED = "OBSERVED FROM DEMO EA"
+
+
+def account_words(account_mode: str | None, has_row: bool = True) -> dict:
+    """5.264 — every word a page prints about the EA's account, from the EA's own `account_mode`.
+    `real` is LIVE — REAL MONEY; `demo` is DEMO; a snapshot that does not say is NOT STATED; no snapshot at
+    all is NOT KNOWN. One word never carries two facts: nothing here is inferred from a server name, a
+    balance or the absence of a flag."""
+    mode = (account_mode or "").strip().lower()
+    if not has_row:
+        mode, word, observed, on = "", "ACCOUNT NOT KNOWN", "OBSERVED FROM EA (ACCOUNT NOT KNOWN)", "an MT5 whose account is <b>NOT KNOWN</b> (no snapshot received)"
+    elif mode == "real":
+        word, observed, on = "LIVE — REAL MONEY", "OBSERVED FROM LIVE EA (REAL MONEY)", "a <b>LIVE, real-money</b> MT5"
+    elif mode == "demo":
+        word, observed, on = "DEMO", OBSERVED, "a <b>DEMO</b> MT5"
+    else:
+        mode, word, observed, on = "", "ACCOUNT MODE NOT STATED", "OBSERVED FROM EA (ACCOUNT MODE NOT STATED)", "an MT5 whose account mode the EA <b>did not state</b>"
+    return {"mode": mode, "word": word, "live": mode == "real", "observed": observed, "on": on,
+            "label": f"ANALYSIS ONLY — {word} — NOT A TRADE SIGNAL",
+            "whose": {"real": "a LIVE (real-money) EA's", "demo": "a DEMO EA's"}.get(mode, "an EA's")}
 SYMBOLS = ("GOLD", "SILVER")
 
 FRESH, STALE, UNKNOWN = "FRESH", "STALE", "UNKNOWN"
@@ -140,7 +169,10 @@ def store_row(db: Session, payload: dict, received_at: datetime, symbol: str, ru
     skew = (int(received_at.timestamp()) - ts_gmt) if ts_gmt is not None else None
     return {"stored": 1, "symbol": symbol, "received_at": received_at.isoformat(),
             "account_mode": row.account_mode, "skew_sec": skew, "pruned": int(pruned or 0),
-            "mode": "ANALYSIS_ONLY", "label": LABEL, "rule": rule}
+            # `label` is what this door has answered since 5.105 and the sender is an EA whose source this side has
+            # not read: its value stays (append-only). 5.264 adds the account's own word beside it.
+            "mode": "ANALYSIS_ONLY", "label": LABEL, "account_word": account_words(row.account_mode)["word"],
+            "rule": rule}
 
 
 def latest_row(db: Session, symbol: str) -> MetalTelemetry | None:
@@ -380,8 +412,8 @@ def quality(row: MetalTelemetry | None, now: datetime) -> dict:
     else:
         notes.append("the EA sent no GMT clock — only one clock witness; no offset is inferred")
     if (row.account_mode or "") == "real":
-        notes.append("REAL ACCOUNT IS REPORTING — the witness for this page must be a DEMO account; "
-                     "nothing here becomes a signal either way")
+        notes.append("REAL ACCOUNT IS REPORTING — real money, LIVE by the owner's decision of 8 Dec 2026; every "
+                     "figure below is a real account's; nothing here becomes a signal either way")
     elif (row.account_mode or "") != "demo":
         notes.append("account mode not stated by the EA")
     return {"state": state, "age_sec": age, "age": _age_word(age), "limit_sec": limit, "reason": reason,
@@ -389,7 +421,7 @@ def quality(row: MetalTelemetry | None, now: datetime) -> dict:
             "skew_sec": skew, "notes": notes}
 
 
-def _plans(p: dict) -> list[dict]:
+def _plans(p: dict, observed: str = OBSERVED) -> list[dict]:
     out = []
     for pl in (p.get("plans") or [])[:12]:
         if not isinstance(pl, dict):
@@ -399,7 +431,7 @@ def _plans(p: dict) -> list[dict]:
             "order": _sec(pl, "order"), "status": _sec(pl, "status"), "entry": _sec(pl, "entry"), "sl": _sec(pl, "sl"),
             "tp1": _sec(pl, "tp1"), "tp2": _sec(pl, "tp2"), "placed": _sec(pl, "placed"),
             "made_at": _server_stamp(pl.get("made_at_server")), "signal_id": _sec(pl, "signal_id"),
-            "provenance": OBSERVED,
+            "provenance": observed,
         })
     return out
 
@@ -409,6 +441,7 @@ def view(row: MetalTelemetry | None, symbol: str, now: datetime) -> dict:
     payload: a missing section is UNKNOWN in every row."""
     p = (row.payload if row is not None and isinstance(row.payload, dict) else {}) or {}
     q = quality(row, now)
+    acct = account_words(row.account_mode if row is not None else None, has_row=row is not None)
     c, m15, m5, m1 = (p.get("candles") or {}), (p.get("m15") or {}), (p.get("m5") or {}), (p.get("m1") or {})
     ob, sr, rd, ny, acc, rec = ((p.get("observed") or {}), (p.get("scalp_row") or {}), (p.get("radar") or {}),
                                 (p.get("ny") or {}), (p.get("account") or {}), (p.get("record") or {}))
@@ -457,7 +490,7 @@ def view(row: MetalTelemetry | None, symbol: str, now: datetime) -> dict:
                         ("radar up", f"{_sec(rd.get('up'), 'state')} · score {_sec(rd.get('up'), 'score')} · {_sec(rd.get('up'), 'pressure')} · level {_sec(rd.get('up'), 'level')}"),
                         ("radar down", f"{_sec(rd.get('down'), 'state')} · score {_sec(rd.get('down'), 'score')} · {_sec(rd.get('down'), 'pressure')} · level {_sec(rd.get('down'), 'level')}"),
                         ("NY trap high / low side", f"{_sec(ny, 'high_side')} / {_sec(ny, 'low_side')}")])},
-        {"key": "status", "title": "DEMO EA / MT5 STATUS", "note": "what the EA sees of its own account — no identity, no credentials",
+        {"key": "status", "title": "EA / MT5 STATUS", "note": "what the EA sees of its own account — no identity, no credentials",
          "rows": _rows([("account mode", (row.account_mode or UNKNOWN).upper() if row else UNKNOWN),
                         ("EA version", (row.ea_version or UNKNOWN) if row else UNKNOWN), ("magic", _sec(p, "magic")),
                         ("broker symbol", (row.broker_symbol or UNKNOWN) if row else UNKNOWN),
@@ -468,14 +501,16 @@ def view(row: MetalTelemetry | None, symbol: str, now: datetime) -> dict:
                         ("manual positions / orders", f"{_sec(acc, 'manual_positions')} / {_sec(acc, 'manual_orders')}"),
                         ("trades today", _sec(acc, "trades_today")), ("risk % / money (EA input)", f"{_sec(acc, 'risk_pct')} / {_sec(acc, 'risk_money')}"),
                         ("last trade", _sec(acc, "last_trade"))])},
-        {"key": "record", "title": "EA RECORD (its loaded history)", "note": "done / won / lost per engine, with the EA's own evidence label — a demo record, never validated here",
+        {"key": "record", "title": "EA RECORD (its loaded history)", "note": "done / won / lost per engine, with the EA's own evidence label — the account's own record, never validated here",
          "rows": _rows([(k, f"{_sec(rec.get(k), 'done')} done · {_sec(rec.get(k), 'won')} won · {_sec(rec.get(k), 'lost')} lost · {_sec(rec.get(k), 'evidence')}")
                         for k in ("scalp", "qml", "pullback", "ny_trap", "radar")])},
     ]
     return {
-        "rule": RULE, "label": LABEL, "observed": OBSERVED, "source": SOURCE, "symbol": symbol,
+        "rule": RULE, "label": acct["label"], "observed": acct["observed"], "account": acct, "source": SOURCE,
+        "symbol": symbol,
         "broker_symbol": (row.broker_symbol if row else ""), "quality": q, "has_data": row is not None,
-        "received_at": (aware(row.received_at) if row else None), "sections": sections, "plans": _plans(p),
+        "received_at": (aware(row.received_at) if row else None), "sections": sections,
+        "plans": _plans(p, acct["observed"]),
         "raw_json": json.dumps(p, indent=1, sort_keys=True) if p else "",
     }
 
@@ -503,12 +538,13 @@ def swing_cards(db: Session, now: datetime, rules: tuple[str, ...] = ()) -> list
     for sym in sorted(newest):
         row = newest[sym]
         p = row.payload if isinstance(row.payload, dict) else {}
-        swings = [pl for pl in _plans(p) if pl["slot"] in SWING_SLOTS or pl["tf"] == "M15"][:2]
+        acct = account_words(row.account_mode)
+        swings = [pl for pl in _plans(p, acct["observed"]) if pl["slot"] in SWING_SLOTS or pl["tf"] == "M15"][:2]
         cards.append({"symbol": sym, "broker_symbol": row.broker_symbol or "", "rule": row.rule,
                       "asset_class": {"crypto-analysis-v1": "crypto", "forex-analysis-v1": "forex"}.get(row.rule, "metal"),
                       "quality": quality(row, now), "plans": swings,
                       "m15_context": _sec(p.get("m15") or {}, "context"), "m5_regime": _sec(p.get("m5") or {}, "regime"),
-                      "vol_regime": _sec(p, "vol_regime"), "provenance": OBSERVED})
+                      "vol_regime": _sec(p, "vol_regime"), "provenance": acct["observed"], "account": acct})
     return cards
 
 
@@ -516,13 +552,15 @@ def board(db: Session, selected: str = "", now: datetime | None = None) -> dict:
     now = aware(now) if now else datetime.now(timezone.utc)
     selected = selected.upper() if selected.upper() in SYMBOLS else SYMBOLS[0]
     views = {s: view(latest_row(db, s), s, now) for s in SYMBOLS}
-    return {"rule": RULE, "label": LABEL, "source": SOURCE, "symbols": list(SYMBOLS), "selected": selected,
+    acct = views[selected]["account"]
+    return {"rule": RULE, "label": acct["label"], "account": acct, "source": SOURCE, "symbols": list(SYMBOLS),
+            "selected": selected,
             "view": views[selected], "views": views,
             "counts": {s: count_rows(db, s) for s in SYMBOLS}, "now": now,
             "swing_cards": swing_cards(db, now),
             "title": "🥇 METAL ANALYSIS", "path": "/metal", "door": "/webhooks/metal/telemetry",
-            "witness": "The NRTR Gold/Silver EA on a <b>DEMO</b> MT5",
+            "witness": f"The NRTR Gold/Silver EA on {acct['on']}",
             "tabs": [{"symbol": s, "label": f"{'XAUUSD' if s == 'GOLD' else 'XAGUSD'} · {s}"} for s in SYMBOLS],
-            "authority": ("a DEMO EA's own observed state, stored verbatim and displayed — it creates, confirms and "
-                          "modifies nothing: no signal, no level, no gate, no threshold; the lanes, council, planner "
-                          "and executor never read it")}
+            "authority": (f"{acct['whose']} own observed state, stored verbatim and displayed — it creates, confirms "
+                          "and modifies nothing: no signal, no level, no gate, no threshold; the lanes, council, "
+                          "planner and executor never read it")}

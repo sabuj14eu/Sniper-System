@@ -5,7 +5,7 @@
 {% if new_key %}
 <div class="bg-emerald-500/10 border border-emerald-500/40 rounded-xl p-4 mb-6">
   <div class="text-emerald-300 font-semibold mb-1">New API key — copy it now, it won't be shown again:</div>
-  <code class="text-sm bg-slate-900 rounded px-2 py-1 break-all">{{ new_key }}</code>
+  <code class="text-sm bg-slate-900 rounded px-2 py-1 break-all" data-new-key>{{ new_key }}</code>
 </div>
 {% endif %}
 <div class="grid lg:grid-cols-3 gap-6">

@@ -12,6 +12,7 @@
 {% set nav = [
   ('dashboard','/admin','📊','Dashboard'),
   ('users','/admin/users','👥','Users'),
+  ('registrations','/admin/registrations','🛡','Registration guard'),
   ('brokers','/admin/brokers','🏦','Brokers'),
   ('finance','/admin/finance','💰','Finance'),
   ('ai','/admin/ai','🧠','AI Control'),
@@ -36,7 +37,12 @@
     {% for key, href, icon, label in nav %}
     <a href="{{ href }}"
        class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm whitespace-nowrap {{ 'bg-slate-800 text-white' if active==key else 'text-slate-400 hover:text-white hover:bg-slate-900' }}">
-      <span>{{ icon }}</span>{{ label }}</a>
+      <span>{{ icon }}</span>{{ label }}
+      {# v5.223 — registrations waiting for a decision, on every admin page; "?" when the count could not be read #}
+      {% if key == 'users' %}{% set waiting = pending_registrations() %}
+        {% if waiting is none %}<span class="ml-auto text-[10px] px-1.5 rounded-full bg-slate-700 text-slate-300" title="pending count unavailable">?</span>
+        {% elif waiting %}<span class="ml-auto text-[10px] font-bold px-1.5 rounded-full bg-amber-500 text-slate-950" title="registrations waiting for approval">{{ waiting }}</span>{% endif %}
+      {% endif %}</a>
     {% endfor %}
     {% if user.role == 'superadmin' %}
     <a href="/admin/system" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm {{ 'bg-slate-800 text-white' if active=='system' else 'text-rose-400 hover:bg-slate-900' }}">🔒 Super Admin</a>

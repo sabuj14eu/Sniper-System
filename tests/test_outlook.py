@@ -170,7 +170,7 @@ def test_expired_outlook_renders_loudly_not_silently(client, user_client):
         db.commit()
     finally:
         db.close()
-    page = user_client.get("/desk?symbol=OLSTALE").text
+    page = user_client.get("/desk/context?symbol=OLSTALE").text
     assert "EXPIRED" in page
     assert "monday view of the week" in page       # still visible…
     assert "not now" in page                       # …and named as lapsed
@@ -180,7 +180,7 @@ def test_desk_renders_absence_fault_and_counted_context(client, user_client):
     """No outlook → the reason. Broken board → FAULT with the exception.
     And the context line shows counts, never an adjective."""
     _candles(client, "OLEMPTY", bars=30, base=10.0)
-    page = user_client.get("/desk?symbol=OLEMPTY").text
+    page = user_client.get("/desk/context?symbol=OLEMPTY").text
     assert "no weekly outlook recorded" in page
     assert "/webhooks/brain/outlook" in page
     assert "context (counted, not felt)" in page
@@ -196,7 +196,7 @@ def test_desk_renders_absence_fault_and_counted_context(client, user_client):
     original = ol.board
     ol.board = boom
     try:
-        page = user_client.get("/desk?symbol=OLEMPTY").text
+        page = user_client.get("/desk/context?symbol=OLEMPTY").text
         assert "could not read the outlook board" in page
         assert "outlook table on fire" in page
     finally:

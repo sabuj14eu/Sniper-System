@@ -1,0 +1,123 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 🧭 MARKET OUTLOOK (v5.209). Three questions per asset from CLOSED DAILY candles. Read-only. No probability,
+   no confidence word: a state that was measured, the levels on it, and the close that would break it. #}
+{% set st_style = {'UP':'text-emerald-300 border-emerald-700', 'DOWN':'text-rose-300 border-rose-700',
+                   'NO CLEAR TREND':'text-amber-300 border-amber-700', 'UNKNOWN':'text-slate-300 border-slate-600'} %}
+{% macro dist(l) %}{% if l.dist_pct is not none %}{{ '%.1f' | format(l.dist_pct) }}% away{% endif %}{% if l.dist_atr is not none %} · {{ '%.1f' | format(l.dist_atr) }} daily ATR{% endif %}{% endmacro %}
+{% macro lvl(l) %}<b class="text-slate-100">{{ l.value | px(sym) }}</b> <span class="text-slate-400">{{ l.name }}</span> <span class="text-slate-500">({{ l.date.strftime('%d %b %Y') }} bar · {{ dist(l) }})</span>{% endmacro %}
+
+<h1 class="text-xl font-bold text-white">🧭 Market Outlook — three questions, from closed daily candles</h1>
+<p class="text-[11px] text-slate-500 mt-1 mb-3">{{ authority }} · rule <code>{{ rule }}</code> · read {{ now.strftime('%d %b %H:%M') }} UTC</p>
+
+{# ── every asset at a glance ────────────────────────────────────────────── #}
+<div class="overflow-x-auto rounded-xl border border-slate-700 bg-slate-900/60 mb-5">
+<table id="outlook-table" class="w-full text-[11px]">
+  <thead class="text-slate-500"><tr><th class="text-left p-2">asset</th><th class="text-left p-2">daily trend so far</th><th class="text-right p-2">last daily close</th><th class="text-left p-2">nearest level above</th><th class="text-left p-2">nearest level below</th><th class="text-left p-2">wrong if a daily close is</th></tr></thead>
+  <tbody>
+  {% for x in rows %}
+  <tr class="border-t border-slate-800 {{ 'bg-slate-800/50' if x.symbol == sym }}" data-row="{{ x.symbol }}">
+    <td class="p-2"><a class="text-sky-400 font-bold" href="/market-outlook?symbol={{ x.symbol }}">{{ x.symbol }}</a></td>
+    <td class="p-2 font-bold {{ st_style.get(x.state, 'text-slate-300').split(' ')[0] }}">{{ x.state }}{% if x.reason %}<div class="font-normal text-slate-500">{{ x.reason }}</div>{% endif %}</td>
+    <td class="p-2 text-right">{{ x.close | px(x.symbol) }}{% if x.bar_day %}<div class="text-slate-500">{{ x.bar_day.strftime('%d %b') }} bar</div>{% endif %}</td>
+    <td class="p-2">{% if x.above %}{{ x.above.value | px(x.symbol) }} <span class="text-slate-500">{{ x.above.name }}</span>{% else %}—{% endif %}</td>
+    <td class="p-2">{% if x.below %}{{ x.below.value | px(x.symbol) }} <span class="text-slate-500">{{ x.below.name }}</span>{% else %}—{% endif %}</td>
+    <td class="p-2">{% if x.wrong %}{{ x.wrong.side }} {{ x.wrong.value | px(x.symbol) }}{% else %}<span class="text-slate-500">— no trend to break</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{# ── the chosen asset ───────────────────────────────────────────────────── #}
+<div id="outlook-asset" data-symbol="{{ sym }}" class="rounded-xl border {{ st_style.get(r.state, 'border-slate-600') }} bg-slate-900/70 p-4 mb-4">
+  <div class="flex flex-wrap items-baseline gap-3">
+    <span class="text-2xl font-black text-white">{{ sym }}</span><span class="text-slate-400 text-xs">daily</span>
+    {% if r.close is not none %}<span class="text-xs text-slate-400">last daily close <b class="text-slate-100">{{ r.close | px(sym) }}</b> · {{ r.bar_day.strftime('%d %b %Y') }} bar · closed {{ r.bar_age_days }} day(s) ago on the market clock · {{ r.bars }} closed bars read{% if r.atr %} · daily ATR {{ r.atr | px(sym) }}{% endif %}</span>{% endif %}
+  </div>
+  {% if r.series_fault %}
+  <div id="outlook-fault" class="mt-2 text-xs text-rose-300 font-bold">SERIES FAULT — {{ r.series_fault }}.</div>
+  <div class="text-[11px] text-slate-400">{{ r.reason }}. Nothing below is read from this series.</div>
+  {% elif r.state == 'UNKNOWN' %}
+  <div class="mt-2 text-xs text-slate-300">UNKNOWN — {{ r.reason }}. UNKNOWN is not a direction.</div>
+  {% endif %}
+</div>
+
+{% if r.heading and not r.series_fault %}
+<div class="grid md:grid-cols-3 gap-3 mb-5 text-xs">
+  {# 1 ─────────────────────────────────────────────────────────────────── #}
+  <div id="q1" class="rounded-xl border border-slate-700 bg-slate-900/60 p-4">
+    <div class="text-[11px] text-slate-500 font-bold">1 · WHERE HAS PRICE BEEN HEADING?</div>
+    <div class="text-xl font-black mt-1 {{ st_style.get(r.state, 'text-slate-300').split(' ')[0] }}">{{ r.heading.word }}</div>
+    <div class="text-slate-300 mt-1">{{ r.heading.why }}.</div>
+    <div class="text-[11px] text-slate-500 mt-2">structure <b class="text-slate-300">{{ r.structure }}</b> (rule <code>{{ r.structure_rule }}</code>){% if r.swing_highs %} · swing highs {{ r.swing_highs | map('px', sym) | join(' → ') }}{% endif %}{% if r.swing_lows %} · swing lows {{ r.swing_lows | map('px', sym) | join(' → ') }}{% endif %}</div>
+    <div class="text-[11px] text-amber-200/80 mt-2">This is what price HAS done. Whether it continues was tested here on these candles (Turning Point, November 2026) and no pattern predicted the next move — so this is a state to trade around, not a forecast.</div>
+  </div>
+  {# 2 ─────────────────────────────────────────────────────────────────── #}
+  <div id="q2" class="rounded-xl border border-slate-700 bg-slate-900/60 p-4">
+    <div class="text-[11px] text-slate-500 font-bold">2 · AT WHICH LEVEL DOES IT GET INTERESTING?</div>
+    {% for i in r.interesting %}
+    <div class="mt-2"><span class="text-[10px] font-bold text-sky-300">{{ i.kind }}</span><div>{{ lvl(i.level) }}</div>
+      <div class="text-slate-400">{{ i.text }}.</div>
+      {% if i.then %}<div class="text-[11px] text-slate-500">next: {{ lvl(i.then) }}</div>{% endif %}</div>
+    {% else %}<div class="mt-2 text-slate-400">No measured level on one or both sides of price in the last {{ r.bars }} daily bars.</div>{% endfor %}
+    <div class="text-[11px] text-slate-500 mt-2">Levels are highs and lows of closed daily bars, each with its bar (named by the day it trades on the broker's clock). They are places to look, not entries; the Trade Desk's lanes decide entries.</div>
+  </div>
+  {# 3 ─────────────────────────────────────────────────────────────────── #}
+  <div id="q3" class="rounded-xl border border-slate-700 bg-slate-900/60 p-4">
+    <div class="text-[11px] text-slate-500 font-bold">3 · WHAT WOULD PROVE THIS WRONG?</div>
+    {% if r.wrong %}
+    <div class="text-xl font-black mt-1 text-white">{{ r.wrong.side }} {{ r.wrong.value | px(sym) }}</div>
+    <div class="text-slate-300 mt-1">{{ r.wrong.text }}.</div>
+    <div class="text-[11px] text-slate-500 mt-2">{% if r.wrong.dist_pct is not none %}{{ '%.1f' | format(r.wrong.dist_pct) }}% from the last close{% endif %}{% if r.wrong.dist_atr is not none %} · {{ '%.1f' | format(r.wrong.dist_atr) }} daily ATR{% endif %}</div>
+    {% else %}
+    <div class="text-slate-300 mt-1">There is no trend reading to break: the structure is {{ r.structure }}. A direction appears only when two swing highs and two swing lows agree.</div>
+    {% endif %}
+    <div class="text-[11px] text-slate-500 mt-2">This reading also lapses by itself: it is from the {{ r.bar_day.strftime('%d %b') }} daily bar and reads STALE after 4 days without a new one.</div>
+  </div>
+</div>
+
+{# ── how often has this kind of reading been right — the system's own recorded calls ── #}
+<div id="q4" class="rounded-xl border border-emerald-800 bg-slate-900/60 p-4 mb-5 text-xs">
+  <div class="text-[11px] text-slate-500 font-bold">HOW OFTEN HAS THE DAILY TREND CONTINUED? — counted, not guessed</div>
+  {% if track.fault %}<div class="text-rose-300 mt-1">unavailable — {{ track.fault }}</div>
+  {% else %}
+  <div class="text-slate-300 mt-1">Each time a daily trend reads UP or DOWN the system records one call by itself: {{ track.atr_mult }} daily ATR with the trend before the same distance against it. A coin is right half the time.</div>
+  <div class="mt-2 text-slate-200"><b>{{ track.board.verdict }}</b></div>
+  <div class="text-[11px] text-slate-400 mt-1">all assets: {{ track.board.calls }} call(s) · {{ track.board.pending }} open · {{ track.board.hits }} continued · {{ track.board.invalidated }} turned · {{ track.board.expired }} expired{% if track.board.resolved %} · continued {{ '%.0f' | format(track.board.hit_rate * 100) }}% of {{ track.board.resolved }}{% endif %}
+    &nbsp;|&nbsp; {{ sym }}: {{ track.here.calls }} call(s) · {{ track.here.hits }} continued · {{ track.here.invalidated }} turned</div>
+  {% if track.open %}<div class="text-[11px] text-slate-400 mt-1">open on {{ sym }} now: {{ track.open.direction }} from {{ track.open.ref_price | px(sym) }} — continues at {{ track.open.target | px(sym) }}, turned at {{ track.open.invalidation | px(sym) }} (recorded {{ track.open.recorded_at.strftime('%d %b %H:%M') }} UTC)</div>{% endif %}
+  <div class="text-[11px] text-slate-500 mt-1">Under 20 finished calls this reads UNPROVEN whatever the numbers are. Every call: <a class="text-sky-400" href="/analyst-ledger">Call Ledger</a>.</div>
+  {% endif %}
+</div>
+
+{# ── every level, both sides ────────────────────────────────────────────── #}
+<div class="grid md:grid-cols-2 gap-3 mb-5 text-[11px]">
+  <div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3"><div class="font-bold text-slate-300 mb-1">Resistance — measured levels above {{ r.close | px(sym) }}</div>
+    {% for l in r.above %}<div class="border-t border-slate-800 py-1">{{ lvl(l) }}</div>{% else %}<div class="text-slate-500">none in the bars read — price is at the top of its range</div>{% endfor %}</div>
+  <div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3"><div class="font-bold text-slate-300 mb-1">Support — measured levels below {{ r.close | px(sym) }}</div>
+    {% for l in r.below %}<div class="border-t border-slate-800 py-1">{{ lvl(l) }}</div>{% else %}<div class="text-slate-500">none in the bars read — price is at the bottom of its range</div>{% endfor %}</div>
+</div>
+{% endif %}
+
+{# ── other readings of the same asset, each named, never merged into one word ── #}
+<h2 class="text-sm font-bold text-slate-200 mb-1">Other readings of {{ sym }} — shown apart, never added into one word</h2>
+<p class="text-[11px] text-slate-500 mb-2">Agreement between readings is not evidence about what price does next until the two have been measured together. So the page counts; it does not conclude.</p>
+<div id="outlook-context" class="grid md:grid-cols-3 gap-3 mb-5 text-[11px]">
+  <div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3"><div class="font-bold text-slate-300">200-day average (platform, daily closes)</div>
+    {% if ema.fault %}<div class="text-rose-300">unavailable — {{ ema.fault }}</div>
+    {% else %}<div class="text-slate-200">{{ ema.label }}{% if ema.ema200 %} · EMA200 {{ ema.ema200 | px(sym) }}{% endif %}{% if ema.dist_pct is not none %} · price {{ '%+.1f' | format(ema.dist_pct) }}%{% endif %} · slope {{ ema.slope }}</div>
+    {% if ema.label_reason or ema.reason %}<div class="text-slate-500">{{ ema.label_reason or ema.reason }}</div>{% endif %}{% endif %}
+    {% if counts and not counts.fault %}<div class="text-slate-500 mt-1">timeframes with a known trend label: {{ counts.tf_known }} of {{ counts.tf_total }}{% if counts.tf_agree %} · {{ counts.tf_agree }} say {{ counts.tf_agree_dir }}{% endif %} · macro legs known {{ counts.macro_known }} of {{ counts.macro_total }}</div>{% endif %}</div>
+  <div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3"><div class="font-bold text-slate-300">Bias pushed by the brain</div>
+    {% if bias.fault %}<div class="text-rose-300">unavailable — {{ bias.fault }}</div>
+    {% else %}<div class="text-slate-200">{{ bias.label }}</div><div class="text-slate-500">{{ bias.source }}</div>{% endif %}</div>
+  <div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3"><div class="font-bold text-slate-300">Weekly and monthly outlook (written by the brain side)</div>
+    {% if brain.fault %}<div class="text-rose-300">unavailable — {{ brain.fault }}</div>
+    {% else %}{% for h in ('weekly', 'monthly') %}{% set c = brain.get(h) %}{% if c %}
+      <div class="mt-1"><b class="text-slate-300">{{ h }}</b>: {% if c.present %}<span class="text-slate-200">{{ c.thesis }}</span> <span class="text-slate-500">· {{ c.get('state', '') }} · by {{ c.get('source', 'unknown') }}</span>{% else %}<span class="text-slate-500">{{ c.get('state', 'ABSENT') }} — {{ c.get('note', 'none recorded') }}</span>{% endif %}</div>
+    {% endif %}{% endfor %}{% endif %}</div>
+</div>
+
+<p class="text-[11px] text-slate-500">Next phases, not built: a frozen family of chart patterns (head and shoulders, double top and bottom, triangles, flags, range breaks) with confirmation level, measured target and invalidation, and each pattern's own counted record — <code>docs/MARKET_SCENARIOS_SPEC_2026-11-20.md</code>. The system's own recorded calls are in the <a class="text-sky-400" href="/analyst-ledger">Call Ledger</a>.</p>
+{% endblock %}

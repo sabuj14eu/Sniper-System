@@ -91,9 +91,12 @@ def run_cell(db, sampler, symbol: str, tf: str, segment: str = SEARCH, step: int
     base = {"symbol": symbol, "tf": tf, "segment": segment, "config_hash": FROZEN_HASH,
             "sampler": sampler.name, "model_repo": sampler.repo, "model_revision": sampler.revision,
             "closed_bars": len(bars)}
-    if len(bars) < QUESTION["min_bars"] + H:
-        return {**base, "state": "TOO_FEW", "reason": f"{len(bars)} closed bars; need {QUESTION['min_bars'] + H}",
-                "points": 0}
+    from turning_point.sampler import draw, history_needed
+
+    need = history_needed(sampler)        # 5.204: a library sampler starts where its library is deep enough
+    if len(bars) < max(QUESTION["min_bars"], need) + H:
+        return {**base, "state": "TOO_FEW",
+                "reason": f"{len(bars)} closed bars; need {max(QUESTION['min_bars'], need) + H}", "points": 0}
     if segment == HOLDOUT and holdout_spent(db, symbol, tf, sampler.revision):
         return {**base, "state": "HOLDOUT_SPENT",
                 "reason": "the holdout for this (symbol, tf, config, revision) was spent once already; it never re-arms",
@@ -106,7 +109,7 @@ def run_cell(db, sampler, symbol: str, tf: str, segment: str = SEARCH, step: int
                                            TpCall.model_revision == sampler.revision) \
                .order_by(TpCall.as_of.asc()).first()
     anchor = pos.get(aware(oldest[0])) if oldest else None
-    idx = as_of_indexes(len(bars), segment, step, max_points, anchor=anchor)
+    idx = as_of_indexes(len(bars), segment, step, max_points, lookback=max(L, need), anchor=anchor)
     if not idx:
         return {**base, "state": "TOO_FEW", "reason": "no as-of point fits lookback + horizon in this segment",
                 "points": 0}
@@ -129,7 +132,7 @@ def run_cell(db, sampler, symbol: str, tf: str, segment: str = SEARCH, step: int
             continue
         now_close = window[-1].close
         t0 = time.monotonic()
-        paths = sampler.sample(window, tf, QUESTION["paths"], H)
+        paths = draw(sampler, window, tf, QUESTION["paths"], H, history=bars[:i + 1])
         secs = time.monotonic() - t0
         pr = probabilities(paths, now_close, a)
         w = word(pr["p_up"], pr["p_down"])

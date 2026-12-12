@@ -35,6 +35,18 @@ class MT5Account(Base):
     equity: Mapped[float] = mapped_column(Float, default=0.0)
     free_margin: Mapped[float] = mapped_column(Float, default=0.0)
     floating_pnl: Mapped[float] = mapped_column(Float, default=0.0)
+    # v5.213 (the Terminal's change B, approved by Shyam 2026-11-21) — three
+    # values the reporter reads off `mt5.account_info()` and, from reporter
+    # 1.12.0, sends. NULL means "never reported", and a reader shows NOT
+    # AVAILABLE: nothing here is derived (used margin is NOT equity minus
+    # free margin) and DEMO / LIVE comes only from the broker's own
+    # trade_mode (0 demo, 1 contest, 2 real).
+    # MIGRATION: ALTER TABLE mt5_accounts ADD COLUMN IF NOT EXISTS used_margin DOUBLE PRECISION;
+    #            ALTER TABLE mt5_accounts ADD COLUMN IF NOT EXISTS margin_level DOUBLE PRECISION;
+    #            ALTER TABLE mt5_accounts ADD COLUMN IF NOT EXISTS trade_mode INTEGER;
+    used_margin: Mapped[float | None] = mapped_column(Float, nullable=True)
+    margin_level: Mapped[float | None] = mapped_column(Float, nullable=True)
+    trade_mode: Mapped[int | None] = mapped_column(Integer, nullable=True)
     currency: Mapped[str] = mapped_column(String(8), default="USD")
     last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Sweeper flag: one bot-offline notification per outage, not one per minute.
@@ -126,7 +138,8 @@ class SignalEvent(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     signal_id: Mapped[int] = mapped_column(ForeignKey("signals.id"), index=True)
     stage: Mapped[str] = mapped_column(String(32))
-    # alert_received|council_decision|status_change|mt5_execution|telegram_sent|outcome
+    # alert_received|council_decision|status_change|mt5_execution|outcome|
+    # telegram_sent|telegram_partial|telegram_failed|telegram_skipped (v5.239: what Telegram answered)
     detail: Mapped[str] = mapped_column(Text, default="")
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
@@ -869,6 +882,26 @@ class LaneObservation(Base):
     mfe_r: Mapped[float | None] = mapped_column(Float, nullable=True)       # best excursion after fill
     invalidated_before_fill: Mapped[bool] = mapped_column(Boolean, default=False)
     evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # --- the SECOND reading, lane-resolve-v2 (BESIDE v1, never instead) ---
+    # v1 may credit a take-profit on the bar that fills the limit; v2 does not (app/services/resolve_v2.py).
+    # Filled only by `collector_v2.resolve_all_v2`, write-once. NULL = not read under v2 (yet, or a WAIT).
+    # Nothing above this line is touched by v2.
+    # CODE AHEAD OF ITS MIGRATION (scripts/migrate_resolve_v2.py) must not stop the recorder, whose rows are
+    # one per closed bar and are never back-filled. So these five are kept OUT of the statements the frozen
+    # paths issue: `deferred` leaves them out of every ordinary SELECT; `server_default NULL` (with
+    # eager_defaults off, below) leaves them out of the INSERT instead of sending an explicit NULL; an UPDATE
+    # only ever names the columns it changed. tests/test_resolve_v2.py runs all three on an un-migrated table.
+    outcome_v2: Mapped[str | None] = mapped_column(String(16), nullable=True, deferred=True,
+                                                   server_default=text("NULL"))
+    outcome_r_v2: Mapped[float | None] = mapped_column(Float, nullable=True, deferred=True,
+                                                       server_default=text("NULL"))
+    fill_bar_v2: Mapped[str | None] = mapped_column(String(32), nullable=True, deferred=True,   # WHY, see resolve_v2
+                                                    server_default=text("NULL"))
+    v2_detail: Mapped[dict | None] = mapped_column(JSON, nullable=True, deferred=True, server_default=text("NULL"))
+    evaluated_v2_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, deferred=True,
+                                                             server_default=text("NULL"))
+    # never RETURNING / re-SELECT the server defaults after an INSERT: that would name the v2 columns again
+    __mapper_args__ = {"eager_defaults": False}
 
 
 class MarketBrief(Base):
@@ -1690,10 +1723,10 @@ class InstrumentSpec(Base):
 
 class MetalTelemetry(Base):
     """v5.105 — 🥇 METAL ANALYSIS: one heartbeat snapshot from the NRTR
-    Gold/Silver EA (`NRTR_QML_MetalScalper`, a DEMO data witness on the
-    Windows box). The payload is stored VERBATIM, append-only, under the
+    Gold/Silver EA (`NRTR_QML_MetalScalper`, a data witness on the
+    Windows box; DEMO or LIVE is what its `account_mode` says, 5.264). The payload is stored VERBATIM, append-only, under the
     platform's own receipt clock; every field the page shows is read from
-    it and labelled OBSERVED. ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL:
+    it and labelled OBSERVED. ANALYSIS ONLY — NOT A TRADE SIGNAL:
     no reader of this table is a planner, a council, a lane, a slot or an
     executor (tests over the import graph), and nothing here is ever a
     level, a gate or a threshold of the platform's own."""
@@ -1854,3 +1887,194 @@ class MacroNowcast(Base):
     side_hit: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+
+class AnalystCall(Base):
+    """📒 ANALYST LEDGER (v5.208) — one outside analyst's call, written BEFORE its outcome is known.
+
+    APPEND-ONLY. The row is stamped by the server (`recorded_at`) and carries a reference price the recorder
+    cannot type (`ref_price`, the newest closed 1h candle's close at that moment). Nothing on it is edited
+    afterwards except: the outcome, filled ONCE from closed candles that opened after `recorded_at`; and a
+    VOID stamp with its reason, allowed only while the call is still pending (a typing mistake), audit-logged.
+    A voided row stays visible and is counted nowhere.
+
+    No lot, ticket, order or account column: there is nothing to execute (Iron Rule 1). No confidence column:
+    the scoreboard is counts and R, with n (see `services/analyst_ledger`, rule `analyst-ledger-v1`).
+    """
+
+    __tablename__ = "analyst_calls"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)      # whose ledger
+    analyst: Mapped[str] = mapped_column(String(64), index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    direction: Mapped[str] = mapped_column(String(8))                            # BULLISH | BEARISH
+    target: Mapped[float] = mapped_column(Float)
+    invalidation: Mapped[float | None] = mapped_column(Float, nullable=True)      # None: the analyst gave none
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    said_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when it was posted
+    source_url: Mapped[str] = mapped_column(String(500), default="")
+    quote: Mapped[str] = mapped_column(Text, default="")
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    ref_price: Mapped[float] = mapped_column(Float)
+    ref_bar_ts: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    rule: Mapped[str] = mapped_column(String(32), default="analyst-ledger-v1")
+    # Filled ONCE; NULL while pending.
+    outcome: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
+    outcome_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    outcome_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    outcome_r: Mapped[float | None] = mapped_column(Float, nullable=True)
+    outcome_filled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    void_reason: Mapped[str] = mapped_column(Text, default="")
+
+
+class TerminalV18Signal(Base):
+    """v5.235 — the SignalMesh Terminal's v18 engine fires (the Pine v18.12 recalculated by the terminal on
+    SignalMesh's own closed bars), COPIED here once a minute by `services.terminal_v18.pull`.
+
+    A SEPARATE population, never the `signals` mirror: these did not come from TradingView or the brain, no
+    council judged them and no executor ever sees them (Iron Rule 1 — nothing here dispatches). Kept apart
+    so the two can be COMPARED, never pooled (Evidence Authority). APPEND-ONLY: a row is written once with
+    the terminal's alert string verbatim (payload contract) and never edited; outcomes are computed at read
+    time from the platform's own stored candles, never stored here."""
+
+    __tablename__ = "terminal_v18_signals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    terminal_id: Mapped[str] = mapped_column(String(160), unique=True, index=True)   # the terminal's own row id
+    signal_id: Mapped[str] = mapped_column(String(64), index=True)                  # the Pine-format id, e.g. PB-BUY-20261128131500
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    tf: Mapped[str] = mapped_column(String(8))
+    kind: Mapped[str] = mapped_column(String(16), index=True)                       # PULLBACK | SMART_SCALP
+    direction: Mapped[str] = mapped_column(String(8))
+    bar_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True) # the fire bar's OPEN (UTC)
+    bar_close: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    mode: Mapped[str] = mapped_column(String(10))                                   # LIVE | BACKFILL, as the terminal recorded it
+    engine: Mapped[str] = mapped_column(String(40))
+    entry: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sl: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp1: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    grade: Mapped[str] = mapped_column(String(8), default="")
+    alert: Mapped[str] = mapped_column(Text)                                         # the alert string, verbatim
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TerminalSignalImmutable(Exception):
+    pass
+
+
+@_sa_event.listens_for(TerminalV18Signal, "before_update")
+def _forbid_terminal_signal_edits(mapper, connection, target):
+    raise TerminalSignalImmutable(f"terminal_v18_signals is append-only: refusing to edit row {target.id}")
+
+
+@_sa_event.listens_for(TerminalV18Signal, "before_delete")
+def _forbid_terminal_signal_deletes(mapper, connection, target):
+    raise TerminalSignalImmutable(f"terminal_v18_signals is append-only: refusing to delete row {target.id}")
+
+
+# ---------------------------------------------------------------- v5.238 AI CHART WINDOW
+# Shyam, 2026-12-01: "one page so I can add any model with an API key … it can read the chart … when I ask entry SL
+# TP for gold it analyses and gives entry". Agreed with the bot window the same day: THE AI READS AND EXPLAINS, IT
+# NEVER TRADES. Nothing here is a signal: no lane, gate, desk, executor, Telegram path, v7 or the brain reads these
+# tables (Iron Rule 1). The key is encrypted at rest (security.encrypt_secret) and never leaves this server.
+
+
+class AIModelKey(Base):
+    """One model a user added: provider, model name and their own API key (encrypted). Deleting a model wipes the
+    key and keeps the row, so the plans it wrote keep their author."""
+
+    __tablename__ = "ai_model_keys"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    provider: Mapped[str] = mapped_column(String(24))
+    model: Mapped[str] = mapped_column(String(96))
+    label: Mapped[str] = mapped_column(String(64), default="")
+    base_url: Mapped[str] = mapped_column(String(200), default="")        # only for provider "custom"
+    key_enc: Mapped[str] = mapped_column(Text, default="")                # encrypt_secret(); "" once deleted
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    daily_limit: Mapped[int] = mapped_column(Integer, default=50)         # calls per UTC day, set by the user
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_test: Mapped[str] = mapped_column(String(120), default="")       # "OK 12:03 UTC" / "HTTP 401 12:03 UTC"
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AIChatTurn(Base):
+    """One question and its answer, with EXACTLY what was sent (the context) — an AI opinion, not a signal."""
+
+    __tablename__ = "ai_chat_turns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    thread_id: Mapped[str] = mapped_column(String(40), index=True)
+    model_key_id: Mapped[int] = mapped_column(Integer, index=True)
+    provider: Mapped[str] = mapped_column(String(24))
+    model: Mapped[str] = mapped_column(String(96))
+    symbol: Mapped[str] = mapped_column(String(32), default="")
+    tf: Mapped[str] = mapped_column(String(8), default="")
+    question: Mapped[str] = mapped_column(Text)
+    context: Mapped[dict] = mapped_column(JSON, default=dict)             # what was sent, with source/time/freshness
+    answer: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(16), default="OK")         # OK | ERROR | LIMIT | DISABLED
+    error: Mapped[str] = mapped_column(String(200), default="")
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    prompt_version: Mapped[str] = mapped_column(String(32), default="")
+
+
+AI_PLAN_LEVEL_FIELDS = ("side", "entry", "sl", "tp1", "tp2", "symbol", "created_at", "provider", "model", "stamps")
+
+
+class AIPlan(Base):
+    """An entry / SL / TP the model gave — "AI plan - not validated, not a signal". Its levels and the stamps of
+    the data it was built on are written once and never edited (ORM guard below); only the outcome fills in, from
+    the platform's stored CLOSED candles by fixed rules (services.ai_chart.score_plan)."""
+
+    __tablename__ = "ai_plans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    turn_id: Mapped[int] = mapped_column(Integer, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    model_key_id: Mapped[int] = mapped_column(Integer, index=True)
+    provider: Mapped[str] = mapped_column(String(24))
+    model: Mapped[str] = mapped_column(String(96), index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    tf: Mapped[str] = mapped_column(String(8), default="")
+    side: Mapped[str] = mapped_column(String(8))
+    entry: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sl: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp1: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tp2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # ACCEPTED (scored) | REFUSED_STALE (data not LIVE: never scored) | INVALID (levels failed the checks)
+    verdict: Mapped[str] = mapped_column(String(16), index=True)
+    verdict_reason: Mapped[str] = mapped_column(String(200), default="")
+    bias_at_plan: Mapped[str] = mapped_column(String(24), default="")    # validated bias when the plan was made
+    stamps: Mapped[dict] = mapped_column(JSON, default=dict)             # last closed bar per tf, bias + freshness, news
+    outcome: Mapped[str] = mapped_column(String(24), default="WAITING")  # WAITING | OPEN | TP1 | SL | NO_FILL | EXPIRED | DATA_HOLE
+    r: Mapped[float | None] = mapped_column(Float, nullable=True)
+    entered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AIPlanImmutable(Exception):
+    pass
+
+
+@_sa_event.listens_for(AIPlan, "before_update")
+def _forbid_ai_plan_level_edits(mapper, connection, target):
+    state = sa_inspect(target)
+    for f in AI_PLAN_LEVEL_FIELDS:
+        if state.attrs[f].history.has_changes():
+            raise AIPlanImmutable(f"ai_plans.{f} is written once: refusing to edit plan {target.id}")
+
+
+@_sa_event.listens_for(AIPlan, "before_delete")
+def _forbid_ai_plan_deletes(mapper, connection, target):
+    raise AIPlanImmutable(f"ai_plans is append-only: refusing to delete plan {target.id}")

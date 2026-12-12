@@ -4,6 +4,13 @@ __pycache__/
 .venv/
 venv/
 .env
+# copies of the secrets file and of edited config, left on the box by hand or by a setup script (never source)
+.env.bak*
+*.bak.[0-9]*
+# database dumps, drill logs and the off-site settings live on the box only (dumps hold password hashes and e-mail addresses)
+backups/
+# the box's own compose settings (its published port; the Caddy service switched off — nginx on the host serves the site)
+docker-compose.override.yml
 *.db
 *.sqlite3
 .pytest_cache/

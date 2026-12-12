@@ -1,0 +1,87 @@
+{# ⚡ MARKET INTEL (v5.273) — the Evidence Board's quick view: six boxes, then one card per upcoming release.
+   Display only. Every number is read from market_intel.intel(); nothing is computed in this template. #}
+{% set qi = p.intel %}
+{% set box_tone = {'bull':'border-emerald-700 text-emerald-300', 'bear':'border-rose-700 text-rose-300',
+                   'warn':'border-amber-700 text-amber-300', 'flat':'border-slate-600 text-slate-200',
+                   'unknown':'border-slate-700 text-slate-400'} %}
+{% macro arrow(c) %}{% if c.expected > 0 %}<b class="text-emerald-300">↑</b>{% elif c.expected < 0 %}<b class="text-rose-300">↓</b>{% else %}<b class="text-slate-500">·</b>{% endif %}{% endmacro %}
+{% macro hist(c) %}
+  {%- if not c.n %}<span class="text-slate-500">no history</span>
+  {%- elif c.expected %}<span class="text-slate-300">{{ c.hit }}/{{ c.hit_n }} followed</span>{% if c.median_text %} <span class="text-slate-500">· median {{ c.median_text }}</span>{% endif %}
+  {%- else %}<span class="text-slate-300">n={{ c.n }}</span>{% if c.abs_text %} <span class="text-slate-500">· avg move {{ c.abs_text }}</span>{% endif %}
+  {%- endif %}
+  {%- if c.n %}<span class="block {{ 'text-emerald-400' if c.reliable else 'text-amber-400/80' }}">{{ c.status }} · {{ c.label }}{% if c.sealed %} · {{ c.sealed }} more sealed{% endif %}</span>{% endif %}
+{% endmacro %}
+
+<h2 id="quick" class="text-sm font-bold text-slate-200 mb-1">⚡ Quick view — six boxes</h2>
+<p class="text-[11px] text-slate-500 mb-2">One word per evidence area, from released figures only. The word is about the DOLLAR; UNKNOWN is the absence of a reading, never Neutral. {{ qi.rule }}</p>
+{% if qi.fault %}<div class="rounded-lg border border-amber-700 bg-slate-900/60 p-2 mb-4 text-[11px] text-amber-300">{{ qi.fault }}</div>{% endif %}
+<div class="grid gap-3 md:grid-cols-3 mb-6">
+  {% for x in qi.boxes %}
+  <div class="intel-box rounded-xl border {{ box_tone[x.tone].split(' ')[0] }} bg-slate-900/60 p-3" data-box="{{ x.key }}" data-word="{{ x.word }}">
+    <div class="flex items-baseline justify-between gap-2">
+      <span class="text-sm font-black text-white">{{ x.label }}</span>
+      <span class="text-sm font-black {{ box_tone[x.tone].split(' ')[1] }}">{{ x.word }}</span>
+    </div>
+    <div class="mt-1 text-[11px] text-slate-300">{{ x.text }}</div>
+    <div class="mt-1 text-[11px] text-slate-400"><b>{{ x.coverage }}</b>{% if x.newest %} · newest release {{ x.newest.strftime('%d %b') }}{% endif %}{% if x.feed_age_min is defined and x.feed_age_min is not none %} · feed {{ x.feed_age_min }} min old{% endif %}</div>
+    {% if x.down or x.up %}<div class="mt-1 text-[11px] text-slate-400">{% if x.down %}<span class="text-rose-300">↓ USD</span> {{ x.down | join(', ') }}{% endif %}{% if x.down and x.up %} · {% endif %}{% if x.up %}<span class="text-emerald-300">↑ USD</span> {{ x.up | join(', ') }}{% endif %}</div>{% endif %}
+    {% if x.lead %}<div class="mt-1 text-[11px] text-slate-300">{{ x.lead }}</div>{% endif %}
+    {% if x.not_counted %}<div class="mt-1 text-[11px] text-slate-500">not counted: {{ x.not_counted | join(' · ') }}</div>{% endif %}
+    {% if x.next %}<div class="mt-2 border-t border-slate-800 pt-1 text-[11px] text-slate-400">next: <b class="text-slate-200">{{ x.next.label }}</b> {{ x.next.at.strftime('%a %d %b %H:%M') }} UTC{% if x.next.consensus %} · forecast {{ x.next.consensus }} vs {{ x.next.previous or '—' }}{% endif %}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+{% set br = qi.briefing %}
+<h2 id="intel" class="text-sm font-bold text-slate-200 mb-1">🗞 Before the next release — market intel</h2>
+{% if br %}
+<p class="text-[11px] text-slate-500 mb-2">{{ br.authority }}</p>
+<div class="rounded-lg border border-slate-700 bg-slate-900/60 p-2 mb-3 text-[11px] text-slate-400">
+  <span class="mr-3">macro context now: <b class="{{ word_style.get(s.word, 'text-slate-300').split(' ')[0] }}">{{ s.word }}</b> <span class="text-slate-500">({{ s.why }})</span></span>
+  <span class="ml-1">· market pressure: <a href="/stress" class="underline text-slate-300">open the six stress boxes</a> (kept on their own page)</span>
+  <span class="block mt-1 {{ 'text-amber-300' if br.calendar_stale else '' }}">{{ br.calendar_note }}{% if br.history_fault %} · {{ br.history_fault }}{% endif %}</span>
+</div>
+{% if not br.releases %}<div class="rounded-lg border border-slate-700 bg-slate-900/60 p-3 mb-4 text-[11px] text-slate-300">{{ br.empty_why }}</div>{% endif %}
+{% for r in br.releases %}
+<div class="intel-release rounded-xl border border-slate-700 bg-slate-900/70 p-3 mb-4" data-at="{{ r.at.isoformat() }}">
+  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <span class="text-sm font-black text-white">{{ r.rows | map(attribute='title') | join(' · ') }}</span>
+    <span class="text-xs text-slate-300">{{ r.at.strftime('%a %d %b %H:%M') }} UTC</span>
+    <span class="text-xs font-bold text-amber-300">{{ r.in_words }}</span>
+  </div>
+  {% if r.gate %}<div class="text-[11px] text-slate-400 mt-1">platform news gate: <b class="text-slate-200">{{ r.gate.from.strftime('%H:%M') }}–{{ r.gate.to.strftime('%H:%M') }} UTC</b> ({{ r.gate.min }} min either side of a HIGH event)</div>{% endif %}
+  <table class="w-full text-[11px] mt-2">
+    <tr class="text-slate-500 text-left"><th class="font-normal py-0.5">release</th><th class="font-normal">forecast</th><th class="font-normal">previous</th><th class="font-normal">if the forecast holds (vs previous)</th></tr>
+    {% for x in r.rows %}<tr class="border-t border-slate-800 text-slate-200"><td class="py-0.5">{{ x.title }} <span class="text-slate-500">{{ x.impact }}</span></td><td>{{ x.forecast or '—' }}</td><td>{{ x.previous or '—' }}</td>
+      <td class="{{ 'text-emerald-300' if x.if_forecast_holds == 'USD Bullish' else 'text-rose-300' if x.if_forecast_holds == 'USD Bearish' else 'text-slate-400' }}">{{ x.if_forecast_holds }}</td></tr>{% endfor %}
+  </table>
+  {% for sc in r.scenarios %}
+  <div class="mt-3 overflow-x-auto">
+    <table class="w-full text-[11px]">
+      <tr class="text-slate-500 text-left"><th class="font-normal py-0.5 pr-2">{{ sc.family }} — if the print is…</th><th class="font-normal pr-2">dollar</th>{% for a in br.assets %}<th class="font-normal pr-2">{{ a }}</th>{% endfor %}</tr>
+      {% if sc.convention %}
+      {% for side in (sc.above, sc.below) %}
+      <tr class="border-t border-slate-800 align-top"><td class="py-1 pr-2 font-bold text-slate-100">{{ side.label }}</td>
+        <td class="pr-2 {{ 'text-emerald-300' if side.usd > 0 else 'text-rose-300' }}">{{ side.usd_word }}</td>
+        {% for a in br.assets %}{% set c = side.assets[a] %}<td class="pr-2">{{ arrow(c) }} {{ hist(c) }}</td>{% endfor %}</tr>
+      {% endfor %}
+      <tr class="border-t border-slate-800 text-slate-500"><td class="py-1 pr-2 font-bold">{{ sc.inline.label }}</td><td colspan="{{ br.assets | length + 1 }}">{{ sc.inline.text }}</td></tr>
+      {% else %}
+      <tr class="border-t border-slate-800 align-top"><td class="py-1 pr-2 font-bold text-slate-100">{{ sc.any.label }}</td><td class="pr-2 text-slate-500">no rule</td>
+        {% for a in br.assets %}{% set c = sc.any.assets[a] %}<td class="pr-2">{{ arrow(c) }} {{ hist(c) }}</td>{% endfor %}</tr>
+      <tr class="border-t border-slate-800 text-slate-500"><td colspan="{{ br.assets | length + 2 }}" class="py-1">{{ sc.why }}</td></tr>
+      {% endif %}
+    </table>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+{% if br.releases %}<p class="text-[11px] text-slate-500 mb-3">{{ br.how_to_read }}</p>{% endif %}
+{% if br.later or br.schedule %}
+<div class="rounded-lg border border-slate-700 bg-slate-900/60 p-2 mb-6 text-[11px] text-slate-400">
+  {% if br.later %}<div>later this week: {% for x in br.later %}<span class="mr-3"><b class="text-slate-200">{{ x.titles | join(' · ') }}</b> {{ x.at.strftime('%a %H:%M') }} UTC</span>{% endfor %}</div>{% endif %}
+  {% if br.schedule %}<div class="{{ 'mt-1' if br.later else '' }}">also high impact, no scenario (no forecast rule): {% for x in br.schedule %}<span class="mr-3"><b class="text-slate-200">{{ x.currency }} {{ x.title }}</b> {{ x.at.strftime('%a %H:%M') }} UTC</span>{% endfor %}</div>{% endif %}
+</div>
+{% endif %}
+{% endif %}

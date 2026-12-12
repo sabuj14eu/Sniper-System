@@ -414,6 +414,6 @@ def test_absent_outlook_card_names_the_command_that_fills_it(client, user_client
         db.commit()
     finally:
         db.close()
-    page = user_client.get("/desk?symbol=OLCMD").text
+    page = user_client.get("/desk/context?symbol=OLCMD").text
     assert "post_outlook --symbol OLCMD --horizon weekly" in page
     assert "post_outlook --symbol OLCMD --horizon monthly" in page

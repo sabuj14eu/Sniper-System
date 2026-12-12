@@ -9,6 +9,9 @@ services:
       # is in the image and a rebuild resets it, which is how nine
       # verified crypto feeds became NO_COVERAGE on a deploy (v5.73).
       BB_FEED_STATE: /srv/brotherbot/state/feed_state.yaml
+      # v5.236 — the web workers ANSWER REQUESTS ONLY. The minute sweep runs in the `sweeper` service below.
+      BB_SWEEPER_ENABLED: "false"
+      BB_TERMINAL_STATUS_PATH: /srv/brotherbot/state/terminal-v18.json
     volumes:
       - feedstate:/srv/brotherbot/state
       # READ-ONLY, and only for the wipe gate: candle_audit.wipe_series
@@ -17,13 +20,48 @@ services:
       # be able to read the same file or the gate blocks every wipe on a
       # backup that does in fact exist (2026-08-21).
       - ./backups:/backups:ro
-      # v5.202 — the Trading Academy book (PDF, source zip, evidence),
+      # v5.277 — the Trading Academy book (PDF, source zip, evidence),
       # READ-ONLY. Absent folder = the admin page says "not installed".
       - ./academy:/srv/brotherbot/academy:ro
     depends_on:
       db:
         condition: service_healthy
     expose: ["8000"]
+
+  # v5.236 — THE SWEEP, in its own process (app/sweeper_proc.py — read its header for the incident of 1 Dec 2026).
+  # Same image, same database, same .env, same state volume. It serves no request and opens no port.
+  # mem_limit: the worker that swept was found at 2.3 GB and growing; why is not known yet. If this process
+  # outgrows the limit the kernel stops THIS container only, and `restart` starts it again — the box, the
+  # database and the web workers are not touched. `init: true` reaps what a killed process leaves behind.
+  sweeper:
+    build: .
+    restart: unless-stopped
+    init: true
+    mem_limit: 3g
+    # v5.265 — memory + swap together stay at the SAME 3 GB. The box had no swap when the cap was set
+    # (5.236), so "3g" meant 3 GB in all. With a swap file on the host and this line absent, Docker lets a
+    # capped container use as much swap again as its memory: the cap would quietly become 6 GB and a
+    # runaway sweep would grind the box on disk instead of being stopped. Equal to mem_limit = no swap
+    # for this container. No effect at all while the host has no swap.
+    memswap_limit: 3g
+    env_file: .env
+    environment:
+      BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot
+      BB_FEED_STATE: /srv/brotherbot/state/feed_state.yaml
+      BB_SWEEPER_ENABLED: "true"
+      BB_TERMINAL_STATUS_PATH: /srv/brotherbot/state/terminal-v18.json
+    command: ["python", "-m", "app.sweeper_proc"]
+    # v5.237 — the image's HEALTHCHECK asks port 8000 for /readyz; this process serves no port, so Docker
+    # printed "unhealthy" over a sweeper that was sweeping (witnessed 1 Dec, 14:02 UTC). A check that can only
+    # fail is switched off; the sweeper's health is its own last report (admin page, watcher sweep_cadence).
+    healthcheck:
+      disable: true
+    volumes:
+      - feedstate:/srv/brotherbot/state
+      - ./backups:/backups:ro
+    depends_on:
+      db:
+        condition: service_healthy
 
   # v5.162 — STOCK HUNTER: its own process, same image, same database, same .env.
   # NON-EXECUTABLE research scanner (docs/STOCK_HUNTER_PLAN.md). It writes
@@ -38,6 +76,12 @@ services:
       BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot
       BB_SWEEPER_ENABLED: "false"
     command: ["python", "-m", "stockhunter.run"]
+    # v5.225 — the image's HEALTHCHECK asks http://127.0.0.1:8000/readyz, and this process serves no
+    # HTTP: `docker compose ps` could only ever print "unhealthy" for it, working or not. A label that
+    # cannot say yes is switched off; what this process did is in its own heartbeat table
+    # (`scripts.health_report`, D8). Takes effect when the container is next recreated.
+    healthcheck:
+      disable: true
     depends_on:
       db:
         condition: service_healthy
@@ -56,6 +100,12 @@ services:
       BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot
       BB_SWEEPER_ENABLED: "false"
     command: ["python", "-m", "cryptohunter.run"]
+    # v5.225 — the image's HEALTHCHECK asks http://127.0.0.1:8000/readyz, and this process serves no
+    # HTTP: `docker compose ps` could only ever print "unhealthy" for it, working or not. A label that
+    # cannot say yes is switched off; what this process did is in its own heartbeat table
+    # (`scripts.health_report`, D8). Takes effect when the container is next recreated.
+    healthcheck:
+      disable: true
     depends_on:
       db:
         condition: service_healthy

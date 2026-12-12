@@ -1,0 +1,68 @@
+{# 🔭 OUR NUMBER BEFORE THE RELEASE — v5.275 (macro-nowcast-live-v1), Shyam's word 10 Dec 2026.
+   One row per indicator the frozen family names. The number is UNPROVEN and says so; beside it the
+   market's forecast and "same as last time", and after the release: who was closer. Reads only. #}
+<h2 id="nowcast" class="text-xl font-bold text-white mt-8 mb-1">🔭 Our number before the release</h2>
+{% if nowcast.fault %}
+<div class="bg-rose-500/10 border border-rose-500/40 rounded-xl p-3 mb-4 text-sm text-rose-200">{{ nowcast.fault }}</div>
+{% else %}
+<div class="bg-slate-900 border border-amber-500/40 rounded-xl p-3 mb-3 text-xs text-slate-300">
+  <b class="text-amber-300">UNPROVEN.</b> {{ nowcast.authority }}
+  <div class="mt-2 pt-2 border-t border-slate-800 text-slate-400">
+    {{ nowcast.how_to_read }}
+    · {{ nowcast.made }} of {{ nowcast.rows|length }} rows carry a written call now, {{ nowcast.previews }} show a preview
+    · {{ nowcast.no_rule.n }} of {{ nowcast.no_rule.of }} scorecard rows have no rule: {{ nowcast.no_rule.why }}
+    · first prints last fetched {% if nowcast.first_prints.newest_fetch %}{{ nowcast.first_prints.newest_fetch.strftime('%d %b %H:%M') }} UTC{% else %}<span class="text-rose-300">never</span>{% endif %}
+    · {{ nowcast.rule }} · family {{ nowcast.config_hash }}
+    {% if nowcast.first_prints.note %}<div class="text-rose-300 mt-1">{{ nowcast.first_prints.note }}</div>{% endif %}
+  </div>
+</div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl mb-4 overflow-x-auto">
+  <table class="w-full text-sm">
+    <thead class="text-[11px] uppercase text-slate-500"><tr>
+      <th class="text-left p-2">indicator</th><th class="text-left p-2">release</th>
+      <th class="text-right p-2">our number</th><th class="text-right p-2">market</th>
+      <th class="text-right p-2">same as last</th><th class="text-right p-2">12-avg</th>
+      <th class="text-left p-2">record so far</th>
+    </tr></thead>
+    <tbody>
+    {% for r in nowcast.rows %}
+    <tr class="border-t border-slate-800 align-top">
+      <td class="p-2"><b class="text-slate-100">{{ r.label }}</b>
+        <div class="text-[11px] text-slate-500">rule: {{ r.variant }}{% if r.variant_note %} · {{ r.variant_note }}{% endif %}</div>
+        <div class="text-[11px] {{ 'text-slate-500' if r.same_measure else 'text-amber-300/80' }}">measures: {{ r.definition }}</div></td>
+      <td class="p-2 text-slate-300">{% if r.period %}{{ r.period }}{% else %}—{% endif %}
+        {% if r.release_at %}<div class="text-[11px] text-slate-500">prints {{ r.release_at[:16]|replace('T', ' ') }} UTC</div>{% endif %}</td>
+      {% if r.ours %}
+      <td class="p-2 text-right">{% if r.preview %}<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/15 text-sky-300">PREVIEW</span> {% endif %}<b class="{{ 'text-sky-200' if r.preview else 'text-amber-200' }} text-base">{{ r.ours }}</b>
+        {% if r.gap_to_market %}<div class="text-[11px] text-slate-400">{{ r.gap_to_market }}</div>{% endif %}
+        <div class="text-[11px] text-slate-500">{{ r.why }}</div></td>
+      <td class="p-2 text-right text-slate-200">{{ r.market or ('— (not in the calendar yet)' if r.preview else '— (no forecast in the calendar)') }}</td>
+      <td class="p-2 text-right text-slate-300">{{ r.same_as_last or '—' }}</td>
+      <td class="p-2 text-right text-slate-300">{{ r.average_12 or '—' }}</td>
+      {% else %}
+      <td class="p-2 text-slate-400" colspan="4"><span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-700/40 text-slate-300">{{ r.state }}</span>
+        <span class="text-[12px]"> {{ r.why }}</span></td>
+      {% endif %}
+      <td class="p-2 text-[12px] text-slate-300">
+        {% set k = r.record %}
+        <b class="text-slate-200">n={{ k.n }}</b> · {{ k.label }}{% if r.records|length > 1 %} <span class="text-slate-500">· judged per rule: {% for v, n in r.records.items() %}{{ v }} {{ n }}{{ ' · ' if not loop.last }}{% endfor %}</span>{% endif %}
+        {% if k.n %}<div class="text-slate-400">closer than the market {{ k.closer_than_consensus if k.closer_than_consensus is not none else '—' }}/{{ k.with_consensus }}
+          · closer than same-as-last {{ k.closer_than_same_as_last if k.closer_than_same_as_last is not none else '—' }}/{{ k.n }}</div>{% endif %}
+        <div class="text-[11px] text-slate-500">6 Nov test of this rule — {{ r.test_verdict }}</div>
+        {% if r.side_note %}<div class="text-[11px] text-slate-500">{{ r.side_note }}</div>{% endif %}
+      </td>
+    </tr>
+    {% for h in r.history %}
+    <tr class="text-[12px] text-slate-400">
+      <td class="px-2 pb-1 pl-6">↳ judged</td><td class="px-2 pb-1">{{ h.period }}</td>
+      <td class="px-2 pb-1 text-right">{{ h.ours or '—' }}</td><td class="px-2 pb-1 text-right">{{ h.market or '—' }}</td>
+      <td class="px-2 pb-1 text-right">{{ h.same_as_last or '—' }}</td>
+      <td class="px-2 pb-1 text-right text-slate-200">{{ 'printed' if r.same_measure else 'first-print measure' }} {{ h.actual }}</td>
+      <td class="px-2 pb-1">{% if h.closer %}closer: <b class="{{ 'text-emerald-300' if h.closer == 'ours' else 'text-slate-200' }}">{{ h.closer }}</b>{% else %}no market forecast to compare{% endif %}</td>
+    </tr>
+    {% endfor %}
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}

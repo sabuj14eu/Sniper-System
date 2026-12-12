@@ -64,6 +64,7 @@ def dashboard(request: Request, account: int = 0, db: Session = Depends(get_db),
 
     # Workstation command-center data
     from app.routers.workspace import MACRO_SYMBOLS, current_session, news_risk, radar_rows
+    from app.services.market_time import current_session_v3
 
     from app.services.scanner import bias_freshness
 
@@ -131,7 +132,9 @@ def dashboard(request: Request, account: int = 0, db: Session = Depends(get_db),
             "latest_approved": latest_approved,
             "risk_level": risk_level,
             "next_ev": next_ev,
-            "session_name": current_session(),
+            # v5.248 — a pure display: the badge reads session-clock-v3, so an open Sunday evening no
+            # longer says WEEKEND. Recorders keep session-clock-v2 (market_time.session_of).
+            "session_name": current_session_v3(),
             "account_id": account_id,
             "last_heartbeat": last_heartbeat,
             "last_bias": last_bias,

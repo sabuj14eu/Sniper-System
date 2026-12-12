@@ -7,6 +7,7 @@ from app.models.user import (  # noqa: F401
     UserSession,
 )
 from app.models.trading import (  # noqa: F401
+    TerminalV18Signal,
     BacktestRun,
     BotSettings,
     BrainArtifact,
@@ -41,11 +42,14 @@ from app.models.platform import (  # noqa: F401
     ApiKey,
     Broker,
     CMSPost,
+    CompareReport,
+    Mt5CalendarValue,
     ExecutorState,
     FeatureFlag,
     LiveOppState,
     Notification,
     NotificationPrefs,
+    QuarantinedRow,
     ServerNode,
     SystemSetting,
     TelegramSettings,

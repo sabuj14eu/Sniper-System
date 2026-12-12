@@ -38,9 +38,13 @@ def test_registration_with_email_code(client, monkeypatch):
 
     monkeypatch.setattr(otp_module, "generate_otp", lambda: "424242")
 
+    from tests.conftest import clear_registration_log, registration_fields
+
+    clear_registration_log()
     r = client.post("/register", data={
         "email": "NewUser@Example.org", "phone": "+48111222333", "password": "password123",
         "accept_terms": "1", "accept_risk": "1", "referral_code": "ref0001",
+        **registration_fields(),            # v5.224: what a real browser's form carries (services/reg_guard.py)
     }, follow_redirects=False)
     # Code goes to the email address (primary channel).
     assert r.status_code == 302 and "/verify?dest=newuser@example.org" in r.headers["location"]
@@ -52,25 +56,50 @@ def test_registration_with_email_code(client, monkeypatch):
     assert "Invalid" in r.text
 
     r = client.post("/verify", data={"dest": "newuser@example.org", "code": "424242"}, follow_redirects=False)
-    # New users without MT5 accounts land on the onboarding checklist.
-    assert r.status_code == 302 and r.headers["location"] in ("/welcome", "/dashboard")
+    # v5.223 — the code proves the mailbox, not the account: no session until
+    # an admin approves (this test asserted the opposite until 5.222, and that
+    # behaviour is the one Shyam ordered changed on 2026-11-23).
+    assert r.status_code == 200 and "Waiting for approval" in r.text
+    assert client.get("/dashboard", follow_redirects=False).status_code == 302
 
     db = SessionLocal()
     user = db.query(User).filter_by(email="newuser@example.org").first()
     assert user.email_verified and user.referred_by_id is not None
+    assert user.approval_status == "PENDING_APPROVAL"
     db.close()
-    client.get("/logout")
 
-    # Login works with the email address too.
+    # A correct password is not a session either, until the admin's decision.
     r = client.post("/login", data={"phone": "newuser@example.org", "password": "password123"},
                     follow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"] in ("/welcome", "/dashboard")
+    assert r.status_code == 200 and "Waiting for approval" in r.text
+
+    db = SessionLocal()
+    user = db.query(User).filter_by(email="newuser@example.org").first()
+    admin = db.query(User).filter_by(phone="+10000000000").first()
+    from app.services.user_admin import decide
+
+    decide(db, user, admin, "approve")
+    db.close()
+
+    # Approved: login works with the email address, and lands on the Trade Desk
+    # (a standard account's home; /welcome and /dashboard are full-access pages).
+    r = client.post("/login", data={"phone": "newuser@example.org", "password": "password123"},
+                    follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "/desk"
     client.get("/logout")
 
 
 def test_registration_requires_email(client):
+    from tests.conftest import registration_fields
+
     r = client.post("/register", data={
-        "password": "password123", "accept_terms": "1", "accept_risk": "1",
+        "password": "password123", "accept_terms": "1", "accept_risk": "1", **registration_fields(),
+    })
+    assert "email address is required" in r.text
+    # v5.224: a phone number alone is not a registration either — its code had nowhere to go
+    r = client.post("/register", data={
+        "phone": "+48999888777", "password": "password123", "accept_terms": "1", "accept_risk": "1",
+        **registration_fields(),
     })
     assert "email address is required" in r.text
 
@@ -89,7 +118,7 @@ def test_account_recovery_by_email(client, monkeypatch):
     assert r.status_code == 302 and "/login" in r.headers["location"]
     r = client.post("/login", data={"phone": "newuser@example.org", "password": "brandnewpass1"},
                     follow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"] in ("/welcome", "/dashboard")
+    assert r.status_code == 302 and r.headers["location"] == "/desk"      # v5.223: a standard account's home
     client.get("/logout")
 
 
@@ -105,9 +134,10 @@ def test_user_cannot_access_admin(user_client):
 
 def test_emergency_stop_and_audit(user_client):
     r = user_client.post("/risk/emergency-stop", follow_redirects=True)
-    assert "EMERGENCY STOP IS ACTIVE" in r.text
+    # RM-01 (v5.239): the flag is named as a flag, not as a halt.
+    assert "EMERGENCY-STOP FLAG IS ON" in r.text
     r = user_client.get("/audit")
-    assert "EMERGENCY STOP engaged" in r.text
+    assert "EMERGENCY-STOP FLAG set" in r.text
     user_client.post("/risk/resume")
 
 
@@ -144,7 +174,7 @@ def test_brain_webhook_mirror(client):
 def test_api_key_flow(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "test", "permissions": "write"},
                          follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     assert key.startswith("bb_")
 
     api = {"Authorization": f"Bearer {key}"}

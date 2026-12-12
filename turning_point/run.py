@@ -36,7 +36,7 @@ def _now(s: str | None):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--job", required=True, choices=["measure", "skill", "call", "outcomes", "calibration"])
-    ap.add_argument("--sampler", default="kronos", choices=["kronos", "fake"])
+    ap.add_argument("--sampler", default="kronos", choices=["kronos", "fake", "analog"])
     ap.add_argument("--symbol", default="")
     ap.add_argument("--tf", default="")
     ap.add_argument("--segment", default="search", choices=["search", "holdout"])
@@ -63,20 +63,24 @@ def main(argv=None) -> int:
             t0 = time.monotonic()
             sampler = build_sampler(a.sampler)
             load_s = time.monotonic() - t0
-            bars = closed_only(db.query(Candle).filter(Candle.symbol == sym, Candle.tf == tf)
-                               .order_by(Candle.ts.asc()).all(), tf, now)[-QUESTION["lookback_bars"]:]
-            if len(bars) < QUESTION["min_bars"]:
-                out = {"state": "TOO_FEW", "symbol": sym, "tf": tf, "closed_bars": len(bars)}
+            from turning_point.sampler import draw, history_needed
+
+            closed = closed_only(db.query(Candle).filter(Candle.symbol == sym, Candle.tf == tf)
+                                 .order_by(Candle.ts.asc()).all(), tf, now)
+            bars = closed[-QUESTION["lookback_bars"]:]
+            if len(bars) < QUESTION["min_bars"] or len(closed) < history_needed(sampler):
+                out = {"state": "TOO_FEW", "symbol": sym, "tf": tf, "closed_bars": len(closed),
+                       "needed": max(QUESTION["min_bars"], history_needed(sampler))}
             else:
                 av = atr(bars)
                 t1 = time.monotonic()
-                paths = sampler.sample(bars, tf, QUESTION["paths"], QUESTION["horizon_bars"])
+                paths = draw(sampler, bars, tf, QUESTION["paths"], QUESTION["horizon_bars"], history=closed)
                 secs = time.monotonic() - t1
                 pr = probabilities(paths, bars[-1].close, av)
                 from turning_point.sampler import paths_diagnostics
                 diag = paths_diagnostics(paths, bars[-1].close)
                 out = {"state": "MEASURED" if not diag["fault"] else "FAULT", "diagnostics": diag, "symbol": sym, "tf": tf, "as_of": bars[-1].ts.isoformat(),
-                       "closed_bars": len(bars), "model_repo": sampler.repo, "model_revision": sampler.revision,
+                       "closed_bars": len(closed), "model_repo": sampler.repo, "model_revision": sampler.revision,
                        "config_hash": FROZEN_HASH, "paths": pr["n"], "seconds_load": round(load_s, 1),
                        "seconds_per_call": round(secs, 1), "p_up": pr["p_up"], "p_down": pr["p_down"],
                        "p_range": pr["p_range"], "word": word(pr["p_up"], pr["p_down"]) if not diag["fault"] else "UNKNOWN",

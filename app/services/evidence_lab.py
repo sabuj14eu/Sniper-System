@@ -196,6 +196,7 @@ def warm_lab(db: Session | None = None) -> str:
 def lab(db: Session) -> dict:
     """Every heavy section, each timed, none of them on the desk path."""
     from app.services.collector import coverage as phase1_coverage
+    from app.services.collector_v2 import compare as phase1_v2_compare
     from app.services.desk import distance_confounders, fill_rate_by_distance
     from app.services.evidence_integrity import (POPULATIONS, POPULATIONS_NOTE,
                                                  birth_provenance,
@@ -206,6 +207,7 @@ def lab(db: Session) -> dict:
                                                  far_bucket_cuts,
                                                  mfe_mae_report, news_cut,
                                                  sensor_versions)
+    from app.services.lanes_v2 import lane_board as v2_lane_board
     from app.services.market_memory import memory_stats
 
     t0 = time.perf_counter()
@@ -223,6 +225,8 @@ def lab(db: Session) -> dict:
                     ("sensors", sensor_versions),
                     ("dist_cuts", distance_confounders),
                     ("phase1", phase1_coverage),
+                    ("phase1_v2", phase1_v2_compare),
+                    ("lane_v2", v2_lane_board),
                     ("memory", memory_stats)):
         out[key], timings[key] = _section(key, fn, db)
     out["populations"] = POPULATIONS

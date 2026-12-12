@@ -1,0 +1,27 @@
+{# 🧭 LONG-TERM POSITION CARD (v5.233, position-card-v1). READ-ONLY: no form, no button, no colour for good or bad.
+   Every figure comes from `position_card.build` (closed daily candles); the only words typed here are labels. #}
+{% macro position_card(c) %}
+<div class="pc-card rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-xs" data-symbol="{{ c.symbol }}" data-state="{{ c.state }}">
+  <div class="flex flex-wrap items-baseline gap-2">
+    <span class="text-base font-black text-white">{{ c.symbol }}</span>
+    <span class="text-[11px] text-slate-500">long-term position · rule <code>{{ c.rule }}</code></span>
+    <span class="pc-state ml-auto rounded border border-slate-600 px-2 py-0.5 text-[10px] font-bold tracking-wider text-slate-200">{{ c.state }}</span>
+  </div>
+  {% if c.state == 'OK' %}
+  <div class="mt-1 text-[11px] text-slate-500">newest closed daily bar {{ (c.as_of or '')[:10] }} · close {{ c.close }} · {{ c.bars }} daily bars held, from {{ c.history_from }}</div>
+  <table class="mt-2 w-full text-[11px]">
+    <tbody>{% for r in c.rows %}
+      <tr class="pc-row border-t border-slate-800 align-top" data-key="{{ r.key }}">
+        <td class="py-1 pr-3 text-slate-300">{{ r.name }}</td>
+        <td class="py-1 pr-3 text-right font-mono text-slate-100">{% if r.value is none %}<span class="text-slate-500">UNKNOWN</span>{% else %}{{ r.text }}{% endif %}</td>
+        <td class="py-1 text-slate-500">{{ r.what }}{% if r.history %}<div class="text-slate-400">{{ r.history }}</div>{% endif %}{% if r.unfinished_note %}<div class="pc-unfinished text-amber-300">{{ r.unfinished_note }}</div>{% endif %}</td>
+      </tr>{% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="mt-2 text-[11px] text-slate-300">{{ c.note or 'no reading' }}.</p>
+  {% endif %}
+  <p class="mt-2 text-[10px] text-slate-400"><b class="text-slate-200">{{ c.not_a_forecast }}</b></p>
+  <p class="mt-1 text-[10px] text-slate-500">{{ c.one_witness }}</p>
+</div>
+{% endmacro %}

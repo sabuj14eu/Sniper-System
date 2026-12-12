@@ -63,6 +63,8 @@ def reporter(monkeypatch):
     list the box actually runs."""
     monkeypatch.setenv("BB_CANDLE_SYMBOLS", "XAUUSD,XAGUSD,BTCUSD,ETHUSD")
     monkeypatch.delenv("BB_BROKER_UTC_OFFSET", raising=False)
+    monkeypatch.delenv("BB_BROKER_TZ", raising=False)
+    monkeypatch.delenv("BB_BROKER_TZ_SHIFT_H", raising=False)
     monkeypatch.setitem(sys.modules, "MetaTrader5", _stub_mt5({}))
     if "requests" not in sys.modules:
         monkeypatch.setitem(sys.modules, "requests", _stub_requests())
@@ -74,9 +76,22 @@ def reporter(monkeypatch):
     sys.modules.pop("_bb_reporter_under_test", None)
 
 
-def _ticks(mod, mapping):
-    mod.mt5.symbol_info_tick = lambda sym: (
-        _Tick(mapping[sym]) if sym in mapping else None)
+def _ticks(mod, mapping, frozen=()):
+    """Stub the terminal's ticks. v1.12.1: a tick is a witness only if it ADVANCES between two reads, so
+    every symbol here moves one second per read unless named in `frozen`. Each call starts a new sequence
+    (the reporter's memory of earlier reads is cleared), as a fresh process would."""
+    calls = {}
+
+    def tick(sym):
+        if sym not in mapping:
+            return None
+        k = calls.get(sym, 0)
+        calls[sym] = k + 1
+        return _Tick(mapping[sym] + (0 if sym in frozen else k))
+
+    mod.mt5.symbol_info_tick = tick
+    mod._LAST_TICKS.clear()
+    mod.TICK_RESAMPLE_S = 0
 
 
 def test_stale_gold_no_longer_wins_the_vote(reporter):
@@ -177,25 +192,28 @@ def test_reporter_never_assumes_zero_offset_anywhere():
     assert "return 0" not in src.split("def detect_broker_offset")[1].split("def ")[0]
 
 
-def test_offset_change_under_a_running_process_stops_candle_pushes(reporter):
-    """The bot box's point, generalised: the offset was detected ONCE at
-    startup. A broker DST change moves it under a process that has been
-    running for months, with no restart involved. Re-validation must
-    STOP pushing rather than adopt the new clock silently."""
+def test_a_clock_that_leaves_its_calendar_stops_candle_pushes(reporter):
+    """v1.12.0 restates the v1.4.0 rule. The offset is re-checked every
+    cycle AGAINST THE CALENDAR (it was compared only with the offset in
+    use). A terminal that moves an hour while the calendar says nothing
+    changes, with no calendar change anywhere near, is a wrong clock or
+    a wrong calendar: pushes STOP."""
     now = time.time()
+    reporter.calendar_offset_s = lambda at=None: 3 * 3600     # no change, ever
     live = {"BTCUSD": int(now + 3 * 3600), "ETHUSD": int(now + 3 * 3600)}
     _ticks(reporter, live)
     reporter.BROKER_OFFSET_S = reporter.detect_broker_offset()
     reporter.verify_broker_offset()
     assert reporter.CANDLE_PUSH_PAUSED == "", "a stable clock must not pause"
 
-    # Broker falls back an hour; both witnesses agree on the NEW offset.
+    # The terminal falls back an hour; both witnesses agree on the NEW
+    # offset, and the calendar still says the old one.
     _ticks(reporter, {"BTCUSD": int(now + 2 * 3600),
                       "ETHUSD": int(now + 2 * 3600)})
     reporter.verify_broker_offset()
-    assert reporter.CANDLE_PUSH_PAUSED, "a moved clock must halt candle pushes"
-    assert "CHANGED under a running process" in reporter.CANDLE_PUSH_PAUSED
-    assert "+2h" in reporter.CANDLE_PUSH_PAUSED
+    assert reporter.CANDLE_PUSH_PAUSED, "a clock off its calendar must halt candle pushes"
+    assert "DISAGREE" in reporter.CANDLE_PUSH_PAUSED
+    assert "+2h" in reporter.CANDLE_PUSH_PAUSED and "+3h" in reporter.CANDLE_PUSH_PAUSED
 
     # And the pause is enforced where it matters: nothing is pushed.
     pushed = []
@@ -210,17 +228,20 @@ def test_failed_revalidation_does_not_halt_a_validated_clock(reporter):
     """A quiet moment with no consensus is not evidence the clock moved.
     The established offset stands; pushes continue."""
     now = time.time()
+    reporter.calendar_offset_s = lambda at=None: 3 * 3600
     _ticks(reporter, {"BTCUSD": int(now + 3 * 3600),
                       "ETHUSD": int(now + 3 * 3600)})
     reporter.BROKER_OFFSET_S = reporter.detect_broker_offset()
     _ticks(reporter, {})                      # terminal goes quiet
     reporter.verify_broker_offset()
-    assert reporter.CANDLE_PUSH_PAUSED == ""
+    assert reporter.CANDLE_PUSH_PAUSED == "" and reporter.CANDLE_PUSH_HELD == ""
 
 
-def test_pinned_offset_is_never_second_guessed(reporter, monkeypatch):
-    """A human pin outranks detection — including re-validation."""
+def test_pinned_offset_is_never_second_guessed_by_a_tick(reporter, monkeypatch):
+    """A human pin outranks detection — including re-validation. (It does
+    not outrank the calendar: tests/test_broker_clock_5213.py.)"""
     monkeypatch.setenv("BB_BROKER_UTC_OFFSET", "3")
+    reporter.calendar_offset_s = lambda at=None: 3 * 3600
     reporter.BROKER_OFFSET_S = 3 * 3600
     now = time.time()
     _ticks(reporter, {"BTCUSD": int(now + 2 * 3600),
@@ -270,15 +291,11 @@ def test_wrong_timezone_is_refused_not_silently_applied(reporter):
         reporter.validate_broker_tz(_expected_offset(reporter) + 3600)
     msg = str(exc.value)
     assert "REFUSING TO RUN" in msg and "BB_BROKER_TZ" in msg
-    assert "Europe/Athens" in msg
+    assert "America/New_York" in msg
 
 
 def _expected_offset(reporter) -> int:
-    from datetime import datetime, timezone
-
-    off = reporter.BROKER_TZ.utcoffset(
-        datetime.now(timezone.utc).replace(tzinfo=None))
-    return int(off.total_seconds())
+    return reporter.calendar_offset_s()
 
 
 # ── v1.6.0: transient HTTP errors are retried like timeouts ────────────
@@ -336,3 +353,65 @@ def test_a_401_is_not_retried(reporter, monkeypatch):
     ok, _ms, body = reporter.post("/api/v1/heartbeat/candles", {})
     assert ok is False and body == {}
     assert len(calls) == 1, "a 4xx must fail immediately"
+
+
+# ── v1.12.1: A TICK IS A WITNESS ONLY IF IT ADVANCES ───────────────────
+# Friday 2026-11-20, 22:40:21 UTC, the V18 reporter's own log: "+1h (agreed
+# by BTCUSD, ETHUSD, XRPUSD)", then "broker offset CHANGED … was +2h, now
+# reads +1h … Candle pushes are STOPPED" — for seventeen hours. Nothing had
+# changed. Every market, crypto included, had stopped ticking at the weekly
+# close; an hour later three equally old ticks agreed on an hour less.
+
+def test_ticks_that_all_stopped_together_are_not_a_measurement(reporter):
+    now = time.time()
+    hour_old = int(now + 2 * 3600 - 3600)               # the truth is +2h; the ticks are an hour old
+    frozen = {"BTCUSD": hour_old, "ETHUSD": hour_old, "XRPUSD": hour_old}
+    _ticks(reporter, frozen, frozen=tuple(frozen))
+    with pytest.raises(reporter.OffsetUndetectable) as exc:
+        reporter.detect_broker_offset()
+    assert "advanced between two reads" in str(exc.value)
+
+    # …and in a running process it is "cannot measure", never "the clock moved"
+    reporter.BROKER_OFFSET_S = 2 * 3600
+    reporter.calendar_offset_s = lambda at=None: 2 * 3600
+    _ticks(reporter, frozen, frozen=tuple(frozen))
+    reporter.verify_broker_offset()
+    reporter.verify_broker_offset()
+    assert reporter.CANDLE_PUSH_PAUSED == "" and reporter.CANDLE_PUSH_HELD == ""
+
+
+def test_a_symbol_that_answers_but_does_not_move_is_not_a_witness(reporter):
+    now = time.time()
+    t = int(now + 2 * 3600)
+    _ticks(reporter, {"BTCUSD": t, "ETHUSD": t}, frozen=("ETHUSD",))
+    with pytest.raises(reporter.OffsetUndetectable) as exc:
+        reporter.detect_broker_offset()
+    assert "only 1 symbol" in str(exc.value), "one moving symbol is one witness; the still one adds nothing"
+    _ticks(reporter, {"BTCUSD": t, "ETHUSD": t, "XRPUSD": t}, frozen=("XRPUSD",))
+    assert reporter.detect_broker_offset() == 2 * 3600
+
+
+def test_the_first_read_after_the_server_clock_steps_back_waits_one_read(reporter):
+    """The server's tick times jump back an hour at the autumn change. Against the previous read nothing
+    "advanced", so that one read cannot measure; the next one can."""
+    now = time.time()
+    _ticks(reporter, {"BTCUSD": int(now + 3 * 3600), "ETHUSD": int(now + 3 * 3600)})
+    assert reporter.detect_broker_offset() == 3 * 3600
+    calls = {}
+
+    def tick(sym):                                       # same process, memory kept: the clock steps back
+        k = calls.get(sym, 0)
+        calls[sym] = k + 1
+        return _Tick(int(now + 2 * 3600) + k)
+
+    reporter.mt5.symbol_info_tick = tick
+    with pytest.raises(reporter.OffsetUndetectable):
+        reporter.detect_broker_offset()
+    assert reporter.detect_broker_offset() == 2 * 3600
+
+
+def test_no_read_trusts_a_tick_only_for_its_age_among_the_others():
+    src = REPORTER_PATH.read_text()
+    body = src.split("def detect_broker_offset")[1].split("\ndef ")[0]
+    assert "if sym not in moving:" in body and "_LAST_TICKS.update(ticks)" in body
+

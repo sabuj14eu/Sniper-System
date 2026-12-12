@@ -27,7 +27,7 @@ SIGNAL = "T5201-SIG-1"
 @pytest.fixture(scope="module")
 def api(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "accounts-5201", "permissions": ""}, follow_redirects=False)
-    return {"Authorization": f"Bearer {r.headers['location'].split('new_key=')[1]}"}
+    return {"Authorization": f"Bearer {r.text.split('data-new-key>')[1].split('<')[0]}"}
 
 
 @pytest.fixture(scope="module")
@@ -99,8 +99,12 @@ class TestAccounts:
         assert "SECRET-ENC" not in r.text
         for a in r.json():
             assert not {"password_enc", "password_kind", "password"} & set(a)
-            # demo/live, used margin and margin level are not stored: absent, not guessed
-            assert not {"trade_mode", "margin", "margin_level", "is_demo"} & set(a)
+            # v5.213 (change B, approved 2026-11-21): the three keys are now PRESENT and carry what a
+            # reporter sent — null until one has. The intent this line always had is unchanged: nothing
+            # is guessed, and no derived word (is_demo) is offered. Until 5.213 the keys were absent.
+            assert {"trade_mode", "margin", "margin_level"} <= set(a) and "is_demo" not in a
+            if a["login"] in LOGINS:               # no reporter has ever reported on these two
+                assert (a["trade_mode"], a["margin"], a["margin_level"]) == (None, None, None)
 
     def test_portfolio_is_still_the_total(self, user_client, api, rows):
         accs = user_client.get("/api/v1/accounts", headers=api).json()

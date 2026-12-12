@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import event as _sa_event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -15,12 +16,14 @@ TELEGRAM_EVENTS = [
     "news_alert", "system_alert", "subscription_reminder",
     "live_opportunity",   # v5.82 — proximity alerts from the live board (append-only)
     "session_cards",      # v5.102 — the session's 1–3 pending-order cards (append-only)
+    "sensor_watch",       # v5.257 — WATCH ONLY: a new MT5 sensor EA signal, traded by nobody here (append-only)
 ]
 
 NOTIFICATION_TYPES = [
     "trade_opened", "trade_closed", "sl_hit", "tp_hit", "margin_warning",
     "bot_offline", "server_restart", "subscription_expiry", "security", "system",
     "live_opportunity", "session_cards",
+    "registration",       # v5.223 — a new registration awaits an admin's decision (append-only)
 ]
 
 
@@ -172,6 +175,29 @@ class SystemSetting(Base):
     value: Mapped[str] = mapped_column(Text, default="")
 
 
+class RegistrationAttempt(Base):
+    """v5.224 — one row per registration form post the guard judged
+    (services/reg_guard.py): the accepted ones and every refusal with its
+    reason. This is the admin's witness of who is knocking; it grants nothing.
+    `user_id` is a plain number, not a foreign key: the log outlives a deleted
+    account. A refused post writes this row and NOTHING else — no user, no
+    email, no notice."""
+
+    __tablename__ = "registration_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    ip: Mapped[str] = mapped_column(String(64), default="", index=True)
+    email: Mapped[str] = mapped_column(String(255), default="")
+    email_domain: Mapped[str] = mapped_column(String(255), default="")
+    outcome: Mapped[str] = mapped_column(String(16), default="rejected")   # accepted | rejected
+    reason: Mapped[str] = mapped_column(String(32), default="", index=True)
+    nonce: Mapped[str] = mapped_column(String(40), default="", index=True)
+    user_agent: Mapped[str] = mapped_column(String(255), default="")
+    detail: Mapped[str] = mapped_column(String(255), default="")
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 class Incident(Base):
     """🛠 ENGINEERING INCIDENT (v5.00, observability milestone Part 1).
 
@@ -263,6 +289,52 @@ class EngineeringCheck(Base):
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class CompareReport(Base):
+    """ONE SUMMARY of one run of `agents/mt5_reporter/mt5_compare.py --report`: the outside witness's
+    word, as it sent it (`POST /api/v1/heartbeat/compare-report`). Counts and a verdict; NO BARS, and no
+    column that could hold one. APPEND-ONLY: one route inserts, no route updates or deletes, and the
+    Engineering check `mt5_outside_witness` reads the newest row per MT5 login.
+
+    Two clocks, kept apart: `received_at` is THIS platform's clock when the row was stored and is the one
+    staleness is measured on; `started_at` / `finished_at` are the Windows box's own. `by_admin` is whether
+    the key's owner was an admin at receipt: the board judges only those rows, because every registered
+    user may hold a write key and one of them must not be able to turn a fleet check green or red.
+    `served_sha256` is the hash of the tool file this deployment served at receipt (history); the check
+    compares `tool_sha256` with what the deployment serves when it LOOKS.
+    New TABLE (create_all); no column is added to an existing table."""
+
+    __tablename__ = "compare_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    by_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    tool_version: Mapped[str] = mapped_column(String(16), default="")
+    tool_sha256: Mapped[str] = mapped_column(String(64), default="")
+    served_sha256: Mapped[str] = mapped_column(String(64), default="")
+    reporter_version: Mapped[str] = mapped_column(String(16), default="")
+    reporter_sha256: Mapped[str] = mapped_column(String(64), default="")
+    mt5_login: Mapped[str] = mapped_column(String(32), default="", index=True)
+    windows: Mapped[list] = mapped_column(JSON, default=list)       # labels only: "newest", "past 7 days A..B"
+    scope: Mapped[dict] = mapped_column(JSON, default=dict)         # symbols, tfs, bars_asked, tolerance_points as run
+    series: Mapped[int] = mapped_column(Integer, default=0)
+    n_match: Mapped[int] = mapped_column(Integer, default=0)
+    n_differences: Mapped[int] = mapped_column(Integer, default=0)
+    n_not_compared: Mapped[int] = mapped_column(Integer, default=0)
+    bars_compared: Mapped[int] = mapped_column(Integer, default=0)
+    identical: Mapped[int] = mapped_column(Integer, default=0)
+    missing: Mapped[int] = mapped_column(Integer, default=0)
+    extra: Mapped[int] = mapped_column(Integer, default=0)
+    different: Mapped[int] = mapped_column(Integer, default=0)
+    shifted: Mapped[int] = mapped_column(Integer, default=0)
+    clock_status: Mapped[str] = mapped_column(String(24), default="")   # AGREE | DISAGREE | CANNOT MEASURE
+    verdict: Mapped[str] = mapped_column(String(48), default="")        # MATCH | DIFFERENCES FOUND | NOT COMPARABLE | ...
+    verdict_text: Mapped[str] = mapped_column(Text, default="")
+    exit_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class ExecutorState(Base):
     """v5.161 — the v18 executor's own guard state as its /health reports it,
     carried by the Windows reporter on the VPS heartbeat (`executor_health`).
@@ -320,3 +392,89 @@ class LiveOppState(Base):
     invalid_reason: Mapped[str] = mapped_column(String(240), default="")
     fingerprint: Mapped[str] = mapped_column(String(32), default="")
     transitions: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class QuarantinedRow(Base):
+    """v5.241 (audit DB-17) — the ARCHIVE a maintenance tool moves a row into instead of deleting it.
+
+    One generic table: `source_table` + `source_pk` say where the row lived, `row` is the WHOLE row as it was
+    read (every column, datetimes as ISO text), `batch` groups one run so it can be put back as a unit
+    (`scripts/quarantine_seed.py --restore BATCH`), `reason` and `actor` say why and who.
+
+    APPEND-ONLY: a row here is the only remaining copy of something taken out of a live table, so the ORM
+    refuses to edit or delete it. A restore copies the rows back and LEAVES them here — the archive is the
+    record that the quarantine happened. NO PAGE READS THIS TABLE: quarantined rows are out of every
+    statistic by construction. New TABLE (create_all); no column is added to an existing table."""
+
+    __tablename__ = "quarantined_rows"
+    __table_args__ = (UniqueConstraint("batch", "source_table", "source_pk", name="uq_quarantined_row"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    batch: Mapped[str] = mapped_column(String(64), index=True)
+    source_table: Mapped[str] = mapped_column(String(64), index=True)
+    source_pk: Mapped[int] = mapped_column(Integer, index=True)
+    row: Mapped[dict] = mapped_column(JSON)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    quarantined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    actor: Mapped[str] = mapped_column(String(64), default="")
+
+
+class QuarantineImmutable(Exception):
+    pass
+
+
+@_sa_event.listens_for(QuarantinedRow, "before_update")
+def _forbid_quarantine_edits(mapper, connection, target):
+    raise QuarantineImmutable(f"quarantined_rows is append-only: refusing to edit row {target.id}")
+
+
+@_sa_event.listens_for(QuarantinedRow, "before_delete")
+def _forbid_quarantine_deletes(mapper, connection, target):
+    raise QuarantineImmutable(f"quarantined_rows is append-only: refusing to delete row {target.id}")
+
+
+class Mt5CalendarValue(Base):
+    """MT5 ECONOMIC-CALENDAR VALUES as the MQL5 service `BBCalendarExport` wrote them and
+    `mt5_calendar_push.py` posted them (`POST /api/v1/calendar/mt5-actuals`). Stored BESIDE the news feed
+    (`economic_events`), never in it: the feed's own `actual` is untouched and nothing here is read by any
+    gate or decision (news_state, news_lens) -- display and evidence only.
+
+    APPEND-ONLY: one route inserts, none updates or deletes. A value that CHANGES (the actual arrives, a
+    previous is revised) is a NEW row; an identical re-push stores nothing. The newest row of a `value_id` is
+    the current reading; older rows are the history of what MT5 said and when we heard it.
+
+    ABSENT IS NOT ZERO: `actual` / `forecast` / `previous` / `revised_previous` are strings, NULL when MT5
+    had no value (MqlCalendarValue LONG_MIN), "0" when MT5 said zero.
+
+    A CLOCK NEEDS TWO WITNESSES: `server_epoch` is MT5's raw trade-server stamp (wall clock rendered as a
+    Unix value) and `gmt_offset_s` is TimeGMT-TimeTradeServer at write time, both kept as sent. `time_utc` is
+    derived here and is NULL (clock_status UNVERIFIED) when the row's own offset and the platform's broker
+    calendar disagree, or the stamp sits inside a clock-change window: never guessed.
+    `received_at` is THIS platform's clock when the row was stored; `written_gmt` is the Windows box's.
+    New TABLE (create_all); no column is added to an existing table."""
+
+    __tablename__ = "mt5_calendar_values"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(8), default="mt5")
+    value_id: Mapped[str] = mapped_column(String(24), index=True)
+    event_id: Mapped[str] = mapped_column(String(24), default="")
+    server_epoch: Mapped[int] = mapped_column(Integer)
+    gmt_offset_s: Mapped[int] = mapped_column(Integer)
+    written_gmt: Mapped[int] = mapped_column(Integer)
+    time_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    clock_status: Mapped[str] = mapped_column(String(24), default="")      # AGREE | CONVERTED_BY_CALENDAR | UNVERIFIED
+    clock_note: Mapped[str] = mapped_column(String(160), default="")
+    country: Mapped[str] = mapped_column(String(8), default="")
+    currency: Mapped[str] = mapped_column(String(8), default="", index=True)
+    title: Mapped[str] = mapped_column(String(255), default="")
+    importance: Mapped[str] = mapped_column(String(12), default="")        # NONE | LOW | MODERATE | HIGH
+    unit: Mapped[str] = mapped_column(String(16), default="")
+    multiplier: Mapped[str] = mapped_column(String(8), default="")
+    actual: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    forecast: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    previous: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    revised_previous: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    tool_version: Mapped[str] = mapped_column(String(16), default="")

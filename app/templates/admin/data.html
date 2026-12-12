@@ -42,7 +42,25 @@
   {% endfor %}
 </div>
 
-<h3 class="font-semibold text-white mb-3">Candle datasets</h3>
+<h3 class="font-semibold text-white mb-1">Candle datasets</h3>
+{# v5.225 — two ages on one table, each said. "Last closed", "Next close" and "Schedule" are read NOW, on this
+   request. Candles, Coverage, Gaps, Dupes, Bad OHLC, Source and Research come from the integrity scan, which runs
+   off the request (services/data_health.py) and is as old as this line says. #}
+{% if snap.snap_ready %}
+<p class="text-xs mb-3 {{ 'text-slate-500' if snap.snap_state == 'FRESH' else 'text-amber-400' }}">
+  Schedule columns: live, read on this request. Integrity columns (Candles, Coverage, Gaps, Dupes, Bad OHLC, Source, Research):
+  scanned {{ (snap.snap_age_s // 60) }} min ago over {{ snap.datasets }} datasets and {{ '{:,}'.format(snap.rows) }} bars
+  {%- if snap.snap_state == 'RECOMPUTING' %} · ⏳ a new scan is running now — reload in a minute
+  {%- elif snap.snap_state == 'STALE' %} · older than its {{ snap.snap_ttl_s // 60 }}-minute window; the next view starts a new scan{% endif %}.</p>
+{% elif snap.snap_state == 'FAILED' %}
+<div class="bg-rose-500/10 border border-rose-500/40 text-rose-300 rounded-xl p-3 mb-3 text-sm">
+  The dataset scan FAILED{% if snap.snap_failed_ago_s is not none %} {{ snap.snap_failed_ago_s }} s ago{% endif %}: <span class="font-mono">{{ snap.snap_error }}</span>.
+  It is retried on a later view; the app log has the traceback. The cards above are live and unaffected.</div>
+{% else %}
+<div class="bg-sky-500/10 border border-sky-500/30 text-sky-300 rounded-xl p-3 mb-3 text-sm">
+  ⏳ The dataset scan is COMPUTING for the first time since this version started (one pass over the candle table, about a minute).
+  Reload shortly. The cards above are live and unaffected.</div>
+{% endif %}
 <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
 <table class="data w-full">
 <tr><th>Symbol</th><th>TF</th><th>Candles</th><th>Coverage</th><th>Last closed</th><th>Next close</th><th>Schedule</th><th>Gaps</th><th>Dupes</th><th>Bad OHLC</th><th>Source</th><th>Research</th></tr>
@@ -65,8 +83,9 @@
 </tr>
 {% else %}
 <tr><td colspan="12" class="text-center text-slate-500 py-8">
+  {% if not snap.snap_ready %}The table appears when the scan above has finished.{% else %}
   No candle data ingested yet. Enable candle push in the MT5 reporter
-  (<code>BB_PUSH_CANDLES=1</code>) or POST from the brain to <code>/webhooks/brain/candles</code>.</td></tr>
+  (<code>BB_PUSH_CANDLES=1</code>) or POST from the brain to <code>/webhooks/brain/candles</code>.{% endif %}</td></tr>
 {% endfor %}
 </table>
 </div>

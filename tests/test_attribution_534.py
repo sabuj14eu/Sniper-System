@@ -18,7 +18,7 @@ LOGIN = "52901228"
 def _key(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "attr", "permissions": "write"},
                          follow_redirects=False)
-    return r.headers["location"].split("new_key=")[1]
+    return r.text.split("data-new-key>")[1].split("<")[0]
 
 
 def _signal(client, sid, symbol="ATTRGOLD", direction="BUY", system="v18"):
@@ -154,7 +154,7 @@ def test_the_reporter_sends_the_position_comment(reporter, monkeypatch):
     monkeypatch.setattr(reporter, "server_epoch_to_utc", lambda t: t)
     reporter.report_open_positions("52834417")
     assert sent and sent[0][1]["comment"] == "BS_12345678"
-    assert reporter.REPORTER_VERSION == "1.11.0"         # v5.200: the backfill log names the platform's stored count
+    assert reporter.REPORTER_VERSION == "1.12.1"         # v5.214: a tick must advance; v5.213: the New York calendar; v5.200: the backfill log names the platform's stored count
 
 
 def test_the_soak_measures_agreement_once_rows_are_attributed(client, user_client):

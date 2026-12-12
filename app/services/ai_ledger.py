@@ -20,8 +20,11 @@ ledger measures OUR share, which is the question it exists to answer.
 """
 from __future__ import annotations
 
+import ipaddress
+import socket
 import time
 from datetime import timedelta
+from urllib.parse import urlparse
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -47,7 +50,7 @@ def estimate_cost(tokens_in: int, tokens_out: int) -> float:
 
 
 def _record(lane: str, symbol: str, model: str, prompt_version: str,
-            status: str, **kw) -> None:
+            status: str, price_note: str | None = None, **kw) -> None:
     """Ledger writes use their OWN session: the caller's transaction may be
     rolled back by the failure we are recording, and losing the evidence of
     a failed spend is how this whole investigation started."""
@@ -55,7 +58,8 @@ def _record(lane: str, symbol: str, model: str, prompt_version: str,
     try:
         db.add(AICall(lane=lane, symbol=symbol or "", model=model,
                       prompt_version=prompt_version, status=status,
-                      price_note=f"in {get_settings().ai_price_in_per_mtok}"
+                      price_note=price_note if price_note is not None else
+                                 f"in {get_settings().ai_price_in_per_mtok}"
                                  f"/out {get_settings().ai_price_out_per_mtok} per Mtok",
                       **kw))
         db.commit()
@@ -196,3 +200,142 @@ def call_messages(prompt: str, *, lane: str, symbol: str = "",
             cache_read=int(u.get("cache_read_input_tokens") or 0),
             duration_ms=ms, est_cost_usd=estimate_cost(tin, tout))
     return "".join(b.get("text", "") for b in body.get("content", []))
+
+
+USER_KEY_NOTE = "user key - cost not estimated; provider console decides"   # fits price_note String(64)
+
+
+def call_chat(*, provider: str, base_url: str, model: str, api_key: str, system: str,
+              messages: list[dict], lane: str = "CHART_CHAT", symbol: str = "",
+              max_tokens: int = 1200, prompt_version: str = "", timeout_s: float = 60) -> dict:
+    """v5.238 — one metered call with a USER's own key to any provider in `ai_providers.PROVIDERS` (the AI chart
+    window). Every attempt leaves an `ai_calls` row, as every call here does. Not counted against the platform's
+    weekly budget (it is not the platform's money; the cost is left 0 and the row says so) — the user's own daily
+    limit per model is enforced by the caller (services.ai_chart).
+
+    NEVER stores or returns the provider's error BODY: some providers echo part of the key back in a 401 message.
+    Only the HTTP status and the exception's class name are kept."""
+    import httpx
+
+    url, headers, payload = build_request(provider, base_url, model, api_key, system, messages,
+                                                       max_tokens=max_tokens)
+    tag = f"{provider}:{model}"[:64]
+    t0 = time.time()
+    try:
+        resp = httpx.post(url, headers=headers, json=payload, timeout=timeout_s)
+        ms = int((time.time() - t0) * 1000)
+        if resp.status_code >= 400:
+            _record(lane, symbol, tag, prompt_version, "ERROR", price_note=USER_KEY_NOTE,
+                    http_status=resp.status_code, error=f"HTTP {resp.status_code}", duration_ms=ms)
+            return {"ok": False, "error": f"the provider answered HTTP {resp.status_code}", "duration_ms": ms,
+                    "http_status": resp.status_code}
+        text, tin, tout = parse_response(provider, resp.json())
+    except Exception as exc:  # noqa: BLE001 — every failure is one honest row, never a crash
+        ms = int((time.time() - t0) * 1000)
+        _record(lane, symbol, tag, prompt_version, "ERROR", price_note=USER_KEY_NOTE,
+                error=type(exc).__name__, duration_ms=ms)
+        return {"ok": False, "error": f"the call failed ({type(exc).__name__})", "duration_ms": ms}
+    _record(lane, symbol, tag, prompt_version, "OK", price_note=USER_KEY_NOTE, http_status=200,
+            tokens_in=tin, tokens_out=tout, duration_ms=ms, est_cost_usd=0.0)
+    return {"ok": True, "text": text, "tokens_in": tin, "tokens_out": tout, "duration_ms": ms}
+
+
+# ===================================================================== v5.238 PROVIDERS
+# "Any model" as one table. It lives IN the ledger on purpose: the one-door guard (tests/test_ai_ledger.py) allows
+# provider addresses in this file only, so the table that names them sits beside the one function that calls them.
+# `services/ai_providers.py` re-exports these names for the routes. Pure shaping and reading below; no network.
+#   anthropic — POST {base}/v1/messages, header x-api-key
+#   openai    — POST {base}/chat/completions, Authorization: Bearer (OpenAI, DeepSeek, Groq, OpenRouter, xAI,
+#               Mistral and any "custom" OpenAI-compatible server)
+#   gemini    — POST {base}/v1beta/models/{model}:generateContent, header x-goog-api-key
+# A key travels in a HEADER, never in a URL (a URL lands in proxy logs).
+
+
+
+# provider -> (wire format, base url, a model name to show as an example)
+PROVIDERS: dict[str, tuple[str, str, str]] = {
+    "anthropic": ("anthropic", "https://api.anthropic.com", "claude-sonnet-5-5"),
+    "openai": ("openai", "https://api.openai.com/v1", "gpt-5"),
+    "gemini": ("gemini", "https://generativelanguage.googleapis.com", "gemini-2.5-pro"),
+    "deepseek": ("openai", "https://api.deepseek.com/v1", "deepseek-chat"),
+    "xai": ("openai", "https://api.x.ai/v1", "grok-4"),
+    "groq": ("openai", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
+    "mistral": ("openai", "https://api.mistral.ai/v1", "mistral-large-latest"),
+    "openrouter": ("openai", "https://openrouter.ai/api/v1", "anthropic/claude-sonnet-4"),
+    "custom": ("openai", "", "your-model-name"),
+}
+
+
+def catalogue() -> list[dict]:
+    return [{"provider": p, "format": f, "base_url": b or "(you give it — https only)", "example_model": m}
+            for p, (f, b, m) in PROVIDERS.items()]
+
+
+class BadBaseUrl(ValueError):
+    pass
+
+
+def check_custom_base_url(url: str, resolve=socket.getaddrinfo) -> str:
+    """A "custom" provider's address must be https and a PUBLIC host: this server must not be talked into
+    calling its own database, the Docker network or the cloud metadata address with a user's request."""
+    u = urlparse((url or "").strip())
+    if u.scheme != "https" or not u.hostname:
+        raise BadBaseUrl("the address must start with https:// and name a host")
+    try:
+        infos = resolve(u.hostname, 443)
+    except OSError as exc:
+        raise BadBaseUrl(f"the host {u.hostname} does not resolve") from exc
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            raise BadBaseUrl(f"the host {u.hostname} is not a public address")
+    return url.strip().rstrip("/")
+
+
+def base_url_for(provider: str, custom: str = "") -> str:
+    if provider not in PROVIDERS:
+        raise ValueError(f"unknown provider {provider!r}")
+    return (custom if provider == "custom" else PROVIDERS[provider][1]).rstrip("/")
+
+
+def build_request(provider: str, base_url: str, model: str, api_key: str, system: str,
+                  messages: list[dict], max_tokens: int = 1200) -> tuple[str, dict, dict]:
+    """-> (url, headers, json body). messages: [{"role": "user"|"assistant", "content": str}]."""
+    fmt = PROVIDERS[provider][0]
+    if fmt == "anthropic":
+        return (f"{base_url}/v1/messages",
+                {"x-api-key": api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                {"model": model, "max_tokens": max_tokens, "system": system, "messages": messages})
+    if fmt == "gemini":
+        contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]}
+                    for m in messages]
+        return (f"{base_url}/v1beta/models/{model}:generateContent",
+                {"x-goog-api-key": api_key, "content-type": "application/json"},
+                {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
+                 "generationConfig": {"maxOutputTokens": max_tokens}})
+    return (f"{base_url}/chat/completions",
+            {"Authorization": f"Bearer {api_key}", "content-type": "application/json"},
+            {"model": model, "max_tokens": max_tokens,
+             "messages": [{"role": "system", "content": system}, *messages]})
+
+
+def parse_response(provider: str, body: dict) -> tuple[str, int, int]:
+    """-> (text, tokens_in, tokens_out). Raises ValueError when the body holds no text."""
+    fmt = PROVIDERS[provider][0]
+    if fmt == "anthropic":
+        text = "".join(b.get("text", "") for b in body.get("content") or [] if isinstance(b, dict))
+        u = body.get("usage") or {}
+        tin, tout = u.get("input_tokens"), u.get("output_tokens")
+    elif fmt == "gemini":
+        parts = ((body.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+        text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+        u = body.get("usageMetadata") or {}
+        tin, tout = u.get("promptTokenCount"), u.get("candidatesTokenCount")
+    else:
+        choice = (body.get("choices") or [{}])[0]
+        text = ((choice.get("message") or {}).get("content")) or ""
+        u = body.get("usage") or {}
+        tin, tout = u.get("prompt_tokens"), u.get("completion_tokens")
+    if not text.strip():
+        raise ValueError("the provider answered without text")
+    return text, int(tin or 0), int(tout or 0)

@@ -1,4 +1,4 @@
-"""v5.202 — /admin/academy: admin-only, closed file list, FINAL only by a written human decision."""
+"""v5.277 — /admin/academy: admin-only, closed file list, FINAL only by a written human decision."""
 from pathlib import Path
 
 import pytest

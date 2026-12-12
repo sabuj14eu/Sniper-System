@@ -211,7 +211,8 @@ def sweep_cards(db: Session, now: datetime | None = None, builder=None) -> dict:
     from app.models.user import User
 
     n = 0
-    for u in db.query(User).filter_by(is_banned=False, is_suspended=False).all():
+    for u in db.query(User).filter_by(is_banned=False, is_suspended=False,
+                                     approval_status="APPROVED").all():   # v5.223: approved accounts only
         from app.services.notify import notify_user
 
         notify_user(db, u.id, "session_cards", title, body, telegram_event="session_cards", commit=False)

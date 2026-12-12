@@ -647,7 +647,7 @@ def test_desk_chart_brain_view_and_radar_agree_on_the_facts(user_client, client)
     db.close()
     for tf, n in (("15m", 130), ("1h", 80), ("4h", 70)):
         _seed_http(client, "FP525", tf, n, base=100.0, drift=0.0005)
-    pages = {"desk": user_client.get("/desk?symbol=FP525").text,
+    pages = {"desk": user_client.get("/desk/context?symbol=FP525").text,
              "chart": user_client.get("/chart?symbol=FP525").text,
              "brain": user_client.get("/brain-view?symbol=FP525").text}
     fps = {}
@@ -731,7 +731,7 @@ def test_no_page_can_render_retest_up_from_the_gold_fact_set(client, user_client
     _gold_session(db, "NY525P", closes, open_dt=open_dt)
     frozen = open_dt.replace(hour=19, minute=32)
     monkeypatch.setattr(mgmt, "utcnow", lambda: frozen)
-    page = user_client.get("/desk?symbol=NY525P").text
+    page = user_client.get("/desk?view=full&symbol=NY525P").text
     i = page.index("🗽 New York")
     card = page[i:i + 20000]
     assert "BACK_IN_RANGE" in card and "4474.53" in card

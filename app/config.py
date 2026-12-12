@@ -18,8 +18,21 @@ class Settings(BaseSettings):
     base_url: str = "http://127.0.0.1:8000"
     env: str = "development"
     sweeper_enabled: bool = True
+    # JOB 4 — the v2 lane engines (auto-v2 / scalp-v2 / session-v2 / swing-v2, services/lanes_v2.py). RECORDING is OFF
+    # unless BB_LANES_V2_RECORD=true: the sweeper step is then a no-op (one settings read, no query). It adds
+    # lane_observations rows at about the v1 recorder's rate, so it is an explicit decision, never a default.
+    lanes_v2_record: bool = False
+    # v5.235 — the SignalMesh Terminal's v18 fires are COPIED into terminal_v18_signals once a minute by
+    # the sweeper (services.terminal_v18). GET only. BB_TERMINAL_KEY is the terminal's COLLECT key
+    # (SMT_V18_COLLECT_KEY on the terminal): it opens GET /api/terminal/v18/signals and NO other terminal
+    # route — never the terminal's operator key. Set once on the box, never printed. Empty = the copy does
+    # nothing and the page says NOT CONFIGURED.
+    terminal_url: str = "http://signalmesh-terminal:8090"
+    terminal_key: str = ""
     news_pull_in_app: bool = True      # v5.81 — headline feeds fetched by the app's sweeper every 15 min
     macro_pull_in_app: bool = True     # v5.136 — FRED macro series (actuals behind the calendar), pulled by the sweeper every 6 h
+    nowcast_live_in_app: bool = True   # v5.275 — our own number before each release (first prints via the FRED API key), every 6 h
+    stress_pull_in_app: bool = True    # v5.268 — the Stress Monitor's own FRED series (VIX, credit spread, SOFR, IORB, Brent), every 6 h
     cot_pull_in_app: bool = True       # v5.109 — the CFTC Commitments of Traders rows, fetched by the sweeper (weekly data, checked every 12 h)
     # v5.26 STARTUP SCHEMA GUARD. "down" (default): a model column the
     # database lacks makes every request 503 with the ALTER to run — code
@@ -27,9 +40,17 @@ class Settings(BaseSettings):
     # explicit choice written in the environment, never the default.
     schema_guard: str = "down"
     sentry_dsn: str = ""
-    # v5.202 — TRADING ACADEMY (admin menu). The built book is NOT in the
+    # v5.277 — TRADING ACADEMY (admin menu). The built book is NOT in the
     # image: it is placed on the box and mounted read-only (docker-compose).
     academy_dir: str = "/srv/brotherbot/academy"
+
+    # v5.224 REGISTRATION GUARD (services/reg_guard.py). The DNS check asks
+    # whether an email's domain can receive mail at all before a code is sent
+    # to it; off only where no resolver exists (tests). The fill time is the
+    # least a person needs between opening the form and posting it.
+    reg_dns_check: bool = True
+    reg_min_fill_s: int = 4
+    reg_pow_bits: int = 18         # size of the form's browser proof; tests use a small one
 
     # Payment providers (empty = provider hidden; wallet stays the ledger).
     stripe_secret_key: str = ""

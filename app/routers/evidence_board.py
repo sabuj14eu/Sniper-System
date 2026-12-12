@@ -3,6 +3,8 @@
 Read-only by the constitution: one GET, no form, no state. It renders what the scorecard, the engine snapshot,
 the sources and the news pipeline already say, and the summary word `evidence_board.summarize` computes from
 released figures only. Nothing here reaches an executor, a gate, a lane or an engine (Iron Rule 1).
+v5.202: the same panel is also handed out, verbatim, by `GET /api/v1/evidence/board` for the bot side's
+read-only research layer, which records it and acts on nothing.
 """
 from __future__ import annotations
 
@@ -21,6 +23,9 @@ router = APIRouter(tags=["evidence-board"])
 @router.get("/evidence-board")
 def evidence_board(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     p = panel(db, utcnow())
+    # v5.233 — the long-term position cards (context, not a forecast). Cached per asset; never raises.
+    from app.services.position_card import cards as position_cards
+
     return templates.TemplateResponse(request, "dash/evidence_board.html",
                                       {"user": user, "active": "evidence_board", "p": p, "b": p["scorecard"],
-                                       "news": p["news"], "now": p["as_of"]})
+                                       "news": p["news"], "now": p["as_of"], "positions": position_cards(db)})

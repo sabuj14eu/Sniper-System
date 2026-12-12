@@ -24,6 +24,16 @@ is not a reading; the bot re-asks.
 
 NOT A GATE. This module changes no platform decision and no threshold;
 the planner's own NEWS gate keeps reading `news_lens.symbol_news`.
+
+5.271 — THE SENTENCE SAYS THE DAY. On the day of the Fed's decision the
+card read "CLEAR … Federal Funds Rate in 297 min — outside the window"
+beside a list that said "in 296m": one event, two numbers, and a word
+that read as "a quiet day". The rule did not move (same states, same
+windows, same rounding). What changed is the description: CLEAR names
+the HIGH events ahead with their CLOCK times and the block window, BLOCK
+says until when, and two keys are appended to every branch —
+`high_events` and `block_windows` (the windows of all mapped HIGH
+events, merged where they touch).
 """
 from __future__ import annotations
 
@@ -94,6 +104,54 @@ def _event_dict(e: EconomicEvent, now: datetime) -> dict:
             "window_min": window_for(e.currency), "affected_symbols": list(e.affected_symbols or [])}
 
 
+def block_windows(events: list[EconomicEvent], now: datetime) -> list[dict]:
+    """The windows of these HIGH events, merged where they touch, oldest
+    first, without the ones already over. A DESCRIPTION of the rule
+    below (each event blocks its own window either side); the state
+    itself is still decided event by event, as before."""
+    spans = []
+    for e in events:
+        ts, w = aware(e.event_time), timedelta(minutes=window_for(e.currency))
+        spans.append((ts - w, ts + w, ts, e.title))
+    out: list[dict] = []
+    for lo, hi, ts, title in sorted(spans, key=lambda x: (x[0], x[2], x[3])):
+        if out and lo <= out[-1]["to"]:
+            out[-1]["to"] = max(out[-1]["to"], hi)
+            out[-1]["events"] += 1
+            out[-1]["titles"].append(title)
+        else:
+            out.append({"from": lo, "to": hi, "events": 1, "titles": [title]})
+    return [w for w in out if w["to"] >= now]
+
+
+def _clock(ts: datetime, now: datetime) -> str:
+    """19:00 on today's UTC date; 10 Dec 00:30 on another."""
+    return ts.strftime("%H:%M") if ts.date() == now.date() else f"{ts.day} {ts.strftime('%b %H:%M')}"
+
+
+def _ahead_sentence(symbol: str, events: list[EconomicEvent], windows: list[dict], now: datetime) -> str:
+    """CLEAR, said so that it cannot be read as "a quiet day": what is
+    ahead, at what clock time, and when the calendar will BLOCK."""
+    w = next((x for x in windows if x["from"] > now), None) or (windows[0] if windows else None)
+    inside = [e for e in events if w and w["from"] <= aware(e.event_time) <= w["to"]] or events[:1]
+    groups: dict[datetime, list[str]] = {}
+    for e in sorted(inside, key=lambda e: (aware(e.event_time), e.title)):
+        groups.setdefault(aware(e.event_time), []).append(e.title[:40])
+    parts = []
+    for ts, titles in list(groups.items())[:3]:
+        more = f" +{len(titles) - 3} more" if len(titles) > 3 else ""
+        parts.append(f"{', '.join(titles[:3])}{more} {_clock(ts, now)} UTC")
+    if len(groups) > 3:
+        parts.append(f"+{len(groups) - 3} more time(s)")
+    text = f"clear now. HIGH ahead for {symbol}: {'; '.join(parts)}"
+    if w:
+        text += f". BLOCK {_clock(w['from'], now)} → {_clock(w['to'], now)} UTC"
+        later = sum(1 for x in windows if x["from"] > w["from"])
+        if later:
+            text += f" · {later} more window(s) within 24 h"
+    return text
+
+
 def news_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
     """Never raises; same keys in every branch."""
     now = aware(now) if now else _utcnow()
@@ -103,7 +161,8 @@ def news_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
             "expires_min": EXPIRES_MIN, "event": None, "next_high": None,
             "window_rule": f"{WINDOW_MIN} min either side of a HIGH event mapped to the symbol; "
                            f"{MAJOR_WINDOW_MIN} min for {', '.join(MAJOR_CCY)} events",
-            "authority": AUTHORITY, "calendar": {}, "fault": ""}
+            "authority": AUTHORITY, "calendar": {}, "fault": "",
+            "high_events": [], "block_windows": []}
     try:
         cal = calendar_facts(db, now)
         base["calendar"] = cal
@@ -125,19 +184,24 @@ def news_state(db: Session, symbol: str, now: datetime | None = None) -> dict:
                         EconomicEvent.event_time <= now + timedelta(hours=24))
                 .order_by(EconomicEvent.event_time.asc()).all())
         mine = [e for e in rows if symbol in (e.affected_symbols or [])]
+        ahead = sorted((e for e in mine if aware(e.event_time) >= now), key=lambda e: (aware(e.event_time), e.title))
+        windows = block_windows(mine, now)
+        base["high_events"] = [_event_dict(e, now) for e in ahead]
+        base["block_windows"] = windows
         for e in mine:
             d = _event_dict(e, now)
             if abs(d["minutes_to"]) <= d["window_min"]:
+                until = next((w["to"] for w in windows if w["from"] <= aware(e.event_time) <= w["to"]), None)
                 base.update(state=BLOCK, event=d,
                             reason=(f"HIGH {e.title[:60]} ({e.currency}) "
                                     f"{'in' if d['minutes_to'] >= 0 else 'released'} "
-                                    f"{abs(d['minutes_to'])} min — inside the {d['window_min']} min window"))
+                                    f"{abs(d['minutes_to'])} min — inside the {d['window_min']} min window"
+                                    + (f" · BLOCK until {_clock(until, now)} UTC" if until else "")))
                 return base
         nxt = next((e for e in mine if aware(e.event_time) >= now), None)
         base["next_high"] = _event_dict(nxt, now) if nxt else None
         base.update(state=CLEAR,
-                    reason=(f"next HIGH mapped to {symbol}: {nxt.title[:60]} in "
-                            f"{base['next_high']['minutes_to']} min — outside the window" if nxt else
+                    reason=(_ahead_sentence(symbol, ahead, windows, now) if nxt else
                             f"no HIGH event mapped to {symbol} in the next 24h "
                             f"(calendar fresh: posted {cal['age_min']} min ago, "
                             f"{cal['high_24h_ahead']} HIGH events ahead on any symbol)"))

@@ -11,12 +11,15 @@ from fastapi.staticfiles import StaticFiles
 from app import __version__
 from app.config import get_settings
 from app.database import SessionLocal, init_db
-from app.deps import LoginRequired, login_redirect_handler
+from app.deps import LoginRequired, PageForbidden, login_redirect_handler, page_forbidden_handler
 from app.routers import (
     academy,
     account_misc,
     accounts,
     admin,
+    api_evidence,
+    api_outlook,
+    analyst_ledger,
     api_v1,
     auth,
     billing,
@@ -27,16 +30,22 @@ from app.routers import (
     public,
     factory_page,
     feed,
+    terminal_signals,
     evidence_board,
     intel,
+    market_outlook,
     planner,
     session_center,
     scanner_page,
     settings_bot,
+    source_cards,
+    stress_page,
+    ai_chart,
     stocks,
     stocks_api,
     strategy_lab,
     trading,
+    turning_points,
     webhooks,
     workspace,
 )
@@ -45,11 +54,12 @@ from app.templating import templates
 def _run_sweep_once():
     """One synchronous sweep on its own DB session — called via
     asyncio.to_thread so the event loop keeps serving requests."""
-    from app.services.sweeper import run_sweep
+    from app.services import sweeper
 
     db = SessionLocal()
     try:
-        run_sweep(db)
+        with sweeper.timed():                    # v5.226 — how long this sweep took and where (reads a stack; changes no step)
+            sweeper.run_sweep(db)
     finally:
         db.close()
 
@@ -144,10 +154,16 @@ async def lifespan(app: FastAPI):
         task.cancel()
 
 
+# v5.225 — production serves NO machine-readable map of itself. `docs_url=None` alone only removed
+# Swagger: FastAPI's two other defaults, /redoc and /openapi.json, kept answering 200 to anyone with
+# every route of the platform, the admin's included (read on 2026-11-24 by asking the app, not the code).
+_MAP_OFF = get_settings().is_production
 app = FastAPI(
     title="Brother Bot Platform",
     version=__version__,
-    docs_url="/api/docs" if not get_settings().is_production else None,
+    docs_url=None if _MAP_OFF else "/api/docs",
+    redoc_url=None if _MAP_OFF else "/redoc",
+    openapi_url=None if _MAP_OFF else "/openapi.json",
     lifespan=lifespan,
 )
 
@@ -155,6 +171,7 @@ init_db()
 
 app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
 app.add_exception_handler(LoginRequired, login_redirect_handler)
+app.add_exception_handler(PageForbidden, page_forbidden_handler)
 
 
 SLOW_PAGE_S = 10.0
@@ -206,6 +223,18 @@ async def csrf_origin_check(request: Request, call_next):
     return await call_next(request)
 
 
+def _maintenance_is_on() -> bool:
+    """The `maintenance_mode` flag, read now. Synchronous on purpose: the gate calls it in a worker thread."""
+    from app.models.platform import SystemSetting
+
+    db = SessionLocal()
+    try:
+        row = db.query(SystemSetting).filter_by(key="maintenance_mode").first()
+        return bool(row and row.value == "on")
+    finally:
+        db.close()
+
+
 @app.middleware("http")
 async def maintenance_gate(request: Request, call_next):
     """Super-admin maintenance mode: public + admin + webhooks stay reachable."""
@@ -220,20 +249,21 @@ async def maintenance_gate(request: Request, call_next):
             return HTMLResponse(down_page(down), status_code=503)
     exempt = path.startswith(("/admin", "/login", "/logout", "/static", "/webhooks", "/api/"))
     if not exempt:
-        from app.models.platform import SystemSetting
+        # v5.267 — THE FLAG IS READ IN A WORKER THREAD, NEVER ON THE EVENT LOOP. This middleware is `async`; a query
+        # made right here waits, when the worker's pool is empty, for a connection that only a request's teardown
+        # gives back — and the teardown is scheduled by the loop this call would be blocking. The wait could end
+        # only at the pool's 30 s timeout, with the whole worker silent meanwhile (8 Dec 2026, 18:20–18:27 UTC:
+        # 1,073 QueuePool lines, /readyz 500 eighteen times; reproduced, see docs/CHANGELOG.md 5.267). Same query,
+        # same answer, same moment — only the thread differs.
+        from starlette.concurrency import run_in_threadpool
 
-        db = SessionLocal()
-        try:
-            row = db.query(SystemSetting).filter_by(key="maintenance_mode").first()
-            if row and row.value == "on":
-                return HTMLResponse(
-                    "<h1 style='font-family:sans-serif;text-align:center;margin-top:20vh'>"
-                    "🔧 Brother Bot is under maintenance</h1>"
-                    "<p style='text-align:center;font-family:sans-serif'>We'll be back shortly.</p>",
-                    status_code=503,
-                )
-        finally:
-            db.close()
+        if await run_in_threadpool(_maintenance_is_on):
+            return HTMLResponse(
+                "<h1 style='font-family:sans-serif;text-align:center;margin-top:20vh'>"
+                "🔧 Brother Bot is under maintenance</h1>"
+                "<p style='text-align:center;font-family:sans-serif'>We'll be back shortly.</p>",
+                status_code=503,
+            )
     return await call_next(request)
 
 
@@ -242,8 +272,17 @@ for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, f
                stocks, stocks_api,    # v5.162 STOCK HUNTER pages + read-only API
                crypto_hunter, crypto_hunter_api,   # v5.185 CRYPTO HUNTER pages + read-only API (own namespace)
                feed,                 # v5.186 Signal Feed (read-only)
+               terminal_signals,     # v5.235 Terminal v18 signals + performance (read-only)
                evidence_board,       # v5.197 Evidence Board (read-only; macro + geo evidence, kept apart)
-               academy):             # v5.202 Trading Academy (admin menu; read-only files)
+               api_evidence,         # v5.202 evidence read routes (GET only; the research layer's doors)
+               turning_points,       # v5.204 Turning Point test record (read-only; no forecast, no card)
+               analyst_ledger,       # v5.208 Analyst Ledger (outside calls, recorded before their outcome)
+               market_outlook,       # v5.209 Market Outlook (three questions from closed daily candles; read-only)
+               api_outlook,          # v5.210 outlook read routes (GET only; the Terminal's doors to three pages)
+               source_cards,         # v5.217 Source Cards (read-only; one card per trade source, never pooled)
+               stress_page,          # v5.268 Stress Monitor (read-only display; one word per market module)
+               ai_chart,             # v5.238 AI chart window (the Terminal's Ask-AI doors; an opinion, never a signal)
+               academy):             # v5.277 Trading Academy (admin menu; read-only files)
     app.include_router(module.router)
 
 

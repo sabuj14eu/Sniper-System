@@ -27,6 +27,7 @@
     ('hits','/hits','🎯','Hit Check'),
     ('v7_desk','/v7','🤖','v7 Desk'),
     ('feed','/feed','🎯','Signal Feed'),
+    ('terminal_signals','/terminal-signals','📡','Terminal v18 Signals'),
     ('brain_view','/brain-view','👁','Live Brain'),
     ('evidence','/evidence','🧪','Evidence Lab'),
     ('brain_docs','/brain-docs','📄','Brain Docs'),
@@ -51,9 +52,14 @@
   ]),
   ('EVIDENCE', [
     ('evidence_board','/evidence-board','🧾','Evidence Board'),
+    ('sources','/sources','🪪','Source Cards'),
+    ('stress','/stress','🌡️','Stress Monitor'),
     ('macro','/macro','🌍','Macro & News'),
     ('news','/news','📰','News Evidence'),
     ('external','/external','📊','Positioning (COT)'),
+    ('turning_points','/turning-points','🔮','Turning Point (test record)'),
+    ('market_outlook','/market-outlook','🧭','Market Outlook'),
+    ('analyst_ledger','/analyst-ledger','📒','Call Ledger'),
     ('live_journal','/live/journal','📜','Live Journal'),
   ]),
   ('STRATEGY LAB', [
@@ -128,11 +134,16 @@
   ]),
 ] %}
 <aside class="md:w-60 shrink-0 border-r border-slate-800 bg-slate-950 md:h-screen md:sticky md:top-0 md:overflow-y-auto">
-  <div class="p-4 font-bold text-white tracking-wide"><a href="/dashboard">🎯 BROTHER BOT</a></div>
+  <div class="p-4 font-bold text-white tracking-wide"><a href="{{ '/dashboard' if user.has_full_access else home_for(user) }}">🎯 BROTHER BOT</a></div>
   <nav class="px-2 pb-6 block">
     {# v5.185 (Shyam, 2026-10-22): every group is a fold-away accordion — open on its own pages, closed elsewhere; the
        viewer's own toggles are remembered in THIS browser only (localStorage, a convenience, never state). Icons, no numbers. #}
-    {% for group, items in groups %}
+    {# v5.223 — the menu draws only what services/access.py would let this user open (the server refuses the rest
+       whatever the menu shows); a group with nothing left in it is not drawn. #}
+    {% for group, all_items in groups %}
+    {% set items = [] %}
+    {% for it in all_items %}{% if nav_allows(user, it[1]) %}{% set _ = items.append(it) %}{% endif %}{% endfor %}
+    {% if items %}
     {% set keys = items|map(attribute=0)|list %}
     <details class="bb-nav-group" data-group="{{ group }}" data-active="{{ '1' if active in keys else '0' }}" {{ 'open' if active in keys }}>
       <summary class="cursor-pointer list-none select-none flex items-center justify-between px-3 pt-3 pb-1 text-[10px] font-bold tracking-[0.15em] {{ 'text-amber-400' if active in keys else 'text-slate-500 hover:text-slate-300' }}">
@@ -143,6 +154,7 @@
         <span class="w-5 text-center">{{ icon }}</span>{{ label }}</a>
       {% endfor %}
     </details>
+    {% endif %}
     {% endfor %}
     <div class="hidden md:block border-t border-slate-800 mt-4 pt-2"></div>
     {% if user.is_admin %}
@@ -184,9 +196,13 @@ d.addEventListener('toggle',function(){st[g]=d.open;try{localStorage.setItem('bb
     skewEl.classList.remove('hidden');
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
-  function sessionOf(d) {          // mirrors services/market_time.py SESSIONS
+  function sessionOf(d) {          // mirrors services/market_time.py SESSIONS (the legacy fixed-UTC table)
     var wd = d.getUTCDay();        // Sun=0 … Sat=6
-    if (wd === 0 || wd === 6) return ['WEEKEND', '🌙 FX · metals · indices CLOSED — crypto only'];
+    var uh = d.getUTCHours();
+    // v5.248 — WEEKEND is the closed trading week (market_time.week_closed: Fri 22:00 UTC to Sun 22:00 UTC),
+    // not the calendar day: the strip said CLOSED for all of Sunday, two hours into the open week.
+    if (wd === 6 || (wd === 0 && uh < 22) || (wd === 5 && uh >= 22))
+      return ['WEEKEND', '🌙 FX · metals · indices CLOSED — crypto only'];
     var h = ((d.getUTCHours() - shift) % 24 + 24) % 24;
     if (h < 7) return ['ASIA', ''];
     if (h < 13) return ['LONDON', ''];

@@ -22,7 +22,7 @@ H = {"X-Brain-Secret": "test-brain-secret"}
 def _key(user_client):
     r = user_client.post("/api-access/keys/new", data={"label": "ks61", "permissions": "write"},
                          follow_redirects=False)
-    return {"Authorization": f"Bearer {r.headers['location'].split('new_key=')[1]}"}
+    return {"Authorization": f"Bearer {r.text.split('data-new-key>')[1].split('<')[0]}"}
 
 
 def _account(db, login, name):

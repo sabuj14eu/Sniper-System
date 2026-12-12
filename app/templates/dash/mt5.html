@@ -32,7 +32,7 @@
         <button class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg">{{ label }}</button></form>
       {% endfor %}
       <a href="/mt5/{{ a.id }}/logs" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg">View Logs</a>
-      <form method="post" action="/mt5/{{ a.id }}/delete" onsubmit="return confirm('Delete this MT5 account?')">
+      <form method="post" action="/mt5/{{ a.id }}/delete" onsubmit="return confirm('Delete this MT5 account? An account that holds trades or a copier link is NOT deleted — its journal stays. Use Deactivate to take it out of use.')">
         <button class="px-3 py-1.5 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 rounded-lg">Delete</button></form>
     </div>
     <form method="post" action="/mt5/{{ a.id }}/credentials" class="flex flex-wrap items-end gap-2 mt-3 text-xs border-t border-slate-800 pt-3">

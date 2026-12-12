@@ -169,7 +169,7 @@ def test_desk_strip_renders_in_every_state(client, user_client):
     """OK, UNKNOWN (young feed), and FAULT (broken read model) all render
     with their reason. The strip must exist even for a symbol with zero
     candles — 'insufficient history' IS the finding."""
-    page = user_client.get("/desk").text
+    page = user_client.get("/desk/context").text
     assert "Trend context" in page
     assert "CONTEXT ONLY" in page and "never a gate" in page
     assert "trend-ctx-v1" in page
@@ -181,13 +181,13 @@ def test_desk_strip_renders_in_every_state(client, user_client):
     original = tc.mtf_context
     tc.mtf_context = boom
     try:
-        page = user_client.get("/desk").text
+        page = user_client.get("/desk/context").text
         assert "FAULT" in page and "could not read trend context" in page
         assert "context table on fire" in page
     finally:
         tc.mtf_context = original
     # And back to life after the fault — no sticky state.
-    assert "could not read trend context" not in user_client.get("/desk").text
+    assert "could not read trend context" not in user_client.get("/desk/context").text
 
 
 def test_desk_shows_unknown_for_young_feed(client, user_client):
@@ -195,5 +195,5 @@ def test_desk_shows_unknown_for_young_feed(client, user_client):
     on the page, never a computed EMA wearing the label. (Own symbol on
     purpose — mutating GOLD's history would leak into other tests.)"""
     _seed(client, "TCPAGE", "1h", 60, base=4000.0)
-    page = user_client.get("/desk?symbol=TCPAGE").text
+    page = user_client.get("/desk/context?symbol=TCPAGE").text
     assert "insufficient history (60/200 bars)" in page

@@ -393,7 +393,8 @@ def test_heartbeat_check_names_the_council_channel_too(client):
 
     with _own_users(1) as (db, uids):
         db.add(VPSStatus(user_id=uids[0], updated_at=utcnow(),
-                         ea_running=True, mt5_running=True))
+                         ea_running=True, mt5_running=True,
+                         internet_ok=True))   # 5.263: a healthy reporter says its terminal is connected
         db.commit()
         status, detail, _ = check_heartbeats(db)
         assert status == "GREEN"
@@ -437,7 +438,7 @@ def test_abandoned_rows_do_not_hold_the_board_red(client):
         db.add(VPSStatus(user_id=b, updated_at=long_ago))
         db.add(VPSStatus(user_id=c, updated_at=None))
         db.add(VPSStatus(user_id=live, updated_at=utcnow(),
-                         ea_running=True, mt5_running=True))
+                         ea_running=True, mt5_running=True, internet_ok=True))
         db.commit()
         status, detail, specs = check_heartbeats(db)
         assert status == "GREEN" and specs == []
@@ -819,7 +820,8 @@ def test_desk_does_not_execute_the_heavy_evidence_aggregations(client):
 
     from app.routers import intel
 
-    src = inspect.getsource(intel.trade_desk)
+    # v5.255: the route is three thin pages over one builder — both are read
+    src = inspect.getsource(intel.trade_desk) + inspect.getsource(intel._desk_page)
     # the heavy names must not appear anywhere in the desk route
     for heavy in ("contamination_report", "distance_funnel", "far_bucket",
                   "mfe_mae_report", "sensor_versions", "birth_provenance",
@@ -852,7 +854,7 @@ def test_the_evidence_lab_renders_and_names_its_own_cost(user_client):
 
 
 def test_desk_still_renders_and_keeps_a_compact_evidence_line(user_client):
-    r = user_client.get("/desk")
+    r = user_client.get("/desk/evidence")
     assert r.status_code == 200
     assert "EVIDENCE" in r.text
     assert "View Evidence Lab" in r.text

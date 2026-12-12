@@ -81,19 +81,83 @@ def _bias(db: Session, symbol: str) -> dict:
                      "direction" if not valid else "")}
 
 
+# v5.234 — WHOSE PLAN IS IT. Until 25 Nov 2026 `_plan` took the newest signal of ANY sender and the page called
+# it "Latest brain plan". The NRTR EAs post several hundred plans a day under system `NQ-EA`, the MT5 EA sensor
+# posts under `mt5`, and neither goes through the council — so the "brain plan" was the EA's nearly always
+# (Shyam, 25 Nov: "Live brain trading it is not generate signalmash brain. it is come from EA"). One sender's
+# fact under another sender's name. The brain's plan is a row the BRAIN mirrored (system `v18`); the newest plan
+# of every other sender is shown beside it under its own name, never in its place.
+BRAIN_SYSTEM = "v18"
+PLAN_STATUSES = ("pending", "approved", "executed")
+# "decided by the brain", not "judged by the council": the bot side read its journal on 25 Nov and found dispatch
+# modes council_live AND pinetrust_live (the brain's grade path, no council). Which one decided a row is the
+# brain's to say per row; this label does not guess it.
+SENDER_NAMES = {"v18": "Pine v18 alert — decided by the brain",
+                # v5.255 — the bare arm no longer answers for an `mt5` row (two doors share it): `sender_name`
+                # reads the row. This entry is what a caller WITHOUT the row gets, and it claims neither door.
+                "mt5": "MT5 EA (BSmt5 / BS-MT5) — whose decision it is depends on the row; see its door",
+                "NQ-EA": "NRTR EA (NQ-EA) — the EA's own plan, not judged by the council",
+                "v7": "v7 bot — its own gates, not the council"}
+# The session caller's calls are mirrored by the brain under v18 with ids `SC-…`. The first draft of this release
+# printed PAPER beside them, on the strength of the constitution's own line ("session_caller (paper, 3x daily)").
+# The box says otherwise (block U2b, 25 Nov): 24 `SC-` signals carry the EXECUTOR's own closed-trade reports. A
+# document says what was true when it was written — so the label says whose call it is and claims nothing about
+# paper or money.
+SESSION_CALLER_PREFIX = "SC-"
+
+
+# v5.255 (brain-door-v1) — an `mt5` row is named by the door it came through, read from the row itself.
+MT5_SENDER_NAMES = {
+    "BRAIN": "EA18 on MT5 (BSmt5) — decided by the brain; not a TradingView alert, never counted with the Pine rows",
+    "SELF_POSTED": "MT5 EA journal (BS-MT5) — the EA's own record, posted straight to the platform; not decided by the brain",
+    "UNKNOWN": "MT5 EA row — door UNKNOWN: neither the brain's mirror keys nor the EA's journal shape",
+}
+_NO_PAYLOAD = object()
+
+
+def sender_tag(system: str, signal_id: str = "", raw_payload=None) -> str:
+    """Three or four words for a table cell: whose alert a brain row decided. The long form is `sender_name`."""
+    from app.services.brain_door import BRAIN, SELF_POSTED, door, is_shadow
+
+    wit = " · shadow witness" if is_shadow(raw_payload) else ""          # v5.256 — witnessed, not decided
+    if system == BRAIN_SYSTEM:
+        return ("session caller" if str(signal_id or "").startswith(SESSION_CALLER_PREFIX) else "TradingView Pine v18") + wit
+    if system == "mt5":
+        d = door(system, raw_payload)
+        return ("EA18 on MT5 (BSmt5)" + wit) if d == BRAIN else "MT5 EA journal" if d == SELF_POSTED else "MT5 EA · door UNKNOWN"
+    return f"sender {system or 'UNKNOWN'}"
+
+
+def sender_name(system: str, signal_id: str = "", raw_payload=_NO_PAYLOAD) -> str:
+    if system == BRAIN_SYSTEM and str(signal_id or "").startswith(SESSION_CALLER_PREFIX):
+        return "session caller (id SC-) — decided by the brain; not a Pine alert"
+    if system == "mt5" and raw_payload is not _NO_PAYLOAD:
+        from app.services.brain_door import door
+
+        return MT5_SENDER_NAMES[door(system, raw_payload)]
+    return SENDER_NAMES.get(system, f"sender {system or 'UNKNOWN'} — not the brain")
+
+
 def _plan(db: Session, symbol: str) -> dict:
     from app.models.trading import Signal
 
-    sig = (db.query(Signal)
-           .filter(Signal.symbol == symbol,
-                   Signal.status.in_(("pending", "approved", "executed")))
-           .order_by(Signal.created_at.desc()).first())
+    # v5.255 — the brain's newest row is a `v18` row OR an EA18 row the brain decided (brain-door-v1); the
+    # sender is named on it, so an EA18 plan is never read as a TradingView one.
+    from app.services.brain_door import newest_brain_signal
+
+    sig = newest_brain_signal(db, symbol, Signal.status.in_(PLAN_STATUSES))
     if sig is None:
         return {"state": "NEVER_POSTED",
-                "note": "no brain plan has been mirrored for this symbol"}
-    born = aware(sig.fired_at or sig.created_at)
-    age_h = (utcnow() - born).total_seconds() / 3600
+                "note": "no brain plan has been mirrored for this symbol (rows of the EAs are not the brain's "
+                        "and are shown under their own name)"}
+    # A fire time AHEAD of the platform clock is a clock fault, never a young plan: the age is then counted from
+    # receipt (signal_integrity.birth — the v5.124 rule of market_facts, shared). A plan heard 30 h ago with a
+    # stamp two hours ahead read "-2.0h", LIVE.
+    from app.services.signal_integrity import birth, flags
+
+    born, age_h, ahead = birth(sig)
     return {"state": "STALE" if age_h > SIGNAL_TTL_H else "LIVE",
+            "clock_ahead_h": ahead, "integrity_flags": flags(sig),
             "signal_id": sig.signal_id, "system": sig.system,
             "direction": sig.direction, "grade": sig.grade or "",
             "entry": sig.entry, "sl": sig.sl, "tp1": sig.tp1, "tp2": sig.tp2,
@@ -101,10 +165,46 @@ def _plan(db: Session, symbol: str) -> dict:
             "age_h": round(age_h, 1), "ttl_h": SIGNAL_TTL_H,
             "fired_at": sig.fired_at, "seen_at": sig.created_at,
             "tf": sig.tf or "",
-            "source": f"{sig.system} mirror",
+            "source": f"{sig.system} mirror", "sender": sender_name(sig.system, sig.signal_id, sig.raw_payload),
+            "door_rule": "brain-door-v1",
             "note": (f"EXPIRED — {age_h:.0f}h old against a {SIGNAL_TTL_H}h "
                      f"lifecycle; shown as history, never as a current plan"
                      if age_h > SIGNAL_TTL_H else "")}
+
+
+def _other_plans(db: Session, symbol: str) -> dict:
+    """The newest plan of each OTHER sender for this symbol — one row a sender, each under its own name. One
+    indexed read a sender; the senders are found among the newest rows of the symbol, so a sender silent for
+    longer than those rows is simply not listed (and the note says how far back was read)."""
+    from app.models.trading import Signal
+
+    look = 400
+    recent = (db.query(Signal.system).filter(Signal.symbol == symbol, Signal.system != BRAIN_SYSTEM,
+                                             Signal.status.in_(PLAN_STATUSES))
+              .order_by(Signal.created_at.desc()).limit(look).all())
+    rows = []
+    for system in sorted({r[0] for r in recent}):
+        # v5.255 — a row the brain decided is the brain's plan above, never "another sender's" here
+        from app.services.brain_door import newest_other_signal
+
+        sig = newest_other_signal(db, symbol, Signal.status.in_(PLAN_STATUSES), system=system)
+        if sig is None:
+            continue
+        from app.services.signal_integrity import birth, flags
+
+        _born, age_h, ahead = birth(sig)
+        risk = abs(sig.entry - sig.sl) if sig.entry is not None and sig.sl is not None else None
+        reward = abs(sig.tp1 - sig.entry) if sig.entry is not None and sig.tp1 is not None else None
+        rows.append({"system": system, "sender": sender_name(system, sig.signal_id, sig.raw_payload),
+                     "signal_id": sig.signal_id,
+                     "state": "STALE" if age_h > SIGNAL_TTL_H else "LIVE", "direction": sig.direction,
+                     "entry": sig.entry, "sl": sig.sl, "tp1": sig.tp1, "tp2": sig.tp2, "rr": sig.rr,
+                     # reward to the FIRST target over the risk, from the three prices themselves
+                     "rr_tp1": round(reward / risk, 2) if risk and reward is not None else None,
+                     "status": sig.status, "tf": sig.tf or "", "age_h": round(age_h, 1), "ttl_h": SIGNAL_TTL_H,
+                     "clock_ahead_h": ahead, "integrity_flags": flags(sig)})
+    return {"rows": rows, "note": (f"the newest plan of each sender that is NOT the brain, among this symbol's newest "
+                                   f"{look} rows — shown beside the brain's plan, never as it")}
 
 
 def _position(db: Session, symbol: str, user_id: int | None) -> dict:
@@ -160,6 +260,7 @@ def brain_view(db: Session, symbol: str, user_id: int | None = None,
         "bias": _section(_bias, db, symbol),
         "trend": _section(trend or _no_trend, db, symbol),
         "plan": _section(_plan, db, symbol),
+        "other_plans": _section(_other_plans, db, symbol),
         "position": _section(_position, db, symbol, user_id),
         "outlook": _section(outlook_board, db, symbol),
         "note": ("EYES ONLY — every value above is an existing read model "

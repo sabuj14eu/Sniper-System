@@ -149,9 +149,14 @@ opening prompt for a new window. Update it at every handoff.
 ## OPEN ITEMS (read before declaring anything finished)
 **docs/OPEN_ITEMS.md** carries the deferred work of BOTH sides — the
 platform's un-rotated v7 webhook secret (deferred by explicit user
-decision while everything is DEMO) and the bot box's two P0s (journal
-outcomes never filled; the brain minting its own signal_id instead of
-adopting Pine's, which is why `FALLBACK_ID` still appears on /funnel).
+decision while everything is DEMO). The bot box's two P0s that this
+paragraph named until 2026-11-19 are both CLOSED, each with its proof in
+that file: BOT-P0-1 (journal outcomes never filled) on 2026-08-19 —
+`tests/test_signal_status_vocabulary.py`; BOT-P0-2 (the brain minting
+its own signal_id instead of adopting Pine's) on 2026-11-19 — its stated
+finish line, the `FALLBACK_ID` share, witnessed on the box at 0 of 33
+v18 signals in three days (`engineering.check_fallback_id`, GREEN). If
+that share ever rises again it is a finding, not history.
 An item deferred in conversation is an item forgotten — if it is not in
 that file, it does not exist. Delete an entry only when it is done and
 verified, and say where the proof is.
@@ -191,3 +196,10 @@ Pine — new strategy organs ship DARK (`FEATURE_*` flags, default-off inputs)
 until the journal validates them; the council/bot is the single risk
 authority — Pine never blocks signals on quota/PnL (explicit user decision,
 2026-07-30).
+
+## SYSTEM AUDIT 2026-11 (read before changing code — added 2026-11-28 at Shyam's request)
+A full read-only audit of the SignalMesh platform, terminal, Pine sensor, v18 and v7 executors exists:
+**sabuj14eu/brother-developer · docs/audit_2026-11/ (PR #40) — start with README.md, then 06_MASTER_REPORT.md**. It holds a prioritised defect register (1 CRITICAL, ~30 HIGH, all re-checked by a second model),
+the live evidence, the auditor's own errors and the severity disputes. Before changing anything it names, read the
+entry; **every correction needs Shyam's explicit approval item by item** — nothing in the audit is approved yet.
+This repo's own items are summarised at the top of docs/OPEN_ITEMS.md.

@@ -4,8 +4,10 @@
 {# ══ 🥇 METAL ANALYSIS (v5.105, metal-analysis-v1) · 🪙 CRYPTO ANALYSIS (v5.107, crypto-analysis-v1)
    · 💱 FOREX ANALYSIS (v5.115, forex-analysis-v1) ═══
    ONE template for the three boards: `b` carries title / path / door / tabs.
-   The NRTR EA (a DEMO data witness on the Windows box) posts a
-   snapshot of its own panel; this page shows it. Every value is the EA's
+   The NRTR EA (a data witness on the Windows box) posts a
+   snapshot of its own panel; this page shows it. 5.264: whether that
+   account is DEMO or LIVE is read from the snapshot's own account_mode
+   (`v.account`), never written here as a fixed word. Every value is the EA's
    OBSERVED state. Nothing here is a level, a gate, a threshold or a signal
    of the platform's own, and no engine reads this data (tests over the
    import graph). Telemetry absent → every row UNKNOWN, never a value. ══ #}
@@ -41,7 +43,7 @@
 <div class="rounded-xl border p-3 mb-4 {{ q_style[q.state] }}">
   <div class="grid sm:grid-cols-2 gap-x-6 gap-y-1 text-[12px] font-mono">
     <div>SOURCE: <b>{{ v.source }}</b>{% if v.broker_symbol %} · {{ v.broker_symbol }}{% endif %} → {{ v.symbol }}</div>
-    <div>MODE: <b>ANALYSIS ONLY — DEMO</b></div>
+    <div>MODE: <b>ANALYSIS ONLY</b> · ACCOUNT: <b class="{{ 'text-rose-300' if v.account.live else '' }}">{{ v.account.word }}</b></div>
     <div>SIGNAL: <b>NOT A TRADE SIGNAL</b></div>
     <div>RULE: {{ v.rule }} · snapshots kept: {{ b.counts[v.symbol] }}</div>
     <div class="sm:col-span-2 mt-1 text-[14px]">DATA: <b>{{ q.state }}</b></div>
@@ -59,7 +61,7 @@
   <div class="text-[11px] text-slate-500 mt-1">
     Every row below reads UNKNOWN. UNKNOWN is not neutral, not a direction and not an absence of risk — it is the
     honest word for "the witness has not spoken". The door is <code>POST {{ b.door }}</code>
-    (X-Brain-Secret); the EA sends when <code>InpTelemetryUrl</code> is set on a DEMO account.
+    (X-Brain-Secret); the EA sends when <code>InpTelemetryUrl</code> is set; the account it runs on is whatever its first snapshot says.
   </div>
 </div>
 {% endif %}
@@ -156,7 +158,7 @@
 </details>
 
 <div class="text-[10px] text-slate-600 mt-3">
-  {{ v.rule }} · the witness must be a DEMO account · there is no automatic path from DEMO to REAL · a stale or
+  {{ v.rule }} · the account (DEMO or LIVE) is the EA's own statement in each snapshot · this page sends nothing to any account · a stale or
   missing snapshot is never a valid reading · nothing on this page creates, confirms or modifies a level or a verdict
 </div>
 {% endblock %}

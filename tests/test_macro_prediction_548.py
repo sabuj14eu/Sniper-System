@@ -382,7 +382,7 @@ class TestAssetHeadlineIsPerAsset:
                       source="t548"))
         self._ev(db, "T548 Core CPI m/m", _now() - timedelta(minutes=30), ["GOLD"],
                  actual="0.4", previous="0.2")
-        page = user_client.get("/desk?symbol=GOLD")
+        page = user_client.get("/desk/context?symbol=GOLD")
         assert page.status_code == 200
         assert "geopolitical" in page.text, "the scope line must always show"
         assert "T548 Core CPI m/m" in page.text

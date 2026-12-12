@@ -3,21 +3,101 @@
 {% block content %}
 <h1 class="text-2xl font-bold text-white mb-1">Telegram
   {{ badge('connected' if tg and tg.verified else 'not connected', 'green' if tg and tg.verified else 'slate') }}</h1>
-<p class="text-sm text-slate-500 mb-6">Create a bot with @BotFather, paste its token, and set your chat ID.</p>
-{% if msg %}<div class="bg-sky-500/10 border border-sky-500/30 text-sky-300 rounded-xl p-3 mb-4 text-sm">{{ msg }}</div>{% endif %}
+<p class="text-sm text-slate-500 mb-6">Paste your bot's token and your chat ID, then press <strong>Send test message</strong>.
+  "Connected" means a real test message was delivered — never just that a token was saved.</p>
+{% if msg %}<div class="bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 rounded-xl p-3 mb-4 text-sm">{{ msg }}</div>{% endif %}
+{% if err %}<div class="bg-rose-500/10 border border-rose-500/40 text-rose-300 rounded-xl p-3 mb-4 text-sm">{{ err }}</div>{% endif %}
 
 <div class="grid lg:grid-cols-2 gap-6">
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
-  <h3 class="font-semibold text-white mb-4">Connection</h3>
-  <form method="post" action="/telegram/save">
-    {{ field('bot_token', 'Bot token' + (' (saved — enter to replace)' if tg and tg.bot_token_enc else ''), type='password', placeholder='123456:ABC…') }}
-    {{ field('chat_id', 'Chat ID', value=tg.chat_id if tg else '', placeholder='-1001234567890') }}
-    <button class="bg-brand hover:bg-brand-dark text-slate-950 font-bold px-5 py-2 rounded-xl">Save</button>
+  <h3 class="font-semibold text-white mb-1">Connection</h3>
+  {# v5.223 — what is stored, without showing it: proof that a token is saved, and which one #}
+  <p class="text-xs mb-4 {{ 'text-emerald-400' if stored.has and not stored.shape_problem else 'text-amber-400' }}" id="tg-stored">
+    Stored now: {{ stored.note }}{% if tg and tg.chat_id %} · chat ID {{ tg.chat_id }}{% else %} · no chat ID{% endif %}
+    {% if stored.has and stored.shape_problem %}<br>⚠ The stored text does not look like a bot token — paste the token again.{% endif %}</p>
+  {# ONE form: Save and Send test both carry what is typed, so paste → test needs no Save in between.
+     The token field is plain text with autofill off: a password-type field here was filled by browsers with
+     the site's saved login password, which was then stored as the "token". It is never rendered back. #}
+  <form method="post" action="/telegram/save" id="tg-form" autocomplete="off">
+    <label class="block mb-1">
+      <span class="text-sm text-slate-400">Bot token{{ ' (leave empty to keep the stored one)' if stored.has else '' }}</span>
+      <input type="text" name="bot_token" id="tg-token" value="" placeholder="1234567890:AAH…  (from @BotFather)"
+             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore
+             class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono focus:border-emerald-500 focus:outline-none">
+    </label>
+    <p class="text-xs text-slate-500 mb-3" id="tg-token-hint">Nothing typed — the stored token will be used.</p>
+    <label class="block mb-3">
+      <span class="text-sm text-slate-400">Chat ID</span>
+      <input type="text" name="chat_id" id="tg-chat" value="{{ tg.chat_id if tg else '' }}" placeholder="6662202325" inputmode="text"
+             autocomplete="off" spellcheck="false"
+             class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono focus:border-emerald-500 focus:outline-none">
+    </label>
+    <div class="flex flex-wrap gap-2">
+      <button class="bg-brand hover:bg-brand-dark text-slate-950 font-bold px-5 py-2 rounded-xl">Save</button>
+      <button formaction="/telegram/test" id="tg-test"
+              class="border border-slate-700 hover:border-slate-500 px-5 py-2 rounded-xl text-sm disabled:opacity-50">Send test message</button>
+    </div>
   </form>
-  <form method="post" action="/telegram/test" class="mt-3">
-    <button class="border border-slate-700 hover:border-slate-500 px-5 py-2 rounded-xl text-sm">Send test message</button>
-  </form>
+  <div id="tg-result" class="hidden mt-4 rounded-xl p-3 text-sm border"></div>
+  <ol class="text-xs text-slate-500 mt-4 list-decimal list-inside space-y-1">
+    <li>In Telegram open your bot and press <strong>START</strong> (or send <span class="font-mono">/start</span>) — a bot cannot write to you first.</li>
+    <li>Your chat ID is the number <span class="font-mono">@userinfobot</span> shows you.</li>
+    <li>The token is stored encrypted on the server and is never sent back to this page.</li>
+  </ol>
 </div>
+
+<script>
+(function () {
+  var form = document.getElementById('tg-form'), tok = document.getElementById('tg-token'),
+      hint = document.getElementById('tg-token-hint'), btn = document.getElementById('tg-test'),
+      box = document.getElementById('tg-result');
+  var SHAPE = /^\d{5,15}:[A-Za-z0-9_-]{30,64}$/;
+  function read() {                       // the form state, shown back: what was pasted is what will be sent
+    var v = tok.value.replace(/\s+/g, '').replace(/^bot(?=\d+:)/, '');
+    if (!v) { hint.textContent = 'Nothing typed — the stored token will be used.'; hint.className = 'text-xs text-slate-500 mb-3'; return; }
+    if (SHAPE.test(v)) { hint.textContent = 'Token read: ' + v.length + ' characters, bot id ' + v.split(':')[0] + ' — shape is right. Press Save or Send test message.'; hint.className = 'text-xs text-emerald-400 mb-3'; }
+    else { hint.textContent = 'Read ' + v.length + ' characters, but this is not the shape of a bot token (digits, a colon, then about 35 letters and digits).'; hint.className = 'text-xs text-amber-400 mb-3'; }
+  }
+  ['input', 'change', 'paste'].forEach(function (e) { tok.addEventListener(e, function () { setTimeout(read, 0); }); });
+  read();
+  function show(ok, html) {
+    box.className = 'mt-4 rounded-xl p-3 text-sm border ' + (ok ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300' : 'bg-rose-500/10 border-rose-500/40 text-rose-300');
+    box.innerHTML = html;
+  }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  btn.addEventListener('click', function (ev) {
+    if (!window.fetch || !window.FormData) return;          // no script support: the plain form post answers the same words
+    ev.preventDefault();
+    var label = btn.textContent;
+    btn.disabled = true; btn.textContent = '⏳ Asking Telegram…';
+    box.className = 'mt-4 rounded-xl p-3 text-sm border bg-slate-800 border-slate-700 text-slate-300';
+    box.textContent = '⏳ Sending a real test message through Telegram — this takes a few seconds…';
+    fetch('/telegram/test', { method: 'POST', body: new FormData(form), headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('the server answered HTTP ' + r.status);
+        if ((r.headers.get('content-type') || '').indexOf('json') < 0) throw new Error('your session ended — log in again');
+        return r.json();
+      })
+      .then(function (j) {
+        var stage = { token: 'the bot token', chat: 'the chat', network: 'the connection to Telegram', sent: 'delivered' }[j.stage] || j.stage;
+        // v5.224 — each step's own answer: token (getMe), chat (getChat), message (sendMessage)
+        var names = { token: '1. Bot token', chat: '2. Chat ID', message: '3. Test message' }, lines = '';
+        (j.steps || []).forEach(function (s) {
+          lines += '<div>' + (s.ok ? '✅ ' : '❌ ') + esc(names[s.step] || s.step) + ': <span class="font-mono">' + esc(s.said) + '</span> <span class="opacity-60">(' + esc(s.seconds) + ' s)</span></div>';
+        });
+        if (j.ok) show(true, '<strong>✅ Test message delivered.</strong> ' + esc(j.hint) + '<div class="mt-2 text-xs">' + lines + '</div>');
+        else show(false, '<strong>❌ Not delivered — the problem is ' + esc(stage) + '.</strong><br>'
+          + (lines ? '<div class="my-2 text-xs">' + lines + '</div>'
+                   : (j.asked ? 'Telegram said: ' : 'Telegram was not reached: ') + '<span class="font-mono">' + esc(j.detail) + '</span><br>')
+          + esc(j.hint));
+        if (j.stored) document.getElementById('tg-stored').textContent = 'Stored now: ' + j.stored + (j.chat_id ? ' · chat ID ' + j.chat_id : '');
+        if (j.stage !== 'token') { tok.value = ''; read(); }   // the token was accepted and stored; clear it from the page
+      })
+      .catch(function (e) { show(false, '<strong>❌ The test did not run:</strong> ' + esc(e.message)); })
+      .then(function () { btn.disabled = false; btn.textContent = label; });
+  });
+})();
+</script>
 
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
   <h3 class="font-semibold text-white mb-4">Event notifications</h3>
@@ -27,7 +107,8 @@
                      'monthly_report':'Monthly report','news_alert':'News alerts','system_alert':'System alerts',
                      'subscription_reminder':'Subscription reminders',
                      'live_opportunity':'⚡ Live opportunity (NEAR / AT ZONE / invalidated)',
-                     'session_cards':'🎴 Session cards (NY / Asia / London — 1–3 pending orders, once per session)'} %}
+                     'session_cards':'🎴 Session cards (NY / Asia / London — 1–3 pending orders, once per session)',
+                     'sensor_watch':'👁 MT5 sensor EA — WATCH ONLY (one message per new EA signal; not traded, not a plan)'} %}
     {% for key, label in labels.items() %}
       {{ toggle(key, tg.events.get(key, True) if tg else True, label) }}
     {% endfor %}

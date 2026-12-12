@@ -69,7 +69,11 @@ def bot_snapshot(db: Session, symbol: str, ds: dict | None = None) -> dict:
 
     if ds is None:
         ds = build_decision_snapshot(db, symbol)
-    d = ds["decision"]
+    # v5.240 (audit SE-01): the planner now withdraws READY from a plan
+    # whose stop has traded and fixes its order type at birth. This
+    # recorder is NOT moved by that display fix — it keeps storing the
+    # plan as computed before the standing check (planner._standing).
+    d = (ds.get("_plan") or {}).get("_as_recorded") or ds["decision"]
     out = {"symbol": symbol, **{k: d.get(k) for k in
            ("status", "order_type", "entry", "sl", "tp1", "tp2",
             "rr1", "rr2", "grade", "score", "reason", "why", "lifecycle",
@@ -500,7 +504,10 @@ def maybe_auto_rounds(db: Session) -> int:
     from app.routers.scanner_page import CORE_UNIVERSE
     from app.routers.session_center import build_session_view
 
-    plans = [build_plan(db, s, now) for s in CORE_UNIVERSE]
+    # v5.240: sampled by the plan as recorded (see bot_snapshot) — the
+    # SE-01 display fix does not change which symbols get a round.
+    plans = [p.get("_as_recorded") or p
+             for p in (build_plan(db, s, now) for s in CORE_UNIVERSE)]
     ready = sorted([p for p in plans if p["status"] == "READY"],
                    key=lambda p: (GRADE_ORDER.get(p.get("grade") or "", 9),
                                   -(p.get("score") or 0)))

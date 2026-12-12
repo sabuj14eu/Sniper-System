@@ -70,14 +70,17 @@ def test_the_desk_renders_the_state_and_the_hit_check_cuts_by_it(client, user_cl
             db.add(Candle(symbol="MSTATE", tf="1h", ts=now - timedelta(hours=i + 1),
                           open=100.0, high=101.0, low=99.0, close=100.5, volume=1, source="t581"))
         db.commit()
-        page = user_client.get("/desk?symbol=MSTATE").text
+        page = user_client.get("/desk/context?symbol=MSTATE").text
         assert "📶 MARKET STATE" in page and "UNKNOWN" in page and "fewer than" in page
         t0 = (now - timedelta(hours=6)).replace(minute=(now.minute // 15) * 15)
         r = client.post("/webhooks/brain/signal", headers=H, json={
             "signal_id": "MS-1", "system": "v18", "symbol": "MSTATE", "direction": "BUY", "entry": 100.0,
             "sl": 99.0, "tp1": 102.0, "status": "approved", "fired_at": t0.isoformat()})
         assert r.status_code == 200
-        rep = run(db, now=now + timedelta(minutes=1), days=1)
+        # the window ends at a clock read AFTER the post. Until 9 Dec 2026 it ended one minute after the
+        # minute this test began in; a test that began in a minute's last seconds stored its signal past that
+        # end and found no row (StopIteration on CI, 15:17 UTC, a docs-only commit).
+        rep = run(db, now=max(now, datetime.now(timezone.utc)) + timedelta(minutes=1), days=1)
         row = next(x for x in rep["rows"] if x["signal_id"] == "MS-1")
         assert row["market_state"] == "UNKNOWN" and row["late"] is None      # 0 bars before the print
         assert "state UNKNOWN" in rep["cells"]["ALL"] and "LATE" in rep["cells"]["ALL"]

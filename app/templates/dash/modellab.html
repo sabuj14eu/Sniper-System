@@ -18,7 +18,7 @@
     <label class="block">Horizon (bars)<input name="horizon" value="8" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5"></label>
     <div class="md:col-span-2 flex items-end"><button class="bg-brand hover:bg-sky-500 text-white rounded-lg px-6 py-2 font-semibold">Train (deterministic)</button></div>
   </form>
-  <p class="text-xs text-slate-600 mt-3">Label: close higher after H bars. Features: RSI, ATR%, VWAP distance, volume ratio, compression, trend, EMA alignment, time-of-day. Same dataset fingerprint ⇒ identical weights.</p>
+  <p class="text-xs text-slate-600 mt-3">Label: close higher after H bars. Features: RSI (simple average of 14 changes, not Wilder's), ATR% (simple mean of 14 true ranges), VWAP distance, volume ratio, compression, trend, EMA alignment, time-of-day. Same dataset fingerprint ⇒ identical weights.</p>
 </div>
 
 <h3 class="font-semibold text-white mb-3">Model registry</h3>

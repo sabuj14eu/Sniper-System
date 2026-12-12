@@ -702,14 +702,15 @@ def three_lane(request: Request, db: Session = Depends(get_db),
         })
 
     from app.services.evidence_integrity import round_snapshot_proof
-    from app.services.live_opps import board as live_board, mt5_exposure
+    from app.services.live_opps import board as live_board, user_exposure
 
     return templates.TemplateResponse(request, "dash/three_lane.html", {
         "user": user, "active": "three_lane", "pine": pine, "auto": auto,
         # v5.82 — ⚡ LIVE OPPORTUNITIES from the SAME snapshots as the lanes
         # below (one build, one truth); the render never sends an alert.
         "live": live_board(snapshots, {r.symbol: r for r in ai_lane}, now,
-                           mt5_exposure(db, list(snapshots), now)),
+                           # v5.240 (audit RM-05): the signed-in user's own accounts only
+                           user_exposure(db, user.id, list(snapshots), now)),
         # v4.52 (order item 8): per-round PROOF that Pine/Bot/AI reference
         # one immutable snapshot — verified from stored JSON, not asserted.
         "snapshot_proof": round_snapshot_proof(records[:50]),
@@ -966,7 +967,8 @@ def metal_page(request: Request, symbol: str = "",
                db: Session = Depends(get_db),
                user: User = Depends(current_user)):
     """🥇 METAL ANALYSIS (v5.105) — the NRTR Gold/Silver EA's own observed
-    state, displayed. ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL. The page
+    state, displayed. ANALYSIS ONLY — NOT A TRADE SIGNAL (DEMO or LIVE is the
+    EA's own `account_mode`, 5.264). The page
     reads `services/metal_analysis` and nothing else reads it: no lane,
     council, planner, slot or executor. Renders with telemetry absent
     (every row UNKNOWN) rather than inventing a value."""
@@ -984,7 +986,8 @@ def crypto_page(request: Request, symbol: str = "",
                 user: User = Depends(current_user)):
     """🪙 CRYPTO ANALYSIS (v5.107) — the NRTR crypto EA's own observed
     state, one tab per coin that reports (BTC / ETH / LTC always, every
-    altcoin that has spoken). ANALYSIS ONLY — DEMO — NOT A TRADE SIGNAL.
+    altcoin that has spoken). ANALYSIS ONLY — NOT A TRADE SIGNAL; the
+    account (DEMO or LIVE) is the EA's own `account_mode` (5.264).
     Reads `services/crypto_analysis` and nothing else reads it. Renders
     with telemetry absent (every row UNKNOWN) rather than inventing a
     value."""
@@ -1002,8 +1005,9 @@ def forex_page(request: Request, symbol: str = "",
                user: User = Depends(current_user)):
     """💱 FOREX ANALYSIS (v5.115) — the NRTR forex EA's own observed
     state, one tab per pair that reports (the seven USD majors always,
-    every cross or exotic that has spoken). ANALYSIS ONLY — DEMO — NOT A
-    TRADE SIGNAL. Reads `services/forex_analysis` and nothing else reads
+    every cross or exotic that has spoken). ANALYSIS ONLY — NOT A TRADE
+    SIGNAL; the account (DEMO or LIVE) is the EA's own `account_mode`
+    (5.264). Reads `services/forex_analysis` and nothing else reads
     it. Renders with telemetry absent (every row UNKNOWN) rather than
     inventing a value."""
     from app.services.forex_analysis import board
@@ -1014,8 +1018,25 @@ def forex_page(request: Request, symbol: str = "",
     })
 
 
+
+def _position_card(db, symbol):
+    from app.services.position_card import card
+
+    return card(db, symbol)
+
+# v5.255 — THE DESK IS THREE PAGES. Which sections each one builds and draws. `full` is the page as it was
+# until 5.254 (every section, one request), kept so nothing is lost and so the two can be compared.
+DESK_VIEWS = {
+    "first":    {"first": True,  "context": False, "evidence": False},
+    "context":  {"first": False, "context": True,  "evidence": False},
+    "evidence": {"first": False, "context": False, "evidence": True},
+    "full":     {"first": True,  "context": True,  "evidence": True},
+}
+DESK_PATHS = {"first": "/desk", "context": "/desk/context", "evidence": "/desk/evidence", "full": "/desk"}
+
+
 @router.get("/desk")
-def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
+def trade_desk(request: Request, symbol: str = "", brief_error: str = "", view: str = "",
                db: Session = Depends(get_db),
                user: User = Depends(current_user)):
     """🎛️ Trade Desk (v5.11) — LIVE FIRST. Pick any tracked asset and get
@@ -1030,52 +1051,105 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
     moved WHOLE to /evidence. Nothing was deleted and no number was
     re-derived; only the data path changed. Research/command page:
     nothing here executes, and the paper lanes are never production
-    plans."""
+    plans.
+
+    v5.255 SPLIT (Shyam, 6 Dec 2026: "this website super slow so may be
+    trade desk can splite some data to other page"). Measured on the box
+    that day: /desk 23.4 s, GOLD 14.1 s, LTC 22.1 s, BTC 62.2 s — past the
+    gateway's 60. The profile named no single read: about twenty-five read
+    models were built for every load, most of them for the context cards
+    above the lanes. This page now builds what is acted on — the price
+    line, the production plan with its state, the New York lane and the
+    four paper lanes — and `/desk/context` and `/desk/evidence` build the
+    rest when they are opened. No section was deleted and no number is
+    computed differently; `?view=full` is the old single page."""
+    return _desk_page(request, db, user, symbol, "full" if view == "full" else "first", brief_error)
+
+
+@router.get("/desk/context")
+def trade_desk_context(request: Request, symbol: str = "", brief_error: str = "",
+                       db: Session = Depends(get_db),
+                       user: User = Depends(current_user)):
+    """🧭 The desk's CONTEXT cards for one asset (v5.255): alignment, combined
+    context, structural panel, market state, bias and next event, news, the
+    fact pack, trend context, the weekly / monthly outlooks and their
+    scorecard, the Daily Market Brief and the long-term position. The same
+    builders and the same markup as the single page had; built only when
+    this page is opened. Display only."""
+    return _desk_page(request, db, user, symbol, "context", brief_error)
+
+
+@router.get("/desk/evidence")
+def trade_desk_evidence(request: Request, symbol: str = "",
+                        db: Session = Depends(get_db),
+                        user: User = Depends(current_user)):
+    """🧪 The desk's EVIDENCE for one asset (v5.255): the lanes again, each
+    with its decision chain, the V1-beside-V2 verdict board, the v2 lane
+    rows and the compact evidence line. Paper lanes are a hypothesis
+    generator, never a gate authority; nothing reads this page."""
+    return _desk_page(request, db, user, symbol, "evidence")
+
+
+def _desk_page(request: Request, db: Session, user: User, symbol: str, view_name: str,
+               brief_error: str = ""):
+    """One builder for the three desk pages and the old single page. A read model is built only when a
+    section that draws it is shown; the template guards the same sections with the same flags, so a hidden
+    section is neither computed nor rendered. Under `full` the calls and their order are those of 5.254."""
     from app.services.brief import last_failure as brief_last_failure
     from app.services.brief import latest as latest_brief
     from app.services.collector import current_spread as spread_now
-    from app.services.desk import desk_view, tracked_symbols
+    from app.services.desk import desk_view
     from app.services.evidence_lab import desk_summary
     from app.services.feed_diag import feed_diagnosis
-    from app.services import bias_card, external, news_facts
+    from app.services import bias_card, news_facts
     from app.services.crypto_news import CRYPTO_SYMBOLS
     from app.services.news_lens import headline_for, news_lens
 
-    symbols = tracked_symbols(db)
+    show = DESK_VIEWS[view_name]
+    ctx_page, ev_page = show["context"], show["evidence"]
+    heavy = ctx_page or ev_page                  # the fact pack and the combined context feed both
+    symbols = _desk_symbols(db)
     if symbol:
         symbol = symbol.upper()
     if symbol not in symbols:
         symbol = "GOLD" if "GOLD" in symbols else (symbols[0] if symbols else "")
     view = desk_view(db, symbol, user_id=user.id) if symbol else None
-    brief_row = latest_brief(db, symbol) if symbol else None
+    brief_row = latest_brief(db, symbol) if symbol and ctx_page else None
     mgmt = _desk_mgmt(db, symbol)
-    trend = _desk_trend(db, symbol)
+    trend = _desk_trend(db, symbol) if heavy else None
     # v5.25 — 📦 the Market Fact Pack: assembled from the SAME view/mgmt/
     # trend objects this page renders, then checked for contradictions.
-    facts = _desk_facts(db, symbol, view, mgmt, trend) if symbol and view else None
-    combined = _desk_combined(db, symbol, facts, view) if symbol else None
-    panel = _desk_panel(db, symbol, view, user.id) if symbol and view else None
-    if view:
+    facts = _desk_facts(db, symbol, view, mgmt, trend) if heavy and symbol and view else None
+    combined = _desk_combined(db, symbol, facts, view, user.id) if heavy and symbol else None
+    panel = _desk_panel(db, symbol, view, user.id) if heavy and symbol and view else None
+    if view and ev_page:
         _attach_lane_chains(db, symbol, view, combined, panel)
 
     return templates.TemplateResponse(request, "dash/desk.html", {
         "user": user, "active": "desk", "symbols": symbols,
         "symbol": symbol, "v": view, "now": utcnow(),
+        # v5.255 — which page this is, what it draws, and where the other two are.
+        "show": show, "desk_view_name": view_name, "desk_path": DESK_PATHS[view_name],
         "facts": facts,
+        # v5.203 — the verdict board under the lanes: v1 beside v2 for every
+        # engine and setup class, whether or not a lane holds a setup now.
+        "vboard": _desk_verdict_board(db, symbol, view) if ev_page and symbol and view else None,
         # ONE cheap read model in place of thirteen aggregations.
-        "ev_summary": desk_summary(db),
+        "ev_summary": desk_summary(db) if ev_page else None,
         "brief": brief_row,
         # v5.16 — a brief's AGE, computed here because `generated_at`
         # comes back naive from the DB and an aware/naive subtraction in
         # a template is a 500 (v5.14 shipped exactly that shape).
         "brief_age": _brief_age(brief_row),
         "mkt": market_status(symbol) if symbol else None,
+        # v5.233 — the long-term position card (context, not a forecast). `card` never raises.
+        "position": _position_card(db, symbol) if symbol and ctx_page else None,
         "open_symbols": [s for s in symbols if market_status(s)["open"]],
         "spread": spread_now(db, symbol) if symbol else None,
         # v5.29 (A5) — the sample history, bucketed at the sample moment.
         "spread_hist": _desk_spread_hist(db, symbol),
         "brief_error": brief_error[:300],
-        "brief_last_fail": brief_last_failure(),
+        "brief_last_fail": brief_last_failure() if ctx_page else None,
         # v4.34 — the NY lane belongs HERE, beside the four horizons.
         # v4.29 built it only on /chart: right engine, wrong page. The
         # desk is where the market is watched; /chart is where one
@@ -1083,49 +1157,50 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         "mgmt": mgmt,
         # v4.60 — the budget card beside the brief, so a BUDGET_STOPPED
         # narrative comes with the reset button instead of a grep.
-        "ai_budget": _desk_ai_budget(db),
+        "ai_budget": _desk_ai_budget(db) if ctx_page else None,
         # v4.38 — EMA200 + MTF trend, measurement only (trend-ctx-v1).
         "trend": trend,
         # v4.39 — Row 2: weekly/monthly outlook + scenario map, with
         # counted context beside it (the arithmetic, never an adjective).
-        "outlook": _desk_outlook(db, symbol),
+        # (v5.255: the first page draws the two outlook CHIPS from it.)
+        "outlook": _desk_outlook(db, symbol) if show["first"] or ctx_page else None,
         # v4.53 — expired outlooks graded against their own window's
         # closed 1d candles: a measured record, not a remembered one.
-        "outlook_score": _desk_outlook_score(db, symbol),
-        "ctx_counts": _desk_ctx_counts(db, symbol),
+        "outlook_score": _desk_outlook_score(db, symbol) if ctx_page else None,
+        "ctx_counts": _desk_ctx_counts(db, symbol) if ctx_page else None,
         # v5.16 — WHY the newest bar is old, decided against the cohort
         # of every other tracked feed instead of left as "STALE".
-        "feed": feed_diagnosis(db, symbol) if symbol else None,
+        "feed": feed_diagnosis(db, symbol) if symbol and (show["first"] or ctx_page) else None,
         # v5.16 — three news dimensions, each carrying its question, so
         # LOW here and HIGH there stop reading as a contradiction.
         "news_lens": news_lens(db, symbol) if symbol else None,
         # v5.49 — one headline for THIS asset, beside its name. Per-symbol by
         # construction: no fallback to a global event, because a fallback is
         # how one headline ends up printed beside all twenty markets.
-        "headline": headline_for(db, symbol) if symbol else None,
+        "headline": headline_for(db, symbol) if symbol and ctx_page else None,
         # v5.58 — the COMPACT contract. The desk gets counts and states
         # and no headline text: hand a page a headline and sooner or
         # later something on that page will read it, and then there are
         # two classifiers whose answers can differ.
-        "news": news_facts.summary(db, symbol) if symbol else None,
+        "news": news_facts.summary(db, symbol) if symbol and ctx_page else None,
         # v5.64 — the SYSTEM monthly lane, built HERE because context is
         # display-side only (see `_system_monthly`). Never merged with
         # the AUTHORED lane in `outlook`.
-        "system_monthly": _system_monthly(db, symbol) if symbol else None,
+        "system_monthly": _system_monthly(db, symbol) if symbol and ctx_page else None,
         # v5.60 — the two cards, kept apart on purpose: CURRENT BIAS is
         # what the evidence supports NOW, NEXT EVENT is what is scheduled
         # and has not happened. Mixing them is how a speech due in
         # nineteen hours came to read "bias UNKNOWN".
-        "bias": bias_card.current_bias(db, symbol) if symbol else None,
+        "bias": bias_card.current_bias(db, symbol) if symbol and ctx_page else None,
         # v5.75 — build order 1: the alignment read model, fed the SAME fact
         # pack this render already built, so two cards cannot disagree.
-        "alignment": (_desk_alignment(db, symbol, facts) if symbol else None),
+        "alignment": (_desk_alignment(db, symbol, facts) if symbol and ctx_page else None),
         # v5.86 — the combined market context, composed from the same rows
         "combined": combined,
         # v5.89 — the SAME structural panel component as /live, so the two pages show one set of numbers
         "panel": panel,
-        "news_now": (_desk_news_now(db, symbol) if symbol else None),
-        "market_state": (_desk_market_state(db, symbol) if symbol else None),
+        "news_now": (_desk_news_now(db, symbol) if symbol and ctx_page else None),
+        "market_state": (_desk_market_state(db, symbol) if symbol and ctx_page else None),
         # v5.63 — an EXTERNAL author's view, displayed as a quotation and
         # never as evidence. It reaches no engine.
         "external": None,   # v5.110 — KOG retired from the desk by explicit decision; the record stays on /external
@@ -1133,8 +1208,8 @@ def trade_desk(request: Request, symbol: str = "", brief_error: str = "",
         # crypto layer understands. It reads the SAME summary contract as
         # the geopolitical block: one classifier, one answer.
         "crypto_news": (news_facts.summary(db, symbol)
-                        if symbol in CRYPTO_SYMBOLS else None),
-        "next_event": bias_card.next_event(db, symbol) if symbol else None,
+                        if symbol in CRYPTO_SYMBOLS and ctx_page else None),
+        "next_event": bias_card.next_event(db, symbol) if symbol and ctx_page else None,
     })
 
 
@@ -1150,6 +1225,48 @@ def _desk_spread_hist(db: Session, symbol: str) -> dict | None:
         log.exception("spread history failed for %s", symbol)
         return {"rule": "spread-history-v1", "days": 7, "state": "FAULT",
                 "note": f"{type(exc).__name__}: {str(exc)[:140]}"}
+
+
+from app.services.read_cache import ttl_cache as _ttl_cache  # noqa: E402 — beside its one user
+
+
+@_ttl_cache(300)
+def _desk_symbols(db: Session) -> list[str]:
+    """The desk page's symbol list, read at most once in five minutes per
+    worker (v5.206). `tracked_symbols` is one DISTINCT over the whole candle
+    table — 3.0 s of every desk load on the box (2026-11-20 profile). The
+    cache is HERE, on the page, and not on `tracked_symbols` itself: the
+    lane recorder walks that list every sweep, and a recorder that learns
+    of a new symbol five minutes late is a change to what gets recorded."""
+    from app.services.desk import tracked_symbols
+
+    return tracked_symbols(db)
+
+
+def _desk_verdict_board(db: Session, symbol: str, view) -> dict:
+    """FAULT-not-raise in production; strict under test. A board that cannot
+    be built is a named state on the page, never a missing box."""
+    from app.services.desk import VERDICT_BOARD_RULE, verdict_board
+    from app.services.invariants import strict
+
+    try:
+        board = verdict_board(db, symbol, (view or {}).get("lanes"))
+        # JOB 4 -- the v2 lane engines as their own rows, beside (never inside) the v1 rows. Added HERE, not in
+        # verdict_board, which must not read lane_observations (lane-cells); the read is cached for 5 minutes.
+        from app.services.lanes_v2 import lane_board_cached
+
+        try:
+            board["v2_lanes"] = lane_board_cached(db, symbol)
+        except Exception as exc:                 # noqa: BLE001 -- a v2 fault never blanks the v1 board
+            board["v2_lanes"] = {"state": "FAULT", "fault": f"{type(exc).__name__}: {str(exc)[:140]}", "rows": [],
+                                 "pooled_with_v1": False, "not_migrated": False}
+        return board
+    except Exception as exc:                     # noqa: BLE001
+        if strict():
+            raise
+        log.exception("verdict board failed for %s", symbol)
+        return {"rule": VERDICT_BOARD_RULE, "symbol": symbol, "rows": [],
+                "fault": f"{type(exc).__name__}: {str(exc)[:140]}"}
 
 
 def _desk_facts(db: Session, symbol: str, view, mgmt, trend) -> dict:
@@ -1658,8 +1775,9 @@ def desk_brief_refresh(symbol: str = Form(""), db: Session = Depends(get_db),
             db.rollback()
             log.exception("brief generation failed for %s", symbol)
             err = f"{type(exc).__name__}: {exc}"[:300]
+    # v5.255 — the Brief card lives on /desk/context; the button returns to the page it is on.
     return RedirectResponse(
-        f"/desk?symbol={symbol}" + (f"&brief_error={quote(err)}" if err else ""),
+        f"/desk/context?symbol={symbol}" + (f"&brief_error={quote(err)}" if err else ""),
         status_code=303)
 
 
@@ -1681,7 +1799,7 @@ def desk_ai_budget_reset(symbol: str = Form(""), db: Session = Depends(get_db),
     from app.services.ai_ledger import reset_budget
 
     reset_budget(db, actor=f"user #{user.id}")
-    return RedirectResponse(f"/desk?symbol={(symbol or '').upper()}",
+    return RedirectResponse(f"/desk/context?symbol={(symbol or '').upper()}",
                             status_code=303)
 
 
@@ -1691,10 +1809,11 @@ def desk_news_state(request: Request, db: Session = Depends(get_db),
     """📰 NEWS STATE (v5.43) — the same reading the bots can ask at
     GET /api/v1/news/state, rendered per symbol with its provenance.
     Display only; the platform gates nothing on it."""
+    from app.services.macro_readings import macro_readings
     from app.services.news_state import board
 
     return templates.TemplateResponse(request, "dash/news_state.html", {
-        "user": user, "active": "desk", "now": utcnow(), "b": board(db)})
+        "user": user, "active": "desk", "now": utcnow(), "b": board(db), "m": macro_readings(db)})
 
 
 @router.get("/desk/macro")
@@ -1849,15 +1968,20 @@ def _attach_lane_chains(db, symbol, view, combined, panel) -> None:
             lane["chain"] = {"rule": "decision-chain-v1", "counted": [f"FAULT: {type(exc).__name__}"], "not_counted": []}
 
 
-def _desk_combined(db, symbol, facts, view=None):
+def _desk_combined(db, symbol, facts, view=None, user_id=None):
     from app.services.combined_context import combined_context, compact
+    from app.services.live_opps import user_exposure
 
     fp = facts if isinstance(facts, dict) and not facts.get("fault") else None
     plan_ready = None
     if isinstance(view, dict) and isinstance(view.get("plan"), dict):
         plan_ready = view["plan"].get("status") == "READY"          # the planner's own word
     try:
-        c = combined_context(db, symbol, fp=fp, plan_ready=plan_ready)
+        # v5.240 (audit RM-05) — the card's MT5 row is the reader's own accounts; left to
+        # itself combined_context reads the platform-wide exposure (the sweeper's read)
+        now = utcnow()
+        c = combined_context(db, symbol, now, fp=fp, plan_ready=plan_ready,
+                             exposure=user_exposure(db, user_id, [symbol], now))
         c["short"] = compact(c)
         return c
     except Exception as exc:                     # noqa: BLE001 — a card, never a blank page
@@ -1865,14 +1989,14 @@ def _desk_combined(db, symbol, facts, view=None):
 
 
 def _desk_panel(db, symbol, view, user_id):
-    from app.services.live_opps import mt5_exposure
+    from app.services.live_opps import user_exposure
     from app.services.structural_panel import panels
 
     try:
         ds = view.get("snapshot") if isinstance(view, dict) else None
         now = utcnow()
         return panels(db, {symbol: ds} if ds else {}, now, user_id=user_id, symbols=[symbol],
-                      exposure=mt5_exposure(db, [symbol], now))[0]
+                      exposure=user_exposure(db, user_id, [symbol], now))[0]   # v5.240 (RM-05): own accounts
     except Exception:                            # noqa: BLE001 — a card, never a blank page
         return None
 

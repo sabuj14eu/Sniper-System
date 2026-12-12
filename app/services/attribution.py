@@ -64,6 +64,11 @@ def record(db: Session, source: str, key: str, signal_id: str,
     if existing is not None:
         if existing.signal_id == sid:
             return {"stored": False, "why": "already recorded", "id": existing.id}
+        # v5.257 — one sender's id can hold several rows (arm + id + symbol). The signal door records a mapping
+        # under the ROW it stored, the decision door under the id as sent: the same id said two ways is the same
+        # mapping, never a conflict. The first is kept; the row is chosen again at join time.
+        if same_sent_id(existing.signal_id, sid):
+            return {"stored": False, "why": "already recorded (same sender id)", "id": existing.id}
         sig = _find_signal(db, existing.signal_id)
         if sig is not None:
             db.add(SignalEvent(signal_id=sig.id, stage="attribution_conflict",
@@ -72,18 +77,33 @@ def record(db: Session, source: str, key: str, signal_id: str,
                                       f"first, refused the second (append-only)",
                                payload={"source": source, "key": key, "new": sid}))
         return {"stored": False, "why": "conflict", "recorded": existing.signal_id}
-    db.add(SignalAttribution(source=source, key=key, signal_id=sid,
-                             account_login=(account_login or "")[:32], seen_at=utcnow()))
+    # Audit DB-02 — a SAVEPOINT, never `db.rollback()`. This runs INSIDE the
+    # caller's transaction (the signal row, its webhook log and the earlier
+    # items of a decision batch are all pending in it). Losing the insert
+    # race used to roll the WHOLE session back, and the route then answered
+    # "stored: true" for rows it had just discarded. Only this mapping is
+    # undone now; the caller's work is untouched.
     try:
-        db.flush()
+        with db.begin_nested():
+            db.add(SignalAttribution(source=source, key=key, signal_id=sid,
+                                     account_login=(account_login or "")[:32], seen_at=utcnow()))
+            db.flush()
     except IntegrityError:
-        db.rollback()
         return {"stored": False, "why": "race — already recorded"}
     return {"stored": True}
 
 
+# The symbol guard lives in services/link_guard.py, NOT here: this module never reads a symbol or a direction
+# (tests/test_attribution_534 holds that structurally). The guard can only REFUSE a link a key would make; it
+# never makes one.
+from app.services.link_guard import choose_row, link_allowed, same_instrument  # noqa: E402,F401
+from app.services.signal_identity import same_sent_id  # noqa: E402
+
+
 def _attribute(db: Session, trade: Trade, sig: Signal, source: str, key: str) -> bool:
     if trade.signal_id == sig.id:
+        return False
+    if not link_allowed(db, trade, sig, source, key):
         return False
     if trade.signal_id and trade.signal_id != sig.id:
         db.add(SignalEvent(signal_id=sig.id, stage="attribution_conflict",
@@ -115,7 +135,7 @@ def resolve_trade(db: Session, trade: Trade, login: str) -> str:
         sig = _find_signal(db, m.signal_id)
         if sig is None:
             continue
-        if _attribute(db, trade, sig, source, key):
+        if _attribute(db, trade, choose_row(db, trade, sig, source), source, key):
             return source
     return ""
 
@@ -139,7 +159,7 @@ def resolve_pending(db: Session, source: str, key: str, account_login: str = "")
         q = q.filter(Trade.ticket == ticket, Trade.account_id.in_(accs))
     n = 0
     for t in q.all():
-        if _attribute(db, t, sig, source, key):
+        if _attribute(db, t, choose_row(db, t, sig, source), source, key):
             n += 1
     return n
 

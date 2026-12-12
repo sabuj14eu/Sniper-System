@@ -292,7 +292,7 @@ def test_the_bias_card_can_never_contain_an_order(db, client, user_client):
                          volume=1, source="t560"))
         s.commit()
 
-        page = user_client.get("/desk?symbol=OIL").text
+        page = user_client.get("/desk/context?symbol=OIL").text
         card = page[page.index("📰 NEWS DIRECTION"):page.index("📰 NEWS CONTEXT")]
         for forbidden in ("Entry", "SL:", "TP:", "lot", "BUY", "SELL"):
             assert forbidden not in card, forbidden
@@ -391,7 +391,7 @@ def test_the_desk_renders_both_cards_apart(db, client, user_client):
                          open=70.0, high=71.0, low=69.0, close=70.5,
                          volume=1, source="t560c"))
         s.commit()
-        page = user_client.get("/desk?symbol=OIL").text
+        page = user_client.get("/desk/context?symbol=OIL").text
 
         assert "📰 NEWS DIRECTION" in page
         assert "📅 NEXT EVENT" in page

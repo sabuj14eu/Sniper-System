@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import secrets
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -30,6 +31,7 @@ from app.models.platform import (
 from app.models.trading import MarketBias, MT5Account, Signal, Trade
 from app.models.user import AuditLog, ConsentLog, User, UserSession, utcnow
 from app.security import create_session_token, hash_password
+from app.services import public_status
 from app.services.audit import audit
 from app.services.notify import notify_user
 from app.templating import templates
@@ -39,6 +41,16 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 def _page(request: Request, name: str, user: User, active: str, **ctx):
     return templates.TemplateResponse(request, f"admin/{name}.html", {"user": user, "active": active, **ctx})
+
+
+def _pending_rows(db: Session) -> list[User]:
+    """v5.223 — the registrations waiting for a decision, oldest first, for
+    the notification panel (admin dashboard, Users, Notifications centre).
+    v5.224: those with a VERIFIED address; a form post nobody confirmed is on
+    /admin/registrations."""
+    from app.services.user_admin import pending_rows
+
+    return pending_rows(db)
 
 
 # --- dashboard -------------------------------------------------------------
@@ -64,8 +76,10 @@ def admin_dashboard(request: Request, db: Session = Depends(get_db), user: User 
     }
     nodes = db.query(ServerNode).all()
     recent_signals = db.query(Signal).order_by(Signal.created_at.desc()).limit(8).all()
+    # UI-02 (v5.240): the badge is judged from the heartbeat, not the stored word.
     return _page(request, "dashboard", user, "dashboard", stats=stats, nodes=nodes,
-                 recent_signals=recent_signals)
+                 health=public_status.judge_rows(nodes, now),
+                 recent_signals=recent_signals, pending_rows=_pending_rows(db))
 
 
 # --- user management -------------------------------------------------------
@@ -99,18 +113,53 @@ def _mail_health() -> dict | None:
                      "Until then use 'Mark email verified' on the user "
                      "page.")}
 
+USER_FILTERS = ("all", "PENDING_APPROVAL", "APPROVED", "REJECTED", "SUSPENDED")
+
+
 @router.get("/users")
-def users_page(request: Request, q: str = "", page: int = 1, db: Session = Depends(get_db),
-               user: User = Depends(admin_user)):
+def users_page(request: Request, q: str = "", page: int = 1, status: str = "all",
+               db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    from app.services.user_admin import status_counts
+
+    status = status if status in USER_FILTERS else "all"
     query = db.query(User)
     if q:
         like = f"%{q}%"
         query = query.filter((User.phone.like(like)) | (User.name.like(like)) | (User.email.like(like)))
+    # v5.223 — the four account statuses, filtered from the two columns they
+    # are made of (models/user.py: SUSPENDED is APPROVED + is_suspended).
+    if status == "SUSPENDED":
+        query = query.filter(User.approval_status == "APPROVED", User.is_suspended.is_(True))
+    elif status == "APPROVED":
+        query = query.filter(User.approval_status == "APPROVED", User.is_suspended.is_(False))
+    elif status != "all":
+        query = query.filter(User.approval_status == status)
     total = query.count()
     rows = query.order_by(User.id.desc()).offset((page - 1) * 25).limit(25).all()
+    deciders = {u.id: u for u in db.query(User).filter(
+        User.id.in_({r.approval_by_id for r in rows if r.approval_by_id} or {0})).all()}
     return _page(request, "users", user, "users", rows=rows, q=q, page=page,
-                 pages=max(1, -(-total // 25)), total=total,
+                 pages=max(1, -(-total // 25)), total=total, status=status,
+                 counts=status_counts(db), deciders=deciders, pending_rows=_pending_rows(db),
+                 msg=request.query_params.get("msg"),
                  mail_health=_mail_health())
+
+
+@router.get("/users/history")
+def users_history(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """v5.223 — REGISTRATION HISTORY: every registration and every decision
+    on an account, newest first, straight from the audit log (who, whom,
+    what, when). A deleted account stays in this list by name."""
+    from app.services.user_admin import HISTORY_ACTIONS
+
+    logs = (db.query(AuditLog).filter(AuditLog.action.in_(HISTORY_ACTIONS))
+            .order_by(AuditLog.id.desc()).limit(300).all())
+    ids = {l.user_id for l in logs if l.user_id}
+    for l in logs:
+        if l.actor.startswith("admin:") and l.actor[6:].isdigit():
+            ids.add(int(l.actor[6:]))
+    people = {u.id: u for u in db.query(User).filter(User.id.in_(ids or {0})).all()}
+    return _page(request, "users_history", user, "users", logs=logs, people=people)
 
 
 @router.get("/users/{uid}")
@@ -118,12 +167,28 @@ def user_detail(uid: int, request: Request, db: Session = Depends(get_db), user:
     target = db.get(User, uid)
     if target is None:
         raise HTTPException(404)
+    return _user_detail_page(request, db, user, target, msg=request.query_params.get("msg"))
+
+
+def _user_detail_page(request: Request, db: Session, user: User, target: User, msg: str | None = None,
+                      temp_password: str = ""):
+    """The user page. `temp_password` is the one-time value of a password
+    reset (v5.239, audit API-02): it is rendered in the body of the POST
+    that made it and travels in no URL, log line or audit detail."""
+    from app.services.user_admin import data_tables, footprint, live_keys
+
+    uid = target.id
     accounts = db.query(MT5Account).filter_by(user_id=uid).all()
     subs = db.query(Subscription).filter_by(user_id=uid).order_by(Subscription.id.desc()).limit(5).all()
     logs = db.query(AuditLog).filter_by(user_id=uid).order_by(AuditLog.id.desc()).limit(30).all()
     plans = db.query(Plan).order_by(Plan.sort_order).all()
+    fp = footprint(db, uid)
     return _page(request, "user_detail", user, "users", target=target, accounts=accounts,
-                 subs=subs, logs=logs, plans=plans, msg=request.query_params.get("msg"),
+                 subs=subs, logs=logs, plans=plans, msg=msg, temp_password=temp_password,
+                 decider=db.get(User, target.approval_by_id) if target.approval_by_id else None,
+                 footprint=fp, owns=data_tables(fp) + live_keys(db, uid),
+                 sessions_live=db.query(UserSession).filter_by(user_id=uid, revoked=False).count(),
+                 keys_live=db.query(ApiKey).filter_by(user_id=uid, active=True).count(),
                  mail_health=_mail_health())
 
 
@@ -142,19 +207,39 @@ def user_action(
     if target.role == "superadmin" and user.role != "superadmin":
         raise HTTPException(403, "Cannot modify a super-admin")
 
+    # v5.223 — approval, rejection, suspension, reactivation, page access and
+    # deletion are decisions with their own audit rows (services/user_admin):
+    # admin id, user id, action, time. `back` returns the admin to the list
+    # they pressed the button on.
+    from app.services.user_admin import Refused, decide, delete_user
+
+    back = "/admin/users?status=PENDING_APPROVAL&msg=" if value == "from_list" else f"/admin/users/{uid}?msg="
+    action = {"unsuspend": "reactivate"}.get(action, action)
+    if action in ("approve", "reject", "suspend", "reactivate", "access_level"):
+        try:
+            done = decide(db, target, user, action, value="" if value == "from_list" else value, request=request)
+        except Refused as exc:
+            done = f"REFUSED — {exc}"
+        return RedirectResponse(back + quote(done), status_code=302)
+    if action == "delete":
+        if target.id == user.id:
+            return RedirectResponse(back + quote("REFUSED — you cannot delete your own account."), status_code=302)
+        try:
+            out = delete_user(db, target, actor=f"admin:{user.id}", request=request)
+        except Refused as exc:
+            return RedirectResponse(back + quote(f"REFUSED — {exc}"), status_code=302)
+        return RedirectResponse("/admin/users?msg=" + quote("DELETED — " + out["summary"]), status_code=302)
+
     msg = "Done"
-    if action == "suspend":
-        target.is_suspended = True
-    elif action == "unsuspend":
-        target.is_suspended = False
-    elif action == "ban":
+    temp = ""
+    if action == "ban":
         target.is_banned = True
     elif action == "unban":
         target.is_banned = False
     elif action == "reset_password":
         temp = secrets.token_urlsafe(8)
         target.password_hash = hash_password(temp)
-        msg = f"Temporary password: {temp} (share it over a secure channel)"
+        msg = "Password reset"
     elif action == "reset_2fa":
         target.totp_enabled = False
         target.totp_secret = ""
@@ -193,6 +278,13 @@ def user_action(
     audit(db, "admin_user_action", f"{action} {value}".strip(), user_id=uid,
           actor=f"admin:{user.id}", request=request, commit=False)
     db.commit()
+    if temp:
+        # v5.239 (API-02): the temporary password used to ride this redirect
+        # inside `?msg=`, i.e. into the access log. It is shown in this
+        # response instead, once; a reload of the user page does not have it.
+        resp = _user_detail_page(request, db, user, target, msg=msg, temp_password=temp)
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
     return RedirectResponse(f"/admin/users/{uid}?msg={msg}", status_code=302)
 
 
@@ -212,6 +304,65 @@ def impersonate(uid: int, request: Request, db: Session = Depends(get_db), user:
     resp.set_cookie(SESSION_COOKIE, create_session_token(target.id, target.role, sid),
                     httponly=True, samesite="lax", secure=get_settings().cookie_secure, max_age=3600)
     return resp
+
+
+# --- 🛡 Registration guard (v5.224) ---------------------------------------
+# The admin's reading of services/reg_guard.py: the emergency switch, what
+# the guard refused and why, the domains the admin blocks or vouches for, and
+# the registrations still waiting for their owner to confirm an address.
+
+@router.get("/registrations")
+def registrations_page(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    from app.models.platform import RegistrationAttempt
+    from app.services import reg_guard
+    from app.services.user_admin import unverified_pending
+
+    attempts = db.query(RegistrationAttempt).order_by(RegistrationAttempt.id.desc()).limit(200).all()
+    return _page(request, "registrations", user, "registrations", guard=reg_guard.summary(db),
+                 attempts=attempts, unverified=unverified_pending(db),
+                 blocked=_get_setting(db, "reg_blocked_domains", ""),
+                 allowed=_get_setting(db, "reg_allowed_domains", ""),
+                 builtin=len(reg_guard.DISPOSABLE), limits=reg_guard,
+                 msg=request.query_params.get("msg"))
+
+
+@router.post("/registrations/switch")
+def registrations_switch(request: Request, state: str = Form(...), db: Session = Depends(get_db),
+                         user: User = Depends(admin_user)):
+    """The emergency switch. `off` closes registration for everyone at once:
+    the form is not drawn and a post is refused on the server. Audited."""
+    if state not in ("on", "off"):
+        raise HTTPException(400, "state is on or off")
+    _set_setting(db, "registration_open", state)
+    audit(db, "registration_switch", "OPEN" if state == "on" else "CLOSED",
+          actor=f"admin:{user.id}", request=request, commit=False)
+    db.commit()
+    return RedirectResponse("/admin/registrations?msg=" + quote(
+        "Registration is OPEN." if state == "on" else
+        "Registration is CLOSED — nobody can register until you open it again."), status_code=302)
+
+
+@router.post("/registrations/domains")
+def registrations_domains(request: Request, blocked: str = Form(""), allowed: str = Form(""),
+                          db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    _set_setting(db, "reg_blocked_domains", blocked.strip()[:8000])
+    _set_setting(db, "reg_allowed_domains", allowed.strip()[:8000])
+    audit(db, "registration_domains", f"blocked={len(blocked.split())} allowed={len(allowed.split())}",
+          actor=f"admin:{user.id}", request=request, commit=False)
+    db.commit()
+    return RedirectResponse("/admin/registrations?msg=" + quote("Domain lists saved."), status_code=302)
+
+
+@router.post("/registrations/clear-unverified")
+def registrations_clear_unverified(request: Request, days: int = Form(3), db: Session = Depends(get_db),
+                                   user: User = Depends(admin_user)):
+    from app.services.user_admin import clear_unverified
+
+    days = max(1, min(365, days))
+    out = clear_unverified(db, user, days, request=request)
+    return RedirectResponse("/admin/registrations?msg=" + quote(
+        f"Removed {out['removed']} registration(s) that never verified their address and were older than "
+        f"{days} day(s)" + (f"; left {out['left']} (they own data)." if out["left"] else ".")), status_code=302)
 
 
 # --- brokers ---------------------------------------------------------------
@@ -239,6 +390,7 @@ def email_page(request: Request, db: Session = Depends(get_db),
                       "smtp_user": cfg.get("smtp_user", ""),
                       "has_key": bool(cfg.get("api_key")),
                       "key_tail": _get_setting(db, "email_api_key_tail", "")},
+                 route=_mailer_route(), last=_mailer_last(),
                  msg=request.query_params.get("msg"),
                  mail_health=_mail_health())
 
@@ -290,6 +442,42 @@ def email_save(request: Request, provider: str = Form(""),
     return RedirectResponse("/admin/email?msg=Saved", status_code=302)
 
 
+def _mailer_route() -> dict:
+    from app.services.mailer import active_route
+
+    return active_route()
+
+
+def _mailer_last() -> dict:
+    from app.services.mailer import last_send
+
+    return last_send()
+
+
+@router.post("/email/check")
+def email_check(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """v5.223 — ask Brevo, now, whether the key a send would use is alive.
+    Uses the key the mailer itself would use (admin form first, .env second),
+    so the answer is about the key in service and not about a key somebody
+    remembers saving. The call is also API activity on that key. The key is
+    never returned: the page gets Brevo's account name or its refusal."""
+    from app.services.mailer import active_brevo_key, active_route
+
+    route = active_route()
+    key = active_brevo_key()
+    if not key:
+        msg = (f"NOT CHECKED — the mail route in use is '{route['provider']}' ({route['source']}), "
+               "so no Brevo key is in service on this platform.")
+        ok = False
+    else:
+        ok, detail = _brevo_check(key)
+        msg = (f"BREVO KEY IS ACTIVE — Brevo answered for account {detail} · key from {route['source']}"
+               if ok else f"BREVO REFUSED THE KEY IN SERVICE ({route['source']}): {detail}")
+    audit(db, "admin_email_check", f"provider={route['provider']} source={route['source']} ok={ok}",
+          actor=f"admin:{user.id}", request=request)
+    return RedirectResponse("/admin/email?msg=" + quote(msg), status_code=302)
+
+
 def _brevo_check(api_key: str) -> tuple[bool, str]:
     """v4.94 — ask Brevo whether the key is real, at save time. A key
     that only proves itself on the first user signup is a key that
@@ -331,6 +519,12 @@ def email_test(request: Request, to: str = Form(...),
 # audit row — there is no deploy path, no SSH and no call into the boxes
 # from this platform, in any phase (Iron Rule 1).
 
+def _window_record() -> dict:
+    from app.services.control_checks import window_record
+
+    return window_record()
+
+
 @router.get("/engineering")
 def engineering_page(request: Request, inc: str = "",
                      db: Session = Depends(get_db),
@@ -346,6 +540,8 @@ def engineering_page(request: Request, inc: str = "",
                  schema=getattr(request.app.state, "schema", None),
                  # v5.28 (B9) — who has been writing each VPS row.
                  identity=_identity_board(db),
+                 # v5.257 — what the last window wrote down, as shipped in this build
+                 record=_window_record(),
                  msg=request.query_params.get("msg"))
 
 
@@ -420,7 +616,9 @@ def engineering_decide(public_id: str, request: Request,
 @router.get("/brokers")
 def brokers_page(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
     brokers = db.query(Broker).all()
-    return _page(request, "brokers", user, "brokers", brokers=brokers)
+    # UI-02 (v5.240): Broker has no heartbeat column -> every row judges UNKNOWN.
+    return _page(request, "brokers", user, "brokers", brokers=brokers,
+                 health=public_status.judge_rows(brokers))
 
 
 @router.post("/brokers/save")
@@ -577,7 +775,10 @@ def engine_page(request: Request, db: Session = Depends(get_db), user: User = De
 @router.get("/servers")
 def servers_page(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
     nodes = db.query(ServerNode).order_by(ServerNode.role).all()
-    return _page(request, "servers", user, "servers", nodes=nodes, now=utcnow())
+    now = utcnow()
+    # UI-02 (v5.240): the badge is judged from the heartbeat, not the stored word.
+    return _page(request, "servers", user, "servers", nodes=nodes, now=now,
+                 health=public_status.judge_rows(nodes, now))
 
 
 @router.post("/servers/save")
@@ -597,7 +798,10 @@ def server_save(request: Request, name: str = Form(...), role: str = Form(...),
 
 @router.get("/notify")
 def notify_page(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
-    return _page(request, "notify", user, "notify", sent=request.query_params.get("sent"))
+    notices = (db.query(Notification).filter_by(user_id=user.id, type="registration")
+               .order_by(Notification.id.desc()).limit(30).all())
+    return _page(request, "notify", user, "notify", sent=request.query_params.get("sent"),
+                 pending_rows=_pending_rows(db), notices=notices)
 
 
 @router.post("/notify/broadcast")
@@ -704,61 +908,10 @@ def compliance_page(request: Request, db: Session = Depends(get_db), user: User 
 
 TF_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
 
-# Integrity reports scan up to 5000 recent bars per feed — cache them so the
-# page stays fast; the TTL keeps the numbers at most 10 minutes old.
-_INTEGRITY_CACHE: dict = {}
-_INTEGRITY_TTL_S = 600
-_INTEGRITY_SCAN_CAP = 5000
-
-
-def _feed_integrity(db, symbol: str, tf: str, count: int, last_ts) -> dict:
-    """Research-readiness verdict for one dataset, from the SAME validator the
-    backtester runs (never a separate, softer check)."""
-    import time as _time
-
-    from app.models.trading import Candle
-    from app.services.backtest import MIN_CANDLES, validate_candles
-
-    key = (symbol, tf)
-    cached = _INTEGRITY_CACHE.get(key)
-    # last_ts in the key-check: a fresh candle invalidates the cache early.
-    if cached and cached["_at"] + _INTEGRITY_TTL_S > _time.time() and cached["_last"] == str(last_ts):
-        return cached
-    rows = (db.query(Candle).filter_by(symbol=symbol, tf=tf)
-            .order_by(Candle.ts.desc()).limit(_INTEGRITY_SCAN_CAP).all())
-    rows.reverse()
-    rep = validate_candles(rows, tf, symbol)
-    sources = [s or "unknown" for (s,) in
-               db.query(Candle.source).filter_by(symbol=symbol, tf=tf).distinct().all()]
-    gaps_recent = rep.get("gaps_recent", rep.get("gaps", 0))
-    gaps_old = (rep.get("gaps") or 0) - gaps_recent
-    largest = rep.get("largest_gaps") or []
-    gap_note = (" · largest: " + ", ".join(
-        f"{g['missing_bars']} bars after {g['after']}" for g in largest[:2])) if largest else ""
-    if count < MIN_CANDLES:
-        ready, ready_color = "NOT READY", "red"
-        ready_why = f"only {count} candles (≥{MIN_CANDLES} required)"
-    elif rep.get("invalid_ohlc") or rep.get("out_of_order") or rep.get("duplicates") or rep.get("abnormal"):
-        ready, ready_color = "NOT READY", "red"
-        ready_why = "; ".join(rep.get("issues", [])) or "integrity issues"
-    elif gaps_recent:
-        ready, ready_color = "GAPS - LIMITED", "yellow"
-        ready_why = f"{gaps_recent} gaps inside the recent 1000 bars{gap_note}"
-    elif count < 1000:
-        ready, ready_color = "LIMITED", "yellow"
-        ready_why = f"{count} candles — runnable, small sample"
-    elif gaps_old:
-        ready, ready_color = "READY", "green"
-        ready_why = (f"recent 1000 bars clean; {gaps_old} historical gaps in older data"
-                     f" (thin early broker history){gap_note}")
-    else:
-        ready, ready_color = "READY", "green"
-        ready_why = "clean, sufficient sample"
-    out = {**rep, "ready": ready, "ready_color": ready_color, "ready_why": ready_why,
-           "sources": sources, "scanned": len(rows),
-           "_at": _time.time(), "_last": str(last_ts)}
-    _INTEGRITY_CACHE[key] = out
-    return out
+# v5.225 — the dataset table's heavy half (counts, sources, the integrity
+# scan) is a SNAPSHOT in services/data_health.py; this page reads the newest
+# bar of each dataset live. Until 5.224 all of it ran on every request, over
+# the whole candle table, and the page answered 504.
 
 
 @router.get("/data")
@@ -813,52 +966,12 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
             clock["note"] = (f"newest stored bar sits {-drift}m in the past — "
                              "consistent with this server's UTC clock")
 
-    feeds = []
-    for symbol, tf in db.query(Candle.symbol, Candle.tf).distinct().all():
-        last_ts, count = (
-            db.query(func.max(Candle.ts), func.count()).filter_by(symbol=symbol, tf=tf).first()
-        )
-        age = age_minutes(last_ts)
-        tf_min = TF_MINUTES.get(tf, 60)
-        tf_sec = TF_SECONDS.get(tf, 3600)
+    from app.services import data_health
+    from app.services import snapshots as S
 
-        # Expected vs actual: candle age alone misleads (a 4h bar being 2h
-        # old is normal). Compare against the market clock and show when the
-        # next bar is due.
-        market_open = symbol in WEEKEND_247 or now.weekday() < 5
-        # v5.135 — the same feed clock the engineering check reads: silence
-        # is aged over the symbol's OPEN hour-of-week slots (learned from
-        # its own bars), so DXY's nightly pause is not DELAYED here while
-        # the board says current. Under two weeks of bars → calendar clock.
-        fclock = "calendar"
-        if last_ts is None:
-            eff_age = None
-        else:
-            eff_age, fclock = open_age_minutes(db, symbol, last_ts, now)
-            eff_age = int(eff_age)
-        clock_word = "feed clock" if fclock == "learned" else "market clock"
-        if market_open:
-            next_close_in = tf_sec // 60 - int(now.timestamp() // 60) % (tf_sec // 60)
-        else:
-            next_close_in = None  # market closed — no bar is due
-        if age is None:
-            sched, sched_color, sched_why = "NO DATA", "red", "no candles ingested"
-        elif eff_age <= tf_min * 2:
-            sched, sched_color = "ON SCHEDULE", "green"
-            sched_why = f"last close within 2 bars ({clock_word})"
-        elif eff_age <= tf_min * 6:
-            sched, sched_color = "DELAYED", "yellow"
-            sched_why = f"last close {eff_age}m of open time ago vs {tf_min}m bar ({clock_word})"
-        else:
-            sched, sched_color = "STALE", "red"
-            sched_why = f"no closed bar for {eff_age}m of open time on the {clock_word}"
-
-        integ = _feed_integrity(db, symbol, tf, count, last_ts)
-        feeds.append({"symbol": symbol, "tf": tf, "count": count, "age": age,
-                      "next_close_in": next_close_in, "market_open": market_open,
-                      "sched": sched, "sched_color": sched_color, "sched_why": sched_why,
-                      "integrity": integ})
-    feeds.sort(key=lambda f: (f["symbol"], TF_MINUTES.get(f["tf"], 999)))
+    snap = data_health.SNAP.cached(db)
+    snap_ctx = S.page_context(snap, data_health.SNAP.status(), data_health.TTL_S)
+    feeds = data_health.live_rows(db, snap["series"], now) if snap else []
 
     # --- Liveness (is it ALIVE?) — heartbeats, never event content ---------
     # One MT5 login can be registered by several platform accounts (e.g. the
@@ -934,7 +1047,7 @@ def data_health(request: Request, db: Session = Depends(get_db), user: User = De
         stream("v7 decision stream", last_decision_v7, "several per market day"),
     ]
     return _page(request, "data", user, "data", feeds=feeds, streams=streams,
-                 heartbeats=heartbeats, clock=clock)
+                 heartbeats=heartbeats, clock=clock, snap=snap_ctx)
 
 
 # --- service map -----------------------------------------------------------
@@ -950,6 +1063,16 @@ REPORTER_COVERAGE = {"52901228": "52834417"}
 # knew. Compared, never assumed.
 REPORTER_COVERAGE_SINCE = datetime(2026, 8, 27, tzinfo=timezone.utc)
 
+
+
+def _sweeper_line(db) -> tuple[str, str, str]:
+    """v5.236 — the sweeper's status from its own last report (services.sweeper.process_status)."""
+    try:
+        from app.services.sweeper import process_status
+
+        return process_status(db)
+    except Exception as exc:                     # noqa: BLE001 — a status line never breaks the page
+        return "UNKNOWN", "yellow", f"could not be read: {type(exc).__name__}"
 
 
 @router.get("/services")
@@ -1007,11 +1130,8 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
         row("nginx (host)", "box", "TLS / reverse proxy — holds 80/443 for app, brain and status", "app",
             "NOT MONITORED", "yellow",
             "reachable-over-HTTPS is not a health check (Iron Rule 5); watch cert expiry externally"),
-        row("sweeper (in-app task)", "platform", "offline alerts, risk stops, scan outcomes",
-            "app+db", "UP" if get_settings().sweeper_enabled else "DISABLED",
-            "green" if get_settings().sweeper_enabled else "yellow",
-            "runs inside the app process" if get_settings().sweeper_enabled
-            else "BB_SWEEPER_ENABLED=false"),
+        row("sweeper (own process)", "platform", "offline alerts, risk stops, scan outcomes",
+            "db", *_sweeper_line(db)),
     ]
 
     # -- Contabo: bot boxes (systemd unit read from the v7 repo) ------------
@@ -1149,12 +1269,19 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
     # reporters (one per MT5 account, same broker) have contributed bars.
     # Harmless — upserts are idempotent, provenance recorded — but worth one
     # line so a future third source doesn't hide in noise.
-    multi = (db.query(Candle.symbol, Candle.tf, func.count(func.distinct(Candle.source)))
-             .group_by(Candle.symbol, Candle.tf)
-             .having(func.count(func.distinct(Candle.source)) > 1).all())
+    # v5.225 — read from the Data Health snapshot (services/data_health.py).
+    # Until 5.224 this page ran two passes over the whole candle table on
+    # every request to learn it (a grouped COUNT DISTINCT and a DISTINCT).
+    from app.services import data_health
+
+    dh = data_health.SNAP.cached(db)
+    if dh is None:
+        conflicts.append("candle sources per dataset: NOT CHECKED on this view — the dataset scan is still "
+                         "computing (Admin → Data Health starts it and shows its age).")
+    multi = [s for s in (dh["series"] if dh else []) if len(s["integrity"].get("sources") or []) > 1]
     if multi:
-        symbols = sorted({sym for sym, _, _ in multi})
-        sources = sorted({(s or "unknown") for (s,) in db.query(Candle.source).distinct().all()})
+        symbols = sorted({s["symbol"] for s in multi})
+        sources = sorted({src for s in dh["series"] for src in (s["integrity"].get("sources") or [])})
         conflicts.append(
             f"{len(symbols)} symbols ({', '.join(symbols[:8])}{'…' if len(symbols) > 8 else ''}) "
             f"carry candles from multiple sources ({', '.join(sources)}) — historical overlap "
@@ -1187,10 +1314,14 @@ def system_page(request: Request, db: Session = Depends(get_db), user: User = De
                      .filter(SystemSetting.key != "evidence_lab_snapshot")
                      .filter(~SystemSetting.key.like("snapshot:%")).all())
     maintenance = _get_setting(db, "maintenance_mode", "off")
+    from app.services import reg_guard
+
+    registration_open = reg_guard.is_open(db)
     errors = db.query(WebhookLog).filter(WebhookLog.status_code >= 400).order_by(WebhookLog.id.desc()).limit(20).all()
     api_keys = db.query(ApiKey).filter_by(active=True).count()
     return _page(request, "system", user, "system", flags=flags, settings_rows=settings_rows,
-                 maintenance=maintenance, errors=errors, api_keys=api_keys)
+                 maintenance=maintenance, errors=errors, api_keys=api_keys,
+                 registration_open=registration_open)
 
 
 @router.post("/system/flags/save")

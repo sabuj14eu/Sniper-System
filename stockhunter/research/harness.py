@@ -63,9 +63,17 @@ def _slice_cells(rows: list[Row], dates: set[date], cfg: dict) -> dict:
 
 def run(db: Session, reg: dict, variant_ids: list[str], cost_pass_name: str, as_of: datetime, d_from: date | None = None,
         regime: str = "L", spend_holdout: bool = False, note: str = "") -> dict:
+    if regime == "H":
+        from stockhunter.research.daily import run_h
+
+        bad = [v for v in variant_ids if not (find_variant(reg, v)[0] == "D" and find_variant(reg, v)[1].get("use") == "standalone")]
+        if bad or not variant_ids:
+            raise NotImplementedError(f"regime H runs the Group D STANDALONE daily plans only (5.259); not runnable here: {bad or 'no variant'} "
+                                      "— Groups A and C need the intraday replay over history, not built")
+        return run_h(db, reg, variant_ids, cost_pass_name, d_from=d_from, d_to=aware(as_of).astimezone(ET).date(),
+                     spend_holdout=spend_holdout, note=note)
     if regime != "L":
-        raise NotImplementedError("regime H (replay over history) is R2 — it needs the daily backfill and the replay engine; "
-                                  "nothing is run on data that does not exist")
+        raise NotImplementedError(f"regime {regime!r} is not a regime (L or H)")
     as_of = aware(as_of)
     cfg = reg.get("verdict") or {}
     cost_pass = pass_by_name(reg, cost_pass_name)

@@ -8,7 +8,11 @@
 """
 from datetime import datetime, timedelta, timezone
 
-T0 = datetime(2026, 9, 12, 8, 0, tzinfo=timezone.utc)
+# Three days back, on the 15m grid — the same fix as test_exit_replay_5122 (PR #101). This file pinned
+# 2026-09-12; `/v7` renders the replay over its default 60-day window, so on 2026-11-11 the fixture's trade
+# fell out of it and `test_the_desk_says_how_many_v18_prints_were_set_aside` went red on every later commit.
+# A fixed date in a test is a clock with no witness: everything below is built relative to T0.
+T0 = (datetime.now(timezone.utc) - timedelta(days=3)).replace(hour=8, minute=0, second=0, microsecond=0)
 
 
 def test_one_arm_one_name_and_the_v18_print_is_set_aside(client):

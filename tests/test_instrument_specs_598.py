@@ -68,7 +68,7 @@ def test_heartbeat_specs_are_append_only_and_stored(user_client):
     from app.models.trading import InstrumentSpec
 
     r = user_client.post("/api-access/keys/new", data={"label": "spec598", "permissions": "write"}, follow_redirects=False)
-    key = r.headers["location"].split("new_key=")[1]
+    key = r.text.split("data-new-key>")[1].split("<")[0]
     api = {"Authorization": f"Bearer {key}"}
     base = {"account_login": "52901228", "balance": 100.0, "equity": 100.0, "free_margin": 90.0, "floating_pnl": 0.0}
     r = user_client.post("/api/v1/heartbeat/account", headers=api, json=base)       # an old reporter: no specs key
@@ -127,5 +127,5 @@ def test_reporter_sends_specs_on_the_account_heartbeat():
     from pathlib import Path
 
     src = Path("agents/mt5_reporter/mt5_reporter.py").read_text()
-    assert 'REPORTER_VERSION = "1.11.0"' in src
+    assert 'REPORTER_VERSION = "1.12.1"' in src
     assert '"specs": instrument_specs()' in src and "trade_contract_size" in src and "currency_profit" in src

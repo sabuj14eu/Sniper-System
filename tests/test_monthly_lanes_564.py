@@ -142,7 +142,7 @@ def test_the_desk_prints_the_absence_not_a_judgement(db, client, user_client):
         s.commit()
         _post(client, "BTC", "monthly")
 
-        page = user_client.get("/desk?symbol=BTC").text
+        page = user_client.get("/desk/context?symbol=BTC").text
         assert "EVIDENCE NOT RECORDED" in page
         assert "This is an ABSENCE, not a verdict" in page
     finally:
@@ -327,7 +327,7 @@ def test_an_absent_outlook_shows_no_evidence_badge_at_all(db, user_client):
                          open=2.0, high=2.1, low=1.9, close=2.05,
                          volume=1, source="t565"))
         s.commit()
-        page = user_client.get("/desk?symbol=XRP").text
+        page = user_client.get("/desk/context?symbol=XRP").text
         assert "NO MONTHLY OUTLOOK RECORDED" in page
         # The badge belongs to a thesis. There is none.
         block = page[page.index("AUTHORED / HUMAN"):]
@@ -355,7 +355,7 @@ def test_the_counts_appear_once_on_the_monthly_card(db, user_client):
                          open=2.0, high=2.1, low=1.9, close=2.05,
                          volume=1, source="t565b"))
         s.commit()
-        page = user_client.get("/desk?symbol=XRP").text
+        page = user_client.get("/desk/context?symbol=XRP").text
         # Once, on the weekly card, which has no SYSTEM lane above it.
         assert page.count("context (counted, not felt)") == 1
         # ...and the SYSTEM lane still carries its own.
@@ -383,7 +383,7 @@ def test_the_chip_names_which_lane_it_means(db, user_client):
                          open=2.0, high=2.1, low=1.9, close=2.05,
                          volume=1, source="t566"))
         s.commit()
-        page = user_client.get("/desk?symbol=XRP").text
+        page = user_client.get("/desk?view=full&symbol=XRP").text
         assert "authored monthly outlook ABSENT" in page
         assert "monthly outlook ABSENT — none recorded" not in page
         # ...and the SYSTEM lane, which is NOT absent, still renders.
@@ -407,7 +407,7 @@ def test_the_desk_shows_both_lanes_apart(db, user_client):
                          open=81000.0, high=81500.0, low=80500.0, close=81200.0,
                          volume=1, source="t564b"))
         s.commit()
-        page = user_client.get("/desk?symbol=BTC").text
+        page = user_client.get("/desk/context?symbol=BTC").text
 
         assert "SYSTEM" in page
         assert "evidence synthesis — deterministic" in page
@@ -439,7 +439,7 @@ def test_the_monthly_lanes_create_no_order(db, user_client):
                          open=81000.0, high=81500.0, low=80500.0, close=81200.0,
                          volume=1, source="t564c"))
         s.commit()
-        page = user_client.get("/desk?symbol=BTC").text
+        page = user_client.get("/desk/context?symbol=BTC").text
         start = page.index("MONTHLY OUTLOOK")
         block = page[start:start + 2500]
         for forbidden in ("Entry", "SL:", "TP:", ">BUY<", ">SELL<", "lot"):

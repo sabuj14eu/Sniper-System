@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.deps import optional_user
 from app.models.billing import Plan, ReferralClick
-from app.models.platform import Broker, CMSPost, ServerNode, Ticket, TicketMessage
+from app.models.platform import CMSPost, Ticket, TicketMessage
 from app.models.trading import Signal
 from app.models.user import User
 from app.templating import templates
@@ -86,9 +86,11 @@ def blog_post(slug: str, request: Request, db: Session = Depends(get_db), user=D
 
 @router.get("/status")
 def status_page(request: Request, db: Session = Depends(get_db), user=Depends(optional_user)):
-    nodes = db.query(ServerNode).order_by(ServerNode.role).all()
-    brokers = db.query(Broker).filter_by(active=True).all()
-    return page(request, "status", user, nodes=nodes, brokers=brokers)
+    # UI-01 (v5.239): the page shows judged rows — a reported heartbeat
+    # inside a staleness window, or STALE / UNKNOWN — never the stored word.
+    from app.services import public_status
+
+    return page(request, "status", user, **public_status.build(db))
 
 
 @router.get("/contact")
@@ -147,8 +149,25 @@ def downloads_public(request: Request, user=Depends(optional_user)):
 _AGENT_FILES = {
     "mt5-reporter.py": ("agents/mt5_reporter/mt5_reporter.py",
                         "mt5_reporter.py"),
+    # The read-only MT5-against-platform comparison (audit acceptance
+    # criterion 1). It sits beside the reporter on the Windows box, imports
+    # it, and reaches the box the way the reporter does. No secret in it.
+    "mt5-compare.py": ("agents/mt5_reporter/mt5_compare.py", "mt5_compare.py"),
+    # v5.244 — the candle window repair's Windows half: reads MT5 like the
+    # comparison, POSTs the window to /api/v1/market/candles/repair. Dry run
+    # unless --apply --yes --actor --backup-file. No secret in it.
+    "mt5-repair.py": ("agents/mt5_reporter/mt5_repair.py", "mt5_repair.py"),
+    # MT5 calendar ACTUALS: the Python half (CSV -> platform) and the MQL5 Service that writes the CSV. Neither
+    # holds a secret; the MQL5 file makes no network call and trades nothing.
+    "mt5-calendar-push.py": ("agents/mt5_reporter/mt5_calendar_push.py", "mt5_calendar_push.py"),
+    "BBCalendarExport.mq5": ("agents/mt5_reporter/mql5/BBCalendarExport.mq5", "BBCalendarExport.mq5"),
     "sniper-executor.py": ("agents/sniper_executor/sniper_executor.py",
                            "sniper_executor.py"),
+    # v5.227 — the second server's backup pull. The Windows box has no checkout;
+    # a file reaches it the way the reporter does (the bot side, 24 Nov), and its
+    # prepare block compares these bytes with the hash served beside them. The
+    # script holds no secret: the address and the key's path are parameters.
+    "offsite-pull.ps1": ("scripts/offsite_pull.ps1", "offsite_pull.ps1"),
 }
 
 
@@ -176,7 +195,8 @@ def _agent_file(url_name: str):
     path, disk_name, error = _agent_path(url_name)
     if error:
         return PlainTextResponse(error + "\n", status_code=404)
-    return FileResponse(path, media_type="text/x-python", filename=disk_name)
+    media = "text/plain" if disk_name.endswith((".ps1", ".mq5")) else "text/x-python"
+    return FileResponse(path, media_type=media, filename=disk_name)
 
 
 def _agent_sha256(url_name: str):
@@ -203,6 +223,53 @@ def download_reporter_sha256():
     return _agent_sha256("mt5-reporter.py")
 
 
+@router.get("/downloads/mt5-compare.py")
+def download_compare():
+    """`agents/mt5_reporter/mt5_compare.py`: reads MT5, GETs the platform,
+    compares. Read-only on both sides."""
+    return _agent_file("mt5-compare.py")
+
+
+@router.get("/downloads/mt5-compare.py.sha256")
+def download_compare_sha256():
+    return _agent_sha256("mt5-compare.py")
+
+
+@router.get("/downloads/mt5-calendar-push.py")
+def download_calendar_push():
+    """`agents/mt5_reporter/mt5_calendar_push.py`: reads the calendar CSV the MQL5 service wrote and POSTs it
+    to /api/v1/calendar/mt5-actuals. Never touches MT5."""
+    return _agent_file("mt5-calendar-push.py")
+
+
+@router.get("/downloads/mt5-calendar-push.py.sha256")
+def download_calendar_push_sha256():
+    return _agent_sha256("mt5-calendar-push.py")
+
+
+@router.get("/downloads/BBCalendarExport.mq5")
+def download_calendar_export():
+    """`agents/mt5_reporter/mql5/BBCalendarExport.mq5`: the MQL5 Service that writes the calendar CSV."""
+    return _agent_file("BBCalendarExport.mq5")
+
+
+@router.get("/downloads/BBCalendarExport.mq5.sha256")
+def download_calendar_export_sha256():
+    return _agent_sha256("BBCalendarExport.mq5")
+
+
+@router.get("/downloads/mt5-repair.py")
+def download_repair():
+    """`agents/mt5_reporter/mt5_repair.py`: reads MT5 (read-only calls), sends
+    one window per series to the repair route. Dry run by default."""
+    return _agent_file("mt5-repair.py")
+
+
+@router.get("/downloads/mt5-repair.py.sha256")
+def download_repair_sha256():
+    return _agent_sha256("mt5-repair.py")
+
+
 @router.get("/downloads/sniper-executor.py")
 def download_executor():
     """The bridge/executor for the bot box's one-command updater. 404s
@@ -213,3 +280,15 @@ def download_executor():
 @router.get("/downloads/sniper-executor.py.sha256")
 def download_executor_sha256():
     return _agent_sha256("sniper-executor.py")
+
+
+@router.get("/downloads/offsite-pull.ps1")
+def download_offsite_pull():
+    """The Windows box's backup pull (`scripts/offsite_pull.ps1`), plain ASCII.
+    It can do nothing without a key that the Linux box ties to one program."""
+    return _agent_file("offsite-pull.ps1")
+
+
+@router.get("/downloads/offsite-pull.ps1.sha256")
+def download_offsite_pull_sha256():
+    return _agent_sha256("offsite-pull.ps1")

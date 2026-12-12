@@ -3,12 +3,22 @@ with realistic demo trading history, signals, bias, news and CMS content.
 
 Run: python -m scripts.seed
 Idempotent: safe to run twice (keys are checked before insert).
+
+DEVELOPMENT AND TEST ONLY (v5.239, audit DB-17). This script writes
+FABRICATED trades and signals with a hard-coded win rate, "ok" health rows
+and demo accounts with published passwords. It was once run against
+production, and its fixture trades sat in the real journal as if they had
+happened. It now REFUSES to run when the environment is production, and
+there is deliberately no flag, argument or variable that overrides the
+refusal: see `refuse_in_production`.
 """
 from __future__ import annotations
 
+import os
 import random
 from datetime import timedelta
 
+from app.config import get_settings
 from app.database import SessionLocal, init_db
 from app.models.billing import Plan
 from app.models.platform import (
@@ -56,6 +66,11 @@ def ensure_user(db, phone, password, role, name, email=None, **kw) -> User:
         return user
     user = User(phone=phone, phone_verified=True, email=email, email_verified=bool(email),
                 password_hash=hash_password(password),
+                # v5.223 — seed rows are development fixtures: approved and
+                # full-access by this explicit line, not by any default. On a
+                # box that was already seeded this function returns the
+                # existing row above and changes nothing.
+                approval_status="APPROVED", access_level="full",
                 role=role, name=name, referral_code=f"ref{phone[-4:]}", **kw)
     db.add(user)
     db.flush()
@@ -72,7 +87,36 @@ def ensure_user(db, phone, password, role, name, email=None, **kw) -> User:
     return user
 
 
+_PRODUCTION_NAMES = ("production", "prod", "live")
+
+
+class SeedRefused(SystemExit):
+    """Raised before anything is opened or written. A SystemExit, so
+    `python -m scripts.seed` prints the reason and exits non-zero."""
+
+
+def refuse_in_production() -> None:
+    """Refuse when EITHER witness says production: the settings object the
+    app (and the database URL) was built from, or the BB_ENV of this very
+    process. Names are compared trimmed and lower-cased, and `prod`/`live`
+    count, so a mistyped production box is refused rather than seeded.
+    There is no override — a fixture run on a production box is never
+    wanted, whatever the reason given at the time."""
+    settings = get_settings()
+    seen = {"settings.env": str(getattr(settings, "env", "") or ""), "BB_ENV": os.environ.get("BB_ENV", "")}
+    hit = [f"{k}={v!r}" for k, v in seen.items() if v.strip().lower() in _PRODUCTION_NAMES]
+    if settings.is_production and not hit:
+        hit = ["settings.is_production=True"]
+    if hit:
+        raise SeedRefused(
+            "REFUSED — scripts.seed writes fabricated demo trades, signals, health rows and demo accounts, "
+            f"and this environment is production ({', '.join(hit)}). Nothing was written. "
+            "There is no override: the seeder is for development and test databases only."
+        )
+
+
 def main() -> None:
+    refuse_in_production()
     init_db()
     db = SessionLocal()
 
@@ -116,7 +160,9 @@ def main() -> None:
     for name, role in [("contabo-app-1", "app"), ("contabo-brain", "trading"),
                        ("redis-1", "redis"), ("pg-primary", "database"), ("worker-1", "worker")]:
         if not db.query(ServerNode).filter_by(name=name).first():
-            db.add(ServerNode(name=name, role=role, status="ok", last_heartbeat_at=utcnow(),
+            # UI-01 (v5.239): the seeder is not a node — it does not stamp a
+            # heartbeat nobody sent. Without one the row reads UNKNOWN.
+            db.add(ServerNode(name=name, role=role, status="ok",
                               metrics={"cpu": rng.randint(5, 40), "ram": rng.randint(20, 60)}))
 
     for key, desc in [("copier_enabled", "Trade copier module"),

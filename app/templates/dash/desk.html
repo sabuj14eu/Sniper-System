@@ -15,7 +15,8 @@
   structural lookback change. Each says how far price is from the entry and <b>why the setup is or is not
   valid</b>. You place every order in MT5 — nothing here ever will.</p>
 
-<form method="get" action="/desk" class="flex flex-wrap items-center gap-2 mb-5">
+<form method="get" action="{{ desk_path }}" class="flex flex-wrap items-center gap-2 mb-2">
+  {% if desk_view_name == 'full' %}<input type="hidden" name="view" value="full">{% endif %}
   <label class="text-sm text-slate-400">Asset</label>
   <select name="symbol" onchange="this.form.submit()"
           class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
@@ -24,6 +25,24 @@
   <button class="bg-slate-800 hover:bg-slate-700 text-white rounded-lg px-3 py-2 text-sm">Show levels</button>
   <span class="text-xs text-slate-600">{{ symbols | length }} tracked markets · {{ now.strftime('%H:%M') }} UTC</span>
 </form>
+{# v5.255 — THE DESK IS THREE PAGES. This one builds only what its own sections draw; the other two are
+   built when they are opened. `desk_view_name` says which page this is. #}
+<nav id="desk-pages" class="flex flex-wrap items-center gap-2 mb-5 text-xs">
+  {% for key, href, label, what in (
+      ('first', '/desk?symbol=' ~ symbol, 'Plan & lanes', 'the price line, the production plan, New York and the four paper lanes'),
+      ('context', '/desk/context?symbol=' ~ symbol, 'Context', 'alignment, combined context, structure, bias, news, fact pack, trend, outlooks, the Brief, long-term position'),
+      ('evidence', '/desk/evidence?symbol=' ~ symbol, 'Evidence', 'each lane with its decision chain, the V1-beside-V2 verdict board, the v2 lanes')) %}
+  <a href="{{ href }}" title="{{ what }}"
+     class="rounded-lg px-3 py-1.5 border {{ 'border-sky-600 bg-sky-900/40 text-white font-semibold' if desk_view_name == key else 'border-slate-700 text-slate-300 hover:bg-slate-800' }}">{{ label }}</a>
+  {% endfor %}
+  <a href="/desk?symbol={{ symbol }}&view=full" title="every section in one request, as the page was until 5.254 — slow"
+     class="rounded-lg px-3 py-1.5 border {{ 'border-amber-600 bg-amber-900/30 text-amber-200 font-semibold' if desk_view_name == 'full' else 'border-slate-800 text-slate-500 hover:bg-slate-800' }}">All on one page (slow)</a>
+  <span class="text-[10px] text-slate-600">
+    {% if desk_view_name == 'first' %}This page builds the plan and the lanes only. Context and Evidence are built when you open them — nothing was removed.
+    {% elif desk_view_name == 'context' %}Context cards for {{ symbol }} — they explain, they never decide. The plan and the lanes are on the first page.
+    {% elif desk_view_name == 'evidence' %}Paper evidence for {{ symbol }} — a hypothesis generator, never a gate authority.
+    {% else %}Every section in one request: the page as it was until 5.254.{% endif %}</span>
+</nav>
 
 {# ══ 📰 THE ASSET HEADLINE CARD WAS REMOVED HERE (v5.60) ═══════════════
    It has been superseded, not deleted: `📅 NEXT EVENT` in
@@ -40,6 +59,7 @@
 
    The geopolitical-coverage notice it carried (`DOES NOT COVER`) lives
    on in the NEWS CONTEXT block, which is where a coverage gap belongs. ══ #}
+{% if show.context %}{# v5.255 — the context cards live on /desk/context #}
 {% include "dash/_alignment_card.html" %}
 {% include "dash/_combined_card.html" %}
 {% if panel %}
@@ -53,13 +73,14 @@
 {% include "dash/_bias_card.html" %}
 {% include "dash/_crypto_news_card.html" %}
 {% include "dash/_news_facts.html" %}
+{% endif %}
 
 {# ══ 🗺️ OUTLOOK CHIPS (v4.53) — the desk is the main page, so the
    standing weekly/monthly view (or its ABSENCE) is visible at the top
    without scrolling to Row 2. ABSENT, NEVER CARRIED FORWARD: an
    expired outlook with no successor is a GAP and renders as the loud
    state — never as the last opinion still standing. ══ #}
-{% if symbol %}
+{% if symbol and show.first %}
 <div class="flex flex-wrap items-center gap-2 mb-4 text-[11px]">
   {% if outlook.get('fault') %}
   <span class="px-2 py-0.5 rounded border border-rose-800 bg-rose-950 text-rose-300 font-semibold">outlook chips FAULT — {{ outlook.get('fault') }}</span>
@@ -80,7 +101,8 @@
    visibility must not depend on data it does not need — a lane that
    disappears with the candle table is the v4.33 mistake wearing a
    different hat. Peer in appearance, independent in existence. ══ #}
-{{ fact_pack(facts, symbol) }}
+{% if show.context %}{{ fact_pack(facts, symbol) }}{% endif %}
+{% if show.first %}
 {% set ny = mgmt.ny %}
 {% set pos = mgmt.positions[0] if mgmt.positions else None %}
 <div class="grid xl:grid-cols-4 md:grid-cols-2 gap-4 mb-4">
@@ -143,7 +165,7 @@
       {% if ny.get('facts') %}
       <div class="text-[10px] font-mono text-slate-600 mt-1">facts: bar {{ ny.facts.bar_open_ts.strftime('%H:%M') }}–{{ ny.facts.bar_close_ts.strftime('%H:%M') }} UTC · close {{ ny.facts.close | px(symbol) }}
         · edge {{ ny.facts.broken_edge | px(symbol) if ny.facts.broken_edge is not none else '—' }} · dist {{ ny.facts.distance_atr if ny.facts.distance_atr is not none else '—' }} ATR
-        · ATR({{ ny.facts.atr_tf }}) {{ ny.facts.atr if ny.facts.atr is not none else 'UNKNOWN' }} · ATR vintage {{ ny.facts.atr_vintage_ts.strftime('%H:%M') if ny.facts.atr_vintage_ts else '?' }} UTC bar ({{ ny.facts.atr_bars }} bars) · retest ≤ {{ ny.facts.retest_atr }} ATR · phase {{ ny.phase }}</div>
+        · <span title="simple mean of the last 14 true ranges, not Wilder's ATR">ATR({{ ny.facts.atr_tf }})</span> {{ ny.facts.atr if ny.facts.atr is not none else 'UNKNOWN' }} · ATR vintage {{ ny.facts.atr_vintage_ts.strftime('%H:%M') if ny.facts.atr_vintage_ts else '?' }} UTC bar ({{ ny.facts.atr_bars }} bars) · retest ≤ {{ ny.facts.retest_atr }} ATR · phase {{ ny.phase }}</div>
       {% endif %}
       {{ ny_timeline(ny, symbol) }}
     </div>
@@ -201,6 +223,7 @@
 </div>
 </div>
 
+{% endif %}
 {# ══ 📏 TREND CONTEXT (v4.38) — measurement, never a verdict.
 
    Grey ON PURPOSE: rendering context in verdict-green would be the
@@ -209,6 +232,7 @@
    candles every timeframe says UNKNOWN — insufficient history, which
    is the finding, not an absence. All lookups .get(): a missing key
    renders as a gap, never a 500. ══ #}
+{% if show.context %}
 <div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 mb-4">
   <div class="flex flex-wrap items-center gap-2 mb-1">
     <span class="text-xs font-semibold text-slate-300">📏 Trend context</span>
@@ -235,6 +259,7 @@
     not missing and is shown with its age.</div>
 </div>
 
+{% endif %}
 {# ══ 🗺️ ROW 2 — WEEKLY / MONTHLY OUTLOOK + SCENARIO MAP (v4.39).
 
    Human/bot-box AUTHORED, platform MEASURED. Three rules, visible in
@@ -257,6 +282,7 @@
    says a trade is good, and nothing on this page can act — so it
    travelled into the evidence cut by accident. A page that shows levels
    must say on itself that it cannot place them. #}
+{% if show.first %}
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs text-slate-500">
   <b class="text-slate-300">How to read this desk.</b>
   The 🟦 production plan is the only validated, executable one — it exists only when a confirmed brain
@@ -271,6 +297,7 @@
   Stale candles produce no levels at all (Freshness Law), and nothing on this page places, modifies or closes an order.
   <a href="/desk/legend" class="text-sky-400 hover:text-sky-300">📖 Every state this desk can show, rendered once →</a>
 </div>
+{% endif %}
 {% if ev_summary %}
 <div class="mb-4 rounded-xl p-3 border border-slate-800 bg-slate-900 flex items-center justify-between gap-3 flex-wrap">
   <div class="text-xs">
@@ -295,6 +322,7 @@
 </div>
 {% endif %}
 
+{% if show.context %}
 <div id="outlook-row" class="grid md:grid-cols-2 gap-4 mb-4">
   {% for horizon in ('weekly', 'monthly') %}
   {% set o = outlook.get(horizon, {}) %}
@@ -543,6 +571,7 @@
   {% endif %}
 </div>
 
+{% endif %}
 {% if not v %}
 <div class="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-6 text-sm text-slate-500">
   No candle data stored yet — the desk never invents levels.</div>
@@ -570,7 +599,7 @@
     {% if mkt %}<span class="text-[10px] align-middle rounded px-1.5 py-0.5 {{ 'bg-emerald-900/60 text-emerald-300' if mkt.open else 'bg-amber-900/60 text-amber-300' }}">
       {{ 'OPEN · ' + mkt.kind if mkt.open else 'CLOSED' }}</span>{% endif %}</span>
   <span class="text-slate-400">last <b class="font-mono text-white">{{ v.last_close | px(v.symbol) if v.last_close else '—' }}</b></span>
-  <span class="text-slate-400">ATR(15m) <span class="font-mono">{{ v.atr | round(5) if v.atr else '—' }}</span>
+  <span class="text-slate-400"><span title="simple mean of the last 14 true ranges, not Wilder's ATR">ATR(15m)</span> <span class="font-mono">{{ v.atr | round(5) if v.atr else '—' }}</span>
     <span class="text-[10px] text-slate-600">— each lane below uses ITS OWN timeframe's ATR</span></span>
   <span class="text-slate-400">candles <b class="{{ 'text-emerald-400' if v.freshness.candles == 'LIVE' else 'text-amber-400' }}">{{ v.freshness.candles }}</b></span>
   {# v5.16 — "news LOW" here beside "news risk HIGH" in the Brief was
@@ -633,6 +662,7 @@
    warns that the structural reference predates the current move; it
    changes no BUY/SELL/WAIT, no level, no SL/TP, and is not evidence
    any distance is profitable. Old snapshots stay immutable rows. ══ #}
+{% if show.first or show.evidence %}
 {% set drift = v.get('drift', {}) %}
 {% if drift.get('state') == 'MOVED' %}
 <div class="bg-rose-950/60 border border-rose-700 rounded-xl p-3 mb-3 text-sm">
@@ -712,7 +742,7 @@
     <div class="text-slate-600">{{ c.distance.note }}</div>
   </div>
   {% endif %}
-  {% if c.get('why') %}<div class="text-xs text-slate-600 mt-2">{{ c.why }}</div>{% endif %}
+  {% if c.get('why') %}<div class="text-xs text-slate-600 mt-2">{{ lane_entry_words(c) }}</div>{% endif %}
   {% if c.get('reason') %}<div class="text-xs text-slate-600 mt-2">{{ c.reason }}</div>{% endif %}
   {% if c.get('lifecycle') %}<div class="text-xs text-slate-500 mt-1">{{ c.lifecycle }}</div>{% endif %}
   {# v5.18 — the production plan says out loud when its approval bypassed
@@ -808,29 +838,132 @@
     {% for x in lane.chain.not_counted %}<div class="text-slate-500">· {{ x }}</div>{% endfor %}
     <div class="text-slate-600 mt-1">decision-chain-v1 · no voting between sources · an unvalidated input never creates, confirms or modifies a level or a verdict</div>
   </details>
+  {% else %}
+  <div class="text-[10px] mt-2 border-t border-slate-800 pt-1"><a href="/desk/evidence?symbol={{ symbol }}" class="text-sky-400 hover:text-sky-300">🔗 Decision chain for this lane → Evidence page</a></div>
   {% endif %}
 </div>
 {% endfor %}
 </div>
 
+{% endif %}
+{# 🧪 VERDICT BOARD (v5.203, verdict-board-v1) — evidence-verdict-v1 beside
+   v2 for every engine and both setup classes of this asset, whether or not
+   a lane holds a setup right now. The same cells the lanes' own "Measured
+   history" rows read (desk.lane_history + desk.history_verdicts); words and
+   tone classes arrive computed, so this template branches on no state word.
+   Display only: nothing reads this box. #}
+{% if vboard %}
+<div id="verdict-board" class="bg-slate-900 border border-sky-700/40 rounded-xl p-4 mb-4">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+    <h3 class="font-semibold text-white">🧪 Evidence verdict — V1 beside V2 · {{ vboard.symbol }}</h3>
+    <span class="text-[10px] bg-sky-900/60 text-sky-300 rounded px-2 py-0.5">PAPER</span>
+  </div>
+  {% if vboard.get('fault') %}
+  <div class="text-xs text-rose-400">FAULT — the board could not be built: {{ vboard.fault }}</div>
+  {% else %}
+  <div class="text-[11px] text-slate-500 mb-2">
+    Each lane engine's own resolved paper fills for {{ vboard.symbol }}, both setup classes, shown whether or not the lane holds a setup now.
+    <b class="text-slate-300">V1</b>: n ≥ 20 and the sign of the mean.
+    <b class="text-slate-300">V2</b>: n ≥ 20 and the 90% interval of the mean must exclude zero — otherwise CANNOT SEPARATE.
+  </div>
+  <div class="text-[11px] text-slate-400 mb-2">
+    {{ vboard.summary.measured }} of {{ vboard.summary.cells }} cells reach n ≥ 20
+    · V1 gives <b class="text-emerald-400">{{ vboard.summary.v1_positive }} ✓</b> and <b class="text-rose-400">{{ vboard.summary.v1_negative }} ✗</b>
+    · V2 gives <b class="text-emerald-400">{{ vboard.summary.v2_positive }} ✓</b>, <b class="text-rose-400">{{ vboard.summary.v2_negative }} ✗</b> and <b class="text-slate-300">{{ vboard.summary.v2_cannot_separate }} cannot separate</b>
+    · <b class="text-amber-300">{{ vboard.summary.ticks_withdrawn }} tick(s) and {{ vboard.summary.crosses_withdrawn }} cross(es) withdrawn</b> by V2
+    {% if vboard.summary.backed_off %}· {{ vboard.summary.backed_off }} cell(s) answered from ALL symbols because {{ vboard.symbol }}'s own cell is under 20{% endif %}
+  </div>
+  <div class="text-[11px] mb-2 {{ 'text-slate-500' if vboard.get('cells_ready', True) and not vboard.get('cells_stale') else 'text-amber-300 font-semibold' }}">{{ vboard.get('cells_note', '') }}</div>
+  {% if vboard.get('lane_gates') %}{% set lg = vboard.lane_gates %}
+  <div id="verdict-board-gates" class="text-[11px] mb-2 text-slate-400 border border-slate-700 rounded-md p-2"><b class="text-amber-200">Read before comparing rows:</b> {{ lg.note }}
+    {% for ln in lg.lanes %}<br><b class="text-slate-300">{{ ln.label }}</b> <code>{{ ln.engine }}</code> · window {{ ln.window }} closed bars · waits on <span class="font-mono">{{ ln.gates | join(', ') }}</span>{% endfor %}
+    <br>Only <code>auto-v1</code> waits on <span class="font-mono text-amber-200">{{ lg.only_auto | join(', ') }}</span>{% for g in lg.only_auto %}{{ ' (' if loop.first else '; ' }}{{ g }}: {{ lg.meaning[g] }}{{ ')' if loop.last }}{% endfor %}.
+    Only the three timeframe lanes wait on <span class="font-mono text-amber-200">{{ lg.only_tf | join(', ') }}</span>{% for g in lg.only_tf %}{{ ' (' if loop.first else '; ' }}{{ g }}: {{ lg.meaning[g] }}{{ ')' if loop.last }}{% endfor %}.
+  </div>
+  {% endif %}
+  {% if vboard.get('plans') %}
+  <div id="verdict-board-plans" class="text-[11px] mb-2 text-amber-200 border border-amber-700/40 rounded-md p-2">
+    <b>In plain words:</b> {{ vboard.plans.note }}
+    By plans this asset reads <b class="text-emerald-400">{{ vboard.plans.positive }} ✓</b>, <b class="text-rose-400">{{ vboard.plans.negative }} ✗</b>, {{ vboard.plans.cannot_separate }} cannot separate and {{ vboard.plans.unknown }} unknown.
+    <span class="text-slate-500">({{ vboard.plans.cells_rule }} · {{ vboard.plans.rule }})</span>
+  </div>
+  {% endif %}
+  <div class="overflow-x-auto">
+  <table class="data w-full text-[11px]">
+    <thead><tr class="text-slate-500 text-left">
+      <th class="pr-3">Lane</th><th class="pr-3">Setup class</th><th class="pr-3 text-right">n</th>
+      <th class="pr-3 text-right">Expectancy</th><th class="pr-3 text-right">90% interval</th>
+      <th class="pr-3">By plans</th><th class="pr-3">V2 by bars</th><th class="pr-3">V1 by bars</th><th>What V2 changes</th>
+    </tr></thead>
+    <tbody>
+    {% for r in vboard.rows %}
+    <tr class="{{ 'bg-sky-950/40' if r.current else '' }}" data-vboard-cell="{{ r.engine }}:{{ r.key }}">
+      <td class="pr-3 align-top text-slate-300 whitespace-nowrap">{{ r.label }} <span class="text-slate-600">{{ r.tf }}</span></td>
+      <td class="pr-3 align-top font-mono text-slate-300 whitespace-nowrap">{{ r.key }}{% if r.current %} <span class="text-sky-300 font-sans">◀ this lane's setup now</span>{% endif %}</td>
+      <td class="pr-3 align-top text-right font-mono text-slate-300">{{ r.n }}</td>
+      <td class="pr-3 align-top text-right font-mono text-slate-300">{% if r.expectancy_r is not none %}{{ '%+.3f' | format(r.expectancy_r) }}R{% else %}—{% endif %}</td>
+      <td class="pr-3 align-top text-right font-mono text-slate-400 whitespace-nowrap">{% if r.lo_r is not none %}{{ '%+.3f' | format(r.lo_r) }}R to {{ '%+.3f' | format(r.hi_r) }}R{% else %}—{% endif %}</td>
+      <td class="pr-3 align-top whitespace-nowrap" data-vboard-plans="{{ r.engine }}:{{ r.key }}">{% if r.get('plans') %}<span class="font-semibold {{ r.plans_class }}">{{ r.plans.verdict.verdict }} {{ r.plans.verdict.icon }}</span>
+        <div class="text-slate-500 font-mono">{{ r.plans.n }} plans · {{ r.plans.days }} days{% if r.plans.expectancy_r is not none %} · {{ '%+.3f' | format(r.plans.expectancy_r) }}R{% endif %}</div>{% else %}—{% endif %}</td>
+      <td class="pr-3 align-top font-semibold whitespace-nowrap {{ r.v2_class }}">{{ r.v2.verdict }} {{ r.v2.icon }}</td>
+      <td class="pr-3 align-top whitespace-nowrap {{ r.v1_class }}">{{ r.v1.verdict }} {{ r.v1.icon }}</td>
+      <td class="align-top"><span class="font-semibold {{ r.change_class }}">{{ r.change }}</span>
+        <span class="text-slate-500">— {{ r.change_why }}</span>
+        {% if r.backed_off %}<div class="text-slate-600">cell: {{ r.level }}</div>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if vboard.get('v2_lanes') %}{% set v2l = vboard.v2_lanes %}
+  <div id="verdict-board-v2-lanes" class="mt-3 border border-violet-700/40 rounded-md p-2">
+    <div class="text-[11px] text-violet-300 font-semibold mb-1">v2 lanes — their own rows, never pooled with the rows above</div>
+    {% if v2l.get('fault') %}<div class="text-[11px] text-rose-400">FAULT — {{ v2l.fault }}</div>
+    {% elif v2l.not_migrated %}<div class="text-[11px] text-amber-400">NOT READ — {{ v2l.note }}</div>
+    {% else %}
+    <div class="text-[10px] text-slate-500 mb-1">{{ v2l.note }} Recording is {{ v2l.recording_word }}.</div>
+    <table class="data w-full text-[11px]">
+      <tr class="text-slate-500 text-left"><th class="pr-3">Engine</th><th class="pr-3">Setup class</th><th class="pr-3 text-right">n</th>
+        <th class="pr-3 text-right">Expectancy</th><th class="pr-3">Word</th><th>Evidence Law</th></tr>
+      {% for r in v2l.rows %}
+      <tr data-v2lane="{{ r.engine }}:{{ r.key }}"><td class="pr-3 font-mono text-slate-300">{{ r.engine }}</td>
+        <td class="pr-3 font-mono text-slate-300">{{ r.key }}</td><td class="pr-3 text-right font-mono">{{ r.n }}</td>
+        <td class="pr-3 text-right font-mono">{% if r.expectancy_r is not none %}{{ '%+.3f' | format(r.expectancy_r) }}R{% else %}—{% endif %}</td>
+        <td class="pr-3 font-semibold">{{ r.verdict.verdict }} {{ r.verdict.icon }}</td>
+        <td class="text-slate-500">{{ r.label }}{% if r.waiting_for_v2_read %} · {{ r.waiting_for_v2_read }} recorded, not read yet{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+  </div>
+  {% endif %}
+  <div class="text-[10px] text-slate-600 mt-2">This is {{ vboard.not }}. {{ vboard.authority }}. Cells: {{ vboard.rules.cell }}.</div>
+  {% endif %}
+</div>
+{% endif %}
+
 {# 🧠 DAILY MARKET BRIEF (v4.1) — context and scenarios for the SELECTED
    asset, directly under it. Scenarios are decided by the deterministic
    engine from stored levels; AI only narrates already-validated facts and
    is rejected if it invents a number. It explains; it never permits. #}
+{% if show.context %}
 <div class="bg-slate-900 border border-indigo-700/40 rounded-xl p-4 mb-4">
   <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
     <h3 class="font-semibold text-white">🧠 {{ v.symbol }} — Daily Market Brief
       <span class="text-xs text-slate-500 font-normal">market context &amp; scenarios — never an order</span></h3>
+    {# v5.223 — the two buttons in this card spend or reset the shared AI budget; a standard account's POST is
+       refused by the server (services/access.py), so the button is not drawn for it either. #}
+    {% if user.has_full_access %}
     <form method="post" action="/desk/brief">
       <input type="hidden" name="symbol" value="{{ v.symbol }}">
       <button class="text-xs bg-slate-800 hover:bg-slate-700 text-white rounded px-2 py-1">Generate / refresh</button>
     </form>
+    {% endif %}
   </div>
   {# v4.60 — the budget reset lives WHERE the refusal shows. Resets the
      ACCOUNTING WINDOW only: the cap stays, history stays, and the reset
      itself is a ledger row with its actor. Narrative lane only — no
      trading feature ever depended on this budget. #}
-  {% if ai_budget.get('over') %}
+  {% if ai_budget.get('over') and user.has_full_access %}
   <form method="post" action="/desk/ai-budget-reset" class="flex flex-wrap items-center gap-2 mb-2">
     <input type="hidden" name="symbol" value="{{ v.symbol }}">
     <button class="text-xs bg-amber-800 hover:bg-amber-700 text-white rounded px-2 py-1 font-semibold">🔄 Reset AI budget window</button>
@@ -1026,7 +1159,16 @@
 </div>
 
 {% endif %}
+{% endif %}
 
+{# v5.233 — the long-term position of the selected asset: context, NOT a forecast (position-card-v1) #}
+{% if position is defined and position %}
+{% from "dash/_position_card.html" import position_card %}
+<section id="desk-position" class="mt-6">
+  <h2 class="text-sm font-bold text-slate-200 mb-2">Long-term position — context, not a forecast</h2>
+  {{ position_card(position) }}
+</section>
+{% endif %}
 <script>
 // v4.54 — the desk renders a snapshot as of page load; every panel
 // already names its own As-of, but a tab left open all session still

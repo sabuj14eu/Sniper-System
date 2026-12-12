@@ -6,6 +6,8 @@ SignalEvent, EconomicEvent, Trade, heartbeats) — nothing here creates or
 dispatches trading decisions (Iron Rule 1)."""
 from __future__ import annotations
 
+from app.services.lane_words import V2_LANE_ENGINES      # JOB 4: v1 readers never read v2-lane rows
+
 from calendar import monthrange
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -45,18 +47,17 @@ def _page(request: Request, name: str, user: User, active: str, **ctx):
 
 
 from app.services.market_time import current_session  # noqa: E402  (one session truth)
+from app.services.brain_view import sender_tag as _sender_tag  # noqa: E402  (one sender vocabulary)
 
 
 def latest_signals_by_symbol(db: Session, symbols: list[str]) -> dict[str, Signal]:
-    out: dict[str, Signal] = {}
-    for sym in symbols:
-        sig = (
-            db.query(Signal).filter(Signal.symbol == sym)
-            .order_by(Signal.created_at.desc()).first()
-        )
-        if sig:
-            out[sym] = sig
-    return out
+    """The newest BRAIN row per symbol (v5.255, brain-door-v1). The Radar's column is headed "Brain Truth — latest
+    decision"; until 5.254 this took the newest row of ANY sender, so an NRTR EA row (hundreds a day) or the MT5
+    EA's own journal line stood there as the brain's decision — the fault 5.234 fixed in the brain view and
+    5.254 in the planner, still here. A `v18` row, or an EA18 row the brain decided; nothing else."""
+    from app.services.brain_door import newest_brain_signals
+
+    return newest_brain_signals(db, symbols)
 
 
 def regime_of(bias: MarketBias | None) -> str:
@@ -152,6 +153,8 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
             "structure": canonical(snap.get("structure")),
             "retired": is_retired(sym),
             "signal": sig,
+            # v5.255 — whose alert the brain decided: TradingView's, the session caller's, or EA18's
+            "signal_sender": (_sender_tag(sig.system, sig.signal_id, sig.raw_payload) if sig else ""),
             "market": {"structure": snap.get("structure"),
                        "fresh": bool(snap.get("candle_fresh")),
                        "age_min": snap.get("candle_age_min"),
@@ -200,7 +203,7 @@ def radar_rows(db: Session, symbols: list[str], user_id: int | None = None) -> l
                         LaneObservation.bias, LaneObservation.session,
                         LaneObservation.entry_dist_atr, LaneObservation.news,
                         LaneObservation.outcome, LaneObservation.outcome_r)
-               .filter(LaneObservation.symbol.in_(symbols),
+               .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES), LaneObservation.symbol.in_(symbols),
                        LaneObservation.decision != "WAIT").all())
         by_sym: dict[str, list] = {}
         for o in obs:
@@ -275,7 +278,14 @@ def news_risk(db: Session) -> tuple[str, EconomicEvent | None]:
 
 @router.get("/radar")
 def radar(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    symbols = [b.symbol for b in db.query(MarketBias).all()] or ["GOLD", "SILVER", "US100", "EURUSD"]
+    # 5.246 (Shyam, 2 Dec: "this page do not have all assets") — the Radar listed only the symbols the
+    # brain had pushed a bias for. A symbol the platform holds candles for is a tracked market too: it
+    # gets a row that says "no brain bias" and still shows the platform's own live structure. Nothing is
+    # inferred for it: no zone, no score.
+    from app.services.desk import tracked_symbols
+
+    biased = [b.symbol for b in db.query(MarketBias).all()]
+    symbols = sorted(set(biased) | set(tracked_symbols(db))) or ["GOLD", "SILVER", "US100", "EURUSD"]
     tradeable = [s for s in symbols if s not in MACRO_SYMBOLS]
     return _page(request, "radar", user, "radar", rows=radar_rows(db, tradeable, user.id),
                  session=current_session(), risk_level=news_risk(db)[0])
@@ -448,10 +458,19 @@ def macro(request: Request, db: Session = Depends(get_db), user: User = Depends(
             me.record_calls(db, engine)
     except Exception:
         db.rollback()
+    # v5.275 — OUR NUMBER BEFORE THE RELEASE (Shyam's word, 10 Dec 2026). The page only READS: the calls are
+    # written by the sweeper's pass. A fault here is said in the section's place and never blanks the page.
+    try:
+        from app.services import macro_nowcast_live as nowcast_live
+
+        nowcast = nowcast_live.panel(db)
+    except Exception as exc:                     # noqa: BLE001
+        db.rollback()
+        nowcast = {"fault": f"our-number section unavailable ({type(exc).__name__})", "rows": []}
     return _page(request, "macro", user, "macro", macro_rows=macro_rows, asset_rows=asset_rows,
                  alignment=alignment, stale_count=stale_count,
                  events=event_rows, risk=risk, next_ev=next_ev, cal=cal,
-                 b=b, call=ms.predict(b), accuracy=ms.accuracy(db), engine=engine)
+                 b=b, call=ms.predict(b), accuracy=ms.accuracy(db), engine=engine, nowcast=nowcast)
 
 
 # --- AI Council ------------------------------------------------------------
@@ -747,7 +766,7 @@ def welcome(request: Request, db: Session = Depends(get_db), user: User = Depend
         {"n": 2, "title": "Choose markets", "done": True, "href": "/symbols",
          "desc": "Enable the symbols the bot may trade — GOLD, SILVER, US100 are on by default."},
         {"n": 3, "title": "Set your risk", "done": limits is not None, "href": "/risk",
-         "desc": "Daily loss limit, max lots, emergency stop. Risk is never widened silently."},
+         "desc": "Daily loss limit, max lots, emergency-stop flag (a platform record). Risk is never widened silently."},
         {"n": 4, "title": "Connect Telegram", "done": bool(tg and tg.verified), "href": "/telegram",
          "desc": "Real-time entries, exits, TP/SL and system alerts to your phone."},
         {"n": 5, "title": "Run demo", "done": any(a.is_online for a in online), "href": "/vps",

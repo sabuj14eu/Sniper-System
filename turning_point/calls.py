@@ -24,6 +24,13 @@ def make_call(db, sampler, symbol: str, tf: str, now: datetime | None = None, ki
     if st["state"] != OK:
         return {"symbol": symbol, "tf": tf, "word": UNKNOWN, "state": st["state"], "reason": st["reason"],
                 "closed": st["closed"], "newest_age_min": st["newest_age_min"], "stored": False}
+    from turning_point.sampler import draw, history_needed
+
+    # 5.204: a library sampler with too little history behind it is UNKNOWN, like thin candles — never a word.
+    if len(st["bars"]) < history_needed(sampler):
+        return {"symbol": symbol, "tf": tf, "word": UNKNOWN, "state": "TOO_FEW",
+                "reason": f"{len(st['bars'])} closed bars; the {sampler.name} library needs {history_needed(sampler)}",
+                "stored": False}
     window = st["bars"][-L:]
     as_of = aware(window[-1].ts)
     existing = db.query(TpCall).filter(TpCall.kind == kind, TpCall.symbol == symbol, TpCall.tf == tf,
@@ -35,7 +42,7 @@ def make_call(db, sampler, symbol: str, tf: str, now: datetime | None = None, ki
     if not a or a <= 0:
         return {"symbol": symbol, "tf": tf, "word": UNKNOWN, "state": "NO_ATR", "reason": "ATR is zero", "stored": False}
     ensure_config(db)
-    paths = sampler.sample(window, tf, QUESTION["paths"], H)
+    paths = draw(sampler, window, tf, QUESTION["paths"], H, history=st["bars"])
     pr = probabilities(paths, window[-1].close, a)
     row = TpCall(kind=kind, segment="", symbol=symbol, tf=tf, as_of=as_of, sampler=sampler.name,
                  model_repo=sampler.repo, model_revision=sampler.revision, config_hash=FROZEN_HASH,

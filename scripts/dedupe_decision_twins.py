@@ -38,6 +38,22 @@ def find_twins(db) -> list[list[DecisionEvent]]:
     return [g for g in groups.values() if len(g) > 1]
 
 
+def not_covered(db) -> tuple[int, list[str]]:
+    """Rows this tool NEVER touches although `scripts/integrity_readonly.sql` (Q03j) counts them: rows with no
+    identity that share (signal_ref, status, event_time). By the v5.38 rule a gate that said it twice said it
+    twice; whether two such rows with one timestamp are a re-post is not decided here. Read-only: a count of the
+    EXTRA rows and a few examples."""
+    groups: dict[tuple, list[int]] = {}
+    q = (db.query(DecisionEvent).filter(DecisionEvent.signal_ref != "", DecisionEvent.event_time.isnot(None))
+         .order_by(DecisionEvent.id.asc()))
+    for row in q.all():
+        if decision_identity(row.raw_payload or {}) is None:
+            groups.setdefault((row.signal_ref, row.status, row.event_time), []).append(row.id)
+    twins = [(k, ids) for k, ids in groups.items() if len(ids) > 1]
+    return (sum(len(ids) - 1 for _, ids in twins),
+            [f"{k[0]} {k[1]} at {k[2]:%Y-%m-%d %H:%M:%S}: rows {ids[:6]}" for k, ids in twins[:8]])
+
+
 def _facts(row: DecisionEvent) -> dict:
     return {c.name: (getattr(row, c.name).isoformat() if hasattr(getattr(row, c.name), "isoformat")
                      else getattr(row, c.name)) for c in row.__table__.columns}
@@ -77,6 +93,15 @@ def main(argv=None) -> int:
         print(f"  row {r['id']} → kept {r['kept_id']} · {r['signal_ref']} · {r['identity']}")
     if not apply and out["removed"]:
         print("re-run with --apply to write")
+    db = SessionLocal()
+    try:
+        extra, examples = not_covered(db)
+    finally:
+        db.close()
+    print(f"NOT covered by this tool: {extra} extra row(s) with no identity that share (signal_ref, status, "
+          "event_time) with an earlier row — counted, never removed (a gate that said it twice said it twice)")
+    for x in examples:
+        print(f"  {x}")
     return 0
 
 

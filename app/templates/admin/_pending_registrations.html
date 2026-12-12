@@ -1,0 +1,37 @@
+{# v5.223 — REGISTRATION NOTIFICATIONS: every account waiting for a decision, with the two buttons that decide it.
+   Included on the admin dashboard, the Users page and the Notifications centre. The buttons POST to the same
+   audited action the user page uses; the server checks the admin role again. #}
+{% from "_macros.html" import badge %}
+{% if pending_rows %}
+<div class="bg-amber-500/10 border border-amber-500/40 rounded-xl p-4 mb-6" id="pending-registrations">
+  <h3 class="font-semibold text-amber-300 mb-1">🆕 New registrations waiting for approval ({{ pending_rows|length }}{{ ' shown — the oldest; the list is longer' if pending_rows|length >= 100 }})</h3>
+  <p class="text-xs text-slate-400 mb-3">None of these accounts can log in, open a page, use an API key or receive an alert until an admin approves it.</p>
+  <div class="overflow-x-auto">
+  <table class="data w-full">
+  <tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Country</th><th>Registered (UTC)</th><th>Status</th><th>Decision</th></tr>
+  {% for u in pending_rows %}
+  <tr>
+    <td><a class="text-brand" href="/admin/users/{{ u.id }}">{{ u.id }}</a></td>
+    <td>{{ u.name or '—' }}</td>
+    <td class="font-mono">{{ u.email or '—' }} {% if u.email and not u.email_verified %}{{ badge('address not verified','slate') }}{% endif %}</td>
+    <td class="font-mono">{{ u.phone or '—' }}</td>
+    <td>{{ u.country or '—' }}</td>
+    <td>{{ u.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+    <td>{{ badge(u.account_status, 'yellow') }}</td>
+    <td class="whitespace-nowrap">
+      <form method="post" action="/admin/users/{{ u.id }}/action" class="inline">
+        <input type="hidden" name="action" value="approve"><input type="hidden" name="value" value="from_list">
+        <button class="bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 rounded-lg px-3 py-1 text-sm font-semibold">Approve</button>
+      </form>
+      <form method="post" action="/admin/users/{{ u.id }}/action" class="inline"
+            onsubmit="return confirm('Reject this registration? The account will have no access.')">
+        <input type="hidden" name="action" value="reject"><input type="hidden" name="value" value="from_list">
+        <button class="bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 rounded-lg px-3 py-1 text-sm font-semibold">Reject</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+  </table>
+  </div>
+</div>
+{% endif %}

@@ -21,6 +21,8 @@ desk invents nothing, and a stale feed produces NO levels (Freshness Law).
 """
 from __future__ import annotations
 
+from app.services.lane_words import V2_LANE_ENGINES      # JOB 4: v1 readers never read v2-lane rows
+
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
@@ -32,6 +34,7 @@ from app.services.bar_clock import bar_age
 from app.services.market_time import (TF_MINUTES, aware, closed_only,
                                       market_reference_time)
 from app.services.precision import px_round
+from app.services.read_cache import ttl_cache as _ttl_cache
 from app.services.scanner import STALE_BARS, atr, structure_state
 
 SWING_TF = "4h"
@@ -287,28 +290,511 @@ def tf_candidate(db: Session, symbol: str, tf: str = SWING_TF,
             "distance": distance_note(last, entry, atr_val, order_type)}
 
 
+@_ttl_cache(60)
+def _setup_class_rounds(db: Session) -> dict:
+    """{(structure, side): [auto_r, ...]} over every EVALUATED round of the comparison lab, in row order.
+
+    v5.255 — WHY THIS EXISTS. `setup_class_history` loaded every evaluated `decision_records` row as a full
+    ORM object and filtered it in Python, and `desk_view` asked it once per lane that held a setup: the box's
+    profile of 6 Dec 2026 shows three calls and 3.4 s on one Trade Desk load, for three numbers out of one
+    table. Two columns are read here, once, and grouped; a worker keeps the answer for 60 seconds (the table
+    changes when a round is evaluated, at most once a sweep — `read_cache`'s own argument). Bypassed under
+    pytest like every `ttl_cache`. A round whose `auto_r` is NULL is left out, exactly as before."""
+    from app.models.trading import DecisionRecord
+
+    out: dict = {}
+    for call, r in (db.query(DecisionRecord.auto_call, DecisionRecord.auto_r)
+                    .filter(DecisionRecord.evaluated_at.isnot(None)).all()):
+        if r is None:
+            continue
+        c = call or {}
+        try:
+            out.setdefault((c.get("structure"), c.get("decision")), []).append(r)
+        except TypeError:                        # a list or dict where a word should be: it matched nothing before
+            continue
+    return out
+
+
 def setup_class_history(db: Session, structure: str, direction: str) -> dict:
     """What this exact setup class has actually DONE, from evaluated
     records. UNKNOWN at n=0 — the desk never implies an edge it has not
     measured (Evidence Law)."""
-    from app.models.trading import DecisionRecord
     from app.services.stats import sample_verdict
 
     key = f"{structure}-{direction}"
-    rows = (db.query(DecisionRecord)
-            .filter(DecisionRecord.evaluated_at.isnot(None)).all())
-    rs = [r.auto_r for r in rows
-          if (r.auto_call or {}).get("decision") == direction
-          and (r.auto_call or {}).get("structure") == structure
-          and r.auto_r is not None]
+    # v5.255 — the rounds are read ONCE and grouped (`_setup_class_rounds`), not once per lane. The same
+    # rows, the same order, the same sum: only the number of reads changed.
+    try:
+        rs = list(_setup_class_rounds(db).get((structure, direction), ()))
+    except TypeError:                            # an unhashable structure can equal no stored round
+        rs = []
     n = len(rs)
     return {"key": key, "n": n,
             "expectancy": round(sum(rs) / n, 2) if n else None,
+            "verdict": sample_verdict(n),
+            # v5.202 — the population, NAMED (append-only keys). This number
+            # was printed on every lane as that lane's own history; it is one
+            # engine's rounds in another table. See `lane_history`.
+            "engine": LAB_ENGINE, "population": LAB_POPULATION}
+
+
+# ── v5.202 — A LANE'S HISTORY IS ITS OWN ENGINE'S HISTORY ───────────────
+#
+# Found by the bot side reading Shyam's desk on 2026-11-18: the Session
+# (1h) lane printed "Measured history: LH/LL-SELL: n=99 · +0.02R". That
+# number is `setup_class_history` above — `DecisionRecord.auto_r`, the
+# auto-v1 15m rounds of the AI comparison lab, every symbol pooled, keyed
+# by structure and side only. `desk_view` handed it to all four lanes, so
+# the Scalp, Session and Swing lanes each showed another engine's number
+# as their own. And it was not display-only, which is the half the report
+# missed: `validity` picks UNPROVEN or PLAUSIBLE from that row's n, so a
+# 4h lane read "PLAUSIBLE — conditions hold, sample exists" on the
+# strength of 15m rounds it never produced.
+#
+# The per-engine truth has existed since v4.0 in `lane_observations`: one
+# row per (symbol, engine, closed bar), resolved by the frozen
+# `lane-resolve-v1`. So each lane now reads ITS OWN engine there. The cell
+# is the same one every other table uses (resolved FILLS only: TP1 / SL /
+# TIMEOUT with an R), most specific first — engine × symbol × structure ×
+# side — and backs off to all symbols when the symbol's own cell is under
+# the Evidence Law floor, saying which level answered. Nothing is pooled
+# across engines, ever: their horizons differ (scalp 12h → swing 120h).
+#
+# What did NOT change: no gate, no threshold (the floor is still 20), no
+# lane decision, no level, nothing recorded. The lab number is still in
+# the payload under the `history` key with its population named; it is
+# simply no longer called the lane's own. PAPER LANES ARE A HYPOTHESIS
+# GENERATOR, NEVER A GATE AUTHORITY — the cell says so.
+LAB_ENGINE = "auto-v1"
+LAB_POPULATION = ("auto-v1 15m rounds of the AI comparison lab (decision_records.auto_r), "
+                  "all symbols pooled, keyed by structure and side only")
+LANE_HISTORY_RULE = "lane-history-v2"     # v1 until 5.210: v2 never pools a single stock
+LANE_HISTORY_FLOOR = 20
+
+
+def lane_history(db: Session, engine: str, symbol: str, structure: str,
+                 direction: str) -> dict:
+    """What THIS engine's own paper candidates of this setup class have done.
+    UNKNOWN at n=0 — never an edge that was not measured. Never raises on an
+    empty table; every branch returns the same keys.
+
+    v5.206 — reads the shared `lane-cells` snapshot, never the table: on the
+    box eight of these cost 22.7 s of one page (`services/lane_cells`).
+    `state` says whether the cells are loaded. COMPUTING is not n=0: a cell
+    that is not loaded yet says so, and no verdict is drawn from it."""
+    from app.services import lane_cells
+    from app.services.stats import sample_verdict
+
+    key = f"{structure}-{direction}"
+    base = {"rule": LANE_HISTORY_RULE, "key": key, "engine": engine, "symbol": symbol,
+            "population": (f"this lane's own engine: resolved paper fills in lane_observations "
+                           f"({engine}, lane-resolve-v1: TP1 / SL / TIMEOUT)"),
+            "authority": "PAPER — a hypothesis generator, never a gate authority"}
+    snap = lane_cells.read(db)
+    if snap is None:
+        st = lane_cells.status()
+        word = st.get("state") or "COLD"
+        return {**base, "state": word, "cells_age_s": None,
+                "level": (f"{engine} × {symbol} × {key} — history cells {word}"
+                          + (f" ({st['error']})" if st.get("error") else
+                             ": computed off the page, ready within a minute of a restart")),
+                "backed_off": False, "symbol_n": 0, "n": 0, "expectancy": None, "expectancy_r": None,
+                "sd": None, "wins": 0, "losses": 0, "verdict": sample_verdict(0)}
+    group = (snap.get("cells") or {}).get(lane_cells.cell_key(engine, structure, direction)) or {}
+    own_part = group.get(symbol)
+    own_n = own_part[0] if own_part else 0
+    pooled_n = sum(p[0] for p in group.values())
+    # v5.211 (lane-history-v2) — A SINGLE STOCK IS NEVER POOLED. The all-symbols
+    # cell is FX, metals, indices and crypto: instruments with sessions, not an
+    # exchange bell. Borrowing their depth for AAPL (one year of dailies) or ANT
+    # (seventeen days when it was added) would print a number that is not that
+    # asset's and never was. Its cell is its own; under the floor it reads
+    # UNKNOWN and says how many fills it holds.
+    from app.services.market_time import is_single_stock
+
+    never_pool = is_single_stock(symbol)
+    if own_n >= LANE_HISTORY_FLOOR or pooled_n == 0 or pooled_n == own_n or never_pool:
+        parts, backed_off = ([own_part] if own_part else []), False
+        level = f"{engine} × {symbol} × {key}" + (
+            f" — n={own_n}, under {LANE_HISTORY_FLOOR}; a single stock is never pooled with other assets"
+            if never_pool and own_n < LANE_HISTORY_FLOOR else "")
+    else:
+        parts = list(group.values())
+        level = (f"{engine} × all symbols × {key} — the {symbol} cell holds "
+                 f"n={own_n}, under {LANE_HISTORY_FLOOR}")
+        backed_off = True
+    sp = lane_cells.stats(parts)
+    n = sp["n"]
+    # v5.212 — the cell's word comes from its age, not from the snapshot's scheduling word
+    return {**base, "state": lane_cells.cell_state(snap.get("snap_age_s")), "cells_age_s": snap.get("snap_age_s"),
+            "level": level, "backed_off": backed_off, "symbol_n": own_n,
+            "n": n,
+            "expectancy": round(sp["mean"], 2) if n else None,
+            "expectancy_r": round(sp["mean"], 3) if n else None,
+            "sd": round(sp["sd"], 3) if sp["sd"] is not None else None,
+            "wins": sp["wins"], "losses": sp["losses"],
             "verdict": sample_verdict(n)}
 
 
+# ── v5.214 — THE SAME CELL COUNTED BY PLANS (lane-cells-v2) ─────────────
+#
+# `lane_history` above counts every resolved BAR. A lane holds one plan
+# across consecutive bars, so its n is bars and the interval behind its v2
+# word is too narrow (services/lane_cells, the v5.214 note). This is the
+# same cell counted by PLANS, with a floor on the number of days the plans
+# were born on. It is a SECOND reading beside the first: `lane_history`,
+# its keys and its numbers are unchanged (append-only), so nothing that
+# reads them changes meaning, and a reader that wants the honest count
+# reads this one and says so. PAPER evidence; nothing gates on it.
+LANE_PLANS_RULE = "lane-history-v3"
+
+
+def lane_history_plans(db: Session, engine: str, symbol: str, structure: str,
+                       direction: str) -> dict:
+    """One history cell counted by plans. Same pooling rule as `lane_history`
+    (own cell at 20 or more plans, else all symbols; a single stock is never
+    pooled). `verdict` is evidence-verdict-v2 on the plans, held at UNKNOWN
+    while the plans were born on fewer than `days_floor` distinct days.
+    Never raises on an empty table; every branch returns the same keys."""
+    from app.services import lane_cells
+    from app.services.market_time import is_single_stock
+    from app.services.verdict import ICON_V2, TONE_V2, UNKNOWN, evidence_verdict_v2
+
+    key = f"{structure}-{direction}"
+    floor_d = lane_cells.DAYS_FLOOR
+    base = {"rule": LANE_PLANS_RULE, "cells_rule": lane_cells.RULE_V2, "unit": "plans", "key": key,
+            "engine": engine, "symbol": symbol, "days_floor": floor_d,
+            "population": (f"this lane's own engine: resolved paper fills in lane_observations ({engine}), "
+                           f"ONE result per plan — a plan is one entry level in this cell and its first "
+                           f"resolved fill speaks"),
+            "authority": "PAPER — a hypothesis generator, never a gate authority"}
+    snap = lane_cells.read_plans(db)
+    if snap is None:
+        word = lane_cells.plans_status().get("state") or "COLD"
+        return {**base, "state": word, "cells_age_s": None, "level": f"{engine} × {symbol} × {key} — plan cells {word}",
+                "backed_off": False, "symbol_n": 0, "n": 0, "bars_n": 0, "days": 0, "expectancy_r": None,
+                "sd": None, "wins": 0, "losses": 0, "lo_r": None, "hi_r": None,
+                "verdict": evidence_verdict_v2(None, None, 0)}
+    group = (snap.get("cells") or {}).get(lane_cells.cell_key(engine, structure, direction)) or {}
+    own_part = group.get(symbol)
+    own_n = own_part[0] if own_part else 0
+    pooled_n = sum(p[0] for p in group.values())
+    never_pool = is_single_stock(symbol)
+    if own_n >= LANE_HISTORY_FLOOR or pooled_n == 0 or pooled_n == own_n or never_pool:
+        parts, backed_off = ([own_part] if own_part else []), False
+        level = f"{engine} × {symbol} × {key}"
+    else:
+        parts, backed_off = list(group.values()), True
+        level = f"{engine} × all symbols × {key} — the {symbol} cell holds {own_n} plan(s), under {LANE_HISTORY_FLOOR}"
+    sp = lane_cells.plan_stats(parts)
+    n, days = sp["n"], sp["days"]
+    v = evidence_verdict_v2(sp["mean"], sp["sd"], n)
+    if n >= LANE_HISTORY_FLOOR and days < floor_d:
+        v = {**v, "verdict": UNKNOWN, "icon": ICON_V2[UNKNOWN], "tone": TONE_V2[UNKNOWN], "ok": None,
+             "held_by": "days floor",
+             "why": (f"{n} plans, but born on only {days} day(s) — under the floor of {floor_d} days: results "
+                     f"from one stretch of market are not independent observations")}
+    return {**base, "state": lane_cells.cell_state(snap.get("snap_age_s")), "cells_age_s": snap.get("snap_age_s"),
+            "level": level, "backed_off": backed_off, "symbol_n": own_n,
+            "n": n, "bars_n": sp["bars"], "days": days,
+            "expectancy_r": round(sp["mean"], 3) if n else None,
+            "sd": round(sp["sd"], 3) if sp["sd"] is not None else None,
+            "wins": sp["wins"], "losses": sp["losses"], "lo_r": v["lo_r"], "hi_r": v["hi_r"],
+            "verdict": v}
+
+
+def plans_sentence(p: dict | None) -> str:
+    """One line for a page or a WHY row: the plan count beside the bar count."""
+    if not p:
+        return ""
+    if p.get("state") in ("COMPUTING", "COLD", "FAILED"):
+        return f"by plans ({p['cells_rule']}): not loaded yet"
+    if not p.get("n"):
+        return f"by plans ({p['cells_rule']}): no resolved plan yet"
+    v = p["verdict"]
+    return (f"by plans ({p['cells_rule']}): {v['verdict']} {v['icon']} — {p['n']} plan(s) on {p['days']} day(s), "
+            f"standing for {p['bars_n']} bar(s)"
+            + (f", mean {p['expectancy_r']:+.3f}R" if p.get("expectancy_r") is not None else "")
+            + f" ({v['why']})")
+
+
+def history_verdicts(h: dict | None) -> tuple[dict, dict | None]:
+    """(v1, v2) for one history cell — the ONE place both words are derived
+    from a cell, so the WHY row on a lane and the verdict board under the
+    lanes can never print different words for the same numbers.
+
+    v1 reads the 2-dp expectancy the page prints (rendered == computed, the
+    v5.25 rule, unchanged). v2 needs the spread; a cell that carries none
+    (`sd` absent) has no interval and v2 is None — never v1's word under
+    v2's name."""
+    from app.services.verdict import evidence_verdict, evidence_verdict_v2
+
+    h = h or {}
+    n = h.get("n") or 0
+    v1 = evidence_verdict(h.get("expectancy"), n)
+    v2 = (evidence_verdict_v2(h.get("expectancy_r", h.get("expectancy")), h.get("sd"), n)
+          if "sd" in h else None)
+    return v1, v2
+
+
+# ── v5.203 — THE VERDICT BOARD: V1 BESIDE V2, FOR EVERY LANE, ALWAYS ────
+#
+# Shyam, 2026-11-19, looking at GOLD's desk: three lanes said WAIT and one
+# held a setup, so the only place v2 could be seen was the last line of one
+# card's WHY block — "verdict CANNOT SEPARATE ? … · v1 beside it: POSITIVE ✓".
+# "I want to see v2 card … so make new box."
+#
+# The WHY row exists only while a lane holds a BUY or a SELL, and shows one
+# setup class. This board is the same cells for ALL FOUR engines and BOTH
+# setup classes of the asset on the page, whether or not any lane holds a
+# setup right now: n, expectancy, the 90% interval, v2's word, v1's word
+# beside it, and what changed between them. It is `lane_history` and
+# `history_verdicts` and nothing else — no new population, no new rule, no
+# new threshold — so the board's row for a lane's current setup IS that
+# lane's Measured history row (tested).
+#
+# WHAT IT IS NOT. It compares two WORDS on the same numbers. It does not
+# say which rule performs better: that would need the outcomes that
+# followed each word, scored out of sample, and nothing has collected
+# those yet. The board says so on its face. PAPER evidence throughout: a
+# hypothesis generator, never a gate authority; nothing reads this board.
+VERDICT_BOARD_RULE = "verdict-board-v1"
+SETUP_CLASSES = (("HH/HL", "BUY"), ("LH/LL", "SELL"))
+BOARD_ENGINES = (("scalp-v1", "⚡ Scalp", "15m"), ("auto-v1", "🟩 Intraday", "15m"),
+                 ("session-v1", "🕐 Session", "1h"), ("swing-v1", "🟪 Swing", "4h"))
+_BOARD_TONE = {"good": "text-emerald-400", "bad": "text-rose-400", "unknown": "text-slate-400"}
+
+
+# v5.248 (FIVE_CHECKS 2026-12-02 item 3) — THE LANES DO NOT SHARE GATES, AND THE BOARD NOW SAYS SO.
+# The board puts four engines in one table. They are not one rule at four sizes: auto-v1 reads the frozen
+# DecisionSnapshot and waits on HIGH news and on a bias that contradicts the setup; the three timeframe lanes
+# (tf_candidate) have neither gate, have a 60-bar history floor and a retired-instrument gate auto-v1 lacks,
+# and every lane reads a different bar window. So each row's population was admitted by different rules.
+# The reason codes below are each engine's WAIT codes, declared once; tests/test_lane_gates_disclosure.py
+# compares them with the codes in the engines' own source, so the disclosure cannot drift from the code.
+# Display only. No gate is added, removed or moved by this table.
+GATE_MEANING = {
+    "DATA_STALE": "the newest closed bar is too old",
+    "NEWS_HIGH": "news risk is HIGH",
+    "NO_LEVELS": "no ATR or no window high / low in the snapshot",
+    "NO_ATR": "no ATR on the lane's timeframe",
+    "NO_HISTORY": f"under {MIN_BARS} closed bars on the lane's timeframe",
+    "INSTRUMENT_RETIRED": "the instrument is retired",
+    "STRUCTURE_MIXED": "structure measured and not HH/HL or LH/LL",
+    "STRUCTURE_UNKNOWN": "structure not measured",
+    "BIAS_CONFLICT": "the validated bias contradicts the setup's side",
+    "RR_TOO_LOW": f"R:R to TP1 under {MIN_RR}",
+}
+AUTO_GATES = ("DATA_STALE", "NEWS_HIGH", "NO_LEVELS", "STRUCTURE_MIXED", "STRUCTURE_UNKNOWN",
+              "BIAS_CONFLICT", "RR_TOO_LOW")
+TF_GATES = ("NO_HISTORY", "INSTRUMENT_RETIRED", "DATA_STALE", "NO_ATR", "STRUCTURE_MIXED",
+            "STRUCTURE_UNKNOWN", "RR_TOO_LOW")
+
+
+def lane_gates() -> dict:
+    """Which gates and which bar window each board engine has, from the constants the engines read."""
+    from app.services.lane_words import AUTO_TF, AUTO_WINDOW
+
+    by_engine = {h["engine"]: h for h in HORIZONS}
+    lanes = []
+    for engine, label, _tf in BOARD_ENGINES:
+        if engine == "auto-v1":
+            tf, bars, gates = AUTO_TF, AUTO_WINDOW, AUTO_GATES
+        else:
+            tf, bars, gates = by_engine[engine]["tf"], by_engine[engine]["lookback"], TF_GATES
+        lanes.append({"engine": engine, "label": label, "tf": tf, "window_bars": bars,
+                      "window": f"{bars} × {tf}", "gates": list(gates)})
+    only_auto = [g for g in AUTO_GATES if g not in TF_GATES]
+    only_tf = [g for g in TF_GATES if g not in AUTO_GATES]
+    return {
+        "lanes": lanes, "only_auto": only_auto, "only_tf": only_tf,
+        "shared": [g for g in AUTO_GATES if g in TF_GATES], "meaning": dict(GATE_MEANING),
+        "note": ("The four lanes do not share gates, so these rows are unequal populations: a setup one lane "
+                 "records is a setup another lane would have refused. Compare a lane with itself over time, "
+                 "not one lane's row with another's."),
+    }
+
+
+def _board_change(v1: dict, v2: dict) -> tuple[str, str, str]:
+    """(word, tone class, sentence): what v2 does to v1's word on one cell."""
+    a, b = v1["verdict"], v2["verdict"]
+    if a == "UNKNOWN" and b == "UNKNOWN":
+        return ("UNDER THE FLOOR", "text-slate-500",
+                f"n={v2['n']} is under {v2['floor']}: neither rule speaks — luck, not evidence")
+    if a == b:
+        return ("SAME WORD", "text-slate-300", f"both rules say {a}: the interval excludes zero")
+    if b == "CANNOT SEPARATE":
+        what = "tick" if a == "POSITIVE" else "cross"
+        return (f"{what.upper()} WITHDRAWN", "text-amber-300",
+                f"v1 gave a {what} on the sign of the mean; the interval contains zero, so v2 "
+                f"gives none")
+    return ("DIFFERENT WORD", "text-amber-300", f"v1 says {a}, v2 says {b}")
+
+
+def verdict_board(db: Session, symbol: str, lanes: list | None = None) -> dict:
+    """Every engine × setup class for one symbol, v1 beside v2. `lanes` is
+    desk_view's own list: a lane holding a setup hands over the very cell
+    its WHY row printed, so the two cannot differ by a row that resolved in
+    between. Never raises on an empty table."""
+    held: dict = {}
+    for ln in lanes or []:
+        c = ln.get("c") or {}
+        if c.get("decision") in ("BUY", "SELL") and ln.get("own_history"):
+            held[(c.get("engine"), c.get("structure"), c["decision"])] = ln["own_history"]
+    rows = []
+    for engine, label, tf in BOARD_ENGINES:
+        for structure, direction in SETUP_CLASSES:
+            current = (engine, structure, direction) in held
+            h = held.get((engine, structure, direction)) or lane_history(db, engine, symbol, structure, direction)
+            v1, v2 = history_verdicts(h)
+            word, tone, why = _board_change(v1, v2)
+            plans = lane_history_plans(db, engine, symbol, structure, direction)
+            rows.append({
+                "plans": plans, "plans_class": _BOARD_TONE[plans["verdict"]["tone"]],
+                "plans_line": plans_sentence(plans),
+                "engine": engine, "label": label, "tf": tf, "key": h["key"],
+                "structure": structure, "direction": direction, "current": current,
+                "n": h["n"], "symbol_n": h["symbol_n"], "backed_off": h["backed_off"], "level": h["level"],
+                "expectancy_r": h["expectancy_r"], "sd": h["sd"], "wins": h["wins"], "losses": h["losses"],
+                "lo_r": v2["lo_r"], "hi_r": v2["hi_r"],
+                "v1": v1, "v2": v2,
+                "cells_state": h.get("state") or "FRESH", "cells_age_s": h.get("cells_age_s"),
+                "v1_class": _BOARD_TONE[v1["tone"]], "v2_class": _BOARD_TONE[v2["tone"]],
+                "change": word, "change_class": tone, "change_why": why})
+    measured = [r for r in rows if r["n"] >= LANE_HISTORY_FLOOR]
+    states = {r["cells_state"] for r in rows}
+    ready = not (states & {"COMPUTING", "COLD", "FAILED"})
+    ages = [r["cells_age_s"] for r in rows if r["cells_age_s"] is not None]
+    age_min = (max(ages) // 60) if ages else None
+    stale = ready and "STALE" in states
+    if not ready:
+        cells_note = ("HISTORY CELLS NOT LOADED YET (" + ", ".join(sorted(states)) + ") — they are computed off the "
+                      "page after a restart; every row below reads UNKNOWN until they land. Reload in a minute.")
+    elif stale:
+        cells_note = (f"HISTORY CELLS ARE {age_min} MIN OLD — the background refresh is behind (they refresh about "
+                      "every 10 minutes and count as fresh for 30). The numbers below are the last ones computed.")
+    else:
+        cells_note = ((f"history cells computed {age_min} min ago" if age_min else "history cells computed just now")
+                      + " off the page (lane-cells-v1); refreshed about every 10 minutes, fresh for 30")
+
+    def count(rule, word):
+        return sum(1 for r in rows if r[rule]["verdict"] == word)
+
+    def pcount(word):
+        return sum(1 for r in rows if r["plans"]["verdict"]["verdict"] == word)
+
+    from app.services import lane_cells as _lc
+
+    return {
+        "rule": VERDICT_BOARD_RULE, "symbol": symbol, "rows": rows,
+        "lane_gates": lane_gates(),          # v5.248 — which gates each lane has (append-only, display)
+        "cells_ready": ready, "cells_stale": stale, "cells_note": cells_note,
+        # v5.214 — the same cells counted by PLANS, beside the bar count (append-only)
+        "plans": {"rule": LANE_PLANS_RULE, "cells_rule": _lc.RULE_V2, "days_floor": _lc.DAYS_FLOOR,
+                  "positive": pcount("POSITIVE"), "negative": pcount("NEGATIVE"),
+                  "cannot_separate": pcount("CANNOT SEPARATE"), "unknown": pcount("UNKNOWN"),
+                  "note": (f"n, the interval and the V1 / V2 columns count every resolved BAR, and a lane holds "
+                           f"one plan across several bars — so those words are an UPPER BOUND on confidence. "
+                           f"The BY PLANS column counts each plan once (one entry level; its first resolved "
+                           f"fill speaks) and speaks only when the plans were born on {_lc.DAYS_FLOOR} or more "
+                           f"days. Read that column.")},
+        "summary": {
+            "cells": len(rows), "measured": len(measured), "under_floor": len(rows) - len(measured),
+            "backed_off": sum(1 for r in rows if r["backed_off"]),
+            "v1_positive": count("v1", "POSITIVE"), "v1_negative": count("v1", "NEGATIVE"),
+            "v2_positive": count("v2", "POSITIVE"), "v2_negative": count("v2", "NEGATIVE"),
+            "v2_cannot_separate": count("v2", "CANNOT SEPARATE"),
+            "ticks_withdrawn": sum(1 for r in rows if r["change"] == "TICK WITHDRAWN"),
+            "crosses_withdrawn": sum(1 for r in rows if r["change"] == "CROSS WITHDRAWN")},
+        "rules": {"v1": "evidence-verdict-v1 — n ≥ 20 and the sign of the mean",
+                  "v2": "evidence-verdict-v2 — n ≥ 20 and the 90% interval of the mean excludes zero",
+                  "cell": f"{LANE_HISTORY_RULE} — each engine's own resolved paper fills, never pooled across engines"},
+        "not": ("a comparison of two WORDS on the same numbers — not of which rule performs better; that "
+                "needs the outcomes that followed each word, scored out of sample, and nothing has collected "
+                "them yet"),
+        "authority": ("PAPER — a hypothesis generator, never a gate authority; nothing reads this board, "
+                      "and no lane decision, level or gate depends on it")}
+
+
+# ── v5.202 — A WORD BESIDE DATA_STALE, NEVER A CHANGE TO THE GATE ───────
+#
+# Shyam's desk at 22:42 UTC on 2026-11-18: every GOLD lane said DATA_STALE.
+# Gold was inside its broker's daily break (no bar 22:00–23:00 UTC), so the
+# newest 15m bar was exactly where a correct feed leaves it. The lane gate
+# ages a bar on `market_reference_time`, which knows ONE closure — the FX
+# weekend. The engineering board stopped arguing with the same break in
+# v5.135 by LEARNING each symbol's week from its own bars (feed-clock-v1);
+# the lanes never read that clock.
+#
+# They still do not, as a gate. The engines are frozen: DATA_STALE is the
+# same decision on the same clock, written into `lane_observations` as it
+# always was. What a stale lane gains is a second, separate fact for the
+# reader — is this silence the market's timetable, or the feed? — measured
+# by the learned clock over OPEN minutes only:
+#
+#   SCHEDULED BREAK  the bar is inside its limit once the symbol's learned
+#                    break hours are left out — the silence is the timetable
+#   NOT A BREAK      still over the limit on open-market minutes — the feed
+#                    was silent while its market was open
+#   BREAK UNKNOWN    under 14 days of bars: no break can be believed yet
+#                    (never inferred from silence — a dead feed cannot
+#                    excuse itself by staying dead)
+#
+# It is computed here, in the VIEW, and never inside `tf_candidate`, so no
+# recorded row and no engine output gains or loses a key.
+STALE_CONTEXT_RULE = "stale-context-v1"
+SCHEDULED_BREAK, NOT_A_BREAK, BREAK_UNKNOWN = "SCHEDULED BREAK", "NOT A BREAK", "BREAK UNKNOWN"
+
+
+def stale_context(db: Session, symbol: str, bar_open, tf: str, now=None,
+                  of: str = "this lane's own bars") -> dict | None:
+    """The word beside DATA_STALE for one stale bar. None when there is no
+    bar to judge. Never raises: a fault is a named state on the same keys."""
+    from datetime import datetime as _dt
+
+    from app.services import feed_clock
+
+    if bar_open is None or tf not in TF_MINUTES:
+        return None
+    limit = TF_MINUTES[tf] * STALE_BARS
+    base = {"rule": STALE_CONTEXT_RULE, "of": of, "tf": tf, "limit_min": limit,
+            "gate": "unchanged — DATA_STALE is still decided on the calendar clock",
+            "open_age_min": None, "clock": None}
+    try:
+        if isinstance(bar_open, str):
+            bar_open = _dt.fromisoformat(bar_open)
+        bar_open = aware(bar_open)
+        now = aware(now) if now else utcnow()
+        clock = feed_clock.learn(db, symbol, now)
+        if not clock.get("valid"):
+            return {**base, "word": BREAK_UNKNOWN, "clock": "calendar",
+                    "note": (f"{symbol}'s break hours are not learned yet ({clock.get('days', 0)} day(s) "
+                             f"of {feed_clock.LEARN_TF} bars in the last {feed_clock.LOOKBACK_DAYS}; "
+                             f"{feed_clock.MIN_HISTORY_DAYS} needed) — the silence is not explained, "
+                             "and is not assumed to be a break")}
+        open_age = feed_clock.open_minutes_between(bar_open, now, clock["open_slots"], cap=limit)
+        in_break_now = feed_clock.slot_of(now) in clock["closed_slots"]
+        if open_age <= limit:
+            return {**base, "word": SCHEDULED_BREAK, "clock": "learned", "open_age_min": open_age,
+                    "in_break_now": in_break_now,
+                    "note": (f"{open_age} open-market minutes since this {tf} bar opened (limit {limit}) — "
+                             f"the rest of the silence falls in hours {symbol} has printed no "
+                             f"{feed_clock.LEARN_TF} bar in for {clock.get('weeks', 0)} weeks "
+                             f"({feed_clock.RULE}, learned from its own bars)"
+                             + ("; the market is in that break now" if in_break_now else
+                                "; the market has reopened and the next closed bar clears it"))}
+        return {**base, "word": NOT_A_BREAK, "clock": "learned", "open_age_min": open_age,
+                "in_break_now": in_break_now,
+                "note": (f"more than {limit} open-market minutes have passed since this {tf} bar "
+                         f"opened ({feed_clock.RULE}) — the feed was silent while {symbol} was open")}
+    except Exception as exc:                     # noqa: BLE001 — a word, never a blank lane
+        return {**base, "word": BREAK_UNKNOWN, "clock": "fault",
+                "note": f"the feed clock could not be read: {type(exc).__name__}"}
+
+
 def validity(c: dict, *, news: str | None = None, bias: str | None = None,
-             history: dict | None = None) -> dict:
+             history: dict | None = None, other: dict | None = None,
+             plans: dict | None = None) -> dict:
     """WHY is this candidate valid — every condition stated as a check the
     user can audit, plus the honest warnings (v3.20).
 
@@ -361,7 +847,11 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
                              + f" — a {tf_lane} lane counts as LIVE while the last "
                                f"CLOSED bar is under {tol}m SINCE ITS OPEN "
                                f"({STALE_BARS} bars); that open anchor is the "
-                               f"gate basis on every page"})
+                               f"gate basis on every page"
+                             # v5.202 — the learned clock's word, beside the
+                             # gate and never inside it (see `stale_context`)
+                             + (f" · {sc['word']} ({sc['of']}): {sc['note']}"
+                                if (sc := c.get("stale_context")) and sc.get("word") else "")})
     if news is not None:
         # v5.25.3 — the lane gate reads the CALENDAR-WIDE risk (any asset),
         # not symbol_news; the row used to print "symbol news", which was
@@ -374,7 +864,10 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
     if bias is not None:
         conflict = (bias == "bearish" and d == "BUY") or (bias == "bullish" and d == "SELL")
         checks.append({"ok": not conflict, "label": "Validated bias",
-                       "detail": f"bias {bias or 'neutral/unavailable'}"
+                       # v5.232 — one phrase, two facts (found by the Terminal window reading this source):
+                       # "neutral/unavailable" said NEUTRAL and NO WORD in one breath. A bias with no word is
+                       # not neutral (the Freshness Law). The check's `ok` is unchanged — this is its label.
+                       "detail": f"bias {bias or 'has no word — NOT VALID, which is not neutral'}"
                                  + (" — CONFLICTS with this direction" if conflict
                                     else " — no conflict with this direction")})
     checks.append({"ok": bool(rr and rr >= MIN_RR), "label": "Risk:reward",
@@ -400,21 +893,61 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
     # different question (still printed, as the sample-size word). The
     # lane verdict below never read this row as a hard check, so no
     # decision moves.
-    from app.services.verdict import evidence_verdict
-
-    evd = evidence_verdict(h.get("expectancy"), h.get("n") or 0)
-    checks.append({"ok": evd["ok"] if measured else None,
+    # v5.202 — evidence-verdict-v2 BESIDE v1 (services/verdict). When the
+    # history carries the spread of its results (`sd` — `lane_history`
+    # does), the row's ✓/✗ follows the INTERVAL: +0.02R over n=99 was a
+    # green tick on noise. v1 is still computed, still in the payload under
+    # `verdict`, and printed beside v2 so the two answers can be compared.
+    # A history that carries no spread has no interval and keeps v1's tick,
+    # exactly as before. v5.203: both words come from `history_verdicts`,
+    # the one function the verdict board under the lanes also calls.
+    evd, evd2 = history_verdicts(h)
+    if not measured:
+        evd2 = None
+    # v5.206 — the history cells come from a snapshot; before the first
+    # compute after a restart they are COMPUTING, which is not "no history"
+    cells_loaded = h.get("state") not in ("COMPUTING", "COLD", "FAILED")
+    lead = evd2 or evd
+    where = h.get("level") or h.get("key")
+    checks.append({"ok": lead["ok"] if measured else None,
                    "label": "Measured history",
                    "verdict": evd,
-                   "detail": (f"{h.get('key')}: n={h['n']}"
+                   "verdict_v2": evd2,
+                   # v5.214 — the same cell counted by plans (lane-cells-v2). The ✓/✗ of this row
+                   # still follows the bar count (unchanged, so recorded pages stay comparable);
+                   # the plan word is printed beside it and is the one to read.
+                   "verdict_plans": (plans or {}).get("verdict"),
+                   "plans_line": plans_sentence(plans),
+                   "population": h.get("population"),
+                   "detail": (f"{where}: n={h['n']}"
                               + (f" · expectancy {h['expectancy']:+}R"
                                  if h.get("expectancy") is not None else
                                  " · expectancy not scored yet")
                               + f" · {h.get('verdict') or 'sample ok'}"
-                              + f" · verdict {evd['verdict']} {evd['icon']} ({evd['why']})")
+                              + (f" · verdict {evd2['verdict']} {evd2['icon']} ({evd2['why']})"
+                                 f" · v1 beside it: {evd['verdict']} {evd['icon']} ({evd['why']})"
+                                 if evd2 else
+                                 f" · verdict {evd['verdict']} {evd['icon']} ({evd['why']})")
+                              + (f" · population: {h['population']}" if h.get("population") else "")
+                              + (f" · THIS COUNT IS PER BAR, an upper bound — {plans_sentence(plans)}"
+                                 if plans else ""))
                    if measured else
-                   f"{h.get('key', 'this setup class')}: n=0 — HISTORICAL EDGE UNKNOWN, "
-                   "this platform has never scored this setup class yet"})
+                   f"{where}: NOT LOADED YET — reload in a minute; no verdict is drawn from an unloaded cell"
+                   if not cells_loaded else
+                   f"{where or 'this setup class'}: n=0 — HISTORICAL EDGE UNKNOWN, "
+                   + ("this engine has no resolved fill of this setup class yet"
+                      + (f" · population: {h['population']}" if h.get("population") else "")
+                      if h.get("rule") == LANE_HISTORY_RULE else
+                      "this platform has never scored this setup class yet")})
+    # The comparison-lab number, on the ONE lane whose engine it counts,
+    # labelled as another table. Never a tick: it is not this row's cell.
+    if other and other.get("n"):
+        checks.append({"ok": None, "label": "AI-lab rounds (another table)",
+                       "detail": (f"{other.get('key')}: n={other['n']}"
+                                  + (f" · expectancy {other['expectancy']:+}R"
+                                     if other.get("expectancy") is not None else "")
+                                  + f" · {other.get('population', '')} — shown for reference; "
+                                    "the row above is this lane's own cell")})
 
     if dist.get("state") == "FAR":
         warnings.append("The entry is more than 3 ATR away: price must travel a long "
@@ -434,6 +967,8 @@ def validity(c: dict, *, news: str | None = None, bias: str | None = None,
         verdict = "CONDITIONS NOT MET"
     elif not reachable:
         verdict = "WATCH ONLY — not reachable now"
+    elif not cells_loaded:
+        verdict = "UNPROVEN — conditions hold, measured history not loaded yet"
     elif not measured or h["n"] < 20:
         verdict = "UNPROVEN — conditions hold, no measured history"
     else:
@@ -511,8 +1046,13 @@ def distance_confounders(db: Session, engine: str | None = None) -> dict:
     from app.models.trading import LaneObservation
     from app.services.stats import sample_verdict
 
-    q = (db.query(LaneObservation)
-         .filter(LaneObservation.decision != "WAIT",
+    # 5.262 — the columns this reads, not the row: a full LaneObservation per lab row (its context/macro JSON
+    # parsed and held) cost 12.1 MB per 1,000 rows. Same names, same WHERE, same numbers — see
+    # tests/test_evidence_lab_memory_5262.py.
+    L = LaneObservation
+    q = (db.query(L.decision, L.bias, L.entry_dist_atr, L.outcome, L.outcome_r)
+         .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES),
+                 LaneObservation.decision != "WAIT",
                  LaneObservation.evaluated_at.isnot(None),
                  LaneObservation.entry_dist_atr.isnot(None)))
     if engine:
@@ -605,8 +1145,13 @@ def fill_rate_by_distance(db: Session, engine: str | None = None) -> list[dict]:
     from app.models.trading import LaneObservation
     from app.services.stats import sample_verdict
 
-    q = (db.query(LaneObservation)
-         .filter(LaneObservation.decision != "WAIT",
+    # 5.262 — the columns this reads, not the row: a full LaneObservation per lab row (its context/macro JSON
+    # parsed and held) cost 12.1 MB per 1,000 rows. Same names, same WHERE, same numbers — see
+    # tests/test_evidence_lab_memory_5262.py.
+    L = LaneObservation
+    q = (db.query(L.engine, L.entry_dist_atr, L.outcome, L.outcome_r)
+         .filter(LaneObservation.engine.notin_(V2_LANE_ENGINES),
+                 LaneObservation.decision != "WAIT",
                  LaneObservation.evaluated_at.isnot(None),
                  LaneObservation.entry_dist_atr.isnot(None)))
     if engine:
@@ -688,6 +1233,49 @@ def live_distance(cand: dict, live_price: float | None) -> dict:
     return out
 
 
+PRICE_VS_ENTRY_RULE = "price-vs-entry-v1"
+
+
+def price_vs_entry(cand: dict, live_price: float | None) -> dict:
+    """Which side of the plan's entry the LIVE price (the desk header's) is on -- the question `distance_note`
+    cannot answer, because it measures against the lane's own closed bar, where a limit is AWAITING by
+    construction (the entry is the window's extreme, so the close is never beyond it). Display only.
+
+    PAST   the price has already reached or crossed the entry: a limit placed there now would fill at once, and
+           on paper (collector.resolve_detailed: SELL fills when a closed bar's high >= entry, BUY when its low
+           <= entry) the plan fills on the first closed bar after birth that reached the level -- the lane
+           does not re-arm it. From price alone this cannot say whether an order ever filled: a broker fact.
+    AHEAD  the level is still ahead of the price (the ordinary pending state).
+    `beyond_stop` / `r_if_filled` say where the price is relative to the plan's stop, in R, if it had filled at
+    the entry. Frozen engines are untouched: this reads a finished candidate."""
+    base = {"rule": PRICE_VS_ENTRY_RULE, "state": "NOT_APPLICABLE", "price": live_price, "entry": cand.get("entry"),
+            "beyond_stop": None, "r_if_filled": None, "note": ""}
+    if cand.get("decision") not in ("BUY", "SELL") or cand.get("entry") is None:
+        return base
+    ot = (cand.get("order_type") or f"{cand['decision']} LIMIT").upper()
+    if live_price is None or "LIMIT" not in ot:
+        return {**base, "state": "UNKNOWN" if live_price is None else "NOT_APPLICABLE",
+                "note": "no live price" if live_price is None else ""}
+    entry, sl = float(cand["entry"]), cand.get("sl")
+    sell = "SELL" in ot
+    past = live_price >= entry if sell else live_price <= entry
+    risk = abs(entry - float(sl)) if sl is not None else 0.0
+    r_now = (round((entry - live_price) / risk, 2) if sell else round((live_price - entry) / risk, 2)) if risk else None
+    beyond = None
+    if sl is not None:
+        beyond = live_price >= float(sl) if sell else live_price <= float(sl)
+    if not past:
+        return {**base, "state": "AHEAD", "beyond_stop": False,
+                "note": f"the entry {entry} is still ahead of the price {live_price}: the {ot.lower()} waits for it"}
+    return {**base, "state": "PAST", "beyond_stop": beyond, "r_if_filled": r_now,
+            "note": (f"the price {live_price} is already {'at or above' if sell else 'at or below'} the entry {entry}: "
+                     f"a {ot.lower()} placed now would fill at once, and on paper this plan fills on the first "
+                     f"closed bar that reached it (the lane is not re-armed). Whether an order actually filled is "
+                     f"not a broker fact this page can see."
+                     + (f" Had it filled at the entry it would now stand at {r_now:+.2f}R"
+                        + (" -- beyond its stop." if beyond else ".") if r_now is not None else ""))}
+
+
 def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
     """Everything the platform knows about ONE asset's levels right now:
     the production plan (authority), the intraday paper candidate, the
@@ -715,20 +1303,54 @@ def desk_view(db: Session, symbol: str, user_id: int | None = None) -> dict:
 
     feed_state = ds["freshness"]["candles"]["state"]
     feed_age = ds["freshness"]["candles"].get("age_min")
+    feed_bar_ts = ds["market"].get("last_bar_ts")       # ISO text: the newest closed 15m bar's open
 
     def _wrap(cand, label, about):
+        has_setup = cand.get("decision") in ("BUY", "SELL")
+        engine = cand.get("engine") or ""
+        # v5.202 — `history` keeps its exact value (the comparison-lab cell,
+        # append-only) and now names its population and whether it is this
+        # lane's engine at all; `own_history` is the lane's own engine, and
+        # it is what the WHY row and the UNPROVEN / PLAUSIBLE word read.
         hist = (setup_class_history(db, cand.get("structure"), cand["decision"])
-                if cand.get("decision") in ("BUY", "SELL") else None)
+                if has_setup else None)
+        if hist is not None:
+            hist = {**hist, "applies_to_lane": engine == LAB_ENGINE}
+        own = (lane_history(db, engine, symbol, cand.get("structure"), cand["decision"])
+               if has_setup and engine else None)
         # v5.25.3 — a lane cannot be fresher than its symbol's finest feed
         # (Shyam's audit #6): the 1h lane read LIVE by its own 180m gate
         # while the 15m feed was 52m behind. The lane's own gate word is
         # kept (recorded evidence); the symbol feed state rides beside it
         # and the WHY row refuses on either.
         cand = {**cand, "live_distance": live_distance(cand, last),
+                "entry_state": price_vs_entry(cand, last),       # JOB 4 -- append-only, beside the old keys
                 "feed_freshness": feed_state, "feed_age_min": feed_age}
+        # v5.202 — the learned clock's word beside a stale gate (display;
+        # the gate above is untouched). The lane's own bar when its own gate
+        # is stale, else the symbol's 15m feed bar when only the feed is.
+        own_stale = cand.get("freshness") == "STALE" or "DATA_STALE" in (cand.get("reasons") or [])
+        if own_stale:
+            sc = stale_context(db, symbol, (cand.get("bar_clock") or {}).get("open_ts")
+                               or cand.get("atr_vintage_ts") or feed_bar_ts,
+                               cand.get("tf") or "15m")
+        elif str(feed_state).upper() == "STALE":
+            sc = stale_context(db, symbol, feed_bar_ts, "15m", of="the symbol's 15m feed")
+        else:
+            sc = None
+        if sc:
+            cand["stale_context"] = sc
+        own_plans = (lane_history_plans(db, engine, symbol, cand.get("structure"), cand["decision"])
+                     if has_setup and engine else None)
         return {"label": label, "about": about, "c": cand, "history": hist,
+                "own_history": own,
+                # v5.214 — the same cell counted by plans (lane-cells-v2), beside the bar count; append-only
+                "own_history_plans": own_plans,
+                "own_history_plans_line": plans_sentence(own_plans),
                 "invalidation": invalidation_level(cand),
-                "validity": validity(cand, news=news, bias=bias, history=hist)}
+                "validity": validity(cand, news=news, bias=bias, history=own if own is not None else hist,
+                                     other=hist if (hist or {}).get("applies_to_lane") else None,
+                                     plans=own_plans if own is not None else None)}
 
     intraday["freshness"] = ds["freshness"]["candles"]["state"]
     intraday["tf"] = "15m"
@@ -865,5 +1487,31 @@ def reference_drift(db: Session, symbol: str, ref_price: float | None,
 def tracked_symbols(db: Session) -> list[str]:
     """Every symbol with stored candles — the desk covers more than the
     8-asset core universe, because OIL/XRPUSD signals exist too."""
+    # v5.255 — the same list, read by WALKING the symbol index: "the smallest symbol above the last one",
+    # one index probe per symbol. `SELECT DISTINCT symbol` reads every row of the candle table to name about
+    # thirty symbols — 4.4 s on the box (profile of 6 Dec 2026), paid by the desk, the Radar, the brain view
+    # and the recorder alike. Nothing is cached, so no caller learns of a new symbol later than before; the
+    # old read stays below as `_tracked_symbols_distinct`, the witness a test compares this against.
+    from sqlalchemy import func
+
+    out: list[str] = []
+    cur = None
+    while len(out) < _SYMBOL_WALK_CAP:
+        q = db.query(func.min(Candle.symbol))
+        if cur is not None:
+            q = q.filter(Candle.symbol > cur)
+        nxt = q.scalar()
+        if nxt is None:
+            return sorted(set(out))
+        out.append(nxt)
+        cur = nxt
+    return _tracked_symbols_distinct(db)         # a walk that does not end is not trusted: the plain read answers
+
+
+_SYMBOL_WALK_CAP = 2000
+
+
+def _tracked_symbols_distinct(db: Session) -> list[str]:
+    """The read `tracked_symbols` used until v5.255, kept as its witness and its fallback."""
     rows = db.query(Candle.symbol).distinct().all()
     return sorted({r[0] for r in rows})

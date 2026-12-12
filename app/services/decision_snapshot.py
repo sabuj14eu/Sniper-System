@@ -144,6 +144,19 @@ def build_decision_snapshot(db: Session, symbol: str, user_id: int | None = None
     # change a decision — market, news, freshness, macro and the session.
     # Excluded on purpose: decision/exposure/history (outputs and user
     # scope, not market state) and meta.ts (would break same-instant dedup).
+    # v5.2xx — append-only: WHICH fact is behind the plan's one word (services/plan_state). Display only; never gates.
+    try:
+        from app.services.plan_state import explain as _plan_state
+
+        ds["decision"].update(_plan_state(db, plan, now))
+    except Exception:
+        ds["decision"].update(plan_state_code="UNKNOWN", plan_state_reason="reason not available", plan_state_since=None,
+                              plan_state_since_basis=None, next_plan_at=None, next_plan_note="NOT KNOWN")
+    # v5.255 — append-only: WHOSE alert the plan's row was (brain-door-v1), so a reader of the snapshot or the
+    # desk can name the sender beside the plan (TradingView Pine v18 / session caller / EA18 on MT5). null =
+    # the plan rests on no signal. Display only; outside the fingerprint like the rest of `decision`.
+    ds["decision"]["signal_rule"] = plan.get("signal_rule")
+    ds["decision"]["plan_sender"] = plan.get("plan_sender")
     ds["fingerprint"] = hashlib.sha256(
         json.dumps({"market": ds["market"], "news": ds["news"],
                     "freshness": ds["freshness"], "macro": ds["macro"],

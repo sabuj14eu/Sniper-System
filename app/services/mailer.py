@@ -65,8 +65,100 @@ def _send_brevo(to: str, subject: str, body: str, cfg: dict | None = None) -> bo
     )
     if resp.status_code >= 300:
         log.warning("brevo send failed %s: %s", resp.status_code, resp.text[:200])
+        _note(f"Brevo answered HTTP {resp.status_code}: {resp.text[:160]}")
         return False
+    _note(f"Brevo accepted the mail (HTTP {resp.status_code})")
     return True
+
+
+# v5.223 — THE LAST SEND IS A RECORD, NOT A LOG LINE. "Is the application
+# actually using the configured key?" could only be answered by reading the
+# container log at the right moment. Every send now leaves one row
+# (`email_last`: when, through what, accepted or refused and the provider's
+# own words; the recipient is masked, the key is never in it), and
+# /admin/email shows it. One row, overwritten: a witness, not an archive.
+_detail = ""
+
+
+def _note(text: str) -> None:
+    global _detail
+    _detail = text
+
+
+def _mask(addr: str) -> str:
+    name, _, domain = addr.partition("@")
+    return (name[:2] + "…@" + domain) if domain else addr[:3] + "…"
+
+
+def _record(to: str, subject: str, via: str, ok: bool) -> None:
+    import json
+    from datetime import datetime, timezone
+
+    try:
+        from app.database import SessionLocal
+        from app.models.platform import SystemSetting
+
+        value = json.dumps({"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ok": bool(ok),
+                            "via": via, "to": _mask(to), "subject": subject[:80], "detail": _detail[:200]})
+        db = SessionLocal()
+        try:
+            row = db.query(SystemSetting).filter_by(key="email_last").first()
+            if row is None:
+                db.add(SystemSetting(key="email_last", value=value))
+            else:
+                row.value = value
+            db.commit()
+        finally:
+            db.close()
+    except Exception as exc:                     # noqa: BLE001 — a record never breaks a send
+        log.warning("email_last not recorded: %s", exc)
+
+
+def last_send() -> dict:
+    """The newest send's record, or {} when none was ever recorded."""
+    import json
+
+    try:
+        from app.database import SessionLocal
+        from app.models.platform import SystemSetting
+
+        db = SessionLocal()
+        try:
+            row = db.query(SystemSetting).filter_by(key="email_last").first()
+        finally:
+            db.close()
+        return json.loads(row.value) if row and row.value else {}
+    except Exception:                            # noqa: BLE001
+        return {}
+
+
+def active_route() -> dict:
+    """Which provider and which key a send would use RIGHT NOW, by the same
+    order `send_email` decides in: the admin form's database row first, .env
+    second. {provider, source, has_key, from}; never the key."""
+    s = get_settings()
+    cfg = db_config()
+    if cfg.get("provider") == "brevo" and cfg.get("api_key"):
+        return {"provider": "brevo", "source": "admin form (database)", "has_key": True, "from": cfg.get("from") or s.email_from}
+    if cfg.get("provider") == "smtp" and cfg.get("smtp_host"):
+        return {"provider": "smtp", "source": "admin form (database)", "has_key": bool(cfg.get("api_key")), "from": cfg.get("from") or s.email_from}
+    if s.email_provider == "smtp" and s.smtp_host:
+        return {"provider": "smtp", "source": ".env (BB_SMTP_*)", "has_key": bool(s.smtp_password), "from": s.email_from}
+    if s.email_provider == "brevo" and s.brevo_api_key:
+        return {"provider": "brevo", "source": ".env (BB_BREVO_API_KEY)", "has_key": True, "from": s.email_from}
+    return {"provider": "none" if s.is_production else "console", "source": "nothing configured", "has_key": False,
+            "from": s.email_from}
+
+
+def active_brevo_key() -> str:
+    """The Brevo key a send would use, for the admin's on-demand check. Empty
+    when the active route is not Brevo. Returned to server code only."""
+    route = active_route()
+    if route["provider"] != "brevo":
+        return ""
+    if route["source"].startswith("admin form"):
+        return db_config().get("api_key", "")
+    return get_settings().brevo_api_key
 
 
 def db_config() -> dict:
@@ -107,20 +199,30 @@ def db_config() -> dict:
 def send_email(to: str, subject: str, body: str) -> bool:
     s = get_settings()
     cfg = db_config()
+    _note("")
+    via, ok = "none", False
     try:
         if cfg.get("provider") == "brevo" and cfg.get("api_key"):
-            return _send_brevo(to, subject, body, cfg)
-        if cfg.get("provider") == "smtp" and cfg.get("smtp_host"):
-            return _send_smtp(to, subject, body, cfg)
-        if s.email_provider == "smtp" and s.smtp_host:
-            return _send_smtp(to, subject, body)
-        if s.email_provider == "brevo" and s.brevo_api_key:
-            return _send_brevo(to, subject, body)
-        if s.is_production:
+            via = "brevo · admin form (database)"
+            ok = _send_brevo(to, subject, body, cfg)
+        elif cfg.get("provider") == "smtp" and cfg.get("smtp_host"):
+            via = "smtp · admin form (database)"
+            ok = _send_smtp(to, subject, body, cfg)
+        elif s.email_provider == "smtp" and s.smtp_host:
+            via = "smtp · .env"
+            ok = _send_smtp(to, subject, body)
+        elif s.email_provider == "brevo" and s.brevo_api_key:
+            via = "brevo · .env"
+            ok = _send_brevo(to, subject, body)
+        elif s.is_production:
             log.warning("email provider not configured; mail to %s dropped", to)
-            return False
-        print(f"[EMAIL→{to}] {subject}\n{body}")
-        return True
+            _note("no provider configured — the mail was dropped")
+        else:
+            print(f"[EMAIL→{to}] {subject}\n{body}")
+            return True                          # development console: nothing left the box, nothing to record
     except Exception as exc:  # never break a request over a mail failure
         log.warning("email send to %s failed: %s", to, exc)
-        return False
+        _note(f"{type(exc).__name__}: {str(exc)[:140]}")
+        ok = False
+    _record(to, subject, via, ok)
+    return ok

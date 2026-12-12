@@ -1,0 +1,100 @@
+{% extends "admin/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<h1 class="text-2xl font-bold text-white mb-1">🛡 Registration guard</h1>
+<p class="text-sm text-slate-500 mb-5">Every registration form post is judged before an account is created or an email is sent. A refused post writes one row
+  below and nothing else: no account, no verification email, no notice. A post that passes still has to verify its address, and you still approve it.</p>
+{% if msg %}<div class="bg-sky-500/10 border border-sky-500/30 text-sky-300 rounded-xl p-3 mb-4 text-sm">{{ msg }}</div>{% endif %}
+
+<div class="grid lg:grid-cols-3 gap-5 mb-6">
+  <div class="bg-slate-900 border {{ 'border-slate-800' if guard.open else 'border-rose-500/60' }} rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-2">Registration is
+      <span class="{{ 'text-emerald-400' if guard.open else 'text-rose-400' }}">{{ 'OPEN' if guard.open else 'CLOSED' }}</span></h3>
+    <p class="text-xs text-slate-500 mb-4">The emergency switch. Closed = the form is not shown and every post is refused on the server. Existing accounts keep working.</p>
+    <form method="post" action="/admin/registrations/switch"
+          onsubmit="return confirm('{{ 'CLOSE registration for everyone?' if guard.open else 'Open registration again?' }}')">
+      <input type="hidden" name="state" value="{{ 'off' if guard.open else 'on' }}">
+      <button class="{{ 'bg-rose-600 hover:bg-rose-500' if guard.open else 'bg-emerald-600 hover:bg-emerald-500' }} text-white font-bold px-5 py-2 rounded-xl">
+        {{ 'Close registration' if guard.open else 'Open registration' }}</button>
+    </form>
+  </div>
+  {% for label, w in guard.windows.items() %}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-2">Last {{ label }}</h3>
+    <div class="text-sm"><span class="text-emerald-400 font-semibold">{{ w.accepted }}</span> accepted (a code email was sent) ·
+      <span class="text-rose-400 font-semibold">{{ w.rejected }}</span> refused (nothing created, nothing sent)</div>
+    <div class="mt-2 text-xs text-slate-400">
+      {% for reason, n in w.reasons %}<span class="inline-block mr-3"><span class="font-mono text-slate-300">{{ reason }}</span> {{ n }}</span>{% else %}no refusals recorded{% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="grid lg:grid-cols-2 gap-5 mb-6">
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-2">Registered, address not verified yet ({{ unverified|length }})</h3>
+    <p class="text-xs text-slate-500 mb-3">These passed the guard and were sent a code, and nobody has typed it in. They have no access and you were not notified.
+      Removing them is your decision; each removal is audited and an account that owns anything is left alone.</p>
+    <div class="overflow-x-auto max-h-64 overflow-y-auto">
+    <table class="data w-full">
+    <tr><th>ID</th><th>Email</th><th>Name</th><th>Country</th><th>Registered (UTC)</th></tr>
+    {% for u in unverified %}
+    <tr><td><a class="text-brand" href="/admin/users/{{ u.id }}">{{ u.id }}</a></td><td class="font-mono">{{ u.email or u.phone }}</td>
+      <td>{{ u.name }}</td><td>{{ u.country }}</td><td>{{ u.created_at.strftime('%Y-%m-%d %H:%M') }}</td></tr>
+    {% else %}<tr><td colspan="5" class="text-slate-500 text-center py-3">None.</td></tr>{% endfor %}
+    </table></div>
+    <form method="post" action="/admin/registrations/clear-unverified" class="flex items-center gap-2 mt-3 text-sm"
+          onsubmit="return confirm('Remove the unverified registrations older than the number of days given?')">
+      <span class="text-slate-400">Remove those older than</span>
+      <input name="days" value="3" size="3" inputmode="numeric" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 w-14 text-center">
+      <span class="text-slate-400">days</span>
+      <button class="bg-slate-700 hover:bg-slate-600 rounded-lg px-3 py-1">Remove</button>
+    </form>
+  </div>
+
+  <form method="post" action="/admin/registrations/domains" class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <h3 class="font-semibold text-white mb-2">Email domains</h3>
+    <p class="text-xs text-slate-500 mb-3">{{ builtin }} disposable-mail domains are refused by the built-in list, and a domain that cannot receive mail
+      (no MX and no address record) is refused after asking DNS. Add your own below, one per line or separated by spaces.</p>
+    <label class="block text-xs text-slate-400 mb-2">Also refuse these domains
+      <textarea name="blocked" rows="3" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-white">{{ blocked }}</textarea></label>
+    <label class="block text-xs text-slate-400 mb-3">Always accept these domains (overrides every domain check above)
+      <textarea name="allowed" rows="2" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-white">{{ allowed }}</textarea></label>
+    <button class="bg-slate-700 hover:bg-slate-600 rounded-lg px-4 py-1.5 text-sm">Save lists</button>
+    <p class="text-[11px] text-slate-500 mt-3">Limits in force: {{ limits.IP_ATTEMPTS_HOUR }} posts per network address per hour · {{ limits.IP_ACCEPTED_DAY }} accepted registrations per address per day ·
+      one email address named at most {{ limits.EMAIL_ATTEMPTS_DAY }} times a day · at most {{ limits.MAIL_CAP_HOUR }} verification emails an hour for the whole platform.</p>
+  </form>
+</div>
+
+{% if guard.top_ips %}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6 text-sm">
+  <span class="text-slate-500">Most refused network addresses, last 24 h:</span>
+  {% for ip, n in guard.top_ips %}<span class="inline-block ml-3 font-mono text-slate-300">{{ ip or '?' }} <span class="text-rose-400">×{{ n }}</span></span>{% endfor %}
+</div>
+{% endif %}
+
+<h3 class="font-semibold text-white mb-2">The last {{ attempts|length }} form posts the guard judged</h3>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+<table class="data w-full">
+<tr><th>#</th><th>When (UTC)</th><th>Result</th><th>Reason</th><th>Email typed</th><th>Network address</th><th>Detail</th><th>Browser</th></tr>
+{% for a in attempts %}
+<tr>
+  <td class="text-slate-500">R-{{ a.id }}</td>
+  <td class="whitespace-nowrap">{{ a.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+  <td>{{ badge(a.outcome, 'green' if a.outcome == 'accepted' else 'red') }}</td>
+  <td class="font-mono">{{ a.reason or '—' }}</td>
+  <td class="font-mono max-w-xs truncate" title="{{ a.email }}">{{ a.email or '—' }}</td>
+  <td class="font-mono">{{ a.ip }}</td>
+  <td class="max-w-xs truncate" title="{{ a.detail }}">{{ a.detail }}{% if a.user_id %} <a class="text-brand" href="/admin/users/{{ a.user_id }}">user #{{ a.user_id }}</a>{% endif %}</td>
+  <td class="max-w-[14rem] truncate text-slate-500" title="{{ a.user_agent }}">{{ a.user_agent }}</td>
+</tr>
+{% else %}
+<tr><td colspan="8" class="text-slate-500 text-center py-4">No registration post has been judged since 5.224 was installed.</td></tr>
+{% endfor %}
+</table>
+</div>
+<p class="text-[11px] text-slate-500 mt-3">Reasons: <span class="font-mono">honeypot</span> a hidden field was filled · <span class="font-mono">no_ticket / bad_ticket / ticket_expired / replay</span> the form's signed ticket was missing, forged, old or reused ·
+  <span class="font-mono">too_fast</span> posted sooner than a person can type · <span class="font-mono">pow</span> the page's script was not run · <span class="font-mono">captcha</span> wrong answer to the question ·
+  <span class="font-mono">email_*</span> the address is malformed, reserved, disposable, blocked by you, or its domain cannot receive mail · <span class="font-mono">rate_* / mail_cap / flood</span> a limit was reached ·
+  <span class="font-mono">closed</span> the switch was off.</p>
+{% endblock %}

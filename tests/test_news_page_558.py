@@ -126,7 +126,7 @@ def test_the_desk_shows_a_summary_and_no_headlines(db, user_client):
     try:
         _track(s, "OIL", "t558")
         _put(db, MOSCOW)
-        page = user_client.get("/desk?symbol=OIL")
+        page = user_client.get("/desk/context?symbol=OIL")
         assert page.status_code == 200
         assert "📰 NEWS CONTEXT" in page.text
         assert "View News" in page.text
@@ -550,7 +550,7 @@ def test_a_paper_lane_is_visibly_not_executable(db, user_client):
     try:
         _track(s, "OIL", "t558d")
         _put(db, MOSCOW)
-        page = user_client.get("/desk?symbol=OIL").text
+        page = user_client.get("/desk?view=full&symbol=OIL").text
 
         # Every research lane is labelled PAPER...
         assert "PAPER" in page

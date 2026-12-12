@@ -57,6 +57,8 @@ existing engines (auto-v1, scalp/session/swing-v1) are untouched.
 """
 from __future__ import annotations
 
+from app.services.lane_words import V2_LANE_ENGINES      # JOB 4: v1 readers never read v2-lane rows
+
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
@@ -373,7 +375,8 @@ def evidence(db: Session, symbol: str, state: str, engine: str | None = None, li
     # max(id) query decides, never a clock. Before this, every /live render
     # pulled up to `limit` JSON rows per asset per minute for a number that
     # changes only when the collector evaluates an observation.
-    base = db.query(LaneObservation).filter(LaneObservation.symbol == symbol,
+    base = db.query(LaneObservation).filter(LaneObservation.engine.notin_(V2_LANE_ENGINES),
+                                            LaneObservation.symbol == symbol,
                                             LaneObservation.decision != "WAIT",
                                             LaneObservation.evaluated_at.isnot(None))
     if engine:

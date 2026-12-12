@@ -42,7 +42,7 @@ def test_outlook_source_kind_and_superseded_author(client, user_client):
         assert "auto-weekly-v1" in b["source"]
         # the human it superseded stays visible as history
         assert b["superseded"]["source"] == "shyam"
-        page = user_client.get("/desk?symbol=ETH").text
+        page = user_client.get("/desk/context?symbol=ETH").text
         assert "🤖 AUTO —" in page and "supersedes shyam" in page
     finally:
         db.query(Outlook).filter_by(symbol="ETH").delete()

@@ -75,11 +75,11 @@ def _epoch(ts) -> int:
 
 
 # ── DST: the assumption underneath every grid test in this module ──────
-# The broker runs EET/EEST — UTC+2 in winter, UTC+3 in summer — and MT5
-# returns HISTORICAL bars in server wall-clock time, which carries that
-# seasonal change. The reporter subtracts ONE scalar offset from every
-# bar of a deep backfill, so a 5000-bar run is an hour wrong for every
-# bar from the opposite season EVEN WHEN DETECTION SUCCEEDS.
+# The broker's server keeps NEW YORK + 7 HOURS — UTC+3 while the US is on
+# summer time, UTC+2 after — and MT5 returns HISTORICAL bars in server
+# wall-clock time, which carries that seasonal change. A scalar offset
+# subtracted from a deep backfill is an hour wrong for every bar from the
+# opposite season EVEN WHEN DETECTION SUCCEEDS.
 #
 # That cuts both ways, and both ways are dangerous:
 #   (a) A season-aware (CORRECT) series has TWO daily grids across the
@@ -92,34 +92,29 @@ def _epoch(ts) -> int:
 #       half the year. Internal consistency is not correctness.
 # So season_check() below is the test that actually matters, and until a
 # human reads it, purging is BLOCKED — see audit()["purge_block"].
-EU_DST_START_MONTH, EU_DST_END_MONTH = 3, 10   # last Sunday, 01:00 UTC
-TRANSITION_GUARD_S = 7200   # ignore bars within 2h of a switch
+#
+# v5.213 — THE CALENDAR ITSELF WAS WRONG, AND THIS MODULE SHARED THE
+# ERROR. Until 2026-11-21 "summer" here meant EUROPEAN summer time (last
+# Sunday of March to last Sunday of October), because the broker was
+# believed to run EET/EEST. The reporter's log shows the server changing
+# on 1 November 2026, the US date. In the weeks between the two
+# calendars (about three each March, one each autumn) this module called
+# a bar stamped ONE HOUR LATE "right" and the correctly stamped copy
+# "wrong" — a repair built on it would have deleted the right rows. The
+# rule now lives in ONE place, app/services/broker_clock.py, and this
+# module only asks it.
+from app.services import broker_clock
 
-
-def _last_sunday(year: int, month: int) -> int:
-    """Day-of-month of the last Sunday (EU DST switches then, 01:00 UTC)."""
-    import calendar
-
-    last = calendar.monthrange(year, month)[1]
-    # weekday(): Monday=0 … Sunday=6
-    return last - ((calendar.weekday(year, month, last) + 1) % 7)
+TRANSITION_GUARD_S = broker_clock.GUARD_S   # ignore bars within 2h of a switch
 
 
 def is_summer(ts) -> bool | None:
-    """EEST (UTC+3) or EET (UTC+2)? None near a switch, where an hour of
-    uncertainty in the stamp makes the answer itself uncertain."""
-    from datetime import datetime, timezone
-
-    ts = aware(ts)          # SQLite hands back naive datetimes
-    y = ts.year
-    start = datetime(y, EU_DST_START_MONTH, _last_sunday(y, EU_DST_START_MONTH),
-                     1, tzinfo=timezone.utc)
-    end = datetime(y, EU_DST_END_MONTH, _last_sunday(y, EU_DST_END_MONTH),
-                   1, tzinfo=timezone.utc)
-    for edge in (start, end):
-        if abs((ts - edge).total_seconds()) <= TRANSITION_GUARD_S:
-            return None
-    return start <= ts < end
+    """Is the broker's server on UTC+3 (True) or UTC+2 (False) at this
+    instant? None near a switch, where an hour of uncertainty in the
+    stamp makes the answer itself uncertain. "Summer" is the BROKER's
+    summer — New York's calendar — not Europe's (v5.213)."""
+    word = broker_clock.season(ts, TRANSITION_GUARD_S)
+    return None if word is None else word == "summer"
 
 
 def season_check(db: Session, symbol: str, tf: str) -> dict:
@@ -162,7 +157,7 @@ def season_check(db: Session, symbol: str, tf: str) -> dict:
 
     if not summer or not winter:
         return {**out, "state": "SINGLE_SEASON",
-                "note": "this series does not span both EET and EEST, so "
+                "note": "this series does not span both broker seasons (UTC+3 and UTC+2), so "
                         "the seasonal question cannot be answered from it"}
     s_dom = summer.most_common(1)[0][0]
     w_dom = winter.most_common(1)[0][0]
@@ -358,7 +353,7 @@ def shift_direction(grid_reports: list[dict]) -> dict:
                     f"each twin is the one to delete"}
 
 
-BROKER_TZ_NAME = "Europe/Athens"     # EET/EEST, the broker's own rules
+BROKER_TZ_NAME = broker_clock.NAME     # New York + 7 h — the broker's own rule
 
 
 def expected_residues(tf: str) -> dict:
@@ -369,17 +364,18 @@ def expected_residues(tf: str) -> dict:
     (7200s) is the same slot a summer bar shifted +1h occupies. Purging
     "off-grid" rows at any point in a rebuild therefore deletes bars a
     correct run either needs or has already written."""
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
+    from datetime import datetime, timezone
 
     period = PERIOD_S.get(tf, 0)
     if not period:
         return {"tf": tf, "summer": None, "winter": None}
-    tz = ZoneInfo(BROKER_TZ_NAME)
     res = {}
     for label, day in (("summer", datetime(2026, 6, 15)),
                        ("winter", datetime(2026, 1, 15))):
-        res[label] = int(day.replace(tzinfo=tz).timestamp()) % period
+        # server midnight, as MT5 hands it back: a value whose UTC
+        # rendering is the wall clock
+        wall = int(day.replace(tzinfo=timezone.utc).timestamp())
+        res[label] = broker_clock.wall_to_utc(wall) % period
     return {"tf": tf, "period": period, **res}
 
 
@@ -502,7 +498,7 @@ def audit(db: Session, symbols: list[str], tfs: list[str] | None = None,
             "the DST question is live here: " +
             "; ".join(f"{s['symbol']} {s['tf']} {s['state']}"
                       for s in bad_seasons[:6]) +
-            ". Under EET/EEST a correct series has TWO grids and a "
+            ". Under the broker's two seasons a correct series has TWO grids and a "
             "scalar-converted one has a single wrong grid, so off-grid "
             "is not proof of corruption until this is resolved")
     if offgrid_seasons and len(offgrid_seasons) > 1:
@@ -773,6 +769,258 @@ def wipe_series(db: Session, symbol: str, tf: str, dry_run: bool = True,
     q.delete(synchronize_session=False)
     db.commit()
     return {**out, "deleted": n}
+
+
+# ── v5.215 — THE PROOF A REPAIR NEEDS: IS THIS WRONG-STAMP ROW A COPY? ──
+#
+# After the broker's clock was understood (v5.213) and the bot side
+# back-filled 4h and 1d for thirteen instruments on the corrected reporter
+# (2026-11-21, 211,493 bars), every series holds its bars on the right
+# stamp AND, beside them, the old rows on a wrong one: an hour early
+# (winter bars converted with the summer offset), an hour late (the gap
+# weeks through Europe/Athens, and the 2026-08-20 incident), or two to
+# three hours late (written with no offset at all).
+#
+# A wrong-stamp row may be removed ONLY when it is proven to be a copy:
+#   - its stamp is off the grid the broker's clock gives: by season where
+#     the season is decided, and within two hours of a clock change (where
+#     it is not) by the rule itself — is this a stamp the corrected
+#     reporter writes? (v5.216; until then such rows were left unjudged);
+#   - a row exists at one of the four distances a wrong offset produces,
+#     that row IS on the right grid, and all FIVE values are identical.
+# Then the bar loses nothing: the same five numbers stay, on the stamp
+# the best-known rule gives. A row with no such partner, or whose partner
+# holds another value, is LEFT and named — never judged here.
+#
+# 4h and 1d only. On 1h and below a one-hour shift lands on another bar's
+# slot, so "off the grid" does not exist and this proof cannot tell a late
+# bar from a right one. It refuses those timeframes rather than guess.
+#
+# This function only READS. The deletion is `purge_ids`, with the ids
+# this function proved — it never selects its own victims.
+COPY_SHIFTS_S = (3600, -3600, -7200, -10800)
+COPY_PROOF_TFS = ("4h", "1d")
+_FIVE = ("open", "high", "low", "close", "volume")
+
+
+# v5.221 — WHAT MAY STAND IN FOR "THE SAME BAR". The default is unchanged: five identical values. Two wider
+# rules exist for ONE named series at a time, on Shyam's word (DXY, 2026-11-22: "please finish this also"),
+# because DXY's wrong-stamp rows have a right-stamp partner that holds the same prices and another tick
+# count (43 rows), or another open or low as well (4 daily rows):
+#   prices   the partner holds the same open, high, low and close; the volume may differ
+#   partner  a right-stamp partner EXISTS; whatever it holds, the slot keeps a bar. The wrong-stamp row is
+#            SUPERSEDED, not a copy: both rows' values are returned so they are printed before anything goes.
+# A row with NO partner is never removable under any rule.
+COPY_RULES = ("five", "prices", "partner")
+
+
+def copy_proof(db: Session, symbol: str, tf: str, rule: str = "five") -> dict:
+    """Every wrong-stamp row of one series, sorted into: a proven copy
+    (its id is returned), a row whose partner holds another value, a row
+    with no partner. Reads only."""
+    if rule not in COPY_RULES:
+        raise ValueError(f"copy_proof rule must be one of {', '.join(COPY_RULES)} (got {rule!r})")
+    if not symbol or not tf:
+        raise ValueError("copy_proof needs an explicit symbol AND timeframe "
+                         "— there is no sweep-everything mode")
+    if tf not in COPY_PROOF_TFS:
+        raise ValueError(f"copy_proof reads {' and '.join(COPY_PROOF_TFS)} only: on {tf} a one-hour shift "
+                         f"lands on another bar's slot, and a late bar cannot be told from a right one")
+    from collections import Counter
+
+    rows = _rows(db, symbol, tf)
+    period, exp = PERIOD_S[tf], expected_residues(tf)
+    by_ts = {_epoch(r.ts): r for r in rows}
+
+    def season_of(e):
+        word = is_summer(by_ts[e].ts)
+        return None if word is None else ("summer" if word else "winter")
+
+    def on_rule_grid(e):
+        # v5.216 — BESIDE A CLOCK CHANGE the season is undecided, so the residue test
+        # cannot speak. The rule itself still can: a stamp is one the corrected reporter
+        # writes iff its server wall clock is a bar boundary AND converting that wall
+        # clock back gives the same instant (the second pass through the hour that
+        # occurs twice fails this, as it fails in the reporter).
+        from datetime import datetime, timezone
+
+        wall = e + broker_clock.offset_s(datetime.fromtimestamp(e, tz=timezone.utc))
+        return wall % period == 0 and broker_clock.wall_to_utc(wall) == e
+
+    def on_grid(e):
+        word = season_of(e)
+        return on_rule_grid(e) if word is None else e % period == exp[word]
+
+    def five(r):
+        return (r.open, r.high, r.low, r.close, float(r.volume or 0))
+
+    right = undecided = 0
+    copies, kinds, differs, examples, superseded = [], Counter(), Counter(), [], []
+    for e, r in by_ts.items():
+        word = season_of(e)
+        if on_grid(e):
+            right += 1
+            continue
+        beside = word is None
+        label = f"{'beside a clock change' if beside else word} at {e % period}"
+        partners = [(d, by_ts[e + d]) for d in COPY_SHIFTS_S if (e + d) in by_ts and on_grid(e + d)]
+        same = [d for d, p in partners if five(p) == five(r)]
+        if same:
+            copies.append(r.id)
+            kinds[f"{label}: COPY of the bar {same[0]:+d}s away"] += 1
+            continue
+        if rule != "five" and partners:
+            same_px = [d for d, p in partners if five(p)[:4] == five(r)[:4]]
+            if same_px:
+                copies.append(r.id)
+                kinds[f"{label}: SAME PRICES as the bar {same_px[0]:+d}s away, another volume (rule {rule})"] += 1
+                continue
+            if rule == "partner":
+                d, p = partners[0]
+                which = "+".join(name for name, a, b in zip(_FIVE, five(r), five(p)) if a != b)
+                copies.append(r.id)
+                kinds[f"{label}: SUPERSEDED by the bar {d:+d}s away, which holds another {which.upper()} "
+                      f"(rule partner)"] += 1
+                superseded.append({"ts": r.ts, "removed": five(r), "kept_ts": p.ts, "kept": five(p), "differs": which})
+                continue
+        if beside:
+            undecided += 1          # beside a clock change AND not a proven copy: left
+        if partners:
+            p = partners[0][1]
+            which = "+".join(name for name, a, b in zip(_FIVE, five(r), five(p)) if a != b)
+            differs[which] += 1
+            kinds[f"{label}: PARTNER HAS ANOTHER {which.upper()}"] += 1
+        else:
+            kinds[f"{label}: NO PARTNER"] += 1
+        if len(examples) < 5:
+            examples.append({"ts": r.ts, "close": r.close, "partner": bool(partners)})
+    wrong = sum(kinds.values())
+    left = wrong - len(copies)
+    return {"symbol": symbol, "tf": tf, "rows": len(rows), "right": right, "undecided": undecided,
+            "wrong": wrong, "copies": copies, "not_copy": left, "kinds": dict(sorted(kinds.items())),
+            "differs": dict(differs), "examples": examples, "calendar": BROKER_TZ_NAME,
+            "rule": rule, "superseded": superseded,
+            "state": ("CLEAN" if wrong == 0 else "ALL_COPIES" if left == 0 else "SOME_NOT_COPIES")}
+
+
+# ── v5.221 — a series left under a RAW BROKER NAME beside the platform's own ──────────────────────
+#
+# On 2026-11-10 a back-fill ran before its receiver knew three broker names (BNBUSD, DE40, DOTUSD): about
+# 97,000 bars landed under the raw names. 5.199 then folded those names into BNB, GER40 and DOT, the
+# back-fill ran again, and the raw-name rows have been dead copies since — no page reads them, but anything
+# that lists distinct symbols shows three instruments that do not exist.
+#
+# WHAT MAKES A RAW-NAME ROW REMOVABLE. The ingest must fold the raw name into the canonical one TODAY
+# (`canonical_symbol`), so the row can never be written again; and the canonical series must hold THE SAME
+# BAR: the same timestamp and five identical values — or, on 1d and 4h only, the same five values one hour
+# away, which is where the candle repair of 21–22 November left the bar after it removed the late stamp.
+# A raw-name row whose bar the canonical series does not hold is the ONLY copy of that bar: it is never
+# removed here, it is counted and named.
+RAW_SHIFTS_S = (3600, -3600)
+# v5.222 — THE ONLY COPY OF A BAR IS MOVED, NOT DELETED. The dry run on the box (2026-11-22) left 163 raw-name
+# rows: every one the oldest hour of a fine-timeframe series, because the canonical back-fill ran about an
+# hour after the raw one with the same depth. They are real bars of the same instrument that the canonical
+# series lacks. `movable` names the ones that may take the canonical name:
+#   * the canonical series has no bar on that stamp (so nothing is overwritten and the key stays unique);
+#   * NOT on 1d or 4h — there a lone row may be a late-stamp bar, and the candle repair decides those;
+#   * stamped while the OLD reporter's calendar (Europe) and the broker's (New York + 7 h) agreed. In the
+#     weeks between the two clock changes the old stamp is an hour late, and a late bar on a fine timeframe
+#     cannot be told from a right one — such a row is left under the raw name and named.
+OLD_REPORTER_TZ = "Europe/Athens"
+
+
+def stamp_is_calendar_safe(ts) -> bool:
+    """True when the reporter that wrote before 1.12.0 and the broker's real clock give this instant the same
+    offset — outside the gap weeks. Anything undecided is not safe."""
+    from datetime import timezone as _tz
+    from zoneinfo import ZoneInfo
+
+    try:
+        at = ts if ts.tzinfo else ts.replace(tzinfo=_tz.utc)
+        old = int(at.astimezone(ZoneInfo(OLD_REPORTER_TZ)).utcoffset().total_seconds())
+        return old == int(broker_clock.offset_s(at))
+    except Exception:                                 # noqa: BLE001 — undecided is never "safe"
+        return False
+
+
+def raw_name_proof(db: Session, raw: str, canonical: str, rule: str = "five") -> dict:
+    """Per timeframe: how many rows under `raw` are copies of a bar the `canonical` series holds, and the
+    ids of those. Reads only. rule "prices" also accepts a canonical bar with the same four prices and
+    another volume; there is no wider rule here."""
+    from collections import Counter
+
+    from app.routers.webhooks import canonical_symbol
+
+    raw, canonical = (raw or "").strip().upper(), (canonical or "").strip().upper()
+    if rule not in ("five", "prices"):
+        raise ValueError("raw_name_proof rule must be five or prices")
+    if not raw or not canonical or raw == canonical:
+        raise ValueError("raw_name_proof needs a raw name and a different canonical name")
+    folds = canonical_symbol(raw)
+    if folds != canonical:
+        return {"raw": raw, "canonical": canonical, "refused": (
+            f"the ingest folds {raw} into {folds}, not {canonical} — "
+            + ("it is not an alias at all, so rows can still arrive under it" if folds == raw else
+               "name the series it really folds into")), "tfs": [], "ids": []}
+
+    def cols(symbol, tf):
+        return (db.query(Candle.id, Candle.ts, Candle.open, Candle.high, Candle.low, Candle.close, Candle.volume)
+                .filter(Candle.symbol == symbol, Candle.tf == tf).all())
+
+    def five(r):
+        return (r[2], r[3], r[4], r[5], float(r[6] or 0))
+
+    ids, tfs, movable = [], [], []
+    for (tf,) in db.query(Candle.tf).filter(Candle.symbol == raw).distinct().order_by(Candle.tf).all():
+        canon = {_epoch(r[1]): five(r) for r in cols(canonical, tf)}
+        kinds, only, n, can_move = Counter(), [], 0, 0
+        for r in cols(raw, tf):
+            n += 1
+            e, v = _epoch(r[1]), five(r)
+            here = canon.get(e)
+            if here == v:
+                kinds["copy (same stamp, five values)"] += 1
+                ids.append(r[0])
+            elif here is not None and rule == "prices" and here[:4] == v[:4]:
+                kinds["same prices, another volume (rule prices)"] += 1
+                ids.append(r[0])
+            elif tf in COPY_PROOF_TFS and any(canon.get(e + d) == v for d in RAW_SHIFTS_S):
+                kinds["copy of the bar one hour away (the repaired stamp)"] += 1
+                ids.append(r[0])
+            elif here is not None:
+                which = "+".join(name for name, a, b in zip(_FIVE, v, here) if a != b)
+                kinds[f"LEFT — the canonical bar holds another {which.upper()}"] += 1
+            else:
+                kinds["LEFT — ONLY UNDER THE RAW NAME (the canonical series has no such bar)"] += 1
+                if len(only) < 3:
+                    only.append(r[1])
+                if tf not in COPY_PROOF_TFS and stamp_is_calendar_safe(r[1]):
+                    movable.append(r[0])
+                    can_move += 1
+        removable = sum(v for k, v in kinds.items() if not k.startswith("LEFT"))
+        tfs.append({"tf": tf, "rows": n, "canonical_rows": len(canon), "removable": removable,
+                    "left": n - removable, "kinds": dict(sorted(kinds.items())), "only_examples": only,
+                    "movable": can_move})
+    return {"raw": raw, "canonical": canonical, "refused": "", "rule": rule, "tfs": tfs, "ids": ids,
+            "movable": movable, "rows": sum(t["rows"] for t in tfs), "left": sum(t["left"] for t in tfs)}
+
+
+def move_to_canonical(db: Session, ids: list[int], canonical: str) -> int:
+    """Give exactly these rows the canonical name. Takes ids the proof produced (`movable`): rows that are
+    the only copy of their bar and whose stamp the canonical series does not hold. If a stamp has been
+    taken since the proof ran, the unique key refuses the whole batch and NOTHING is moved."""
+    from sqlalchemy.exc import IntegrityError
+
+    if not ids:
+        return 0
+    try:
+        n = (db.query(Candle).filter(Candle.id.in_(list(ids)))
+             .update({Candle.symbol: canonical}, synchronize_session=False))
+        db.commit()
+        return n
+    except IntegrityError:
+        db.rollback()
+        return 0
 
 
 def purge_ids(db: Session, ids: list[int]) -> int:
