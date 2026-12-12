@@ -17,6 +17,9 @@ services:
       # be able to read the same file or the gate blocks every wipe on a
       # backup that does in fact exist (2026-08-21).
       - ./backups:/backups:ro
+      # v5.202 — the Trading Academy book (PDF, source zip, evidence),
+      # READ-ONLY. Absent folder = the admin page says "not installed".
+      - ./academy:/srv/brotherbot/academy:ro
     depends_on:
       db:
         condition: service_healthy

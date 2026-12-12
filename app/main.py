@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.database import SessionLocal, init_db
 from app.deps import LoginRequired, login_redirect_handler
 from app.routers import (
+    academy,
     account_misc,
     accounts,
     admin,
@@ -241,7 +242,8 @@ for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, f
                stocks, stocks_api,    # v5.162 STOCK HUNTER pages + read-only API
                crypto_hunter, crypto_hunter_api,   # v5.185 CRYPTO HUNTER pages + read-only API (own namespace)
                feed,                 # v5.186 Signal Feed (read-only)
-               evidence_board):      # v5.197 Evidence Board (read-only; macro + geo evidence, kept apart)
+               evidence_board,       # v5.197 Evidence Board (read-only; macro + geo evidence, kept apart)
+               academy):             # v5.202 Trading Academy (admin menu; read-only files)
     app.include_router(module.router)
 
 

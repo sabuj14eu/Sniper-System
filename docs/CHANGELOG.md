@@ -1,3 +1,26 @@
+## 5.202 — TRADING ACADEMY in the admin menu (`/admin/academy`): the beginner's book, read-only, DRAFT until a person accepts it
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. No reporter change. One new
+admin page and one read-only file route. Nothing here writes, dispatches or routes.
+
+- **Why:** the SignalMesh Trading Academy (book PDF, source zip, completion evidence, terminology audit) needs one
+  place in the platform where an admin can open it.
+- **Menu:** `🎓 Trading Academy` in the admin sidebar, admin-only (`admin_user`).
+- **Files come from the box, not the image:** `BB_ACADEMY_DIR` (default `/srv/brotherbot/academy`), mounted READ-ONLY
+  by docker-compose from `./academy` beside `docker-compose.yml`. Folder absent = the page says NOT INSTALLED.
+- **Closed list:** only four named files are served (`SignalMesh-Trading-Academy.pdf`,
+  `SignalMesh-Trading-Academy-source.zip`, `docs/COMPLETION_EVIDENCE.md`, `docs/TERMINOLOGY_AUDIT.md`); no path from
+  the request reaches the filesystem. Each is shown with size and modified time (UTC).
+- **FINAL is a human decision, never inferred:** the page shows DRAFT — acceptance pending unless the first line of
+  `RELEASE_STATUS` in that folder is exactly `FINAL`. The beginner chart test and the second terminology reader are
+  still open, so it stays DRAFT.
+- **Deploy note:** `docker-compose.yml` gains a volume, so the app container must be RECREATED (`up -d app`), not only
+  restarted.
+- Tests: `tests/test_academy_5202.py` — menu entry, NOT INSTALLED, DRAFT by default, exact-FINAL rule, closed file
+  list (no other file, no traversal), admin-only.
+- Known, unrelated: `tests/test_exit_replay_5123.py::test_the_desk_says_how_many_v18_prints_were_set_aside` fails
+  with and without this change (pre-existing).
+
 ## 5.201 — READ API: one row per MT5 account (`GET /api/v1/accounts`); trade rows name their ticket, account and attributed signal
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. No reporter change. Read
