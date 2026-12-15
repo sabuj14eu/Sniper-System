@@ -1,3 +1,38 @@
+## 2026-12-15 (window S, 21:13 UTC) — W21 RUN BY HIM (VIX_Z6 -> VIX_F7, 21:02 UTC). BUILT ON HIS WORD: 5.280 / REPORTER 1.13.0, CONTRACTS ROLL BY THEMSELVES. NOT MERGED, NOT DEPLOYED.
+
+- **W21:** the change took (one name, 6 lines, one restart). **A stored VIX bar is NOT SEEN** until X4 read 1.
+- **5.280 (his word: "yes Build sir because manually monitor make mistake"):** the reporter follows a dated
+  contract forward on proof (two witnesses, twice in a row, forward only; no proof = as before). In pull request
+  200. **OPEN until:** his word to merge → Linux box updated to 5.280 → Windows box: both files fetched by hash,
+  `BrotherBotReporter` restarted → the `contract` lines read in its log. Proof of closure = those log lines.
+- **NOT SEEN, carried by the release:** the live terminal's behaviour at a roll (does the next contract exist
+  before the front dies; what a frozen contract's tick reads). The first real roll is VIX in January: read
+  `contract_rolls.log` and the log then. Until a real roll is witnessed this item stays here.
+- **Named, not changed:** a roll re-sends the newest 100 bars per timeframe from the new contract (the step sits
+  100 bars back on each timeframe) · the bias gate reads the stamp, not the bars · the V18 reporter service keeps
+  1.12.1 in memory until its own restart.
+
+## 2026-12-15 (window S, 20:46 UTC) — VIX: BLOCK W21 GIVEN ON HIS WORD (`VIX_Z6` -> `VIX_F7`), NOT YET RUN. MY "CALENDAR ACTUAL 0 OF 133" MEASURED THE WRONG COLUMN.
+
+- **OPEN until his W21 paste and X4:** VIX candles (dead since 14 Dec 21:59 UTC). `VIX_F7` is the name HE gave;
+  NOT SEEN by me in the terminal. A wrong name harms nothing: the log says "symbol not known". VIX rolls
+  monthly: this returns in January.
+- **CORRECTION:** X1 read 7 counted `economic_events.actual`, the feed's field, which nothing fills by design.
+  MT5's calendar values live in `mt5_calendar_values`; no block has read it. Whether MT5 delivers the actual is
+  **NOT SEEN** until X4 read 2. The line "the calendar's actual (0 of 133)" below is withdrawn as evidence
+  about MT5.
+- **His questions (outside calendar vendor; news impact scoring; signal performance with MFE/MAE):** answered
+  from the code in the blocks file, section "WHAT THE CODE SAYS". Not built: confirmed-versus-speculation for
+  headlines; MFE/MAE and market conditions on REAL trades. Both are builds: his word, after the freeze (6 Jan).
+  A paid calendar feed is his decision and waits for X4.
+- **His notes for the bot window were never sent** (his word). Nothing is waiting on the bot window now.
+- **HIS QUESTION (20:50 UTC): the contract names must solve themselves.** Recommended, NOT BUILT, his word needed:
+  the reporter picks the live `DXY_*` / `VIX_*` contract itself from the terminal (root name in the setting, two
+  witnesses, refuse on doubt); no admin page. First step = one read-only block on the Windows box. Blocks file,
+  last section.
+- Still open from below: the DXY hole on 1m / 5m / 15m · W18 never run · the roll by hand · the dead second row
+  of login 52901228.
+
 ## 2026-12-15 (window S, 19:34 UTC) — X3 READ: NO CUT, EVERY MINUTE HAS ITS BARS. DXY IS DONE AND WITNESSED. PULL REQUEST 189 MERGED ON HIS WORD ("Merge after all done"), DOCUMENTS ONLY. VIX STAYS OPEN.
 
 - **CLOSED, proof = X3 (19:31:33 UTC):** 29 symbols have a 1m bar for every minute 18:55 to 19:29; DXY among them.

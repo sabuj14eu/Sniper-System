@@ -2111,6 +2111,19 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   `DXY_H7`, one restart, 19:01 UTC), proved by X2 and X3. **A contract roll needs this by hand every quarter**
   (March next for DXY; VIX rolls monthly and is dead since 14 Dec, not fixed). The daily comparison cannot see a
   dead contract (it said MATCH).
+- **20:46 UTC — VIX and a correction.** Block W21 (`VIX_Z6` → `VIX_F7`, the name he gave; NOT SEEN by me in the
+  terminal) given on his word, not yet run; X4 (read-only) is ready for after it. **A COUNT OF AN EMPTY COLUMN
+  IS NOT A COUNT OF AN EMPTY SOURCE:** my "calendar actual 0 of 133" read `economic_events.actual`, the feed's
+  field, which nothing fills by design; MT5's calendar values live in `mt5_calendar_values`, never read by a
+  block of mine. Before a "0 of N", name which writer fills the column. His questions on outside vendors, news
+  impact scoring and signal performance are answered from the code in the blocks file; nothing was built.
+- **21:13 UTC — W21 run by him; 5.280 built on his word, NOT MERGED.** Reporter 1.13.0 follows a dated contract
+  forward by itself (CHANGELOG 5.280; README "Dated contracts roll by themselves"). The setting on the Windows
+  box is never rewritten and may name an old contract: **read the reporter's `contract` log line, not the
+  setting, to know what is pushed.** The rule was proved against a faked terminal only; the first real roll (VIX,
+  January) is the witness: `C:\brotherbot\contract_rolls.log`. Deploy order: Linux box first (it serves the
+  files), then the Windows fetch by hash. An agent-file release is a platform release: version, CHANGELOG, marker
+  test, the three reporter-version pins and the README's pinned compare hash all move together.
 - **Where the record is:** `docs/BLOCKS_2026-12-08_WINDOW_S.md`, the 15 DEC section (both notes, block X1 word for
   word, what it hides); OPEN_ITEMS, top entry.
 

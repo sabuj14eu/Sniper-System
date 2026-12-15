@@ -58,6 +58,34 @@ One VPS, one terminal, one reporter. For a second account (e.g. the v18
 executor's 52901228), repeat on that machine with its own API key — API keys
 belong to the platform user, so both accounts can live under one login.
 
+## Dated contracts roll by themselves (v1.13.0)
+
+`DXY_H7`, `VIX_F7` name ONE contract of a chain. When the broker moves on, the terminal either keeps the old
+name with its last quote frozen (DXY_Z6, 11 Dec 2026: four days of Friday's bars, every log line clean) or
+drops it (VIX_Z6, 14 Dec 2026: `symbol_select failed`). Since 1.13.0 the name in `BB_CANDLE_SYMBOLS` is a
+STARTING POINT: the reporter moves forward along the chain on proof and never rewrites the setting. The
+platform strips the contract code at its door, so every contract of a chain arrives as `DXY` / `VIX`.
+
+- **Proof = two witnesses compared between two contracts:** the last tick AND the newest 1m bar of the
+  current contract are both at least `BB_ROLL_LAG_S` (one hour) older than a later contract's. Both stamps are
+  the terminal's own clock. Two contracts of one product stop together at a break or a weekend, so a closed
+  market is never a roll. A name the terminal refuses is left for a later one that gives a tick and a 1m bar.
+- **Twice in a row** before anything moves; at start a dated symbol is HELD (no bars) until its first
+  confirmed answer, one to three cycles. **Forward only.** One witness alone, or the two disagreeing, decides
+  nothing.
+- **No proof, no move:** with nothing to compare against the configured name is pushed as before and the log
+  says `ASSUMED`. The worst case is the behaviour of 1.12.1.
+- **What you read in the log:** `contract DXY (setting DXY_H7, pushing DXY_H7): LIVE DXY_H7 — DXY_H7 and DXY_M7
+  both trade ... [DXY_H7: tick ..., 1m bar ... | DXY_M7: ...]` once per change of answer; a roll is
+  `CONTRACT ROLL DXY: DXY_H7 -> DXY_M7 — ...` and one line in `contract_rolls.log` beside the script.
+- **What a roll does to the series (the same as the hand edit it replaces):** the newest 100 bars of every
+  timeframe are re-sent from the new contract, so the price step between two contracts sits 100 bars back on
+  each timeframe. `contract_rolls.log` is where a study finds the dates.
+- **Side effect on the terminal:** the next three contracts of each chain are added to Market Watch (a quote
+  must be asked for to be compared). Nothing else is changed; no order call exists in this file.
+- `mt5_reporter.py backfill` and `mt5_compare.py` (1.1.2) use the same rule once, so they read the contract the
+  reporter pushes. Off switch: `BB_ROLL_AUTO=0`.
+
 ## Historical candle backfill (run once, then whenever you add symbols)
 
 The live push only sends ~100 recent bars per cycle. For the Quant Lab
@@ -112,7 +140,7 @@ typed at the Windows prompt (`/RP *`), never into a command or a chat.
 **W2 — fetch the tool, keep it only if its hash matches** (PowerShell, one line):
 
 ```powershell
-$want='3ad38c5c43f5c952e6b5b6854f6b982dce7fcf92807ef715987508815ea5e074'; $f='C:\brotherbot\mt5_compare.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-compare.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "HASH DIFFERS - nothing saved: $got"}
+$want='8dc19c3fb135a6e84537459ff5e007eb284f81677a451ec457fddaa7cd45c933'; $f='C:\brotherbot\mt5_compare.py'; Invoke-WebRequest https://app.signalmesh.dev/downloads/mt5-compare.py -OutFile "$f.new" -UseBasicParsing; $got=(Get-FileHash "$f.new" -Algorithm SHA256).Hash.ToLower(); if($got -eq $want){Move-Item -Force "$f.new" $f; "OK - tool saved, hash matches"}else{Remove-Item "$f.new"; "HASH DIFFERS - nothing saved: $got"}
 ```
 
 **W3a — the short run** (three symbols, 1m + 1h, 100 bars). Four lines, one at a time:
@@ -260,7 +288,7 @@ task does not point at `repair_run.cmd`, and when either tool file is not the ex
 those three files.
 
 ```powershell
-$r='b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf'; $c='3ad38c5c43f5c952e6b5b6854f6b982dce7fcf92807ef715987508815ea5e074'; $d='C:\brotherbot'; $t=(schtasks /Query /TN BBRepair /V /FO LIST 2>&1 | Out-String); $hr=(Get-FileHash "$d\mt5_repair.py" -Algorithm SHA256).Hash.ToLower(); $hc=(Get-FileHash "$d\mt5_compare.py" -Algorithm SHA256).Hash.ToLower(); if($t -notmatch 'repair_run\.cmd'){"STOPPED - the task BBRepair was not found, or it does not run repair_run.cmd. Nothing was written."}elseif($t -match '(?m)^Status:\s+Running'){"STOPPED - BBRepair is RUNNING now. Nothing was written. Wait, then paste this line again."}elseif($hr -ne $r -or $hc -ne $c){"STOPPED - a tool file is not the expected one. Nothing was written. repair $hr compare $hc"}else{$py='"C:\Program Files\Python311\python.exe" C:\brotherbot\'; $w=@('2026-10-25 --to 2026-11-01','2026-03-08 --to 2026-03-29','2025-10-26 --to 2025-11-02','2025-03-09 --to 2025-03-30'); $l=@('set PYTHONIOENCODING=utf-8'); foreach($x in $w){$l+=($py+'mt5_repair.py --service BrotherBotReporter --from '+$x+' >> C:\brotherbot\repair_proof.txt 2>&1')}; foreach($x in ($w+'2026-11-02 --to 2026-11-08')){$l+=($py+'mt5_compare.py --service BrotherBotReporter --tfs 1m,5m,15m,30m,1h --from '+$x+' >> C:\brotherbot\compare_proof.txt 2>&1')}; Remove-Item "$d\repair_proof.txt","$d\compare_proof.txt" -ErrorAction SilentlyContinue; Set-Content -Encoding ASCII "$d\repair_run.cmd" $l; "== the run file now reads: 4 repair lines, 5 compare lines, none with --apply =="; Get-Content "$d\repair_run.cmd"; if((Get-Content "$d\repair_run.cmd" | Out-String) -match '--apply'){"STOPPED - the word --apply is in the run file. NOT started."}else{schtasks /Run /TN BBRepair}}
+$r='b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf'; $c='8dc19c3fb135a6e84537459ff5e007eb284f81677a451ec457fddaa7cd45c933'; $d='C:\brotherbot'; $t=(schtasks /Query /TN BBRepair /V /FO LIST 2>&1 | Out-String); $hr=(Get-FileHash "$d\mt5_repair.py" -Algorithm SHA256).Hash.ToLower(); $hc=(Get-FileHash "$d\mt5_compare.py" -Algorithm SHA256).Hash.ToLower(); if($t -notmatch 'repair_run\.cmd'){"STOPPED - the task BBRepair was not found, or it does not run repair_run.cmd. Nothing was written."}elseif($t -match '(?m)^Status:\s+Running'){"STOPPED - BBRepair is RUNNING now. Nothing was written. Wait, then paste this line again."}elseif($hr -ne $r -or $hc -ne $c){"STOPPED - a tool file is not the expected one. Nothing was written. repair $hr compare $hc"}else{$py='"C:\Program Files\Python311\python.exe" C:\brotherbot\'; $w=@('2026-10-25 --to 2026-11-01','2026-03-08 --to 2026-03-29','2025-10-26 --to 2025-11-02','2025-03-09 --to 2025-03-30'); $l=@('set PYTHONIOENCODING=utf-8'); foreach($x in $w){$l+=($py+'mt5_repair.py --service BrotherBotReporter --from '+$x+' >> C:\brotherbot\repair_proof.txt 2>&1')}; foreach($x in ($w+'2026-11-02 --to 2026-11-08')){$l+=($py+'mt5_compare.py --service BrotherBotReporter --tfs 1m,5m,15m,30m,1h --from '+$x+' >> C:\brotherbot\compare_proof.txt 2>&1')}; Remove-Item "$d\repair_proof.txt","$d\compare_proof.txt" -ErrorAction SilentlyContinue; Set-Content -Encoding ASCII "$d\repair_run.cmd" $l; "== the run file now reads: 4 repair lines, 5 compare lines, none with --apply =="; Get-Content "$d\repair_run.cmd"; if((Get-Content "$d\repair_run.cmd" | Out-String) -match '--apply'){"STOPPED - the word --apply is in the run file. NOT started."}else{schtasks /Run /TN BBRepair}}
 ```
 
 Read it (wait while the first line says `Running`; the nine runs take a while):
@@ -354,6 +382,8 @@ missing column refuses the file whole. An empty cell is never sent as 0.
 | `BB_CLOCK_CHANGE_WINDOW_H` | `6` | Around a calendar change, a disagreement between calendar and terminal HOLDS candles for this long before it STOPS them |
 | `BB_LAST_BAR_GRACE_S` | `5` | Seconds after a bar's own end before the newest bar may be sent |
 | `BB_BROKER_UTC_OFFSET` | unset | Human pin replacing offset DETECTION only. Bars are always converted through the calendar; a pin the calendar has left stops candle pushes |
+| `BB_ROLL_AUTO` | `1` | v1.13.0. `1` = a symbol named with a contract code (`DXY_H7`, `VIX_F7`) is followed FORWARD to the next contract when the terminal proves it dead. `0` = push the configured name only, as before |
+| `BB_ROLL_LAG_S` | `3600` | How far BOTH the last tick and the newest 1m bar of a contract must trail a later contract's before it is called dead |
 
 ## Safety
 

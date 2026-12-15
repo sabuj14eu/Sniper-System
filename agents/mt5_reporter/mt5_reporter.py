@@ -32,6 +32,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import re
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -74,7 +75,7 @@ POST_RETRIES = int(os.environ.get("BB_POST_RETRIES", "3"))
 # Backoff 2s/4s/8s spans a container restart.
 RETRY_STATUSES = (429, 500, 502, 503, 504)
 CANDLE_SYMBOLS = [s.strip() for s in os.environ.get("BB_CANDLE_SYMBOLS", "").split(",") if s.strip()]
-REPORTER_VERSION = "1.12.1"
+REPORTER_VERSION = "1.13.0"
 SCRIPT_PATH = os.path.abspath(__file__)
 # ---------------------------------------------------------------------------
 
@@ -789,6 +790,285 @@ for _name in _TF_NAMES:
                     "(known: %s) — SKIPPED", _name, ", ".join(_TF_CONSTS))
 
 
+# ── CONTRACT ROLL (v1.13.0) ─────────────────────────────────────────────
+# A DATED CONTRACT DIES AND THE SETTING DOES NOT KNOW. BB_CANDLE_SYMBOLS
+# names `DXY_Z6`, `VIX_Z6`: one contract of a chain. When the broker moves
+# on, the terminal either keeps the old name with its last quote frozen
+# (DXY_Z6, 2026-12-11: this reporter pushed Friday's bars for four days
+# and every log line looked clean) or drops the name (VIX_Z6, 2026-12-14:
+# "symbol_select failed", 0 bars). Both times a person had to notice and
+# edit a registry value by hand, and that returns every month.
+#
+# So a configured name that ends in a contract code (`_H7`: month letter,
+# year digits — the same pattern the platform strips at its door, so
+# `DXY_H7` and `DXY_M7` both arrive as DXY) is a STARTING POINT, and this
+# reporter moves FORWARD along the chain when the terminal proves the
+# contract dead. The setting is never rewritten.
+#
+# THE RULE, and what each part is for:
+# 1. TWO WITNESSES, COMPARED WITH EACH OTHER. A contract is dead only when
+#    BOTH its last tick AND its newest 1m bar are at least ROLL_LAG_S older
+#    than a LATER contract's. Both stamps are the terminal's own server
+#    clock, so no offset is involved; and two contracts of one product
+#    share their trading hours, so across a daily break or a weekend they
+#    stop together and the lag is zero — a closed market is never a roll.
+#    One witness alone, or the two disagreeing, decides nothing.
+# 2. A NAME THE TERMINAL REFUSES is dead when a later contract gives a
+#    tick and a 1m bar. (That refusal already pushed 0 bars before 1.13.0.)
+# 3. TWICE IN A ROW. A verdict counts only after the same answer on
+#    ROLL_CONFIRM consecutive cycles; until the first one a dated symbol is
+#    HELD (no bars), so a restart never pushes a dead contract's bars over
+#    the live one's for a minute.
+# 4. FORWARD ONLY. Never an earlier contract than the one in the setting,
+#    never back from a confirmed one.
+# 5. NO PROOF, NO MOVE. With nothing to compare against, the configured
+#    (or last confirmed) name is pushed exactly as before 1.13.0 and the
+#    log says the contract is ASSUMED. Worst case = the old behaviour.
+# A wrong pick would write another contract's prices under the same name;
+# that is why every doubt above resolves to "stay".
+# WHAT A ROLL DOES TO THE SERIES (unchanged from a hand edit): the newest
+# 100 bars of each timeframe are re-sent from the new contract, so the
+# price step between the two contracts sits 100 bars back on each
+# timeframe. Every roll is written to contract_rolls.log beside this file.
+# Off switch: BB_ROLL_AUTO=0.
+CONTRACT_RE = re.compile(r"^(.+)_([FGHJKMNQUVXZ])(\d{1,2})$")
+_MONTH_CODES = "FGHJKMNQUVXZ"
+ROLL_AUTO = os.environ.get("BB_ROLL_AUTO", "1") == "1"
+ROLL_LAG_S = int(os.environ.get("BB_ROLL_LAG_S", "3600"))
+ROLL_BAR_SLACK_S = 120          # a 1m bar opens up to a minute before its last tick
+ROLL_LOOKAHEAD = 3              # later contracts asked per symbol
+ROLL_CONFIRM = 2                # equal verdicts in a row before a proven answer counts
+ROLL_CONFIRM_ASSUMED = 3        # ... before an unproven "stay" counts (a just-added contract needs a moment to quote)
+ROLL_START_HOLD = 5             # cycles a dated symbol may stay unconfirmed before its configured name is pushed as before
+ROLL_LOG = os.environ.get("BB_ROLL_LOG", "") or os.path.join(os.path.dirname(SCRIPT_PATH), "contract_rolls.log")
+LIVE, ASSUMED, UNDECIDED = "LIVE", "ASSUMED", "UNDECIDED"
+_CONTRACT: dict = {}            # configured name -> confirmed name
+_CONTRACT_PENDING: dict = {}    # configured name -> [status, name, times seen in a row]
+_CONTRACT_CYCLES: dict = {}     # configured name -> cycles since this process started
+_CONTRACT_SAID: dict = {}       # configured name -> the last line logged about it
+
+
+def contract_key(name: str, now_year: int | None = None):
+    """(root, year, month 0-11) of a dated contract name, or None. One year
+    digit means the year nearest to now that ends in it."""
+    m = CONTRACT_RE.match(str(name or ""))
+    if not m:
+        return None
+    root, code, digits = m.group(1), m.group(2), m.group(3)
+    if now_year is None:
+        now_year = datetime.now(timezone.utc).year
+    if len(digits) == 2:
+        year = 2000 + int(digits)
+    else:
+        base = now_year - now_year % 10 + int(digits)
+        year = min((base - 10, base, base + 10), key=lambda y: abs(y - now_year))
+    return root, year, _MONTH_CODES.index(code)
+
+
+def choose_contract(configured: str, listed, ticks: dict, bars: dict,
+                    lag_s: int | None = None, now_year: int | None = None) -> tuple:
+    """PURE. Which contract of `configured`'s chain is live, from what the
+    terminal said: `listed` = the names it agreed to select, `ticks` = last
+    tick time per name, `bars` = newest 1m bar time per name (0 = none; all
+    in the terminal's own server clock). Returns (status, name, why):
+    LIVE = proven by comparison; ASSUMED = nothing to compare with, the
+    configured name stands; UNDECIDED = the witnesses do not allow an
+    answer (name is None)."""
+    lag = ROLL_LAG_S if lag_s is None else lag_s
+    key = contract_key(configured, now_year)
+    if key is None:
+        return LIVE, configured, "not a dated contract"
+    have = set(listed or [])
+    later = []
+    for n in have:
+        k = contract_key(n, now_year)
+        if k and k[0] == key[0] and k[1:] > key[1:]:
+            later.append((k[1:], n))
+    chain = [n for _k, n in sorted(later)][:ROLL_LOOKAHEAD]
+    if not chain:
+        return ASSUMED, configured, f"the terminal offers no later contract of {key[0]}"
+    cur, moved = configured, []
+    for nxt in chain:
+        tn, bn = int(ticks.get(nxt) or 0), int(bars.get(nxt) or 0)
+        answers = tn > 0 and bn > 0
+        if cur not in have:
+            if not answers:
+                return UNDECIDED, None, (f"the terminal refuses {cur} and {nxt} gives "
+                                         f"no tick or no 1m bar yet")
+            moved.append(f"the terminal refuses {cur}; {nxt} gives a tick and a 1m bar")
+            cur = nxt
+            continue
+        if not answers:
+            why = f"{nxt} gives no tick or no 1m bar, so {cur} cannot be compared"
+            return (LIVE if moved else ASSUMED), cur, "; ".join(moved + [why])
+        tc, bc = int(ticks.get(cur) or 0), int(bars.get(cur) or 0)
+        tick_dead = tc <= 0 or tn - tc >= lag
+        bar_dead = bc <= 0 or bn - bc >= lag - ROLL_BAR_SLACK_S
+        if tick_dead and bar_dead:
+            moved.append(f"{cur} is behind {nxt} by "
+                         f"{'no tick at all' if tc <= 0 else str(tn - tc) + 's of ticks'} and "
+                         f"{'no 1m bar at all' if bc <= 0 else str(bn - bc) + 's of 1m bars'}")
+            cur = nxt
+            continue
+        if tick_dead or bar_dead:
+            return UNDECIDED, None, (
+                f"the two witnesses disagree about {cur} against {nxt}: ticks "
+                f"{'none' if tc <= 0 else str(tn - tc) + 's'} behind, 1m bars "
+                f"{'none' if bc <= 0 else str(bn - bc) + 's'} behind")
+        return LIVE, cur, "; ".join(moved + [f"{cur} and {nxt} both trade "
+                                             f"(ticks {tn - tc}s apart)"])
+    return LIVE, cur, "; ".join(moved)
+
+
+def contract_witnesses(configured: str) -> tuple:
+    """Ask the terminal about `configured` and the next contracts of its
+    chain: (listed, ticks, bars) for choose_contract. Reads only — except
+    that asking for a quote puts the later contracts into Market Watch."""
+    key = contract_key(configured)
+    root = key[0]
+    names = set()
+    try:
+        for s in (mt5.symbols_get(group=f"{root}_*") or []):
+            names.add(str(getattr(s, "name", "")))
+    except Exception as exc:  # noqa: BLE001 — a terminal that cannot list is a fact, not a crash
+        log.warning("contract %s: the terminal could not list %s_* (%s)", configured, root, exc)
+    if not names:
+        # No list (an older terminal, or a filter it does not take): ask
+        # for the next 18 monthly names one by one instead.
+        year, month = key[1], key[2]
+        for _ in range(18):
+            month += 1
+            if month == 12:
+                year, month = year + 1, 0
+            for digits in (str(year % 10), f"{year % 100:02d}"):
+                name = f"{root}_{_MONTH_CODES[month]}{digits}"
+                if mt5.symbol_info(name) is not None:
+                    names.add(name)
+    later = []
+    for n in names:
+        k = contract_key(n)
+        if k and k[0] == root and k[1:] > key[1:]:
+            later.append((k[1:], n))
+    asked = [configured] + [n for _k, n in sorted(later)][:ROLL_LOOKAHEAD]
+    listed, ticks, bars = [], {}, {}
+    for n in asked:
+        if not mt5.symbol_select(n, True):
+            continue
+        listed.append(n)
+        tick = mt5.symbol_info_tick(n)
+        ticks[n] = int(getattr(tick, "time", 0) or 0) if tick else 0
+        rates = mt5.copy_rates_from_pos(n, _TF_CONSTS.get("1m"), 0, 1)
+        bars[n] = int(rates[-1]["time"]) if rates is not None and len(rates) else 0
+    return listed, ticks, bars
+
+
+def _server_clock(t: int) -> str:
+    return (datetime.fromtimestamp(int(t), timezone.utc).strftime("%m-%d %H:%M:%S")
+            if t else "none")
+
+
+def _record_roll(configured: str, was: str, now_name: str, why: str) -> None:
+    line = "\t".join((datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+                      configured, was, now_name, why))
+    try:
+        with open(ROLL_LOG, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError as exc:
+        log.warning("contract roll could not be written to %s (%s)", ROLL_LOG, exc)
+
+
+def resolve_contracts() -> None:
+    """One look per cycle at every dated symbol in BB_CANDLE_SYMBOLS. Moves
+    the confirmed contract forward only on the same proven answer twice."""
+    for sym in CANDLE_SYMBOLS:
+        key = contract_key(sym)
+        if key is None:
+            continue
+        _CONTRACT_CYCLES[sym] = _CONTRACT_CYCLES.get(sym, 0) + 1
+        seen = ""
+        try:
+            listed, ticks, bars = contract_witnesses(sym)
+            status, name, why = choose_contract(sym, listed, ticks, bars)
+            seen = " | ".join(f"{n}: tick {_server_clock(ticks.get(n, 0))}, 1m bar "
+                              f"{_server_clock(bars.get(n, 0))}" for n in listed)
+        except Exception as exc:  # noqa: BLE001 — never let a look at the chain stop the heartbeat
+            status, name, why = UNDECIDED, None, f"the terminal could not be asked ({type(exc).__name__}: {exc})"
+        if status == UNDECIDED:
+            _CONTRACT_PENDING.pop(sym, None)
+        else:
+            pend = _CONTRACT_PENDING.get(sym)
+            if pend and pend[0] == status and pend[1] == name:
+                pend[2] += 1
+            else:
+                _CONTRACT_PENDING[sym] = [status, name, 1]
+        confirmed = _CONTRACT.get(sym)
+        pend = _CONTRACT_PENDING.get(sym)
+        if pend and name != confirmed and pend[2] >= (
+                ROLL_CONFIRM if status == LIVE else ROLL_CONFIRM_ASSUMED):
+            back = confirmed and contract_key(name)[1:] < contract_key(confirmed)[1:]
+            if not back:
+                _CONTRACT[sym] = name
+                if confirmed:
+                    log.warning("CONTRACT ROLL %s: %s -> %s — %s", key[0], confirmed, name, why)
+                    _record_roll(sym, confirmed, name, why)
+                elif name != sym:
+                    log.warning("CONTRACT %s: the setting says %s, the live contract is %s — %s "
+                                "(the setting is not changed)", key[0], sym, name, why)
+                    _record_roll(sym, sym, name, "at start: " + why)
+                else:
+                    log.info("contract %s: %s confirmed (%s) — %s", key[0], name, status, why)
+                confirmed = name
+        # One line when the answer CHANGES (the seconds inside `why` move every
+        # cycle and are not a change), and every 30 cycles while unconfirmed.
+        said = f"{status} {name or '-'} pushing {live_contract(sym) or 'NOTHING YET'}"
+        cycles = _CONTRACT_CYCLES[sym]
+        if said != _CONTRACT_SAID.get(sym) or (not confirmed and cycles % 30 == 0):
+            _CONTRACT_SAID[sym] = said
+            level = logging.WARNING if status == UNDECIDED else logging.INFO
+            log.log(level, "contract %s (setting %s, pushing %s): %s %s — %s%s", key[0], sym,
+                    live_contract(sym) or "NOTHING YET", status, name or "-", why,
+                    f" [{seen}]" if seen else "")
+
+
+def live_contract(sym: str):
+    """The MT5 name to push for a configured symbol; None = held this cycle
+    (a dated symbol whose contract is not confirmed yet, at start only)."""
+    if not ROLL_AUTO or contract_key(sym) is None:
+        return sym
+    got = _CONTRACT.get(sym)
+    if got:
+        return got
+    if _CONTRACT_CYCLES.get(sym, 0) >= ROLL_START_HOLD:
+        return sym              # no proof either way after the hold: as before 1.13.0
+    return None
+
+
+def live_symbols_now(symbols=None, wait_s: float | None = None) -> list:
+    """For the one-shot tools (backfill, the comparison): the configured
+    list with each dated name replaced by its PROVEN live contract — two
+    equal LIVE readings `wait_s` apart — and left as configured otherwise."""
+    out = []
+    pause = TICK_RESAMPLE_S if wait_s is None else wait_s
+    for sym in list(CANDLE_SYMBOLS if symbols is None else symbols):
+        if not ROLL_AUTO or contract_key(sym) is None:
+            out.append(sym)
+            continue
+        try:
+            first = choose_contract(sym, *contract_witnesses(sym))
+            if first[0] == LIVE and first[1] != sym:
+                time.sleep(pause)
+                second = choose_contract(sym, *contract_witnesses(sym))
+                if second[0] == LIVE and second[1] == first[1]:
+                    log.warning("contract %s: the setting says %s, using %s — %s",
+                                contract_key(sym)[0], sym, first[1], first[2])
+                    out.append(first[1])
+                    continue
+        except Exception as exc:  # noqa: BLE001
+            log.warning("contract %s: could not be checked (%s); using the configured name", sym, exc)
+        out.append(sym)
+    return out
+
+
 def _push_rates(symbol: str, tf_name: str, tf_const, count: int, start_pos: int = 1,
                 source: str = "") -> int:
     # v4.29 fix (bot box audit): a symbol absent from Market Watch returns
@@ -897,7 +1177,14 @@ def report_candles(source: str = "") -> None:
     if CANDLE_PUSH_HELD:
         log.warning("candle push HELD this cycle — %s", CANDLE_PUSH_HELD)
         return
-    for symbol in CANDLE_SYMBOLS:
+    if ROLL_AUTO:
+        resolve_contracts()
+    for configured in CANDLE_SYMBOLS:
+        symbol = live_contract(configured)
+        if symbol is None:
+            log.warning("candle push HELD for %s this cycle — its live contract "
+                        "is not confirmed yet", configured)
+            continue
         for tf_name, tf_const in CANDLE_TFS:
             if tf_const is None:
                 continue
@@ -919,7 +1206,7 @@ def backfill(bars: int) -> None:
     validate_broker_tz(BROKER_OFFSET_S)
     login = str(mt5.account_info().login)
     source = f"mt5:{login}"
-    symbols = CANDLE_SYMBOLS or [s.name for s in (mt5.symbols_get() or []) if s.visible][:10]
+    symbols = live_symbols_now() or [s.name for s in (mt5.symbols_get() or []) if s.visible][:10]
     log.info("backfill: %s bars x %s x %s", bars, symbols, [t for t, _ in CANDLE_TFS])
     total = 0
     for symbol in symbols:
