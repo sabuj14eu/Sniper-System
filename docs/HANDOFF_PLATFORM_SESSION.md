@@ -2145,6 +2145,10 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   **Law: A NAME THAT MEANS TWO INSTRUMENTS IS FIXED AT THE DOOR, NOT IN EACH READER.** His Telegram question
   (NVDA / ANT / forex) is answered from the brain's code in the top entry of OPEN_ITEMS; the brain is not ours.
 
+- **22:33 UTC — 5.281 MERGED (`c0f5fa5`), THE BOX STILL 5.280.** D10 is given and not pasted back; the Windows
+  block that adds `UST10Y_H7` is not written. His direction after the year check: collect data, then win rate
+  (shorter TP, entry nearer the SL): start from `lane_observations.mfe_r / mae_r`, read-only, a hypothesis only.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

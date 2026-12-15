@@ -1,3 +1,15 @@
+## 2026-12-15 (window S, 22:33 UTC) — 5.281 MERGED (`c0f5fa5`), NOT ON THE BOX YET. D10 GIVEN. THE TERMINAL NOTE WRITTEN.
+
+- **Merged on his word** at 22:32:41 UTC, pull request 201, both checks success on `35a6731`.
+- **OPEN, in order, each on his word or paste:** D10 (Linux update, given, not pasted back) · the Windows block
+  that ADDS `UST10Y_H7` to `BB_CANDLE_SYMBOLS`, installs compare 1.1.3 by hash and restarts `BrotherBotReporter`
+  (NOT WRITTEN; W20/W21 replace a name, this one adds) · the proof read (UST10Y bars; and the mirror's count of
+  signals per symbol for his Telegram question) · Y1 still not pasted back, then the Windows half of the year
+  check.
+- **His direction for after:** collect all data, then win rate (shorter TP, entry nearer the SL). NOT a build
+  order. First step when he says so: a read-only count from `lane_observations.mfe_r / mae_r`, a hypothesis only.
+- **The note for the Terminal** is in the blocks file (section "MERGED — 5.281").
+
 ## 2026-12-15 (window S, 22:24 UTC) — 5.281 BUILT, NOT MERGED, NOT DEPLOYED: THE 10-YEAR NOTE'S PRICE GETS ITS OWN NAME `UST10Y`. HIS TELEGRAM QUESTION READ FROM THE BRAIN'S CODE.
 
 - **Built on his word ("Build us10Y"):** the door writes `UST10Y_*` under `UST10Y` (was `US10Y`, the yield's

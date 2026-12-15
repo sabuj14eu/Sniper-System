@@ -2335,3 +2335,51 @@ problem . maybe telegram massage not updated all asset with brain plan."
 - **Telegram reading (brain repo head `dc9f308`, code only, the box NOT SEEN):** one send, after APPROVE and
   dispatch; NVDA is SHADOW by default and returns before it; no per-asset plan message exists in the code read.
 - No block was given in this step. Y1 is still the block waiting for his paste.
+
+## MERGED — 5.281 (pull request 201, merge `c0f5fa5`, 22:32:41 UTC 15 Dec, on his word)
+
+His words, as written: "Merge and write for Terminal and also tell him1 year should run this platform without
+problem. Next we will collect all data and focus win rate improvement. maybe sort tp, maybe entry near sl
+because Now AI era all is intelegent so we need supper thinking". Both `test` checks were success on head
+`35a6731` before the merge.
+
+### BLOCK D10 — Linux box, updates to 5.281 (RESTARTS app and sweeper). Given 22:41 UTC; NOT YET PASTED BACK.
+
+```bash
+cd /srv/brotherbot && echo "== D10: update the box to 5.281 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.280" ] || [ "$v" = "5.281" ] ; } && f="$HOME/applog-before-5.281.log" && { [ "$v" = "5.281" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.280 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && git pull --ff-only && grep -q 'VERSION = "5.281"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- the two agent files this box now serves (sha256) --" ; docker compose exec -T app python -c "import httpx; [print(' ', n, httpx.get('http://127.0.0.1:8000/downloads/' + n + '.sha256', timeout=30).text.strip()) for n in ('mt5-reporter.py', 'mt5-compare.py')]" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D10 done ==" ; } || echo "== D10 STOPPED: a check or a step above failed; nothing after it ran =="
+```
+
+- **Correct output:** `running 5.280`, then `app 5.281  sweeper 5.281  head c0f5fa5`, `mt5-reporter.py 0cbc25e1…`
+  (unchanged), `mt5-compare.py e75195d9…` (new), `Traceback lines since the restart: app 0  sweeper 0`,
+  `== D10 done ==`.
+- **Tested** with the docker and git stand-ins and a local server, five situations: normal; run again on 5.281;
+  wrong branch (stops before anything); a pull that brings no 5.281 (stops before the build); a box on 5.279
+  (stops). It is block D9 with the two version numbers moved.
+- **What it hides:** build output is long; `sleep 60` is a wait, not a proof; the two hashes are what the app
+  serves from inside its own container.
+
+### THE NOTE FOR THE TERMINAL WINDOW (given to him to pass on)
+
+```
+FROM THE PLATFORM WINDOW (S) - 15 Dec 2026, 22:33 UTC
+
+Platform 5.281 is merged (merge c0f5fa5). The box update is pending; until Shyam says it is done, the box answers as 5.280.
+
+1. NEW KEY, append-only. GET /api/v1/macro/readings, the US10Y row only, gains:
+   "note_price": {"symbol": "UST10Y", "meaning": "<text>", "bars": {"tf", "state", "newest_bar", "age_min", "limit_min", "source", "why"}}
+   bars.state is LIVE, STALE or NONE. This is the 10-year NOTE's PRICE. It moves OPPOSITE to the yield.
+   Draw it as its own small line under US10Y with the words "note price". Never as the yield, and no arrow or trend from it.
+   It will read NONE until the Windows reporter pushes the note (a later step). Print it as it comes.
+2. CHANGED on the same row: own_bars.state for US10Y is now NONE with a "why" (it was STALE with the age of a note-price bar of 27 Aug). Print the why.
+3. NOT changed: the word in US10Y's "bias" (LIVE / STALE). It belongs to the bias sender on the bot box.
+4. A new candle symbol UST10Y will exist once it is pushed. It is a price series like any other. Do not fold it into US10Y.
+5. Shyam's word: this platform must run one year without a problem. So from your side: no new polling, no faster interval, nothing that adds load. note_price comes in the call you already make. (The year check of the box is not finished: block Y1 is given, not read back.)
+6. Shyam's next direction, NOT a build order: collect all data, then work on win rate. Ideas he named: a shorter TP, an entry nearer the SL. These wait for evidence from the stored tables. Nothing asked of you for it now.
+
+Nothing else is asked of you.
+```
+
+- **His two ideas (shorter TP, entry nearer the SL):** not built, not judged. The paper lanes already store
+  `mfe_r` and `mae_r` per filled limit (`lane_observations`), so a read-only block can count what a nearer TP or
+  a nearer entry WOULD have done, per symbol and side. By the Evidence Authority law that is a hypothesis, never
+  a gate change: only v7's own filled trades may justify one. Offered as the step after the year check.
