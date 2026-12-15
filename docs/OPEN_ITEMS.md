@@ -1,3 +1,19 @@
+## 2026-12-15 (window S, 21:45 UTC) — MT5'S CALENDAR CARRIES NO ACTUAL: HIS OWN EXPORT SHOWS IT (339 events, 0 actuals, 100 of them already released).
+
+- **ANSWERED (was NOT SEEN):** the terminal's calendar export has an Actual column and it is empty on every row,
+  released ones included. Three witnesses agree (his file; our `mt5_calendar_values` 450 / 0; the bot window's
+  0 of 450). The item "MT5 calendar push stopped on 10 Dec" below loses its point: restarting it would bring no
+  actual. It stays a named fact, no action.
+- **HIS WORD (about 21:50 UTC): "Also US10Y problem did not solved Stale so if possible".** Read in the code, NOT
+  BUILT: `US10Y` is RETIRED by his decision of 27 Aug (`engineering.RETIRED_SYMBOLS`); the broker lists a ten-year
+  contract again (`UST10Y_H7`, bot side's read of 22 Nov) but nothing pushes it, because its stripped name would
+  land on `US10Y`, which now means the Treasury YIELD (FRED `DGS10`, daily) while the contract is the note's
+  PRICE (it moves the other way). Possible fix, one version, his word: the note gets its OWN name, the reporter
+  pushes `UST10Y_H7` (it rolls by itself since 1.13.0), `US10Y` stays the yield. Recommended only after W22 is
+  read back: one organ at a time.
+- **OPEN, HIS DECISION, not needed for the system to run:** a paid calendar (actuals for non-US currencies,
+  consensus history, actual within seconds). US actuals come from FRED today.
+
 ## 2026-12-15 (window S, 21:37 UTC) — LINUX BOX ON 5.280 (D9 READ). HIS WORD: "Make it stable that next 1 year can run system without problem".
 
 - **5.280 on the Linux box: DONE, proof = his D9 paste** (app 5.280, sweeper 5.280, head `28c6b63`, both agent

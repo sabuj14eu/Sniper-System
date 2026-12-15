@@ -2238,3 +2238,23 @@ FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026. For the TERMINAL window. Noth
   what the Windows box does after a reboot.
 - **Nothing was changed for this.** Every clean-up that deletes or moves rows needs his word (his standing rule).
 
+## HIS FILE "Economic_calendar.htm" (uploaded 21:41 UTC 15 Dec; read 21:44 UTC). His question: "This only show Mt5 calender so this ok?"
+
+- **What the file is:** an export written by MetaTrader 5 (its own generator tag), 346,236 bytes, UTF-16. One
+  table with the columns Time, Currency, Event, Priority, Period, **Actual**, Forecast, Previous; 339 events,
+  Monday 14 to Saturday 19 December. Which terminal wrote it and at what minute: NOT KNOWN (not in the file).
+- **Counted, not eyeballed:** Monday 42 events, Tuesday 58, Wednesday 88, Thursday 87, Friday 63, Saturday 1.
+  **With an Actual: 0 on every day**, the 100 events of Monday and Tuesday included, which were already past
+  when he sent it (example: USD `PPI m/m`, High, Tuesday 15:30 terminal time: Actual empty, Forecast 0.4%,
+  Previous 0.3%). Forecast is filled on 208 rows, Previous on 269.
+- **Reading:** the terminal's calendar itself has the Actual column and it is EMPTY for released events. This
+  agrees with the two other witnesses (our table: 450 values, 0 actuals; the bot window: 0 of 450). So the
+  earlier NOT SEEN is answered as far as this terminal goes: **MT5 here gives time, forecast and previous, and
+  does not give the actual.** Restarting the stopped calendar push would therefore bring no actual.
+- **What this cannot say:** whether another terminal or another broker's MT5 fills the column. One file, one
+  terminal.
+- **Answer given to him:** OK for the timetable, forecast and previous; NOT OK as a source of the actual. US
+  actuals already come from FRED (official, minutes to hours after the release; 90 of 146 gold reactions carry a
+  validated one). A paid calendar would add: actuals for the other currencies, consensus history, and the actual
+  within seconds. His decision; not needed for the system to run.
+
