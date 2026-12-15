@@ -1,3 +1,20 @@
+## 2026-12-15 (window S, 22:51 UTC) — 5.281 IS ON THE LINUX BOX (D10 READ). W23 GIVEN. THE TERMINAL ASKS TWO BUILDS AND ONE QUESTION.
+
+- **CLOSED, proof = his D10 paste:** `app 5.281  sweeper 5.281  head c0f5fa5`, compare served as `e75195d9…`,
+  0 Traceback lines.
+- **OPEN:** W23 (Windows: add `UST10Y_H7`, compare 1.1.3, restart) given, not pasted back · then a Linux proof
+  read: `UST10Y` bars, the `note_price` reading, the mirror's signals per symbol (his Telegram question), and the
+  keys the chart bridge answers (the Terminal's question 4).
+- **The Terminal's asks, NOT BUILT, each needs his word (the freeze):** (2) `/ai/ask.json` reads
+  `chart.terminal_evidence` and answers `terminal_evidence: {read, chars}` · (3) a read route with the daily
+  history of the stored official 10-year yield (`DGS10`, 40 values or more). `UST10Y` is the note's PRICE and
+  must not fill a yield field.
+- **From the Terminal's Readiness page he pasted (about 22:55 UTC):** `••••1228 OFFLINE` in `/api/v1/accounts`
+  is NOT READ yet (goes into the proof read; the dead second row of that login is the first suspect) · the
+  account rows carry no role and no broker-confirmed positions: two platform builds, NOT BUILT, his word first ·
+  the six execution gates are the Terminal's own locks, not this window's and not a fault.
+- **Carried:** Y1 not pasted back · pull request 202 (documents) not merged.
+
 ## 2026-12-15 (window S, 22:33 UTC) — 5.281 MERGED (`c0f5fa5`), NOT ON THE BOX YET. D10 GIVEN. THE TERMINAL NOTE WRITTEN.
 
 - **Merged on his word** at 22:32:41 UTC, pull request 201, both checks success on `35a6731`.

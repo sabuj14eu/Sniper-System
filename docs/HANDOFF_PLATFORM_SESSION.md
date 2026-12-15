@@ -2149,6 +2149,10 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   block that adds `UST10Y_H7` is not written. His direction after the year check: collect data, then win rate
   (shorter TP, entry nearer the SL): start from `lane_observations.mfe_r / mae_r`, read-only, a hypothesis only.
 
+- **22:51 UTC — 5.281 IS ON THE LINUX BOX (D10 read back).** W23 (Windows, adds `UST10Y_H7`) is given, not pasted back.
+  The Terminal asked two builds (`terminal_evidence` on `/ai/ask.json`; a daily history route of `DGS10`) and one
+  question (bid and ask on the chart bridge): not built, his word first; the question waits for a read on the box.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

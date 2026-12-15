@@ -2383,3 +2383,62 @@ Nothing else is asked of you.
   `mfe_r` and `mae_r` per filled limit (`lane_observations`), so a read-only block can count what a nearer TP or
   a nearer entry WOULD have done, per symbol and side. By the Evidence Authority law that is a hypothesis, never
   a gate change: only v7's own filled trades may justify one. Offered as the step after the year check.
+
+## D10 READ BACK, THE TERMINAL'S FOUR POINTS, BLOCK W23 (22:51 UTC, 15 Dec)
+
+His paste, the lines asked for: `app 5.281  sweeper 5.281  head c0f5fa5` · `mt5-reporter.py 0cbc25e1…` ·
+`mt5-compare.py e75195d9…` · `Traceback lines since the restart: app 0  sweeper 0` · `== D10 done ==`.
+**5.281 is on the Linux box.** His words: "D10 done, give Windows command for UST10Y_H7."
+
+The Terminal window's note of 15 Dec, as he passed it: 1 FYI Terminal 2.35.0 is on the box, no polling interval
+changed · 2 ASK `/ai/ask.json` should read `chart.terminal_evidence {method_version, as_of, text (max 12,000
+chars)}`, give the text to the model as "the Terminal's display read, not a signal", and answer
+`terminal_evidence: {read: true, chars: N}` · 3 ASK US10Y: a read route with the daily history of the stored
+official 10-year yield (40 values or more, each with its date), or a pushed broker symbol as for DXY · 4 QUESTION
+does the live bridge behind `/chart/candles.json` carry bid and ask on the box. Full text:
+DESKTOPINTERFACE `docs/MESSAGE_TO_PLATFORM_2026-12-15.md` (NOT READ by this window).
+
+What the code says (repo at `c0f5fa5`):
+- **2:** `/ai/ask.json` exists (`app/routers/ai_chart.py`); nothing in `app/` reads `terminal_evidence`. A build. Not
+  built: needs his word.
+- **3:** no route reads the history of `macro_observations` (`DGS10`); `macro/readings` gives the newest value and
+  the one before. A build (small, read-only). Not built: needs his word. The pushed broker symbol is `UST10Y`, the
+  NOTE's PRICE: it must NOT fill a yield field.
+- **4:** `/chart/candles.json` hands on what the bot box's bridge answers and adds `feed`; the route's own code
+  names no bid or ask. What the bridge answers on the box is NOT SEEN: a read-only block can print its keys.
+
+### BLOCK W23 — Windows VPS, administrator PowerShell. CHANGES ONE SETTING, REPLACES ONE FILE, RESTARTS `BrotherBotReporter`. Given 22:51 UTC.
+
+```powershell
+$svc='BrotherBotReporter'; $new='UST10Y_H7'; $d='C:\brotherbot'; $u='https://app.signalmesh.dev/downloads/mt5-compare.py'; $cf='mt5_compare.py'; $co='8dc19c3fb135a6e84537459ff5e007eb284f81677a451ec457fddaa7cd45c933'; $cn='e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781'; $r='HKLM:\SYSTEM\CurrentControlSet\Services\'+$svc+'\Parameters'; $m={ param($t) (("$t" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_***') -replace '(KEY|SECRET|TOKEN|PASSWORD)(\s*[=:]\s*)\S+','$1$2***') }; $h={ param($x) if(Test-Path $x){ (Get-FileHash $x -Algorithm SHA256).Hash.ToLower() } else { 'MISSING' } }; "== W23: ADD $new to BB_CANDLE_SYMBOLS of service $svc, install compare 1.1.3 by hash, then RESTART that one service (CHANGES ONE SETTING, REPLACES ONE FILE, RESTARTS ONE SERVICE) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $q=Get-ItemProperty $r -ErrorAction SilentlyContinue; $e=@($q.AppEnvironmentExtra); $i=-1; for($j=0; $j -lt $e.Count; $j++){ if("$($e[$j])" -like 'BB_CANDLE_SYMBOLS=*'){ $i=$j } }; $st=''+(Get-Service $svc -ErrorAction SilentlyContinue).Status; $p=Join-Path $d $cf; $g=& $h $p; $stop=''; $doC=$false; $doS=$false; $line=''; $names=@(); if(-not $q){ $stop='the settings of '+$svc+' cannot be read (not an administrator window, or no such service)' } elseif($st -ne 'Running'){ $stop='service '+$svc+' is "'+$st+'", not Running' } elseif($i -lt 0){ $stop='no BB_CANDLE_SYMBOLS line in the service settings' } else { $line=''+$e[$i]; $names=@($line.Substring(18).Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }); if($names -contains $new){ 'the list already holds '+$new+': the setting is left as it is' } else { $doS=$true }; if($g -eq $cn){ $cf+'  already the new file' } elseif($g -eq $co){ $doC=$true; $cf+'  is the file this block expects to replace' } else { $stop=$cf+' on this box is neither the old nor the new file (sha256 '+$g+')' }; if((-not $stop) -and (-not $doC) -and (-not $doS)){ $stop='the name is already in the list and the file is already the new one' } }; if((-not $stop) -and $doC){ try { Invoke-WebRequest $u -OutFile ($p+'.new') -UseBasicParsing -ErrorAction Stop } catch { $stop='the download of mt5-compare.py failed ('+$_.Exception.Message+')' }; if(-not $stop){ $g2=& $h ($p+'.new'); if($g2 -ne $cn){ $stop='the downloaded mt5-compare.py has sha256 '+$g2+', not the expected one (is the Linux box on 5.281?)' } } }; if($stop){ Remove-Item ($p+'.new') -ErrorAction SilentlyContinue; 'STOP: '+$stop+'. NOTHING CHANGED.'; if($line){ 'now: '+$line } } else { if($doC){ Copy-Item -Force $p ($p+'.before_W23'); Move-Item -Force ($p+'.new') $p; $cf+'  replaced; the old file is kept as '+$cf+'.before_W23; sha256 now '+(& $h $p) }; if($doS){ $b=Join-Path $d 'symbols_before_W23.txt'; Set-Content -Encoding ASCII $b $line; 'before (saved in '+$b+'): '+$line; $e[$i]='BB_CANDLE_SYMBOLS='+((@($names)+$new) -join ','); Set-ItemProperty -Path $r -Name AppEnvironmentExtra -Value ([string[]]$e) -Type MultiString; $e2=@((Get-ItemProperty $r).AppEnvironmentExtra); 'settings lines before '+$e.Count+'  after '+$e2.Count; 'after : '+(@($e2 | Where-Object { "$_" -like 'BB_CANDLE_SYMBOLS=*' }) -join ' | '); "-- restarting $svc, then waiting 4 minutes for its first contract answers --"; Restart-Service $svc; Start-Sleep 240; 'service '+$svc+' is now: '+(Get-Service $svc).Status; foreach($x in @(Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -match 'mt5_reporter' })){ 'pid '+$x.ProcessId+'  session '+$x.SessionId+'  started '+$x.CreationDate.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC' }; $k=0; foreach($f in @($q.AppStdout,$q.AppStderr | Where-Object { $_ } | Select-Object -Unique)){ if(Test-Path $f){ $k++; $f+'  written '+(Get-Item $f).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss')+' UTC'; $tl=@(Get-Content $f -Tail 600); '-- log lines that name UST10Y, newest last (stamps are this box local time) --'; $a=@($tl | Select-String -Pattern 'UST10Y' | Select-Object -Last 8); foreach($l in $a){ '   '+(& $m $l.Line) }; if($a.Count -eq 0){ '   NONE: the log does not name UST10Y in its last 600 lines' }; '-- the clock offset line, and anything wrong, in the same lines --'; $a=@($tl | Select-String -Pattern 'REFUS|PAUSED|ERROR|Traceback|symbol_select|offset detected' | Select-Object -Last 8); foreach($l in $a){ '   '+(& $m $l.Line) }; if($a.Count -eq 0){ '   none' } } }; if($k -eq 0){ 'the service keeps no log file that this block can find' }; 'UNDO of the setting: the old line is in '+$b } else { 'no restart: only the compare file changed, and no service runs it' } }; "== W23 done ==";
+```
+
+- **Correct output:** `mt5_compare.py  replaced … sha256 now e75195d9…`, `before` / `after :` lines where `after`
+  is the same list with `,UST10Y_H7` at the end, `settings lines before 6  after 6`, `service … Running`, a pid
+  started this minute, then a log line `contract UST10Y: UST10Y_H7 confirmed`.
+- **If the terminal does not offer the name** the UST10Y lines say so (UNDECIDED / HELD, later `symbol_select`):
+  nothing else is harmed; the old list is in `C:\brotherbot\symbols_before_W23.txt` and an undo block follows.
+- **Tested** in PowerShell 7.4.6 with stand-ins, eleven situations: normal; run again; doubled paste (the second
+  run stops); name present and old file (file only, no restart); new file and name absent (setting and restart);
+  unknown file; download fails; wrong download; service stopped; settings unreadable; no symbols line. In every
+  STOP nothing changed (0 restarts, 6 lines, file hash as before). A planted key in the log printed as `***`.
+  Parse check: no PowerShell-7-only operator.
+- **What it hides:** it prints only the symbols line of the settings, never the others; it waits 4 minutes; it
+  reads the last 600 log lines and shows at most 8 that name UST10Y and 8 that look wrong; the V18 reporter is
+  not touched. The name `UST10Y_H7` is the bot side's read of 22 Nov, NOT SEEN by this window.
+
+### HIS TWO MESSAGES WHILE THE SUITE RAN (about 22:55 UTC): THE TERMINAL'S READINESS PAGE
+
+He pasted the Terminal's Readiness page (adapter 2.35.0): Account heartbeat PARTIAL (`••••1228 OFFLINE`, 1 of 2) ·
+Broker position reconciliation NOT VERIFIED · V18 account connectivity WARNING (the account rows carry no role) ·
+Execution safety gates NOT READY, 6 of 6 NOT BUILT, `can_place false` · Live trading readiness NOT READY. Then, as
+written: "Why you did not make all green - NOT BUILT so can make also Execution safety gates — NOT READY 6 of 6
+gates NOT BUILT; can_place false this problem so you can make this all green sir?"
+
+Answer given: the six gates are LOCKS of the Terminal, not faults. NOT BUILT means the Terminal cannot place an
+order, which is what it is meant to be today (its own word: PHASE_1_TO_5_DISPLAY_ONLY). Turning the words green
+without building and testing each gate would be false data; building them makes the Terminal an order sender,
+which is his decision, the Terminal window's work, and against nothing-bypasses-the-council unless designed for
+it. Not this window's to build. What IS this window's on that page: `••••1228 OFFLINE` (NOT READ yet; a dead
+second row of that login is on the open list) and two fields the Terminal says the platform does not send (an
+account role; broker-confirmed positions): builds, his word first.
