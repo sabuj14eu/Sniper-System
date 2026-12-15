@@ -1,3 +1,13 @@
+## 2026-12-15 (window S, 21:37 UTC) — LINUX BOX ON 5.280 (D9 READ). HIS WORD: "Make it stable that next 1 year can run system without problem".
+
+- **5.280 on the Linux box: DONE, proof = his D9 paste** (app 5.280, sweeper 5.280, head `28c6b63`, both agent
+  hashes as built, Traceback 0 and 0). **STILL OPEN: the Windows half (W22)**; closed only by the `contract`
+  lines in the reporter's log.
+- **OPEN, his word: a year without a hand.** Not promised; to be worked by measurement. Next = one read-only block
+  (Y1) after W22: growth per day of the database and the backups against the 95 G free, certificate expiry and
+  its renewal, container memory and restarts. Then each fix one at a time on his word. Known already: no log size
+  limit in `docker-compose.yml`; build cache grows with every rebuild; the MT5 calendar push stopped on 10 Dec.
+
 ## 2026-12-15 (window S, 21:21 UTC) — VIX CLOSED (PROOF X4). THE MT5 CALENDAR PUSH STOPPED ON 10 DEC. BLOCKS D9 AND W22 WRITTEN FOR THE 5.280 DEPLOY.
 
 - **CLOSED, proof = X4 read 1 (21:17:00 UTC):** VIX candles arrive again on every timeframe (1m 21:14, 57 bars in

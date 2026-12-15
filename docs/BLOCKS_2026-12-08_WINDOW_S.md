@@ -2211,3 +2211,30 @@ FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026. For the TERMINAL window. Noth
    DFII10, daily); US10Y stays RETIRED. Your 2.35.0 note is read; nothing needed from us.
 ```
 
+## D9 WAS RUN BY HIM — READ-BACK (his paste, the tail only; read 21:36 UTC 15 Dec). His word above it: "Make it stable that next 1 year can run system without problem ."
+
+| Line | What it says | Reading |
+|---|---|---|
+| versions | `app 5.280  sweeper 5.280  head 28c6b63` | the Linux box runs the merge of pull request 200 |
+| served files | `mt5-reporter.py 0cbc25e1…0b0ed1`, `mt5-compare.py 8dc19c3f…45c933` | both equal the repository's files: the witness W22 rests on |
+| Traceback | app 0, sweeper 0 since the restart | clean start |
+
+- **What the paste does not show:** the lines above `app 5.280` (the box clock, `running 5.279`, the kept app log)
+  were not pasted. NOT SEEN, and not needed for W22.
+- **W22 given to him next** (recorded above, word for word, with its test).
+
+## HIS WORD ON A YEAR (15 Dec, with the D9 paste, read 21:36 UTC) AND WHAT I ANSWERED
+
+"Make it stable that next 1 year can run system without problem ."
+
+- **Said to him:** nobody can promise a year. What can be done is to find, by measurement, everything that fills
+  up, expires or needs a hand inside twelve months, and close each on his word.
+- **Known today (witnessed or read in code):** contract names (closed by 5.280 once W22 is read back) · disk:
+  95 G free on 15 Dec, growth per day NOT MEASURED; `docker-compose.yml` sets no log size limit; each rebuild adds
+  build cache (12 G on 15 Dec) · the MT5 calendar push stopped on 10 Dec · the candle holes (DXY, VIX) and JOB 2 ·
+  the v7 webhook secret not rotated (his decision, DEMO) · the V18 reporter keeps 1.12.1 in memory.
+- **NOT SEEN, to be measured by one read-only block (Y1) after W22:** how fast the database and the backups grow,
+  when the web certificate expires and whether its renewal runs, memory and restart counts of the containers,
+  what the Windows box does after a reboot.
+- **Nothing was changed for this.** Every clean-up that deletes or moves rows needs his word (his standing rule).
+
