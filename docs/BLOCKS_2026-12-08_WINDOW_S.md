@@ -1613,3 +1613,115 @@ Done at once: unsubscribed from pull request 189's activity; the check-in set fo
 not fire). From now on this window opens a draft pull request and reads its checks only when he writes. The
 last reading stands: pull request 189, head `c810f25`, both checks success, clean, draft (19:10 UTC). The rule
 is carried in the handoff file, §15aw-b (it was written as 15ax; renumbered at the merge of 15 Dec).
+
+## 15 DEC 2026 — HIS PASTE OF THE BOT WINDOW'S THREE NOTES (read 17:31 UTC): "update your repo" AND "have anything update need Terminal write"
+
+His own words in the paste: "Some page updated AI book so update your repo." and "then have anything update need
+Terminal write thanks". Carried by the bot window, his direction of the day: "we do not want more develop now. we
+want system performance and stability" and "Make system stable data automatic server clean old data so can system
+run along." and "Also check what is old pending order."
+
+**Done here, nothing on any box:**
+- **Repo updated.** The box branch had moved to `328e976` (5.279; pull requests 192 to 199 by the macro window and
+  the Trading Academy window). Merged into this window's branch as `6710491`; two documents conflicted and both
+  sides are kept (this window's handoff section is now 15aw-b). Full suite on the merged tree: 2995 passed, 50
+  skipped. **Whether the BOX runs 5.279 is NOT SEEN** (X1 prints it).
+- **Code read, nothing changed** (5.279): who reads the DXY bias row; what the candle route serves; where a real
+  yield comes from. The two notes below hold the result.
+
+**THE DXY FAULT AT OUR END (the bot window's finding, their word; our side read in code only).** From about Fri 11
+Dec 21:00 UTC until their E1 took effect (pusher's first run after 17:18:45 UTC 15 Dec) the DXY bias row was
+stamped fresh from Friday's candles (dead contract `DXY_Z6`). Our 24 h gate reads the stamp, so it passed the row
+as LIVE. **KNOWN-BAD STRETCH:** `lane_observations.macro` and `market_snapshots.macro` rows of that stretch carry
+DXY LIVE with Friday's trend; the brief, the CONTEXT line, the market map and alignment showed it. Nothing is
+edited (append-only); a later study that cuts by DXY excludes the stretch. Whether 5.271's witness word read
+DISAGREE in that time (it does only if our OWN DXY bars also stopped) is NOT SEEN. The macro engine does not read
+the row (it reads our own DXY 1d candles). **This is the case named on 9 Dec ("if DISAGREE appears, we decide
+then"): the gate reading bars instead of the stamp is still a gate change, his word, not built.**
+
+### NOTE FOR THE TERMINAL WINDOW (given to Shyam 15 Dec)
+
+```
+FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026. For the TERMINAL window. Shyam asked: "then have anything update need Terminal write".
+Nothing here is an order. No platform update is needed or planned for any line below (freeze to 6 Jan 2027; his word of today:
+"we do not want more develop now"). Every line is READ IN THE PLATFORM'S CODE at 5.279 (box branch head 328e976).
+Whether the box runs 5.279 and whether each field is FILLED there is NOT SEEN until block X1 (with Shyam now) is read back; I send that.
+
+1. CORRECTIONS TO "NO SOURCE" IN THE BOT WINDOW'S NOTE (for the adviser's 20 points):
+   Item 14, spread. GET /api/v1/market/candles already returns, per bar, "spread" (and "source"). It is the MT5 bar's own
+     spread field as the reporter sent it: MT5 POINTS for that bar, not a live quote, and null where the sender gave none.
+     A LIVE bid/ask or tick does not exist on the platform (its quote block says UNAVAILABLE). So: a per-bar spread HAS a
+     source; a current-tick spread has NO SOURCE. If you print it, name it "spread of the last closed bar, points".
+   Item 15, volume. The same route returns "tick_volume" per bar. It is MT5 TICK volume (a count of price changes), as the
+     bot window says. A 20-bar average is yours to compute from the bars you already hold.
+   Item 17, real 10-year yield. The platform stores the official daily series FRED DFII10 (10-year TIPS real yield), DGS10
+     (10-year yield) and T10YIE (breakeven). GET /api/v1/macro/engine carries them in its "yields" component: inputs
+     "10y yield, 4-week change", "10y REAL yield, 4-week change", "10y REAL yield, level vs 1y", each with value, z, as_of.
+     It is a DAILY official figure, one business day behind at best: print its as_of date, never as live.
+   Item 17, DXY. GET /api/v1/macro/readings (you draw it since 2.33.0). KNOWN-BAD STRETCH, the bot window's finding: from
+     about Fri 11 Dec 21:00 UTC to Tue 15 Dec about 17:30 UTC the DXY bias row was stamped fresh from Friday's candles
+     (dead contract DXY_Z6). The pusher reads DXY_H7 since 17:18:45 UTC today. Whether our own DXY bars also stopped on
+     Friday (the witness word would then have read DISAGREE) is NOT SEEN; X1 reads it.
+   Item 16, news. GET /api/v1/news/calendar returns each event with forecast / previous / actual AS STORED; an empty actual
+     is the true state, not a fault of your reader. Also there: /api/v1/news/state, /news/facts, /macro/scorecard,
+     /macro/reactions. How many past events carry an actual this week is NOT SEEN; X1 counts it.
+   Item 20, TP3. The platform has no third target either. NO SOURCE stands.
+2. OLD PENDING ORDERS. The platform holds only what the sensor EA posted to it (its own journal lines). X1 lists the ids
+   first placed more than 24 h ago whose newest line is still "placed". That is what the EA SAID, not what rests at the
+   broker: only the MT5 Trade tab says that.
+3. STABILITY, ONE REQUEST FOR A NUMBER, not a change: on 9 Dec your Market Watch polling was about 13,000 candle requests
+   an hour at our door with 0 errors. If you change a polling interval for stability, tell me the new figure so I can
+   tell a load change from a fault.
+```
+
+### NOTE FOR THE BOT WINDOW (given to Shyam 15 Dec)
+
+```
+FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026. For the BOT window. Answer to your notes of 17:05, 17:12 and 17:20 UTC.
+Read in the platform's code at 5.279; the box itself is NOT SEEN until block X1 (with Shyam) is read back.
+
+1. WHICH OF OUR READERS USE THE DXY BIAS ROW (all display or journal; none reaches an executor):
+   decision_snapshot (macro field: {"trend", "state": LIVE / STALE / UNKNOWN}) -> journaled into lane_observations by the
+   collector and into market_snapshots, printed by the brief; combined_context (the CONTEXT line); market_map (DXY / US10Y
+   pressure words for GOLD, SILVER, EURUSD, USDJPY); alignment. The macro ENGINE does not read the row: it reads our own
+   DXY 1d candles.
+2. THE KNOWN-BAD STRETCH IS RECORDED AT OUR END: evidence rows written from about Fri 11 Dec 21:00 UTC until your E1 took
+   effect (pusher's first run after 17:18:45 UTC 15 Dec) carry DXY as LIVE with Friday's trend. Nothing is edited or
+   deleted (journal rows are append-only); X1 counts them per day. Any later study that cuts by DXY must exclude that
+   stretch. Send the pusher's own log line when you have it: that minute closes the stretch.
+3. 72 HOURS IS NOT WRONG FOR US. With the true old as_of our gate (24 h, market clock) reads the row STALE = INVALID, which
+   is the Freshness Law's own word. A normal weekend is about 49 h, so 72 never trips on one. The number stays yours and his.
+4. TWO CORRECTIONS TO WHAT YOU TOLD THE TERMINAL (sent to them too): a per-bar SPREAD is served by our candle route (MT5
+   points of the bar, from the reporter; no live tick), and a REAL 10-year yield has a source here (FRED DFII10, daily, in
+   the macro engine's yields component). Filled on the box: NOT SEEN, X1 reads both.
+5. THE DISK. Our service, its database and its containers live at /srv/brotherbot on that machine. X1 measures docker's
+   images / build cache / volumes, the database and its largest tables, and the backups folder. I clean nothing before
+   Shyam reads the numbers and says which line.
+6. HOW OUR OWN DXY CANDLES ARE SOURCED is NOT KNOWN from our code (the reporter holds no DXY mapping); X1 prints the newest
+   bar's source label per timeframe. If it is your bridge's DXY name, our bars also stopped on Friday and need DXY_H7.
+```
+
+### BLOCK X1 — LINUX BOX, READ-ONLY (given 15 Dec; tested here with stand-ins for docker and git against a local Postgres holding seeded rows; a write through the same switch was refused: "cannot execute DELETE in a read-only transaction")
+
+```
+cd /srv/brotherbot && echo "== X1: the DXY row, our own DXY bars, spread and tick volume on gold and silver, the official yields, the calendar's actuals, the disk (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1. bias rows as stored: stamp, its age, and the bot box's live spread --" ; P -c "select symbol, trend, source, to_char(updated_at at time zone 'UTC','MM-DD HH24:MI') as stamped_utc, round((extract(epoch from now()-updated_at)/3600)::numeric,1) as stamp_age_h, spread, to_char(spread_at at time zone 'UTC','MM-DD HH24:MI') as spread_at_utc from market_bias where symbol in ('DXY','US10Y','GOLD','SILVER','XAUUSD','XAGUSD') order by symbol" ; echo "-- 2. the platform's OWN bars of DXY, per timeframe: newest bar, and bars after Fri 11 Dec 20:00 UTC --" ; P -c "select tf, count(*) as bars, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_utc, round((extract(epoch from now()-max(ts))/3600)::numeric,1) as newest_age_h, count(*) filter (where ts > timestamptz '2026-12-11 20:00+00') as bars_after_fri_20utc, (array_agg(source order by ts desc))[1] as newest_source from candles where symbol = 'DXY' group by tf order by tf" ; echo "-- 3. gold and silver bars of the last 24 h: how many carry a spread and a tick volume --" ; P -c "select symbol, tf, count(*) as bars_24h, count(spread) as with_spread, min(spread) as spread_min, max(spread) as spread_max, count(*) filter (where volume > 0) as with_tick_volume, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_utc, (array_agg(source order by ts desc))[1] as newest_source from candles where symbol in ('GOLD','SILVER','XAUUSD','XAGUSD') and tf in ('15m','1h') and ts > now() - interval '24 hours' group by 1, 2 order by 1, 2" ; echo "-- 4. the official daily series as stored (DFII10 = real 10-year yield, DGS10 = 10-year yield, T10YIE = breakeven) --" ; P -c "select series, to_char(max(period),'YYYY-MM-DD') as newest_period, (array_agg(value order by period desc, id desc))[1] as newest_value, count(*) as rows, to_char(max(last_seen_at) at time zone 'UTC','MM-DD HH24:MI') as last_fetch_utc from macro_observations where series in ('DFII10','DGS10','T10YIE','VIXCLS') group by 1 order by 1" ; echo "-- 5. evidence rows per day since 10 Dec: how many were journaled with DXY as LIVE, and with which trend --" ; P -c "select 'lane_observations' as tbl, to_char(created_at at time zone 'UTC','MM-DD') as day_utc, count(*) as all_rows, count(*) filter (where macro->'DXY'->>'state' = 'LIVE') as dxy_live, coalesce(string_agg(distinct macro->'DXY'->>'trend', ' '), '') as dxy_trends from lane_observations where created_at >= timestamptz '2026-12-10 00:00+00' group by 2 union all select 'market_snapshots', to_char(timestamp_utc at time zone 'UTC','MM-DD'), count(*), count(*) filter (where macro->'DXY'->>'state' = 'LIVE'), coalesce(string_agg(distinct macro->'DXY'->>'trend', ' '), '') from market_snapshots where timestamp_utc >= timestamptz '2026-12-10 00:00+00' group by 2 order by 1, 2" ; echo "-- 6. calendar events already past, per day since 8 Dec: how many carry an ACTUAL --" ; P -c "select to_char(event_time at time zone 'UTC','MM-DD') as day_utc, count(*) as events, count(*) filter (where coalesce(actual,'') <> '') as with_actual, count(*) filter (where impact = 'high') as high_impact, count(*) filter (where impact = 'high' and coalesce(actual,'') <> '') as high_with_actual from economic_events where event_time >= timestamptz '2026-12-08 00:00+00' and event_time < now() group by 1 order by 1" ; echo "-- 7. the disk: the whole machine, this folder's backups, docker's own count, the database and its 8 largest tables --" ; df -h / | tail -1 ; du -sh backups 2>/dev/null || echo "backups: NOT READABLE by this user" ; docker system df < /dev/null ; echo "app log, bytes since its container was made: $(docker compose logs --no-log-prefix app 2>&1 < /dev/null | wc -c)" ; P -c "select pg_size_pretty(pg_database_size(current_database())) as database_size" -c "select c.relname as table_name, pg_size_pretty(pg_total_relation_size(c.oid)) as total_size, c.reltuples::bigint as rows_estimate from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by pg_total_relation_size(c.oid) desc limit 8" ; echo "-- 8. old pending orders as the sensor EA reported them: ids of the last 21 days FIRST placed more than 24 h ago whose NEWEST line is still 'placed' (no cancel, no fill, no close after it) --" ; P -c "select ea_version, symbol, id_sent, to_char(first_at at time zone 'UTC','MM-DD HH24:MI') as first_utc, to_char(last_at at time zone 'UTC','MM-DD HH24:MI') as newest_line_utc, lines, entry, lots from (select coalesce(payload->>'ea_version','') as ea_version, coalesce(payload->>'symbol','') as symbol, left(coalesce(payload->>'signal_id',''), 24) as id_sent, (array_agg(coalesce(payload->>'event','') order by created_at desc, id desc))[1] as last_event, (array_agg(coalesce(payload->>'entry','') order by created_at desc, id desc))[1] as entry, (array_agg(coalesce(payload->>'lots','') order by created_at desc, id desc))[1] as lots, min(created_at) as first_at, max(created_at) as last_at, count(*) as lines from webhook_logs where endpoint = '/webhooks/brain/signal' and lower(coalesce(payload->>'system','')) like '%mt5%' and created_at > now() - interval '21 days' group by 1, 2, 3) q where last_event = 'placed' and first_at < now() - interval '24 hours' order by first_at limit 40" ; echo "== X1 done =="
+```
+
+Eight reads: (1) bias rows DXY / US10Y / GOLD / SILVER with stamp age and the bot box's spread; (2) our own DXY
+bars per timeframe, newest bar, bars after Fri 11 Dec 20:00 UTC, source label; (3) gold and silver bars of 24 h
+with a spread and a tick volume; (4) DFII10 / DGS10 / T10YIE / VIXCLS as stored; (5) evidence rows per day with
+DXY as LIVE; (6) past calendar events with an actual; (7) the disk: machine, backups folder, docker's count, app
+log bytes, database and its 8 largest tables; (8) EA ids first placed over 24 h ago whose newest line is still
+`placed`. **What it hides:** the size of docker's container log FILES (root only; the app log is counted as
+bytes of text instead); anything on the disk outside docker and this folder; what rests at the broker (read 8
+is what the EA said); the Terminal's and the brain's own stores; symbols under other names than those listed.
+**Read 8 was first written with "newest line older than 24 h" — that would have hidden an order the EA repeats
+every bar (E4 saw one repeated each 15 min); corrected before it was given.**
+
+**Not cleaned, not proposed yet:** no row, image, log or backup is removed before X1's numbers are read and he
+names the line. By code: the sweeper prunes 1m candles only (`candle_1m_retention_days`); `scripts/backup.sh`
+keeps 7 verified nightly dumps; `docker-compose.yml` sets no size limit on container logs; nothing prunes
+`webhook_logs`. Each is a candidate for "clean old data by itself", none is decided.
+
+**Still owed from before:** W18 (candle repair dry run, guarded for 12 Dec 00:02 UTC) — whether it ran is NOT
+SEEN; the 15 Traceback lines of L1 (block L2 not written); his yes or no on the EA pullback WATCH message.

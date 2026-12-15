@@ -2090,6 +2090,23 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
 - **This sandbox:** FRED and the page's CSS host are blocked, so no official figure can be checked here and no
   screenshot is true to the page. Say so; the box is the witness.
 
+## 15ay. WINDOW S — 15 DEC 2026 (17:41 UTC): **REPO AT 5.279 (MERGE `6710491`); THE DXY BIAS WAS FRIDAY'S FOR FOUR DAYS; X1 NOT READ BACK**
+
+- **State.** This window's branch holds the box branch (5.279) plus its own documents; pull request 189 is a draft,
+  merged only on his word; no subscription, no check-in (§15aw-b). The box's version is NOT SEEN since 10 Dec.
+- **His direction of 15 Dec:** "we do not want more develop now. we want system performance and stability" and
+  "Make system stable data automatic server clean old data so can system run along." Read with the freeze (6 Jan
+  2027): measure first (block X1), clean nothing before he names the line.
+- **The fault and the law it teaches: A FRESH STAMP IS NOT A FRESH CANDLE.** The bot box's pusher stamped the DXY
+  row `now` from a dead contract's bars; our gate reads only the stamp, so Friday's trend passed as LIVE from about
+  11 Dec 21:00 UTC to 15 Dec about 17:30 UTC. The Freshness Law was kept by the letter and broken in fact. Evidence
+  rows of that stretch are marked in OPEN_ITEMS; any DXY cut excludes them. The gate change is his word, not built.
+- **A correction worth carrying:** two things another window called NO SOURCE have one here by code: a per-bar
+  spread on `/api/v1/market/candles` and the real 10-year yield (FRED DFII10) in `/api/v1/macro/engine`. Before
+  saying NO SOURCE for the platform, grep the route and the series list; before saying it IS served, read the box.
+- **Where the record is:** `docs/BLOCKS_2026-12-08_WINDOW_S.md`, the 15 DEC section (both notes, block X1 word for
+  word, what it hides); OPEN_ITEMS, top entry.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

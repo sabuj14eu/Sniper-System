@@ -1,3 +1,28 @@
+## 2026-12-15 (window S, 17:40 UTC) — REPO UPDATED TO 5.279 (MERGE `6710491`, SUITE 2995 PASSED). THE DXY BIAS WAS FRIDAY'S FOR ABOUT FOUR DAYS AND OUR GATE PASSED IT. BLOCK X1 IS WITH HIM, NOT READ BACK. NOTHING ON ANY BOX CHANGED.
+
+- **His words (in the bot window's paste):** "Some page updated AI book so update your repo." · "then have anything
+  update need Terminal write thanks" · the day's direction: "we do not want more develop now. we want system
+  performance and stability" · "Make system stable data automatic server clean old data so can system run along."
+- **KNOWN-BAD STRETCH, OPEN UNTIL ITS END MINUTE IS WITNESSED:** from about Fri 11 Dec 21:00 UTC to the pusher's
+  first run after 17:18:45 UTC 15 Dec the DXY bias row was fresh-stamped from a dead contract's candles (bot
+  window's finding). `lane_observations.macro` and `market_snapshots.macro` of that stretch carry DXY LIVE with
+  Friday's trend. Append-only, nothing edited; **any study cut by DXY excludes it.** X1 read 5 counts the rows.
+  The end minute comes from the pusher's own log line (bot window owes it).
+- **OPEN, HIS WORD NEEDED, NOT BUILT:** the gate accepts the DXY bias on its stamp alone (`scanner.bias_freshness`).
+  Reading the bars too is a gate change. The bot window's own check (72 h behind an all-week witness) is on their
+  GitHub, not on their box; 72 h is not wrong for us (said to them).
+- **OPEN, NOT SEEN (X1):** whether the box runs 5.279; whether our own DXY bars stopped on Friday and where they
+  come from; whether gold / silver bars carry a spread; whether DFII10 is stored and fresh; how many past calendar
+  events carry an actual; where the disk went (docker images, build cache, volumes, database, backups).
+- **OPEN, "clean old data by itself":** nothing is cleaned before X1 is read and he names the line. Candidates read
+  in code: container logs have no size limit; `webhook_logs` is never pruned; docker build cache. Only 1m candles
+  and nightly dumps (7 kept) clean themselves today.
+- **Given to him, record in `docs/BLOCKS_2026-12-08_WINDOW_S.md` (15 DEC section):** the note for the Terminal (a
+  per-bar spread, tick volume and a real 10-year yield DO have a source here; a live tick and TP3 do not), the note
+  for the bot window (our readers of the DXY row; 72 h), block X1.
+- **Still owed from 9 Dec:** W18's paste (JOB 2); block L2 (15 Traceback lines); his answer on the EA pullback
+  WATCH message. Pull request 189 stays a draft; no subscription, no check-in (his rule of 9 Dec night).
+
 ## 2026-12-10 (macro window, 22:50 UTC) — 5.275 IS ON THE BOX (N3 READ: `app 5.275  sweeper 5.275  head e283a4a`, 0 TRACEBACKS, `16 of 16 series refreshed`). NINE ROWS OF "NOT IN THE CALENDAR", SO HE SAW NO NUMBER. 5.276 (THE PREVIEW) IS BUILT ON HIS WORD, NOT MERGED. READ THIS ENTRY FIRST
 
 - **CLOSED on the box, proof = his N3 paste (pasted twice, same run):** 5.275 runs; the FRED key is set and all 16
