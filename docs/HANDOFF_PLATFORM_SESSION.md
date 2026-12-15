@@ -2104,6 +2104,13 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
 - **A correction worth carrying:** two things another window called NO SOURCE have one here by code: a per-bar
   spread on `/api/v1/market/candles` and the real 10-year yield (FRED DFII10) in `/api/v1/macro/engine`. Before
   saying NO SOURCE for the platform, grep the route and the series list; before saying it IS served, read the box.
+- **His word on length, 15 Dec 19:31 UTC (binding):** "why write lot here sir. please only write massage what i need
+  to know and command." An answer is a few lines and the one block; tables, reasoning and what-it-hides lists go
+  to the blocks file, not to him, unless a line changes what he must do.
+- **Done the same evening on his word:** W20 on the Windows box (reporter service `BrotherBotReporter`: `DXY_Z6` →
+  `DXY_H7`, one restart, 19:01 UTC), proved by X2 and X3. **A contract roll needs this by hand every quarter**
+  (March next for DXY; VIX rolls monthly and is dead since 14 Dec, not fixed). The daily comparison cannot see a
+  dead contract (it said MATCH).
 - **Where the record is:** `docs/BLOCKS_2026-12-08_WINDOW_S.md`, the 15 DEC section (both notes, block X1 word for
   word, what it hides); OPEN_ITEMS, top entry.
 

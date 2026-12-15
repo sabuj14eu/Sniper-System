@@ -1948,3 +1948,32 @@ Four reads: the two accounts' heartbeat; how many symbols share each newest 1m b
 UTC how many symbols have a 1m bar; BTC and DXY 5m bars with tick volume. **What it hides:** a heartbeat says the
 reporter process posts, not that the terminal receives prices; a quiet symbol and a cut look the same for one
 symbol (29 at once do not); the Windows box itself is not read.
+
+## X3 READ-BACK (his paste; box clock 19:31:33 UTC 15 Dec; read 19:33 UTC) — NO CUT. MY READING WAS WRONG.
+
+- Every minute from 18:55 to 19:29 has a 1m bar for 29 symbols (two minutes with 28: one quiet symbol); newest
+  bars 19:29 / 19:30 at 19:31:33, two to three minutes old. BTC and DXY 5m tick volumes are even (the 19:05 bars
+  8570 and 111): no bar was cut short. Heartbeat of 52834417: 0.7 min old.
+- **So the terminal never stopped.** At 19:13:51 the bars of 19:07 to 19:12 were simply not stored yet and came
+  later: the reporter ran about seven minutes behind in its first minutes after the restart. Why is NOT KNOWN
+  (and how a 5m bar closed at 19:10 was stored before them stays unexplained). It is gone.
+- **`mt5_accounts` holds two rows for login 52901228**, one with a heartbeat of 15 Sep (dead row), one live.
+  Named, no action.
+- **His word under the paste:** "why write lot here sir. please only write massage what i need to know and
+  command." From now: the answer is a few lines and the block; the detail goes to this file only.
+- **DXY: DONE AND WITNESSED.** Pull request 189 is merged on his "Merge after all done" (see OPEN_ITEMS).
+
+### THIRD NOTE FOR THE TERMINAL WINDOW (given 15 Dec after the merge)
+
+```
+FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026, third note. For the TERMINAL window. Nothing asked of you.
+1. DXY CANDLES ARE BACK since 19:01 UTC today (our reporter now reads the March contract, DXY_H7; same symbol DXY).
+   The macro-readings witness word should read AGREE again. Holes remain on DXY only: 1m from Sunday's reopen to
+   15 Dec 17:21 UTC, 5m to 15 Dec 10:40, 15m to 14 Dec 15:00; 30m and above are whole. The newest 100 bars of each
+   timeframe are the March contract's prices, older ones the December contract's; no visible step where they meet.
+2. VIX CANDLES ARE DEAD since Mon 14 Dec 21:59 UTC (the December contract left the broker). Not fixed yet: the next
+   contract's name is not known. Print VIX bars as stale with their age.
+3. Still true from the second note: spread and tick volume are on every gold and silver bar (MT5 points); the real
+   10-year yield is stored (FRED DFII10, daily); the calendar's actual is empty (0 of 133); US10Y stays RETIRED.
+4. No platform update happened and none is needed at your end; the box runs 5.279.
+```

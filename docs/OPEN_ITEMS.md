@@ -1,3 +1,15 @@
+## 2026-12-15 (window S, 19:34 UTC) — X3 READ: NO CUT, EVERY MINUTE HAS ITS BARS. DXY IS DONE AND WITNESSED. PULL REQUEST 189 MERGED ON HIS WORD ("Merge after all done"), DOCUMENTS ONLY. VIX STAYS OPEN.
+
+- **CLOSED, proof = X3 (19:31:33 UTC):** 29 symbols have a 1m bar for every minute 18:55 to 19:29; DXY among them.
+  The "not explained" of the entry below was a seven-minute lag of the reporter right after its restart, not a
+  cut; my reading was wrong and is withdrawn. Cause of the lag NOT KNOWN; gone.
+- **STILL OPEN:** VIX candles dead since 14 Dec 21:59 UTC (next contract's name asked of the bot window; then a
+  block like W20, his word) · the DXY hole on 1m / 5m / 15m (repair tool, his word, with JOB 2) · W18 never run ·
+  the calendar's actual (0 of 133) · the roll needs a hand every quarter (March next) · the dead second row of
+  login 52901228 in `mt5_accounts` (named, no action).
+- **HIS WORD ON LENGTH (19:31 UTC):** "please only write massage what i need to know and command." Carried in the
+  handoff, §15ay.
+
 ## 2026-12-15 (window S, 19:22 UTC) — X2 READ: DXY BARS ARE BACK (WITNESSED). BUT ALL 29 SYMBOLS STOPPED AT 19:06 UTC, EIGHT MINUTES BEFORE THE READ — NOT EXPLAINED; X3 IS WITH HIM. HIS WORD: "Merge after all done" — NOT MERGED.
 
 - **CLOSED by witness (X2, 19:13:51 UTC):** DXY candles arrive again on every timeframe; the 29 other symbols kept
