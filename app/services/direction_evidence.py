@@ -35,7 +35,9 @@ N_JUDGE = 100       # ~100 to judge
 HOLDOUT_SHARE = 0.2 # the newest 20 % of each family is the holdout (spent once, never re-armed)
 GRADED = ("AGREE", "CONFLICT", "MIXED")
 
-_FAMILY_WORDS = (("NON-FARM", "NFP"), ("NONFARM", "NFP"), ("PAYROLL", "NFP"), ("CPI", "CPI"), ("PCE", "PCE"),
+# v5.273 — "Nonfarm Productivity" is not payrolls: named first, so the NFP words never see it
+_FAMILY_WORDS = (("PRODUCTIV", "OTHER"),
+                 ("NON-FARM", "NFP"), ("NONFARM", "NFP"), ("PAYROLL", "NFP"), ("CPI", "CPI"), ("PCE", "PCE"),
                  ("PPI", "PPI"), ("FOMC", "FOMC"), ("FED ", "FOMC"), ("RATE DECISION", "RATE"), ("GDP", "GDP"),
                  ("RETAIL", "RETAIL"), ("UNEMPLOY", "JOBS"), ("JOBLESS", "JOBS"), ("CLAIMS", "JOBS"), ("ISM", "ISM"),
                  ("PMI", "PMI"), ("ECB", "ECB"), ("BOE", "BOE"), ("BOJ", "BOJ"), ("TREASURY", "AUCTION"))

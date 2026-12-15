@@ -1612,4 +1612,4 @@ Shyam's word, a new version, not a side effect. Said to Shyam at 18:48 UTC: if D
 Done at once: unsubscribed from pull request 189's activity; the check-in set for 23:14 UTC deleted (it will
 not fire). From now on this window opens a draft pull request and reads its checks only when he writes. The
 last reading stands: pull request 189, head `c810f25`, both checks success, clean, draft (19:10 UTC). The rule
-is carried in the handoff file, §15ax.
+is carried in the handoff file, §15aw-b (it was written as 15ax; renumbered at the merge of 15 Dec).

@@ -183,6 +183,18 @@ def _stress_pull() -> str:
         return "fault"
 
 
+def _nowcast_live() -> str:
+    """v5.275 — our own number before each release: refresh first prints, score what printed, write what can
+    honestly be written. Display and evidence only; nothing reads the rows but the /macro page."""
+    try:
+        from app.services.macro_nowcast_live import maybe_run
+
+        return maybe_run()
+    except Exception as exc:                     # noqa: BLE001
+        log.warning("live nowcast scheduling fault: %s", exc)
+        return "fault"
+
+
 def _cot_pull() -> str:
     """v5.109 — the CFTC Commitments of Traders rows (weekly), pulled by the app itself."""
     try:
@@ -565,6 +577,7 @@ def run_sweep(db: Session) -> dict:
     result["cot_pull"] = _cot_pull()
     result["macro_pull"] = _macro_pull()
     result["stress_pull"] = _stress_pull()
+    result["nowcast_live"] = _nowcast_live()
     # v5.82 — the live opportunity board: build from the newest snapshots,
     # reconcile against the stored setup states, send the transition
     # alerts. The ONLY place that writes live_opp_states or sends — a

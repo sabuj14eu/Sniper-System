@@ -458,10 +458,19 @@ def macro(request: Request, db: Session = Depends(get_db), user: User = Depends(
             me.record_calls(db, engine)
     except Exception:
         db.rollback()
+    # v5.275 — OUR NUMBER BEFORE THE RELEASE (Shyam's word, 10 Dec 2026). The page only READS: the calls are
+    # written by the sweeper's pass. A fault here is said in the section's place and never blanks the page.
+    try:
+        from app.services import macro_nowcast_live as nowcast_live
+
+        nowcast = nowcast_live.panel(db)
+    except Exception as exc:                     # noqa: BLE001
+        db.rollback()
+        nowcast = {"fault": f"our-number section unavailable ({type(exc).__name__})", "rows": []}
     return _page(request, "macro", user, "macro", macro_rows=macro_rows, asset_rows=asset_rows,
                  alignment=alignment, stale_count=stale_count,
                  events=event_rows, risk=risk, next_ev=next_ev, cal=cal,
-                 b=b, call=ms.predict(b), accuracy=ms.accuracy(db), engine=engine)
+                 b=b, call=ms.predict(b), accuracy=ms.accuracy(db), engine=engine, nowcast=nowcast)
 
 
 # --- AI Council ------------------------------------------------------------

@@ -163,6 +163,8 @@
 {% include "dash/_macro_reactions.html" %}
 
 {# ── 📊 THE SCORECARD (moved here from /desk/macro in v5.48) ───────────── #}
+{% include "dash/_macro_nowcast.html" %}
+
 <h2 class="text-xl font-bold text-white mt-8 mb-1">📊 Macro scorecard — key USD data</h2>
 <p class="text-sm text-slate-500 mb-3">{{ b.direction_rule }} <b class="text-slate-300">{{ b.authority }}.</b></p>
 {% include "dash/_macro_scorecard.html" %}

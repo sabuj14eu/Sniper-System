@@ -1,3 +1,315 @@
+## 5.279 — the Academy's book preview was refused by every browser: the inline PDF may now be framed by our own page only
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. One response header on one
+route. Nothing writes, dispatches or routes.
+
+- **Symptom (Shyam, 2026-12-12, production 5.278):** the Book tab's preview stayed empty ("your browser blocks inline
+  PDFs"); the PDF itself was served 200 `application/pdf` inline.
+- **Root cause:** `main.security_headers` sets `X-Frame-Options: DENY` on every response, the PDF included, so the
+  browser refused to show it inside the Book tab's frame, even from the same site.
+- **Why 5.278's check missed it:** it confirmed the PDF response and the frame element, not that the browser DISPLAYED
+  the PDF in the frame; the headless browser used had no PDF viewer, so an empty frame looked the same either way.
+- **Fix:** `/admin/academy/file/pdf` served INLINE (not `?download=1`) sends `X-Frame-Options: SAMEORIGIN` and
+  `Content-Security-Policy: frame-ancestors 'self'`. Every other page and file keeps `DENY`.
+- **Witnessed:** full Chromium (with its PDF viewer), same page, same login: on 5.278 the frame stays empty with
+  `DENY`; on 5.279 the book's first page is drawn in the frame.
+- Tests: `tests/test_academy_5277.py::test_only_the_inline_pdf_may_be_framed_and_only_by_us` (inline PDF SAMEORIGIN
+  + frame-ancestors 'self'; download, source, evidence, the academy pages and /admin stay DENY).
+- Known, unrelated: `tests/test_audit_se01_5240.py` (two tests) fail on 5.276-5.278 without this change too.
+
+## 5.278 — TRADING ACADEMY becomes a learning portal: top tabs, the book first, acceptance read from the evidence (no file table)
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Same routes' security as 5.277:
+admin-only, the same closed list of four files, nothing writes, dispatches or routes. No compose change.
+
+- **Why:** the 5.277 page was a file table. Shyam asked for an educational product inside SignalMesh, not a folder
+  browser, with the sections as a menu at the top (the admin sidebar keeps its one entry).
+- **Top tabs**, one route each: Academy Overview (`/admin/academy`), Trading Academy Book (`/book`), Completion
+  Evidence (`/evidence`), Terminology Audit (`/terminology`), Source Files (`/source`), Acceptance & Release Status
+  (`/release`). Breadcrumb, header with SIGNALMESH TRADING ACADEMY and the release badge, cards, phone layout.
+- **Nothing typed in.** Page count is COUNTED in the PDF (page objects; "not readable" when it cannot be counted,
+  never guessed: the installed book reads 156). Dates are the files' own mtimes (UTC). Edition is the evidence
+  file's title. A build fingerprint (sha256, 12 chars) names the PDF. Every acceptance row is READ from
+  `docs/COMPLETION_EVIDENCE.md` (one row per numbered task, status from the heading's own words; "Second reader
+  review" when the evidence lists it as open). Unreadable evidence = UNKNOWN, never done.
+- **Book tab:** large inline preview with a loading indicator, Open Book (new tab), Download PDF
+  (`/file/pdf?download=1`, the same closed list, attachment instead of inline). On a phone: Open Book.
+  The frame stays hidden behind the spinner until the PDF loads, and shows itself after 6 s regardless (some browsers
+  send no load event for a PDF).
+- **Documents** are rendered from their Markdown by a small renderer that escapes everything first.
+- **FINAL** still only from `RELEASE_STATUS`; the page now warns when FINAL is set while the evidence lists open tasks.
+- The status classifier matches the word as a pattern, not as the quoted retired literal (`services/legend.py`).
+- Tests: `tests/test_academy_5277.py` (16) — every tab with the not-installed state, tabs and badge on every page,
+  rows derived from the evidence, unreadable evidence is UNKNOWN, pages counted (the `/Pages` node excluded),
+  documents escaped, download switch, exact-FINAL rule, FINAL-with-open warning, closed file list, admin-only.
+
+## 5.277 — TRADING ACADEMY in the admin menu (`/admin/academy`): the beginner's book, read-only, DRAFT until a person accepts it
+
+**No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. No reporter change. One new
+admin page and one read-only file route. Nothing here writes, dispatches or routes.
+
+- **Why:** the SignalMesh Trading Academy (book PDF, source zip, completion evidence, terminology audit) needs one
+  place in the platform where an admin can open it.
+- **Menu:** `🎓 Trading Academy` in the admin sidebar, admin-only (`admin_user`).
+- **Files come from the box, not the image:** `BB_ACADEMY_DIR` (default `/srv/brotherbot/academy`), mounted READ-ONLY
+  by docker-compose from `./academy` beside `docker-compose.yml`. Folder absent = the page says NOT INSTALLED.
+- **Closed list:** only four named files are served (`SignalMesh-Trading-Academy.pdf`,
+  `SignalMesh-Trading-Academy-source.zip`, `docs/COMPLETION_EVIDENCE.md`, `docs/TERMINOLOGY_AUDIT.md`); no path from
+  the request reaches the filesystem. Each is shown with size and modified time (UTC).
+- **FINAL is a human decision, never inferred:** the page shows DRAFT — acceptance pending unless the first line of
+  `RELEASE_STATUS` in that folder is exactly `FINAL`. The beginner chart test and the second terminology reader are
+  still open, so it stays DRAFT.
+- **Deploy note:** `docker-compose.yml` gains a volume, so the app container must be RECREATED (`up -d app`), not only
+  restarted.
+- Tests: `tests/test_academy_5277.py` — menu entry, NOT INSTALLED, DRAFT by default, exact-FINAL rule, closed file
+  list (no other file, no traversal), admin-only.
+- Known, unrelated: `tests/test_audit_se01_5240.py::test_d_missing_candles_are_not_ready` and
+  `::test_d_no_candles_at_all_in_the_window` fail on 5.276 without this change too (pre-existing).
+
+## 5.276 — a row with no written call shows a PREVIEW: the number the rule gives today (`macro-nowcast-live-v1`; nothing is written, nothing is judged)
+
+**His word (10 Dec 2026, after N3 printed nine rows of NOT IN THE CALENDAR):** "yes please because i did not see
+anything. so update and that page will automatically update."
+
+- **`preview()` in `macro_nowcast_live.py`.** For a row with no written call, the same fit on the same first prints,
+  computed on every read of the page, for the period after the newest stored first print. The shown rule first; if
+  it waits for an input, the persistence rule, and the row names what the other waits for. Written nowhere, never
+  judged, no market forecast beside it (the calendar has none yet).
+- **Refused, each with its reason:** when the calendar shows this period's release has already PASSED and its first
+  print is not in the store yet (`RELEASED — WAITING FOR ITS FIRST PRINT`); when the release is overdue and the
+  calendar holds no row (`RELEASE OVERDUE — FIRST PRINTS ARE STALE`); when the calendar's next release does not belong
+  to the period (as in 5.275). A preview of a number already published is not a forecast.
+- **Precision** comes from the indicator's newest past calendar row (its forecast and previous); with none in 120 days
+  the figure shows two decimals and says they are not the calendar's.
+- **The page** marks the number PREVIEW in blue; a written call stays amber. When the calendar brings the release,
+  the sweeper writes the call (5.275's rules, unchanged) and the row changes from PREVIEW to the call by itself.
+- `fit_now()` is the one fit used by the written call and the preview, so the two cannot differ by code.
+  `--job live` prints `PREVIEW (not written)` or `CALL` per row. No schema change, no new setting.
+
+**Block N4 — update the box to 5.276 and print the rows (Linux box `vmi3221804`, RESTARTS app and sweeper):**
+
+    cd /srv/brotherbot && echo "== N4: update the box to 5.276 and print our own number with its previews (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.275" ] || [ "$v" = "5.276" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.276"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { docker compose exec -T app python -m scripts.macro_nowcast --job live < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== N4 done ==" ; } || echo "== N4 STOPPED: a check or a step above failed; nothing after it ran =="
+
+## 5.275 — our own number before each release, written before it prints and judged after (`macro-nowcast-live-v1`; the frozen family of 5.195, same hash; shown UNPROVEN by Shyam's word of 10 Dec 2026)
+
+**His word (10 Dec 2026):** "if you can build honest this number showing in system then i can see. It should not
+need 100% correct but i want to see … approve to build." The 6 Nov spec held the number back until a row showed skill
+(P2 shadow → P3 column), and the P1 test found none. This release is his decision to SEE the number anyway. It is
+shown UNPROVEN, on `/macro` only, beside the market's forecast and "same as last time".
+
+- **New `app/services/macro_nowcast_live.py`.** For each of the nine indicators the frozen `FAMILY` names (Non-Farm
+  Payrolls, Unemployment Rate, Core PCE, CPI, Housing Starts, Industrial Production, Initial Jobless Claims, Retail
+  Sales MoM, Durable Goods) and each of its variants, ONE call per release, from the 5.195 least-squares fit on first
+  prints. `macro_nowcast.py` is not edited; the config hash is still `ca36271cefe6c159`, so the offline test's stored
+  rows are the record of these same rules and are quoted beside each number.
+- **A call is written only when it is a forecast:** the calendar holds the release; the release is at least 12 h
+  away; the release date falls where the release of the period after the newest stored first print must fall (else
+  FIRST PRINTS ARE STALE, refused); every input was published by today (else WAITING FOR AN INPUT, named). A call is
+  never re-made. It is scored once, from the FIRST print.
+- **No above/below the market yet.** The side needs the indicator's own surprise spread; under 12 scored calls it is
+  UNKNOWN and says so. The number is shown regardless.
+- **What a number measures is said on the row.** A CHANGE (payrolls, CPI m/m, retail sales…) is first print to first
+  print; the headline and the market's forecast measure from the previous period's REVISED figure. For payrolls the
+  two can differ by tens of thousands. Levels (unemployment rate, housing starts, claims) are the same measure.
+- **`/macro` has a new section, "🔭 Our number before the release"**, above the scorecard: our number, market, same
+  as last, 12-average, the record (n, closer than the market k/n, closer than same-as-last k/n, UNPROVEN under 20), the
+  6 Nov verdict on that rule, and up to six judged releases per row. The page only reads; a fault is said in place.
+- **The sweeper runs it every 6 h** (`BB_NOWCAST_LIVE_IN_APP`, default on): refresh first prints (needs
+  `BB_FRED_API_KEY`; without it NOT RUNNABLE is said and no call is made on stale prints), score, make.
+  `python -m scripts.macro_nowcast --job live` runs one pass by hand and prints each row.
+- **Fences kept:** the scorecard, the macro engine, the desk, the Evidence Board and the quick view do not read the
+  live nowcast (tested); the Evidence Board still makes no call. Nothing here reaches an executor.
+- **Schema:** none. `macro_nowcasts` and `macro_first_prints` exist since 5.195. One new setting, default on.
+- **Not built, said:** the 24 of 33 scorecard rows outside the family have no number (ISM and other proprietary series
+  have no official history; the rest were not declared on 6 Nov — adding them is a new family, a new hash, his word).
+  No feed route; the Terminal does not show it.
+
+**Block N3 — update the box to 5.275 and run one pass (Linux box `vmi3221804`, RESTARTS app and sweeper):**
+
+    cd /srv/brotherbot && echo "== N3: update the box to 5.275 and run one pass of our own number (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.274" ] || [ "$v" = "5.275" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.275"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { docker compose exec -T app python -m scripts.macro_nowcast --job live < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== N3 done ==" ; } || echo "== N3 STOPPED: a check or a step above failed; nothing after it ran =="
+
+## 5.274 — the quick view's news box names its headline, and every indicator is named once (`market-intel-v1`, two display faults of 5.273)
+
+**No schema change. No migration.** Display only; no key added or removed, no rule changed. Both faults were read
+on the box in Shyam's paste of the page, 2026-12-10 16:27 UTC, an hour after 5.273 went on.
+
+- **The news box printed `HIGH` and nothing after it.** A news fact carries `headline`; the box read `title`. The
+  5.273 test handed the box a dict with the key the box wanted, so it passed while the page was wrong. The new test
+  builds the box from the real news board.
+- **A row was named twice in "not counted".** Labor read `6 of 7 indicators counted · not counted: 1 not the latest
+  release · 1 unverified figure` — one row (ADP Weekly), both labels, 8 of 7. Each indicator is now counted, or not
+  counted for its FIRST reason (not the latest release · unverified figure · unchanged · no figure yet · scheduled ·
+  not in the calendar window), so the line always adds up. The scorecard below the boxes was never wrong.
+
+**Read from the same paste, nothing built (his to decide — see OPEN_ITEMS):** PCE and ISM Services Employment can
+never fill (the calendar feed carries no such row); Trade Balance is empty because the only row in the window is
+the advance "Goods Trade Balance", a different report, correctly refused.
+
+**Tests** — `tests/test_market_intel_5273.py` (+2, 12 in all).
+
+**Box update — one line, guarded (stops unless the checkout tracks the production branch and the app reports 5.273
+or 5.274; RESTARTS app and sweeper).** Block N2:
+
+    cd /srv/brotherbot && echo "== N2: update the box to 5.274 and print the six boxes (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.273" ] || [ "$v" = "5.274" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.274"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { docker compose exec -T app python -c "from datetime import datetime, timezone as tz; from app.database import SessionLocal as S; from app.services import evidence_board as eb; db=S(); now=datetime.now(tz.utc); p=eb.panel(db, now); q=p['intel']; print('-- quick view', q['rule'], 'as of', now.strftime('%d %b %H:%M'), 'UTC | board word:', p['summary']['word'], '| fault:', q['fault'] or 'none', '--'); [print(' ', x['label'].ljust(26), x['word'].ljust(12), '|', x['coverage'], '| not counted:', ', '.join(x['not_counted']) or '-', '| lead:', x['lead'][:90] or '-') for x in q['boxes']]; print('-- each macro box adds up (counted + not counted = indicators):', [int(x['coverage'].split(' ')[0]) + sum(int(y.split(' ')[0]) for y in x['not_counted']) == int(x['coverage'].split(' ')[2]) for x in q['boxes'] if x['kind']=='macro']); db.close()" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== N2 done ==" ; } || echo "== N2 STOPPED: a check or a step above failed; nothing after it ran =="
+
+## 5.273 — the Evidence Board opens with a quick view (six boxes, then one card per upcoming release); a productivity release is no longer read as payrolls; "If the forecasts hold" counts releases still ahead (`market-intel-v1`, `macro-scorecard-v6`)
+
+**No schema change. No migration.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Display and
+read-only feed: nothing here is a signal, and no lane, desk, council, slot or executor reads it. The Evidence Board
+panel gains ONE appended key, `intel`; every key it had is byte-for-byte what it was (Iron Rule 2). No table is
+written; nothing new is measured — the card is assembled from read models that already existed.
+
+**Why.** Shyam, 2026-12-10, with the Stress Monitor's six boxes pasted: "make evidence board like this 6 box with
+clear understand … like JPM market intel in advance, macro and news all combine … quick view before macro news come
+so easy for positioning". The board's facts were all there but four sections down; before a release he had to read
+the scorecard, the reactions page, the news page and the stress page separately.
+
+**Built** (`app/services/market_intel.py`, `app/templates/dash/_market_intel.html`, one `try` in
+`evidence_board.panel`):
+
+- **Six boxes, the Stress Monitor's shape.** The scorecard's five categories and the geopolitical feed. Each: one
+  word (USD BULLISH / USD BEARISH / NEUTRAL / UNKNOWN; for news ACTIVE / RECENT / QUIET / UNKNOWN), one plain
+  sentence, "n of m indicators counted", which indicators pushed which way, what is NOT counted and why (not the
+  latest release, unchanged, unverified, no figure yet, not in the calendar window), the newest release and what is
+  due next with its own forecast. UNKNOWN says "not Neutral"; a silent news feed is UNKNOWN, never QUIET.
+- **Before the next release.** One card per upcoming USD release instant (next 7 days, at most 4 cards, the rest
+  listed): when and in how long, the platform news gate window, forecast against previous, and a table with BOTH
+  sides of the forecast — ABOVE and BELOW — giving the dollar's side by the fixed convention
+  (`macro_reactions.expected_direction`, unchanged) and, for GOLD, SILVER, US100, DXY and US10Y, the arrow plus what
+  that asset DID after past prints of the family: "5/6 followed · median −0.40 %", the reaction table's own ladder
+  word, and the Evidence-Law label (under 20 is luck-sized). The counts are `macro_reactions.analysis()`'s revealed
+  rows, untouched; the FINAL holdout stays sealed. A release with no convention (the rate decision) gets no arrow —
+  "no fixed direction rule", and the size of past moves instead of a side.
+- **One strip that ties it together:** the board's macro word, a link to the stress page, and the calendar's age (a
+  stale calendar is named, and "nothing ahead" says the feed carries the current week only).
+
+**NOT built, on purpose.** A bank's note gives each scenario a probability. This platform has not earned one — the
+nowcast P1 verdict (2026-11-06) is that no row earned a call, and the board is by Shyam's own decision an evidence
+dashboard, not a predictor. The card says what each side of the forecast means and how often the market agreed; it
+never says which side will print, and it names no position. The Terminal is not changed.
+
+**Caught by the suite before it shipped.** The first build read the Stress Monitor's six words onto the card, and
+wrote "no probability" in its footer. Three standing guards failed: the two fences that keep the Stress Monitor
+readable only by its own route and page (5.268, 5.270), and the Evidence Board's rule that the word "probability"
+appears nowhere above section D except as "not a probability" (5.197). None was moved: the card now links to the
+stress page and its footer says "not a probability". Whether the stress words belong on this card is Shyam's call.
+
+**Two corrections, read from the scorecard Shyam pasted on 2026-12-10 and approved by him ("All make good then
+merge"). Both confirmed on the box before a line was written.**
+
+- **A productivity release was read as Non-Farm Payrolls.** His paste: `Non-Farm Payrolls · 08 Dec 13:30 · latest
+  -6.0K · previous 3.6% · expected 4.5%`. Read-only block R2 printed the calendar row behind it: `08 Dec 13:30 Revised
+  Nonfarm Productivity q/q | prev 3.6% exp 4.5%`, with the real release at `04 Dec 13:30 Non-Farm Employment Change |
+  prev 165K exp 92K`; and `reaction rows filed as NFP whose title says productivity: 12 of 32`. Three matchers took
+  any title containing "nonfarm": the scorecard's (`macro_scorecard.CATEGORIES`), the reaction table's
+  (`macro_reactions.FAMILIES`) and the direction ledger's (`direction_evidence._FAMILY_WORDS`). All three now refuse
+  a title that says productivity. Consequences: the scorecard row is the payrolls release with its own previous and
+  forecast (`macro-scorecard-v6`); a productivity title is no reaction family, so `prune_non_releases` removes the
+  stored rows and `record_all` re-marks the overlap counts those releases caused on real ones — the measurements of
+  real releases are not touched (ruleset stays `macro-reactions-v2`, as when speeches were removed in 5.140).
+  Block N1 prints the count before and after (expect 32 → 20, productivity 12 → 0).
+- **"🔮 If the forecasts hold" counted forecasts that had already printed.** On the afternoon of the 10 Dec CPI the
+  Inflation line read `1↑ 4↓ n=5` — the forecasts of that same CPI, settled hours earlier. Each category gains four
+  APPENDED keys, `ahead`, `ahead_n`, `ahead_bullish`, `ahead_bearish`: the same count over releases still ahead
+  (`next_implies`). The line on the page shows those; the old `forecast*` keys are byte-for-byte what they were
+  (the 5.47 test that pins them is untouched) and the page names them "settled, not ahead". A printed row's own
+  forecast cell is greyed, with the next release's implication under it where one is scheduled.
+
+**Tests** — `tests/test_macro_fixes_5273.py` (4): a productivity title is not payrolls on the scorecard, in the
+reaction families (and its stored rows are pruned) or in the direction ledger; the forecast line counts only
+releases ahead, rendered. `tests/test_market_intel_5273.py` (10): the Evidence-Law label; six boxes from a scorecard, counted and
+not counted adding up; a silent feed is UNKNOWN; a release with its forecast, both sides and the gate window; the
+rate decision has no rule; the history beside an arrow equals the reaction table's own bucket and is never called
+reliable early; nothing ahead and a stale calendar are said; the panel, the page and `/api/v1/evidence/board` carry it; a fault in the quick view is said and the board still answers.
+
+**Box update — one line, guarded (stops unless the checkout tracks the production branch and the app reports 5.272
+or 5.273; RESTARTS app and sweeper; runs `scripts.macro_reactions` once to prune and re-mark).** Block N1:
+
+    cd /srv/brotherbot && echo "== N1: update the box to 5.273, clean the payrolls rows, print the scorecard and the Evidence Board quick view (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.272" ] || [ "$v" = "5.273" ] ; } && docker compose exec -T app python -c "from app.database import SessionLocal as S; from app.models.trading import MacroReaction as R; db=S(); print('before: reaction rows filed as NFP', db.query(R).filter(R.family=='NFP').count(), '| of which productivity', db.query(R).filter(R.family=='NFP', R.event_title.ilike('%productiv%')).count()); db.close()" < /dev/null && git pull --ff-only && grep -q 'VERSION = "5.273"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)  template boxes $(docker compose exec -T app grep -c intel-box app/templates/dash/_market_intel.html < /dev/null)" && { echo "-- reaction table: prune the non-payroll rows, re-mark overlaps (400 days) --" ; docker compose exec -T app python -m scripts.macro_reactions < /dev/null | sed -n 1p ; docker compose exec -T app python -c "from datetime import datetime, timedelta, timezone as tz; from app.database import SessionLocal as S; from app.models.trading import EconomicEvent as E, MacroReaction as R; from app.services import evidence_board as eb; db=S(); now=datetime.now(tz.utc); print('after: reaction rows filed as NFP', db.query(R).filter(R.family=='NFP').count(), '| of which productivity', db.query(R).filter(R.family=='NFP', R.event_title.ilike('%productiv%')).count()); p=eb.panel(db, now); sc=p['scorecard']; print('-- scorecard', sc['rule'], 'as of', now.strftime('%d %b %H:%M'), 'UTC --'); [print(' ', c['name'].ljust(26), c['verdict'].ljust(12), '|', c['bullish'], 'up', c['bearish'], 'down of n', c['n'], '| still ahead:', c['ahead'], c['ahead_bullish'], 'up', c['ahead_bearish'], 'down of n', c['ahead_n'], '| settled forecasts n', c['forecast_n']) for c in sc['categories']]; [print('-- payrolls row:', r['title'], '|', r['period'].strftime('%d %b %H:%M') if r['period'] else '-', '| latest', r['actual_published'], 'prev', r['previous'], 'exp', r['expected'], '|', r['vs_previous'], '/', r['vs_expected'], '|', r['state']) for c in sc['categories'] for r in c['rows'] if r['label']=='Non-Farm Payrolls']; print('-- empty rows, what the calendar holds (USD, last 45 d):', sorted({e.title for e in db.query(E).filter(E.currency=='USD', E.event_time>=now-timedelta(days=45)).all() if any(w in (e.title or '').lower() for w in ('pce', 'trade balance', 'ism services'))})); q=p['intel']; print('-- quick view', q['rule'], '| board word:', p['summary']['word'], '| fault:', q['fault'] or 'none', '--'); [print(' ', x['label'].ljust(26), x['word'].ljust(12), '|', x['coverage'], '| not counted:', ', '.join(x['not_counted']) or '-', '| next:', (x['next']['label'] + ' ' + x['next']['at'].strftime('%d %b %H:%M')) if x['next'] else '-') for x in q['boxes']]; b=q['briefing']; print('-- before the next release |', b['calendar_note'], '|', b['empty_why'] or (str(len(b['releases'])) + ' release(s) with a card, ' + str(len(b['later'])) + ' later'), '| history fault:', b['history_fault'] or 'none'); [print('  ', r['at'].strftime('%a %d %b %H:%M'), r['in_words'], '|', ' + '.join(x['title'] + ' f ' + (x['forecast'] or '-') + ' p ' + (x['previous'] or '-') + ' holds: ' + x['if_forecast_holds'] for x in r['rows']), '| gate', (r['gate']['from'].strftime('%H:%M') + '-' + r['gate']['to'].strftime('%H:%M')) if r['gate'] else '-', '|', ' ; '.join((s['family'] + ' above: ' + ' '.join(a + ' ' + str(c['expected']) + ' ' + str(c['hit']) + '/' + str(c['hit_n']) + ' ' + c['status'] for a, c in s['above']['assets'].items())) if s['convention'] else (s['family'] + ' no rule: ' + ' '.join(a + ' n=' + str(c['n']) for a, c in s['any']['assets'].items())) for s in r['scenarios'])) for r in b['releases']]; print('-- also high impact, no card:', [(x['currency'], x['title'], x['at'].strftime('%d %b %H:%M')) for x in b['schedule']][:8]); db.close()" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== N1 done ==" ; } || echo "== N1 STOPPED: a check or a step above failed; nothing after it ran =="
+
+## 5.272 — the macro scorecard compares a figure the way the release printed it, a release that has been overtaken no longer votes, and the Evidence Board previews an upcoming release with its own consensus (`macro-scorecard-v5`)
+
+**No schema change. No migration.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. Display and
+read-only feed, as before: nothing here is a signal, and no lane, desk, council, slot or executor reads it. The
+macro engine reads the scorecard row's `actual`, `previous`, `expected` — those three keys are byte-for-byte what
+they were; every change is an APPENDED key or a count (Iron Rule 2).
+
+**Why.** Shyam, 10 Dec 2026, the day of the November CPI, with the Inflation board pasted: "this is macro news so
+do you believe this. this report did not update … update all this macro and evidence board … after done merge and
+give update command". His word lifts the freeze (to 6 Jan 2027) for this one fix.
+
+**What the board said, and what was true** (read in the code and reproduced in `tests/test_macro_scorecard_5272.py`
+with his own numbers; the box itself was NOT read from this window — block M1 below reads it):
+- `CPI Core 0.296256% vs 0.3% → USD Bearish`, `Core PCE 0.292525% vs 0.3% → USD Bearish`, `PPI Core 0.326442% vs
+  expected 0.3% → USD Bullish`. The release printed 0.3 % each time. The figure is COMPUTED here from the official
+  index, six digits long, and was compared digit for digit with the calendar's one-decimal figure. Two of the five
+  "bearish" votes in `0↑ 5↓ of n=5 validated` were rounding, not inflation.
+- `CPI Core 10 Nov` and `CPI 10 Nov` shown as RELEASED and counted, on 10 Dec after 13:30 UTC. The December release
+  had happened; the official series did not hold November yet; the scan ("newest past row whose figure is KNOWN",
+  5.136) stepped back one month and said nothing. So the Inflation verdict on CPI day was last month's CPI.
+- `CPI YoY 10 Dec · NO_FIGURE NO ACTUAL`: true, and the reason (the official series had not reached November) sat
+  in a tooltip.
+- Evidence Board, "upcoming": the consensus and previous printed beside an upcoming release were those of the
+  release BEFORE it (the row's own pair), because the row carried only one pair.
+
+**Built.**
+- **`macro_scorecard.published_text`.** A figure computed from the official series is shown and compared at the
+  precision the calendar prints for that row (the finer of its `previous` and `expected`); halves go up, float
+  noise is removed first, `-0.0` is `0.0`; with no reference no precision is invented. New key `actual_published`;
+  `vs_previous` and `vs_expected` read it. `actual` is unchanged (the computed figure, for readers that calculate)
+  and the page keeps it in the cell's title. A feed actual is never rounded.
+- **`superseded`, `newer_release_at`, `newer_release_why`** on every row. True when a newer release of the same
+  indicator is in the past and has no figure. The row is still shown, now marked `NOT THE LATEST — the 10 Dec 13:30
+  release has no figure yet`, its direction cells greyed. **It does not vote**: the category's `n`, `bullish`,
+  `bearish` and verdict count validated rows that are not superseded. `superseded` is counted per category and in
+  `coverage`; the four states and `released_pct` are not redefined (the Evidence Board's 50 % rule reads the same
+  number as before).
+- **`source_note`** on a NO_FIGURE row, printed on the page: the official series' newest period against the
+  release's period.
+- **`next_expected`, `next_previous`, `next_implies`**: the next scheduled release's own pair. The scorecard prints
+  them under the date (`next 15 Dec 13:30 · consensus 0.2% vs 0.3%`); `evidence_board.upcoming` reads them. A row
+  shape from before this release falls back to the old pair.
+- **`evidence_board.unknowns`** lists a superseded row by name with the newer release's time and reason.
+- **`macro-prediction-v1`**: the recorded call's `inputs` gain `board_rule`, so calls made from v5 boards can be
+  cut from those made from v4. The rule itself is unchanged; its input is — said here, not hidden.
+- **The rate decision gets its official figure** (`news_official.policy_rate_actual`, read by `GET
+  /api/v1/news/calendar` as the existing key `official_actual`, which the Terminal already draws as `4.25% (FRED)`).
+  His second paste, the Terminal's card: `Federal Funds Rate · Actual — (not sent by this calendar feed)` twenty
+  hours after the decision. The figure is FRED:DFEDTARU (target range, upper bound) on the day AFTER the decision,
+  and only with two witnesses: that day is stored, and the series' value on the decision day equals the calendar's
+  `previous`. Otherwise no figure. The feed's `actual` is never written.
+- **`python -m scripts.macro_pull --all`** (every registered series in one run; a bare run still takes the
+  rotation's 10 of 31) and `--only CPIAUCSL,CPILFESL`. Each line ends `newest stored <period>`, read from the
+  store after the write.
+
+**NOT built, on purpose — findings, each his to decide (OPEN_ITEMS 2026-12-10).**
+- "If the forecasts hold" still counts the forecast of a release that has already printed (pinned since 5.51 by
+  `test_the_forecast_never_leaks_into_the_results_verdict`). A settled forecast is not a forward one.
+- The macro ENGINE receives the same older row while a release is superseded, so its own 5.143 door (SOURCE_LAG)
+  is not reached in those hours. The engine records calls; changing what it reads is a rule change.
+- **The Terminal's "Actual" for every other event** (ISM, other currencies, anything FRED does not carry) has one
+  source: MT5's own calendar (5.250). `BBCalendarExport.mq5` has never been compiled or run on the Windows box
+  (recorded 3 Dec; NOT SEEN since). The owner steps are in `agents/mt5_reporter/README.md`, "Calendar ACTUALS from
+  MT5". FOMC Statement / Projections / Press Conference have no number at all; the card's sentence for them is the
+  Terminal window's wording.
+- Whether the box's sweeper is pulling at all was not seen. M1 prints the last receipts before it changes anything.
+
+**Tests.** `tests/test_macro_scorecard_5272.py`, 8 tests (full suite 2950 passed, 50 skipped): the precision rule on eight figures; his pasted rows
+(Neutral where it said Bearish, n=2 where it said 4, then the series arrives and the December release is the row
+and votes); a feed actual untouched and a scheduled row superseding nothing; the Evidence Board's preview and
+UNKNOWN list; the page rendered and read as text; the pull script with `--only` and `--all`; the rate decision with and without its two witnesses, and on the route.
+
+**Block M1 — update the box to 5.272, import every official series, print the board. Linux box: vmi3221804.
+RESTARTS app and sweeper. ONE line.** It reads the live state first and stops if the checkout is not on
+`claude/quirky-davinci-8wvfxd` or the running version is not 5.271 / 5.272 (LIVE BEFORE COMMAND).
+
+    cd /srv/brotherbot && echo "== M1: update the box to 5.272, import every official series, print the board (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.271" ] || [ "$v" = "5.272" ] ; } && echo "-- before the update: the last pull and what is stored --" && docker compose exec -T app python -c "from app.database import SessionLocal as S; from app.services import macro_sources as m; db=S(); r=m.last_receipt(db); print('last FRED pull:', r['state'], '|', r['note']); [print(' ', s.ljust(9), 'newest stored', m.newest_period(db, s)) for s in ('CPIAUCSL','CPILFESL','CPIAUCNS','CPILFENS','PPIFIS','PPIFES','PCEPILFE','PCEPI')]; db.close()" < /dev/null && git pull --ff-only && grep -q 'VERSION = "5.272"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- import: every registered official series --" ; docker compose exec -T app python -m scripts.macro_pull --all < /dev/null ; docker compose exec -T app python -c "from datetime import datetime, timedelta, timezone as tz; from app.database import SessionLocal as S; from app.models.trading import EconomicEvent as E; from app.services import macro_scorecard as ms, evidence_board as eb, macro_sources as m; from app.services.news_official import policy_rate_actual as pr; db=S(); now=datetime.now(tz.utc); print('-- calendar rows, inflation, last 45 d and next 9 d --'); [print(' ', e.event_time.strftime('%d %b %H:%M'), (e.title or '')[:34].ljust(34), 'prev', e.previous, 'exp', e.expected, 'actual', e.actual or '-') for e in db.query(E).filter(E.currency=='USD', E.event_time>=now-timedelta(days=45), E.event_time<=now+timedelta(days=9)).order_by(E.event_time).all() if ms._match(e.title, ms.CATEGORIES[2][1])]; b=ms.board(db, now); print('-- board', b['rule'], 'as of', now.strftime('%d %b %H:%M'), 'UTC | coverage', b['coverage']['released_pct'], '% | not the latest:', b['coverage']['superseded'], '--'); [print(' ', c['name'].ljust(26), c['verdict'], '|', c['bullish'], 'up', c['bearish'], 'down of n', c['n'], '| not the latest', c['superseded']) for c in b['categories']]; [print('   ', r['label'].ljust(13), (r['period'].strftime('%d %b %H:%M') if r['period'] else '-').ljust(12), 'latest', str(r['actual_published']).ljust(7), 'computed', str(r['actual']).ljust(10), 'prev', str(r['previous']).ljust(6), 'exp', str(r['expected']).ljust(6), '|', r['vs_previous'], '/', r['vs_expected'], '|', r['state'], ('NOT THE LATEST: ' + r['newer_release_why']) if r['superseded'] else r['source_note']) for r in b['categories'][2]['rows']]; p=eb.panel(db, now); print('-- evidence board:', p['summary']['word'], '|', p['summary']['why'], '| upcoming', [(u['label'], u['at'].strftime('%d %b'), u['consensus'], u['previous']) for u in p['upcoming']][:8]); [print('-- rate decision', e.event_time.strftime('%d %b %H:%M'), 'prev', e.previous, 'forecast', e.expected, '| official:', pr(db, e.title, e.currency, e.event_time, e.previous) or ('no figure yet, DFEDTARU newest stored ' + str(m.newest_period(db, 'DFEDTARU')))) for e in db.query(E).filter(E.title=='Federal Funds Rate', E.event_time>=now-timedelta(days=14), E.event_time<=now).all()]; db.close()" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== M1 done ==" ; } || echo "== M1 STOPPED: a check or a step above failed; nothing after it ran =="
+
+Correct output: `running 5.271   head before …`; the last receipts; `app 5.272  sweeper 5.272`; `macro sources:
+N/31 series OK` with one line per series ending `newest stored …`; the calendar's inflation rows; the Inflation
+board, one line per indicator; the Evidence Board's word; one `-- rate decision` line per decision of the last 14 days; `Traceback lines since the restart: app 0  sweeper 0`;
+`== M1 done ==`. `== M1 STOPPED …`: nothing after the failed step ran; paste everything.
+
 ## 5.271 — the News · macro card: the calendar sentence says the day (events ahead, clock times, the block window), and a display-only "macro readings" table says what stands behind DXY, US10Y and VIX
 
 **No schema change. No migration. No rule, state, window, threshold or rounding moved (a test pins them). The

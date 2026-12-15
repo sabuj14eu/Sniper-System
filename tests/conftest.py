@@ -8,6 +8,7 @@ os.environ["BB_SECRET_KEY"] = "test-secret-key-for-pytest-only-0123456789"
 os.environ["BB_BRAIN_WEBHOOK_SECRET"] = "test-brain-secret"
 os.environ["BB_SWEEPER_ENABLED"] = "false"
 os.environ["BB_COT_PULL_IN_APP"] = "false"
+os.environ["BB_NOWCAST_LIVE_IN_APP"] = "false"  # v5.275: no first-print fetch or call-writing thread under pytest
 os.environ["BB_STRESS_PULL_IN_APP"] = "false"  # v5.268: no FRED fetch thread under pytest
 os.environ["BB_MACRO_PULL_IN_APP"] = "false"  # v5.136: no FRED fetch thread under pytest   # v5.111: a sweep in a test must not start a real CFTC fetch thread (sqlite lock)
 os.environ["BB_COOKIE_SECURE"] = "false"      # TestClient speaks http://testserver

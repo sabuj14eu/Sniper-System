@@ -1,3 +1,237 @@
+## 2026-12-10 (macro window, 22:50 UTC) — 5.275 IS ON THE BOX (N3 READ: `app 5.275  sweeper 5.275  head e283a4a`, 0 TRACEBACKS, `16 of 16 series refreshed`). NINE ROWS OF "NOT IN THE CALENDAR", SO HE SAW NO NUMBER. 5.276 (THE PREVIEW) IS BUILT ON HIS WORD, NOT MERGED. READ THIS ENTRY FIRST
+
+- **CLOSED on the box, proof = his N3 paste (pasted twice, same run):** 5.275 runs; the FRED key is set and all 16
+  series refreshed; `scored 0 · new calls 0`; the target periods are the right ones (payrolls, unemployment, CPI: Dec
+  2026 · Core PCE, housing starts, industrial production, retail sales, durable goods: Nov 2026 · claims: week ending
+  12 Dec). Every row `NOT IN THE CALENDAR`: the feed carries the current week and none of the nine is left in it.
+- **His word:** "yes please because i did not see anything. so update and that page will automatically update."
+  5.276 adds the PREVIEW (CHANGELOG, block N4). **NOT SEEN on the box.** Expect on N4: most rows `PREVIEW (not
+  written)` with no market figure; Core PCE and payrolls likely on the persistence rule while an input is waited for.
+- **Still NOT SEEN:** a written call, and a release judged against one. First chance: next week's calendar.
+- **Open, unchanged:** everything in the entry below, and the large-move alarm (his word and his size).
+
+## 2026-12-10 (macro window, 22:10 UTC) — THE WINDOW WAS REOPENED BY HIS WORD. 5.275 IS BUILT (OUR OWN NUMBER BEFORE EACH RELEASE, ON `/macro`), NOT MERGED, NOT ON THE BOX. HIS QUESTION ABOUT US30 IS ANSWERED, NOTHING BUILT FOR IT. READ THIS ENTRY FIRST
+
+- **A FAULT OF MINE, SAID:** shortly after 21:47 UTC (times in this entry are this window's clock, approximate) I told him "the system does not predict the number itself; that would be a
+  new build". False: `macro_nowcast.py` (5.195, his yes of 6 Nov, spec in brother-developer
+  `docs/MACRO_NOWCAST_SPEC_2026-11-06.md`) does exactly that, and its P1 test found no rule with skill, so no number
+  was shown. I had not read it. He approved a build on my wrong sentence; what was built is the spec's own live
+  stage, on the frozen family, and the CHANGELOG says the number is UNPROVEN and why.
+- **HIS WORD (between 21:48 and 22:00 UTC):** "build honest this number showing in system then i can see. It should not need 100%
+  correct … approve to build." This lifts the freeze for THIS build and overrides the spec's gate (number only after
+  skill) for DISPLAY on `/macro`. It does not make the number a signal, and the Evidence Board still makes no call.
+- **5.275, CHANGELOG has the detail and block N3.** NOT SEEN on the box, all of it: whether `BB_FRED_API_KEY` is still
+  set (the 6 Nov fetch used it); how old the stored first prints are (nothing has refreshed them since the P1 runs —
+  if they are a month old every row reads FIRST PRINTS ARE STALE until the first pass refreshes them); whether the
+  calendar holds any of the nine releases ahead (on 10 Dec it held no US release with a forecast). N3 prints each.
+  **Expect the first pass to print few or no numbers, and that is a true state, not a fault.**
+- **What he must know when he reads the page:** a CHANGE row (payrolls, CPI m/m, retail sales, durable goods,
+  industrial production, Core PCE) is first print to first print, not the headline; the row says so in amber.
+- **Open, his to decide, not built:** the 24 of 33 scorecard rows with no rule; a feed route / the Terminal; the
+  above/below-the-market side (needs 12 scored calls per indicator); showing the number on the release card (the
+  card says "not a forecast" and a guard forbids the Evidence Board a call — the code would move, not the guard).
+- **HIS QUESTION (before 22:08 UTC, while the build ran): "Today US30 down nearly 4% but this system did not print any signal or any message."**
+  Read in the code, nothing changed: the platform has NO alarm for a large price move — none was ever built. Messages
+  go out for mirrored signals, the EA's watch-only notes and the live board's setups, all of which start from a
+  sensor firing; a fall is not a setup. The Stress Monitor and the news box change on their pages and send nothing.
+  The entry of 9 Dec below says no Pine alert since 8 Dec 14:33 UTC (the bot window; whether TradingView has ended
+  is his to say) — NOT SEEN today. The 4 % itself NOT SEEN (no market data in this sandbox). Offered: a "large move"
+  message from stored candles; his word and his thresholds are needed.
+
+## 2026-12-10 (macro window, 17:25 UTC) — 5.274 IS ON THE BOX (N2 READ: `app 5.274  sweeper 5.274  head bdafe01`, 0 TRACEBACKS, `== N2 done ==`). THE NOTE FOR THE TERMINAL WINDOW IS BELOW. THE MACRO WINDOW IS CLOSED. READ THIS ENTRY FIRST
+
+- **CLOSED on the box, proof = his N2 paste (17:13 UTC):** `app 5.274  sweeper 5.274  head bdafe01` · quick view
+  `fault: none` · the news line carries a headline after `lead:` (`HIGH · Trump says US will extend trade truce
+  with China`) · `each macro box adds up … [True, True, True, True, True]` (Consumer 2 of 4, Labor 6 of 7,
+  Inflation 5 of 8, Housing 4 of 6, Manufacturing & services 3 of 8) · `Traceback … app 0  sweeper 0`.
+  Both display faults of 5.273 are gone. Pull request 193 merged (`bdafe01`), unsubscribed.
+- **His question "Evidence Board is ok?" — answered yes, with its limits said:** it reports what is stored, and the
+  boxes agree with the tables. Thin: Manufacturing & services (3 of 8, no ISM figure), Consumer (2 of 4). NOT SEEN:
+  a release card with a real release; the rate decision's official figure (block R1 below, read-only).
+- **Still open, unchanged:** every item under "his to decide" in the 16:00 / 16:10 / 16:30 entries below; the MT5
+  calendar export on the Windows box; window S's W18 from 12 Dec. The freeze stands until 6 Jan 2027.
+- **THE NOTE FOR THE TERMINAL WINDOW (given to Shyam in chat to carry; received there: NOT SEEN).** Read against
+  Terminal 2.33.0 (`origin/claude/vibrant-albattani-kxhfwv`, `1beef70`) — their code, read here; their screen NOT SEEN.
+
+  ```
+  NOTE FOR THE TERMINAL WINDOW - from the platform's macro window, 10 Dec 2026 17:25 UTC.
+  The platform is 5.274 on the box (head bdafe01, witnessed 17:13 UTC). I read your 2.33.0 (1beef70) code,
+  not your screen. The freeze stands until 6 Jan 2027: items 2 and 4 need Shyam's word.
+
+  1. NOTHING OF YOURS BREAKS. 5.272-5.274 only APPENDED keys. /api/v1/macro/scorecard now says rule
+     macro-scorecard-v6; the seven keys your /news route copies (rule, as_of, calendar, usd_rows, coverage,
+     direction_rule, authority) are all there with the same meaning. /api/v1/news/calendar: same shape.
+  2. ONE SMALL FAULT ON YOUR SIDE, old (the feed has been this way since 14 Oct), not caused by today:
+     usd_rows is a NUMBER on the platform (the count of USD rows). Terminal.tsx types it as an array (line 312)
+     and prints (usd_rows ?? []).length (line 324), so the "Macro scorecard:" line shows no number before
+     "USD rows". Read in the code; I did not see your screen. The fix is yours: print the number.
+  3. THE ECONOMIC-EVENTS CARD, "Actual - (not sent by this calendar feed)": your sentence is right, keep it.
+     The rate decision gets official_actual (FRED:DFEDTARU, two witnesses, platform 5.272) and your card
+     already draws "(FRED)", so it fills by itself when the series publishes. Every other event needs
+     mt5_actual, which needs the MT5 calendar export on the Windows box - never run; Shyam's owner steps,
+     agents/mt5_reporter/README.md in the platform repo. No Terminal change.
+  4. OPTIONAL: the six boxes and the "before the next release" card (platform page /evidence-board).
+     Feed: GET /api/v1/evidence/board, key `intel` = {rule, as_of, boxes, briefing, authority, fault}.
+     boxes[]: key, label, word, tone, text, coverage, not_counted, lead (the news box's headline), next.
+     briefing: releases[] (title, at, in_words, rows, gate, scenarios), schedule, empty_why, calendar_stale.
+     If you draw it, the contract: the words are USD BULLISH / USD BEARISH / NEUTRAL / UNKNOWN (news:
+     ACTIVE / RECENT / QUIET / UNKNOWN) and UNKNOWN is not neutral; the coverage ("3 of 8 indicators
+     counted") stays beside the word; the authority line is shown; no probability and no call are added;
+     when `fault` is set or the key is absent, say so - never an empty box that looks fine.
+  5. NEW SCORECARD KEYS, yours to use or ignore: per category ahead, ahead_n, ahead_bullish, ahead_bearish
+     (forecasts of releases still AHEAD only - the old forecast count also held settled ones); per row
+     superseded, next_at, next_expected, next_previous, next_implies, actual_published.
+  ```
+
+## 2026-12-10 (macro window, 16:50 UTC) — 5.273 IS ON THE BOX (N1 READ: `app 5.273  sweeper 5.273  head dddd170`, 0 TRACEBACKS). TWO DISPLAY FAULTS OF MINE SEEN IN HIS PASTE, CORRECTED IN 5.274 — NOT ON THE BOX UNTIL N2 IS READ BACK
+
+- **CLOSED on the box, proof = his N1 paste (16:27 UTC):** `pruned 12 row(s)` · `after: reaction rows filed as NFP 20 |
+  of which productivity 0` · `64 rows re-marked` · `payrolls row: Non-Farm Employment Change | 04 Dec 13:30 | latest
+  -6K prev 165K exp 92K | USD Bearish / USD Bearish` · scorecard `macro-scorecard-v6` · quick view `fault: none`.
+- **The boxes agree with the scorecard below them, row for row** (Consumer 0/2, Labor 2/4, Inflation 1/4, Housing
+  2/2, Manufacturing & services 1/2) — checked against his paste of the tables.
+- **"still ahead: n 0" in every category and no release card:** the calendar (posted 11 min before) holds no USD
+  release with a forecast in the next 7 days. Stored fact, not a fault. NOT SEEN: the card with a real release —
+  first witness will be the next week's calendar.
+- **Two faults of mine in 5.273, both display:** the news box's headline (`title` vs `headline`) and a row named
+  twice in "not counted". CHANGELOG 5.274. **OPEN:** N2 must print six lines whose news line has a headline after
+  `lead:` and `adds up: [True, True, True, True, True]`.
+- **The three empty rows, cause now SEEN (N1's own line):** the calendar holds `Core PCE Price Index m/m` only (no
+  headline PCE row, ever), `ISM Services PMI` only (no employment row, ever), and `Goods Trade Balance` (the advance
+  report; the full Trade Balance is not in the 45-day window). **His to decide:** fill PCE from the official series
+  at the Core PCE release time (same report); drop or keep the ISM Services Employment row.
+- **Two boxes stand on little:** Manufacturing & services 3 of 8 (no ISM — proprietary), Consumer 2 of 4 (retail
+  sales of 17 Nov only). The page says so beside the word. The cure is the MT5 calendar export on the Windows box.
+- `117 without closed bars` in the reactions line: (release, asset) pairs older than the stored candles — a data
+  fact that predates this work, not looked into here.
+
+## 2026-12-10 (macro window, 16:30 UTC) — HIS WORD: "All make good then marge then give final udate command". THE PAYROLLS MATCHER AND THE FORECAST LINE ARE CORRECTED IN 5.273. NOT ON THE BOX UNTIL N1 IS READ BACK
+
+- **R2 on the box (15:57 UTC) confirmed the finding below:** `08 Dec 13:30 Revised Nonfarm Productivity q/q | prev 3.6%
+  exp 4.5%`; the real release `04 Dec 13:30 Non-Farm Employment Change | prev 165K exp 92K`; `12 of 32 NFP rows` in
+  the reaction table are productivity releases.
+- **CLOSED in code, proof `tests/test_macro_fixes_5273.py`:** the three matchers; the "still ahead" count.
+  **OPEN on the box:** N1 must print `after: reaction rows filed as NFP 20 | of which productivity 0` and
+  `-- payrolls row: Non-Farm Employment Change | 04 Dec 13:30 | … prev 165K exp 92K`.
+- **Expected to change on his screen:** Labor's 🔮 line (it counted the productivity forecast as Bullish); every 🔮
+  line now counts releases ahead only, so on a day with nothing scheduled it reads "no release ahead with a
+  forecast". NFP history counts on the release card fall by the 12 removed rows, and some real rows that were
+  "overlapping" only because of a productivity release become clean again.
+- **NOT corrected, on purpose:** `market_map` still maps a "NONFARM" title to its symbols for the news gate — a
+  productivity release IS a USD release, and changing which events gate entries is a risk decision, his word.
+- **STILL OPEN from the paste:** eight rows with no official series (the MT5 calendar export on the Windows box);
+  PCE / ISM Services Employment / Trade Balance NOT_IN_WINDOW — N1 prints the calendar titles that could feed them.
+- The stress words on the card, the rate decision's arrow and a probability column stay his to decide (16:00 entry).
+
+## 2026-12-10 (macro window, 16:10 UTC) — HIS PASTE OF THE WHOLE SCORECARD, READ: ONE ROW IS VERY LIKELY THE WRONG RELEASE (NON-FARM PAYROLLS = NONFARM PRODUCTIVITY). NOT FIXED — HIS WORD
+
+- **What his paste shows:** `Non-Farm Payrolls · 08 Dec 13:30 · latest -6.0K · previous 3.6% · expected 4.5% · USD Bearish /
+  USD Bearish · RELEASED FRED:PAYEMS`. A payrolls release is not on 8 Dec at 13:30 beside nothing, and its previous
+  and forecast are not percentages. The Unemployment Rate and Avg Hourly Earnings rows of the same report are 04 Dec.
+- **Reproduced in the code, here:** `_match("Revised Nonfarm Productivity q/q")` returns `Non-Farm Payrolls`
+  (pattern `^(?!.*\badp\b).*non-?farm`), and `macro_reactions.family_of` returns `NFP` for the same title
+  (pattern `non-?farm|payroll`). So the row took the productivity release's date, previous and forecast, then FRED's
+  payrolls change as its "actual", compared thousands with percent, and VOTED (Labor 2 up 4 down of n 6).
+- **NOT SEEN:** the calendar row's title on the box. Block R2 (read-only, below) prints it and counts the reaction
+  rows filed under NFP whose title says productivity.
+- **If R2 confirms, the correction is two new versions, not an edit in place:** the scorecard matcher
+  (`macro-scorecard-v6`) and the reactions family rule (`macro-reactions-v3`, with the rebuild script). The 5.273
+  release card would otherwise draw a productivity release as an NFP card. **His word first.**
+- **Also read in the paste, nothing new built:** (a) the 🔮 "If the forecasts hold" line counts forecasts that have
+  already printed (Inflation 1 up 4 down is today's CPI, settled) — finding 1 of the 14:45 entry, still his to
+  decide; (b) eight rows have no official series and are one release behind or empty (UMich, CB, ISM x3, ADP
+  Weekly, NAHB, Pending Home Sales) — the one thing that fills them is the MT5 calendar export on the Windows box
+  (owner steps: `agents/mt5_reporter/README.md`, never run); (c) PCE, ISM Services Employment and Trade Balance are
+  NOT_IN_WINDOW — why is NOT SEEN (no such row in the feed, or a title the patterns miss).
+
+**Block R2 — read-only. Linux box: vmi3221804.** Changes nothing, restarts nothing.
+
+    cd /srv/brotherbot && docker compose exec -T app python -c "from datetime import datetime, timedelta, timezone as tz; import re; from app.database import SessionLocal as S; from app.models.trading import EconomicEvent as E, MacroReaction as R; db=S(); now=datetime.now(tz.utc); print('R2', now.strftime('%d %b %H:%M'), 'UTC | USD calendar rows whose title has nonfarm, last 45 d:'); [print(' ', e.event_time.strftime('%d %b %H:%M'), e.title, '| prev', e.previous, 'exp', e.expected, 'actual', e.actual or '-') for e in db.query(E).filter(E.currency=='USD', E.event_time>=now-timedelta(days=45)).order_by(E.event_time).all() if re.search('non-?farm', (e.title or '').lower())]; print('reaction rows filed as NFP whose title says productivity:', db.query(R).filter(R.family=='NFP', R.event_title.ilike('%productiv%')).count(), 'of', db.query(R).filter(R.family=='NFP').count(), 'NFP rows'); db.close()" < /dev/null
+
+## 2026-12-10 (macro window, 16:00 UTC) — 5.273 BUILT: THE EVIDENCE BOARD'S QUICK VIEW (SIX BOXES + "BEFORE THE NEXT RELEASE"). NOT ON THE BOX UNTIL BLOCK N1 IS RUN AND READ BACK
+
+- **What he asked (his words):** "make evidence board like this 6 box with clear understand … like JPM market intel
+  in advance, macro and news all combine … quick view before macro news come so easy for positioning". His request
+  is the word that lifts the freeze for THIS build only; the freeze stands until 6 Jan 2027 for everything else.
+- **Built:** `market-intel-v1` — see CHANGELOG 5.273. One appended panel key (`intel`), no table, no new
+  measurement, display only.
+- **OPEN — not on the box.** Block N1 (CHANGELOG 5.273) updates and prints the six boxes and the release cards.
+  Live state last witnessed: his M1 paste, 15:15 UTC — `app 5.272  sweeper 5.272  head 715ebb4`. N1 checks the
+  branch and the running version itself and stops if either differs.
+- **HIS TO DECIDE (not built):**
+  1. **No probability and no "expected position".** A bank's note has both. Here that would be a call the platform
+     has not earned (nowcast P1, 2026-11-06). If he wants a probability column it needs its own evidence first.
+  2. **The rate decision has no arrow.** `macro-reactions-v2` gives FOMC no convention, so the card shows only the
+     size of past moves. A rule ("above forecast = USD-positive") is a change to a frozen ruleset: a NEW version, his word.
+  3. **The card is on the platform page only.** The Terminal does not show it (other window's territory). The feed
+     `/api/v1/evidence/board` carries `intel`, so the Terminal can draw it without a platform change.
+  4. **The history counts are small today** (the reaction table started 5.139). Most cells will read "too few" or
+     "luck-sized" for months. That is the true state, shown; it is not a fault of the card.
+  5. **The stress words are not on the card.** His paste was the six stress boxes, and a combined card would show
+     them. That module is fenced by two tests (5.268 / 5.270: only its own route, page and scheduler may read it);
+     the first build read it and both failed. The card links to `/stress` instead. Putting the six words on the card
+     means adding `market_intel.py` to those two allow-lists — a fence moved on purpose, his word.
+- **NOT SEEN:** the page on the box with the box's real rows — only the sandbox render with demo rows (text read back, 6 boxes and 4 cards; the styling host is blocked here, so no picture). N1's print is
+  the first witness.
+
+## 2026-12-10 (macro window, 15:20 UTC) — 5.272 IS ON THE BOX (M1 READ: `app 5.272  sweeper 5.272  head 715ebb4`, 0 TRACEBACKS). THE BOARD SHOWS THE 10 DEC CPI. ONE THING OPEN: THE RATE DECISION'S FIGURE, DUE WHEN FRED HOLDS 10 DEC. READ THIS ENTRY FIRST
+
+- **CLOSED — 5.272 on the box.** Proof: his paste of M1 (15:15 UTC), read back here. Pull request 190, merge `715ebb4`.
+- **Why the board had not updated: the series had not arrived yet when he looked; nothing is broken.** M1's import
+  read `33/33 series OK · 0 new observations` with CPIAUCSL / CPILFESL / CPIAUCNS / CPILFENS already at 2026-11-01:
+  the sweeper had stored November's CPI by itself before M1 ran. The "before the update" lines of M1 were not in
+  his paste (it begins at the container start), so the last receipt itself is NOT SEEN; the reading rests on "0 new".
+- **The Inflation board after the update (10 Dec 15:15 UTC):** CPI Core 0.2% (prev 0.3%, exp 0.2%) Bearish / Neutral ·
+  CPI Core YoY 2.9% (2.6%, 2.9%) Bullish / Neutral · CPI −0.1% (0.4%, −0.1%) Bearish / Neutral · CPI YoY 3.7% (3.7%,
+  3.7%) Neutral / Neutral · PPI Core 0.3% and PPI 0.3% (13 Nov, their next release is not in the calendar yet) ·
+  Core PCE 0.3% Neutral / Neutral (it read Bearish / Bearish) · verdict Bearish, 1 up 4 down of n 5, none superseded.
+- **The rounding rule has a second witness, from the box's own calendar.** The 10 Dec rows carry as `previous` what
+  the 10 Nov release printed: Core CPI 0.3%, CPI 0.4%. `published_text` gave 0.3% and 0.4% for the same two
+  releases from the series (0.296256, 0.350285). Two of two.
+- **Evidence Board:** BEARISH CONTEXT, 4 bearish vs 0 bullish of 5 voting categories; `upcoming []`.
+- **OPEN — the rate decision.** `rate decision 09 Dec 19:00 prev 4.00% forecast 4.25% | official: no figure yet,
+  DFEDTARU newest stored 2026-12-09`. The figure needs 2026-12-10 in the store AND the 9 Dec value equal to 4.00.
+  Read-only block R1 (below) prints both. Until it prints a figure the Terminal's card keeps its old sentence.
+- **NOT SEEN:** which six rows are "not the latest" in the other four categories (consumer 2, labor 1,
+  manufacturing & services 3) — M1 prints the Inflation rows only. An indicator with no official series is always
+  shown one release behind (its figure is the next release's `previous`), so those are expected among the six.
+- **Corrections to my own words:** 33 series are registered, not 31 (CHANGELOG 5.272 says "10 of 31"). The block
+  I first typed into the chat had a mistyped last line; the one-line command that runs M1 from the merged
+  CHANGELOG replaced it, and his paste ends in the tested form.
+- The three findings "his to decide" in the entry below stand. **The freeze** stands until 6 Jan 2027.
+
+**Block R1 — read-only. Linux box: vmi3221804.** Changes nothing, restarts nothing.
+
+    cd /srv/brotherbot && docker compose exec -T app python -c "from datetime import datetime, timedelta, timezone as tz; from app.database import SessionLocal as S; from app.models.trading import EconomicEvent as E, MacroObservation as O; from app.services.news_official import policy_rate_actual as pr; db=S(); now=datetime.now(tz.utc); print('R1', now.strftime('%d %b %H:%M'), 'UTC | DFEDTARU, newest three stored:', [(str(o.period), o.value) for o in db.query(O).filter(O.series=='DFEDTARU').order_by(O.period.desc(), O.first_seen_at.desc()).limit(3).all()]); [print('rate decision', e.event_time.strftime('%d %b %H:%M'), 'prev', e.previous, 'forecast', e.expected, '| official:', pr(db, e.title, e.currency, e.event_time, e.previous) or 'no figure') for e in db.query(E).filter(E.title=='Federal Funds Rate', E.event_time>=now-timedelta(days=14), E.event_time<=now).all()]; db.close()" < /dev/null
+
+Correct output: `R1 … DFEDTARU, newest three stored: [('2026-12-10', …), ('2026-12-09', …), …]` and
+`rate decision 09 Dec 19:00 … | official: {'value': …, 'source': 'FRED:DFEDTARU period 2026-12-10', …}`.
+`official: no figure` with 2026-12-10 stored means the 9 Dec value is not the calendar's 4.00: paste it.
+
+## 2026-12-10 (macro window, 14:45 UTC) — 5.272 BUILT ON HIS PASTE OF THE INFLATION BOARD ("do you believe this … update all this macro and evidence board … merge and give update command"). THE BOX WAS NOT READ FROM THIS WINDOW: BLOCK M1 READS IT, UPDATES IT AND IMPORTS — ITS PASTE IS OWED
+
+- **5.272 (CHANGELOG):** `macro-scorecard-v5` — a figure computed from the official series is compared at the
+  precision the release printed (`0.296256%` against `0.3%` was "USD Bearish"; it is Neutral); a release overtaken
+  by a newer one with no figure is marked NOT THE LATEST and does not vote; the Evidence Board previews an upcoming
+  release with its own consensus; `scripts.macro_pull --all`. No schema change. His word lifted the freeze for this
+  one fix; **the freeze stands for everything else until 6 Jan 2027.**
+- **OWED: block M1's paste** (CHANGELOG 5.272, one line, restarts app and sweeper). It answers what this window
+  could not see: when the sweeper last pulled and how that went; the newest period stored for the eight inflation
+  series; which CPI rows the calendar holds for 10 Nov and 10 Dec. Until it is pasted, WHY the board had not
+  updated on the box is NOT SEEN — two causes fit his paste: the official series had not published November yet
+  (hours, heals itself), or the pull is not running (does not). FRED cannot be reached from this window's sandbox,
+  so no figure on his board was checked against the source here.
+- **His second paste (the Terminal's card, "terminal never fill"):** the rate decision now gets `official_actual`
+  from FRED:DFEDTARU with two witnesses (5.272). Every other event's Actual needs MT5's calendar export, which
+  has never been compiled or run on the Windows box (owner steps: `agents/mt5_reporter/README.md`). NOT SEEN live.
+- **Open, his to decide (findings, not built):**
+  1. "If the forecasts hold" counts the forecast of a release that has already printed (pinned by a 5.51 test).
+  2. The macro ENGINE is handed the older row while a release is superseded, so its SOURCE_LAG door (5.143) is
+     not reached for those hours; it records calls, so this is a rule change.
+  3. A y/y whose base month was never published (October 2025) can never be computed from the series; the row's
+     note calls that "source lag". One word, two facts.
+- **Version numbers:** window S has pull request 189 (docs) open on the same branch. This release took 5.272.
+
 ## 2026-12-09 (window S, 16:38 UTC) — PR 188 MERGED ON HIS WORD (`abb264c`, DOCUMENTS AND ONE TEST; THE BOX STAYS 5.271). THE TERMINAL DRAWS THE MACRO READINGS (THEIR 2.33.0, MERGED THERE, UPDATE PENDING). L1 (READ-ONLY) GIVEN, OPTIONAL. READ THIS ENTRY FIRST, THEN THE ONE BELOW
 
 - **Merged:** pull request 188 on Shyam's word "so marge", 16:35 UTC. No platform code; no update of the box.
