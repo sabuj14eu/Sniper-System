@@ -1,3 +1,15 @@
+## 2026-12-15 (window S, 19:05 UTC) — W20 RAN ON HIS WORD (19:01 UTC): THE REPORTER NOW PUSHES `DXY_H7`, CLOCK CHECK PASSED. `VIX_Z6` IS GONE FROM THE TERMINAL: VIX CANDLES ARE DEAD. X2 (THE PROOF) IS WITH HIM, NOT READ BACK.
+
+- **CHANGED ON THE WINDOWS BOX, proof = his W20 paste:** service `BrotherBotReporter`, `BB_CANDLE_SYMBOLS`: `DXY_Z6`
+  → `DXY_H7`, one restart at 19:01:28 UTC. Undo: W20 with the names swapped; old line in
+  `C:\brotherbot\symbols_before_W20.txt`. **This is a config change by hand; the next roll (March) needs it again.**
+- **NOT YET WITNESSED:** DXY bars arriving at our end, every other symbol still arriving. X2 reads both.
+- **OPEN FAULT, SECOND DEAD FEED:** `VIX_Z6` is "not known to this terminal" (the reporter's own log, before and
+  after the restart). Our VIX candles stopped; since when is NOT SEEN. The next VIX name at the broker is NOT
+  KNOWN (asked of the bot window). Remedy = the same kind of block, his word.
+- **AFTER X2, STILL OWED ON DXY:** the hole on 1m / 5m / 15m between Sunday's reopen and the reporter's 100-bar
+  reach (repair tool, his word); the size and place of the contract step, to be written down so a study can see it.
+
 ## 2026-12-15 (window S, 18:50 UTC) — W19 READ: THE DEAD NAME `DXY_Z6` IS IN THE REPORTER SERVICE'S OWN SETTINGS. W20 (ONE SETTING, ONE RESTART) IS GIVEN FOR HIS WORD, NOT RUN. W18 WAS NEVER RUN.
 
 - **OPEN, HIS WORD:** block W20 replaces `DXY_Z6` by `DXY_H7` in service `BrotherBotReporter` and restarts it.

@@ -1892,3 +1892,30 @@ cycle; `webhooks.canonical_symbol`: `DXY_H7` folds onto `DXY`):**
   run when it cannot (by design). Then NO candle of any symbol arrives. The service would still read "Running".
   The proof is therefore a read on the Linux box after it (block X2, to be given after W20's paste).
 - **Not in this change:** `VIX_Z6`. Its next name at the broker is NOT KNOWN; asked of the bot window.
+
+## W20 WAS RUN BY HIM — READ-BACK (his paste; the Windows box's clock 19:01:25 UTC 15 Dec; read 19:03 UTC)
+
+His running it is his word (the block was given headed "ONLY ON YOUR WORD").
+
+| part | what it says | reading |
+|---|---|---|
+| before / after | the 30-name list with `DXY_Z6` → the same list with `DXY_H7`; `settings lines before 6  after 6` | **one name changed, nothing else**; the old line is in `C:\brotherbot\symbols_before_W20.txt` |
+| service | `BrotherBotReporter is now: Running`; pid 8264 started 19:01:28 UTC; pid 2052 (V18) still 2026-11-21 17:03:35 | restarted once; the other reporter untouched |
+| its log `service_err.log` (stamps are the box's local time, one hour ahead of UTC) | `broker UTC offset detected: +2h (agreed by … 24 names, DXY_H7 among them)`; `broker calendar America/New_York+7h validated against a measured +2h offset`; a second offset line three seconds later, +2h again | **the clock check passed** with many witnesses, all-week ones among them; **`DXY_H7` ticks in this terminal** (it is one of the fresh witnesses). Why the offset line appears twice is NOT KNOWN |
+| the same log | `PUSH VIX_Z6 <every timeframe>: symbol_select failed — symbol not known to this terminal; 0 bars pushed`, at 20:01:02 local (BEFORE the restart) and at 20:01:47 (after) | **`VIX_Z6` IS GONE FROM THE TERMINAL: our VIX candles are dead too**, and were before W20. Since when: NOT SEEN (X2 reads our newest VIX bar) |
+
+**NOT YET WITNESSED: that DXY bars arrive.** The log's tail showed no DXY push line (a successful push may log
+nothing at this level, or came after the read). The proof is X2.
+
+## BLOCK X2 — LINUX BOX, READ-ONLY (written 19:04 UTC 15 Dec; tested here with stand-ins against a local Postgres with seeded rows, a seeded price step of 0.42 was found by read 3)
+
+```
+cd /srv/brotherbot && echo "== X2: after W20 - is every symbol of the reporter arriving, are DXY bars back, where is the contract step, is VIX dead (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1. every symbol the reporter sent a 1m bar for in the last 8 days: its newest 1m bar and that bar's age in minutes (oldest first) --" ; P -c "select symbol, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_1m_utc, round((extract(epoch from now()-max(ts))/60)::numeric,0) as age_min, count(*) filter (where ts > now() - interval '15 minutes') as bars_last_15_min from candles where tf = '1m' and source = 'mt5:52834417' and ts > now() - interval '8 days' group by symbol order by max(ts), symbol" ; echo "-- 2. DXY per timeframe: newest bar, its age, and bars since Sunday's reopen (13 Dec 22:00 UTC) --" ; P -c "select tf, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_utc, round((extract(epoch from now()-max(ts))/60)::numeric,0) as newest_age_min, count(*) filter (where ts >= timestamptz '2026-12-13 22:00+00') as bars_since_sunday_reopen, to_char(min(ts) filter (where ts >= timestamptz '2026-12-13 22:00+00') at time zone 'UTC','MM-DD HH24:MI') as first_bar_after_reopen_utc from candles where symbol = 'DXY' group by tf order by tf" ; echo "-- 3. DXY: the 3 largest close-to-close steps among the newest 150 bars of 1h, 4h and 1d (the contract step should stand out) --" ; P -c "select tf, to_char(ts at time zone 'UTC','MM-DD HH24:MI') as bar_utc, round(prev_close::numeric,3) as close_before, round(close::numeric,3) as close_of_bar, round((close-prev_close)::numeric,3) as step from (select tf, ts, close, prev_close, row_number() over (partition by tf order by abs(close-prev_close) desc) as k from (select tf, ts, close, lag(close) over (partition by tf order by ts) as prev_close, row_number() over (partition by tf order by ts desc) as rn from candles where symbol = 'DXY' and tf in ('1h','4h','1d')) q where rn <= 150 and prev_close is not null) z where k <= 3 order by tf, k" ; echo "-- 4. VIX per timeframe: newest bar and its age in hours --" ; P -c "select tf, count(*) as bars, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_utc, round((extract(epoch from now()-max(ts))/3600)::numeric,1) as newest_age_h, (array_agg(source order by ts desc))[1] as newest_source from candles where symbol = 'VIX' group by tf order by tf" ; echo "-- 5. the macro bias rows as stored now --" ; P -c "select symbol, trend, source, to_char(updated_at at time zone 'UTC','MM-DD HH24:MI') as stamped_utc, round((extract(epoch from now()-updated_at)/3600)::numeric,1) as stamp_age_h from market_bias where symbol in ('DXY','US10Y','VIX','OIL') order by symbol" ; echo "== X2 done =="
+```
+
+Five reads: (1) every symbol our reporter sent a 1m bar for in 8 days, newest bar and its age — the proof that the
+restart broke nothing; (2) DXY per timeframe, newest bar and bars since Sunday's reopen; (3) the three largest
+close-to-close steps among the newest 150 DXY bars of 1h, 4h, 1d; (4) VIX per timeframe; (5) the macro bias rows.
+**What it hides:** read 1 lists only symbols with a 1m bar in the last 8 days (one dead longer is absent, not
+listed as dead); read 3 mixes the contract step with the market's own move, and a step at the weekend gap looks
+like one; no bar says whether it was rewritten (the table keeps no such stamp).
