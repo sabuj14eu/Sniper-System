@@ -1,3 +1,24 @@
+## 2026-12-15 (window S, 22:24 UTC) — 5.281 BUILT, NOT MERGED, NOT DEPLOYED: THE 10-YEAR NOTE'S PRICE GETS ITS OWN NAME `UST10Y`. HIS TELEGRAM QUESTION READ FROM THE BRAIN'S CODE.
+
+- **Built on his word ("Build us10Y"):** the door writes `UST10Y_*` under `UST10Y` (was `US10Y`, the yield's
+  name); `macro-readings-v1` shows the note's own bars under `note_price` on the US10Y row; compare 1.1.3
+  (`e75195d9…`); reporter unchanged. Suite: 3026 passed, 50 skipped (22:24 UTC). CHANGELOG 5.281.
+- **OPEN until done, in this order, each on his word:** merge · Linux update to 5.281 · Windows: add
+  `UST10Y_H7` to `BB_CANDLE_SYMBOLS`, install compare 1.1.3 by hash, restart `BrotherBotReporter` · read the
+  reporter's `contract` line (the name `UST10Y_H7` is the bot side's read of 22 Nov, NOT SEEN by this window) ·
+  note for the Terminal (new key `note_price` on `GET /api/v1/macro/readings`).
+- **NOT solved by this, said plainly:** the word beside US10Y's BIAS on the Terminal card (STALE) belongs to the
+  bias sender on the bot box. No direction is taken from the note (a conversion is his recorded decision).
+- **His question, same hour: "brain never send telegram massage for NVDIA, ANT or some forex".** Read from the
+  brain repo at head `dc9f308` (8 Dec; what the brain box RUNS is NOT SEEN): the brain sends a Telegram message
+  in one place, after a signal is APPROVED by the council and dispatched (`brain/src/main.py`, `tg_send(
+  fmt_approved(...))`). There is no per-asset plan message. `NVDA` is a SHADOW symbol by default
+  (`shadow_gate.DEFAULT_SHADOW = "NVDA"`): judged, journaled, returned BEFORE the Telegram line, by design.
+  `ANT` and forex get a message only when a signal for them arrives AND is approved; whether such signals arrive
+  is NOT KNOWN here: the platform's mirror can count them (a read-only block, not yet written). Any change is the
+  bot window's and needs his word.
+- **Carried, unchanged:** Y1 given, not pasted back · the open list of the entry below.
+
 ## 2026-12-15 (window S, 22:02 UTC) — 5.280 / REPORTER 1.13.0 DEPLOYED ON BOTH BOXES (W22 READ). CONTRACT NAMES NO LONGER NEED A HAND.
 
 - **CLOSED, proof = his W22 paste (Windows clock 21:53:50 UTC):** both files replaced by hash, the service

@@ -2320,3 +2320,18 @@ cd /srv/brotherbot && echo "== Y1: what fills up, expires or restarts inside a y
   cut to the schedule and the first word; log file sizes need root and print NOT READABLE otherwise; read 3 scans
   two large tables once (seconds to a minute). The Windows box is not in it (Y2, later).
 
+
+## HIS WORDS AND THE BUILD OF 5.281 (22:24 UTC, 15 Dec)
+
+His words, as written: "Build us10Y" with his list on saving tokens ending "save token please"; then, while the
+suite ran: "Also brain never send telegram massage for NVDIA, ANT or some forex so need to check there have some
+problem . maybe telegram massage not updated all asset with brain plan."
+
+- **5.281:** `webhooks.SYMBOL_ALIASES`: `UST10Y` no longer maps to `US10Y`; `UST10YR`, `USTNOTE10Y` -> `UST10Y`.
+  Same table in `mt5_compare.py` (1.1.3, sha256 `e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781`).
+  `series_identity.NOTE_PRICE_SYMBOLS`, `macro_readings` key `note_price`, `own_bars` excludes a note-price bar
+  under the yield's name, desk page line, retirement record sentence. Tests: `tests/test_note_price_name_5281.py`
+  (12), `tests/test_event_reaction.py` moved with the door. Suite: 3026 passed, 50 skipped (22:24 UTC).
+- **Telegram reading (brain repo head `dc9f308`, code only, the box NOT SEEN):** one send, after APPROVE and
+  dispatch; NVDA is SHADOW by default and returns before it; no per-asset plan message exists in the code read.
+- No block was given in this step. Y1 is still the block waiting for his paste.

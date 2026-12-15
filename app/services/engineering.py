@@ -87,7 +87,11 @@ RETIRED_SYMBOLS = {
               "its suffix stripped it would be written under US10Y, a name "
               "that now means the Treasury YIELD (series-identity-v1). A "
               "note price needs its own name before it is ever pushed "
-              "again."),
+              "again. ADDED 2026-12-15 (5.281, Shyam: 'Build us10Y'): it has "
+              "one now — the ingest writes the broker's UST10Y_* contract "
+              "under UST10Y, the T-note PRICE, never under US10Y. US10Y "
+              "stays the yield; the old note-price rows under it stay "
+              "where they are, excluded by series-identity-v1."),
 }
 
 

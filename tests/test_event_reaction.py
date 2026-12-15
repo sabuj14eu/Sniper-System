@@ -310,7 +310,7 @@ def test_raw_contract_names_land_on_the_logical_macro_symbols(client):
     from app.models.trading import Candle
 
     db = SessionLocal()
-    _clean(db, "DXY", "US10Y", "US30Y")
+    _clean(db, "DXY", "US10Y", "UST10Y", "US30Y")
     db.close()
 
     base = int(utcnow().timestamp()) // 900 * 900 - 900 * 30
@@ -322,7 +322,9 @@ def test_raw_contract_names_land_on_the_logical_macro_symbols(client):
         assert r.status_code == 200
 
     db = SessionLocal()
-    assert db.query(Candle).filter_by(symbol="US10Y", tf="15m").count() == 5
+    # 5.281: the T-note PRICE lands under its OWN logical name, never under the yield's
+    assert db.query(Candle).filter_by(symbol="UST10Y", tf="15m").count() == 5
+    assert db.query(Candle).filter_by(symbol="US10Y", tf="15m").count() == 0
     assert db.query(Candle).filter_by(symbol="DXY", tf="15m").count() == 5
     # The raw names must NOT also exist, or the recorder reads one row and
     # the chart reads another.
@@ -338,7 +340,7 @@ def test_the_september_roll_keeps_landing_on_the_same_symbol(client):
     from app.models.trading import Candle
 
     db = SessionLocal()
-    _clean(db, "DXY", "US10Y")
+    _clean(db, "DXY", "US10Y", "UST10Y")
     db.close()
 
     base = int(utcnow().timestamp()) // 900 * 900 - 900 * 40
@@ -362,7 +364,7 @@ def test_the_bond_never_collides_with_the_dow(client):
 
     assert canonical_symbol("UST30Y_U6") == "US30Y"
     assert canonical_symbol("US30") == "US30"
-    assert canonical_symbol("UST10Y_U6") == "US10Y"
+    assert canonical_symbol("UST10Y_U6") == "UST10Y"      # 5.281: the note price, its own name
     assert canonical_symbol("DXY_U6") == "DXY"
     assert canonical_symbol("DXY_Z6") == "DXY"
 
@@ -375,7 +377,7 @@ def test_a_macro_feed_that_stops_is_named_not_treated_as_calm(client):
     from app.services.reaction import macro_feed_health
 
     db = SessionLocal()
-    _clean(db, "DXY", "US10Y")
+    _clean(db, "DXY", "US10Y", "UST10Y")
     now = utcnow()
     # DXY printing normally; US10Y stopped six hours ago.
     _pre(db, "DXY", now, 4, first=98.6)
@@ -391,7 +393,7 @@ def test_a_macro_feed_that_stops_is_named_not_treated_as_calm(client):
         else:
             assert health["DXY"]["state"] == "CLOSED"
     finally:
-        _clean(db, "DXY", "US10Y")
+        _clean(db, "DXY", "US10Y", "UST10Y")
         db.close()
 
 
@@ -411,7 +413,7 @@ def test_the_heartbeat_path_canonicalizes_too(client, user_client):
     from app.models.trading import Candle
 
     db = SessionLocal()
-    _clean(db, "DXY", "US10Y")
+    _clean(db, "DXY", "US10Y", "UST10Y")
     db.close()
 
     r = user_client.post("/api-access/keys/new",
@@ -429,11 +431,12 @@ def test_the_heartbeat_path_canonicalizes_too(client, user_client):
         assert resp.status_code == 200, resp.text
 
     db = SessionLocal()
-    assert db.query(Candle).filter_by(symbol="US10Y", tf="15m").count() == 4
+    assert db.query(Candle).filter_by(symbol="UST10Y", tf="15m").count() == 4
+    assert db.query(Candle).filter_by(symbol="US10Y", tf="15m").count() == 0
     assert db.query(Candle).filter_by(symbol="DXY", tf="15m").count() == 4
     assert db.query(Candle).filter_by(symbol="UST10Y_U6").count() == 0
     assert db.query(Candle).filter_by(symbol="DXY_Z6").count() == 0
-    _clean(db, "DXY", "US10Y")
+    _clean(db, "DXY", "US10Y", "UST10Y")
     db.close()
 
 

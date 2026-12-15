@@ -2138,6 +2138,13 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
 - **Where the record is:** `docs/BLOCKS_2026-12-08_WINDOW_S.md`, the 15 DEC section (both notes, block X1 word for
   word, what it hides); OPEN_ITEMS, top entry.
 
+- **22:24 UTC — 5.281 BUILT, NOT MERGED** (his word: "Build us10Y"). The T-note PRICE lands under `UST10Y`; `US10Y`
+  stays the yield; compare 1.1.3; reporter unchanged. Going live needs, in order and each on his word: merge, the
+  Linux update, a Windows block that ADDS `UST10Y_H7` to the reporter's list (W20/W21 REPLACE a name: write a new
+  variant), then the reporter's `contract` line. The bias word on the card is the sender's, not solved here.
+  **Law: A NAME THAT MEANS TWO INSTRUMENTS IS FIXED AT THE DOOR, NOT IN EACH READER.** His Telegram question
+  (NVDA / ANT / forex) is answered from the brain's code in the top entry of OPEN_ITEMS; the brain is not ours.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

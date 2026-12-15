@@ -49,7 +49,11 @@ SYMBOL_ALIASES = {
     # stripped first): "UST10Y_U6" = US T-Note 10YR. NOTE the collision
     # hazard: UST30Y is the 30-YEAR BOND, NOT the US30 Dow index — they
     # must never share a row, so the bond gets its own symbol.
-    "UST10Y": "US10Y", "UST10YR": "US10Y", "USTNOTE10Y": "US10Y",
+    # 5.281 (Shyam, 15 Dec 2026: "Build us10Y") — the T-note PRICE has its OWN name, UST10Y. Until here it
+    # folded onto US10Y, a name that means the Treasury YIELD (series-identity-v1): two instruments that move
+    # inversely under one name. `UST10Y_H7` now strips to UST10Y and stays there. Yield tickers (TNX ...) keep
+    # US10Y. Nothing stored is renamed or moved: the old note-price bars under US10Y stay, excluded by name.
+    "UST10YR": "UST10Y", "USTNOTE10Y": "UST10Y",
     "UST30Y": "US30Y", "UST30YR": "US30Y", "USTBOND30Y": "US30Y",
     "VIX1!": "VIX", "VX1!": "VIX", "VIX.I": "VIX",
     # v5.199 — the v7 reporter on IC Markets (52834417) pushes these broker names

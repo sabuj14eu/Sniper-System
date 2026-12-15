@@ -60,6 +60,11 @@ PRICE = "PRICE"          # an ordinary priced instrument — the name carries on
 YIELD_SYMBOLS = {"US10Y": "10-year Treasury yield, percent (C10, 2026-09-02)",
                  "US02Y": "2-year Treasury yield, percent (poster since 5.100)"}
 YIELD_SOURCES = ("us-treasury-par-yield-v1",)
+# 5.281 — where the T-note PRICE lives since it got its own name: the ingest writes the broker's
+# `UST10Y_*` contract under this symbol, never under the yield's. A price, read as a price.
+NOTE_PRICE_SYMBOLS = {"US10Y": "UST10Y"}
+NOTE_PRICE_MEANING = ("the 10-year Treasury NOTE's PRICE (broker contract), not the yield: it moves "
+                      "OPPOSITE to the yield (price up = yield down); shown as stored, never converted")
 YIELD_MAX = 20.0         # no US 10-year yield has printed above 16 %
 NOTE_PRICE_MIN = 50.0    # no 10-year note price has printed below 80
 
