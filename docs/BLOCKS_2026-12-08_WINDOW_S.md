@@ -2015,10 +2015,10 @@ $svc='BrotherBotReporter'; $old='VIX_Z6'; $new='VIX_F7'; $r='HKLM:\SYSTEM\Curren
 - **Undo:** the same block with `$old` and `$new` swapped.
 - **VIX rolls every month.** `VIX_F7` is the January contract; this returns in January.
 
-## BLOCK X4 — LINUX BOX, READ-ONLY (written 20:45 UTC 15 Dec; for AFTER his W21 paste)
+## BLOCK X4 — LINUX BOX, READ-ONLY (written 20:45 UTC 15 Dec; one line added 21:06 UTC before it was given: branch, head, version)
 
 ```bash
-cd /srv/brotherbot && echo "== X4: VIX bars after W21, MT5 calendar actuals, gold vs silver results as recorded (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1. newest stored bar of VIX and DXY per timeframe --" ; P -c "select symbol, tf, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_utc, round((extract(epoch from now()-max(ts))/60)::numeric,0) as age_min, count(*) filter (where ts > now()-interval '60 minutes') as bars_last_60m from candles where symbol in ('VIX','DXY') and ts > now()-interval '10 days' group by symbol, tf order by symbol, tf" ; echo "-- 2. MT5 calendar values as stored: all rows, then released events of the last 7 days (newest row per value) --" ; P -c "select count(*) as rows_all, count(distinct value_id) as values_all, to_char(max(received_at) at time zone 'UTC','MM-DD HH24:MI') as newest_received_utc, round((extract(epoch from now()-max(received_at))/60)::numeric,0) as age_min from mt5_calendar_values" ; P -c "with n as (select distinct on (value_id) value_id, time_utc, importance, currency, actual, clock_status from mt5_calendar_values order by value_id, received_at desc, id desc) select importance, count(*) as released_7d, count(*) filter (where actual is not null) as with_actual, count(*) filter (where currency='USD') as usd, count(*) filter (where currency='USD' and actual is not null) as usd_with_actual from n where time_utc between now()-interval '7 days' and now() group by importance order by importance" ; P -c "select clock_status, count(*) as rows from mt5_calendar_values where received_at > now()-interval '7 days' group by clock_status order by rows desc" ; echo "-- 3. platform paper lanes, last 30 days, BUY and SELL plans by symbol and outcome (R, best and worst excursion) --" ; P -c "select symbol, outcome, count(*) as n, round(avg(outcome_r)::numeric,2) as avg_r, round(sum(outcome_r)::numeric,1) as sum_r, round(avg(mfe_r)::numeric,2) as avg_mfe_r, round(avg(mae_r)::numeric,2) as avg_mae_r from lane_observations where created_at > now()-interval '30 days' and decision in ('BUY','SELL') and symbol in ('XAUUSD','XAGUSD','GOLD','SILVER') group by symbol, outcome order by symbol, n desc" ; echo "-- 4. real closed trades of the two demo accounts, last 30 days, gold and silver --" ; P -c "select a.login, t.symbol, count(*) as closed, count(*) filter (where t.profit > 0) as won, round(sum(t.profit)::numeric,2) as sum_profit, round(avg(t.rr)::numeric,2) as avg_rr from trades t join mt5_accounts a on a.id = t.account_id where a.login in ('52834417','52901228') and t.status='closed' and t.close_time > now()-interval '30 days' and t.symbol in ('GOLD','SILVER','XAUUSD','XAGUSD') group by a.login, t.symbol order by a.login, t.symbol" ; echo "-- 5. news reactions measured so far for gold and silver (rows, with a validated actual, clean of overlap) --" ; P -c "select asset, count(*) as rows, count(*) filter (where validated) as validated_actual, count(*) filter (where validated and overlap_n = 0) as clean, to_char(max(release_at) at time zone 'UTC','MM-DD') as newest_release from macro_reactions where asset in ('GOLD','SILVER','XAUUSD','XAGUSD') group by asset order by asset" ; echo "== X4 done =="
+cd /srv/brotherbot && echo "== X4: VIX bars after W21, MT5 calendar actuals, gold vs silver results as recorded (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1. newest stored bar of VIX and DXY per timeframe --" ; P -c "select symbol, tf, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_utc, round((extract(epoch from now()-max(ts))/60)::numeric,0) as age_min, count(*) filter (where ts > now()-interval '60 minutes') as bars_last_60m from candles where symbol in ('VIX','DXY') and ts > now()-interval '10 days' group by symbol, tf order by symbol, tf" ; echo "-- 2. MT5 calendar values as stored: all rows, then released events of the last 7 days (newest row per value) --" ; P -c "select count(*) as rows_all, count(distinct value_id) as values_all, to_char(max(received_at) at time zone 'UTC','MM-DD HH24:MI') as newest_received_utc, round((extract(epoch from now()-max(received_at))/60)::numeric,0) as age_min from mt5_calendar_values" ; P -c "with n as (select distinct on (value_id) value_id, time_utc, importance, currency, actual, clock_status from mt5_calendar_values order by value_id, received_at desc, id desc) select importance, count(*) as released_7d, count(*) filter (where actual is not null) as with_actual, count(*) filter (where currency='USD') as usd, count(*) filter (where currency='USD' and actual is not null) as usd_with_actual from n where time_utc between now()-interval '7 days' and now() group by importance order by importance" ; P -c "select clock_status, count(*) as rows from mt5_calendar_values where received_at > now()-interval '7 days' group by clock_status order by rows desc" ; echo "-- 3. platform paper lanes, last 30 days, BUY and SELL plans by symbol and outcome (R, best and worst excursion) --" ; P -c "select symbol, outcome, count(*) as n, round(avg(outcome_r)::numeric,2) as avg_r, round(sum(outcome_r)::numeric,1) as sum_r, round(avg(mfe_r)::numeric,2) as avg_mfe_r, round(avg(mae_r)::numeric,2) as avg_mae_r from lane_observations where created_at > now()-interval '30 days' and decision in ('BUY','SELL') and symbol in ('XAUUSD','XAGUSD','GOLD','SILVER') group by symbol, outcome order by symbol, n desc" ; echo "-- 4. real closed trades of the two demo accounts, last 30 days, gold and silver --" ; P -c "select a.login, t.symbol, count(*) as closed, count(*) filter (where t.profit > 0) as won, round(sum(t.profit)::numeric,2) as sum_profit, round(avg(t.rr)::numeric,2) as avg_rr from trades t join mt5_accounts a on a.id = t.account_id where a.login in ('52834417','52901228') and t.status='closed' and t.close_time > now()-interval '30 days' and t.symbol in ('GOLD','SILVER','XAUUSD','XAGUSD') group by a.login, t.symbol order by a.login, t.symbol" ; echo "-- 5. news reactions measured so far for gold and silver (rows, with a validated actual, clean of overlap) --" ; P -c "select asset, count(*) as rows, count(*) filter (where validated) as validated_actual, count(*) filter (where validated and overlap_n = 0) as clean, to_char(max(release_at) at time zone 'UTC','MM-DD') as newest_release from macro_reactions where asset in ('GOLD','SILVER','XAUUSD','XAGUSD') group by asset order by asset" ; echo "== X4 done =="
 ```
 
 - **Tested here** with the docker stand-in against a local Postgres 16 with seeded rows: read 1 found seeded VIX
@@ -2080,3 +2080,50 @@ like this or we need to make one admin page if name change then i can put in new
 - **OIL:** the list holds `XTIUSD` (spot, no contract letters). Which oil name changes for him: NOT KNOWN.
 - **This is a build of the reporter (a new version, a restart on the Windows box): his word.** First step would
   be one read-only block on the Windows box listing the contracts the terminal offers with expiry and last tick.
+
+## W21 WAS RUN BY HIM — READ-BACK (his paste; the Windows box's clock 21:02:42 UTC 15 Dec; read 21:04 UTC)
+
+| Line | What it says | Reading |
+|---|---|---|
+| before / after | the two lists differ at one place: `VIX_Z6` -> `VIX_F7` | the change took; old line saved in `C:\brotherbot\symbols_before_W21.txt` |
+| settings lines | before 6, after 6 | nothing else in the value moved |
+| service | Running; pid 13364 started 21:02:42 UTC; pid 2052 (V18 reporter) keeps 21 Nov | one restart, the right service |
+| log (stamps are local, UTC+1) | the `VIX_Z6 ... symbol not known` lines end at 22:02:24 local, BEFORE the restart; after it: offset +2h agreed, calendar validated | no `VIX_F7 ... symbol not known` line |
+
+- **What this does NOT show:** a stored VIX bar. The log's tail was read about 30 s after the restart; no line
+  says VIX_F7 pushed anything, and none says it failed. `VIX_F7` is absent from the list of clock witnesses
+  (so is `DXY_H7` in the later two): a witness is a symbol whose tick MOVED between two reads, so absence is not
+  evidence either way. **VIX bars: NOT SEEN until X4 read 1.**
+
+## THE TERMINAL WINDOW'S NOTE OF 15 DEC (his paste, about 20:56 UTC) AND HIS WORD TO BUILD
+
+"Terminal 2.35.0 is merged (update pending on the box). No polling interval changed. New 'Evidence Report' tab:
+reads only while that tab is open, at most once a minute, about 15 reads for the instrument on screen, most of
+them shared with what the chart already holds in its cache. Your usd_rows count is now printed as you send it.
+Nothing asked of you." — and, on my question whether to build the reporter so it picks the live contract by
+itself: **"yes Build sir because manually monitor make mistake"**.
+
+## THE BUILD — 5.280 / REPORTER 1.13.0 / COMPARE 1.1.2 (built 20:57 to 21:13 UTC 15 Dec; suite 3014 passed, 50 skipped; NOT MERGED, NOT ON ANY BOX)
+
+- **What it is:** CHANGELOG 5.280 and `agents/mt5_reporter/README.md`, section "Dated contracts roll by
+  themselves". The setting keeps its name; the reporter moves forward along the chain on proof.
+- **The rule in one line:** last tick AND newest 1m bar of the current contract both an hour behind a later
+  contract's (or the terminal refuses the name and a later one gives both), the same answer twice in a row,
+  forward only, held at start until confirmed, and with no proof the configured name as before.
+- **What I could NOT witness (said in the CHANGELOG too):** the live terminal. Whether IC Markets lists the next
+  contract before the front one dies, and what a frozen contract's tick reads, are NOT SEEN. Both unknowns fall
+  to "stay". The first log lines after the install are the witness.
+- **Proof here:** 19 tests against a faked terminal replaying the week (DXY_Z6 frozen, VIX_Z6 gone); each of
+  five rules broken on purpose once, a test failed each time (2, 3, 1, 1 and 4 failures).
+- **Side effects named:** the next three contracts of each chain appear in the terminal's Market Watch; at a
+  restart DXY and VIX bars start one to three minutes after the others; a new file `contract_rolls.log`.
+- **Deploy, when he says merge (each step its own block, after a live witness, on his word):**
+  1. X4 (given now) is the live witness of the Linux box: branch, head, version.
+  2. Linux box: update to 5.280 (restarts app and sweeper) so it serves the two new files.
+  3. Windows box: fetch `mt5_reporter.py` and `mt5_compare.py` by hash, keep the old files, restart
+     `BrotherBotReporter`, read the `contract` lines. The V18 reporter service is not restarted (its candles are
+     off; it keeps 1.12.1 in memory until its own next restart, and will report the new file hash only then).
+- **Hashes (LF bytes):** reporter `0cbc25e14d0dd4f721c07ab87de66f5e5801e376ec7db270f8a2f7dfc40b0ed1`, compare `8dc19c3fb135a6e84537459ff5e007eb284f81677a451ec457fddaa7cd45c933`; the files they replace:
+  reporter `5a96e41af3358c3ef2b46025cc1ac437b5689b8c63c64f3d8bd2097b3448bc92`, compare
+  `3ad38c5c43f5c952e6b5b6854f6b982dce7fcf92807ef715987508815ea5e074`.
+

@@ -1,3 +1,17 @@
+## 2026-12-15 (window S, 21:13 UTC) — W21 RUN BY HIM (VIX_Z6 -> VIX_F7, 21:02 UTC). BUILT ON HIS WORD: 5.280 / REPORTER 1.13.0, CONTRACTS ROLL BY THEMSELVES. NOT MERGED, NOT DEPLOYED.
+
+- **W21:** the change took (one name, 6 lines, one restart). **A stored VIX bar is NOT SEEN** until X4 read 1.
+- **5.280 (his word: "yes Build sir because manually monitor make mistake"):** the reporter follows a dated
+  contract forward on proof (two witnesses, twice in a row, forward only; no proof = as before). In pull request
+  200. **OPEN until:** his word to merge → Linux box updated to 5.280 → Windows box: both files fetched by hash,
+  `BrotherBotReporter` restarted → the `contract` lines read in its log. Proof of closure = those log lines.
+- **NOT SEEN, carried by the release:** the live terminal's behaviour at a roll (does the next contract exist
+  before the front dies; what a frozen contract's tick reads). The first real roll is VIX in January: read
+  `contract_rolls.log` and the log then. Until a real roll is witnessed this item stays here.
+- **Named, not changed:** a roll re-sends the newest 100 bars per timeframe from the new contract (the step sits
+  100 bars back on each timeframe) · the bias gate reads the stamp, not the bars · the V18 reporter service keeps
+  1.12.1 in memory until its own restart.
+
 ## 2026-12-15 (window S, 20:46 UTC) — VIX: BLOCK W21 GIVEN ON HIS WORD (`VIX_Z6` -> `VIX_F7`), NOT YET RUN. MY "CALENDAR ACTUAL 0 OF 133" MEASURED THE WRONG COLUMN.
 
 - **OPEN until his W21 paste and X4:** VIX candles (dead since 14 Dec 21:59 UTC). `VIX_F7` is the name HE gave;

@@ -1,3 +1,47 @@
+## 5.280 — reporter 1.13.0: a dated contract that dies is followed forward by the reporter itself, on proof
+
+**No schema change. No platform code path changes:** the platform serves two changed agent files
+(`mt5_reporter.py` 1.13.0, `mt5_compare.py` 1.1.2) and its version moves. No strategy, threshold, gate, cost, cap
+or lifecycle rule changes. Nothing here writes an order, dispatches or routes (Iron Rule 1; a test holds it).
+Built on Shyam's word of 2026-12-15: "yes Build sir because manually monitor make mistake".
+
+- **Symptom (2026-12-11 to 12-15, production 5.279, reporter 1.12.1):** `BB_CANDLE_SYMBOLS` named `DXY_Z6` and
+  `VIX_Z6`. The broker moved on. `DXY_Z6` stayed in the terminal with its last quote frozen: the reporter pushed
+  Friday's bars for four days with a clean log, and the DXY bias row was re-stamped fresh from them. `VIX_Z6` was
+  dropped by the terminal on 14 Dec: `symbol_select failed`, 0 bars. Both were repaired by hand on 15 Dec (blocks
+  W20, W21: a registry edit and a service restart each). VIX rolls every month, DXY every quarter.
+- **Root cause:** the setting names one contract of a chain and nothing in the reporter knew a chain exists.
+- **Why nothing caught it:** every check compared a series with itself. The daily MT5-against-platform comparison
+  read the same dead name from the same setting and said MATCH. "0 bars" was logged at WARNING once a cycle among
+  thirty healthy symbols.
+- **Fix (reporter 1.13.0):** a configured name ending in a contract code (`_H7`: the pattern
+  `webhooks.canonical_symbol` already strips, so the platform needs nothing) is a starting point. Each cycle the
+  reporter asks the terminal about it and the next three contracts of its chain and moves FORWARD when: the last
+  tick AND the newest 1m bar both trail a later contract's by `BB_ROLL_LAG_S` (3600 s), or the terminal refuses
+  the name and a later contract gives a tick and a 1m bar; the same answer on two consecutive cycles; never
+  backward. At start a dated symbol is held until its first confirmed answer (one to three cycles). With nothing
+  to compare against the configured name is pushed as before and the log says ASSUMED: the worst case is 1.12.1.
+  Rolls are logged and appended to `contract_rolls.log`. The setting is never rewritten. `backfill` and
+  `mt5_compare.py` 1.1.2 apply the same rule once, so the daily comparison reads the contract the reporter
+  pushes. Off switch `BB_ROLL_AUTO=0`.
+- **Not changed, named:** a roll re-sends the newest 100 bars of every timeframe from the new contract, exactly as
+  the hand edit did, so the step between two contracts sits 100 bars back on each timeframe. The bias gate still
+  reads the stamp, not the bars (a gate change, not built). Oil is `XTIUSD` in the setting: no contract code, not
+  touched.
+- **Risks:** the rule was proved against a FAKED terminal replaying the two cases above, not against the live
+  one: whether this broker lists the next contract before the front one dies, and what a frozen contract's tick
+  reads, are NOT SEEN. Both unknowns fall to "stay" (ASSUMED or UNDECIDED), never to a guess. A wrong roll would
+  put another contract's prices under the same name: guarded by two witnesses, two cycles, forward only. The next
+  three contracts of each chain appear in the terminal's Market Watch.
+- **Tests:** `tests/test_reporter_contract_roll_5280.py` (19): the week of 15 Dec replayed end to end (the reporter
+  ends on `DXY_H7` and `VIX_F7` with the setting untouched), weekend and daily break are not a roll, one witness
+  decides nothing, an interrupted answer restarts the count, never backward, no proof = old behaviour, the off
+  switch, a terminal that raises, the log speaks on change only, no order call in the file. Each rule was broken
+  on purpose once and a test failed each time.
+- **Deploy:** backup → update the Linux box (serves the new files) → on the Windows box fetch both files by
+  hash, keep the old ones, restart `BrotherBotReporter` → read the `contract` lines in its log.
+  `mt5_reporter.py` sha256 `0cbc25e14d0dd4f721c07ab87de66f5e5801e376ec7db270f8a2f7dfc40b0ed1`, `mt5_compare.py` sha256 `8dc19c3fb135a6e84537459ff5e007eb284f81677a451ec457fddaa7cd45c933` (LF bytes).
+
 ## 5.279 — the Academy's book preview was refused by every browser: the inline PDF may now be framed by our own page only
 
 **No schema change.** No strategy, threshold, gate, cost, cap or lifecycle rule changes. One response header on one

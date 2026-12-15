@@ -137,7 +137,7 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
-COMPARE_VERSION = "1.1.1"
+COMPARE_VERSION = "1.1.2"
 SCRIPT_PATH = os.path.abspath(__file__)
 SEP = " " + chr(183) + " "
 DEFAULT_TFS = ("1m", "15m", "1h", "4h", "1d")
@@ -1272,7 +1272,19 @@ def _run(rep, args) -> int:
     for item in [x for x in args.map.split(",") if x.strip()]:
         k, _eq, v = item.partition("=")
         overrides[k.strip()] = v.strip().upper()
-    symbols = [s.strip() for s in args.symbols.split(",") if s.strip()] or list(rep.CANDLE_SYMBOLS)
+    symbols = [s.strip() for s in args.symbols.split(",") if s.strip()]
+    if not symbols:
+        # 1.1.2: the reporter (1.13.0) follows a dated contract forward by itself, so the setting can name
+        # a contract that is dead. Compare what the reporter PUSHES: its own proven choice, same rule, read
+        # here from the same terminal. An older reporter has no such rule and its list is taken as it is.
+        symbols = list(rep.CANDLE_SYMBOLS)
+        if hasattr(rep, "live_symbols_now"):
+            live = list(rep.live_symbols_now(symbols))
+            for was, now_name in zip(symbols, live):
+                if was != now_name:
+                    out("contract: the setting names %s, the reporter's rule proves %s live; comparing %s"
+                        % (was, now_name, now_name))
+            symbols = live
     tfs = [t.strip().lower() for t in args.tfs.split(",") if t.strip()]
     bars = max(1, min(args.bars, PLATFORM_MAX_N - PLATFORM_MARGIN))
     if bars != args.bars:
