@@ -1725,3 +1725,96 @@ keeps 7 verified nightly dumps; `docker-compose.yml` sets no size limit on conta
 
 **Still owed from before:** W18 (candle repair dry run, guarded for 12 Dec 00:02 UTC) — whether it ran is NOT
 SEEN; the 15 Traceback lines of L1 (block L2 not written); his yes or no on the EA pullback WATCH message.
+
+## X1 READ-BACK (his paste; box clock 17:52:42 UTC 15 Dec; read 17:59 UTC)
+
+| read | what it says | reading |
+|---|---|---|
+| head | branch `claude/quirky-davinci-8wvfxd`, head `328e976`, app 5.279 | **the box runs 5.279** — witnessed |
+| 1 bias rows | DXY bullish, `market_engine`, stamped 17:30; GOLD bearish spread 0.11; SILVER bearish 0.012; **US10Y bearish stamped 12-15 14:15**, spread stamp 08-28 | 17:30 is the first pusher run after the bot box's switch (17:18:45) by their word. **US10Y has a row stamped today** though the Terminal draws it RETIRED: what feeds it is NOT KNOWN — asked of the bot window |
+| 2 own DXY bars | every timeframe ends Fri 11 Dec (1m 21:59, 15m 21:45, 1h 21:00, 1d the bar stamped 10 Dec 22:00); source `mt5:52834417` | **OUR OWN DXY BARS STOPPED AT FRIDAY'S CLOSE AND NONE CAME SINCE.** They come from our reporter on that account, not from the bot's bridge. By code the reporter pushes the broker names in `BB_CANDLE_SYMBOLS` and our door folds a dated contract onto `DXY` (`webhooks.canonical_symbol`; `DXY_H7` folds the same, checked here) |
+| 3 gold, silver 24 h | GOLD 15m 91/91 with spread (5 to 50) and tick volume, 1h 22/22; SILVER 91/91 (2 to 20), 22/22 | **per-bar spread and tick volume are FILLED**, in MT5 points |
+| 4 official series | DFII10 2.79 (11 Dec), DGS10 4.88 (11 Dec), T10YIE 2.08 (14 Dec), VIXCLS 24.61 (14 Dec); fetched today | **the real 10-year yield is stored.** Newest is Friday's; whether Monday's is late or simply not published yet is NOT KNOWN |
+| 5 evidence rows | every row of every day carries DXY as LIVE (weekend too: market clock); trends "bullish neutral" on 10 Dec, "bullish" from 11 Dec; lane rows 12,762 / 12,528 / 3,552 / 3,948 / 12,648 / 9,296; snapshots 27 / 27 / 2 / 2 / 27 / 27 | the stretch's rows all say bullish; the first live row (17:30) says bullish too. What a live trend would have said on Monday is NOT KNOWN: the stretch stays excluded |
+| 6 calendar | 133 events past since 8 Dec, **0 with an actual**; 28 high-impact, 0 with an actual | the actual is empty on the calendar route — the open fault ("no one fix this macro news actual"), unchanged |
+| 7 disk | 193G, 98G used, 95G free (51%); `backups` 28G; docker images 27.12GB (5.5 reclaimable), volumes 21.31GB, build cache 12.25GB (9.6 reclaimable), containers 144.5MB; app log 174 MB; database 10 GB | 28 + 27 + 21 + 12 = about 88 of the 98G: this is where the bot window's "other 94 GB" lies. Docker's lines count every project on the machine. **No pressure** |
+| 7 tables | `sh_bars` 2,266 MB, `sh_candidates` 2,243, `metal_telemetry` 1,590, `candles` 1,083, `ch_candidates` 961, `lane_observations` 695, `webhook_logs` 362, `ch_candles` 162 | Stock Hunter holds 4.5 of the 10 GB. By code: `sh_bars` 5m pruned at 400 days, `metal_telemetry` at 14 days, 1m candles at 90 days; `sh_candidates`, `ch_candidates`, `lane_observations`, `webhook_logs` have no pruner |
+| 8 old pending | 40 rows = the list's limit (later ids hidden); 36 `mt5.2`, 4 `mt5.5`; first placed 25 Nov to 14 Dec; 13 with one line | two repeated to this morning and far from the other entries: XAUUSD `PB-SELL--67216600` 4346.7 (114 lines, last 15 Dec 04:30) and XAGUSD `PB-SELL--67217500` 73.185 (56 lines, last 03:15). The EA's word, not the broker's |
+
+**What follows from read 2, by code (pages NOT SEEN):** the macro engine's dollar input reads our DXY 1d bars and has
+no age check there (`macro_engine`, "DXY 1d candles (own store)") — its newest bar is Friday's; `reaction.macro_feed_health`
+(Admin · Data) names a macro leg STALE after 120 minutes; 5.271's witness word reads DISAGREE while the bias is LIVE and
+our 15m DXY bars are older than 45 minutes — so since Monday's open the platform SAID it on two pages and alerted
+nobody. And from 17:30 today DISAGREE is said about a bias that is live again, until our own bars return.
+
+**The remedy is one setting on the Windows box, NOT GIVEN:** the new contract's name in the reporter's symbol list
+and a reporter restart — his word first, and first the live state (W19). Known property, named: after the switch
+the reporter's lookback rewrites the newest stored DXY bars with the new contract's prices (same key symbol, tf,
+ts), as at every roll before.
+
+**"Clean old data by itself" — my reading for him:** nothing needs deleting today (95G free). Two candidates for a
+later decision, each after its own listing: the `backups` folder (28G; the nightly script keeps 7 dumps — what else
+lies there is NOT SEEN) and docker's build cache (9.6G reclaimable, shared with the Terminal's builds). Evidence
+tables are the system's memory (V7 plan) and are not candidates.
+
+### SECOND NOTE FOR THE TERMINAL WINDOW (written 18:03 UTC 15 Dec)
+
+```
+FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026, second note. For the TERMINAL window. Block X1 was read on the platform box
+(box clock 17:52:42 UTC, app 5.279, head 328e976). This replaces every "NOT SEEN" of my first note. Nothing asked of you.
+
+1. SPREAD AND TICK VOLUME ARE FILLED. Last 24 h: GOLD 15m 91 of 91 bars and 1h 22 of 22 carry a spread and a tick volume; SILVER
+   the same (91 of 91, 22 of 22). Source label mt5:52834417. The spread is in MT5 POINTS of that bar (gold 5 to 50, silver 2 to 20
+   in that day), not a price difference and not a live quote.
+2. THE REAL 10-YEAR YIELD IS STORED. FRED DFII10 = 2.79 for 11 Dec; DGS10 = 4.88 for 11 Dec; T10YIE = 2.08 for 14 Dec; all fetched
+   today. Daily official figures: print the date beside them.
+3. THE CALENDAR'S ACTUAL IS EMPTY. Of 133 events already past since 8 Dec, 0 carry an actual (0 of 28 high-impact). On
+   /api/v1/news/calendar an actual has NO SOURCE today. Print it as missing, never as "no surprise".
+4. DXY. The bias row is live again: stamped 17:30 UTC, bullish (first run after the bot box's switch to DXY_H7). But THE PLATFORM'S
+   OWN DXY BARS STOPPED on Fri 11 Dec 21:59 UTC and none arrived since (same dead contract at our reporter). So DXY candles from
+   /api/v1/market/candles end on Friday, and the macro-readings witness word will read DISAGREE until our reporter is moved to the
+   new contract. That is ours to fix, on Shyam's word; it is not a fault of your reader.
+5. US10Y. Our bias row for US10Y was stamped today 14:15 UTC (bearish). You draw it RETIRED. Do not change that on this row: what
+   feeds it is NOT KNOWN here and is asked of the bot window.
+6. OLD PENDING ORDERS, as the sensor EA reported them: 40 ids shown (my list stops at 40, so later ones are hidden), first placed
+   25 Nov to 14 Dec, newest line still "placed". This is the EA's word, not the broker's.
+```
+
+### SECOND NOTE FOR THE BOT WINDOW (written 18:03 UTC 15 Dec)
+
+```
+FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026, second note. For the BOT window. Block X1 read on the platform box at
+17:52:42 UTC (app 5.279). Nothing here is an order.
+
+1. THE STRETCH'S END AT OUR END: our DXY row reads stamped 17:30 UTC, bullish, source market_engine. By your word that is the
+   first DXY_H7 run. Your pusher's own log line still closes it. Every evidence row since 10 Dec carries DXY as LIVE, and from
+   11 Dec on always "bullish": 14 Dec 12,648 lane rows and 27 snapshots, 15 Dec (to 17:52) 9,296 and 27. The first live row says
+   bullish too; what a live trend would have said on Monday is NOT KNOWN, so the stretch stays excluded.
+2. OUR OWN DXY BARS ALSO STOPPED: source mt5:52834417 (our reporter on that account), newest 1m bar Fri 11 Dec 21:59 UTC, newest
+   1h 21:00, nothing since. (Your bridge's newest 1h was 20:00: my reading, your bridge drops the forming bar.) Our reporter's
+   symbol list is read next (block W19, with Shyam); our door folds DXY_H7 onto DXY the same way it folded DXY_Z6.
+3. A QUESTION: our US10Y bias row was stamped today 14:15 UTC, bearish, source market_engine; its spread stamp is 28 Aug. Which
+   candles feed it, and how old is their newest bar? If it is a dated contract it is the same fault class as DXY.
+4. THE DISK (the machine: 193G, 98G used, 95G free): /srv/brotherbot/backups 28G; docker images 27.1G, volumes 21.3G (our
+   database is 10G of that), build cache 12.3G; docker counts every project on the machine, the Terminal's included. Nothing
+   cleaned. There is no pressure at 51%.
+5. OLD PENDING ORDERS, as the sensor EA told our door: 40 ids shown (the list stops at 40), 36 from mt5.2 and 4 from mt5.5, first
+   placed 25 Nov to 14 Dec, newest line still "placed"; 13 of them have one line only. Two are repeated to this morning and stand
+   far from every other entry in the list: XAUUSD PB-SELL--67216600 at 4346.7, 0.01 lot, 114 lines, last 15 Dec 04:30 UTC, and
+   XAGUSD PB-SELL--67217500 at 73.185, 0.02 lot, 56 lines, last 15 Dec 03:15 UTC, both mt5.2. Whether any of the 40 rests at
+   the broker: only that terminal's Trade tab says.
+6. THE CALENDAR'S ACTUAL: 0 of 133 past events since 8 Dec carry one (0 of 28 high-impact).
+```
+
+### BLOCK W19 — WINDOWS VPS, POWERSHELL, READ-ONLY (given 15 Dec; parsed and run here in PowerShell 7.4 on Linux with stand-ins for processes, services, registry and tasks, with fake keys planted in a command line, a file, a service's settings, a task and a log line — none was printed. NOT run on Windows PowerShell 5.1.)
+
+```
+$d='C:\brotherbot'; $m={ param($t) (("$t" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_***') -replace '(KEY|SECRET|TOKEN|PASSWORD)(\s*[=:]\s*)\S+','$1$2***') }; "== W19: how the candle reporter is started and which symbols it is told to push (READ-ONLY; prints the symbol settings, never a key) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; "-- 1. python processes running mt5_reporter --"; $y=@(Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' }); $u=@($y | Where-Object { -not $_.CommandLine }).Count; $p=@($y | Where-Object { $_.CommandLine -match 'mt5_reporter' }); 'python processes: '+$y.Count+'   command line not readable by this user: '+$u; if($p.Count -eq 0){ 'NONE SEEN RUNNING mt5_reporter' }; foreach($x in $p){ 'pid '+$x.ProcessId+'  session '+$x.SessionId+'  parent '+$x.ParentProcessId+'  started '+$x.CreationDate.ToUniversalTime().ToString('yyyy-MM-dd HH:mm')+' UTC  '+(& $m $x.CommandLine) }; "-- 2. files in $d that set the symbol list (only the BB_CANDLE / BB_PUSH lines) --"; $n=0; foreach($f in @(Get-ChildItem $d -File -Force | Where-Object { $_.Extension -in '.cmd','.bat','.ps1','.env','.ini','.json','.xml' })){ foreach($h in @(Select-String -Path $f.FullName -Pattern 'BB_CANDLE_SYMBOLS|BB_CANDLE_TFS|BB_PUSH_CANDLES')){ $n++; $f.Name+'  (written '+$f.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC)  line '+$h.LineNumber+': '+(& $m $h.Line.Trim()) } }; if($n -eq 0){ 'NO FILE HERE SETS THEM' }; "-- 3. the same settings in the environment --"; foreach($s in 'User','Machine'){ foreach($k in 'BB_CANDLE_SYMBOLS','BB_CANDLE_TFS','BB_PUSH_CANDLES'){ $v=[Environment]::GetEnvironmentVariable($k,$s); if($v){ $s+'  '+$k+' = '+$v } else { $s+'  '+$k+'  NOT SET' } } }; "-- 4. services whose program or folder names the reporter --"; $n=0; foreach($s in @(Get-CimInstance Win32_Service)){ $r='HKLM:\SYSTEM\CurrentControlSet\Services\'+$s.Name+'\Parameters'; $q=$null; if(Test-Path $r){ $q=Get-ItemProperty $r -ErrorAction SilentlyContinue }; $a=''+$s.PathName; if($q){ $a=$a+' '+$q.Application+' '+$q.AppParameters+' '+$q.AppDirectory }; if($a -match 'mt5_reporter|brotherbot'){ $n++; $s.Name+'  '+$s.State+'  '+$s.StartMode; if($q){ '   runs '+(& $m ($q.Application+' '+$q.AppParameters))+'   in '+$q.AppDirectory; foreach($e in @($q.AppEnvironmentExtra)){ if($e -match '^BB_CANDLE|^BB_PUSH'){ '   env '+$e } } } } }; if($n -eq 0){ 'NO SERVICE NAMES IT' }; "-- 5. scheduled tasks that name the reporter --"; $t=@(schtasks /Query /FO CSV /V 2>$null | ConvertFrom-Csv | Where-Object { $_.'Task To Run' -match 'reporter|brotherbot' }); if($t.Count -eq 0){ 'NO TASK NAMES IT' }; foreach($x in $t){ $x.TaskName+'  '+$x.Status+'  last run '+$x.'Last Run Time'+'  result '+$x.'Last Result'+'  runs '+(& $m $x.'Task To Run') }; "-- 6. the newest log files in $d and their last lines that name DXY --"; $l=@(Get-ChildItem $d -File | Where-Object { $_.Extension -in '.log','.txt' -and $_.LastWriteTimeUtc -gt (Get-Date).ToUniversalTime().AddDays(-2) } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 4); if($l.Count -eq 0){ 'NO LOG OR TEXT FILE WRITTEN IN THE LAST 2 DAYS' }; foreach($f in $l){ $f.Name+'  '+[math]::Round($f.Length/1MB,1)+' MB  written '+$f.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC'; $g=@(Get-Content $f.FullName -Tail 4000 | Select-String -Pattern 'DXY' | Select-Object -Last 4); if($g.Count -eq 0){ '   no line names DXY in its last 4000 lines' }; foreach($h in $g){ '   '+(& $m $h.Line) } }; "== W19 done =="
+```
+
+Six reads: python processes running the reporter; the files in `C:\brotherbot` that set `BB_CANDLE_SYMBOLS` /
+`BB_CANDLE_TFS` / `BB_PUSH_CANDLES` (those lines only); the same in the user and machine environment; services
+and scheduled tasks that name the reporter; the newest log or text files there and their last lines naming DXY.
+**What it hides:** a reporter started from another folder or by another user (a command line this user may not
+read is counted, not shown); a setting typed into a window by hand and never saved; logs kept outside
+`C:\brotherbot`; anything a key-shaped word is masked in (`bb_***`, `KEY=***`).

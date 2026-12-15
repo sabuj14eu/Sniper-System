@@ -1,3 +1,27 @@
+## 2026-12-15 (window S, 18:03 UTC) — X1 READ: THE BOX RUNS 5.279. OUR OWN DXY BARS STOPPED ON FRIDAY 21:59 UTC AND ARE STILL DEAD. THE CALENDAR HOLDS 0 ACTUALS OF 133. THE DISK IS AT 51%, NOTHING TO DELETE. W19 IS WITH HIM.
+
+- **OPEN FAULT, DATA NOT ARRIVING:** the platform's own DXY candles (source `mt5:52834417`, our reporter) end Fri 11 Dec
+  21:59 UTC. Readers by code: the macro engine's dollar input (no age check), macro reactions / scorecard /
+  validation, market intel; the witness word on the macro readings now reads DISAGREE about a bias that is live
+  again. **Remedy NOT GIVEN:** the new contract in the reporter's symbol list on the Windows box plus a restart —
+  his word, after W19 (read-only, given) is read back. **This returns at every contract roll** (March next): a
+  roll that needs a hand is not "data automatic"; an automatic roll or an alarm is a build, his decision, after the freeze.
+- **OPEN, SAID BY THE PLATFORM AND HEARD BY NOBODY:** `macro_feed_health` and the 5.271 witness named the dead feed
+  on their pages for four days; no message went out. An alert is a build — his decision.
+- **OPEN, ASKED OF THE BOT WINDOW:** the US10Y bias row was stamped 15 Dec 14:15 UTC though the Terminal shows US10Y
+  RETIRED; what feeds it is NOT KNOWN.
+- **CLOSED by witness (X1):** the box runs 5.279 (`328e976`); gold and silver bars carry a spread (MT5 points) and
+  a tick volume, 100% of the last 24 h; DFII10 / DGS10 / T10YIE are stored and fetched today.
+- **STILL OPEN, now counted:** the calendar's actual — 0 of 133 past events since 8 Dec, 0 of 28 high-impact.
+- **THE KNOWN-BAD DXY STRETCH (entry below) NOW HAS ITS END AT OUR END:** the row stamped 17:30 UTC 15 Dec. All its
+  rows say "bullish"; the first live row says bullish too. Excluded all the same.
+- **DISK, MEASURED:** 98G of 193G; backups 28G, docker images 27G, volumes 21G (database 10G), build cache 12G.
+  Nothing cleaned, nothing proposed for today. Later candidates, each after a listing and his word: the backups
+  folder, docker's build cache. Tables without a pruner: `sh_candidates`, `ch_candidates`, `lane_observations`,
+  `webhook_logs` — evidence, not candidates.
+- **OLD PENDING ORDERS (the EA's word):** 40 or more ids still "placed" (list cut at 40); two repeated to 15 Dec and
+  far from the market's other entries (XAUUSD 4346.7, XAGUSD 73.185, build mt5.2). Bot side and his Trade tab.
+
 ## 2026-12-15 (window S, 17:40 UTC) — REPO UPDATED TO 5.279 (MERGE `6710491`, SUITE 2995 PASSED). THE DXY BIAS WAS FRIDAY'S FOR ABOUT FOUR DAYS AND OUR GATE PASSED IT. BLOCK X1 IS WITH HIM, NOT READ BACK. NOTHING ON ANY BOX CHANGED.
 
 - **His words (in the bot window's paste):** "Some page updated AI book so update your repo." · "then have anything
