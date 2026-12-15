@@ -1919,3 +1919,32 @@ close-to-close steps among the newest 150 DXY bars of 1h, 4h, 1d; (4) VIX per ti
 **What it hides:** read 1 lists only symbols with a 1m bar in the last 8 days (one dead longer is absent, not
 listed as dead); read 3 mixes the contract step with the market's own move, and a step at the weekend gap looks
 like one; no bar says whether it was rewritten (the table keeps no such stamp).
+
+## X2 READ-BACK (his paste; box clock 19:13:51 UTC 15 Dec; read 19:18 UTC). His word under it: "Merge after all done"
+
+| read | what it says | reading |
+|---|---|---|
+| 1 every symbol | 30 symbols. 29 share the newest 1m bar 19:06 (age 8 min, 8 bars in the last 15 min), DXY among them; VIX 12-14 21:59 | **DXY IS BACK and nothing else was lost by the restart.** But **every symbol stops at the same minute, 19:06, eight minutes before the read** — see below |
+| 2 DXY per timeframe | newest: 1m 19:06, 5m 19:05, 15m 18:45, 30m 18:30, 1h 18:00, 4h 14:00, 1d the bar of 14 Dec. Bars since Sunday's reopen: 1m 106 (first 15 Dec 17:21), 5m 102 (first 15 Dec 10:40), 15m 100 (first 14 Dec 15:00), 30m 82, 1h 41, 4h 11, 1d 1 (first bars 13 Dec 22:00 / 23:00) | 30m and above are whole since the reopen. **THE HOLE, measured:** 1m from the reopen to 15 Dec 17:21; 5m to 15 Dec 10:40; 15m to 14 Dec 15:00 |
+| 3 steps | 1d: +1.147 on the bar of 10 Dec (104.525 → 105.672), then +0.850 (16 Jun), −0.848 (18 Aug). 1h: +0.375 (10 Dec 14:00), −0.283, −0.215 (11 Dec). 4h: −0.553 (11 Dec 06:00), +0.455 (10 Dec 14:00) | **CANNOT SEPARATE.** By the 100-bar reach the 1h junction of the two contracts lies near 9 Dec; no 1h step stands there, so the contract step on 1h is smaller than the third-largest move (0.215). The 10 and 11 Dec moves are inside the rewritten span (one contract): the market's own. Where the 1d junction lies (about 100 daily bars back) nothing stands out either |
+| 4 VIX | every timeframe ends Mon 14 Dec (1m 21:59) | **VIX candles dead since Monday's close**, about 21 hours at the read |
+| 5 bias rows | DXY bullish `market_engine` 19:00; OIL neutral, source empty, 18:00; US10Y bearish `market_engine` 18:00; no VIX row | OIL and US10Y stamped the same minute = one Pine decision (the bot window's fallback). OIL's empty source is the honest one; US10Y's label is the August leftover |
+
+**THE THING NOT EXPLAINED: 29 symbols, one newest minute (19:06), while DXY's 5m bar 19:05 is stored.** By the
+door's rule (`webhooks.upsert_candles_report`: a bar is refused while `ts + tf > now`) that 5m bar was stored at
+19:10:00 or later, so the reporter was alive and pushing after 19:10 — yet no 1m bar after 19:06 for any symbol.
+By the reporter's code (1.12.0: the newest bar is kept once it is closed BY THE CLOCK) this is what a terminal
+that stopped receiving prices at about 19:07 looks like: no new 1m bars anywhere, and a 5m bar cut short pushed
+as closed. **That is a reading, not a witness.** Cuts of this terminal are on record (8 Dec 17:57 → 18:43; 9 Dec).
+Whether W20's restart has anything to do with it is NOT KNOWN; bars flowed for five minutes after it. X3 reads it.
+
+## BLOCK X3 — LINUX BOX, READ-ONLY (written 19:22 UTC 15 Dec; tested here with stand-ins against a local Postgres with a seeded cut)
+
+```
+cd /srv/brotherbot && echo "== X3: do the 1m bars go on after 19:06 UTC, and is the reporter's heartbeat alive (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1. the reporter's account heartbeat as stored --" ; P -c "select login, status, to_char(last_heartbeat_at at time zone 'UTC','MM-DD HH24:MI:SS') as last_heartbeat_utc, round((extract(epoch from now()-last_heartbeat_at)/60)::numeric,1) as age_min from mt5_accounts where login in ('52834417','52901228') order by login" ; echo "-- 2. how many of the reporter's symbols share each newest 1m bar --" ; P -c "select to_char(newest at time zone 'UTC','MM-DD HH24:MI') as newest_1m_utc, round((extract(epoch from now()-newest)/60)::numeric,0) as age_min, count(*) as symbols, case when count(*) <= 4 then string_agg(symbol, ' ' order by symbol) else '' end as which from (select symbol, max(ts) as newest from candles where tf = '1m' and source = 'mt5:52834417' and ts > now() - interval '8 days' group by symbol) q group by newest order by newest" ; echo "-- 3. minute by minute since 18:55 UTC: how many symbols have a 1m bar for that minute --" ; P -c "select to_char(ts at time zone 'UTC','HH24:MI') as minute_utc, count(distinct symbol) as symbols_with_a_bar from candles where tf = '1m' and source = 'mt5:52834417' and ts >= timestamptz '2026-12-15 18:55+00' group by ts order by ts" ; echo "-- 4. BTC and DXY 5m bars since 18:50 UTC with their tick volume (a bar cut short shows a small one) --" ; P -c "select symbol, to_char(ts at time zone 'UTC','HH24:MI') as bar_utc, volume as tick_volume, close from candles where tf = '5m' and symbol in ('BTC','DXY') and ts >= timestamptz '2026-12-15 18:50+00' order by symbol, ts" ; echo "== X3 done =="
+```
+
+Four reads: the two accounts' heartbeat; how many symbols share each newest 1m bar; minute by minute since 18:55
+UTC how many symbols have a 1m bar; BTC and DXY 5m bars with tick volume. **What it hides:** a heartbeat says the
+reporter process posts, not that the terminal receives prices; a quiet symbol and a cut look the same for one
+symbol (29 at once do not); the Windows box itself is not read.

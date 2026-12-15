@@ -1,3 +1,18 @@
+## 2026-12-15 (window S, 19:22 UTC) — X2 READ: DXY BARS ARE BACK (WITNESSED). BUT ALL 29 SYMBOLS STOPPED AT 19:06 UTC, EIGHT MINUTES BEFORE THE READ — NOT EXPLAINED; X3 IS WITH HIM. HIS WORD: "Merge after all done" — NOT MERGED.
+
+- **CLOSED by witness (X2, 19:13:51 UTC):** DXY candles arrive again on every timeframe; the 29 other symbols kept
+  arriving through the restart.
+- **OPEN, NOT EXPLAINED:** every symbol's newest 1m bar was 19:06 at 19:13:51 while a DXY 5m bar that closed at
+  19:10 was stored. Reading: the terminal stopped receiving prices at about 19:07 (reporter alive). Not a witness.
+  X3 (heartbeat, minute-by-minute symbol count) is given. If it is a cut, the 5m / 15m bars pushed as "closed by
+  the clock" inside it were cut short and are rewritten by the reporter's next pushes once prices return.
+- **OPEN, MEASURED — THE DXY HOLE:** 1m from Sunday's reopen to 15 Dec 17:21 UTC; 5m to 15 Dec 10:40; 15m to
+  14 Dec 15:00. 30m and above are whole. Repair tool, his word (with JOB 2).
+- **THE CONTRACT STEP: CANNOT SEPARATE.** No step stands out at either junction; on 1h it is below 0.215. The
+  series is two contracts joined; the newest 100 bars of each timeframe are the March contract.
+- **OPEN FAULT:** VIX candles ended Mon 14 Dec 21:59 UTC. Next name NOT KNOWN (asked of the bot window).
+- **MERGE:** pull request 189 waits for his "all done": X3 clean. Documents only; no box update follows it.
+
 ## 2026-12-15 (window S, 19:05 UTC) — W20 RAN ON HIS WORD (19:01 UTC): THE REPORTER NOW PUSHES `DXY_H7`, CLOCK CHECK PASSED. `VIX_Z6` IS GONE FROM THE TERMINAL: VIX CANDLES ARE DEAD. X2 (THE PROOF) IS WITH HIM, NOT READ BACK.
 
 - **CHANGED ON THE WINDOWS BOX, proof = his W20 paste:** service `BrotherBotReporter`, `BB_CANDLE_SYMBOLS`: `DXY_Z6`
