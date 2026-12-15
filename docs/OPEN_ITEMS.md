@@ -1,3 +1,16 @@
+## 2026-12-15 (window S, 23:14 UTC) — UST10Y IS PUSHED (W23 READ). 5.282 BUILT ON HIS APPROVAL, NOT MERGED, NOT DEPLOYED. P1 GIVEN.
+
+- **CLOSED, proof = his W23 paste:** `UST10Y_H7` confirmed and pushed since 23:05:11 UTC; compare 1.1.3 on the
+  Windows box. (Its bars on the platform are read by P1.)
+- **Built, waiting for his word to merge and to deploy:** 5.282 = Ask AI reads `chart.terminal_evidence`; `GET
+  /api/v1/macro/yield-history`. Suite and tests: see CHANGELOG 5.282.
+- **OPEN, in order:** P1 (read-only: bridge bid/ask, UST10Y, DGS10, account rows, signals) given, not pasted
+  back · his approval to merge and update to 5.282 · then ONE acceptance block on the box showing the four
+  things he listed (a real `terminal_evidence` turn needs one Ask-AI call with his own model key: it spends one
+  call of his daily limit, say so in the block) · the note for the Terminal (two new things to read).
+- **Still NOT PROVEN:** the `Traceback` line at each reporter restart (W22, W23): body never read.
+- **Carried:** Y1 not pasted back · pull request 202 now holds this code as well as the documents.
+
 ## 2026-12-15 (window S, 22:51 UTC) — 5.281 IS ON THE LINUX BOX (D10 READ). W23 GIVEN. THE TERMINAL ASKS TWO BUILDS AND ONE QUESTION.
 
 - **CLOSED, proof = his D10 paste:** `app 5.281  sweeper 5.281  head c0f5fa5`, compare served as `e75195d9…`,

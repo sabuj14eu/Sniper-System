@@ -2442,3 +2442,49 @@ which is his decision, the Terminal window's work, and against nothing-bypasses-
 it. Not this window's to build. What IS this window's on that page: `••••1228 OFFLINE` (NOT READ yet; a dead
 second row of that login is on the open list) and two fields the Terminal says the platform does not send (an
 account role; broker-confirmed positions): builds, his word first.
+
+## W23 READ BACK · HIS APPROVAL · THE BUILD OF 5.282 · BLOCK P1 (23:14 UTC, 15 Dec)
+
+**W23, his paste (Windows clock 23:01:48 UTC):** compare replaced, `sha256 now e75195d9…` · `settings lines before
+6  after 6` · `after :` = the old list with `,UST10Y_H7` at the end · service Running, new pid 7500 started
+23:01:50 UTC (the V18 one, pid 2052, keeps 21 Nov) · log: `contract UST10Y (setting UST10Y_H7, pushing NOTHING
+YET): ASSUMED UST10Y_H7 … [tick 12-16 01:02:00, 1m bar 12-16 01:02:00]`, HELD two cycles, then at 00:05:11 local
+(23:05:11 UTC) `contract UST10Y: UST10Y_H7 confirmed (ASSUMED)` and `pushing UST10Y_H7`; offset +2h agreed by 30
+names, UST10Y_H7 among them. **The terminal offers the name and the reporter pushes it.** One line
+`Traceback (most recent call last):` stands between the 00:00:48 and 00:01:57 local lines: the minute of the
+restart, as at W22. Its body is not in the paste; reading (the stopped process's last words) still NOT PROVEN.
+
+**His words (about 23:07 UTC), in short as written:** "I do not want anything false sir." Point 1: keep the
+existing behaviour. Point 2 `/ai/ask.json` terminal_evidence: "APPROVED TO BUILD" (source, timestamp, direction and
+confidence where available; preserve the original evidence and its provenance; do not invent missing values;
+read-only and non-executable; unvalidated evidence must not trigger trading signals). Point 3 official US 10-year
+yield history: "APPROVED TO BUILD" (FRED DGS10; percent; observation date, retrieval timestamp, source; missing
+observations and weekends handled; never substitute UST10Y price). Point 4 bid/ask: "Before making changes,
+provide proof" (all keys of the bridge, whether bid and ask exist and are current, whether the platform route
+preserves them, timestamp and symbol). Acceptance: one proof block showing the four. "No production deployment
+without approval."
+
+**5.282 built, NOT merged, NOT deployed:** see CHANGELOG. `services/ai_chart.py` (reader, label, answer key),
+`services/yield_history.py` + `GET /api/v1/macro/yield-history`. What the code already says for point 4:
+`services/bridge.fetch_chart_candles` copies `bid`, `ask`, `spread` from the bridge's reply (`body.get(...)`) and
+`/chart/candles.json` hands the dict on: the route PRESERVES them; whether the bridge SENDS them is what P1 reads.
+
+### BLOCK P1 — Linux box, READ-ONLY. Given 23:14 UTC; not yet pasted back.
+
+```bash
+cd /srv/brotherbot && echo "== P1: the chart bridge (bid and ask), UST10Y, the official yield, the account rows, signals per symbol (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; echo "-- 1 and 2. the chart bridge on the bot box: the raw reply, then what the platform hands on --" ; docker compose exec -T app python -c $'import httpx, datetime as dt\nfrom app.database import SessionLocal\nfrom app.services.bridge_config import resolve\nfrom app.services.bridge import fetch_chart_candles, broker_ticker\nc = resolve(SessionLocal()); url = (c.get("url") or "").rstrip("/"); key = c.get("key") or ""\nprint("bridge address configured:", "yes" if url else "NO", "  key set:", "yes" if key else "NO")\nfor sym in ("GOLD", "EURUSD"):\n    print("--", sym, "asked as", broker_ticker(sym), "at", dt.datetime.now(dt.timezone.utc).strftime("%H:%M:%S UTC"))\n    b = None\n    try:\n        r = httpx.get(url + "/candles", headers=({"X-Bridge-Key": key} if key else {}), params={"symbol": broker_ticker(sym), "tf": "1", "n": 3, "live": 1}, timeout=15)\n        b = r.json()\n        print("   RAW reply http", r.status_code, " type", type(b).__name__)\n    except Exception as e:\n        print("   RAW bridge call failed:", type(e).__name__)\n    if isinstance(b, dict):\n        print("   RAW all keys:", sorted(b.keys()))\n        for k in sorted(b.keys()):\n            if not isinstance(b[k], (list, dict)):\n                print("   >", k, "=", "***" if any(w in k.lower() for w in ("key", "secret", "token", "pass")) else str(b[k])[:60])\n        rows = b.get("candles") if isinstance(b.get("candles"), list) else b.get("rows") if isinstance(b.get("rows"), list) else []\n        print("   bars in reply:", len(rows), "  newest bar:", (str(rows[-1])[:200] if rows else "NONE"))\n        print("   bid key in reply:", "bid" in b, "  ask key in reply:", "ask" in b, "  keys that name a time:", [k for k in sorted(b.keys()) if "time" in k.lower() or k.lower().endswith("ts")] or "NONE")\n    d = fetch_chart_candles(sym, "1", 3, url=url, key=key)\n    print("   PLATFORM VIEW (what /chart/candles.json hands on): state", d.get("state"), " bid", d.get("bid"), " ask", d.get("ask"), " spread", d.get("spread"), " last_ts", d.get("last_ts"), " age_s", d.get("age_s"), " error", (str(d.get("error"))[:90] or "none"))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-400 ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=60000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 3. UST10Y (the NOTE's PRICE) as stored, per timeframe --" ; P -c "select tf, count(*) bars, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') newest_utc, round(extract(epoch from (now()-max(ts)))/60) age_min, round(min(close)::numeric,3) lowest_close, round(max(close)::numeric,3) highest_close from candles where symbol='UST10Y' group by tf order by min(case tf when '1m' then 1 when '5m' then 2 when '15m' then 3 when '30m' then 4 when '1h' then 5 when '4h' then 6 else 7 end)" ; echo "-- 4. the official YIELD as stored (FRED DGS10, percent) --" ; P -c "select count(distinct period) days_stored, min(period) oldest, max(period) newest, round(min(value)::numeric,2) lowest, round(max(value)::numeric,2) highest, (select round(value::numeric,2) from macro_observations where series='DGS10' order by period desc, first_seen_at desc limit 1) newest_value, to_char(max(last_seen_at) at time zone 'UTC','MM-DD HH24:MI') last_fetch_utc, string_agg(distinct source, ',') sources, count(*) filter (where value >= 20) not_a_yield from macro_observations where series='DGS10'" ; echo "-- 5. what sits under the name US10Y in the candle table, by level (a yield is under 20, a note price is 50 or more) --" ; P -c "select case when close < 20 then 'YIELD level' when close >= 50 then 'NOTE-PRICE level (old, excluded)' else 'UNKNOWN level' end kind, tf, count(*) bars, to_char(max(ts) at time zone 'UTC','YYYY-MM-DD HH24:MI') newest_utc, round(min(close)::numeric,3) lowest, round(max(close)::numeric,3) highest from candles where symbol='US10Y' group by 1,2 order by 1,2" ; echo "-- 6. the MT5 account rows and their last heartbeat --" ; P -c "select id, case when login in ('52834417','52901228') then login else '****'||right(login,4) end login, status, to_char(last_heartbeat_at at time zone 'UTC','YYYY-MM-DD HH24:MI') last_heartbeat_utc, round(extract(epoch from (now()-last_heartbeat_at))/60) age_min from mt5_accounts order by login, id" ; echo "-- 7. signals the platform heard in 14 days, per symbol and system (ok = approved or executed) --" ; P -c "select symbol, system, count(*) heard, count(*) filter (where status in ('approved','executed')) ok, to_char(max(created_at) at time zone 'UTC','MM-DD HH24:MI') newest_utc from signals where created_at > now() - interval '14 days' group by 1,2 order by 1,2 limit 80" ; echo "== P1 done =="
+```
+
+- **Reads:** 1-2 the bot box's chart bridge for GOLD and EURUSD, 1-minute, 3 bars: every key of the raw reply,
+  every plain value, the newest bar, whether `bid` and `ask` are there, any key that names a time; then what the
+  platform's own reader makes of the same call (state, bid, ask, spread, newest bar time, age) · 3 UST10Y bars
+  per timeframe · 4 the stored DGS10 (days, range, newest, last fetch, source) · 5 what sits under `US10Y` in the
+  candle table by level · 6 the MT5 account rows with their last heartbeat (his question on `••••1228 OFFLINE`)
+  · 7 signals heard in 14 days per symbol and system (his Telegram question).
+- **Tested** with stand-ins: a fake bridge with bid/ask and a tick time; one without; one that refuses the key;
+  no bridge at all; the SQL against the local database; a planted `delete` is refused (`read-only transaction`);
+  a planted key in the reply and in the settings never printed (0 hits; a key-like name prints `***`).
+- **What it hides:** it makes 4 real calls to the bridge (2 raw, 2 through the platform's reader), display only,
+  nothing stored · lines of a Python traceback are cut, only its last line shows · every line is cut at 400
+  characters · logins other than the two named in the constitution print as `****` and four digits · it proves
+  the bridge and the stored data; it CANNOT prove the two new routes, which are not on the box.

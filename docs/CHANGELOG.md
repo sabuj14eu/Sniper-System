@@ -1,3 +1,44 @@
+## 5.282 — Ask AI reads the Terminal's Evidence Report; a daily history route for the official 10-year yield
+
+**No schema change. No row is renamed, moved or deleted.** No strategy, threshold, gate, grade, cost, cap or
+lifecycle rule changes; the decision snapshot is untouched; nothing here writes an order, dispatches or routes
+(Iron Rule 1). Both items were asked by the Terminal window on 2026-12-15 and approved by Shyam the same day
+("APPROVED TO BUILD … Do not invent missing values … Never substitute UST10Y instrument price for the actual
+Treasury yield … No production deployment without approval"). Written 23:14 UTC 15 Dec 2026. **NOT DEPLOYED.**
+
+- **A. `POST /ai/ask.json` reads `chart.terminal_evidence`** `{method_version, as_of, text}` (append-only; a
+  request without the key gets byte for byte the old turn and the old prompt version).
+  - The text (at most 12,000 characters; a longer one is cut and said to be cut) goes into the model's context
+    between markers, labelled: the Terminal's own display read, NOT a signal, NOT a SignalMesh decision; UNKNOWN,
+    STALE, NOT AVAILABLE and NO SOURCE are not a direction; it does not change PLAN_ALLOWED.
+  - Its age is measured from `as_of`: LIVE up to 15 minutes, STALE beyond, UNKNOWN when the stamp is missing, has
+    no zone or is ahead of our clock; a report that is not LIVE is said so to the model.
+  - `source`, `direction`, `confidence` are handed on ONLY when the Terminal sent them, marked "as sent, not
+    checked"; nothing is derived from the text.
+  - The answer carries `terminal_evidence: {read, chars, sent_chars, truncated, method_version, as_of, age_min,
+    state, why}`. `read` is true only when the text was inside a call the provider answered; DISABLED, LIMIT,
+    a provider error and an unreadable report all answer `read: false` with the reason.
+  - The report is stored with the turn as it arrived (`ai_chat_turns.context.terminal_evidence`, existing JSON
+    column), and such a turn carries prompt version `chartchat-v1+te1`: its plans are their own population.
+  - It can never make a plan allowed: `plan_allowed` still comes only from the platform's own freshness of
+    candles, bias and news. No module but `services/ai_chart.py` names the key (a test holds it).
+- **B. `GET /api/v1/macro/yield-history?symbol=US10Y&days=90`** (`yield-history-v1`, same key as the other macro
+  reads): the stored official daily observations of FRED `DGS10`, percent, oldest first. Per row: `date`, `value`,
+  `unit`, `source`, `first_seen_at`, `last_seen_at` (the retrieval times), `revised`. `no_observation_weekdays`
+  lists weekdays inside the history without a value (a US holiday or a hole) and they are never filled;
+  `not_published_yet` lists the weekdays after the newest value; weekends are never expected. `newest` carries
+  the age and the same freshness words and 7-day limit as `macro-readings-v1`. A stored value of 20 or more is
+  refused and counted (`refused_not_a_yield`), never served. `UST10Y` is not a symbol of this route (400).
+  Display only; no trend is derived; no engine reads it (a test holds it).
+- **Risks:** each Ask-AI turn that carries the report stores up to 12,000 more characters in `ai_chat_turns`
+  (growth to be read in the year check) and sends them to the user's own model provider, as the candles already
+  are. The history route serves what `macro_sources` stored: how many days are on the box is NOT KNOWN here.
+- **Tests:** `tests/test_terminal_evidence_and_yield_5282.py` (15). Four rules broken on purpose (a price served
+  as a yield; a hole filled forward; `read` always true; a stale report shown LIVE): 1, 2, 2 and 1 tests fail.
+  Suite: 3041 passed, 50 skipped (23:36 UTC 15 Dec). The first full run failed ONE test, my own: it assumed the
+  shared test database holds no live GOLD data, true only when the file runs alone; the test now compares the
+  turn with and without the report, and a second test proves the refusal on an empty database.
+
 ## 5.281 — the 10-year NOTE's price has its own name, `UST10Y`; `US10Y` stays the yield
 
 **No schema change. No row is renamed, moved or deleted.** No strategy, threshold, gate, grade, cost, cap or

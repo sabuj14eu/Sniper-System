@@ -2153,6 +2153,12 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   The Terminal asked two builds (`terminal_evidence` on `/ai/ask.json`; a daily history route of `DGS10`) and one
   question (bid and ask on the chart bridge): not built, his word first; the question waits for a read on the box.
 
+- **23:14 UTC — `UST10Y_H7` IS PUSHED (W23 read back). 5.282 IS BUILT, NOT MERGED, NOT DEPLOYED** (his approval of the
+  Terminal's two asks: `terminal_evidence` on `/ai/ask.json`; `GET /api/v1/macro/yield-history`). His rule for it:
+  nothing invented, proof before change, no production deployment without approval, one acceptance block for
+  four things. P1 (read-only) is given, not pasted back. **Law: A REPORT IS "READ" ONLY WHEN A PROVIDER ANSWERED
+  THE CALL THAT HELD IT; "sent" is not "read".**
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

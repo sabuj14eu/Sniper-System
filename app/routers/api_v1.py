@@ -875,6 +875,23 @@ def macro_readings_feed(db: Session = Depends(get_db), who: str = Depends(api_or
     return _jsonable(macro_readings(db))
 
 
+@router.get("/macro/yield-history")
+def macro_yield_history(symbol: str = "US10Y", days: int = 90, db: Session = Depends(get_db),
+                        who: str = Depends(api_or_brain)):
+    """5.282 — the stored OFFICIAL daily Treasury yield, one row per observation date (`yield-history-v1`): date,
+    value in percent, source, when first stored and last confirmed. A weekday without an observation is listed and
+    never filled; weekends are never expected. The YIELD only: the note's PRICE (`UST10Y`) is never served here.
+    DISPLAY ONLY: not a signal, a gate, a grade or a vote. Read-only."""
+    from app.services.yield_history import MAX_DAYS, SERIES, yield_history
+
+    sym = (symbol or "").strip().upper()
+    if sym not in SERIES:
+        raise HTTPException(400, f"no official yield history under '{sym[:20]}'; known: {', '.join(sorted(SERIES))}")
+    if not 1 <= days <= MAX_DAYS:
+        raise HTTPException(400, f"days must be 1 to {MAX_DAYS}")
+    return _jsonable(yield_history(db, sym, days))
+
+
 @router.get("/news/calendar")
 def news_calendar_feed(hours_back: int = 24, hours_ahead: int = 72, impact: str = "",
                        db: Session = Depends(get_db), who: str = Depends(api_or_brain)):

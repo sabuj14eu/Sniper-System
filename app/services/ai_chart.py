@@ -36,6 +36,13 @@ PLAN_LABEL = "AI plan - not validated, not a signal"
 LEAVES_BOX = ("The chart data you ask about (candles, levels, bias, news) and your question are sent to the provider "
               "you chose, with your key. Nothing else leaves this server.")
 MAX_QUESTION = 4000
+# 5.282 — the Terminal's Evidence Report, sent as chart.terminal_evidence (Shyam, 15 Dec 2026: approved to build).
+# A turn that carries it is its own population: it is stamped with its own prompt version, never pooled silently.
+PROMPT_VERSION_TE = "chartchat-v1+te1"
+TE_MAX_CHARS = 12000             # the Terminal's own cap; a longer text is cut and said to be cut
+TE_MAX_AGE_MIN = 15              # one 15m bar: an older report is STALE and the model is told so
+TE_SKEW_MIN = 2                  # a stamp this far ahead of our clock is still "now"; further ahead is UNKNOWN
+TE_AS_SENT = ("source", "direction", "confidence")   # optional keys, handed on only when the Terminal sent them
 MEMORY_TURNS = 8                 # earlier turns of the same thread sent back as the chat's memory
 BARS = {"15m": 64, "1h": 48, "4h": 30, "1d": 20}
 CHAT_TFS = ("5m", "15m", "1h", "4h", "1d")
@@ -118,6 +125,79 @@ def candles_block(db: Session, symbol: str, tf: str, n: int, now: datetime | Non
             "bars": [f"{aware(t).strftime('%m-%d %H:%M')},{o:g},{h:g},{l:g},{c:g}" for t, o, h, l, c in closed]}
 
 
+def read_terminal_evidence(chart: dict | None, now: datetime | None = None) -> dict | None:
+    """The Terminal's Evidence Report as it arrived, or None when the request carries no such key (the answer is
+    then byte for byte what it was). Nothing is invented: a missing or unreadable field is said, never filled.
+    `read` stays False here; only a model call that returned OK sets it."""
+    if not isinstance(chart, dict) or "terminal_evidence" not in chart:
+        return None
+    now = now or datetime.now(timezone.utc)
+    raw = chart.get("terminal_evidence")
+    out = {"read": False, "chars": 0, "sent_chars": 0, "truncated": False, "method_version": "", "as_of": "",
+           "age_min": None, "state": "UNKNOWN", "why": "", "source": "the SignalMesh Terminal (its Evidence Report)",
+           "as_sent": {}, "text": ""}
+    if not isinstance(raw, dict):
+        out["why"] = "terminal_evidence is not an object: not read"
+        return out
+    text = raw.get("text")
+    if not isinstance(text, str) or not text.strip():
+        out["why"] = "terminal_evidence carries no text: not read"
+        return out
+    out["sent_chars"] = len(text)
+    out["text"] = text[:TE_MAX_CHARS]
+    out["chars"] = len(out["text"])
+    out["truncated"] = len(text) > TE_MAX_CHARS
+    out["method_version"] = str(raw.get("method_version") or "")[:40]
+    out["as_of"] = str(raw.get("as_of") or "")[:40]
+    try:
+        stamp = datetime.fromisoformat(out["as_of"].replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            raise ValueError("no zone")
+        age = (now - stamp).total_seconds() / 60.0
+        if age < -TE_SKEW_MIN:
+            out["why"] = "its as_of is ahead of the platform's clock: age UNKNOWN"
+        else:
+            out["age_min"] = max(0, int(age))
+            out["state"] = "LIVE" if age <= TE_MAX_AGE_MIN else "STALE"
+            if out["state"] == "STALE":
+                out["why"] = f"the report is {out['age_min']} min old (limit {TE_MAX_AGE_MIN})"
+    except (TypeError, ValueError):
+        out["why"] = "its as_of is missing or not a UTC ISO time: age UNKNOWN"
+    for k in TE_AS_SENT:                           # handed on only when sent; never derived from the text
+        v = raw.get(k)
+        if isinstance(v, str) and v.strip():
+            out["as_sent"][k] = v.strip()[:80]
+        elif isinstance(v, (int, float)) and not isinstance(v, bool):
+            out["as_sent"][k] = v
+    return out
+
+
+def te_view(te: dict | None) -> dict | None:
+    """What the answer says about the report: never the text itself, and `read` only when the model got it."""
+    if not te:
+        return None
+    return {k: te.get(k) for k in ("read", "chars", "sent_chars", "truncated", "method_version", "as_of", "age_min",
+                                   "state", "why")}
+
+
+def terminal_evidence_text(te: dict) -> str:
+    time_line = (f"age {te['age_min']} min, {te['state']}" if te["age_min"] is not None else "age UNKNOWN")
+    lines = [f"TERMINAL EVIDENCE REPORT (source: {te['source']}, method {te['method_version'] or 'not named'}; "
+             f"as of {te['as_of'] or 'not stated'}, {time_line}; {te['chars']} characters"
+             + (f", cut from {te['sent_chars']}" if te["truncated"] else "") + ").",
+             "This is the Terminal's own display read of the chart: what the trader sees on his screen. It is NOT a "
+             "signal and NOT a SignalMesh decision. Its state words (CONFIRMED, POTENTIAL, MEASURED, AS SENT, "
+             "HYPOTHETICAL, STALE, UNKNOWN, NOT AVAILABLE, NO SOURCE) are the Terminal's own; UNKNOWN, STALE, NOT "
+             "AVAILABLE and NO SOURCE are not a direction. It does not change PLAN_ALLOWED."]
+    if te["state"] != "LIVE":
+        lines.append(f"Its time is {te['state']} ({te['why']}): say so, and do not lean on it as the current chart.")
+    if te["as_sent"]:
+        lines.append("As sent by the Terminal beside the text, not checked by SignalMesh: "
+                     + json.dumps(te["as_sent"], default=str))
+    lines += ["<<<TERMINAL REPORT", te["text"], "TERMINAL REPORT>>>"]
+    return "\n".join(lines)
+
+
 def build_chart_context(db: Session, symbol: str, tf: str, chart: dict | None = None) -> dict:
     """Everything one question sends, each part with source -> time -> freshness. Uses the research lane's BLIND
     projection (no bot decision, no council, no grade), so a plan here is the model's own, never an echo."""
@@ -142,7 +222,8 @@ def build_chart_context(db: Session, symbol: str, tf: str, chart: dict | None = 
     drawn = [{"name": str(x.get("name", ""))[:40], "price": float(x["price"])}
              for x in (chart.get("levels") or [])[:40]
              if isinstance(x, dict) and isinstance(x.get("price"), (int, float))]
-    return {
+    te = read_terminal_evidence(chart, now)
+    ctx = {
         "as_of": now.isoformat(), "symbol": symbol, "tf": tf,
         "plan_allowed": not not_live,
         "plan_refused_because": not_live,
@@ -158,6 +239,11 @@ def build_chart_context(db: Session, symbol: str, tf: str, chart: dict | None = 
                    "validated_bias": market.get("validated_bias"), "news_risk": market.get("news_risk"),
                    "snapshot_fingerprint": market.get("snapshot_fingerprint")},
     }
+    if te is not None:                             # a NEW key, present only when the Terminal sent the report
+        ctx["terminal_evidence"] = te
+        if te["text"]:
+            ctx["stamps"]["terminal_evidence"] = {k: te[k] for k in ("method_version", "as_of", "state", "chars")}
+    return ctx
 
 
 def context_text(ctx: dict) -> str:
@@ -177,6 +263,9 @@ def context_text(ctx: dict) -> str:
     tv = ctx["terminal_view"]
     lines.append(f"TERMINAL SCREEN: visible {tv['visible_from']} .. {tv['visible_to']}; levels drawn: "
                  + (json.dumps(tv["levels_drawn"]) if tv["levels_drawn"] else "none"))
+    te = ctx.get("terminal_evidence")
+    if te and te["text"]:
+        lines.append(terminal_evidence_text(te))
     return "\n".join(lines)
 
 
@@ -253,7 +342,9 @@ def turn_view(t: AIChatTurn, plan: AIPlan | None = None) -> dict:
             "data_as_of": (t.context or {}).get("as_of"),
             "plan_allowed": (t.context or {}).get("plan_allowed"),
             "plan_refused_because": (t.context or {}).get("plan_refused_because") or [],
-            "plan": plan_view(plan) if plan else None}
+            "plan": plan_view(plan) if plan else None,
+            **({"terminal_evidence": te_view((t.context or {}).get("terminal_evidence"))}
+               if (t.context or {}).get("terminal_evidence") else {})}
 
 
 def plan_view(p: AIPlan) -> dict:
@@ -273,25 +364,42 @@ def ask(db: Session, user, model_key: AIModelKey, question: str, symbol: str, tf
     now = utcnow()
     base = dict(user_id=user.id, thread_id=thread_id, model_key_id=model_key.id, provider=model_key.provider,
                 model=model_key.model, symbol=symbol, tf=tf, question=question, prompt_version=PROMPT_VERSION)
+    def not_called(view: dict) -> dict:            # the report came but no model was asked: say it was NOT read
+        te0 = read_terminal_evidence(chart, now)
+        if te0 is not None:
+            te0["why"] = "the model was not called on this turn, so the report was not read"
+            view["terminal_evidence"] = te_view(te0)
+        return view
+
     if not model_key.enabled or not model_key.key_enc:
         t = AIChatTurn(**base, status="DISABLED", error="this model is switched off or has no key")
         db.add(t)
         db.commit()
-        return turn_view(t)
+        return not_called(turn_view(t))
     if calls_today(db, model_key.id, now) >= model_key.daily_limit:
         t = AIChatTurn(**base, status="LIMIT", error=f"daily limit {model_key.daily_limit} calls reached (UTC day)")
         db.add(t)
         db.commit()
-        return turn_view(t)
+        return not_called(turn_view(t))
     ctx = build_chart_context(db, symbol, tf, chart)
+    te = ctx.get("terminal_evidence")
+    version = PROMPT_VERSION_TE if te and te["text"] else PROMPT_VERSION
+    base["prompt_version"] = version
     messages = history_messages(db, user.id, thread_id)
     messages.append({"role": "user", "content": f"{context_text(ctx)}\n\nQUESTION: {question}"})
     res = call_fn(provider=model_key.provider,
                   base_url=ai_providers.base_url_for(model_key.provider, model_key.base_url),
                   model=model_key.model, api_key=decrypt_secret(model_key.key_enc), system=SYSTEM,
-                  messages=messages, symbol=symbol, prompt_version=PROMPT_VERSION)
+                  messages=messages, symbol=symbol, prompt_version=version)
     stored_ctx = {k: ctx[k] for k in ("as_of", "symbol", "tf", "plan_allowed", "plan_refused_because", "market",
                                       "candles", "terminal_view", "stamps")}
+    if te is not None:
+        # the report is kept as it arrived, with its stamps (provenance); `read` is true only when the text was
+        # in a call that the provider answered
+        te["read"] = bool(te["text"]) and bool(res.get("ok"))
+        if te["text"] and not te["read"]:
+            te["why"] = "the provider did not answer, so the report was not read"
+        stored_ctx["terminal_evidence"] = te
     model_key.last_used_at = now
     if not res.get("ok"):
         t = AIChatTurn(**base, context=stored_ctx, status="ERROR", error=str(res.get("error", ""))[:200],
