@@ -1,3 +1,24 @@
+## 2026-12-15 (window S, 20:46 UTC) — VIX: BLOCK W21 GIVEN ON HIS WORD (`VIX_Z6` -> `VIX_F7`), NOT YET RUN. MY "CALENDAR ACTUAL 0 OF 133" MEASURED THE WRONG COLUMN.
+
+- **OPEN until his W21 paste and X4:** VIX candles (dead since 14 Dec 21:59 UTC). `VIX_F7` is the name HE gave;
+  NOT SEEN by me in the terminal. A wrong name harms nothing: the log says "symbol not known". VIX rolls
+  monthly: this returns in January.
+- **CORRECTION:** X1 read 7 counted `economic_events.actual`, the feed's field, which nothing fills by design.
+  MT5's calendar values live in `mt5_calendar_values`; no block has read it. Whether MT5 delivers the actual is
+  **NOT SEEN** until X4 read 2. The line "the calendar's actual (0 of 133)" below is withdrawn as evidence
+  about MT5.
+- **His questions (outside calendar vendor; news impact scoring; signal performance with MFE/MAE):** answered
+  from the code in the blocks file, section "WHAT THE CODE SAYS". Not built: confirmed-versus-speculation for
+  headlines; MFE/MAE and market conditions on REAL trades. Both are builds: his word, after the freeze (6 Jan).
+  A paid calendar feed is his decision and waits for X4.
+- **His notes for the bot window were never sent** (his word). Nothing is waiting on the bot window now.
+- **HIS QUESTION (20:50 UTC): the contract names must solve themselves.** Recommended, NOT BUILT, his word needed:
+  the reporter picks the live `DXY_*` / `VIX_*` contract itself from the terminal (root name in the setting, two
+  witnesses, refuse on doubt); no admin page. First step = one read-only block on the Windows box. Blocks file,
+  last section.
+- Still open from below: the DXY hole on 1m / 5m / 15m · W18 never run · the roll by hand · the dead second row
+  of login 52901228.
+
 ## 2026-12-15 (window S, 19:34 UTC) — X3 READ: NO CUT, EVERY MINUTE HAS ITS BARS. DXY IS DONE AND WITNESSED. PULL REQUEST 189 MERGED ON HIS WORD ("Merge after all done"), DOCUMENTS ONLY. VIX STAYS OPEN.
 
 - **CLOSED, proof = X3 (19:31:33 UTC):** 29 symbols have a 1m bar for every minute 18:55 to 19:29; DXY among them.

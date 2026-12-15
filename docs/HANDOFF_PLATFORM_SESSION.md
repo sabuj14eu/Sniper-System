@@ -2111,6 +2111,12 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   `DXY_H7`, one restart, 19:01 UTC), proved by X2 and X3. **A contract roll needs this by hand every quarter**
   (March next for DXY; VIX rolls monthly and is dead since 14 Dec, not fixed). The daily comparison cannot see a
   dead contract (it said MATCH).
+- **20:46 UTC — VIX and a correction.** Block W21 (`VIX_Z6` → `VIX_F7`, the name he gave; NOT SEEN by me in the
+  terminal) given on his word, not yet run; X4 (read-only) is ready for after it. **A COUNT OF AN EMPTY COLUMN
+  IS NOT A COUNT OF AN EMPTY SOURCE:** my "calendar actual 0 of 133" read `economic_events.actual`, the feed's
+  field, which nothing fills by design; MT5's calendar values live in `mt5_calendar_values`, never read by a
+  block of mine. Before a "0 of N", name which writer fills the column. His questions on outside vendors, news
+  impact scoring and signal performance are answered from the code in the blocks file; nothing was built.
 - **Where the record is:** `docs/BLOCKS_2026-12-08_WINDOW_S.md`, the 15 DEC section (both notes, block X1 word for
   word, what it hides); OPEN_ITEMS, top entry.
 

@@ -1977,3 +1977,106 @@ FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026, third note. For the TERMINAL 
    10-year yield is stored (FRED DFII10, daily); the calendar's actual is empty (0 of 133); US10Y stays RETIRED.
 4. No platform update happened and none is needed at your end; the box runs 5.279.
 ```
+
+## HIS MESSAGE OF ABOUT 20:40 UTC 15 DEC (verbatim, the parts that are orders or questions)
+
+"I did not send anyting to bot. can you fix all. vix new name same as DXY_H7 name VIX_f7 so update then i can
+pass terminal. also did you check what doing evidence-board is realy MT5 give update news or macro report or you
+should take this report from others? Maybe Trading Economics API, Twelve Data for old data candel if want to
+update performance or Financial Modeling Prep and we have this but maybe our engine not understand - Three
+additional features that could make a big difference A. News impact scoring [...] The system must distinguish
+confirmed news from speculation. B. Historical signal performance [...] Then calculate performance separately
+for gold and silver. so possible to update. thanks sir"
+
+- So my three notes for the bot window were NEVER DELIVERED. The VIX name now comes from him: `VIX_F7`.
+  NOT SEEN by me in the terminal's symbol list; the reporter's own log decides (see W21).
+
+## BLOCK W21 — WINDOWS VPS, POWERSHELL: ONE SETTING, ONE SERVICE RESTART (written 20:44 UTC 15 Dec; his word: "vix new name ... VIX_f7 so update")
+
+W20 with `VIX_Z6` -> `VIX_F7`, the saved line in `C:\brotherbot\symbols_before_W21.txt`, `VIX` in the log
+pattern, a trailing `;`. Administrator PowerShell.
+
+```powershell
+$svc='BrotherBotReporter'; $old='VIX_Z6'; $new='VIX_F7'; $r='HKLM:\SYSTEM\CurrentControlSet\Services\'+$svc+'\Parameters'; $m={ param($t) (("$t" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_***') -replace '(KEY|SECRET|TOKEN|PASSWORD)(\s*[=:]\s*)\S+','$1$2***') }; "== W21: in the settings of service $svc replace $old by $new in BB_CANDLE_SYMBOLS, then RESTART that one service (CHANGES ONE SETTING, RESTARTS ONE SERVICE) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $q=Get-ItemProperty $r -ErrorAction SilentlyContinue; $e=@($q.AppEnvironmentExtra); $i=-1; for($j=0; $j -lt $e.Count; $j++){ if("$($e[$j])" -like 'BB_CANDLE_SYMBOLS=*'){ $i=$j } }; $st=''+(Get-Service $svc -ErrorAction SilentlyContinue).Status; if(-not $q){ 'STOP: the settings of '+$svc+' cannot be read (not an administrator window, or no such service). NOTHING CHANGED.' } elseif($st -ne 'Running'){ 'STOP: service '+$svc+' is "'+$st+'", not Running. NOTHING CHANGED.' } elseif($i -lt 0){ 'STOP: no BB_CANDLE_SYMBOLS line in the service settings. NOTHING CHANGED.' } else { $line=''+$e[$i]; $names=@($line.Substring(18).Split(',')); if($names -contains $new){ 'STOP: the list already holds '+$new+'. NOTHING CHANGED.'; 'now: '+$line } elseif(-not ($names -contains $old)){ 'STOP: the list does not hold '+$old+'. NOTHING CHANGED.'; 'now: '+$line } else { $b='C:\brotherbot\symbols_before_W21.txt'; Set-Content -Encoding ASCII $b $line; 'before (saved in '+$b+'): '+$line; $e[$i]='BB_CANDLE_SYMBOLS='+((@($names | ForEach-Object { if($_ -eq $old){ $new } else { $_ } })) -join ','); Set-ItemProperty -Path $r -Name AppEnvironmentExtra -Value ([string[]]$e) -Type MultiString; $e2=@((Get-ItemProperty $r).AppEnvironmentExtra); 'settings lines before '+$e.Count+'  after '+$e2.Count; 'after : '+(@($e2 | Where-Object { "$_" -like 'BB_CANDLE_SYMBOLS=*' }) -join ' | '); "-- restarting $svc --"; Restart-Service $svc; Start-Sleep 30; 'service '+$svc+' is now: '+(Get-Service $svc).Status; "-- reporter processes now (one must show a start time of this minute; the V18 one keeps its old time) --"; foreach($x in @(Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -match 'mt5_reporter' })){ 'pid '+$x.ProcessId+'  session '+$x.SessionId+'  started '+$x.CreationDate.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC' }; "-- the service's own log files, if it keeps any: last lines that matter --"; $k=0; foreach($f in @($q.AppStdout,$q.AppStderr | Where-Object { $_ } | Select-Object -Unique)){ if(Test-Path $f){ $k++; $f+'  written '+(Get-Item $f).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss')+' UTC'; foreach($h in @(Get-Content $f -Tail 60 | Select-String -Pattern 'VIX|offset|REFUS|PAUSED|HELD|ERROR|initialize|symbol_select' | Select-Object -Last 12)){ '   '+(& $m $h.Line) } } }; if($k -eq 0){ 'the service keeps no log file that this block can find' } } }; "== W21 done ==";
+```
+
+- **Tested here** (PowerShell 7.4.6, stand-ins for the registry, the service and the process list): parses, parses
+  pasted twice, no PS7-only operator; six situations: normal (list changed at one place, 6 lines before and
+  after, type MultiString, old line saved, ONE restart), already holds `VIX_F7`, does not hold `VIX_Z6`, no
+  symbols line, service not Running, settings unreadable: the last five say STOP, NOTHING CHANGED and restart
+  nothing. A planted key in the log came out as `***`.
+- **What it does on the box:** changes one name in one registry value, restarts `BrotherBotReporter` (about one
+  minute without candle pushes; on 15 Dec at 19:01 the first bars came about seven minutes late, cause NOT KNOWN).
+- **Correct output:** `before` / `after` lines differing only in the VIX name, `settings lines before 6  after 6`,
+  service Running, one pid started this minute. **If the name is wrong** the log line reads
+  `VIX_F7 ... symbol not known to this terminal; 0 bars pushed`: nothing else is harmed, VIX stays dead.
+- **What it hides:** it cannot see the terminal's symbol list (an MT5 read needs session 0); the 30 s wait can
+  end before the first VIX line is written. X4 read 1 is the proof.
+- **Undo:** the same block with `$old` and `$new` swapped.
+- **VIX rolls every month.** `VIX_F7` is the January contract; this returns in January.
+
+## BLOCK X4 — LINUX BOX, READ-ONLY (written 20:45 UTC 15 Dec; for AFTER his W21 paste)
+
+```bash
+cd /srv/brotherbot && echo "== X4: VIX bars after W21, MT5 calendar actuals, gold vs silver results as recorded (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1. newest stored bar of VIX and DXY per timeframe --" ; P -c "select symbol, tf, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_utc, round((extract(epoch from now()-max(ts))/60)::numeric,0) as age_min, count(*) filter (where ts > now()-interval '60 minutes') as bars_last_60m from candles where symbol in ('VIX','DXY') and ts > now()-interval '10 days' group by symbol, tf order by symbol, tf" ; echo "-- 2. MT5 calendar values as stored: all rows, then released events of the last 7 days (newest row per value) --" ; P -c "select count(*) as rows_all, count(distinct value_id) as values_all, to_char(max(received_at) at time zone 'UTC','MM-DD HH24:MI') as newest_received_utc, round((extract(epoch from now()-max(received_at))/60)::numeric,0) as age_min from mt5_calendar_values" ; P -c "with n as (select distinct on (value_id) value_id, time_utc, importance, currency, actual, clock_status from mt5_calendar_values order by value_id, received_at desc, id desc) select importance, count(*) as released_7d, count(*) filter (where actual is not null) as with_actual, count(*) filter (where currency='USD') as usd, count(*) filter (where currency='USD' and actual is not null) as usd_with_actual from n where time_utc between now()-interval '7 days' and now() group by importance order by importance" ; P -c "select clock_status, count(*) as rows from mt5_calendar_values where received_at > now()-interval '7 days' group by clock_status order by rows desc" ; echo "-- 3. platform paper lanes, last 30 days, BUY and SELL plans by symbol and outcome (R, best and worst excursion) --" ; P -c "select symbol, outcome, count(*) as n, round(avg(outcome_r)::numeric,2) as avg_r, round(sum(outcome_r)::numeric,1) as sum_r, round(avg(mfe_r)::numeric,2) as avg_mfe_r, round(avg(mae_r)::numeric,2) as avg_mae_r from lane_observations where created_at > now()-interval '30 days' and decision in ('BUY','SELL') and symbol in ('XAUUSD','XAGUSD','GOLD','SILVER') group by symbol, outcome order by symbol, n desc" ; echo "-- 4. real closed trades of the two demo accounts, last 30 days, gold and silver --" ; P -c "select a.login, t.symbol, count(*) as closed, count(*) filter (where t.profit > 0) as won, round(sum(t.profit)::numeric,2) as sum_profit, round(avg(t.rr)::numeric,2) as avg_rr from trades t join mt5_accounts a on a.id = t.account_id where a.login in ('52834417','52901228') and t.status='closed' and t.close_time > now()-interval '30 days' and t.symbol in ('GOLD','SILVER','XAUUSD','XAGUSD') group by a.login, t.symbol order by a.login, t.symbol" ; echo "-- 5. news reactions measured so far for gold and silver (rows, with a validated actual, clean of overlap) --" ; P -c "select asset, count(*) as rows, count(*) filter (where validated) as validated_actual, count(*) filter (where validated and overlap_n = 0) as clean, to_char(max(release_at) at time zone 'UTC','MM-DD') as newest_release from macro_reactions where asset in ('GOLD','SILVER','XAUUSD','XAGUSD') group by asset order by asset" ; echo "== X4 done =="
+```
+
+- **Tested here** with the docker stand-in against a local Postgres 16 with seeded rows: read 1 found seeded VIX
+  bars, read 2 counted a value whose actual arrived in a later row as ONE value with an actual, reads 3 and 4
+  found seeded outcomes (`GOLD` is the stored name, so both spellings are in the filter; my first filter
+  `XAU% / XAG%` would have returned nothing and is corrected), a planted `delete` was refused:
+  "cannot execute DELETE in a read-only transaction".
+- **What it hides:** read 3 is the PLATFORM'S PAPER LANES (a hypothesis generator, never a gate authority) and
+  only 30 days; read 4 is profit in account money, not R, and only what the reporter stored; no MFE/MAE exists
+  for real trades.
+
+## WHAT THE CODE SAYS TO HIS QUESTIONS (read 20:41 to 20:45 UTC 15 Dec; code, not the box)
+
+- **Evidence board** (`evidence_board.py`, v5.197): a page that only READS other builders. It stores nothing.
+  Its summary word comes from released figures only.
+- **Where news and macro come from today:** (1) the calendar = ForexFactory's this-week file, posted by the
+  brain: title, time, impact, forecast, previous, **never an actual** (`macro_sources.py` head). (2) the actual
+  of US releases = FRED / ALFRED official series, pulled by the sweeper every 6 h (`macro_sources`,
+  `news_official`). (3) MT5's own calendar = `BBCalendarExport.mq5` -> `mt5_calendar_push.py` ->
+  table `mt5_calendar_values` (`mt5_calendar.py`), display and evidence only. (4) headlines = RSS feeds pulled by
+  the app every 15 min (`news_pull`, `geo_news`). (5) VIX, real yield, 10-year, breakeven = FRED series.
+- **MY X1 READ 7 MEASURED THE WRONG COLUMN.** "0 actuals of 133" counted `economic_events.actual`, the FEED's
+  field, which nothing fills BY DESIGN. Whether MT5 delivers actuals is in `mt5_calendar_values`, which no block
+  of mine has read. Until X4 read 2: **NOT SEEN.** (The bot window's "0 of 450" is its own witness, not mine.)
+- **Outside vendors (his decision, cost NOT KNOWN to me):** a calendar WITH actuals and consensus for all
+  currencies is the one thing no free source here gives; Trading Economics or Financial Modeling Prep sell it.
+  Not before X4 says whether MT5 already carries it. Twelve Data candles are another venue's prices: never for
+  repairing or extending IC Markets candles (a second parallel series under the candle law); usable only as a
+  separately-labelled research set. A key would go into the environment's settings, never into chat.
+- **Feature A (news impact):** exists as MEASUREMENT, not as a score. `macro_reactions` records for each USD
+  release family what GOLD, SILVER, US100, DXY, US10Y did at 5/15/30/60/240 min, with the ladder RECORDED ->
+  PRELIMINARY -> VALIDATED -> TRADING-USEFUL; `news_scenarios` gives HOT / IN-LINE / SOFT; `news_facts` keeps the
+  textbook rule (hawkish Fed = gold down) as "contextual implication", direction UNKNOWN until measured
+  (`VALIDATED_DIRECTIONS` empty, held by a test). What starves it is the actual and consensus, not code.
+  **Confirmed versus speculation is NOT built**: headlines carry a source tier and a keyword class only.
+- **Feature B (signal performance):** exists for the platform's own lanes: `lane_observations` holds entry, SL,
+  TP1/TP2, structure, ATR, bias, news, regime, spread, macro, session, outcome, R, `mfe_r`, `mae_r`, per symbol.
+  For REAL trades (`trades`): entry, SL, TP, exit, profit, session; **no MFE/MAE and no market conditions.**
+  Gold and silver apart = X4 reads 3 and 4, no build.
+- **Any build here needs his word**: the freeze runs to 6 Jan 2027 and his direction of today is "no more
+  develop". Nothing was built.
+
+## HIS QUESTION OF ABOUT 20:50 UTC 15 DEC (verbatim) AND WHAT I RECOMMEND — NOT BUILT
+
+"Also this new name come everytime in mt5 vix, oil, dxy this should system auto solve . we can not udate code
+like this or we need to make one admin page if name change then i can put in new name sir. think"
+
+- **Where the name lives:** only in the reporter's setting on the Windows box. The platform already strips the
+  contract letters at its door (`canonical_symbol`: `DXY_H7` -> DXY, `VIX_F7` -> VIX), so the platform needs
+  nothing when a contract rolls.
+- **Recommendation: the reporter solves it itself, no admin page.** The setting holds the ROOT (`DXY`, `VIX`);
+  at start and once an hour the reporter asks the terminal for every `DXY_*` / `VIX_*` contract and pushes the
+  one that is live. An admin page would still be a hand every month, and the platform cannot reach the Windows
+  setting, so the reporter would have to fetch its list from the platform: more parts, same hand.
+- **What must be decided by evidence before a line is written (NOT KNOWN today):** how "live" is told on this
+  broker: expiry date in the symbol's own record, or the freshest tick among the contracts. Two witnesses,
+  never one. A wrong pick writes another contract's prices under the same name, so on doubt it must refuse
+  and say so, never guess. The price step at each roll stays in the series and must be marked.
+- **OIL:** the list holds `XTIUSD` (spot, no contract letters). Which oil name changes for him: NOT KNOWN.
+- **This is a build of the reporter (a new version, a restart on the Windows box): his word.** First step would
+  be one read-only block on the Windows box listing the contracts the terminal offers with expiry and last tick.
