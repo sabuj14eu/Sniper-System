@@ -1846,3 +1846,49 @@ $d='C:\brotherbot'; $m={ param($t) (("$t" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_
 5. The disk: they withdraw their machine-wide line; nothing to clean on their side.
 6. The two far pending orders are from `mt5.2` (the hidden sensor terminal); the double dash in `PB-SELL--` is that
    build's known SELL id fault. The Trade tab picture is asked of Shyam again.
+
+## W19 READ-BACK (his paste; the Windows box's clock 18:46:00 UTC 15 Dec; read 18:47 UTC)
+
+| read | what it says | reading |
+|---|---|---|
+| 1 processes | 5 python, all command lines readable; two run `C:\brotherbot\mt5_reporter.py`, both session 0, both started 2026-11-21 17:03 UTC | two reporter services, up since 21 Nov |
+| 2 files | no file in `C:\brotherbot` sets the symbol list | the list is not in a file |
+| 3 environment | Machine `BB_CANDLE_SYMBOLS = XAUUSD,XAGUSD,DXY_U6,UST10Y_U6`, `BB_PUSH_CANDLES = 1`; User none | **a leftover from the summer**, overridden for the candle service by its own settings. `BrotherBotReporterV18` sets no list of its own, so it inherits this one (it pushes no candles, `BB_PUSH_CANDLES=0`; by code the list still feeds its clock witnesses and symbol specs). Named, no action |
+| 4 services | **`BrotherBotReporter`** Running, Auto: `BB_PUSH_CANDLES=1`, seven timeframes, **30 symbols with `VIX_Z6` and `DXY_Z6`**. `BrotherBotReporterV18` Running, `BB_PUSH_CANDLES=0` | **the dead contract's name is in the candle service's own settings (NSSM, registry).** `VIX_Z6` is a December contract too: whether it still prints is NOT SEEN |
+| 5 tasks | `BBCompareDaily` last run 15 Dec 03:10 local, result 1; **`BBRepair` last run 9 Dec 14:11 local, result 2**; old task `BrotherBotReporter` Disabled since 8 Aug | **W18 (the candle repair dry run) was never run**: the repair task last ran on 9 Dec (W17, refused). JOB 2 stands where it stood |
+| 6 logs | only `compare_daily.txt` (written 02:14 UTC 15 Dec): `DXY_Z6>DXY` 15m compared 336 identical 336 MATCH; 1h 84; 4h 23; 1d 3 | **the daily comparison says MATCH for a dead contract**: MT5 and the platform hold the same last bars, so they agree. 336 bars of 15m in a 7-day window is four trading days, not five. The reporter's own log is not in that folder (NOT SEEN) |
+
+**A law, earned again (CLAUDE.md, "INTERNAL CONSISTENCY IS NOT CORRECTNESS"):** the comparison tool compares two
+copies of the same series; when the series itself stops, both copies stop together and the verdict is MATCH. Only a
+count against the calendar (five trading days expected, four found) or a second, all-week witness sees it.
+
+## BLOCK W20 — WINDOWS VPS, POWERSHELL: ONE SETTING, ONE SERVICE RESTART. **GIVEN FOR HIS WORD, NOT RUN** (written 18:50 UTC 15 Dec)
+
+In the settings of service `BrotherBotReporter` it replaces `DXY_Z6` by `DXY_H7` inside `BB_CANDLE_SYMBOLS`
+(every other settings line is written back untouched and never printed), saves the old symbols line in
+`C:\brotherbot\symbols_before_W20.txt`, restarts that one service, waits 30 s and prints the service's state
+and the reporter processes. It STOPS and changes nothing when the settings cannot be read, the service is not
+Running, the list has no `DXY_Z6`, or it already holds `DXY_H7` (so a doubled paste restarts once). **To undo:
+the same block with the two names swapped.** Tested here in PowerShell 7.4 with stand-ins for the registry, the
+service and the processes, in five situations (normal; run twice; service stopped; settings unreadable; list
+without the old name); a planted key stayed in the settings and was never printed. **NOT tested: the real
+registry write (`Set-ItemProperty -Type MultiString`) and the real restart on Windows PowerShell 5.1.**
+
+```
+$svc='BrotherBotReporter'; $old='DXY_Z6'; $new='DXY_H7'; $r='HKLM:\SYSTEM\CurrentControlSet\Services\'+$svc+'\Parameters'; $m={ param($t) (("$t" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_***') -replace '(KEY|SECRET|TOKEN|PASSWORD)(\s*[=:]\s*)\S+','$1$2***') }; "== W20: in the settings of service $svc replace $old by $new in BB_CANDLE_SYMBOLS, then RESTART that one service (CHANGES ONE SETTING, RESTARTS ONE SERVICE) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $q=Get-ItemProperty $r -ErrorAction SilentlyContinue; $e=@($q.AppEnvironmentExtra); $i=-1; for($j=0; $j -lt $e.Count; $j++){ if("$($e[$j])" -like 'BB_CANDLE_SYMBOLS=*'){ $i=$j } }; $st=''+(Get-Service $svc -ErrorAction SilentlyContinue).Status; if(-not $q){ 'STOP: the settings of '+$svc+' cannot be read (not an administrator window, or no such service). NOTHING CHANGED.' } elseif($st -ne 'Running'){ 'STOP: service '+$svc+' is "'+$st+'", not Running. NOTHING CHANGED.' } elseif($i -lt 0){ 'STOP: no BB_CANDLE_SYMBOLS line in the service settings. NOTHING CHANGED.' } else { $line=''+$e[$i]; $names=@($line.Substring(18).Split(',')); if($names -contains $new){ 'STOP: the list already holds '+$new+'. NOTHING CHANGED.'; 'now: '+$line } elseif(-not ($names -contains $old)){ 'STOP: the list does not hold '+$old+'. NOTHING CHANGED.'; 'now: '+$line } else { $b='C:\brotherbot\symbols_before_W20.txt'; Set-Content -Encoding ASCII $b $line; 'before (saved in '+$b+'): '+$line; $e[$i]='BB_CANDLE_SYMBOLS='+((@($names | ForEach-Object { if($_ -eq $old){ $new } else { $_ } })) -join ','); Set-ItemProperty -Path $r -Name AppEnvironmentExtra -Value ([string[]]$e) -Type MultiString; $e2=@((Get-ItemProperty $r).AppEnvironmentExtra); 'settings lines before '+$e.Count+'  after '+$e2.Count; 'after : '+(@($e2 | Where-Object { "$_" -like 'BB_CANDLE_SYMBOLS=*' }) -join ' | '); "-- restarting $svc --"; Restart-Service $svc; Start-Sleep 30; 'service '+$svc+' is now: '+(Get-Service $svc).Status; "-- reporter processes now (one must show a start time of this minute; the V18 one keeps its old time) --"; foreach($x in @(Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -match 'mt5_reporter' })){ 'pid '+$x.ProcessId+'  session '+$x.SessionId+'  started '+$x.CreationDate.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC' }; "-- the service's own log files, if it keeps any: last lines that matter --"; $k=0; foreach($f in @($q.AppStdout,$q.AppStderr | Where-Object { $_ } | Select-Object -Unique)){ if(Test-Path $f){ $k++; $f+'  written '+(Get-Item $f).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss')+' UTC'; foreach($h in @(Get-Content $f -Tail 60 | Select-String -Pattern 'DXY|offset|REFUS|PAUSED|HELD|ERROR|initialize|symbol_select' | Select-Object -Last 12)){ '   '+(& $m $h.Line) } } }; if($k -eq 0){ 'the service keeps no log file that this block can find' } } }; "== W20 done ==";
+```
+
+**What the change does at our end, by code (`mt5_reporter.report_candles`: the newest 100 bars per timeframe each
+cycle; `webhooks.canonical_symbol`: `DXY_H7` folds onto `DXY`):**
+- New DXY bars arrive again within a cycle.
+- **The newest 100 stored bars of each timeframe are rewritten with the March contract's prices** (same key
+  symbol, tf, ts): on 1d that is about 100 days, on 4h about 17, on 1h about 4. Older bars keep the December
+  contract's prices; a step sits where they meet. Its size is NOT KNOWN. The same happened at every roll before.
+- **The fine timeframes keep a hole:** 100 bars reach back 100 minutes on 1m, 8 h on 5m, 25 h on 15m. Bars
+  between Sunday's reopen and that reach stay missing until a repair (JOB 2's tool, his word).
+- The daily comparison reads its list from the same service settings, so it follows by itself; it will name
+  DIFFERENT bars on DXY where the two contracts meet.
+- **Risk of the restart, named:** at start the reporter reads the broker clock from two witnesses and refuses to
+  run when it cannot (by design). Then NO candle of any symbol arrives. The service would still read "Running".
+  The proof is therefore a read on the Linux box after it (block X2, to be given after W20's paste).
+- **Not in this change:** `VIX_Z6`. Its next name at the broker is NOT KNOWN; asked of the bot window.

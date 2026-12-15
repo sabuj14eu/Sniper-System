@@ -1,3 +1,16 @@
+## 2026-12-15 (window S, 18:50 UTC) — W19 READ: THE DEAD NAME `DXY_Z6` IS IN THE REPORTER SERVICE'S OWN SETTINGS. W20 (ONE SETTING, ONE RESTART) IS GIVEN FOR HIS WORD, NOT RUN. W18 WAS NEVER RUN.
+
+- **OPEN, HIS WORD:** block W20 replaces `DXY_Z6` by `DXY_H7` in service `BrotherBotReporter` and restarts it.
+  NOT RUN. After it: a Linux read (X2) is the proof, not the service's "Running". Side effects named in the blocks
+  file: newest 100 bars per timeframe rewritten at the new contract's prices; a hole stays on 1m / 5m / 15m.
+- **OPEN, NOT SEEN:** `VIX_Z6` in the same list is a December contract too. Whether VIX bars still arrive, and the
+  next name at the broker: asked of the bot window; X2 reads our newest VIX bar.
+- **OPEN, A BLIND SPOT OF THE DAILY COMPARISON:** it said MATCH for DXY on 15 Dec with the contract dead since
+  Friday (two copies of a stopped series agree). A count against the calendar is not built — his decision, after the freeze.
+- **JOB 2, WITNESSED:** task `BBRepair` last ran 9 Dec (W17, refused). W18 was never run. Still his to run or drop.
+- **Named, no action:** the machine-wide `BB_CANDLE_SYMBOLS` on the Windows box is a summer leftover (`DXY_U6`,
+  `UST10Y_U6`) that only `BrotherBotReporterV18` inherits; it pushes no candles.
+
 ## 2026-12-15 (window S, 18:03 UTC) — X1 READ: THE BOX RUNS 5.279. OUR OWN DXY BARS STOPPED ON FRIDAY 21:59 UTC AND ARE STILL DEAD. THE CALENDAR HOLDS 0 ACTUALS OF 133. THE DISK IS AT 51%, NOTHING TO DELETE. W19 IS WITH HIM.
 
 - **OPEN FAULT, DATA NOT ARRIVING:** the platform's own DXY candles (source `mt5:52834417`, our reporter) end Fri 11 Dec
