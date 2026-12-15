@@ -16,6 +16,9 @@ WHAT IT IS. A DESCRIPTION, display only. Per macro symbol (`scanner.MACRO_SYMBOL
             No trend is derived from it: a direction would be a new rule, and a rule needs evidence first.
   own_bars  the platform's own newest CLOSED 15-minute bar of that name, aged on the market clock with the
             scanner's own limit (`STALE_BARS`).
+  note_price  (US10Y only, 5.281) the 10-year NOTE's own newest closed bar, stored under its own name
+            `UST10Y`. A PRICE: it moves opposite to the yield and is never converted into one, and it is NOT a
+            witness of the bias (the bias is Pine's read of the yield; no rule here ties the two).
   witness   only where the bias is LIVE and bars exist: AGREE when the bars are live too, DISAGREE when the
             stamp is fresh while the bars stopped. NOT an independent second source of the trend — it tests
             exactly one failure: a stamp that stays fresh over candles that ended.
@@ -136,6 +139,14 @@ def _own_bars(db: Session, symbol: str, now: datetime) -> dict:
     if bar is None:
         return out
     ts = aware(bar.ts)
+    # 5.281 — a bar is the named instrument or it is not shown as it (series-identity-v1). The 15m bars stored
+    # under US10Y are the T-note's PRICE of before 27 Aug 2026; the yield has no intraday bars.
+    from app.services.series_identity import PRICE, RULE as IDENTITY_RULE, YIELD, bar_kind
+    kind = bar_kind(symbol, bar.close, bar.source)
+    if kind not in (YIELD, PRICE):
+        out["why"] = (f"the newest closed {OWN_TF} bar stored under {symbol} ({ts:%d %b %Y %H:%M} UTC) is "
+                      f"{kind.lower().replace('_', '-')}, not {symbol} itself: excluded, never converted ({IDENTITY_RULE})")
+        return out
     age = int((market_reference_time(symbol, now) - ts).total_seconds() // 60)
     out.update(newest_bar=ts, age_min=age, source=bar.source or None, why="",
                state=LIVE if age <= limit else STALE)
@@ -159,6 +170,7 @@ def _witness(symbol: str, bias: dict, bars: dict) -> dict:
 def macro_readings(db: Session, now: datetime | None = None) -> dict:
     from app.services.market_time import aware
     from app.services.scanner import MACRO_SYMBOLS
+    from app.services.series_identity import NOTE_PRICE_MEANING, NOTE_PRICE_SYMBOLS
 
     now = aware(now) if now else _utcnow()
     rows = []
@@ -166,5 +178,8 @@ def macro_readings(db: Session, now: datetime | None = None) -> dict:
         bias, bars = _bias(db, symbol, now), _own_bars(db, symbol, now)
         rows.append({"symbol": symbol, "bias": bias, "official": _official(db, symbol, now),
                      "own_bars": bars, "witness": _witness(symbol, bias, bars)})
+        if symbol in NOTE_PRICE_SYMBOLS:            # 5.281, a NEW key: the note's own bars, under the note's own name
+            note = NOTE_PRICE_SYMBOLS[symbol]
+            rows[-1]["note_price"] = {"symbol": note, "meaning": NOTE_PRICE_MEANING, "bars": _own_bars(db, note, now)}
     return {"rule": RULE, "as_of": now, "authority": AUTHORITY, "rows": rows,
             "bias_live": sum(1 for r in rows if r["bias"]["state"] == LIVE), "bias_of": len(rows)}

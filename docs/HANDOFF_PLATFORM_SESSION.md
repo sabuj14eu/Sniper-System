@@ -2124,8 +2124,26 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   January) is the witness: `C:\brotherbot\contract_rolls.log`. Deploy order: Linux box first (it serves the
   files), then the Windows fetch by hash. An agent-file release is a platform release: version, CHANGELOG, marker
   test, the three reporter-version pins and the README's pinned compare hash all move together.
+- **21:23 UTC — 5.280 MERGED (`28c6b63`), NOT ON ANY BOX.** VIX is back (X4: `VIX_F7`, bars on every timeframe).
+  Next: D9 on the Linux box, then W22 on the Windows box, both in the blocks file. **New open item: the MT5
+  calendar push delivered 450 rows once, on 10 Dec, and stopped; 0 actuals.** Read the Windows side before any
+  paid feed is discussed.
+- **22:02 UTC — 5.280 IS ON BOTH BOXES** (D9 and W22 read back; the reporter's log: both contracts confirmed and
+  pushed). The live terminal offers ONE contract of each chain at a time, so `ASSUMED` is the normal word in the
+  log between rolls and is not a fault. MT5's calendar carries no actual (his own export: 339 events, 0). His
+  word of the night: "Make it stable that next 1 year can run system without problem": worked by measurement,
+  Y1 (Linux) then a Windows half, then one fix at a time on his word. US10Y: see OPEN_ITEMS; a note price needs
+  its own name before anything pushes it. **A traceback prints the text of the file ON DISK, not of the code
+  that ran: after a file swap, a source line in a log proves nothing about which version failed.**
 - **Where the record is:** `docs/BLOCKS_2026-12-08_WINDOW_S.md`, the 15 DEC section (both notes, block X1 word for
   word, what it hides); OPEN_ITEMS, top entry.
+
+- **22:24 UTC — 5.281 BUILT, NOT MERGED** (his word: "Build us10Y"). The T-note PRICE lands under `UST10Y`; `US10Y`
+  stays the yield; compare 1.1.3; reporter unchanged. Going live needs, in order and each on his word: merge, the
+  Linux update, a Windows block that ADDS `UST10Y_H7` to the reporter's list (W20/W21 REPLACE a name: write a new
+  variant), then the reporter's `contract` line. The bias word on the card is the sender's, not solved here.
+  **Law: A NAME THAT MEANS TWO INSTRUMENTS IS FIXED AT THE DOOR, NOT IN EACH READER.** His Telegram question
+  (NVDA / ANT / forex) is answered from the brain's code in the top entry of OPEN_ITEMS; the brain is not ours.
 
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 

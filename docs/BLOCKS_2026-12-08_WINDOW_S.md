@@ -2127,3 +2127,211 @@ itself: **"yes Build sir because manually monitor make mistake"**.
   reporter `5a96e41af3358c3ef2b46025cc1ac437b5689b8c63c64f3d8bd2097b3448bc92`, compare
   `3ad38c5c43f5c952e6b5b6854f6b982dce7fcf92807ef715987508815ea5e074`.
 
+## X4 READ-BACK (his paste; box clock 21:17:00 UTC 15 Dec; read 21:18 UTC). His word under it: "if all work done then can merge and give update command thanks"
+
+| Read | What the box says | Reading |
+|---|---|---|
+| head line | branch `claude/quirky-davinci-8wvfxd`, head `328e976`, app 5.279 | the live witness for D9 |
+| 1 VIX | 1m newest 21:14 (3 min old), 57 bars in the last 60 min; 5m 21:10; 15m 21:00; same stamps as DXY | **VIX IS BACK. `VIX_F7` is the right name. W21 proved.** |
+| 2 MT5 calendar | 450 rows = 450 values, ALL received by 10 Dec 23:41 UTC (4.9 days ago); every clock AGREE; 243 values released in 7 days, 0 with an actual (USD 60, 0) | the MT5 calendar push delivered ONCE and stopped; no value carries an actual |
+| 3 paper lanes, 30 d | GOLD filled 1,268 (SL 864, TP1 258, TIMEOUT 146) sum +294.6R; SILVER filled 1,168 (SL 871, TP1 193, TIMEOUT 104) sum −44.8R; MFE/MAE recorded on every filled row | paper plans, many per hour on the same move: NOT independent trades, a hypothesis only |
+| 4 real trades, 30 d | 52834417: GOLD 12 closed, 3 won, −6.02 · SILVER 21, 6 won, +54.49. 52901228: GOLD 4, 2 won, −21.66 · SILVER 8, 5 won, +36.56. `rr` empty on all | three of four cells are under n=20 (luck by the Evidence Law); gold worse than silver in both, consistent with the constitution's note, not a new finding |
+| 5 news reactions | GOLD 146 rows, 90 with a validated actual, 51 clean of overlap; SILVER the same; newest 15 Dec | the measurement runs; 51 clean rows across ALL families is far from 100 per family |
+
+- **What read 2 cannot separate:** values released AFTER the last push (10 Dec 23:41) could not have an actual in
+  our table whatever MT5 holds. Whether MT5 itself has the actual is still NOT SEEN; what is seen is that the
+  push stopped. Whose task runs `mt5_calendar_push.py` on the Windows box: NOT KNOWN to me.
+- **The VIX hole (NOT MEASURED, from the reporter's rule of 100 newest bars):** dead from 14 Dec 21:59 UTC; the
+  restart at 21:02 UTC 15 Dec re-sent 100 bars per timeframe, so 1m is missing until about 19:25 UTC 15 Dec and
+  5m until about 12:45 UTC 15 Dec; 15m and above are whole. Same repair as the DXY hole, his word, JOB 2.
+- The paste also shows the Terminal's own update to 2.35.0 finishing in that shell (`/srv/signalmesh-terminal`).
+  Not mine; named only because it is in the paste.
+
+## BLOCK D9 — LINUX BOX: UPDATE TO 5.280, RESTARTS APP AND SWEEPER (written 21:19 UTC 15 Dec; given after the merge, on his word "can merge and give update command")
+
+```bash
+cd /srv/brotherbot && echo "== D9: update the box to 5.280 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.279" ] || [ "$v" = "5.280" ] ; } && f="$HOME/applog-before-5.280.log" && { [ "$v" = "5.280" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.279 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && git pull --ff-only && grep -q 'VERSION = "5.280"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- the two agent files this box now serves (sha256) --" ; docker compose exec -T app python -c "import httpx; [print(' ', n, httpx.get('http://127.0.0.1:8000/downloads/' + n + '.sha256', timeout=30).text.strip()) for n in ('mt5-reporter.py', 'mt5-compare.py')]" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D9 done ==" ; } || echo "== D9 STOPPED: a check or a step above failed; nothing after it ran =="
+```
+
+- **Live witness it rests on:** X4, 21:17:00 UTC: branch `claude/quirky-davinci-8wvfxd`, head `328e976`, app 5.279.
+- **Tested here** with stand-ins for docker and git and a local copy of the app answering the two hash routes:
+  normal (5.279 → 5.280, both hashes printed as below), run again on 5.280, box on another version (STOPPED
+  before anything), the pull brings no 5.280 (STOPPED before the build), wrong branch (STOPPED).
+- **Correct output:** `running 5.279`, the build, `app 5.280  sweeper 5.280`, then
+  `mt5-reporter.py 0cbc25e14d0dd4f721c07ab87de66f5e5801e376ec7db270f8a2f7dfc40b0ed1` and
+  `mt5-compare.py 8dc19c3fb135a6e84537459ff5e007eb284f81677a451ec457fddaa7cd45c933`, Traceback 0 and 0,
+  `== D9 done ==`.
+- **What it does:** keeps the app log of 5.279 in `~/applog-before-5.280.log`, pulls, rebuilds, restarts app and
+  sweeper (about two minutes without pages). No schema change, so no database step; the nightly dump is the
+  backup. **What it hides:** build output is long; a failed build shows as `D9 STOPPED` with the old containers
+  still running.
+
+## BLOCK W22 — WINDOWS VPS, POWERSHELL: TWO FILES REPLACED, ONE SERVICE RESTART (written 21:20 UTC 15 Dec; for AFTER the D9 paste)
+
+```powershell
+$svc='BrotherBotReporter'; $d='C:\brotherbot'; $u='https://app.signalmesh.dev/downloads/'; $w=@(@('mt5_reporter.py','mt5-reporter.py','5a96e41af3358c3ef2b46025cc1ac437b5689b8c63c64f3d8bd2097b3448bc92','0cbc25e14d0dd4f721c07ab87de66f5e5801e376ec7db270f8a2f7dfc40b0ed1'),@('mt5_compare.py','mt5-compare.py','3ad38c5c43f5c952e6b5b6854f6b982dce7fcf92807ef715987508815ea5e074','8dc19c3fb135a6e84537459ff5e007eb284f81677a451ec457fddaa7cd45c933')); $m={ param($t) (("$t" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_***') -replace '(KEY|SECRET|TOKEN|PASSWORD)(\s*[=:]\s*)\S+','$1$2***') }; $h={ param($p) if(Test-Path $p){ (Get-FileHash $p -Algorithm SHA256).Hash.ToLower() } else { 'MISSING' } }; "== W22: install reporter 1.13.0 and compare 1.1.2 in $d (fetched by hash, old files kept), then RESTART service $svc (REPLACES TWO FILES, RESTARTS ONE SERVICE) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $q=Get-ItemProperty ('HKLM:\SYSTEM\CurrentControlSet\Services\'+$svc+'\Parameters') -ErrorAction SilentlyContinue; $st=''+(Get-Service $svc -ErrorAction SilentlyContinue).Status; $stop=''; $todo=@(); foreach($x in $w){ $p=Join-Path $d $x[0]; $g=& $h $p; if($g -eq $x[3]){ $x[0]+'  already the new file' } elseif($g -eq $x[2]){ $x[0]+'  is the file this block expects to replace'; $todo+=,$x } else { $stop=$x[0]+' on this box is neither the old nor the new file (sha256 '+$g+')' } }; if(-not $q){ $stop='the settings of '+$svc+' cannot be read (not an administrator window, or no such service)' } elseif($st -ne 'Running'){ $stop='service '+$svc+' is "'+$st+'", not Running' }; if((-not $stop) -and $todo.Count -eq 0){ $stop='both files are already the new ones' }; if(-not $stop){ foreach($x in $todo){ $n=(Join-Path $d $x[0])+'.new'; try { Invoke-WebRequest ($u+$x[1]) -OutFile $n -UseBasicParsing -ErrorAction Stop } catch { $stop='the download of '+$x[1]+' failed ('+$_.Exception.Message+')' }; if(-not $stop){ $g=& $h $n; if($g -ne $x[3]){ $stop='the downloaded '+$x[1]+' has sha256 '+$g+', not the expected one (is the Linux box on 5.280?)' } }; if($stop){ break } } }; if($stop){ foreach($x in $w){ Remove-Item ((Join-Path $d $x[0])+'.new') -ErrorAction SilentlyContinue }; 'STOP: '+$stop+'. NOTHING CHANGED.' } else { foreach($x in $todo){ $p=Join-Path $d $x[0]; Copy-Item -Force $p ($p+'.before_W22'); Move-Item -Force ($p+'.new') $p; $x[0]+'  replaced; the old file is kept as '+$x[0]+'.before_W22; sha256 now '+(& $h $p) }; "-- restarting $svc, then waiting 4 minutes for its first contract answers --"; Restart-Service $svc; Start-Sleep 240; 'service '+$svc+' is now: '+(Get-Service $svc).Status; foreach($x in @(Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -match 'mt5_reporter' })){ 'pid '+$x.ProcessId+'  session '+$x.SessionId+'  started '+$x.CreationDate.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC' }; "-- the service's log: contract lines and anything wrong, newest last (stamps are this box's local time) --"; $k=0; foreach($f in @($q.AppStdout,$q.AppStderr | Where-Object { $_ } | Select-Object -Unique)){ if(Test-Path $f){ $k++; $f+'  written '+(Get-Item $f).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss')+' UTC'; foreach($l in @(Get-Content $f -Tail 400 | Select-String -Pattern 'contract|CONTRACT|HELD for|offset detected|REFUS|PAUSED|ERROR|Traceback|symbol_select' | Select-Object -Last 16)){ '   '+(& $m $l.Line) } } }; if($k -eq 0){ 'the service keeps no log file that this block can find' }; 'UNDO: copy the two .before_W22 files back over mt5_reporter.py and mt5_compare.py and restart '+$svc }; "== W22 done ==";
+```
+
+- **Tested here** (PowerShell 7.4.6, stand-ins for the registry, the service, the process list and the download;
+  real files and real hashes): parses, parses pasted twice, no PS7-only operator. Eight situations: normal (both
+  replaced, both old files kept as `.before_W22`, ONE restart), download fails, download is not the file,
+  service not Running, settings unreadable, a file on the box that is neither the old nor the new one, both
+  already new, one already new: the first six bad ones say STOP, NOTHING CHANGED, leave both files as they were
+  and restart nothing. A planted key in the log came out as `***`.
+- **Correct output:** two `replaced` lines ending in the two hashes above, service Running, one pid started this
+  minute, then log lines `contract DXY (setting DXY_H7, pushing ...)` and `contract VIX (setting VIX_F7, ...)`,
+  ending in `confirmed` or `ASSUMED`. A `CONTRACT ROLL` line, an `UNDECIDED` that stays, or a Traceback is to be
+  pasted back before anything else.
+- **What it does on the box:** replaces `mt5_reporter.py` and `mt5_compare.py`, restarts `BrotherBotReporter`,
+  waits four minutes. DXY and VIX bars start one to three minutes after the other symbols. The next three
+  contracts of each chain appear in the terminal's Market Watch. **The V18 reporter service is not restarted.**
+- **Undo:** printed by the block: copy the two `.before_W22` files back and restart the service.
+
+## MERGED ON HIS WORD (21:23:40 UTC 15 Dec)
+
+Pull request 200 → `claude/quirky-davinci-8wvfxd`, merge commit `28c6b63`; both checks `test` success on head
+`f9e436e`. The box is still on 5.279 / `328e976` (X4, 21:17 UTC). D9 given to him next; W22 only after the D9
+paste shows the two hashes.
+
+### FOURTH NOTE FOR THE TERMINAL WINDOW (written 21:25 UTC 15 Dec; replaces the third, which he never passed; to be given when the 5.280 deploy is read back)
+
+```
+FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026. For the TERMINAL window. Nothing asked of you.
+1. DXY CANDLES ARE BACK since 19:01 UTC and VIX CANDLES since 21:02 UTC today (our reporter reads DXY_H7 and
+   VIX_F7 now; the symbols stay DXY and VIX). The macro-readings witness word should read AGREE again.
+2. HOLES REMAIN, print them as they are: DXY 1m from Sunday's reopen to 15 Dec 17:21 UTC, 5m to 15 Dec 10:40,
+   15m to 14 Dec 15:00. VIX 1m from 14 Dec 21:59 to about 15 Dec 19:25, 5m to about 15 Dec 12:45 (the VIX ends
+   are not measured). 30m and above are whole on both. The newest 100 bars of each timeframe are the new
+   contract's prices, older ones the old contract's.
+3. FROM 5.280 THE REPORTER FOLLOWS THE NEXT CONTRACT BY ITSELF (DXY quarterly, VIX monthly). Nothing changes in
+   any route or field you read. At a roll expect the same picture as today: a short gap, then 100 bars re-sent.
+4. THE CALENDAR'S ACTUAL: the feed carries none by design. MT5's own calendar values reached us once (450 rows,
+   10 Dec) and stopped, none with an actual. Keep printing the actual as empty; do not derive one.
+5. Still true: spread and tick volume on every gold and silver bar (MT5 points); real 10-year yield stored (FRED
+   DFII10, daily); US10Y stays RETIRED. Your 2.35.0 note is read; nothing needed from us.
+```
+
+## D9 WAS RUN BY HIM — READ-BACK (his paste, the tail only; read 21:36 UTC 15 Dec). His word above it: "Make it stable that next 1 year can run system without problem ."
+
+| Line | What it says | Reading |
+|---|---|---|
+| versions | `app 5.280  sweeper 5.280  head 28c6b63` | the Linux box runs the merge of pull request 200 |
+| served files | `mt5-reporter.py 0cbc25e1…0b0ed1`, `mt5-compare.py 8dc19c3f…45c933` | both equal the repository's files: the witness W22 rests on |
+| Traceback | app 0, sweeper 0 since the restart | clean start |
+
+- **What the paste does not show:** the lines above `app 5.280` (the box clock, `running 5.279`, the kept app log)
+  were not pasted. NOT SEEN, and not needed for W22.
+- **W22 given to him next** (recorded above, word for word, with its test).
+
+## HIS WORD ON A YEAR (15 Dec, with the D9 paste, read 21:36 UTC) AND WHAT I ANSWERED
+
+"Make it stable that next 1 year can run system without problem ."
+
+- **Said to him:** nobody can promise a year. What can be done is to find, by measurement, everything that fills
+  up, expires or needs a hand inside twelve months, and close each on his word.
+- **Known today (witnessed or read in code):** contract names (closed by 5.280 once W22 is read back) · disk:
+  95 G free on 15 Dec, growth per day NOT MEASURED; `docker-compose.yml` sets no log size limit; each rebuild adds
+  build cache (12 G on 15 Dec) · the MT5 calendar push stopped on 10 Dec · the candle holes (DXY, VIX) and JOB 2 ·
+  the v7 webhook secret not rotated (his decision, DEMO) · the V18 reporter keeps 1.12.1 in memory.
+- **NOT SEEN, to be measured by one read-only block (Y1) after W22:** how fast the database and the backups grow,
+  when the web certificate expires and whether its renewal runs, memory and restart counts of the containers,
+  what the Windows box does after a reboot.
+- **Nothing was changed for this.** Every clean-up that deletes or moves rows needs his word (his standing rule).
+
+## HIS FILE "Economic_calendar.htm" (uploaded 21:41 UTC 15 Dec; read 21:44 UTC). His question: "This only show Mt5 calender so this ok?"
+
+- **What the file is:** an export written by MetaTrader 5 (its own generator tag), 346,236 bytes, UTF-16. One
+  table with the columns Time, Currency, Event, Priority, Period, **Actual**, Forecast, Previous; 339 events,
+  Monday 14 to Saturday 19 December. Which terminal wrote it and at what minute: NOT KNOWN (not in the file).
+- **Counted, not eyeballed:** Monday 42 events, Tuesday 58, Wednesday 88, Thursday 87, Friday 63, Saturday 1.
+  **With an Actual: 0 on every day**, the 100 events of Monday and Tuesday included, which were already past
+  when he sent it (example: USD `PPI m/m`, High, Tuesday 15:30 terminal time: Actual empty, Forecast 0.4%,
+  Previous 0.3%). Forecast is filled on 208 rows, Previous on 269.
+- **Reading:** the terminal's calendar itself has the Actual column and it is EMPTY for released events. This
+  agrees with the two other witnesses (our table: 450 values, 0 actuals; the bot window: 0 of 450). So the
+  earlier NOT SEEN is answered as far as this terminal goes: **MT5 here gives time, forecast and previous, and
+  does not give the actual.** Restarting the stopped calendar push would therefore bring no actual.
+- **What this cannot say:** whether another terminal or another broker's MT5 fills the column. One file, one
+  terminal.
+- **Answer given to him:** OK for the timetable, forecast and previous; NOT OK as a source of the actual. US
+  actuals already come from FRED (official, minutes to hours after the release; 90 of 146 gold reactions carry a
+  validated one). A paid calendar would add: actuals for the other currencies, consensus history, and the actual
+  within seconds. His decision; not needed for the system to run.
+
+## W22 WAS RUN BY HIM — READ-BACK (his paste; the Windows box's clock 21:53:50 UTC 15 Dec; read 22:00 UTC). THE 5.280 DEPLOY IS DONE ON BOTH BOXES.
+
+| Line | What it says | Reading |
+|---|---|---|
+| files | both "is the file this block expects to replace", both `replaced`, sha256 `0cbc25e1…0b0ed1` and `8dc19c3f…45c933` | the box held exactly the old files; it now holds the built ones; old ones kept as `.before_W22` |
+| service | Running; pid 3028 started 21:53:53 UTC; pid 2052 (V18 reporter) keeps 21 Nov | one restart, the right service |
+| 22:54:04 local | `contract VIX (setting VIX_F7, pushing NOTHING YET): ASSUMED VIX_F7 — the terminal offers no later contract of VIX [VIX_F7: tick 12-15 23:54:03, 1m bar 12-15 23:54:00]`; the same for DXY_H7 | the rule runs on the live terminal; both contracts tick now (server clock = UTC+2) |
+| 22:54 and 22:55 | `candle push HELD for VIX_F7 / DXY_H7 this cycle` | held two cycles, as designed |
+| 22:56:31 | `VIX_F7 confirmed (ASSUMED)`, `DXY_H7 confirmed (ASSUMED)`, `pushing VIX_F7`, `pushing DXY_H7` | third equal answer: both are pushed again, two and a half minutes after the others |
+| clock lines | +2h agreed by 26 or 27 names each cycle, DXY_H7 and VIX_F7 among them | clock fine |
+
+- **A NOT SEEN ANSWERED BY THE LIVE TERMINAL:** today it offers NO later contract of either chain (no `VIX_G7`,
+  no `DXY_M7`). So this broker shows one contract at a time, and ASSUMED is the normal state between rolls. At
+  a roll the new name must appear; then either the old one is refused (the VIX_Z6 case) or it stays frozen (the
+  DXY_Z6 case). Both are in the rule. **A real roll is still NOT SEEN: VIX in January is the witness.**
+- **ONE LINE I CANNOT FULLY READ, named:** the first of the 16 lines shown is a line of PROGRAM TEXT
+  (`if said != _CONTRACT_SAID.get(sym) or (not confirmed and cycles % 30 == 0):`), before the new process's
+  first stamped line (22:53:59). That is how a Python traceback prints a source line; the block showed only the
+  last 16 matches, so its header is cut off. **My reading, NOT PROVEN:** the OLD process (1.12.1 in memory) was
+  stopped after the file had already been replaced on disk, and its stop message printed line N of the NEW file
+  (Python reads the text from disk when it prints). Nothing can fail at that line, and the new process's lines
+  after it show no ERROR and no "cycle failed". To be read in full by the Windows half of the year check (Y2).
+- **What this paste does not show:** a stored bar. The receiver's proof is Y1 read 1.
+- **Undo, if ever needed:** copy the two `.before_W22` files back and restart `BrotherBotReporter`.
+
+### THE NOTE FOR THE TERMINAL WINDOW AS GIVEN TO HIM (22:01 UTC 15 Dec; replaces the third and the fourth, which he never passed)
+
+```
+FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026. For the TERMINAL window. Nothing asked of you.
+1. DXY CANDLES ARE BACK since 19:01 UTC and VIX CANDLES since 21:02 UTC today (contracts DXY_H7 and VIX_F7; the
+   symbols stay DXY and VIX). The macro-readings witness word should read AGREE again.
+2. HOLES REMAIN, print them as they are: DXY 1m from Sunday's reopen to 15 Dec 17:21 UTC, 5m to 15 Dec 10:40,
+   15m to 14 Dec 15:00. VIX 1m from 14 Dec 21:59 to about 15 Dec 19:25, 5m to about 15 Dec 12:45 (the VIX ends
+   are not measured). 30m and above are whole on both. The newest 100 bars of each timeframe are the new
+   contract's prices, older ones the old contract's.
+3. THE PLATFORM IS 5.280 SINCE TONIGHT and the reporter 1.13.0 since 21:53 UTC: it follows the next DXY / VIX
+   contract by itself. No route or field you read changed. At a roll expect a short gap, then 100 bars re-sent.
+4. THE CALENDAR'S ACTUAL: the feed carries none, and MT5's own calendar has none either (Shyam's export of today:
+   339 events, 0 actuals, 100 of them already released). Keep printing it empty; do not derive one.
+5. Still true: spread and tick volume on every gold and silver bar (MT5 points); real 10-year yield stored (FRED
+   DFII10, daily); US10Y stays RETIRED. Your 2.35.0 note is read; nothing needed from us.
+```
+
+## BLOCK Y1 — LINUX BOX, READ-ONLY: WHAT FILLS UP, EXPIRES OR RESTARTS INSIDE A YEAR (written 22:01 UTC 15 Dec; his word: "Make it stable that next 1 year can run system without problem")
+
+```bash
+cd /srv/brotherbot && echo "== Y1: what fills up, expires or restarts inside a year (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1. DXY and VIX after the reporter's update: newest 1m bar and bars of the last 30 minutes --" ; P -c "select symbol, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_1m_utc, round((extract(epoch from now()-max(ts))/60)::numeric,0) as age_min, count(*) filter (where ts > now()-interval '30 minutes') as bars_last_30m from candles where symbol in ('VIX','DXY','GOLD') and tf = '1m' and ts > now()-interval '2 days' group by symbol order by symbol" ; echo "-- 2. the disk, the nightly dumps (date and size), docker's own count --" ; df -h / | tail -1 ; du -sh backups 2>/dev/null || echo "backups: NOT READABLE by this user" ; ls -l --time-style=+%Y-%m-%d backups/nightly/brotherbot-*.dump 2>/dev/null | awk '{printf "  dump %s  %.2f GB\n", $6, $5/1073741824}' ; docker system df < /dev/null ; echo "-- 3. the database, its 12 largest tables, and the rows each growing table took in the last 7 days --" ; P -c "select pg_size_pretty(pg_database_size(current_database())) as database_size" ; P -c "select c.relname as table_name, pg_size_pretty(pg_total_relation_size(c.oid)) as total_size, pg_total_relation_size(c.oid) as bytes, c.reltuples::bigint as rows_estimate from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by pg_total_relation_size(c.oid) desc limit 12" ; P -c "select 'lane_observations' as table_name, count(*) as rows_7d, to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') as oldest_in_7d from lane_observations where created_at > now()-interval '7 days' union all select 'webhook_logs', count(*), to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from webhook_logs where created_at > now()-interval '7 days' union all select 'sh_candidates', count(*), to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from sh_candidates where created_at > now()-interval '7 days' union all select 'ch_candidates', count(*), to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from ch_candidates where created_at > now()-interval '7 days' union all select 'sh_bars', count(*), to_char(min(ingested_at) at time zone 'UTC','YYYY-MM-DD') from sh_bars where ingested_at > now()-interval '7 days' union all select 'ch_candles', count(*), to_char(min(ingested_at) at time zone 'UTC','YYYY-MM-DD') from ch_candles where ingested_at > now()-interval '7 days' union all select 'metal_telemetry', count(*), to_char(min(received_at) at time zone 'UTC','YYYY-MM-DD') from metal_telemetry where received_at > now()-interval '7 days' union all select 'market_snapshots', count(*), to_char(min(timestamp_utc) at time zone 'UTC','YYYY-MM-DD') from market_snapshots where timestamp_utc > now()-interval '7 days'" ; P -c "select 'oldest row kept' as what, (select to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from webhook_logs) as webhook_logs, (select to_char(min(received_at) at time zone 'UTC','YYYY-MM-DD') from metal_telemetry) as metal_telemetry, (select to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from lane_observations) as lane_observations" ; echo "-- 4. the web certificate and what renews it --" ; echo | openssl s_client -servername app.signalmesh.dev -connect app.signalmesh.dev:443 2>/dev/null | openssl x509 -noout -enddate -issuer 2>/dev/null || echo "certificate: NOT READABLE from this box" ; systemctl list-timers --all --no-pager 2>/dev/null | grep -i -E 'certbot|acme|backup|brotherbot' || echo "no timer named certbot, acme, backup or brotherbot" ; echo "scheduled lines in this user's crontab (schedule and first word only): $(crontab -l 2>/dev/null | grep -c -E '^[0-9*@]')" ; crontab -l 2>/dev/null | grep -E '^[0-9*@]' | awk '{ if (substr($1,1,1) == "@") print "  " $1, $2 ; else print "  " $1, $2, $3, $4, $5, $6 }' ; echo "-- 5. the machine and the containers: uptime, memory, restarts, log size limit --" ; uptime ; free -m | sed -n '1,2p' ; docker stats --no-stream --format '  {{.Name}}  mem {{.MemUsage}}  cpu {{.CPUPerc}}' < /dev/null ; for c in $(docker compose ps -q < /dev/null) ; do docker inspect -f '  {{.Name}}  restarts={{.RestartCount}}  started={{.State.StartedAt}}  log={{.HostConfig.LogConfig.Type}} {{.HostConfig.LogConfig.Config}}' "$c" < /dev/null ; f="$(docker inspect -f '{{.LogPath}}' "$c" < /dev/null)" ; echo "     log file size: $( { du -h "$f" 2>/dev/null || echo 'NOT READABLE by this user' ; } | awk '{print $1, $2, $3, $4, $5}')" ; done ; echo "== Y1 done =="
+```
+
+- **Tested here** with stand-ins (docker, git, openssl, systemctl, crontab) against a local Postgres 16: every
+  read printed; three dump files listed with date and size; a planted `delete` was refused ("cannot execute
+  DELETE in a read-only transaction"); a planted crontab with a secret in an environment line, in a command
+  argument and after an `@reboot` word printed NONE of the three (my first version printed the third: fixed
+  before it was given). A statement that runs over two minutes is cut by the database, not left hanging.
+- **What it reads:** 1 the receiver's proof that DXY and VIX bars arrive after W22 · 2 disk, the nightly dumps by
+  date and size (their growth is the database's), docker's count · 3 database size, the 12 largest tables, rows
+  of the last 7 days in the eight growing tables, the oldest row kept in three of them · 4 the certificate's end
+  date and whatever renews it · 5 uptime, memory, restart counts, and whether container logs have a size limit.
+- **What it hides:** it opens one outbound connection to our own site to read the certificate; crontab lines are
+  cut to the schedule and the first word; log file sizes need root and print NOT READABLE otherwise; read 3 scans
+  two large tables once (seconds to a minute). The Windows box is not in it (Y2, later).
+
+
+## HIS WORDS AND THE BUILD OF 5.281 (22:24 UTC, 15 Dec)
+
+His words, as written: "Build us10Y" with his list on saving tokens ending "save token please"; then, while the
+suite ran: "Also brain never send telegram massage for NVDIA, ANT or some forex so need to check there have some
+problem . maybe telegram massage not updated all asset with brain plan."
+
+- **5.281:** `webhooks.SYMBOL_ALIASES`: `UST10Y` no longer maps to `US10Y`; `UST10YR`, `USTNOTE10Y` -> `UST10Y`.
+  Same table in `mt5_compare.py` (1.1.3, sha256 `e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781`).
+  `series_identity.NOTE_PRICE_SYMBOLS`, `macro_readings` key `note_price`, `own_bars` excludes a note-price bar
+  under the yield's name, desk page line, retirement record sentence. Tests: `tests/test_note_price_name_5281.py`
+  (12), `tests/test_event_reaction.py` moved with the door. Suite: 3026 passed, 50 skipped (22:24 UTC).
+- **Telegram reading (brain repo head `dc9f308`, code only, the box NOT SEEN):** one send, after APPROVE and
+  dispatch; NVDA is SHADOW by default and returns before it; no per-asset plan message exists in the code read.
+- No block was given in this step. Y1 is still the block waiting for his paste.

@@ -332,7 +332,7 @@ def test_backfill_and_the_comparison_take_the_proven_contract_or_the_configured_
     term.world["VIX_F7"] = {"tick": 0, "bar": 0}               # undecided: the configured name, not a guess
     assert rep.live_symbols_now(["VIX_Z6"], wait_s=0) == ["VIX_Z6"]
     src = COMPARE_PATH.read_text(encoding="utf-8")
-    assert 'COMPARE_VERSION = "1.1.2"' in src and "live_symbols_now" in src
+    assert 'COMPARE_VERSION = "1.1.3"' in src and "live_symbols_now" in src
 
 
 def test_reads_only_the_reporter_still_sends_no_order_and_the_version_moved(rep):

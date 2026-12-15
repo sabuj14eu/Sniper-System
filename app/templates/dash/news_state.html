@@ -69,6 +69,8 @@
       <span class="px-1.5 py-0.5 rounded {{ 'bg-slate-700 text-slate-200' if r.own_bars.state == 'LIVE' else 'bg-amber-500/15 text-amber-300' }}">{{ r.own_bars.state }}</span>
       {% if r.own_bars.newest_bar %}<div class="text-slate-500">{{ r.own_bars.tf }} bar of {{ r.own_bars.newest_bar.strftime('%d %b %H:%M') }} UTC · {{ r.own_bars.age_min }} min, limit {{ r.own_bars.limit_min }}{% if r.own_bars.source %} · {{ r.own_bars.source }}{% endif %}</div>{% endif %}
       {% if r.own_bars.why %}<div class="text-slate-400">{{ r.own_bars.why }}</div>{% endif %}
+      {% if r.note_price %}<div class="mt-1 text-slate-300"><span class="font-mono">{{ r.note_price.symbol }}</span> <span class="px-1.5 py-0.5 rounded {{ 'bg-slate-700 text-slate-200' if r.note_price.bars.state == 'LIVE' else 'bg-amber-500/15 text-amber-300' }}">{{ r.note_price.bars.state }}</span>{% if r.note_price.bars.newest_bar %} <span class="text-slate-500">{{ r.note_price.bars.tf }} bar of {{ r.note_price.bars.newest_bar.strftime('%d %b %H:%M') }} UTC · {{ r.note_price.bars.age_min }} min</span>{% endif %}</div>
+      <div class="text-slate-500">{{ r.note_price.meaning }}{% if r.note_price.bars.why %} · {{ r.note_price.bars.why }}{% endif %}</div>{% endif %}
     </td>
     <td class="p-2 text-xs">
       <span class="px-1.5 py-0.5 rounded font-bold {{ {'AGREE':'bg-emerald-500/15 text-emerald-300','DISAGREE':'bg-rose-500/15 text-rose-300'}.get(r.witness.word, 'bg-slate-700 text-slate-300') }}">{{ r.witness.word }}</span>

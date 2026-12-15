@@ -1,3 +1,37 @@
+## 5.281 — the 10-year NOTE's price has its own name, `UST10Y`; `US10Y` stays the yield
+
+**No schema change. No row is renamed, moved or deleted.** No strategy, threshold, gate, grade, cost, cap or
+lifecycle rule changes; the decision snapshot's `macro` is untouched. Nothing here writes an order, dispatches or
+routes (Iron Rule 1). Built on Shyam's word of 2026-12-15: "Build us10Y". Written 22:16 UTC 15 Dec 2026.
+
+- **Symptom:** the macro card's US10Y line had no live price behind it since 27 Aug 2026. The broker lists a
+  ten-year contract again (`UST10Y_H7`, bot side's catalogue read of 22 Nov; NOT SEEN by this window in the
+  terminal), but it could not be pushed: the door folded `UST10Y_*` onto `US10Y`.
+- **Root cause:** `webhooks.SYMBOL_ALIASES` (v3.15) mapped `UST10Y`, `UST10YR`, `USTNOTE10Y` to `US10Y`. Since
+  C10 / series-identity-v1 that name means the Treasury YIELD in percent. The broker contract is the T-note
+  PRICE (~108) and moves inversely: one name, two instruments. The retirement record said so on 22 Nov: "a note
+  price needs its own name before it is ever pushed again."
+- **Fix:** the door writes the note under **`UST10Y`** (`UST10Y_H7` -> `UST10Y`, through every roll;
+  `UST10YR`, `USTNOTE10Y` -> `UST10Y`). Yield tickers (`TNX`, `US10YR`, `US10`, `USB10YUSD`, `US10Y.I`) keep
+  `US10Y`. `mt5_compare.py` carries the same table: **1.1.3**, sha256
+  `e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781`. `mt5_reporter.py` is unchanged (1.13.0,
+  `0cbc25e1…`); it follows the contract forward by itself.
+- **Display (`macro-readings-v1`, new key only):** the US10Y row gains `note_price` = the note's own newest closed
+  15m bar under `UST10Y`, with its meaning in words: a PRICE, opposite to the yield, never converted, no trend
+  derived, NOT a witness of the bias. The row's `own_bars` no longer shows a note-price bar stored under `US10Y`
+  as if it were the yield: such a bar is named and excluded (was: `STALE` with the age of a 27 Aug note price).
+  The desk page `/desk/news-state` draws the note line. `GET /api/v1/macro/readings` carries the new key.
+- **What it does NOT do:** the word beside US10Y's BIAS (LIVE / STALE) is the bias sender's and is not touched
+  here; no direction is inferred from the note (price up = yield down would be a conversion, and a conversion is a
+  recorded decision, series-identity-v1). The 12,949 old note-price rows under `US10Y` stay where they are.
+- **Risks:** a sender that still posts `UST10Y*` expecting `US10Y` rows now writes `UST10Y` rows (none does:
+  retired since 27 Aug). History of the note starts again under the new name from whatever the reporter backfills.
+- **To go live:** platform update, then on the Windows box add `UST10Y_H7` to `BB_CANDLE_SYMBOLS`, install
+  compare 1.1.3 by hash, restart `BrotherBotReporter`; the reporter's `contract` log line decides whether the
+  terminal offers the name.
+- **Tests:** `tests/test_note_price_name_5281.py` (12); `tests/test_event_reaction.py` moved with the door (the
+  raw note contract lands under `UST10Y`, never `US10Y`).
+
 ## 5.280 — reporter 1.13.0: a dated contract that dies is followed forward by the reporter itself, on proof
 
 **No schema change. No platform code path changes:** the platform serves two changed agent files

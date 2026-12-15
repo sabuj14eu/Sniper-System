@@ -137,7 +137,7 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
-COMPARE_VERSION = "1.1.2"
+COMPARE_VERSION = "1.1.3"
 SCRIPT_PATH = os.path.abspath(__file__)
 SEP = " " + chr(183) + " "
 DEFAULT_TFS = ("1m", "15m", "1h", "4h", "1d")
@@ -180,7 +180,7 @@ SYMBOL_ALIASES = {
     "DX1!": "DXY", "USDX": "DXY", "DXY.I": "DXY",
     "TNX": "US10Y", "US10YR": "US10Y", "US10": "US10Y",
     "USB10YUSD": "US10Y", "US10Y.I": "US10Y",
-    "UST10Y": "US10Y", "UST10YR": "US10Y", "USTNOTE10Y": "US10Y",
+    "UST10YR": "UST10Y", "USTNOTE10Y": "UST10Y",       # 1.1.3: the T-note PRICE keeps its own name (platform 5.281)
     "UST30Y": "US30Y", "UST30YR": "US30Y", "USTBOND30Y": "US30Y",
     "VIX1!": "VIX", "VX1!": "VIX", "VIX.I": "VIX",
     "DE40": "GER40", "BNBUSD": "BNB", "DOTUSD": "DOT",

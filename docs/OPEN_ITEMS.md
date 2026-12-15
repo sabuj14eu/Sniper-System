@@ -1,3 +1,83 @@
+## 2026-12-15 (window S, 22:24 UTC) — 5.281 BUILT, NOT MERGED, NOT DEPLOYED: THE 10-YEAR NOTE'S PRICE GETS ITS OWN NAME `UST10Y`. HIS TELEGRAM QUESTION READ FROM THE BRAIN'S CODE.
+
+- **Built on his word ("Build us10Y"):** the door writes `UST10Y_*` under `UST10Y` (was `US10Y`, the yield's
+  name); `macro-readings-v1` shows the note's own bars under `note_price` on the US10Y row; compare 1.1.3
+  (`e75195d9…`); reporter unchanged. Suite: 3026 passed, 50 skipped (22:24 UTC). CHANGELOG 5.281.
+- **OPEN until done, in this order, each on his word:** merge · Linux update to 5.281 · Windows: add
+  `UST10Y_H7` to `BB_CANDLE_SYMBOLS`, install compare 1.1.3 by hash, restart `BrotherBotReporter` · read the
+  reporter's `contract` line (the name `UST10Y_H7` is the bot side's read of 22 Nov, NOT SEEN by this window) ·
+  note for the Terminal (new key `note_price` on `GET /api/v1/macro/readings`).
+- **NOT solved by this, said plainly:** the word beside US10Y's BIAS on the Terminal card (STALE) belongs to the
+  bias sender on the bot box. No direction is taken from the note (a conversion is his recorded decision).
+- **His question, same hour: "brain never send telegram massage for NVDIA, ANT or some forex".** Read from the
+  brain repo at head `dc9f308` (8 Dec; what the brain box RUNS is NOT SEEN): the brain sends a Telegram message
+  in one place, after a signal is APPROVED by the council and dispatched (`brain/src/main.py`, `tg_send(
+  fmt_approved(...))`). There is no per-asset plan message. `NVDA` is a SHADOW symbol by default
+  (`shadow_gate.DEFAULT_SHADOW = "NVDA"`): judged, journaled, returned BEFORE the Telegram line, by design.
+  `ANT` and forex get a message only when a signal for them arrives AND is approved; whether such signals arrive
+  is NOT KNOWN here: the platform's mirror can count them (a read-only block, not yet written). Any change is the
+  bot window's and needs his word.
+- **Carried, unchanged:** Y1 given, not pasted back · the open list of the entry below.
+
+## 2026-12-15 (window S, 22:02 UTC) — 5.280 / REPORTER 1.13.0 DEPLOYED ON BOTH BOXES (W22 READ). CONTRACT NAMES NO LONGER NEED A HAND.
+
+- **CLOSED, proof = his W22 paste (Windows clock 21:53:50 UTC):** both files replaced by hash, the service
+  restarted once, and the reporter's own log says `contract VIX ... VIX_F7 confirmed`, `contract DXY ... DXY_H7
+  confirmed`, `pushing` both, two and a half minutes after the restart. The entries below that say "NOT
+  DEPLOYED" / "the Windows half" are closed by this one.
+- **STILL OPEN, carried:** a REAL roll is not seen (VIX, January: read `C:\brotherbot\contract_rolls.log`) ·
+  one line of program text in the log at the restart, my reading (the old process's stop message printed from
+  the new file) NOT PROVEN, to be read by the Windows half of the year check · the V18 reporter service keeps
+  1.12.1 in memory until its own restart · pull request 201 (documents) not merged.
+- **The terminal offers one contract of each chain at a time** (no `VIX_G7`, no `DXY_M7` today): ASSUMED is the
+  normal log word between rolls.
+- **NEXT, on his word of a year:** Y1 (Linux, read-only) given; then the Windows half; then each fix one at a
+  time. US10Y waits for his word (entry below).
+
+## 2026-12-15 (window S, 21:45 UTC) — MT5'S CALENDAR CARRIES NO ACTUAL: HIS OWN EXPORT SHOWS IT (339 events, 0 actuals, 100 of them already released).
+
+- **ANSWERED (was NOT SEEN):** the terminal's calendar export has an Actual column and it is empty on every row,
+  released ones included. Three witnesses agree (his file; our `mt5_calendar_values` 450 / 0; the bot window's
+  0 of 450). The item "MT5 calendar push stopped on 10 Dec" below loses its point: restarting it would bring no
+  actual. It stays a named fact, no action.
+- **HIS WORD (about 21:50 UTC): "Also US10Y problem did not solved Stale so if possible".** Read in the code, NOT
+  BUILT: `US10Y` is RETIRED by his decision of 27 Aug (`engineering.RETIRED_SYMBOLS`); the broker lists a ten-year
+  contract again (`UST10Y_H7`, bot side's read of 22 Nov) but nothing pushes it, because its stripped name would
+  land on `US10Y`, which now means the Treasury YIELD (FRED `DGS10`, daily) while the contract is the note's
+  PRICE (it moves the other way). Possible fix, one version, his word: the note gets its OWN name, the reporter
+  pushes `UST10Y_H7` (it rolls by itself since 1.13.0), `US10Y` stays the yield. Recommended only after W22 is
+  read back: one organ at a time.
+- **OPEN, HIS DECISION, not needed for the system to run:** a paid calendar (actuals for non-US currencies,
+  consensus history, actual within seconds). US actuals come from FRED today.
+
+## 2026-12-15 (window S, 21:37 UTC) — LINUX BOX ON 5.280 (D9 READ). HIS WORD: "Make it stable that next 1 year can run system without problem".
+
+- **5.280 on the Linux box: DONE, proof = his D9 paste** (app 5.280, sweeper 5.280, head `28c6b63`, both agent
+  hashes as built, Traceback 0 and 0). **STILL OPEN: the Windows half (W22)**; closed only by the `contract`
+  lines in the reporter's log.
+- **OPEN, his word: a year without a hand.** Not promised; to be worked by measurement. Next = one read-only block
+  (Y1) after W22: growth per day of the database and the backups against the 95 G free, certificate expiry and
+  its renewal, container memory and restarts. Then each fix one at a time on his word. Known already: no log size
+  limit in `docker-compose.yml`; build cache grows with every rebuild; the MT5 calendar push stopped on 10 Dec.
+
+## 2026-12-15 (window S, 21:21 UTC) — VIX CLOSED (PROOF X4). THE MT5 CALENDAR PUSH STOPPED ON 10 DEC. BLOCKS D9 AND W22 WRITTEN FOR THE 5.280 DEPLOY.
+
+- **CLOSED, proof = X4 read 1 (21:17:00 UTC):** VIX candles arrive again on every timeframe (1m 21:14, 57 bars in
+  60 min). `VIX_F7` was the right name.
+- **NEW, OPEN: the MT5 calendar push delivered once and stopped.** `mt5_calendar_values`: 450 rows, all received
+  by 10 Dec 23:41 UTC; 243 values released in the last 7 days, 0 with an actual. Whether MT5 holds the actual is
+  NOT SEEN; that the push stopped is seen. First step = one read-only block on the Windows box (is the export
+  service running, is there a task for `mt5_calendar_push.py`, the CSV's age). His word. A paid calendar feed
+  is not to be decided before that.
+- **OPEN: the VIX hole** on 1m (14 Dec 21:59 to about 19:25 UTC 15 Dec) and 5m (to about 12:45), NOT MEASURED;
+  with the DXY hole, repair tool, his word, JOB 2.
+- **Gold against silver (X4 reads 3 to 5), recorded, no action:** real trades 30 days: 52834417 GOLD 12 closed
+  −6.02, SILVER 21 closed +54.49; 52901228 GOLD 4 −21.66, SILVER 8 +36.56; three of four cells under n=20.
+  Paper lanes: GOLD +294.6R on 1,268 filled, SILVER −44.8R on 1,168, not independent trades.
+- **5.280: PULL REQUEST 200 MERGED on his word at 21:23:40 UTC 15 Dec** (merge commit `28c6b63`, both checks
+  green on head `f9e436e`). **NOT ON ANY BOX YET.** Deploy = D9 (Linux) then W22 (Windows), both in the blocks
+  file with their tests. Closed only by the `contract` lines in the reporter's log.
+
 ## 2026-12-15 (window S, 21:13 UTC) — W21 RUN BY HIM (VIX_Z6 -> VIX_F7, 21:02 UTC). BUILT ON HIS WORD: 5.280 / REPORTER 1.13.0, CONTRACTS ROLL BY THEMSELVES. NOT MERGED, NOT DEPLOYED.
 
 - **W21:** the change took (one name, 6 lines, one restart). **A stored VIX bar is NOT SEEN** until X4 read 1.
