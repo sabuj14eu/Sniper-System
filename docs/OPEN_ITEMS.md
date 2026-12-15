@@ -1,3 +1,18 @@
+## 2026-12-15 (window S, 22:02 UTC) — 5.280 / REPORTER 1.13.0 DEPLOYED ON BOTH BOXES (W22 READ). CONTRACT NAMES NO LONGER NEED A HAND.
+
+- **CLOSED, proof = his W22 paste (Windows clock 21:53:50 UTC):** both files replaced by hash, the service
+  restarted once, and the reporter's own log says `contract VIX ... VIX_F7 confirmed`, `contract DXY ... DXY_H7
+  confirmed`, `pushing` both, two and a half minutes after the restart. The entries below that say "NOT
+  DEPLOYED" / "the Windows half" are closed by this one.
+- **STILL OPEN, carried:** a REAL roll is not seen (VIX, January: read `C:\brotherbot\contract_rolls.log`) ·
+  one line of program text in the log at the restart, my reading (the old process's stop message printed from
+  the new file) NOT PROVEN, to be read by the Windows half of the year check · the V18 reporter service keeps
+  1.12.1 in memory until its own restart · pull request 201 (documents) not merged.
+- **The terminal offers one contract of each chain at a time** (no `VIX_G7`, no `DXY_M7` today): ASSUMED is the
+  normal log word between rolls.
+- **NEXT, on his word of a year:** Y1 (Linux, read-only) given; then the Windows half; then each fix one at a
+  time. US10Y waits for his word (entry below).
+
 ## 2026-12-15 (window S, 21:45 UTC) — MT5'S CALENDAR CARRIES NO ACTUAL: HIS OWN EXPORT SHOWS IT (339 events, 0 actuals, 100 of them already released).
 
 - **ANSWERED (was NOT SEEN):** the terminal's calendar export has an Actual column and it is empty on every row,

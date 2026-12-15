@@ -2258,3 +2258,65 @@ FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026. For the TERMINAL window. Noth
   validated one). A paid calendar would add: actuals for the other currencies, consensus history, and the actual
   within seconds. His decision; not needed for the system to run.
 
+## W22 WAS RUN BY HIM — READ-BACK (his paste; the Windows box's clock 21:53:50 UTC 15 Dec; read 22:00 UTC). THE 5.280 DEPLOY IS DONE ON BOTH BOXES.
+
+| Line | What it says | Reading |
+|---|---|---|
+| files | both "is the file this block expects to replace", both `replaced`, sha256 `0cbc25e1…0b0ed1` and `8dc19c3f…45c933` | the box held exactly the old files; it now holds the built ones; old ones kept as `.before_W22` |
+| service | Running; pid 3028 started 21:53:53 UTC; pid 2052 (V18 reporter) keeps 21 Nov | one restart, the right service |
+| 22:54:04 local | `contract VIX (setting VIX_F7, pushing NOTHING YET): ASSUMED VIX_F7 — the terminal offers no later contract of VIX [VIX_F7: tick 12-15 23:54:03, 1m bar 12-15 23:54:00]`; the same for DXY_H7 | the rule runs on the live terminal; both contracts tick now (server clock = UTC+2) |
+| 22:54 and 22:55 | `candle push HELD for VIX_F7 / DXY_H7 this cycle` | held two cycles, as designed |
+| 22:56:31 | `VIX_F7 confirmed (ASSUMED)`, `DXY_H7 confirmed (ASSUMED)`, `pushing VIX_F7`, `pushing DXY_H7` | third equal answer: both are pushed again, two and a half minutes after the others |
+| clock lines | +2h agreed by 26 or 27 names each cycle, DXY_H7 and VIX_F7 among them | clock fine |
+
+- **A NOT SEEN ANSWERED BY THE LIVE TERMINAL:** today it offers NO later contract of either chain (no `VIX_G7`,
+  no `DXY_M7`). So this broker shows one contract at a time, and ASSUMED is the normal state between rolls. At
+  a roll the new name must appear; then either the old one is refused (the VIX_Z6 case) or it stays frozen (the
+  DXY_Z6 case). Both are in the rule. **A real roll is still NOT SEEN: VIX in January is the witness.**
+- **ONE LINE I CANNOT FULLY READ, named:** the first of the 16 lines shown is a line of PROGRAM TEXT
+  (`if said != _CONTRACT_SAID.get(sym) or (not confirmed and cycles % 30 == 0):`), before the new process's
+  first stamped line (22:53:59). That is how a Python traceback prints a source line; the block showed only the
+  last 16 matches, so its header is cut off. **My reading, NOT PROVEN:** the OLD process (1.12.1 in memory) was
+  stopped after the file had already been replaced on disk, and its stop message printed line N of the NEW file
+  (Python reads the text from disk when it prints). Nothing can fail at that line, and the new process's lines
+  after it show no ERROR and no "cycle failed". To be read in full by the Windows half of the year check (Y2).
+- **What this paste does not show:** a stored bar. The receiver's proof is Y1 read 1.
+- **Undo, if ever needed:** copy the two `.before_W22` files back and restart `BrotherBotReporter`.
+
+### THE NOTE FOR THE TERMINAL WINDOW AS GIVEN TO HIM (22:01 UTC 15 Dec; replaces the third and the fourth, which he never passed)
+
+```
+FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026. For the TERMINAL window. Nothing asked of you.
+1. DXY CANDLES ARE BACK since 19:01 UTC and VIX CANDLES since 21:02 UTC today (contracts DXY_H7 and VIX_F7; the
+   symbols stay DXY and VIX). The macro-readings witness word should read AGREE again.
+2. HOLES REMAIN, print them as they are: DXY 1m from Sunday's reopen to 15 Dec 17:21 UTC, 5m to 15 Dec 10:40,
+   15m to 14 Dec 15:00. VIX 1m from 14 Dec 21:59 to about 15 Dec 19:25, 5m to about 15 Dec 12:45 (the VIX ends
+   are not measured). 30m and above are whole on both. The newest 100 bars of each timeframe are the new
+   contract's prices, older ones the old contract's.
+3. THE PLATFORM IS 5.280 SINCE TONIGHT and the reporter 1.13.0 since 21:53 UTC: it follows the next DXY / VIX
+   contract by itself. No route or field you read changed. At a roll expect a short gap, then 100 bars re-sent.
+4. THE CALENDAR'S ACTUAL: the feed carries none, and MT5's own calendar has none either (Shyam's export of today:
+   339 events, 0 actuals, 100 of them already released). Keep printing it empty; do not derive one.
+5. Still true: spread and tick volume on every gold and silver bar (MT5 points); real 10-year yield stored (FRED
+   DFII10, daily); US10Y stays RETIRED. Your 2.35.0 note is read; nothing needed from us.
+```
+
+## BLOCK Y1 — LINUX BOX, READ-ONLY: WHAT FILLS UP, EXPIRES OR RESTARTS INSIDE A YEAR (written 22:01 UTC 15 Dec; his word: "Make it stable that next 1 year can run system without problem")
+
+```bash
+cd /srv/brotherbot && echo "== Y1: what fills up, expires or restarts inside a year (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1. DXY and VIX after the reporter's update: newest 1m bar and bars of the last 30 minutes --" ; P -c "select symbol, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_1m_utc, round((extract(epoch from now()-max(ts))/60)::numeric,0) as age_min, count(*) filter (where ts > now()-interval '30 minutes') as bars_last_30m from candles where symbol in ('VIX','DXY','GOLD') and tf = '1m' and ts > now()-interval '2 days' group by symbol order by symbol" ; echo "-- 2. the disk, the nightly dumps (date and size), docker's own count --" ; df -h / | tail -1 ; du -sh backups 2>/dev/null || echo "backups: NOT READABLE by this user" ; ls -l --time-style=+%Y-%m-%d backups/nightly/brotherbot-*.dump 2>/dev/null | awk '{printf "  dump %s  %.2f GB\n", $6, $5/1073741824}' ; docker system df < /dev/null ; echo "-- 3. the database, its 12 largest tables, and the rows each growing table took in the last 7 days --" ; P -c "select pg_size_pretty(pg_database_size(current_database())) as database_size" ; P -c "select c.relname as table_name, pg_size_pretty(pg_total_relation_size(c.oid)) as total_size, pg_total_relation_size(c.oid) as bytes, c.reltuples::bigint as rows_estimate from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by pg_total_relation_size(c.oid) desc limit 12" ; P -c "select 'lane_observations' as table_name, count(*) as rows_7d, to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') as oldest_in_7d from lane_observations where created_at > now()-interval '7 days' union all select 'webhook_logs', count(*), to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from webhook_logs where created_at > now()-interval '7 days' union all select 'sh_candidates', count(*), to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from sh_candidates where created_at > now()-interval '7 days' union all select 'ch_candidates', count(*), to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from ch_candidates where created_at > now()-interval '7 days' union all select 'sh_bars', count(*), to_char(min(ingested_at) at time zone 'UTC','YYYY-MM-DD') from sh_bars where ingested_at > now()-interval '7 days' union all select 'ch_candles', count(*), to_char(min(ingested_at) at time zone 'UTC','YYYY-MM-DD') from ch_candles where ingested_at > now()-interval '7 days' union all select 'metal_telemetry', count(*), to_char(min(received_at) at time zone 'UTC','YYYY-MM-DD') from metal_telemetry where received_at > now()-interval '7 days' union all select 'market_snapshots', count(*), to_char(min(timestamp_utc) at time zone 'UTC','YYYY-MM-DD') from market_snapshots where timestamp_utc > now()-interval '7 days'" ; P -c "select 'oldest row kept' as what, (select to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from webhook_logs) as webhook_logs, (select to_char(min(received_at) at time zone 'UTC','YYYY-MM-DD') from metal_telemetry) as metal_telemetry, (select to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from lane_observations) as lane_observations" ; echo "-- 4. the web certificate and what renews it --" ; echo | openssl s_client -servername app.signalmesh.dev -connect app.signalmesh.dev:443 2>/dev/null | openssl x509 -noout -enddate -issuer 2>/dev/null || echo "certificate: NOT READABLE from this box" ; systemctl list-timers --all --no-pager 2>/dev/null | grep -i -E 'certbot|acme|backup|brotherbot' || echo "no timer named certbot, acme, backup or brotherbot" ; echo "scheduled lines in this user's crontab (schedule and first word only): $(crontab -l 2>/dev/null | grep -c -E '^[0-9*@]')" ; crontab -l 2>/dev/null | grep -E '^[0-9*@]' | awk '{ if (substr($1,1,1) == "@") print "  " $1, $2 ; else print "  " $1, $2, $3, $4, $5, $6 }' ; echo "-- 5. the machine and the containers: uptime, memory, restarts, log size limit --" ; uptime ; free -m | sed -n '1,2p' ; docker stats --no-stream --format '  {{.Name}}  mem {{.MemUsage}}  cpu {{.CPUPerc}}' < /dev/null ; for c in $(docker compose ps -q < /dev/null) ; do docker inspect -f '  {{.Name}}  restarts={{.RestartCount}}  started={{.State.StartedAt}}  log={{.HostConfig.LogConfig.Type}} {{.HostConfig.LogConfig.Config}}' "$c" < /dev/null ; f="$(docker inspect -f '{{.LogPath}}' "$c" < /dev/null)" ; echo "     log file size: $( { du -h "$f" 2>/dev/null || echo 'NOT READABLE by this user' ; } | awk '{print $1, $2, $3, $4, $5}')" ; done ; echo "== Y1 done =="
+```
+
+- **Tested here** with stand-ins (docker, git, openssl, systemctl, crontab) against a local Postgres 16: every
+  read printed; three dump files listed with date and size; a planted `delete` was refused ("cannot execute
+  DELETE in a read-only transaction"); a planted crontab with a secret in an environment line, in a command
+  argument and after an `@reboot` word printed NONE of the three (my first version printed the third: fixed
+  before it was given). A statement that runs over two minutes is cut by the database, not left hanging.
+- **What it reads:** 1 the receiver's proof that DXY and VIX bars arrive after W22 · 2 disk, the nightly dumps by
+  date and size (their growth is the database's), docker's count · 3 database size, the 12 largest tables, rows
+  of the last 7 days in the eight growing tables, the oldest row kept in three of them · 4 the certificate's end
+  date and whatever renews it · 5 uptime, memory, restart counts, and whether container logs have a size limit.
+- **What it hides:** it opens one outbound connection to our own site to read the certificate; crontab lines are
+  cut to the schedule and the first word; log file sizes need root and print NOT READABLE otherwise; read 3 scans
+  two large tables once (seconds to a minute). The Windows box is not in it (Y2, later).
+

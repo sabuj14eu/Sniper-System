@@ -2128,6 +2128,13 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   Next: D9 on the Linux box, then W22 on the Windows box, both in the blocks file. **New open item: the MT5
   calendar push delivered 450 rows once, on 10 Dec, and stopped; 0 actuals.** Read the Windows side before any
   paid feed is discussed.
+- **22:02 UTC — 5.280 IS ON BOTH BOXES** (D9 and W22 read back; the reporter's log: both contracts confirmed and
+  pushed). The live terminal offers ONE contract of each chain at a time, so `ASSUMED` is the normal word in the
+  log between rolls and is not a fault. MT5's calendar carries no actual (his own export: 339 events, 0). His
+  word of the night: "Make it stable that next 1 year can run system without problem": worked by measurement,
+  Y1 (Linux) then a Windows half, then one fix at a time on his word. US10Y: see OPEN_ITEMS; a note price needs
+  its own name before anything pushes it. **A traceback prints the text of the file ON DISK, not of the code
+  that ran: after a file swap, a source line in a log proves nothing about which version failed.**
 - **Where the record is:** `docs/BLOCKS_2026-12-08_WINDOW_S.md`, the 15 DEC section (both notes, block X1 word for
   word, what it hides); OPEN_ITEMS, top entry.
 
