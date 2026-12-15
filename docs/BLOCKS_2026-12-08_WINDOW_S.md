@@ -1818,3 +1818,31 @@ and scheduled tasks that name the reporter; the newest log or text files there a
 **What it hides:** a reporter started from another folder or by another user (a command line this user may not
 read is counted, not shown); a setting typed into a window by hand and never saved; logs kept outside
 `C:\brotherbot`; anything a key-shaped word is masked in (`bb_***`, `KEY=***`).
+
+## W19, FIRST TRY: THE PASTE LANDED TWICE, NOTHING RAN (his paste, read 18:35 UTC 15 Dec)
+
+PowerShell answered `Unexpected token '$d='C:\brotherbot'' in expression or statement` at char 3530: the block was
+in the window twice on one line, the second copy glued to the first's last quote. A parser error means no part of
+it ran. Reproduced here (two copies glued: the same error, at offset 3529). **W19b = the same block with one `;`
+at its end**, so a doubled paste parses and simply reads twice (parsed here single and doubled). Not a new read.
+
+```
+$d='C:\brotherbot'; $m={ param($t) (("$t" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_***') -replace '(KEY|SECRET|TOKEN|PASSWORD)(\s*[=:]\s*)\S+','$1$2***') }; "== W19: how the candle reporter is started and which symbols it is told to push (READ-ONLY; prints the symbol settings, never a key) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; "-- 1. python processes running mt5_reporter --"; $y=@(Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' }); $u=@($y | Where-Object { -not $_.CommandLine }).Count; $p=@($y | Where-Object { $_.CommandLine -match 'mt5_reporter' }); 'python processes: '+$y.Count+'   command line not readable by this user: '+$u; if($p.Count -eq 0){ 'NONE SEEN RUNNING mt5_reporter' }; foreach($x in $p){ 'pid '+$x.ProcessId+'  session '+$x.SessionId+'  parent '+$x.ParentProcessId+'  started '+$x.CreationDate.ToUniversalTime().ToString('yyyy-MM-dd HH:mm')+' UTC  '+(& $m $x.CommandLine) }; "-- 2. files in $d that set the symbol list (only the BB_CANDLE / BB_PUSH lines) --"; $n=0; foreach($f in @(Get-ChildItem $d -File -Force | Where-Object { $_.Extension -in '.cmd','.bat','.ps1','.env','.ini','.json','.xml' })){ foreach($h in @(Select-String -Path $f.FullName -Pattern 'BB_CANDLE_SYMBOLS|BB_CANDLE_TFS|BB_PUSH_CANDLES')){ $n++; $f.Name+'  (written '+$f.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC)  line '+$h.LineNumber+': '+(& $m $h.Line.Trim()) } }; if($n -eq 0){ 'NO FILE HERE SETS THEM' }; "-- 3. the same settings in the environment --"; foreach($s in 'User','Machine'){ foreach($k in 'BB_CANDLE_SYMBOLS','BB_CANDLE_TFS','BB_PUSH_CANDLES'){ $v=[Environment]::GetEnvironmentVariable($k,$s); if($v){ $s+'  '+$k+' = '+$v } else { $s+'  '+$k+'  NOT SET' } } }; "-- 4. services whose program or folder names the reporter --"; $n=0; foreach($s in @(Get-CimInstance Win32_Service)){ $r='HKLM:\SYSTEM\CurrentControlSet\Services\'+$s.Name+'\Parameters'; $q=$null; if(Test-Path $r){ $q=Get-ItemProperty $r -ErrorAction SilentlyContinue }; $a=''+$s.PathName; if($q){ $a=$a+' '+$q.Application+' '+$q.AppParameters+' '+$q.AppDirectory }; if($a -match 'mt5_reporter|brotherbot'){ $n++; $s.Name+'  '+$s.State+'  '+$s.StartMode; if($q){ '   runs '+(& $m ($q.Application+' '+$q.AppParameters))+'   in '+$q.AppDirectory; foreach($e in @($q.AppEnvironmentExtra)){ if($e -match '^BB_CANDLE|^BB_PUSH'){ '   env '+$e } } } } }; if($n -eq 0){ 'NO SERVICE NAMES IT' }; "-- 5. scheduled tasks that name the reporter --"; $t=@(schtasks /Query /FO CSV /V 2>$null | ConvertFrom-Csv | Where-Object { $_.'Task To Run' -match 'reporter|brotherbot' }); if($t.Count -eq 0){ 'NO TASK NAMES IT' }; foreach($x in $t){ $x.TaskName+'  '+$x.Status+'  last run '+$x.'Last Run Time'+'  result '+$x.'Last Result'+'  runs '+(& $m $x.'Task To Run') }; "-- 6. the newest log files in $d and their last lines that name DXY --"; $l=@(Get-ChildItem $d -File | Where-Object { $_.Extension -in '.log','.txt' -and $_.LastWriteTimeUtc -gt (Get-Date).ToUniversalTime().AddDays(-2) } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 4); if($l.Count -eq 0){ 'NO LOG OR TEXT FILE WRITTEN IN THE LAST 2 DAYS' }; foreach($f in $l){ $f.Name+'  '+[math]::Round($f.Length/1MB,1)+' MB  written '+$f.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC'; $g=@(Get-Content $f.FullName -Tail 4000 | Select-String -Pattern 'DXY' | Select-Object -Last 4); if($g.Count -eq 0){ '   no line names DXY in its last 4000 lines' }; foreach($h in $g){ '   '+(& $m $h.Line) } }; "== W19 done ==";
+```
+
+## THE BOT WINDOW'S NOTE OF 18:22 UTC 15 DEC (pasted by Shyam, read 18:35 UTC)
+
+1. They withdraw "NO SOURCE" for spread and the real yield (their error, said by them).
+2. **US10Y is not fed by candles** (read in their `push_bias.py`, not witnessed on their box today): the row comes
+   from a fallback that takes Pine's own `yield_dir` from the newest journal decision carrying the macro fields, with
+   `as_of` = that decision's time. 14:15 fits (a candle-fed row is stamped :00 or :30). **The fallback row sends no
+   source field.** Checked in our code (`webhooks.py`, the bias ingest: `if item.get("source"): bias.source = …`):
+   a row sent without a source KEEPS the label it had — so `market_engine` and the 28 Aug spread on our US10Y row
+   are left over from August. **ONE ROW, TWO ORIGINS, ONE LABEL: the label is false for today's row.** Theirs to
+   send a source (on Shyam's list since 9 Dec, not built); ours to stop keeping an old label when none is sent —
+   a change to the ingest, his word, after the freeze. Until then the Terminal's RETIRED for US10Y is the honest word.
+3. The stretch's end at our end stands (row stamped 17:30); the pusher's log line is asked of Shyam.
+4. 72 h stays; their check waits for their next planned brain update.
+5. The disk: they withdraw their machine-wide line; nothing to clean on their side.
+6. The two far pending orders are from `mt5.2` (the hidden sensor terminal); the double dash in `PB-SELL--` is that
+   build's known SELL id fault. The Trade tab picture is asked of Shyam again.

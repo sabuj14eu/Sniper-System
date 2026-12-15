@@ -8,8 +8,10 @@
   roll that needs a hand is not "data automatic"; an automatic roll or an alarm is a build, his decision, after the freeze.
 - **OPEN, SAID BY THE PLATFORM AND HEARD BY NOBODY:** `macro_feed_health` and the 5.271 witness named the dead feed
   on their pages for four days; no message went out. An alert is a build — his decision.
-- **OPEN, ASKED OF THE BOT WINDOW:** the US10Y bias row was stamped 15 Dec 14:15 UTC though the Terminal shows US10Y
-  RETIRED; what feeds it is NOT KNOWN.
+- **ANSWERED BY THE BOT WINDOW (18:22 UTC), A FAULT ON BOTH SIDES, OPEN:** the US10Y bias row of 15 Dec 14:15 UTC is
+  Pine's own `yield_dir` from the journal (their fallback), sent WITHOUT a source; our ingest keeps the old label when
+  none is sent, so the row still says `market_engine` from August. One label, two origins. Theirs: send a source
+  (not built). Ours: do not keep an old label (not built; his word, after the freeze).
 - **CLOSED by witness (X1):** the box runs 5.279 (`328e976`); gold and silver bars carry a spread (MT5 points) and
   a tick volume, 100% of the last 24 h; DFII10 / DGS10 / T10YIE are stored and fetched today.
 - **STILL OPEN, now counted:** the calendar's actual — 0 of 133 past events since 8 Dec, 0 of 28 high-impact.
