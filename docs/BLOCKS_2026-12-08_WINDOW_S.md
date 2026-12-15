@@ -2488,3 +2488,85 @@ cd /srv/brotherbot && echo "== P1: the chart bridge (bid and ask), UST10Y, the o
   nothing stored · lines of a Python traceback are cut, only its last line shows · every line is cut at 400
   characters · logins other than the two named in the constitution print as `****` and four digits · it proves
   the bridge and the stored data; it CANNOT prove the two new routes, which are not on the box.
+
+## P1 READ BACK · 5.282 MERGED (`206f231`, 23:46:24 UTC 15 Dec) · BLOCK D11 (23:47 UTC)
+
+His words: "merge and give update command." Both `test` checks were success on head `de84f94` before the merge
+(pull request 202).
+
+**P1, his paste (bridge asked at 23:42:11 UTC; the header lines were not in the paste):**
+- **1-2 the bridge SENDS bid and ask, and the platform hands them on.** Raw keys: `ask, bid, closed_only, count,
+  forming_last, rows, spread, spread_points, status, symbol, tf, utc_normalized`. GOLD (asked as XAUUSD in the
+  reply) bid 3699.86 / ask 3699.93 / spread 0.07 / spread_points 7.0; EURUSD bid 1.07607 / ask 1.07608 / spread
+  1e-05. Platform view: `state LIVE`, the same bid, ask and spread, `last_ts 23:42:00`, `age_s 11`.
+  **The reply carries NO time of its own for bid and ask.** My block printed `keys that name a time:
+  ['spread_points']`: that is a FALSE HIT of my own test (the name ends in "ts"); no key names a time. What stands
+  for "current": the newest bar is the forming one of the asking minute, 11 s old, and its close equals the bid
+  (3699.86; 1.07607). A tick time is NOT SENT, so "current to the second" is NOT PROVEN.
+- **3 UST10Y is stored on every timeframe:** 1m 136 bars, newest 23:40 (2 min); 5m 107; 15m 102; 30m 101; 1h 100;
+  4h 100; 1d 100 (newest 14 Dec 22:00). Closes 104.2 to 108.9: a note price.
+- **4 DGS10:** 790 days stored, 2023-10-16 to 2026-12-14, 3.63 to 5.31, newest value 4.86, last fetch 22:50 UTC,
+  sources `FRED,TREASURY`, 0 values at 20 or more. (The 14 Dec value read 4.88 in an earlier read today: a later
+  fetch or the other source changed it; which one is NOT KNOWN until the route shows that row's source and
+  `revised`.)
+- **5 under the name US10Y:** 4,836 old note-price bars (15m 1664, 1h 1319, 4h 1330, 1d 523; newest 27 Aug) and 70
+  daily bars at a yield level (4.77 to 5.31, newest 14 Dec). The two are separable by level, as the rule says.
+- **6 accounts:** id 3 `52834417` heartbeat 1 min ago · id 5 `52901228` 0 min ago · **id 4 `52901228`, status
+  active, last heartbeat 2026-09-15 21:42 (131,159 min).** That dead row is the Terminal's `••••1228 OFFLINE`:
+  the V18 account itself reports. Changing row 4 changes a real row: his word first.
+- **7 signals in 14 days:** NO signal at all for NVDA, ANT or AAPL from any system. AUDUSD, GBPUSD, USDCAD,
+  USDCHF (and LTC, SOL) arrive only from system `NQ-EA`, none from v18. v18 heard: BTC 33, ETH 14, EURUSD 24,
+  GOLD 10, OIL 1, SILVER 12, US100 6, US30 9, USDJPY 10, XRP 10. **So the brain sends no Telegram message for
+  NVDA / ANT / those pairs because no v18 signal for them ever reaches it** (the brain messages only an approved
+  signal). Why the sensor sends none for them is the bot window's question.
+
+### BLOCK D11 — Linux box, updates to 5.282 (RESTARTS app and sweeper). Given 23:47 UTC; PASTED BACK (see below).
+
+```bash
+cd /srv/brotherbot && echo "== D11: update the box to 5.282 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.281" ] || [ "$v" = "5.282" ] ; } && f="$HOME/applog-before-5.282.log" && { [ "$v" = "5.282" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.281 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && git pull --ff-only && grep -q 'VERSION = "5.282"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- the two agent files this box now serves (sha256) --" ; docker compose exec -T app python -c "import httpx; [print(' ', n, httpx.get('http://127.0.0.1:8000/downloads/' + n + '.sha256', timeout=30).text.strip()) for n in ('mt5-reporter.py', 'mt5-compare.py')]" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D11 done ==" ; } || echo "== D11 STOPPED: a check or a step above failed; nothing after it ran =="
+```
+
+- **Correct output:** `running 5.281`, then `app 5.282  sweeper 5.282  head 206f231`, both hashes unchanged
+  (`0cbc25e1…`, `e75195d9…`), `Traceback lines since the restart: app 0  sweeper 0`, `== D11 done ==`.
+- **Tested** with the stand-ins and a local server, five situations (normal; run again; wrong branch; a pull with
+  no 5.282; a box on 5.280). It is D10 with the two version numbers moved (checked by diff).
+- **Next:** the acceptance block (the four proofs). The `terminal_evidence` part needs ONE real Ask-AI call with
+  his own model key (one call of his daily limit, one row in his chat history): named in that block.
+
+## D11 READ BACK · BLOCK A1, THE ACCEPTANCE OF 5.282 (23:55 UTC, 15 Dec)
+
+**D11, his paste:** `app 5.282  sweeper 5.282  head 206f231` · `mt5-reporter.py 0cbc25e1…` · `mt5-compare.py
+e75195d9…` · `Traceback lines since the restart: app 0  sweeper 0` · `== D11 done ==`. **5.282 is on the box.**
+Suite on the merged head before this commit: 3041 passed, 50 skipped (23:54 UTC).
+
+### BLOCK A1 — Linux box. PART 1 MAKES ONE REAL ASK-AI CALL AND STORES ONE CHAT TURN; parts 2 to 4 are read-only. Given 23:55 UTC; not yet pasted back.
+
+```bash
+cd /srv/brotherbot && echo "== A1: acceptance of 5.282 (part 1 makes ONE real Ask-AI call and stores ONE chat turn; parts 2 to 4 are READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import AIChatTurn, AIModelKey\nfrom app.models.user import User\nfrom app.services import ai_chart as ac\ndb = SessionLocal()\nm = db.query(AIModelKey).filter(AIModelKey.enabled.is_(True), AIModelKey.key_enc != "", AIModelKey.deleted_at.is_(None)).order_by(AIModelKey.last_used_at.desc().nullslast(), AIModelKey.id.desc()).first()\ntext = "ACCEPTANCE TEST OF SIGNALMESH 5.282. This text is not a market reading and holds no market data. If you can read it, begin your answer with the words: REPORT RECEIVED 5282."\nchart = {"terminal_evidence": {"method_version": "acceptance-test-5282", "as_of": dt.datetime.now(dt.timezone.utc).isoformat(), "text": text}}\nif m is None:\n    print("1. NO enabled model with a stored key: the call cannot be made, so READ cannot be proven here")\n    print("   the reader alone says:", ac.te_view(ac.read_terminal_evidence(chart)))\nelse:\n    u = db.get(User, m.user_id)\n    print("1. ONE real Ask-AI call with the stored model:", m.provider, m.model, "  calls today before:", ac.calls_today(db, m.id), "of", m.daily_limit)\n    v = ac.ask(db, u, m, "Acceptance test. Did you receive a Terminal report? Quote its first sentence. Give no trade plan.", "GOLD", "15m", "acceptance-5282", chart)\n    print("   turn", v.get("id"), " status", v.get("status"), " error", (v.get("error") or "none")[:120])\n    print("   terminal_evidence in the answer:", v.get("terminal_evidence"))\n    print("   the model answered:", (v.get("answer") or "")[:300].replace(chr(10), " | "))\n    print("   plan:", v.get("plan"), "  plan_allowed:", v.get("plan_allowed"))\n    t = db.get(AIChatTurn, v.get("id")) if v.get("id") else None\n    k = ((t.context or {}).get("terminal_evidence") or {}) if t else {}\n    print("   stored with the turn: prompt_version", (t.prompt_version if t else None), " method", k.get("method_version"), " as_of", k.get("as_of"), " state", k.get("state"), " chars", k.get("chars"), " read", k.get("read"), " stored text equals the sent text:", k.get("text") == text)\n    print("   calls today after:", ac.calls_today(db, m.id))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-600 ; docker compose exec -T app python -c $'import httpx, datetime as dt\nfrom app.config import get_settings\nfrom app.database import SessionLocal\nfrom app.models.trading import Candle\nfrom app.services.bridge import fetch_chart_candles\nfrom app.services.bridge_config import resolve\nH = {"X-Brain-Secret": get_settings().brain_webhook_secret}\nB = "http://127.0.0.1:8000/api/v1/macro/"\nr = httpx.get(B + "yield-history", params={"symbol": "US10Y", "days": 90}, headers=H, timeout=30)\nprint("2. GET /api/v1/macro/yield-history?symbol=US10Y&days=90 -> http", r.status_code)\nj = r.json() if r.status_code == 200 else {}\nrows = j.get("rows") or []\nvals = [x["value"] for x in rows]\nprint("   rule", j.get("rule"), " series", j.get("series"), " unit", j.get("unit"), " state", j.get("state"), " count", j.get("count"), " window", j.get("window"))\nprint("   newest", j.get("newest"))\nprint("   lowest", (min(vals) if vals else None), " highest", (max(vals) if vals else None), " refused_not_a_yield", j.get("refused_not_a_yield"), " sources", sorted({x["source"] for x in rows}), " revised rows", sum(1 for x in rows if x["revised"]))\nprint("   weekdays with no observation (listed, never filled):", j.get("no_observation_weekdays"))\nprint("   not published yet:", j.get("not_published_yet"))\nprint("   weekend dates among the rows:", [x["date"] for x in rows if dt.date.fromisoformat(x["date"]).weekday() > 4] or "none")\nfor x in rows[:2] + rows[-3:]:\n    print("   row", x["date"], x["value"], x["unit"], x["source"], " first stored", x["first_seen_at"], " last confirmed", x["last_seen_at"], " revised", x["revised"])\nr2 = httpx.get(B + "yield-history", params={"symbol": "UST10Y"}, headers=H, timeout=30)\nprint("3. the same route asked for the NOTE (symbol=UST10Y) -> http", r2.status_code, r2.text[:150])\nr3 = httpx.get(B + "readings", headers=H, timeout=30)\nus = [x for x in (r3.json().get("rows") or []) if x.get("symbol") == "US10Y"] if r3.status_code == 200 else []\nu = us[0] if us else {}\no = u.get("official") or {}; n = u.get("note_price") or {}; nb = n.get("bars") or {}; ob = u.get("own_bars") or {}\nprint("   macro/readings US10Y -> http", r3.status_code, " official:", o.get("series"), o.get("value"), o.get("unit"), "as of", o.get("as_of"), o.get("state"))\nprint("   macro/readings US10Y own_bars:", ob.get("state"), "-", (ob.get("why") or "")[:160])\nprint("   macro/readings US10Y note_price:", n.get("symbol"), nb.get("state"), " newest bar", nb.get("newest_bar"), " age_min", nb.get("age_min"))\ndb = SessionLocal()\nc = db.query(Candle).filter(Candle.symbol == "UST10Y", Candle.tf == "15m").order_by(Candle.ts.desc()).first()\nprint("   newest stored UST10Y 15m bar:", ((c.close, str(c.ts)) if c else "NONE"), " (a PRICE; the yield rows above are all under 20)")\nk = resolve(db)\nd = fetch_chart_candles("GOLD", "1", 3, url=k["url"], key=k["key"])\nprint("4. the bridge through the platform, GOLD: state", d.get("state"), " symbol", d.get("symbol"), " bid", d.get("bid"), " ask", d.get("ask"), " spread", d.get("spread"), " newest bar", d.get("last_ts"), " age_s", d.get("age_s"), " fetched", d.get("fetched_at"), " error", (str(d.get("error"))[:90] or "none"))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-600 ; echo "== A1 done =="
+```
+
+- **What it proves, one part per point he listed:** 1 a `terminal_evidence` report goes through the real ask
+  function to his own stored model and comes back `read: True`, with the stored copy equal to what was sent · 2
+  the yield-history route answers on the box with the stored DGS10 rows · 3 the same route refuses `UST10Y`, the
+  readings show the yield and the note under their own names, and the newest stored UST10Y bar is a price · 4
+  the bridge's bid, ask and spread as the platform hands them on.
+- **What part 1 writes and spends, said before he runs it:** one call to his own model provider (one of the
+  model's daily limit; the provider bills it), one row in `ai_chat_turns` in thread `acceptance-5282` (it shows
+  in his Ask-AI history), one line in the AI ledger, the model's last-used time. The question and the usual chart
+  data for GOLD (candles, bias, news) leave the box to that provider, as on every Ask-AI question. The report
+  text is a plainly named test sentence, NOT market data. If no enabled model with a key is stored, part 1 says
+  so and proves nothing.
+- **Correct output:** part 1 `status OK`, `'read': True, 'chars': 172`, an answer that begins with or quotes
+  `REPORT RECEIVED 5282`, `plan: None`, `prompt_version chartchat-v1+te1`, `stored text equals the sent text:
+  True` · part 2 `http 200`, `series DGS10  unit percent`, `count` about 60, lowest and highest between 3 and 6,
+  `refused_not_a_yield 0`, `weekend dates among the rows: none` · part 3 `http 400`, `own_bars: NONE - … is
+  note-price`, `note_price: UST10Y LIVE` · part 4 `state LIVE` with bid, ask, spread.
+- **Tested** with stand-ins (the real ask function, the real route on a local server, a fake bridge): a provider
+  that answers (read True, stored text equal); a provider that refuses (status ERROR, read False, "the provider
+  did not answer"); no model stored; bridge down; platform not answering (one error line, nothing invented).
+  Planted keys (provider, bridge, brain secret) printed 0 times. **What the stand-in could not test: his real
+  provider's answer.** In the refusing case my test sent ONE real request with a planted fake key to the
+  provider named in the stand-in row; it answered 401. Named here because it left this machine.
+- **What it hides:** traceback lines are cut to their last line; lines are cut at 600 characters; the model's
+  answer at 300; it reads the brain secret and the bridge key from the settings to make its calls and never
+  prints them.

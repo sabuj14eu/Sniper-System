@@ -1,3 +1,25 @@
+## 2026-12-15 (window S, 23:55 UTC) — 5.282 IS ON THE BOX (D11 READ). THE ACCEPTANCE BLOCK A1 IS GIVEN.
+
+- **CLOSED, proof = his D11 paste:** `app 5.282  sweeper 5.282  head 206f231`, 0 Traceback lines.
+- **OPEN:** A1 given, not pasted back (its part 1 spends one call of his model and stores one chat turn) · the
+  note for the Terminal, to be written from A1's read-back, not before · `mt5_accounts` id 4 (dead duplicate,
+  his word) · Y1 not pasted back · pull request for these records not merged.
+
+## 2026-12-15 (window S, 23:47 UTC) — 5.282 MERGED (`206f231`), D11 GIVEN. P1 READ: THE BRIDGE SENDS BID AND ASK; `••••1228 OFFLINE` IS A DEAD ROW; NO SIGNAL EXISTS FOR NVDA / ANT.
+
+- **CLOSED by his P1 paste:** the Terminal's question 4 (bid and ask are sent by the bridge and handed on by
+  `/chart/candles.json`; no tick time is sent) · UST10Y bars arrive on all seven timeframes · his Telegram
+  question (no v18 signal for NVDA, ANT, AAPL, AUDUSD, GBPUSD, USDCAD, USDCHF reaches the brain, so nothing can be
+  approved and messaged; the sensor side is the bot window's).
+- **OPEN, in order:** D11 (update to 5.282) given, not pasted back · the acceptance block (four proofs; one real
+  Ask-AI call of his) NOT WRITTEN · the note for the Terminal (terminal_evidence answer key, the yield route, the
+  bid/ask answer, UST10Y is pushed) NOT WRITTEN.
+- **NEW, needs his word (it changes a real row):** `mt5_accounts` id 4, login `52901228`, status `active`, last
+  heartbeat 2026-09-15: the duplicate that the Terminal shows as `••••1228 OFFLINE`. The live row is id 5.
+  Proposal, not done: set id 4 to `inactive` (nothing deleted), after reading what else points at id 4.
+- **My block's false hit:** P1 printed `spread_points` as "a key that names a time". It does not; no key does.
+- **Carried:** Y1 not pasted back · the `Traceback` line at reporter restarts, body never read.
+
 ## 2026-12-15 (window S, 23:14 UTC) — UST10Y IS PUSHED (W23 READ). 5.282 BUILT ON HIS APPROVAL, NOT MERGED, NOT DEPLOYED. P1 GIVEN.
 
 - **CLOSED, proof = his W23 paste:** `UST10Y_H7` confirmed and pushed since 23:05:11 UTC; compare 1.1.3 on the

@@ -2159,6 +2159,15 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   four things. P1 (read-only) is given, not pasted back. **Law: A REPORT IS "READ" ONLY WHEN A PROVIDER ANSWERED
   THE CALL THAT HELD IT; "sent" is not "read".**
 
+- **23:47 UTC — 5.282 MERGED (`206f231`); D11 GIVEN, NOT PASTED BACK.** P1 read: the bridge sends bid, ask and spread
+  (no tick time); `mt5_accounts` id 4 is a dead duplicate of `52901228` (the Terminal's OFFLINE line; his word
+  before touching it); no signal for NVDA / ANT exists in 14 days (that, not Telegram, is why no message comes).
+  Next: the acceptance block with the four proofs, then the Terminal note. **Law: A NAME TEST IS NOT A MEANING
+  TEST** (my block called `spread_points` a time key because it ends in "ts").
+
+- **23:55 UTC — 5.282 IS ON THE BOX (D11 read back).** The acceptance block A1 is given, not pasted back; the Terminal
+  note is written only from its read-back.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
