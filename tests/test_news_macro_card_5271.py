@@ -319,7 +319,8 @@ class TestNothingElseMoved:
 
     def test_no_engine_gate_or_sender_reads_the_readings(self):
         allowed = {"app/services/macro_readings.py", "app/routers/api_v1.py", "app/routers/intel.py",
-                   "app/templates/dash/news_state.html"}
+                   "app/templates/dash/news_state.html",
+                   "app/services/yield_history.py"}      # 5.282: a display read that borrows the limit and its words
         hits = []
         for p in (ROOT / "app").rglob("*"):
             if p.suffix in (".py", ".html") and "__pycache__" not in p.parts:

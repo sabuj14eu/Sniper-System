@@ -2145,6 +2145,20 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   **Law: A NAME THAT MEANS TWO INSTRUMENTS IS FIXED AT THE DOOR, NOT IN EACH READER.** His Telegram question
   (NVDA / ANT / forex) is answered from the brain's code in the top entry of OPEN_ITEMS; the brain is not ours.
 
+- **22:33 UTC — 5.281 MERGED (`c0f5fa5`), THE BOX STILL 5.280.** D10 is given and not pasted back; the Windows
+  block that adds `UST10Y_H7` is not written. His direction after the year check: collect data, then win rate
+  (shorter TP, entry nearer the SL): start from `lane_observations.mfe_r / mae_r`, read-only, a hypothesis only.
+
+- **22:51 UTC — 5.281 IS ON THE LINUX BOX (D10 read back).** W23 (Windows, adds `UST10Y_H7`) is given, not pasted back.
+  The Terminal asked two builds (`terminal_evidence` on `/ai/ask.json`; a daily history route of `DGS10`) and one
+  question (bid and ask on the chart bridge): not built, his word first; the question waits for a read on the box.
+
+- **23:14 UTC — `UST10Y_H7` IS PUSHED (W23 read back). 5.282 IS BUILT, NOT MERGED, NOT DEPLOYED** (his approval of the
+  Terminal's two asks: `terminal_evidence` on `/ai/ask.json`; `GET /api/v1/macro/yield-history`). His rule for it:
+  nothing invented, proof before change, no production deployment without approval, one acceptance block for
+  four things. P1 (read-only) is given, not pasted back. **Law: A REPORT IS "READ" ONLY WHEN A PROVIDER ANSWERED
+  THE CALL THAT HELD IT; "sent" is not "read".**
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

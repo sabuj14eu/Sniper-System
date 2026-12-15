@@ -2335,3 +2335,156 @@ problem . maybe telegram massage not updated all asset with brain plan."
 - **Telegram reading (brain repo head `dc9f308`, code only, the box NOT SEEN):** one send, after APPROVE and
   dispatch; NVDA is SHADOW by default and returns before it; no per-asset plan message exists in the code read.
 - No block was given in this step. Y1 is still the block waiting for his paste.
+
+## MERGED — 5.281 (pull request 201, merge `c0f5fa5`, 22:32:41 UTC 15 Dec, on his word)
+
+His words, as written: "Merge and write for Terminal and also tell him1 year should run this platform without
+problem. Next we will collect all data and focus win rate improvement. maybe sort tp, maybe entry near sl
+because Now AI era all is intelegent so we need supper thinking". Both `test` checks were success on head
+`35a6731` before the merge.
+
+### BLOCK D10 — Linux box, updates to 5.281 (RESTARTS app and sweeper). Given 22:41 UTC; NOT YET PASTED BACK.
+
+```bash
+cd /srv/brotherbot && echo "== D10: update the box to 5.281 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.280" ] || [ "$v" = "5.281" ] ; } && f="$HOME/applog-before-5.281.log" && { [ "$v" = "5.281" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.280 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && git pull --ff-only && grep -q 'VERSION = "5.281"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- the two agent files this box now serves (sha256) --" ; docker compose exec -T app python -c "import httpx; [print(' ', n, httpx.get('http://127.0.0.1:8000/downloads/' + n + '.sha256', timeout=30).text.strip()) for n in ('mt5-reporter.py', 'mt5-compare.py')]" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D10 done ==" ; } || echo "== D10 STOPPED: a check or a step above failed; nothing after it ran =="
+```
+
+- **Correct output:** `running 5.280`, then `app 5.281  sweeper 5.281  head c0f5fa5`, `mt5-reporter.py 0cbc25e1…`
+  (unchanged), `mt5-compare.py e75195d9…` (new), `Traceback lines since the restart: app 0  sweeper 0`,
+  `== D10 done ==`.
+- **Tested** with the docker and git stand-ins and a local server, five situations: normal; run again on 5.281;
+  wrong branch (stops before anything); a pull that brings no 5.281 (stops before the build); a box on 5.279
+  (stops). It is block D9 with the two version numbers moved.
+- **What it hides:** build output is long; `sleep 60` is a wait, not a proof; the two hashes are what the app
+  serves from inside its own container.
+
+### THE NOTE FOR THE TERMINAL WINDOW (given to him to pass on)
+
+```
+FROM THE PLATFORM WINDOW (S) - 15 Dec 2026, 22:33 UTC
+
+Platform 5.281 is merged (merge c0f5fa5). The box update is pending; until Shyam says it is done, the box answers as 5.280.
+
+1. NEW KEY, append-only. GET /api/v1/macro/readings, the US10Y row only, gains:
+   "note_price": {"symbol": "UST10Y", "meaning": "<text>", "bars": {"tf", "state", "newest_bar", "age_min", "limit_min", "source", "why"}}
+   bars.state is LIVE, STALE or NONE. This is the 10-year NOTE's PRICE. It moves OPPOSITE to the yield.
+   Draw it as its own small line under US10Y with the words "note price". Never as the yield, and no arrow or trend from it.
+   It will read NONE until the Windows reporter pushes the note (a later step). Print it as it comes.
+2. CHANGED on the same row: own_bars.state for US10Y is now NONE with a "why" (it was STALE with the age of a note-price bar of 27 Aug). Print the why.
+3. NOT changed: the word in US10Y's "bias" (LIVE / STALE). It belongs to the bias sender on the bot box.
+4. A new candle symbol UST10Y will exist once it is pushed. It is a price series like any other. Do not fold it into US10Y.
+5. Shyam's word: this platform must run one year without a problem. So from your side: no new polling, no faster interval, nothing that adds load. note_price comes in the call you already make. (The year check of the box is not finished: block Y1 is given, not read back.)
+6. Shyam's next direction, NOT a build order: collect all data, then work on win rate. Ideas he named: a shorter TP, an entry nearer the SL. These wait for evidence from the stored tables. Nothing asked of you for it now.
+
+Nothing else is asked of you.
+```
+
+- **His two ideas (shorter TP, entry nearer the SL):** not built, not judged. The paper lanes already store
+  `mfe_r` and `mae_r` per filled limit (`lane_observations`), so a read-only block can count what a nearer TP or
+  a nearer entry WOULD have done, per symbol and side. By the Evidence Authority law that is a hypothesis, never
+  a gate change: only v7's own filled trades may justify one. Offered as the step after the year check.
+
+## D10 READ BACK, THE TERMINAL'S FOUR POINTS, BLOCK W23 (22:51 UTC, 15 Dec)
+
+His paste, the lines asked for: `app 5.281  sweeper 5.281  head c0f5fa5` · `mt5-reporter.py 0cbc25e1…` ·
+`mt5-compare.py e75195d9…` · `Traceback lines since the restart: app 0  sweeper 0` · `== D10 done ==`.
+**5.281 is on the Linux box.** His words: "D10 done, give Windows command for UST10Y_H7."
+
+The Terminal window's note of 15 Dec, as he passed it: 1 FYI Terminal 2.35.0 is on the box, no polling interval
+changed · 2 ASK `/ai/ask.json` should read `chart.terminal_evidence {method_version, as_of, text (max 12,000
+chars)}`, give the text to the model as "the Terminal's display read, not a signal", and answer
+`terminal_evidence: {read: true, chars: N}` · 3 ASK US10Y: a read route with the daily history of the stored
+official 10-year yield (40 values or more, each with its date), or a pushed broker symbol as for DXY · 4 QUESTION
+does the live bridge behind `/chart/candles.json` carry bid and ask on the box. Full text:
+DESKTOPINTERFACE `docs/MESSAGE_TO_PLATFORM_2026-12-15.md` (NOT READ by this window).
+
+What the code says (repo at `c0f5fa5`):
+- **2:** `/ai/ask.json` exists (`app/routers/ai_chart.py`); nothing in `app/` reads `terminal_evidence`. A build. Not
+  built: needs his word.
+- **3:** no route reads the history of `macro_observations` (`DGS10`); `macro/readings` gives the newest value and
+  the one before. A build (small, read-only). Not built: needs his word. The pushed broker symbol is `UST10Y`, the
+  NOTE's PRICE: it must NOT fill a yield field.
+- **4:** `/chart/candles.json` hands on what the bot box's bridge answers and adds `feed`; the route's own code
+  names no bid or ask. What the bridge answers on the box is NOT SEEN: a read-only block can print its keys.
+
+### BLOCK W23 — Windows VPS, administrator PowerShell. CHANGES ONE SETTING, REPLACES ONE FILE, RESTARTS `BrotherBotReporter`. Given 22:51 UTC.
+
+```powershell
+$svc='BrotherBotReporter'; $new='UST10Y_H7'; $d='C:\brotherbot'; $u='https://app.signalmesh.dev/downloads/mt5-compare.py'; $cf='mt5_compare.py'; $co='8dc19c3fb135a6e84537459ff5e007eb284f81677a451ec457fddaa7cd45c933'; $cn='e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781'; $r='HKLM:\SYSTEM\CurrentControlSet\Services\'+$svc+'\Parameters'; $m={ param($t) (("$t" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_***') -replace '(KEY|SECRET|TOKEN|PASSWORD)(\s*[=:]\s*)\S+','$1$2***') }; $h={ param($x) if(Test-Path $x){ (Get-FileHash $x -Algorithm SHA256).Hash.ToLower() } else { 'MISSING' } }; "== W23: ADD $new to BB_CANDLE_SYMBOLS of service $svc, install compare 1.1.3 by hash, then RESTART that one service (CHANGES ONE SETTING, REPLACES ONE FILE, RESTARTS ONE SERVICE) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $q=Get-ItemProperty $r -ErrorAction SilentlyContinue; $e=@($q.AppEnvironmentExtra); $i=-1; for($j=0; $j -lt $e.Count; $j++){ if("$($e[$j])" -like 'BB_CANDLE_SYMBOLS=*'){ $i=$j } }; $st=''+(Get-Service $svc -ErrorAction SilentlyContinue).Status; $p=Join-Path $d $cf; $g=& $h $p; $stop=''; $doC=$false; $doS=$false; $line=''; $names=@(); if(-not $q){ $stop='the settings of '+$svc+' cannot be read (not an administrator window, or no such service)' } elseif($st -ne 'Running'){ $stop='service '+$svc+' is "'+$st+'", not Running' } elseif($i -lt 0){ $stop='no BB_CANDLE_SYMBOLS line in the service settings' } else { $line=''+$e[$i]; $names=@($line.Substring(18).Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }); if($names -contains $new){ 'the list already holds '+$new+': the setting is left as it is' } else { $doS=$true }; if($g -eq $cn){ $cf+'  already the new file' } elseif($g -eq $co){ $doC=$true; $cf+'  is the file this block expects to replace' } else { $stop=$cf+' on this box is neither the old nor the new file (sha256 '+$g+')' }; if((-not $stop) -and (-not $doC) -and (-not $doS)){ $stop='the name is already in the list and the file is already the new one' } }; if((-not $stop) -and $doC){ try { Invoke-WebRequest $u -OutFile ($p+'.new') -UseBasicParsing -ErrorAction Stop } catch { $stop='the download of mt5-compare.py failed ('+$_.Exception.Message+')' }; if(-not $stop){ $g2=& $h ($p+'.new'); if($g2 -ne $cn){ $stop='the downloaded mt5-compare.py has sha256 '+$g2+', not the expected one (is the Linux box on 5.281?)' } } }; if($stop){ Remove-Item ($p+'.new') -ErrorAction SilentlyContinue; 'STOP: '+$stop+'. NOTHING CHANGED.'; if($line){ 'now: '+$line } } else { if($doC){ Copy-Item -Force $p ($p+'.before_W23'); Move-Item -Force ($p+'.new') $p; $cf+'  replaced; the old file is kept as '+$cf+'.before_W23; sha256 now '+(& $h $p) }; if($doS){ $b=Join-Path $d 'symbols_before_W23.txt'; Set-Content -Encoding ASCII $b $line; 'before (saved in '+$b+'): '+$line; $e[$i]='BB_CANDLE_SYMBOLS='+((@($names)+$new) -join ','); Set-ItemProperty -Path $r -Name AppEnvironmentExtra -Value ([string[]]$e) -Type MultiString; $e2=@((Get-ItemProperty $r).AppEnvironmentExtra); 'settings lines before '+$e.Count+'  after '+$e2.Count; 'after : '+(@($e2 | Where-Object { "$_" -like 'BB_CANDLE_SYMBOLS=*' }) -join ' | '); "-- restarting $svc, then waiting 4 minutes for its first contract answers --"; Restart-Service $svc; Start-Sleep 240; 'service '+$svc+' is now: '+(Get-Service $svc).Status; foreach($x in @(Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -match 'mt5_reporter' })){ 'pid '+$x.ProcessId+'  session '+$x.SessionId+'  started '+$x.CreationDate.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC' }; $k=0; foreach($f in @($q.AppStdout,$q.AppStderr | Where-Object { $_ } | Select-Object -Unique)){ if(Test-Path $f){ $k++; $f+'  written '+(Get-Item $f).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss')+' UTC'; $tl=@(Get-Content $f -Tail 600); '-- log lines that name UST10Y, newest last (stamps are this box local time) --'; $a=@($tl | Select-String -Pattern 'UST10Y' | Select-Object -Last 8); foreach($l in $a){ '   '+(& $m $l.Line) }; if($a.Count -eq 0){ '   NONE: the log does not name UST10Y in its last 600 lines' }; '-- the clock offset line, and anything wrong, in the same lines --'; $a=@($tl | Select-String -Pattern 'REFUS|PAUSED|ERROR|Traceback|symbol_select|offset detected' | Select-Object -Last 8); foreach($l in $a){ '   '+(& $m $l.Line) }; if($a.Count -eq 0){ '   none' } } }; if($k -eq 0){ 'the service keeps no log file that this block can find' }; 'UNDO of the setting: the old line is in '+$b } else { 'no restart: only the compare file changed, and no service runs it' } }; "== W23 done ==";
+```
+
+- **Correct output:** `mt5_compare.py  replaced … sha256 now e75195d9…`, `before` / `after :` lines where `after`
+  is the same list with `,UST10Y_H7` at the end, `settings lines before 6  after 6`, `service … Running`, a pid
+  started this minute, then a log line `contract UST10Y: UST10Y_H7 confirmed`.
+- **If the terminal does not offer the name** the UST10Y lines say so (UNDECIDED / HELD, later `symbol_select`):
+  nothing else is harmed; the old list is in `C:\brotherbot\symbols_before_W23.txt` and an undo block follows.
+- **Tested** in PowerShell 7.4.6 with stand-ins, eleven situations: normal; run again; doubled paste (the second
+  run stops); name present and old file (file only, no restart); new file and name absent (setting and restart);
+  unknown file; download fails; wrong download; service stopped; settings unreadable; no symbols line. In every
+  STOP nothing changed (0 restarts, 6 lines, file hash as before). A planted key in the log printed as `***`.
+  Parse check: no PowerShell-7-only operator.
+- **What it hides:** it prints only the symbols line of the settings, never the others; it waits 4 minutes; it
+  reads the last 600 log lines and shows at most 8 that name UST10Y and 8 that look wrong; the V18 reporter is
+  not touched. The name `UST10Y_H7` is the bot side's read of 22 Nov, NOT SEEN by this window.
+
+### HIS TWO MESSAGES WHILE THE SUITE RAN (about 22:55 UTC): THE TERMINAL'S READINESS PAGE
+
+He pasted the Terminal's Readiness page (adapter 2.35.0): Account heartbeat PARTIAL (`••••1228 OFFLINE`, 1 of 2) ·
+Broker position reconciliation NOT VERIFIED · V18 account connectivity WARNING (the account rows carry no role) ·
+Execution safety gates NOT READY, 6 of 6 NOT BUILT, `can_place false` · Live trading readiness NOT READY. Then, as
+written: "Why you did not make all green - NOT BUILT so can make also Execution safety gates — NOT READY 6 of 6
+gates NOT BUILT; can_place false this problem so you can make this all green sir?"
+
+Answer given: the six gates are LOCKS of the Terminal, not faults. NOT BUILT means the Terminal cannot place an
+order, which is what it is meant to be today (its own word: PHASE_1_TO_5_DISPLAY_ONLY). Turning the words green
+without building and testing each gate would be false data; building them makes the Terminal an order sender,
+which is his decision, the Terminal window's work, and against nothing-bypasses-the-council unless designed for
+it. Not this window's to build. What IS this window's on that page: `••••1228 OFFLINE` (NOT READ yet; a dead
+second row of that login is on the open list) and two fields the Terminal says the platform does not send (an
+account role; broker-confirmed positions): builds, his word first.
+
+## W23 READ BACK · HIS APPROVAL · THE BUILD OF 5.282 · BLOCK P1 (23:14 UTC, 15 Dec)
+
+**W23, his paste (Windows clock 23:01:48 UTC):** compare replaced, `sha256 now e75195d9…` · `settings lines before
+6  after 6` · `after :` = the old list with `,UST10Y_H7` at the end · service Running, new pid 7500 started
+23:01:50 UTC (the V18 one, pid 2052, keeps 21 Nov) · log: `contract UST10Y (setting UST10Y_H7, pushing NOTHING
+YET): ASSUMED UST10Y_H7 … [tick 12-16 01:02:00, 1m bar 12-16 01:02:00]`, HELD two cycles, then at 00:05:11 local
+(23:05:11 UTC) `contract UST10Y: UST10Y_H7 confirmed (ASSUMED)` and `pushing UST10Y_H7`; offset +2h agreed by 30
+names, UST10Y_H7 among them. **The terminal offers the name and the reporter pushes it.** One line
+`Traceback (most recent call last):` stands between the 00:00:48 and 00:01:57 local lines: the minute of the
+restart, as at W22. Its body is not in the paste; reading (the stopped process's last words) still NOT PROVEN.
+
+**His words (about 23:07 UTC), in short as written:** "I do not want anything false sir." Point 1: keep the
+existing behaviour. Point 2 `/ai/ask.json` terminal_evidence: "APPROVED TO BUILD" (source, timestamp, direction and
+confidence where available; preserve the original evidence and its provenance; do not invent missing values;
+read-only and non-executable; unvalidated evidence must not trigger trading signals). Point 3 official US 10-year
+yield history: "APPROVED TO BUILD" (FRED DGS10; percent; observation date, retrieval timestamp, source; missing
+observations and weekends handled; never substitute UST10Y price). Point 4 bid/ask: "Before making changes,
+provide proof" (all keys of the bridge, whether bid and ask exist and are current, whether the platform route
+preserves them, timestamp and symbol). Acceptance: one proof block showing the four. "No production deployment
+without approval."
+
+**5.282 built, NOT merged, NOT deployed:** see CHANGELOG. `services/ai_chart.py` (reader, label, answer key),
+`services/yield_history.py` + `GET /api/v1/macro/yield-history`. What the code already says for point 4:
+`services/bridge.fetch_chart_candles` copies `bid`, `ask`, `spread` from the bridge's reply (`body.get(...)`) and
+`/chart/candles.json` hands the dict on: the route PRESERVES them; whether the bridge SENDS them is what P1 reads.
+
+### BLOCK P1 — Linux box, READ-ONLY. Given 23:14 UTC; not yet pasted back.
+
+```bash
+cd /srv/brotherbot && echo "== P1: the chart bridge (bid and ask), UST10Y, the official yield, the account rows, signals per symbol (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; echo "-- 1 and 2. the chart bridge on the bot box: the raw reply, then what the platform hands on --" ; docker compose exec -T app python -c $'import httpx, datetime as dt\nfrom app.database import SessionLocal\nfrom app.services.bridge_config import resolve\nfrom app.services.bridge import fetch_chart_candles, broker_ticker\nc = resolve(SessionLocal()); url = (c.get("url") or "").rstrip("/"); key = c.get("key") or ""\nprint("bridge address configured:", "yes" if url else "NO", "  key set:", "yes" if key else "NO")\nfor sym in ("GOLD", "EURUSD"):\n    print("--", sym, "asked as", broker_ticker(sym), "at", dt.datetime.now(dt.timezone.utc).strftime("%H:%M:%S UTC"))\n    b = None\n    try:\n        r = httpx.get(url + "/candles", headers=({"X-Bridge-Key": key} if key else {}), params={"symbol": broker_ticker(sym), "tf": "1", "n": 3, "live": 1}, timeout=15)\n        b = r.json()\n        print("   RAW reply http", r.status_code, " type", type(b).__name__)\n    except Exception as e:\n        print("   RAW bridge call failed:", type(e).__name__)\n    if isinstance(b, dict):\n        print("   RAW all keys:", sorted(b.keys()))\n        for k in sorted(b.keys()):\n            if not isinstance(b[k], (list, dict)):\n                print("   >", k, "=", "***" if any(w in k.lower() for w in ("key", "secret", "token", "pass")) else str(b[k])[:60])\n        rows = b.get("candles") if isinstance(b.get("candles"), list) else b.get("rows") if isinstance(b.get("rows"), list) else []\n        print("   bars in reply:", len(rows), "  newest bar:", (str(rows[-1])[:200] if rows else "NONE"))\n        print("   bid key in reply:", "bid" in b, "  ask key in reply:", "ask" in b, "  keys that name a time:", [k for k in sorted(b.keys()) if "time" in k.lower() or k.lower().endswith("ts")] or "NONE")\n    d = fetch_chart_candles(sym, "1", 3, url=url, key=key)\n    print("   PLATFORM VIEW (what /chart/candles.json hands on): state", d.get("state"), " bid", d.get("bid"), " ask", d.get("ask"), " spread", d.get("spread"), " last_ts", d.get("last_ts"), " age_s", d.get("age_s"), " error", (str(d.get("error"))[:90] or "none"))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-400 ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=60000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 3. UST10Y (the NOTE's PRICE) as stored, per timeframe --" ; P -c "select tf, count(*) bars, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') newest_utc, round(extract(epoch from (now()-max(ts)))/60) age_min, round(min(close)::numeric,3) lowest_close, round(max(close)::numeric,3) highest_close from candles where symbol='UST10Y' group by tf order by min(case tf when '1m' then 1 when '5m' then 2 when '15m' then 3 when '30m' then 4 when '1h' then 5 when '4h' then 6 else 7 end)" ; echo "-- 4. the official YIELD as stored (FRED DGS10, percent) --" ; P -c "select count(distinct period) days_stored, min(period) oldest, max(period) newest, round(min(value)::numeric,2) lowest, round(max(value)::numeric,2) highest, (select round(value::numeric,2) from macro_observations where series='DGS10' order by period desc, first_seen_at desc limit 1) newest_value, to_char(max(last_seen_at) at time zone 'UTC','MM-DD HH24:MI') last_fetch_utc, string_agg(distinct source, ',') sources, count(*) filter (where value >= 20) not_a_yield from macro_observations where series='DGS10'" ; echo "-- 5. what sits under the name US10Y in the candle table, by level (a yield is under 20, a note price is 50 or more) --" ; P -c "select case when close < 20 then 'YIELD level' when close >= 50 then 'NOTE-PRICE level (old, excluded)' else 'UNKNOWN level' end kind, tf, count(*) bars, to_char(max(ts) at time zone 'UTC','YYYY-MM-DD HH24:MI') newest_utc, round(min(close)::numeric,3) lowest, round(max(close)::numeric,3) highest from candles where symbol='US10Y' group by 1,2 order by 1,2" ; echo "-- 6. the MT5 account rows and their last heartbeat --" ; P -c "select id, case when login in ('52834417','52901228') then login else '****'||right(login,4) end login, status, to_char(last_heartbeat_at at time zone 'UTC','YYYY-MM-DD HH24:MI') last_heartbeat_utc, round(extract(epoch from (now()-last_heartbeat_at))/60) age_min from mt5_accounts order by login, id" ; echo "-- 7. signals the platform heard in 14 days, per symbol and system (ok = approved or executed) --" ; P -c "select symbol, system, count(*) heard, count(*) filter (where status in ('approved','executed')) ok, to_char(max(created_at) at time zone 'UTC','MM-DD HH24:MI') newest_utc from signals where created_at > now() - interval '14 days' group by 1,2 order by 1,2 limit 80" ; echo "== P1 done =="
+```
+
+- **Reads:** 1-2 the bot box's chart bridge for GOLD and EURUSD, 1-minute, 3 bars: every key of the raw reply,
+  every plain value, the newest bar, whether `bid` and `ask` are there, any key that names a time; then what the
+  platform's own reader makes of the same call (state, bid, ask, spread, newest bar time, age) · 3 UST10Y bars
+  per timeframe · 4 the stored DGS10 (days, range, newest, last fetch, source) · 5 what sits under `US10Y` in the
+  candle table by level · 6 the MT5 account rows with their last heartbeat (his question on `••••1228 OFFLINE`)
+  · 7 signals heard in 14 days per symbol and system (his Telegram question).
+- **Tested** with stand-ins: a fake bridge with bid/ask and a tick time; one without; one that refuses the key;
+  no bridge at all; the SQL against the local database; a planted `delete` is refused (`read-only transaction`);
+  a planted key in the reply and in the settings never printed (0 hits; a key-like name prints `***`).
+- **What it hides:** it makes 4 real calls to the bridge (2 raw, 2 through the platform's reader), display only,
+  nothing stored · lines of a Python traceback are cut, only its last line shows · every line is cut at 400
+  characters · logins other than the two named in the constitution print as `****` and four digits · it proves
+  the bridge and the stored data; it CANNOT prove the two new routes, which are not on the box.
