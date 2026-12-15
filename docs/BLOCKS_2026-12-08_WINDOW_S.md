@@ -1187,3 +1187,793 @@ limit was found in `api_v1.py` or `main.py`. NOT SEEN by this window: the Termin
 any of point 4. Point 3 changes a line of 11:57 ("2.32.0, not merged") — by their word it is now on their box.
 On point 5, said to Shyam: the Terminal fills nothing; the holes close only by the candle repair with real MT5
 bars (W18 on or after 12 Dec 00:01 UTC, then his word and a fresh backup). No platform change, no command.
+
+## PR 188 MERGED ON HIS WORD "so marge" (16:35 UTC 9 Dec) — `abb264c`; NOTHING TO DO ON THE BOX
+
+Witnessed before the merge (16:35 UTC): open, draft, head `f3398f5`, base `claude/quirky-davinci-8wvfxd` at
+`429a05f`, three files (two documents and `tests/test_market_state_581.py`), both check runs success, clean.
+Merged as `abb264c`. No platform code in it: the box stays at 5.271 and needs no update for it (its head will
+read `429a05f` until some later pull — that is not a fault).
+
+## THE TERMINAL WINDOW'S SECOND NOTE (pasted by Shyam with the merge word, read 16:34 UTC)
+
+Their words, in short: (1) their box witnessed 16:06 UTC: Terminal 2.32.0 `c1c0649`; 2.33.0 (macro readings by
+the five rules, stress box in the menu bar) is merged there, update pending; (2) stress box first words, 16:06
+UTC: GOLD ELEVATED (1 of 3, GOLD_VOL), SILVER ELEVATED (1 of 3, SILVER_VOL), EURUSD NORMAL (1 of 2), BTC NORMAL
+(1 of 3), US100 ELEVATED (3 of 3, CREDIT_SPREADS); 11 of 18 measured; all symbols 20 NORMAL, 11 ELEVATED, 0
+UNKNOWN; (3) their counter of every GET they send us, 2 h 26 min since start: 5.4 a second, total 48,323, peak
+in flight 15, no answer 48, slower than 5 s: 5. Last 5 min: `/market/candles` 1255, `/market/snapshot` 144,
+`/chart/candles.json` 97, `/trades` 30, `/readyz` 20, `/signals` 19, `/news/state` 19, `/market/desk` 18,
+`/portfolio` 16, `/accounts` 10, `/market/stress` 1. "More than your count of about 2 per second; the
+difference is not explained on our side." About 720 of the 1255 candle reads are the Market Watch asking the
+newest 1m bar of every symbol each 15 s while a browser is open; not changed, needs Shyam's word. (4) Nothing
+asked of us. This closes the three things they owed (version, first words, counter).
+
+**The difference IS explained, by their own numbers (arithmetic, no new reading):** our "about 2 a second"
+(9 Dec morning read: 6,420–7,288 in every hour from 00:00) counted ONE route, `GET /api/v1/market/candles`, in
+hours with NO browser open. Theirs counts EVERY GET with a browser open. Their last five minutes add to 1,629 =
+5.4 a second. Of the 1,255 candle reads, 720 are the Market Watch; 1,255 − 720 = 535 per 5 minutes = 6,420 an
+hour = 1.8 a second — our floor. One word ("requests a second") was carrying two facts: which routes, and
+whether a browser is open.
+
+**NOT SEEN on our box:** what the 48 unanswered and the 5 slow requests were, and whether our log shows any
+5xx or `QueuePool limit` line under this rate (before 5.267 an evening at this rate gave such lines; after it,
+none in the hours read on 9 Dec morning). Block L1 reads it. The stress words of point 2 are the Terminal's
+print of our route; not compared against our page here.
+
+## BLOCK L1 — LINUX BOX, READ-ONLY (given 16:38 UTC 9 Dec; optional; also Job 4's reading)
+
+```
+cd /srv/brotherbot && echo "== L1: the load since the app started, hour by hour, and the memory of app and sweeper (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}' $(docker compose ps -q app sweeper < /dev/null) < /dev/null ; docker inspect -f '{{.Name}} started={{.State.StartedAt}} restarts={{.RestartCount}}' $(docker compose ps -q app sweeper < /dev/null) < /dev/null ; echo "-- the app's own log per HOUR (UTC): all answered requests, GET market/candles, answers 5xx, QueuePool lines, SLOW PAGE lines --" ; docker compose logs -t --no-log-prefix app 2>&1 < /dev/null | awk '{ b=substr($1,1,13); seen[b]=1; if (match($0,/HTTP\/1\.[01]" [0-9][0-9][0-9]/)) { t[b]++; if (substr($0,RSTART+RLENGTH-3,1)=="5") e[b]++; if (index($0,"GET /api/v1/market/candles")) m[b]++ } if (index($0,"QueuePool limit")) q[b]++; if (index($0,"SLOW PAGE")) { s[b]++; n++; slow[n]=substr($0,1,200) } if (index($0,"Traceback")) tb++ } END { for (b in seen) printf "%s  all=%d  market_candles=%d  5xx=%d  queuepool=%d  slow=%d\n", b, t[b], m[b], e[b], q[b], s[b] | "sort"; close("sort"); print "Traceback lines: " tb+0 "   slow pages: " n+0 "; the last 6:"; for (i=(n>6?n-5:1); i<=n; i++) print slow[i] }' ; echo "== L1 done =="
+```
+
+**It changes nothing:** no restart, no write, no row. **Correct output:** `== L1 …`, the box clock, `branch
+claude/quirky-davinci-8wvfxd  head 429a05f  app 5.271`, two memory lines (app, sweeper), two `started=…
+restarts=N` lines, then one line per hour since the app started (about 15:05 UTC) `2026-12-09T15  all=…
+market_candles=…  5xx=…  queuepool=…  slow=…`, then `Traceback lines: N   slow pages: N; the last 6:` with up to
+six lines, then `== L1 done ==`. **Good reads:** restarts 0, 5xx 0, queuepool 0.
+**What this block hides, named:** it reads the app's own log, which begins when the container was created — the
+hours before 15:05 UTC are not in it; a request that never reached the app (stopped before it, on the way) is
+not in it either, so the Terminal's 48 may not show as 5xx here; the first and last hour lines are part hours.
+**Tested here:** `bash -n`; run against stand-in `docker` and `git` with a seven-line stand-in log (three hour
+lines, one 5xx, one QueuePool, one slow page counted right) and with an empty log. The awk program is the one
+of block M2, which ran on the box on 9 Dec, plus the Traceback count. NOT tested here: the real `docker
+compose ps -q app sweeper`.
+
+## L1 READ-BACK (his paste, box clock 16:38:43 UTC 9 Dec; read 16:46 UTC)
+
+| line | what it says | reading |
+|---|---|---|
+| versions | `branch claude/quirky-davinci-8wvfxd  head 429a05f  app 5.271` | as expected (the merge of 188 is not pulled and need not be) |
+| memory | app 924.4 MiB of 11.68 GiB · sweeper 795.8 MiB of 3 GiB | **Job 4 reading:** sweeper at 26.5 % after 1 h 34 min |
+| containers | both started 15:04:28 UTC, `restarts=0` | no restart since D8 |
+| hour 15 (55.5 min) | `all=29899  market_candles=13759  5xx=0  queuepool=0  slow=1` | 9.0 answered requests a second from all senders; candle reads 4.1 a second |
+| hour 16 (38.7 min) | `all=21755  market_candles=10484  5xx=0  queuepool=0  slow=4` | 9.4 a second; candle reads 4.5 a second |
+| slow pages | 15:06:03 `/dashboard` 11.0 s; 16:17:11–16:17:13 four lines, 10.4–11.2 s: `/api/v1/market/snapshot`, `/webhooks/metal/telemetry`, `/webhooks/crypto/telemetry` twice | the first is the cold start after D8; **the four are ONE stall of about 11 s** (different routes, same 3 seconds) |
+| Traceback lines | 15 | **NOT EXPLAINED** — no 5xx stands beside them; D8 read 0 in the first 5 minutes. Next read-only block (L2), after E1 |
+
+- **The Terminal's candle count is confirmed by ours:** they said 1,255 per 5 minutes = 4.2 a second; our log says
+  4.1–4.5. The other 4–5 a second on our side are other routes and other senders (the block did not split them).
+- **At this rate 5.271 gives no 5xx and no `QueuePool limit` line** in 1 h 34 min. That is what was NOT SEEN.
+- **The 16:17 stall:** his shell printed, between the block's lines, `[1]+ Done … scripts/update.sh >
+  update-2.33.0.log … (wd: /srv/signalmesh-terminal)` — the Terminal's update to 2.33.0 ran on this same box and
+  has ended. That it ran at 16:17 and took the processor is likely and NOT PROVEN: the update's own times are not
+  in the paste. Whether the update succeeded: NOT SEEN (theirs).
+- **What my block hid, as named:** hours before 15:04 UTC; requests that never reached the app.
+
+## HIS QUESTION (about 16:44 UTC): "Why EA V18 signal did not recived it is same as pine and what about signalmash v18 indicator alert ?"
+
+Answered from the code and the record, not from the box: EA V18 is the MT5 sensor EA (`BSmt5`, platform arm
+`mt5`). It is not wired like Pine — the brain holds it in shadow (witness only), so an EA signal never becomes a
+trade or an approved message. The platform sends ONE `WATCH ONLY - NOT TRADED` message (5.257, switch
+`sensor_watch` on /telegram, on by default) when an EA row arrives that is the EA's own `event: fired` line or
+the brain's shadow witness, with a side, an entry and a stop (`notify.sensor_watch_message`); a stale one is
+recorded `telegram_skipped`. Nothing arrives → nothing is sent. "Same as Pine": same rules, another price feed;
+parity is an open item. The SignalMesh V18 indicator's message is sent by the Terminal itself (their 2.28.0,
+their word) — the platform sends none and cannot see it. **NOT SEEN today:** whether the EA posted anything this
+week (last record: bot window, 6 Dec — nothing since 3 Dec). Block E1 reads it.
+
+## BLOCK E1 — LINUX BOX, READ-ONLY (given 16:50 UTC 9 Dec)
+
+```
+cd /srv/brotherbot && echo "== E1: what the MT5 sensor EA (EA V18) and Pine posted to the platform in 7 days, and what Telegram did with the EA's (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select d::date as day_utc, count(s.id) filter (where s.system = 'v18') as brain_v18_rows, count(s.id) filter (where s.system = 'v7') as v7_rows, count(s.id) filter (where s.system = 'mt5') as ea_rows, count(s.id) filter (where s.system = 'mt5' and lower(coalesce(s.raw_payload->>'event','')) = 'fired') as ea_fired, count(s.id) filter (where s.system = 'mt5' and lower(coalesce(s.raw_payload->>'decision_path','')) = 'gate:shadowgate') as ea_seen_by_brain_shadow from generate_series((now() at time zone 'UTC')::date - 6, (now() at time zone 'UTC')::date, interval '1 day') d left join signals s on (s.created_at at time zone 'UTC')::date = d::date group by 1 order by 1" -c "select (created_at at time zone 'UTC')::date as day_utc, count(*) as posts_at_the_signal_door, count(*) filter (where lower(coalesce(payload->>'system','')) like '%mt5%') as of_them_labelled_mt5 from webhook_logs where endpoint = '/webhooks/brain/signal' and created_at > now() - interval '7 days' group by 1 order by 1" -c "select to_char(created_at at time zone 'UTC','MM-DD HH24:MI:SS') as ea_row_received_utc, left(signal_id, 34) as row_key, symbol, direction as side, status, coalesce(raw_payload->>'event','') as event, coalesce(raw_payload->>'decision_path','') as decision_path, left(coalesce(raw_payload->>'system',''), 14) as label_sent, (entry is not null and sl is not null) as has_levels from signals where system = 'mt5' order by created_at desc limit 8" -c "select to_char(e.created_at at time zone 'UTC','MM-DD HH24:MI:SS') as telegram_record_utc, s.symbol, e.stage, left(e.detail, 150) as what_happened from signal_events e join signals s on s.id = e.signal_id where s.system = 'mt5' and e.stage like 'telegram_%' order by e.created_at desc limit 8" -c "select to_char(created_at at time zone 'UTC','MM-DD HH24:MI:SS') as brain_row_received_utc, left(signal_id, 34) as row_key, symbol, direction as side, status, left(coalesce(raw_payload->>'sender_system',''), 16) as sender_system, left(coalesce(raw_payload->>'signal',''), 14) as signal from signals where system = 'v18' order by created_at desc limit 6" -c "select coalesce(events->>'sensor_watch', 'key absent (= on)') as sensor_watch_switch, verified as bot_verified, (chat_id <> '') as has_chat, count(*) as users from telegram_settings group by 1, 2, 3 order by 4 desc" < /dev/null ; echo "== E1 done =="
+```
+
+**It changes nothing:** every query runs with `default_transaction_read_only=on`. **Correct output:** the box
+clock; six tables — (1) seven lines, one per UTC day: `brain_v18_rows`, `v7_rows`, `ea_rows`, `ea_fired`,
+`ea_seen_by_brain_shadow`; (2) posts at `/webhooks/brain/signal` per day and how many carried a label with
+`mt5`; (3) the newest 8 EA rows with event, decision_path, label and `has_levels`; (4) the newest 8 Telegram
+records of EA rows (`telegram_sent` / `telegram_skipped` / other) with the sentence; (5) the newest 6 brain
+rows; (6) the `sensor_watch` switch by user state — then `== E1 done ==`.
+**What it hides, named:** only what reached the platform is in it — an EA fire that was never posted, and all of
+the Terminal's indicator, are not. Table 2 has no line for a day without a post. Table 1 counts rows by the
+day they were RECEIVED. A brain row is any `system = v18` row (Pine and the session caller together). No token
+and no chat id is printed.
+**Tested here:** `bash -n`; run through a stand-in `docker` against a local Postgres 16 with the real tables
+(`init_db`) and stand-in rows — three EA rows (fired with levels; closed without; shadow witness), two brain
+rows, one v7 row, two Telegram records, three users — every table printed what was seeded; a `delete` through
+the same door answered `cannot execute DELETE in a read-only transaction`. NOT tested: the box's real rows.
+
+## E1 READ-BACK (his paste, box clock 16:51:27 UTC 9 Dec; read 17:00 UTC)
+
+| table | what it says | reading |
+|---|---|---|
+| rows per day, 3–9 Dec | brain `v18` 15, 12, 5, 7, 7, 6, 5 · v7 2, 3, 0, 0, 3, 6, 6 · EA `mt5` 12, 9, 4, 1, 12, 12, 6 · `ea_fired` 1, 0, 0, 0, 2, 0, 0 · `ea_seen_by_brain_shadow` 0 every day | the EA posts every day (56 rows); the brain's mirror shows NO EA alert in 7 days. **`ea_fired` is not a count of fires — see below** |
+| signal door posts per day | 1,367 (2 Dec, part day) … 6,946 (8 Dec), 5,385 (9 Dec so far); labelled mt5: 21, 127, 55, 13, 34, 68, 85, 39 | the EA's lines arrive; why the door takes thousands of posts a day for a handful of rows was not asked here |
+| newest 8 EA rows | all label `BS-MT5`, no `decision_path`; keys `PB-BUY-…`, `PB-SELL-…`, `SS-BUY-20261209130000`; events placed, executed, closed, cancelled, rejected; two without levels | the EA's own journal, v18's families (pullback, smart scalp) |
+| Telegram records of EA rows | three, all `telegram_sent`, "1 attempted, 1 accepted by Telegram, 0 failed": 7 Dec 00:31:58 US30, 7 Dec 16:00:22 GOLD, 9 Dec 13:15:03 GOLD; each says the signal fired -2.0 h before it was received | three WATCH ONLY messages in 7 days. -2.0 h = the EA stamps broker time, two hours ahead of UTC (the edge `alert_freshness` already names) |
+| newest 6 brain rows | 9 Dec 16:17:35 `PB-BUY-20261209160000` SILVER approved · 15:17:43 `PB-BUY-20261209150000` USDJPY approved · three `SC-` rejected · 8 Dec 14:33:12 `PB-SELL-…` US30 approved; `sender_system` and `signal` empty on all | **Pine alerts reach the brain again** (first since 8 Dec 14:33). The two empty columns: the mirror's row does not carry those keys — my query read keys that are not there |
+| `sensor_watch` switch | key absent (= on): 1 user with a verified bot and chat, 4 without a bot | the switch is on; one Telegram receiver |
+
+- **Why he got no message for the EA's pullbacks:** the rule (`notify.sensor_watch_message`) sends only for a
+  journal line `event: fired` (or the brain's shadow witness). The four newest pullback rows — GOLD 16:45
+  placed, SILVER 16:00 executed, BTC 08:15 placed, USDJPY 06:15 rejected — have no Telegram record. Whether the
+  EA ever posts `fired` for a pullback is NOT SEEN: a row keeps its LAST line only. Block E2 reads the door log.
+- **MY COLUMN WAS WRONG IN ITS NAME:** `ea_fired` tests the row's stored `event`, which every later journal line
+  overwrites. The GOLD row of 9 Dec 13:15 got its WATCH ONLY message and now reads `closed`; the column says 0
+  fired that day. It undercounts and is not to be used. (Tested here only on rows that never moved on.)
+- **ONE MATCH SEEN, NOT A PARITY NUMBER:** SILVER BUY pullback — the EA's row 16:00:03, Pine's
+  `PB-BUY-20261209160000` approved by the brain 16:17:35. One.
+- **NEW FINDING — THE EA'S JOURNAL SAYS placed / executed / closed.** That reads as the EA trading an account of
+  its own. Which account: NOT SEEN. The record said "NOT KNOWN here: whether EA18 trades its own account". If it
+  does, the message head `WATCH ONLY - NOT TRADED` is a false word for those rows (the body's "this message
+  places no order" stays true). To ask the bot window; no change without Shyam's word.
+- **His words with the paste:** "have 2 EA. same pine ea name should contain v18 someting". The platform saw ONE
+  label this week (`BS-MT5`); no name with v18 was printed. Which of his two EAs writes these lines: NOT KNOWN
+  here (the bot window's knowledge). E2 prints `pine_ver` and the key names of the newest EA post.
+- **His words after it:** "we do not need tradingview price because we trade ICmarket eu MT5 and this EA will
+  more right then pine alert. so in future we should not dependt onpine". Said back: the reasoning is sound and
+  it is already his recorded direction (11 Oct, `webhooks.normalize_system`: the MT5 sensor is Pine's successor
+  on the brain's door). Between today and that day: the EA posts to the platform only, not to the brain (the
+  bot window's step, his word, never two senders); "more right than Pine" is not measured — every validated
+  number is Pine's population; two platform changes recorded on 6 Dec are needed before that day (the approved
+  message for a row the EA stored first; the sender named on the row) — his yes and the freeze lifted for them.
+  **Nothing is built or changed on this.**
+
+## BLOCK E2 — LINUX BOX, READ-ONLY (given 17:03 UTC 9 Dec)
+
+```
+cd /srv/brotherbot && echo "== E2: every line the MT5 EA posted to the platform, by signal family and event (7 days), and line by line (12 hours) (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select coalesce(payload->>'system','') as label, coalesce(payload->>'pine_ver','') as pine_ver, coalesce(payload->>'signal','') as signal, coalesce(payload->>'event','') as event, count(*) as posts, count(distinct payload->>'signal_id') as ids from webhook_logs where endpoint = '/webhooks/brain/signal' and lower(coalesce(payload->>'system','')) like '%mt5%' and created_at > now() - interval '7 days' group by 1, 2, 3, 4 order by 1, 2, 3, 4" -c "select string_agg(k, ', ' order by k) as key_names_of_the_newest_ea_post from json_object_keys((select payload from webhook_logs where endpoint = '/webhooks/brain/signal' and lower(coalesce(payload->>'system','')) like '%mt5%' order by created_at desc limit 1)) k" -c "select to_char(created_at at time zone 'UTC','MM-DD HH24:MI:SS') as posted_utc, left(coalesce(payload->>'signal_id',''), 26) as id_sent, coalesce(payload->>'symbol','') as symbol, coalesce(payload->>'signal','') as signal, coalesce(payload->>'event','') as event, coalesce(payload->>'direction','') as side from webhook_logs where endpoint = '/webhooks/brain/signal' and lower(coalesce(payload->>'system','')) like '%mt5%' and created_at > now() - interval '12 hours' order by created_at" < /dev/null ; echo "== E2 done =="
+```
+
+**It changes nothing** (`default_transaction_read_only=on`). **Correct output:** the box clock; three tables —
+(1) the EA's posts of 7 days by label, `pine_ver`, signal family and event, with posts and distinct ids;
+(2) the key NAMES of the newest EA post, no values; (3) every EA line of the last 12 hours in time order
+(posted, id, symbol, signal, event, side) — then `== E2 done ==`. **The question it answers:** does a pullback
+ever arrive as `fired`; is there more than one label or version among the EA's posts.
+**What it hides, named:** only lines that reached the platform; a line older than 12 hours is counted in table
+1 and not listed in table 3; a key the EA does not send prints as an empty cell, not as "absent".
+**Tested here:** `bash -n`; run through the stand-in `docker` against the local Postgres with four stand-in
+posts — the three tables printed what was seeded. NOT tested: the box's real rows.
+
+## E2 READ-BACK (his paste, box clock 17:01:05 UTC 9 Dec; read 17:09 UTC) — WHY THE EA'S PULLBACKS SEND NO MESSAGE
+
+- **One label, one version:** every EA post of 7 days is `BS-MT5`, `pine_ver 18.12`. The payload's `signal` key
+  holds BUY / SELL (not the family); the family is in the id (`PB-`, `SS-`). His words with it: "BrotherSniper
+  Mt5 name maybe" — fits the label; the EA also sends `ea_version` (value not printed by E2; E3 prints it).
+- **Posts by event, 7 days (posts / distinct ids):** placed 248 / 36 · cancelled 85 / 34 · rejected 84 / 26 ·
+  executed 10 / 7 · closed 10 / 6 · **fired 7 / 6**.
+- **THE ANSWER:** in the 12-hour list the only `fired` is `SS-BUY-20261209130000` XAUUSD at 13:15:03 — the
+  WATCH ONLY message of 13:15:03 (E1). No `PB-` id ever shows `fired`: a pullback arrives `placed`, then
+  `executed` / `cancelled` / `rejected`. The rule (`notify.sensor_watch_message`) hears `fired` only, so every
+  EA pullback is silent. Not a fault of delivery; the rule does not cover the EA's pullback lines.
+  (Six `fired` ids in 7 days against three Telegram records: which three have none is NOT SEEN — 5.257, which
+  brought the message, came to the box inside those 7 days.)
+- **THE EA TRADES (its own journal):** XAUUSD smart scalp fired 13:15:03 → executed 13:15:04 → closed 14:30:04
+  (closed again 15:08:19, a repeat); XAGUSD pullback placed 16:00:03 → executed 16:15:03 (again 16:33:11). Key
+  names of its newest post include `lots`, `magic`, `account_mode`, `outcome`, `status`, `trades_today`,
+  `ea_version`, `payload_schema`. So the head `WATCH ONLY - NOT TRADED` is false for such rows. Mode: E3.
+- **Against Pine, 9 Dec since Pine's alerts returned (about 15:00 UTC):** Pine → brain: pullbacks USDJPY 15:00
+  and SILVER 16:00 (E1). The EA: XAGUSD 16:00 (match); no USDJPY line at 15:00; XAUUSD 16:45 and ETHUSD 17:00
+  without a Pine row up to E1's clock (16:51). One of two. CANNOT SEPARATE at this n.
+- **Three oddities of the EA's posts (for the bot window / the EA's author):** the id `PB-BUY-96810400` is sent
+  for BOTH BTCUSD and XAUUSD (the platform splits it into `…~mt5~GOLD`); `placed` is re-posted every 15 minutes
+  (BTCUSD 08:15 → 17:00); SELL ids carry a double dash (`PB-SELL--67222000` — a signed number in the id).
+- **The EA sends broker symbols** (XAUUSD, XAGUSD, BTCUSD); the rows read GOLD, SILVER, BTC.
+- **Asked of Shyam (17:10 UTC), not built:** a WATCH ONLY message at a pullback's first `placed` and at
+  `executed`, and a head line that says what the EA did. It changes who is alerted and what the words say →
+  his yes, and the freeze lifted for it. Recommended after E3.
+
+## BLOCK E3 — LINUX BOX, READ-ONLY (given 17:10 UTC 9 Dec)
+
+```
+cd /srv/brotherbot && echo "== E3: the name, version and account mode the MT5 EA writes on its own lines (7 days) (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select coalesce(payload->>'system','') as label, coalesce(payload->>'ea_version','') as ea_version, coalesce(payload->>'pine_ver','') as pine_ver, coalesce(payload->>'payload_schema','') as payload_schema, coalesce(payload->>'account_mode','') as account_mode, coalesce(payload->>'magic','') as magic, left(coalesce(payload->>'type',''), 16) as type, count(*) as posts, to_char(min(created_at) at time zone 'UTC','MM-DD HH24:MI') as first_utc, to_char(max(created_at) at time zone 'UTC','MM-DD HH24:MI') as last_utc from webhook_logs where endpoint = '/webhooks/brain/signal' and lower(coalesce(payload->>'system','')) like '%mt5%' and created_at > now() - interval '7 days' group by 1, 2, 3, 4, 5, 6, 7 order by 8 desc" < /dev/null ; echo "== E3 done =="
+```
+
+**It changes nothing.** **Correct output:** the box clock; one table — label, `ea_version`, `pine_ver`,
+`payload_schema`, `account_mode`, `magic`, `type`, posts, first and last post (UTC) — a few lines; `== E3 done
+==`. **What it hides:** an empty cell is "not sent or sent empty", the two are not told apart; values are the
+EA's own words, not checked against MT5. **Tested here:** `bash -n`; a run on the local Postgres with stand-in
+posts. NOT tested: the box's real rows.
+
+## NOTE FOR THE TERMINAL WINDOW — THE REQUEST COUNT (given to Shyam 17:10 UTC 9 Dec; their note was pasted a second time, unchanged)
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 17:10 UTC. Your request count is explained and confirmed.
+1. Our "about 2 a second" counted ONE route (market/candles) with no browser open. Your 1,255 minus 720
+   (Market Watch) = 535 per 5 min = 6,420 an hour = that same floor.
+2. Our app log, 15:04–16:38 UTC: candle reads 4.1–4.5 a second (yours: 4.2), about 9 a second from all
+   senders, 0 answers 5xx, 0 pool errors, 0 restarts.
+3. One stall of about 11 s on our side at 16:17:02–16:17:13 UTC (four routes at once). Your 2.33.0 update
+   ran on the same box; if its log shows a build in that minute, that is the cause, and some of your
+   "no answer" may be it. Not proven from our side.
+Nothing asked of you.
+```
+
+## E3 READ-BACK (his paste, box clock 17:12:36 UTC 9 Dec; read 17:19 UTC) — TWO EA BUILDS POST UNDER ONE LABEL
+
+| label | ea_version | pine_ver | schema | account_mode | magic | type | posts | first (UTC) | last (UTC) |
+|---|---|---|---|---|---|---|---|---|---|
+| BS-MT5 | 18.12-mt5.2 | 18.12 | 2 | demo | 180918 | PULLBACK | 330 | 12-02 18:15 | 12-09 17:00 |
+| BS-MT5 | 18.12-mt5.5 | 18.12 | 2 | demo | 180918 | PULLBACK | 100 | 12-02 21:37 | 12-09 17:00 |
+| BS-MT5 | 18.12-mt5.2 | 18.12 | 2 | demo | 180918 | SMART_SCALP | 8 | 12-03 02:45 | 12-09 14:30 |
+| BS-MT5 | 18.12-mt5.5 | 18.12 | 2 | demo | 180918 | SMART_SCALP | 6 | 12-03 03:07 | 12-09 15:08 |
+
+- **Shyam was right ("have 2 EA"):** two builds of the v18.12 EA, `mt5.2` and `mt5.5`, post to the signal door
+  under the same label and the same magic number, both `demo` by their own word, both alive at 17:00 UTC.
+- **Both trade:** the last SMART_SCALP post of `mt5.2` is 14:30 and of `mt5.5` 15:08 — the two `closed` lines of
+  `SS-BUY-20261209130000` in E2 (14:30:04 and 15:08:19) are one close each. Likewise the two `executed` lines of
+  `PB-BUY-96835600` (16:15:03, 16:33:11). On which accounts: NOT SEEN.
+- **So the "repeat" of E2 was not a repeat**, and the open item of the MT5 sensor's repeated posts ("second
+  process or the sensor's own re-send — CANNOT SEPARATE") has a likely answer: two builds. Likely, not proven
+  for those older posts — nobody cut them by `ea_version`.
+- **A PLATFORM WEAKNESS IT SHOWS (not changed):** a row is keyed by signal id and symbol. Two builds send the
+  same id, so ONE row carries two EAs' lines: its status is whichever posted last and its outcome can be a mix of
+  two trades. One row carrying two facts. A fix would read `ea_version` (or the account) into the row's identity
+  — a schema-touching change, Shyam's yes, not during the freeze unless he lifts it.
+- **Values are the EAs' own words**, not checked against MT5.
+
+## NOTE FOR THE BOT WINDOW — THE TWO EA BUILDS (given to Shyam 17:20 UTC 9 Dec)
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 17:20 UTC. Read from our door log (7 days), nothing changed.
+1. TWO EA builds post to /webhooks/brain/signal under ONE label BS-MT5, same magic 180918, both demo:
+   ea_version 18.12-mt5.2 (338 posts) and 18.12-mt5.5 (106 posts), both still posting at 17:00 UTC today.
+2. Both trade: SS-BUY-20261209130000 XAUUSD closed 14:30:04 (mt5.2) and 15:08:19 (mt5.5); PB-BUY-96835600
+   XAGUSD executed 16:15:03 and 16:33:11. They send the SAME signal id, so we store both in one row.
+3. Other things seen: id PB-BUY-96810400 sent for both BTCUSD and XAUUSD; "placed" re-posted every 15 min;
+   SELL ids carry a double dash (PB-SELL--67222000); "fired" is sent for SMART_SCALP only, never PULLBACK.
+4. Our mirror shows NO EA alert at the brain in 7 days (no gate:ShadowGate row).
+ASKED: which build is meant to run, on which accounts do the two trade, and should mt5.2 be stopped?
+Shyam's direction today: in future not to depend on Pine — the EA on IC Markets' own prices.
+```
+
+In point 2 the build named beside each close is read from the last-post times of E3, not from the lines
+themselves (E2 did not print `ea_version` per line).
+
+## THE BOT WINDOW'S FOUR NOTES (17:34, 17:44, 17:50, 18:00 UTC 9 Dec; pasted by Shyam, read 18:01 UTC)
+
+Their full notes: `brother-developer` · docs/MESSAGE_TO_UI_SIDE_2026-12-09_C.md … _G.md (not read by this
+window; what follows is from the paste).
+
+- **Which build:** `18.12-mt5.5` is meant to run (the only build in the EA's repo); `mt5.2` is an older compiled
+  build still loaded. **Where (their Z11, 17:56:12 UTC, by elimination from the logs):** both in
+  `C:\MT5_sensor`, ONE demo account, same 16 symbols, same magic; `mt5.2` = the hidden process started 18 Oct,
+  `mt5.5` = the desktop process started 24 Nov. Their 17:50 guess that a copy sat in v7's terminal is withdrawn
+  (a third MT5 install, not running).
+- **Stop `mt5.2`:** their advice to Shyam is yes, the hidden process only, not on the Fed evening; his decision.
+  Nothing is stopped.
+- **Until then:** every event carries `ea_version`; two populations, never pooled; safe key (symbol, signal_id,
+  ea_version). The EA's events carry no account number.
+- **My three oddities are by construction in the EA's source:** the PULLBACK id holds no symbol; the SELL id is
+  cut one character short (a known fault, fix = recompile on Shyam's word); `placed` is sent each time the limit
+  is placed; `fired` exists only for SMART_SCALP (PULLBACK goes placed, executed, closed).
+- **The EA has ONE door — ours.** It has no line to the brain, so no ShadowGate row can exist. (My note's point
+  4 said the same from our side.) Needed on their side for his direction, not built: one build, a door from the
+  EA to the brain, shadow first, his word before execution.
+- **PINE'S SILENCE IS EXPLAINED (their 18:00, Shyam's word):** the TradingView alerts EXPIRED (two-month life);
+  he made them active again today; TradingView itself runs until 10 January. Last before: SMART_SCALP 7 Dec
+  22:00:08 UTC, PULLBACK 8 Dec 14:33:11 UTC. OIL / US10Y bias rows return only with the next Pine SMART_SCALP.
+  v7's Pine PULLBACK door had no sender in that window — not "no signal". **This corrects two lines of ours
+  today:** "no Pine alert since 8 Dec 14:33" was a missing SENDER, not a quiet market; and the two-day STALE of
+  the US10Y bias has this as its cause.
+- **Asked of us:** (1) per `ea_version`, the symbols posted in 7 days; (2) per `ea_version`, ids with placed or
+  executed and no closed / cancelled yet; (3) the first and the newest Pine-origin row at our door after the
+  gap; (4) do the BTCUSD PULLBACK BUY lines with entry 47069.53 at 17:00:00, 17:15:02, 17:30:00 UTC carry
+  `18.12-mt5.2`; (5) on accounts 52834417 and 52901228, any position, order or deal with magic 180918 or a
+  comment starting `BS18-`: count, first and last time. Block E4 reads them.
+- **Answerable already from E1 (16:51 UTC), given to Shyam:** first brain `v18` row after the gap that is not a
+  session-caller row: `PB-BUY-20261209150000` USDJPY approved, received 15:17:43 UTC; then SILVER 16:17:35; last
+  before the gap `PB-SELL-20261208141500` US30 approved 8 Dec 14:33:12. These are the brain's mirror rows — Pine
+  does not post to us. **Magic is not stored in `trades`; `comment` is.**
+- **Shyam's words under the paste:** "so our 2 V18 will send alert same like pine now". Answered: not yet — one
+  EA in two builds, one door (ours), nothing of it reaches the brain or v7; Telegram hears its SMART_SCALP only.
+
+## BLOCK E4 — LINUX BOX, READ-ONLY (given 18:05 UTC 9 Dec)
+
+```
+cd /srv/brotherbot && echo "== E4: the reads the bot window asked for - the two EA builds in the door log, Pine's rows after the gap, BS18 trades (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; W="endpoint = '/webhooks/brain/signal' and lower(coalesce(payload->>'system','')) like '%mt5%'" ; docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off -c "select coalesce(payload->>'ea_version','') as ea_version, count(*) as posts_7d, count(distinct payload->>'symbol') as symbols, string_agg(distinct payload->>'symbol', ' ' order by payload->>'symbol') as symbol_list from webhook_logs where $W and created_at > now() - interval '7 days' group by 1 order by 1" -c "select ea_version, symbol, id_sent, last_event as newest_line, to_char(first_at at time zone 'UTC','MM-DD HH24:MI') as first_utc, to_char(last_at at time zone 'UTC','MM-DD HH24:MI') as last_utc, lines, executed_lines, ended_lines as closed_or_cancelled_lines from (select coalesce(payload->>'ea_version','') as ea_version, coalesce(payload->>'symbol','') as symbol, left(coalesce(payload->>'signal_id',''), 24) as id_sent, (array_agg(coalesce(payload->>'event','') order by created_at desc, id desc))[1] as last_event, min(created_at) as first_at, max(created_at) as last_at, count(*) as lines, count(*) filter (where payload->>'event' = 'executed') as executed_lines, count(*) filter (where payload->>'event' in ('closed','cancelled')) as ended_lines from webhook_logs where $W and created_at > now() - interval '7 days' group by 1, 2, 3) q where last_event in ('placed','executed') order by ea_version, last_at desc limit 60" -c "select to_char(created_at at time zone 'UTC','MM-DD HH24:MI:SS') as btcusd_line_utc, coalesce(payload->>'ea_version','') as ea_version, left(coalesce(payload->>'signal_id',''), 24) as id_sent, coalesce(payload->>'event','') as event, coalesce(payload->>'entry','') as entry, coalesce(payload->>'lots','') as lots from webhook_logs where $W and payload->>'symbol' = 'BTCUSD' and created_at >= '2026-12-09 16:30+00' order by created_at limit 40" -c "select to_char(created_at at time zone 'UTC','MM-DD HH24:MI:SS') as brain_v18_row_received_utc, left(signal_id, 30) as row_key, symbol, status, left(coalesce(raw_payload->>'system',''), 16) as label_on_row, left(coalesce(raw_payload->>'pine_system',''), 16) as pine_system from signals where system = 'v18' and created_at >= '2026-12-08 12:00+00' order by created_at limit 30" -c "select left(coalesce(payload->>'system',''), 20) as label_at_the_signal_door, count(*) as posts, to_char(min(created_at) at time zone 'UTC','MM-DD HH24:MI:SS') as first_utc, to_char(max(created_at) at time zone 'UTC','MM-DD HH24:MI:SS') as last_utc from webhook_logs where endpoint = '/webhooks/brain/signal' and created_at >= '2026-12-08 12:00+00' group by 1 order by 2 desc limit 12" -c "select case when a.login in ('52834417','52901228') then a.login else 'another account' end as account, count(t.id) as trades_stored, count(t.id) filter (where t.comment like 'BS18-%') as comment_starts_bs18, to_char(min(t.open_time) filter (where t.comment like 'BS18-%') at time zone 'UTC','YYYY-MM-DD HH24:MI') as first_bs18_utc, to_char(max(t.open_time) filter (where t.comment like 'BS18-%') at time zone 'UTC','YYYY-MM-DD HH24:MI') as last_bs18_utc from mt5_accounts a left join trades t on t.account_id = a.id group by 1 order by 1" < /dev/null ; echo "== E4 done =="
+```
+
+**It changes nothing** (`default_transaction_read_only=on`). **Correct output:** the box clock; six tables —
+(1) per `ea_version`: posts, number of symbols, the symbol list (7 days); (2) per build, symbol and id: every
+signal whose NEWEST line is `placed` or `executed`, with first and last time, line count, executed lines and
+closed-or-cancelled lines (an id is reused, so an earlier end can stand before a newer `placed`); (3) every
+BTCUSD line since 9 Dec 16:30 UTC with build, id, event, entry, lots; (4) brain `v18` rows since 8 Dec 12:00
+UTC with the label on the row; (5) the labels at the signal door since then with count, first and last post;
+(6) per account: trades stored and those whose comment starts `BS18-`, first and last — then `== E4 done ==`.
+**What it hides, named:** the magic number is not a column of `trades` — that half of the question cannot be
+answered here; any account other than the two logins named in the constitution prints as "another account"
+(pooled); table 2 stops at 60 lines; table 6 reads `open_time` of what the reporter stored, not MT5; only
+lines that reached the platform exist here.
+**Tested here:** `bash -n`; a run through the stand-in `docker` against the local Postgres with stand-in door
+lines for two builds, one brain row, three accounts and three trades — all six tables printed what was seeded.
+NOT tested: the box's real rows.
+
+## E4 READ-BACK (his paste, box clock 18:04:45 UTC 9 Dec; read 18:14 UTC)
+
+| table | what it says | reading |
+|---|---|---|
+| symbols per build, 7 days | `18.12-mt5.2` 340 posts, 3 symbols: BTCUSD XAGUSD XAUUSD · `18.12-mt5.5` 107 posts, 6: BTCUSD ETHUSD US30 USDJPY XAGUSD XAUUSD | neither posted for 16 symbols; no post without an `ea_version` |
+| newest line placed / executed | mt5.2, 12 ids: XAGUSD `PB-BUY-96835600` EXECUTED 16:00→16:15 · BTCUSD `PB-BUY-96810400` placed 08:15→17:30 (15 lines) · XAUUSD `PB-BUY-96841000` placed 16:45 · nine older ids of 2–8 Dec still ending on `placed` (three of them with 1–2 earlier end lines). mt5.5, 2 ids: XAGUSD `PB-BUY-96835600` EXECUTED 16:33 · USDJPY `PB-BUY-96338800` placed 3 Dec | **each build reports an executed silver BUY with no close line at 18:04.** The old `placed` ids: an order that lapsed without a line, or still pending — NOT KNOWN here |
+| BTCUSD lines since 16:30 | 16:45:01, 17:00:01, 17:15:03, 17:30:01 — all `18.12-mt5.2`, `PB-BUY-96810400` placed, entry 47069.53, lots 0.05 | **the bot window's cross-check holds:** their hidden process logged 17:00:00, 17:15:02, 17:30:00 → the hidden process is `mt5.2`, two witnesses. No line after 17:30:01 up to 18:04 |
+| brain `v18` rows since 8 Dec 12:00 | ten rows, label `BSv18` on every one, `pine_system` empty. `PB-SELL-20261208141500` US30 approved 8 Dec 14:33:12 · three `SC-` rows (9 Dec 00:00, 08:00, 14:30, rejected) · `PB-BUY-20261209150000` USDJPY 15:17:43 · `…160000` SILVER 16:17:35 · `…170000` GOLD 17:17:40 · `…174500` XRP 18:00:17, all four approved | first Pine pullback after the gap: 15:17:43. The session caller's rows carry the same label, so the label is not Pine alone. XRP: the brain approved it; on the platform `XRPUSD` is a retired symbol (3 Sep) — nothing done, noted |
+| labels at the signal door since 8 Dec 12:00 | `NQ-EA` 9,469 · `BS-MT5` 80 · `BSv18` 10 · `BSv7` 9 | the thousands of posts a day at this door are the NRTR EA (`NQ-EA`) — known (`control_checks.signal_arms`). Shyam's "2 EA" = the NRTR EA and BrotherSniper MT5; the latter runs in two builds |
+| trades with comment `BS18-` | 52834417: 0 of 174 · 52901228: 0 of 225 · no third account line | the platform holds only these two accounts: the sensor's demo account is not registered, its trades are in none of our tables. Magic is not a column |
+
+- **Against Pine since the gap (n = 4, CANNOT SEPARATE):** SILVER 16:00 on both; GOLD — the EA placed at 16:45,
+  Pine's id is the 17:00 bar; USDJPY 15:00 and XRP 17:45 Pine only.
+- **For the stop decision (theirs and Shyam's):** `mt5.2` reports an executed silver BUY still open and two
+  pending limits (BTCUSD, XAUUSD). What becomes of them when the hidden process stops is the bot window's to say.
+- **My error of 17:19 corrected:** I told Shyam "you were right: there are two EAs" meaning the two builds. The
+  door shows what he more likely meant as well: two different EAs (`NQ-EA` and `BS-MT5`). Both readings are now
+  said to him.
+
+## NOTE FOR THE BOT WINDOW — ANSWERS FROM E4 (given to Shyam 18:15 UTC 9 Dec)
+
+```
+FROM THE PLATFORM WINDOW — 9 Dec 2026, 18:15 UTC. Answers to your 17:44, 17:50 and 18:00 notes, from our
+door log and tables (read-only block E4, box clock 18:04:45 UTC). Nothing changed on our side.
+1. YOUR CROSS-CHECK HOLDS. BTCUSD PB-BUY-96810400 "placed", entry 47069.53, lots 0.05, arrived at
+   16:45:01, 17:00:01, 17:15:03, 17:30:01 UTC — every line ea_version 18.12-mt5.2. Your hidden process
+   log said 17:00:00, 17:15:02, 17:30:00. So the hidden process is mt5.2: two witnesses now.
+   No BTCUSD line after 17:30:01 up to 18:04.
+2. SYMBOLS POSTED IN 7 DAYS: mt5.2 = BTCUSD XAGUSD XAUUSD (340 posts). mt5.5 = BTCUSD ETHUSD US30 USDJPY
+   XAGUSD XAUUSD (107 posts). Not 16 on either.
+3. IDS WHOSE NEWEST LINE IS placed OR executed (what a stop would leave behind):
+   mt5.2: XAGUSD PB-BUY-96835600 EXECUTED 16:15, no close line. BTCUSD PB-BUY-96810400 placed (15 lines,
+   08:15 to 17:30). XAUUSD PB-BUY-96841000 placed 16:45. Nine older ids still end on "placed" with no
+   cancel or close after it (3 to 8 Dec: XAUUSD 96751900, 96702400, 96400000; BTCUSD 96630400,
+   PB-SELL--96519700, --96344200, --96330700, --96247900; XAGUSD 96271300).
+   mt5.5: XAGUSD PB-BUY-96835600 EXECUTED 16:33, no close line. USDJPY PB-BUY-96338800 placed 3 Dec.
+   So each build reports an executed silver BUY still open at 18:04.
+4. PINE AT OUR DOOR (the brain's mirror rows, label BSv18). Last before the gap: PB-SELL-20261208141500
+   US30 approved, received 8 Dec 14:33:12. First after: PB-BUY-20261209150000 USDJPY approved 9 Dec
+   15:17:43. Then SILVER 16:17:35, GOLD 17:17:40, XRP (PB-BUY-20261209174500) 18:00:17, all approved.
+   The session caller's SC- rows carry the same label BSv18 (three in the gap), so the label alone is not Pine.
+5. MAGIC 180918 / COMMENT "BS18-": our trades table stores no magic number. Comment starting "BS18-":
+   0 of 174 trades on 52834417, 0 of 225 on 52901228. We hold only those two accounts; the sensor's demo
+   account is not registered with us, so its trades are not in our tables at all.
+6. Against Pine since the gap (small, not a verdict): SILVER 16:00 on both; GOLD — EA placed 16:45, Pine's
+   id is the 17:00 bar; USDJPY 15:00 and XRP 17:45 Pine only (the EA posted no USDJPY line today after
+   06:15, and no XRP line in 7 days).
+Nothing asked of you.
+```
+
+Two phrases of that note rest on less than a full read and are marked here: "three in the gap" counts the
+`SC-` rows of 9 Dec before 15:17 (a fourth `SC-` row stands at 8 Dec 14:30:36, before the last Pine row); "no
+XRP line in 7 days" is read from the symbol lists of table 1; "the nine older ids" span 2 Dec 20:00 to 8 Dec
+16:00 by their first lines (the note says 3 to 8 Dec).
+
+## THE BOT WINDOW'S NOTE OF 18:24 UTC (pasted by Shyam, read 18:27 UTC) — TWO OF MY SENTENCES WITHDRAWN
+
+Their full note: `brother-developer` · docs/MESSAGE_TO_UI_SIDE_2026-12-09_H.md (not read here).
+
+- **Their correction 1:** "both processes run the same 16 symbols" was the SAVED profile (16 charts with the
+  EA); what each process has live was not read. Our count stands: `mt5.2` 3 symbols, `mt5.5` 6.
+- **Their correction 2 — "each id is traded twice" is NOT KNOWN.** The EA's source counts an order as its own by
+  magic AND symbol only and cuts the PULLBACK id from the ORDER's comment, so ONE order at the broker can be
+  reported by both builds under one id. Two `executed` lines for silver may be one position or two; only the
+  sensor account's own trade list says. By the same rule each build manages the other's resting orders: a
+  `placed` every 15 minutes with no cancel line may be the two builds working against each other (their
+  reading, not witnessed).
+- **WITHDRAWN, MINE:** (a) to Shyam at 17:19 UTC: "each closed a trade of its own" (the gold smart scalp closed
+  at 14:30 and 15:08); (b) in the E3 and E4 read-backs above: "Both trade" as two trades, and "each build
+  reports an executed silver BUY still open" read as two positions. What the door log shows is two builds each
+  POSTING the line. One position or two: NOT KNOWN here, and the platform cannot know it — the sensor's demo
+  account is not registered with us. Said to Shyam at 18:27 UTC.
+- **State (theirs):** nothing stopped; Shyam's yes / no on stopping the hidden process (`mt5.2`) is open. After a
+  stop `mt5.5` takes over what is left on BTCUSD, XAGUSD, XAUUSD; the nine older `placed` ids would get no
+  cancel line. **On our side that means:** those rows stay `pending` in our record — a display matter (a
+  pending EA row with no later line), not a fault; nothing is proposed for it during the freeze.
+- **His words under the paste:** "so if need to update box so then give command thanks". Answer: no update is
+  needed — the box runs 5.271 (`429a05f`, L1 at 16:38 UTC); every commit since is documents, plus one test file
+  in pull request 188. No command given.
+
+## THE BOT WINDOW SLEEPS TWO WEEKS (their note of 18:45 UTC 9 Dec, pasted by Shyam, read 18:48 UTC)
+
+Their full note: `brother-developer` · docs/MESSAGE_TO_UI_SIDE_2026-12-09_I.md (not read here). By Shyam's word
+to them ("then final update then sleep 2 week sir") that window sleeps until about 23 Dec.
+
+1. Two sensors keep running on ONE demo account: `18.12-mt5.2` (hidden process) and `18.12-mt5.5` (desktop
+   process). Nothing stopped; Shyam did not decide. Split `BS-MT5` rows by `ea_version`, never pool.
+2. If `mt5.5` lines stop and only `mt5.2` remains: the desktop terminal was closed (a Windows sign-out) — the
+   OLD build left alone, not the fix. **Our read for it:** block E4, table 1 and table 3 (which build posts).
+3. **DXY bias:** they read the dated contract `DXY_Z6`, which ends mid-December (about 14 Dec; the broker's day
+   not known). Their pusher has no candle-age check. After that day a DXY row's freshness is not to be trusted
+   on its stamp alone.
+4. OIL / US10Y bias rows return only with a Pine SMART_SCALP alert; none was in our list since the gap.
+5. v7's Pine PULLBACK door (v4) stays ON; its first read moved from 13 Dec to the wake. No sender 8 Dec
+   14:33:12 to 9 Dec 15:17:43 UTC.
+6. Pine ends 10 January. The EA's door to the brain (shadow first) is not built; it starts at the wake.
+
+**What the platform already does about point 3, and what it does not (code read today,
+`macro_readings._witness`):** on `/desk/news-state` and `GET /api/v1/macro/readings` the DXY line says
+`DISAGREE` — "the bias stamp is fresh while the platform's own DXY bars stopped N min ago … do not lean on this
+trend" — whenever the bias is LIVE and our own 15m DXY bars are older than 45 minutes on the market clock. So a
+fresh stamp over dead candles is SAID, if our own DXY bars stop with that contract. **NOT KNOWN:** whether our
+own DXY bars come from `DXY_Z6` (if the reporter reads another DXY symbol, AGREE would stay and tell nothing
+about the sender's candles). **NOT DONE and not proposed in the freeze:** the decision snapshot still accepts
+the DXY bias on its stamp (`scanner.bias_freshness`, 24 h); making the gate read the bars is a gate change —
+Shyam's word, a new version, not a side effect. Said to Shyam at 18:48 UTC: if DISAGREE appears, we decide then.
+
+## HIS WORD OF THE NIGHT (read 21:55 UTC 9 Dec): "Please no auto subscription. when i write then check sir. good night"
+
+Done at once: unsubscribed from pull request 189's activity; the check-in set for 23:14 UTC deleted (it will
+not fire). From now on this window opens a draft pull request and reads its checks only when he writes. The
+last reading stands: pull request 189, head `c810f25`, both checks success, clean, draft (19:10 UTC). The rule
+is carried in the handoff file, §15aw-b (it was written as 15ax; renumbered at the merge of 15 Dec).
+
+## 15 DEC 2026 — HIS PASTE OF THE BOT WINDOW'S THREE NOTES (read 17:31 UTC): "update your repo" AND "have anything update need Terminal write"
+
+His own words in the paste: "Some page updated AI book so update your repo." and "then have anything update need
+Terminal write thanks". Carried by the bot window, his direction of the day: "we do not want more develop now. we
+want system performance and stability" and "Make system stable data automatic server clean old data so can system
+run along." and "Also check what is old pending order."
+
+**Done here, nothing on any box:**
+- **Repo updated.** The box branch had moved to `328e976` (5.279; pull requests 192 to 199 by the macro window and
+  the Trading Academy window). Merged into this window's branch as `6710491`; two documents conflicted and both
+  sides are kept (this window's handoff section is now 15aw-b). Full suite on the merged tree: 2995 passed, 50
+  skipped. **Whether the BOX runs 5.279 is NOT SEEN** (X1 prints it).
+- **Code read, nothing changed** (5.279): who reads the DXY bias row; what the candle route serves; where a real
+  yield comes from. The two notes below hold the result.
+
+**THE DXY FAULT AT OUR END (the bot window's finding, their word; our side read in code only).** From about Fri 11
+Dec 21:00 UTC until their E1 took effect (pusher's first run after 17:18:45 UTC 15 Dec) the DXY bias row was
+stamped fresh from Friday's candles (dead contract `DXY_Z6`). Our 24 h gate reads the stamp, so it passed the row
+as LIVE. **KNOWN-BAD STRETCH:** `lane_observations.macro` and `market_snapshots.macro` rows of that stretch carry
+DXY LIVE with Friday's trend; the brief, the CONTEXT line, the market map and alignment showed it. Nothing is
+edited (append-only); a later study that cuts by DXY excludes the stretch. Whether 5.271's witness word read
+DISAGREE in that time (it does only if our OWN DXY bars also stopped) is NOT SEEN. The macro engine does not read
+the row (it reads our own DXY 1d candles). **This is the case named on 9 Dec ("if DISAGREE appears, we decide
+then"): the gate reading bars instead of the stamp is still a gate change, his word, not built.**
+
+### NOTE FOR THE TERMINAL WINDOW (given to Shyam 15 Dec)
+
+```
+FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026. For the TERMINAL window. Shyam asked: "then have anything update need Terminal write".
+Nothing here is an order. No platform update is needed or planned for any line below (freeze to 6 Jan 2027; his word of today:
+"we do not want more develop now"). Every line is READ IN THE PLATFORM'S CODE at 5.279 (box branch head 328e976).
+Whether the box runs 5.279 and whether each field is FILLED there is NOT SEEN until block X1 (with Shyam now) is read back; I send that.
+
+1. CORRECTIONS TO "NO SOURCE" IN THE BOT WINDOW'S NOTE (for the adviser's 20 points):
+   Item 14, spread. GET /api/v1/market/candles already returns, per bar, "spread" (and "source"). It is the MT5 bar's own
+     spread field as the reporter sent it: MT5 POINTS for that bar, not a live quote, and null where the sender gave none.
+     A LIVE bid/ask or tick does not exist on the platform (its quote block says UNAVAILABLE). So: a per-bar spread HAS a
+     source; a current-tick spread has NO SOURCE. If you print it, name it "spread of the last closed bar, points".
+   Item 15, volume. The same route returns "tick_volume" per bar. It is MT5 TICK volume (a count of price changes), as the
+     bot window says. A 20-bar average is yours to compute from the bars you already hold.
+   Item 17, real 10-year yield. The platform stores the official daily series FRED DFII10 (10-year TIPS real yield), DGS10
+     (10-year yield) and T10YIE (breakeven). GET /api/v1/macro/engine carries them in its "yields" component: inputs
+     "10y yield, 4-week change", "10y REAL yield, 4-week change", "10y REAL yield, level vs 1y", each with value, z, as_of.
+     It is a DAILY official figure, one business day behind at best: print its as_of date, never as live.
+   Item 17, DXY. GET /api/v1/macro/readings (you draw it since 2.33.0). KNOWN-BAD STRETCH, the bot window's finding: from
+     about Fri 11 Dec 21:00 UTC to Tue 15 Dec about 17:30 UTC the DXY bias row was stamped fresh from Friday's candles
+     (dead contract DXY_Z6). The pusher reads DXY_H7 since 17:18:45 UTC today. Whether our own DXY bars also stopped on
+     Friday (the witness word would then have read DISAGREE) is NOT SEEN; X1 reads it.
+   Item 16, news. GET /api/v1/news/calendar returns each event with forecast / previous / actual AS STORED; an empty actual
+     is the true state, not a fault of your reader. Also there: /api/v1/news/state, /news/facts, /macro/scorecard,
+     /macro/reactions. How many past events carry an actual this week is NOT SEEN; X1 counts it.
+   Item 20, TP3. The platform has no third target either. NO SOURCE stands.
+2. OLD PENDING ORDERS. The platform holds only what the sensor EA posted to it (its own journal lines). X1 lists the ids
+   first placed more than 24 h ago whose newest line is still "placed". That is what the EA SAID, not what rests at the
+   broker: only the MT5 Trade tab says that.
+3. STABILITY, ONE REQUEST FOR A NUMBER, not a change: on 9 Dec your Market Watch polling was about 13,000 candle requests
+   an hour at our door with 0 errors. If you change a polling interval for stability, tell me the new figure so I can
+   tell a load change from a fault.
+```
+
+### NOTE FOR THE BOT WINDOW (given to Shyam 15 Dec)
+
+```
+FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026. For the BOT window. Answer to your notes of 17:05, 17:12 and 17:20 UTC.
+Read in the platform's code at 5.279; the box itself is NOT SEEN until block X1 (with Shyam) is read back.
+
+1. WHICH OF OUR READERS USE THE DXY BIAS ROW (all display or journal; none reaches an executor):
+   decision_snapshot (macro field: {"trend", "state": LIVE / STALE / UNKNOWN}) -> journaled into lane_observations by the
+   collector and into market_snapshots, printed by the brief; combined_context (the CONTEXT line); market_map (DXY / US10Y
+   pressure words for GOLD, SILVER, EURUSD, USDJPY); alignment. The macro ENGINE does not read the row: it reads our own
+   DXY 1d candles.
+2. THE KNOWN-BAD STRETCH IS RECORDED AT OUR END: evidence rows written from about Fri 11 Dec 21:00 UTC until your E1 took
+   effect (pusher's first run after 17:18:45 UTC 15 Dec) carry DXY as LIVE with Friday's trend. Nothing is edited or
+   deleted (journal rows are append-only); X1 counts them per day. Any later study that cuts by DXY must exclude that
+   stretch. Send the pusher's own log line when you have it: that minute closes the stretch.
+3. 72 HOURS IS NOT WRONG FOR US. With the true old as_of our gate (24 h, market clock) reads the row STALE = INVALID, which
+   is the Freshness Law's own word. A normal weekend is about 49 h, so 72 never trips on one. The number stays yours and his.
+4. TWO CORRECTIONS TO WHAT YOU TOLD THE TERMINAL (sent to them too): a per-bar SPREAD is served by our candle route (MT5
+   points of the bar, from the reporter; no live tick), and a REAL 10-year yield has a source here (FRED DFII10, daily, in
+   the macro engine's yields component). Filled on the box: NOT SEEN, X1 reads both.
+5. THE DISK. Our service, its database and its containers live at /srv/brotherbot on that machine. X1 measures docker's
+   images / build cache / volumes, the database and its largest tables, and the backups folder. I clean nothing before
+   Shyam reads the numbers and says which line.
+6. HOW OUR OWN DXY CANDLES ARE SOURCED is NOT KNOWN from our code (the reporter holds no DXY mapping); X1 prints the newest
+   bar's source label per timeframe. If it is your bridge's DXY name, our bars also stopped on Friday and need DXY_H7.
+```
+
+### BLOCK X1 — LINUX BOX, READ-ONLY (given 15 Dec; tested here with stand-ins for docker and git against a local Postgres holding seeded rows; a write through the same switch was refused: "cannot execute DELETE in a read-only transaction")
+
+```
+cd /srv/brotherbot && echo "== X1: the DXY row, our own DXY bars, spread and tick volume on gold and silver, the official yields, the calendar's actuals, the disk (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1. bias rows as stored: stamp, its age, and the bot box's live spread --" ; P -c "select symbol, trend, source, to_char(updated_at at time zone 'UTC','MM-DD HH24:MI') as stamped_utc, round((extract(epoch from now()-updated_at)/3600)::numeric,1) as stamp_age_h, spread, to_char(spread_at at time zone 'UTC','MM-DD HH24:MI') as spread_at_utc from market_bias where symbol in ('DXY','US10Y','GOLD','SILVER','XAUUSD','XAGUSD') order by symbol" ; echo "-- 2. the platform's OWN bars of DXY, per timeframe: newest bar, and bars after Fri 11 Dec 20:00 UTC --" ; P -c "select tf, count(*) as bars, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_utc, round((extract(epoch from now()-max(ts))/3600)::numeric,1) as newest_age_h, count(*) filter (where ts > timestamptz '2026-12-11 20:00+00') as bars_after_fri_20utc, (array_agg(source order by ts desc))[1] as newest_source from candles where symbol = 'DXY' group by tf order by tf" ; echo "-- 3. gold and silver bars of the last 24 h: how many carry a spread and a tick volume --" ; P -c "select symbol, tf, count(*) as bars_24h, count(spread) as with_spread, min(spread) as spread_min, max(spread) as spread_max, count(*) filter (where volume > 0) as with_tick_volume, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_utc, (array_agg(source order by ts desc))[1] as newest_source from candles where symbol in ('GOLD','SILVER','XAUUSD','XAGUSD') and tf in ('15m','1h') and ts > now() - interval '24 hours' group by 1, 2 order by 1, 2" ; echo "-- 4. the official daily series as stored (DFII10 = real 10-year yield, DGS10 = 10-year yield, T10YIE = breakeven) --" ; P -c "select series, to_char(max(period),'YYYY-MM-DD') as newest_period, (array_agg(value order by period desc, id desc))[1] as newest_value, count(*) as rows, to_char(max(last_seen_at) at time zone 'UTC','MM-DD HH24:MI') as last_fetch_utc from macro_observations where series in ('DFII10','DGS10','T10YIE','VIXCLS') group by 1 order by 1" ; echo "-- 5. evidence rows per day since 10 Dec: how many were journaled with DXY as LIVE, and with which trend --" ; P -c "select 'lane_observations' as tbl, to_char(created_at at time zone 'UTC','MM-DD') as day_utc, count(*) as all_rows, count(*) filter (where macro->'DXY'->>'state' = 'LIVE') as dxy_live, coalesce(string_agg(distinct macro->'DXY'->>'trend', ' '), '') as dxy_trends from lane_observations where created_at >= timestamptz '2026-12-10 00:00+00' group by 2 union all select 'market_snapshots', to_char(timestamp_utc at time zone 'UTC','MM-DD'), count(*), count(*) filter (where macro->'DXY'->>'state' = 'LIVE'), coalesce(string_agg(distinct macro->'DXY'->>'trend', ' '), '') from market_snapshots where timestamp_utc >= timestamptz '2026-12-10 00:00+00' group by 2 order by 1, 2" ; echo "-- 6. calendar events already past, per day since 8 Dec: how many carry an ACTUAL --" ; P -c "select to_char(event_time at time zone 'UTC','MM-DD') as day_utc, count(*) as events, count(*) filter (where coalesce(actual,'') <> '') as with_actual, count(*) filter (where impact = 'high') as high_impact, count(*) filter (where impact = 'high' and coalesce(actual,'') <> '') as high_with_actual from economic_events where event_time >= timestamptz '2026-12-08 00:00+00' and event_time < now() group by 1 order by 1" ; echo "-- 7. the disk: the whole machine, this folder's backups, docker's own count, the database and its 8 largest tables --" ; df -h / | tail -1 ; du -sh backups 2>/dev/null || echo "backups: NOT READABLE by this user" ; docker system df < /dev/null ; echo "app log, bytes since its container was made: $(docker compose logs --no-log-prefix app 2>&1 < /dev/null | wc -c)" ; P -c "select pg_size_pretty(pg_database_size(current_database())) as database_size" -c "select c.relname as table_name, pg_size_pretty(pg_total_relation_size(c.oid)) as total_size, c.reltuples::bigint as rows_estimate from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by pg_total_relation_size(c.oid) desc limit 8" ; echo "-- 8. old pending orders as the sensor EA reported them: ids of the last 21 days FIRST placed more than 24 h ago whose NEWEST line is still 'placed' (no cancel, no fill, no close after it) --" ; P -c "select ea_version, symbol, id_sent, to_char(first_at at time zone 'UTC','MM-DD HH24:MI') as first_utc, to_char(last_at at time zone 'UTC','MM-DD HH24:MI') as newest_line_utc, lines, entry, lots from (select coalesce(payload->>'ea_version','') as ea_version, coalesce(payload->>'symbol','') as symbol, left(coalesce(payload->>'signal_id',''), 24) as id_sent, (array_agg(coalesce(payload->>'event','') order by created_at desc, id desc))[1] as last_event, (array_agg(coalesce(payload->>'entry','') order by created_at desc, id desc))[1] as entry, (array_agg(coalesce(payload->>'lots','') order by created_at desc, id desc))[1] as lots, min(created_at) as first_at, max(created_at) as last_at, count(*) as lines from webhook_logs where endpoint = '/webhooks/brain/signal' and lower(coalesce(payload->>'system','')) like '%mt5%' and created_at > now() - interval '21 days' group by 1, 2, 3) q where last_event = 'placed' and first_at < now() - interval '24 hours' order by first_at limit 40" ; echo "== X1 done =="
+```
+
+Eight reads: (1) bias rows DXY / US10Y / GOLD / SILVER with stamp age and the bot box's spread; (2) our own DXY
+bars per timeframe, newest bar, bars after Fri 11 Dec 20:00 UTC, source label; (3) gold and silver bars of 24 h
+with a spread and a tick volume; (4) DFII10 / DGS10 / T10YIE / VIXCLS as stored; (5) evidence rows per day with
+DXY as LIVE; (6) past calendar events with an actual; (7) the disk: machine, backups folder, docker's count, app
+log bytes, database and its 8 largest tables; (8) EA ids first placed over 24 h ago whose newest line is still
+`placed`. **What it hides:** the size of docker's container log FILES (root only; the app log is counted as
+bytes of text instead); anything on the disk outside docker and this folder; what rests at the broker (read 8
+is what the EA said); the Terminal's and the brain's own stores; symbols under other names than those listed.
+**Read 8 was first written with "newest line older than 24 h" — that would have hidden an order the EA repeats
+every bar (E4 saw one repeated each 15 min); corrected before it was given.**
+
+**Not cleaned, not proposed yet:** no row, image, log or backup is removed before X1's numbers are read and he
+names the line. By code: the sweeper prunes 1m candles only (`candle_1m_retention_days`); `scripts/backup.sh`
+keeps 7 verified nightly dumps; `docker-compose.yml` sets no size limit on container logs; nothing prunes
+`webhook_logs`. Each is a candidate for "clean old data by itself", none is decided.
+
+**Still owed from before:** W18 (candle repair dry run, guarded for 12 Dec 00:02 UTC) — whether it ran is NOT
+SEEN; the 15 Traceback lines of L1 (block L2 not written); his yes or no on the EA pullback WATCH message.
+
+## X1 READ-BACK (his paste; box clock 17:52:42 UTC 15 Dec; read 17:59 UTC)
+
+| read | what it says | reading |
+|---|---|---|
+| head | branch `claude/quirky-davinci-8wvfxd`, head `328e976`, app 5.279 | **the box runs 5.279** — witnessed |
+| 1 bias rows | DXY bullish, `market_engine`, stamped 17:30; GOLD bearish spread 0.11; SILVER bearish 0.012; **US10Y bearish stamped 12-15 14:15**, spread stamp 08-28 | 17:30 is the first pusher run after the bot box's switch (17:18:45) by their word. **US10Y has a row stamped today** though the Terminal draws it RETIRED: what feeds it is NOT KNOWN — asked of the bot window |
+| 2 own DXY bars | every timeframe ends Fri 11 Dec (1m 21:59, 15m 21:45, 1h 21:00, 1d the bar stamped 10 Dec 22:00); source `mt5:52834417` | **OUR OWN DXY BARS STOPPED AT FRIDAY'S CLOSE AND NONE CAME SINCE.** They come from our reporter on that account, not from the bot's bridge. By code the reporter pushes the broker names in `BB_CANDLE_SYMBOLS` and our door folds a dated contract onto `DXY` (`webhooks.canonical_symbol`; `DXY_H7` folds the same, checked here) |
+| 3 gold, silver 24 h | GOLD 15m 91/91 with spread (5 to 50) and tick volume, 1h 22/22; SILVER 91/91 (2 to 20), 22/22 | **per-bar spread and tick volume are FILLED**, in MT5 points |
+| 4 official series | DFII10 2.79 (11 Dec), DGS10 4.88 (11 Dec), T10YIE 2.08 (14 Dec), VIXCLS 24.61 (14 Dec); fetched today | **the real 10-year yield is stored.** Newest is Friday's; whether Monday's is late or simply not published yet is NOT KNOWN |
+| 5 evidence rows | every row of every day carries DXY as LIVE (weekend too: market clock); trends "bullish neutral" on 10 Dec, "bullish" from 11 Dec; lane rows 12,762 / 12,528 / 3,552 / 3,948 / 12,648 / 9,296; snapshots 27 / 27 / 2 / 2 / 27 / 27 | the stretch's rows all say bullish; the first live row (17:30) says bullish too. What a live trend would have said on Monday is NOT KNOWN: the stretch stays excluded |
+| 6 calendar | 133 events past since 8 Dec, **0 with an actual**; 28 high-impact, 0 with an actual | the actual is empty on the calendar route — the open fault ("no one fix this macro news actual"), unchanged |
+| 7 disk | 193G, 98G used, 95G free (51%); `backups` 28G; docker images 27.12GB (5.5 reclaimable), volumes 21.31GB, build cache 12.25GB (9.6 reclaimable), containers 144.5MB; app log 174 MB; database 10 GB | 28 + 27 + 21 + 12 = about 88 of the 98G: this is where the bot window's "other 94 GB" lies. Docker's lines count every project on the machine. **No pressure** |
+| 7 tables | `sh_bars` 2,266 MB, `sh_candidates` 2,243, `metal_telemetry` 1,590, `candles` 1,083, `ch_candidates` 961, `lane_observations` 695, `webhook_logs` 362, `ch_candles` 162 | Stock Hunter holds 4.5 of the 10 GB. By code: `sh_bars` 5m pruned at 400 days, `metal_telemetry` at 14 days, 1m candles at 90 days; `sh_candidates`, `ch_candidates`, `lane_observations`, `webhook_logs` have no pruner |
+| 8 old pending | 40 rows = the list's limit (later ids hidden); 36 `mt5.2`, 4 `mt5.5`; first placed 25 Nov to 14 Dec; 13 with one line | two repeated to this morning and far from the other entries: XAUUSD `PB-SELL--67216600` 4346.7 (114 lines, last 15 Dec 04:30) and XAGUSD `PB-SELL--67217500` 73.185 (56 lines, last 03:15). The EA's word, not the broker's |
+
+**What follows from read 2, by code (pages NOT SEEN):** the macro engine's dollar input reads our DXY 1d bars and has
+no age check there (`macro_engine`, "DXY 1d candles (own store)") — its newest bar is Friday's; `reaction.macro_feed_health`
+(Admin · Data) names a macro leg STALE after 120 minutes; 5.271's witness word reads DISAGREE while the bias is LIVE and
+our 15m DXY bars are older than 45 minutes — so since Monday's open the platform SAID it on two pages and alerted
+nobody. And from 17:30 today DISAGREE is said about a bias that is live again, until our own bars return.
+
+**The remedy is one setting on the Windows box, NOT GIVEN:** the new contract's name in the reporter's symbol list
+and a reporter restart — his word first, and first the live state (W19). Known property, named: after the switch
+the reporter's lookback rewrites the newest stored DXY bars with the new contract's prices (same key symbol, tf,
+ts), as at every roll before.
+
+**"Clean old data by itself" — my reading for him:** nothing needs deleting today (95G free). Two candidates for a
+later decision, each after its own listing: the `backups` folder (28G; the nightly script keeps 7 dumps — what else
+lies there is NOT SEEN) and docker's build cache (9.6G reclaimable, shared with the Terminal's builds). Evidence
+tables are the system's memory (V7 plan) and are not candidates.
+
+### SECOND NOTE FOR THE TERMINAL WINDOW (written 18:03 UTC 15 Dec)
+
+```
+FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026, second note. For the TERMINAL window. Block X1 was read on the platform box
+(box clock 17:52:42 UTC, app 5.279, head 328e976). This replaces every "NOT SEEN" of my first note. Nothing asked of you.
+
+1. SPREAD AND TICK VOLUME ARE FILLED. Last 24 h: GOLD 15m 91 of 91 bars and 1h 22 of 22 carry a spread and a tick volume; SILVER
+   the same (91 of 91, 22 of 22). Source label mt5:52834417. The spread is in MT5 POINTS of that bar (gold 5 to 50, silver 2 to 20
+   in that day), not a price difference and not a live quote.
+2. THE REAL 10-YEAR YIELD IS STORED. FRED DFII10 = 2.79 for 11 Dec; DGS10 = 4.88 for 11 Dec; T10YIE = 2.08 for 14 Dec; all fetched
+   today. Daily official figures: print the date beside them.
+3. THE CALENDAR'S ACTUAL IS EMPTY. Of 133 events already past since 8 Dec, 0 carry an actual (0 of 28 high-impact). On
+   /api/v1/news/calendar an actual has NO SOURCE today. Print it as missing, never as "no surprise".
+4. DXY. The bias row is live again: stamped 17:30 UTC, bullish (first run after the bot box's switch to DXY_H7). But THE PLATFORM'S
+   OWN DXY BARS STOPPED on Fri 11 Dec 21:59 UTC and none arrived since (same dead contract at our reporter). So DXY candles from
+   /api/v1/market/candles end on Friday, and the macro-readings witness word will read DISAGREE until our reporter is moved to the
+   new contract. That is ours to fix, on Shyam's word; it is not a fault of your reader.
+5. US10Y. Our bias row for US10Y was stamped today 14:15 UTC (bearish). You draw it RETIRED. Do not change that on this row: what
+   feeds it is NOT KNOWN here and is asked of the bot window.
+6. OLD PENDING ORDERS, as the sensor EA reported them: 40 ids shown (my list stops at 40, so later ones are hidden), first placed
+   25 Nov to 14 Dec, newest line still "placed". This is the EA's word, not the broker's.
+```
+
+### SECOND NOTE FOR THE BOT WINDOW (written 18:03 UTC 15 Dec)
+
+```
+FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026, second note. For the BOT window. Block X1 read on the platform box at
+17:52:42 UTC (app 5.279). Nothing here is an order.
+
+1. THE STRETCH'S END AT OUR END: our DXY row reads stamped 17:30 UTC, bullish, source market_engine. By your word that is the
+   first DXY_H7 run. Your pusher's own log line still closes it. Every evidence row since 10 Dec carries DXY as LIVE, and from
+   11 Dec on always "bullish": 14 Dec 12,648 lane rows and 27 snapshots, 15 Dec (to 17:52) 9,296 and 27. The first live row says
+   bullish too; what a live trend would have said on Monday is NOT KNOWN, so the stretch stays excluded.
+2. OUR OWN DXY BARS ALSO STOPPED: source mt5:52834417 (our reporter on that account), newest 1m bar Fri 11 Dec 21:59 UTC, newest
+   1h 21:00, nothing since. (Your bridge's newest 1h was 20:00: my reading, your bridge drops the forming bar.) Our reporter's
+   symbol list is read next (block W19, with Shyam); our door folds DXY_H7 onto DXY the same way it folded DXY_Z6.
+3. A QUESTION: our US10Y bias row was stamped today 14:15 UTC, bearish, source market_engine; its spread stamp is 28 Aug. Which
+   candles feed it, and how old is their newest bar? If it is a dated contract it is the same fault class as DXY.
+4. THE DISK (the machine: 193G, 98G used, 95G free): /srv/brotherbot/backups 28G; docker images 27.1G, volumes 21.3G (our
+   database is 10G of that), build cache 12.3G; docker counts every project on the machine, the Terminal's included. Nothing
+   cleaned. There is no pressure at 51%.
+5. OLD PENDING ORDERS, as the sensor EA told our door: 40 ids shown (the list stops at 40), 36 from mt5.2 and 4 from mt5.5, first
+   placed 25 Nov to 14 Dec, newest line still "placed"; 13 of them have one line only. Two are repeated to this morning and stand
+   far from every other entry in the list: XAUUSD PB-SELL--67216600 at 4346.7, 0.01 lot, 114 lines, last 15 Dec 04:30 UTC, and
+   XAGUSD PB-SELL--67217500 at 73.185, 0.02 lot, 56 lines, last 15 Dec 03:15 UTC, both mt5.2. Whether any of the 40 rests at
+   the broker: only that terminal's Trade tab says.
+6. THE CALENDAR'S ACTUAL: 0 of 133 past events since 8 Dec carry one (0 of 28 high-impact).
+```
+
+### BLOCK W19 — WINDOWS VPS, POWERSHELL, READ-ONLY (given 15 Dec; parsed and run here in PowerShell 7.4 on Linux with stand-ins for processes, services, registry and tasks, with fake keys planted in a command line, a file, a service's settings, a task and a log line — none was printed. NOT run on Windows PowerShell 5.1.)
+
+```
+$d='C:\brotherbot'; $m={ param($t) (("$t" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_***') -replace '(KEY|SECRET|TOKEN|PASSWORD)(\s*[=:]\s*)\S+','$1$2***') }; "== W19: how the candle reporter is started and which symbols it is told to push (READ-ONLY; prints the symbol settings, never a key) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; "-- 1. python processes running mt5_reporter --"; $y=@(Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' }); $u=@($y | Where-Object { -not $_.CommandLine }).Count; $p=@($y | Where-Object { $_.CommandLine -match 'mt5_reporter' }); 'python processes: '+$y.Count+'   command line not readable by this user: '+$u; if($p.Count -eq 0){ 'NONE SEEN RUNNING mt5_reporter' }; foreach($x in $p){ 'pid '+$x.ProcessId+'  session '+$x.SessionId+'  parent '+$x.ParentProcessId+'  started '+$x.CreationDate.ToUniversalTime().ToString('yyyy-MM-dd HH:mm')+' UTC  '+(& $m $x.CommandLine) }; "-- 2. files in $d that set the symbol list (only the BB_CANDLE / BB_PUSH lines) --"; $n=0; foreach($f in @(Get-ChildItem $d -File -Force | Where-Object { $_.Extension -in '.cmd','.bat','.ps1','.env','.ini','.json','.xml' })){ foreach($h in @(Select-String -Path $f.FullName -Pattern 'BB_CANDLE_SYMBOLS|BB_CANDLE_TFS|BB_PUSH_CANDLES')){ $n++; $f.Name+'  (written '+$f.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC)  line '+$h.LineNumber+': '+(& $m $h.Line.Trim()) } }; if($n -eq 0){ 'NO FILE HERE SETS THEM' }; "-- 3. the same settings in the environment --"; foreach($s in 'User','Machine'){ foreach($k in 'BB_CANDLE_SYMBOLS','BB_CANDLE_TFS','BB_PUSH_CANDLES'){ $v=[Environment]::GetEnvironmentVariable($k,$s); if($v){ $s+'  '+$k+' = '+$v } else { $s+'  '+$k+'  NOT SET' } } }; "-- 4. services whose program or folder names the reporter --"; $n=0; foreach($s in @(Get-CimInstance Win32_Service)){ $r='HKLM:\SYSTEM\CurrentControlSet\Services\'+$s.Name+'\Parameters'; $q=$null; if(Test-Path $r){ $q=Get-ItemProperty $r -ErrorAction SilentlyContinue }; $a=''+$s.PathName; if($q){ $a=$a+' '+$q.Application+' '+$q.AppParameters+' '+$q.AppDirectory }; if($a -match 'mt5_reporter|brotherbot'){ $n++; $s.Name+'  '+$s.State+'  '+$s.StartMode; if($q){ '   runs '+(& $m ($q.Application+' '+$q.AppParameters))+'   in '+$q.AppDirectory; foreach($e in @($q.AppEnvironmentExtra)){ if($e -match '^BB_CANDLE|^BB_PUSH'){ '   env '+$e } } } } }; if($n -eq 0){ 'NO SERVICE NAMES IT' }; "-- 5. scheduled tasks that name the reporter --"; $t=@(schtasks /Query /FO CSV /V 2>$null | ConvertFrom-Csv | Where-Object { $_.'Task To Run' -match 'reporter|brotherbot' }); if($t.Count -eq 0){ 'NO TASK NAMES IT' }; foreach($x in $t){ $x.TaskName+'  '+$x.Status+'  last run '+$x.'Last Run Time'+'  result '+$x.'Last Result'+'  runs '+(& $m $x.'Task To Run') }; "-- 6. the newest log files in $d and their last lines that name DXY --"; $l=@(Get-ChildItem $d -File | Where-Object { $_.Extension -in '.log','.txt' -and $_.LastWriteTimeUtc -gt (Get-Date).ToUniversalTime().AddDays(-2) } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 4); if($l.Count -eq 0){ 'NO LOG OR TEXT FILE WRITTEN IN THE LAST 2 DAYS' }; foreach($f in $l){ $f.Name+'  '+[math]::Round($f.Length/1MB,1)+' MB  written '+$f.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC'; $g=@(Get-Content $f.FullName -Tail 4000 | Select-String -Pattern 'DXY' | Select-Object -Last 4); if($g.Count -eq 0){ '   no line names DXY in its last 4000 lines' }; foreach($h in $g){ '   '+(& $m $h.Line) } }; "== W19 done =="
+```
+
+Six reads: python processes running the reporter; the files in `C:\brotherbot` that set `BB_CANDLE_SYMBOLS` /
+`BB_CANDLE_TFS` / `BB_PUSH_CANDLES` (those lines only); the same in the user and machine environment; services
+and scheduled tasks that name the reporter; the newest log or text files there and their last lines naming DXY.
+**What it hides:** a reporter started from another folder or by another user (a command line this user may not
+read is counted, not shown); a setting typed into a window by hand and never saved; logs kept outside
+`C:\brotherbot`; anything a key-shaped word is masked in (`bb_***`, `KEY=***`).
+
+## W19, FIRST TRY: THE PASTE LANDED TWICE, NOTHING RAN (his paste, read 18:35 UTC 15 Dec)
+
+PowerShell answered `Unexpected token '$d='C:\brotherbot'' in expression or statement` at char 3530: the block was
+in the window twice on one line, the second copy glued to the first's last quote. A parser error means no part of
+it ran. Reproduced here (two copies glued: the same error, at offset 3529). **W19b = the same block with one `;`
+at its end**, so a doubled paste parses and simply reads twice (parsed here single and doubled). Not a new read.
+
+```
+$d='C:\brotherbot'; $m={ param($t) (("$t" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_***') -replace '(KEY|SECRET|TOKEN|PASSWORD)(\s*[=:]\s*)\S+','$1$2***') }; "== W19: how the candle reporter is started and which symbols it is told to push (READ-ONLY; prints the symbol settings, never a key) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; "-- 1. python processes running mt5_reporter --"; $y=@(Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' }); $u=@($y | Where-Object { -not $_.CommandLine }).Count; $p=@($y | Where-Object { $_.CommandLine -match 'mt5_reporter' }); 'python processes: '+$y.Count+'   command line not readable by this user: '+$u; if($p.Count -eq 0){ 'NONE SEEN RUNNING mt5_reporter' }; foreach($x in $p){ 'pid '+$x.ProcessId+'  session '+$x.SessionId+'  parent '+$x.ParentProcessId+'  started '+$x.CreationDate.ToUniversalTime().ToString('yyyy-MM-dd HH:mm')+' UTC  '+(& $m $x.CommandLine) }; "-- 2. files in $d that set the symbol list (only the BB_CANDLE / BB_PUSH lines) --"; $n=0; foreach($f in @(Get-ChildItem $d -File -Force | Where-Object { $_.Extension -in '.cmd','.bat','.ps1','.env','.ini','.json','.xml' })){ foreach($h in @(Select-String -Path $f.FullName -Pattern 'BB_CANDLE_SYMBOLS|BB_CANDLE_TFS|BB_PUSH_CANDLES')){ $n++; $f.Name+'  (written '+$f.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC)  line '+$h.LineNumber+': '+(& $m $h.Line.Trim()) } }; if($n -eq 0){ 'NO FILE HERE SETS THEM' }; "-- 3. the same settings in the environment --"; foreach($s in 'User','Machine'){ foreach($k in 'BB_CANDLE_SYMBOLS','BB_CANDLE_TFS','BB_PUSH_CANDLES'){ $v=[Environment]::GetEnvironmentVariable($k,$s); if($v){ $s+'  '+$k+' = '+$v } else { $s+'  '+$k+'  NOT SET' } } }; "-- 4. services whose program or folder names the reporter --"; $n=0; foreach($s in @(Get-CimInstance Win32_Service)){ $r='HKLM:\SYSTEM\CurrentControlSet\Services\'+$s.Name+'\Parameters'; $q=$null; if(Test-Path $r){ $q=Get-ItemProperty $r -ErrorAction SilentlyContinue }; $a=''+$s.PathName; if($q){ $a=$a+' '+$q.Application+' '+$q.AppParameters+' '+$q.AppDirectory }; if($a -match 'mt5_reporter|brotherbot'){ $n++; $s.Name+'  '+$s.State+'  '+$s.StartMode; if($q){ '   runs '+(& $m ($q.Application+' '+$q.AppParameters))+'   in '+$q.AppDirectory; foreach($e in @($q.AppEnvironmentExtra)){ if($e -match '^BB_CANDLE|^BB_PUSH'){ '   env '+$e } } } } }; if($n -eq 0){ 'NO SERVICE NAMES IT' }; "-- 5. scheduled tasks that name the reporter --"; $t=@(schtasks /Query /FO CSV /V 2>$null | ConvertFrom-Csv | Where-Object { $_.'Task To Run' -match 'reporter|brotherbot' }); if($t.Count -eq 0){ 'NO TASK NAMES IT' }; foreach($x in $t){ $x.TaskName+'  '+$x.Status+'  last run '+$x.'Last Run Time'+'  result '+$x.'Last Result'+'  runs '+(& $m $x.'Task To Run') }; "-- 6. the newest log files in $d and their last lines that name DXY --"; $l=@(Get-ChildItem $d -File | Where-Object { $_.Extension -in '.log','.txt' -and $_.LastWriteTimeUtc -gt (Get-Date).ToUniversalTime().AddDays(-2) } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 4); if($l.Count -eq 0){ 'NO LOG OR TEXT FILE WRITTEN IN THE LAST 2 DAYS' }; foreach($f in $l){ $f.Name+'  '+[math]::Round($f.Length/1MB,1)+' MB  written '+$f.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC'; $g=@(Get-Content $f.FullName -Tail 4000 | Select-String -Pattern 'DXY' | Select-Object -Last 4); if($g.Count -eq 0){ '   no line names DXY in its last 4000 lines' }; foreach($h in $g){ '   '+(& $m $h.Line) } }; "== W19 done ==";
+```
+
+## THE BOT WINDOW'S NOTE OF 18:22 UTC 15 DEC (pasted by Shyam, read 18:35 UTC)
+
+1. They withdraw "NO SOURCE" for spread and the real yield (their error, said by them).
+2. **US10Y is not fed by candles** (read in their `push_bias.py`, not witnessed on their box today): the row comes
+   from a fallback that takes Pine's own `yield_dir` from the newest journal decision carrying the macro fields, with
+   `as_of` = that decision's time. 14:15 fits (a candle-fed row is stamped :00 or :30). **The fallback row sends no
+   source field.** Checked in our code (`webhooks.py`, the bias ingest: `if item.get("source"): bias.source = …`):
+   a row sent without a source KEEPS the label it had — so `market_engine` and the 28 Aug spread on our US10Y row
+   are left over from August. **ONE ROW, TWO ORIGINS, ONE LABEL: the label is false for today's row.** Theirs to
+   send a source (on Shyam's list since 9 Dec, not built); ours to stop keeping an old label when none is sent —
+   a change to the ingest, his word, after the freeze. Until then the Terminal's RETIRED for US10Y is the honest word.
+3. The stretch's end at our end stands (row stamped 17:30); the pusher's log line is asked of Shyam.
+4. 72 h stays; their check waits for their next planned brain update.
+5. The disk: they withdraw their machine-wide line; nothing to clean on their side.
+6. The two far pending orders are from `mt5.2` (the hidden sensor terminal); the double dash in `PB-SELL--` is that
+   build's known SELL id fault. The Trade tab picture is asked of Shyam again.
+
+## W19 READ-BACK (his paste; the Windows box's clock 18:46:00 UTC 15 Dec; read 18:47 UTC)
+
+| read | what it says | reading |
+|---|---|---|
+| 1 processes | 5 python, all command lines readable; two run `C:\brotherbot\mt5_reporter.py`, both session 0, both started 2026-11-21 17:03 UTC | two reporter services, up since 21 Nov |
+| 2 files | no file in `C:\brotherbot` sets the symbol list | the list is not in a file |
+| 3 environment | Machine `BB_CANDLE_SYMBOLS = XAUUSD,XAGUSD,DXY_U6,UST10Y_U6`, `BB_PUSH_CANDLES = 1`; User none | **a leftover from the summer**, overridden for the candle service by its own settings. `BrotherBotReporterV18` sets no list of its own, so it inherits this one (it pushes no candles, `BB_PUSH_CANDLES=0`; by code the list still feeds its clock witnesses and symbol specs). Named, no action |
+| 4 services | **`BrotherBotReporter`** Running, Auto: `BB_PUSH_CANDLES=1`, seven timeframes, **30 symbols with `VIX_Z6` and `DXY_Z6`**. `BrotherBotReporterV18` Running, `BB_PUSH_CANDLES=0` | **the dead contract's name is in the candle service's own settings (NSSM, registry).** `VIX_Z6` is a December contract too: whether it still prints is NOT SEEN |
+| 5 tasks | `BBCompareDaily` last run 15 Dec 03:10 local, result 1; **`BBRepair` last run 9 Dec 14:11 local, result 2**; old task `BrotherBotReporter` Disabled since 8 Aug | **W18 (the candle repair dry run) was never run**: the repair task last ran on 9 Dec (W17, refused). JOB 2 stands where it stood |
+| 6 logs | only `compare_daily.txt` (written 02:14 UTC 15 Dec): `DXY_Z6>DXY` 15m compared 336 identical 336 MATCH; 1h 84; 4h 23; 1d 3 | **the daily comparison says MATCH for a dead contract**: MT5 and the platform hold the same last bars, so they agree. 336 bars of 15m in a 7-day window is four trading days, not five. The reporter's own log is not in that folder (NOT SEEN) |
+
+**A law, earned again (CLAUDE.md, "INTERNAL CONSISTENCY IS NOT CORRECTNESS"):** the comparison tool compares two
+copies of the same series; when the series itself stops, both copies stop together and the verdict is MATCH. Only a
+count against the calendar (five trading days expected, four found) or a second, all-week witness sees it.
+
+## BLOCK W20 — WINDOWS VPS, POWERSHELL: ONE SETTING, ONE SERVICE RESTART. **GIVEN FOR HIS WORD, NOT RUN** (written 18:50 UTC 15 Dec)
+
+In the settings of service `BrotherBotReporter` it replaces `DXY_Z6` by `DXY_H7` inside `BB_CANDLE_SYMBOLS`
+(every other settings line is written back untouched and never printed), saves the old symbols line in
+`C:\brotherbot\symbols_before_W20.txt`, restarts that one service, waits 30 s and prints the service's state
+and the reporter processes. It STOPS and changes nothing when the settings cannot be read, the service is not
+Running, the list has no `DXY_Z6`, or it already holds `DXY_H7` (so a doubled paste restarts once). **To undo:
+the same block with the two names swapped.** Tested here in PowerShell 7.4 with stand-ins for the registry, the
+service and the processes, in five situations (normal; run twice; service stopped; settings unreadable; list
+without the old name); a planted key stayed in the settings and was never printed. **NOT tested: the real
+registry write (`Set-ItemProperty -Type MultiString`) and the real restart on Windows PowerShell 5.1.**
+
+```
+$svc='BrotherBotReporter'; $old='DXY_Z6'; $new='DXY_H7'; $r='HKLM:\SYSTEM\CurrentControlSet\Services\'+$svc+'\Parameters'; $m={ param($t) (("$t" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_***') -replace '(KEY|SECRET|TOKEN|PASSWORD)(\s*[=:]\s*)\S+','$1$2***') }; "== W20: in the settings of service $svc replace $old by $new in BB_CANDLE_SYMBOLS, then RESTART that one service (CHANGES ONE SETTING, RESTARTS ONE SERVICE) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $q=Get-ItemProperty $r -ErrorAction SilentlyContinue; $e=@($q.AppEnvironmentExtra); $i=-1; for($j=0; $j -lt $e.Count; $j++){ if("$($e[$j])" -like 'BB_CANDLE_SYMBOLS=*'){ $i=$j } }; $st=''+(Get-Service $svc -ErrorAction SilentlyContinue).Status; if(-not $q){ 'STOP: the settings of '+$svc+' cannot be read (not an administrator window, or no such service). NOTHING CHANGED.' } elseif($st -ne 'Running'){ 'STOP: service '+$svc+' is "'+$st+'", not Running. NOTHING CHANGED.' } elseif($i -lt 0){ 'STOP: no BB_CANDLE_SYMBOLS line in the service settings. NOTHING CHANGED.' } else { $line=''+$e[$i]; $names=@($line.Substring(18).Split(',')); if($names -contains $new){ 'STOP: the list already holds '+$new+'. NOTHING CHANGED.'; 'now: '+$line } elseif(-not ($names -contains $old)){ 'STOP: the list does not hold '+$old+'. NOTHING CHANGED.'; 'now: '+$line } else { $b='C:\brotherbot\symbols_before_W20.txt'; Set-Content -Encoding ASCII $b $line; 'before (saved in '+$b+'): '+$line; $e[$i]='BB_CANDLE_SYMBOLS='+((@($names | ForEach-Object { if($_ -eq $old){ $new } else { $_ } })) -join ','); Set-ItemProperty -Path $r -Name AppEnvironmentExtra -Value ([string[]]$e) -Type MultiString; $e2=@((Get-ItemProperty $r).AppEnvironmentExtra); 'settings lines before '+$e.Count+'  after '+$e2.Count; 'after : '+(@($e2 | Where-Object { "$_" -like 'BB_CANDLE_SYMBOLS=*' }) -join ' | '); "-- restarting $svc --"; Restart-Service $svc; Start-Sleep 30; 'service '+$svc+' is now: '+(Get-Service $svc).Status; "-- reporter processes now (one must show a start time of this minute; the V18 one keeps its old time) --"; foreach($x in @(Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -match 'mt5_reporter' })){ 'pid '+$x.ProcessId+'  session '+$x.SessionId+'  started '+$x.CreationDate.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC' }; "-- the service's own log files, if it keeps any: last lines that matter --"; $k=0; foreach($f in @($q.AppStdout,$q.AppStderr | Where-Object { $_ } | Select-Object -Unique)){ if(Test-Path $f){ $k++; $f+'  written '+(Get-Item $f).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss')+' UTC'; foreach($h in @(Get-Content $f -Tail 60 | Select-String -Pattern 'DXY|offset|REFUS|PAUSED|HELD|ERROR|initialize|symbol_select' | Select-Object -Last 12)){ '   '+(& $m $h.Line) } } }; if($k -eq 0){ 'the service keeps no log file that this block can find' } } }; "== W20 done ==";
+```
+
+**What the change does at our end, by code (`mt5_reporter.report_candles`: the newest 100 bars per timeframe each
+cycle; `webhooks.canonical_symbol`: `DXY_H7` folds onto `DXY`):**
+- New DXY bars arrive again within a cycle.
+- **The newest 100 stored bars of each timeframe are rewritten with the March contract's prices** (same key
+  symbol, tf, ts): on 1d that is about 100 days, on 4h about 17, on 1h about 4. Older bars keep the December
+  contract's prices; a step sits where they meet. Its size is NOT KNOWN. The same happened at every roll before.
+- **The fine timeframes keep a hole:** 100 bars reach back 100 minutes on 1m, 8 h on 5m, 25 h on 15m. Bars
+  between Sunday's reopen and that reach stay missing until a repair (JOB 2's tool, his word).
+- The daily comparison reads its list from the same service settings, so it follows by itself; it will name
+  DIFFERENT bars on DXY where the two contracts meet.
+- **Risk of the restart, named:** at start the reporter reads the broker clock from two witnesses and refuses to
+  run when it cannot (by design). Then NO candle of any symbol arrives. The service would still read "Running".
+  The proof is therefore a read on the Linux box after it (block X2, to be given after W20's paste).
+- **Not in this change:** `VIX_Z6`. Its next name at the broker is NOT KNOWN; asked of the bot window.
+
+## W20 WAS RUN BY HIM — READ-BACK (his paste; the Windows box's clock 19:01:25 UTC 15 Dec; read 19:03 UTC)
+
+His running it is his word (the block was given headed "ONLY ON YOUR WORD").
+
+| part | what it says | reading |
+|---|---|---|
+| before / after | the 30-name list with `DXY_Z6` → the same list with `DXY_H7`; `settings lines before 6  after 6` | **one name changed, nothing else**; the old line is in `C:\brotherbot\symbols_before_W20.txt` |
+| service | `BrotherBotReporter is now: Running`; pid 8264 started 19:01:28 UTC; pid 2052 (V18) still 2026-11-21 17:03:35 | restarted once; the other reporter untouched |
+| its log `service_err.log` (stamps are the box's local time, one hour ahead of UTC) | `broker UTC offset detected: +2h (agreed by … 24 names, DXY_H7 among them)`; `broker calendar America/New_York+7h validated against a measured +2h offset`; a second offset line three seconds later, +2h again | **the clock check passed** with many witnesses, all-week ones among them; **`DXY_H7` ticks in this terminal** (it is one of the fresh witnesses). Why the offset line appears twice is NOT KNOWN |
+| the same log | `PUSH VIX_Z6 <every timeframe>: symbol_select failed — symbol not known to this terminal; 0 bars pushed`, at 20:01:02 local (BEFORE the restart) and at 20:01:47 (after) | **`VIX_Z6` IS GONE FROM THE TERMINAL: our VIX candles are dead too**, and were before W20. Since when: NOT SEEN (X2 reads our newest VIX bar) |
+
+**NOT YET WITNESSED: that DXY bars arrive.** The log's tail showed no DXY push line (a successful push may log
+nothing at this level, or came after the read). The proof is X2.
+
+## BLOCK X2 — LINUX BOX, READ-ONLY (written 19:04 UTC 15 Dec; tested here with stand-ins against a local Postgres with seeded rows, a seeded price step of 0.42 was found by read 3)
+
+```
+cd /srv/brotherbot && echo "== X2: after W20 - is every symbol of the reporter arriving, are DXY bars back, where is the contract step, is VIX dead (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1. every symbol the reporter sent a 1m bar for in the last 8 days: its newest 1m bar and that bar's age in minutes (oldest first) --" ; P -c "select symbol, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_1m_utc, round((extract(epoch from now()-max(ts))/60)::numeric,0) as age_min, count(*) filter (where ts > now() - interval '15 minutes') as bars_last_15_min from candles where tf = '1m' and source = 'mt5:52834417' and ts > now() - interval '8 days' group by symbol order by max(ts), symbol" ; echo "-- 2. DXY per timeframe: newest bar, its age, and bars since Sunday's reopen (13 Dec 22:00 UTC) --" ; P -c "select tf, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_utc, round((extract(epoch from now()-max(ts))/60)::numeric,0) as newest_age_min, count(*) filter (where ts >= timestamptz '2026-12-13 22:00+00') as bars_since_sunday_reopen, to_char(min(ts) filter (where ts >= timestamptz '2026-12-13 22:00+00') at time zone 'UTC','MM-DD HH24:MI') as first_bar_after_reopen_utc from candles where symbol = 'DXY' group by tf order by tf" ; echo "-- 3. DXY: the 3 largest close-to-close steps among the newest 150 bars of 1h, 4h and 1d (the contract step should stand out) --" ; P -c "select tf, to_char(ts at time zone 'UTC','MM-DD HH24:MI') as bar_utc, round(prev_close::numeric,3) as close_before, round(close::numeric,3) as close_of_bar, round((close-prev_close)::numeric,3) as step from (select tf, ts, close, prev_close, row_number() over (partition by tf order by abs(close-prev_close) desc) as k from (select tf, ts, close, lag(close) over (partition by tf order by ts) as prev_close, row_number() over (partition by tf order by ts desc) as rn from candles where symbol = 'DXY' and tf in ('1h','4h','1d')) q where rn <= 150 and prev_close is not null) z where k <= 3 order by tf, k" ; echo "-- 4. VIX per timeframe: newest bar and its age in hours --" ; P -c "select tf, count(*) as bars, to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') as newest_utc, round((extract(epoch from now()-max(ts))/3600)::numeric,1) as newest_age_h, (array_agg(source order by ts desc))[1] as newest_source from candles where symbol = 'VIX' group by tf order by tf" ; echo "-- 5. the macro bias rows as stored now --" ; P -c "select symbol, trend, source, to_char(updated_at at time zone 'UTC','MM-DD HH24:MI') as stamped_utc, round((extract(epoch from now()-updated_at)/3600)::numeric,1) as stamp_age_h from market_bias where symbol in ('DXY','US10Y','VIX','OIL') order by symbol" ; echo "== X2 done =="
+```
+
+Five reads: (1) every symbol our reporter sent a 1m bar for in 8 days, newest bar and its age — the proof that the
+restart broke nothing; (2) DXY per timeframe, newest bar and bars since Sunday's reopen; (3) the three largest
+close-to-close steps among the newest 150 DXY bars of 1h, 4h, 1d; (4) VIX per timeframe; (5) the macro bias rows.
+**What it hides:** read 1 lists only symbols with a 1m bar in the last 8 days (one dead longer is absent, not
+listed as dead); read 3 mixes the contract step with the market's own move, and a step at the weekend gap looks
+like one; no bar says whether it was rewritten (the table keeps no such stamp).
+
+## X2 READ-BACK (his paste; box clock 19:13:51 UTC 15 Dec; read 19:18 UTC). His word under it: "Merge after all done"
+
+| read | what it says | reading |
+|---|---|---|
+| 1 every symbol | 30 symbols. 29 share the newest 1m bar 19:06 (age 8 min, 8 bars in the last 15 min), DXY among them; VIX 12-14 21:59 | **DXY IS BACK and nothing else was lost by the restart.** But **every symbol stops at the same minute, 19:06, eight minutes before the read** — see below |
+| 2 DXY per timeframe | newest: 1m 19:06, 5m 19:05, 15m 18:45, 30m 18:30, 1h 18:00, 4h 14:00, 1d the bar of 14 Dec. Bars since Sunday's reopen: 1m 106 (first 15 Dec 17:21), 5m 102 (first 15 Dec 10:40), 15m 100 (first 14 Dec 15:00), 30m 82, 1h 41, 4h 11, 1d 1 (first bars 13 Dec 22:00 / 23:00) | 30m and above are whole since the reopen. **THE HOLE, measured:** 1m from the reopen to 15 Dec 17:21; 5m to 15 Dec 10:40; 15m to 14 Dec 15:00 |
+| 3 steps | 1d: +1.147 on the bar of 10 Dec (104.525 → 105.672), then +0.850 (16 Jun), −0.848 (18 Aug). 1h: +0.375 (10 Dec 14:00), −0.283, −0.215 (11 Dec). 4h: −0.553 (11 Dec 06:00), +0.455 (10 Dec 14:00) | **CANNOT SEPARATE.** By the 100-bar reach the 1h junction of the two contracts lies near 9 Dec; no 1h step stands there, so the contract step on 1h is smaller than the third-largest move (0.215). The 10 and 11 Dec moves are inside the rewritten span (one contract): the market's own. Where the 1d junction lies (about 100 daily bars back) nothing stands out either |
+| 4 VIX | every timeframe ends Mon 14 Dec (1m 21:59) | **VIX candles dead since Monday's close**, about 21 hours at the read |
+| 5 bias rows | DXY bullish `market_engine` 19:00; OIL neutral, source empty, 18:00; US10Y bearish `market_engine` 18:00; no VIX row | OIL and US10Y stamped the same minute = one Pine decision (the bot window's fallback). OIL's empty source is the honest one; US10Y's label is the August leftover |
+
+**THE THING NOT EXPLAINED: 29 symbols, one newest minute (19:06), while DXY's 5m bar 19:05 is stored.** By the
+door's rule (`webhooks.upsert_candles_report`: a bar is refused while `ts + tf > now`) that 5m bar was stored at
+19:10:00 or later, so the reporter was alive and pushing after 19:10 — yet no 1m bar after 19:06 for any symbol.
+By the reporter's code (1.12.0: the newest bar is kept once it is closed BY THE CLOCK) this is what a terminal
+that stopped receiving prices at about 19:07 looks like: no new 1m bars anywhere, and a 5m bar cut short pushed
+as closed. **That is a reading, not a witness.** Cuts of this terminal are on record (8 Dec 17:57 → 18:43; 9 Dec).
+Whether W20's restart has anything to do with it is NOT KNOWN; bars flowed for five minutes after it. X3 reads it.
+
+## BLOCK X3 — LINUX BOX, READ-ONLY (written 19:22 UTC 15 Dec; tested here with stand-ins against a local Postgres with a seeded cut)
+
+```
+cd /srv/brotherbot && echo "== X3: do the 1m bars go on after 19:06 UTC, and is the reporter's heartbeat alive (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1. the reporter's account heartbeat as stored --" ; P -c "select login, status, to_char(last_heartbeat_at at time zone 'UTC','MM-DD HH24:MI:SS') as last_heartbeat_utc, round((extract(epoch from now()-last_heartbeat_at)/60)::numeric,1) as age_min from mt5_accounts where login in ('52834417','52901228') order by login" ; echo "-- 2. how many of the reporter's symbols share each newest 1m bar --" ; P -c "select to_char(newest at time zone 'UTC','MM-DD HH24:MI') as newest_1m_utc, round((extract(epoch from now()-newest)/60)::numeric,0) as age_min, count(*) as symbols, case when count(*) <= 4 then string_agg(symbol, ' ' order by symbol) else '' end as which from (select symbol, max(ts) as newest from candles where tf = '1m' and source = 'mt5:52834417' and ts > now() - interval '8 days' group by symbol) q group by newest order by newest" ; echo "-- 3. minute by minute since 18:55 UTC: how many symbols have a 1m bar for that minute --" ; P -c "select to_char(ts at time zone 'UTC','HH24:MI') as minute_utc, count(distinct symbol) as symbols_with_a_bar from candles where tf = '1m' and source = 'mt5:52834417' and ts >= timestamptz '2026-12-15 18:55+00' group by ts order by ts" ; echo "-- 4. BTC and DXY 5m bars since 18:50 UTC with their tick volume (a bar cut short shows a small one) --" ; P -c "select symbol, to_char(ts at time zone 'UTC','HH24:MI') as bar_utc, volume as tick_volume, close from candles where tf = '5m' and symbol in ('BTC','DXY') and ts >= timestamptz '2026-12-15 18:50+00' order by symbol, ts" ; echo "== X3 done =="
+```
+
+Four reads: the two accounts' heartbeat; how many symbols share each newest 1m bar; minute by minute since 18:55
+UTC how many symbols have a 1m bar; BTC and DXY 5m bars with tick volume. **What it hides:** a heartbeat says the
+reporter process posts, not that the terminal receives prices; a quiet symbol and a cut look the same for one
+symbol (29 at once do not); the Windows box itself is not read.
+
+## X3 READ-BACK (his paste; box clock 19:31:33 UTC 15 Dec; read 19:33 UTC) — NO CUT. MY READING WAS WRONG.
+
+- Every minute from 18:55 to 19:29 has a 1m bar for 29 symbols (two minutes with 28: one quiet symbol); newest
+  bars 19:29 / 19:30 at 19:31:33, two to three minutes old. BTC and DXY 5m tick volumes are even (the 19:05 bars
+  8570 and 111): no bar was cut short. Heartbeat of 52834417: 0.7 min old.
+- **So the terminal never stopped.** At 19:13:51 the bars of 19:07 to 19:12 were simply not stored yet and came
+  later: the reporter ran about seven minutes behind in its first minutes after the restart. Why is NOT KNOWN
+  (and how a 5m bar closed at 19:10 was stored before them stays unexplained). It is gone.
+- **`mt5_accounts` holds two rows for login 52901228**, one with a heartbeat of 15 Sep (dead row), one live.
+  Named, no action.
+- **His word under the paste:** "why write lot here sir. please only write massage what i need to know and
+  command." From now: the answer is a few lines and the block; the detail goes to this file only.
+- **DXY: DONE AND WITNESSED.** Pull request 189 is merged on his "Merge after all done" (see OPEN_ITEMS).
+
+### THIRD NOTE FOR THE TERMINAL WINDOW (given 15 Dec after the merge)
+
+```
+FROM THE PLATFORM WINDOW (window S) - 15 Dec 2026, third note. For the TERMINAL window. Nothing asked of you.
+1. DXY CANDLES ARE BACK since 19:01 UTC today (our reporter now reads the March contract, DXY_H7; same symbol DXY).
+   The macro-readings witness word should read AGREE again. Holes remain on DXY only: 1m from Sunday's reopen to
+   15 Dec 17:21 UTC, 5m to 15 Dec 10:40, 15m to 14 Dec 15:00; 30m and above are whole. The newest 100 bars of each
+   timeframe are the March contract's prices, older ones the December contract's; no visible step where they meet.
+2. VIX CANDLES ARE DEAD since Mon 14 Dec 21:59 UTC (the December contract left the broker). Not fixed yet: the next
+   contract's name is not known. Print VIX bars as stale with their age.
+3. Still true from the second note: spread and tick volume are on every gold and silver bar (MT5 points); the real
+   10-year yield is stored (FRED DFII10, daily); the calendar's actual is empty (0 of 133); US10Y stays RETIRED.
+4. No platform update happened and none is needed at your end; the box runs 5.279.
+```

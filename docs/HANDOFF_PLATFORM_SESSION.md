@@ -2028,6 +2028,32 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
 - **Law learned: when two numbers disagree by rounding, do not pick a rounding — say a clock time.** The
   rounding inside `news_state` decides when BLOCK begins; moving it to match a list would have moved a threshold.
 
+## 15aw-b. WINDOW S, DAY TWO, NIGHT — 9 DEC 2026 (21:56 UTC): **5.271 IS ON THE BOX AND WITNESSED; THE EA'S JOURNAL WAS READ; NO WATCHING WITHOUT HIS WORD.** (numbered 15aw-b on 15 Dec: the macro window's section of 10 Dec holds 15ax)
+
+- **HIS RULE OF TONIGHT (verbatim): "Please no auto subscription. when i write then check sir."** Do not subscribe
+  to a pull request's activity and do not schedule check-ins on your own. Open the draft pull request, say so,
+  and read its checks when he writes. Done at once: pull request 189 unsubscribed, its pending check-in deleted.
+  (My reading: it covers this window's pull requests and reminders; it is not a word about the box.)
+- **STATE:** box at 5.271 (`429a05f`; D8 at 15:06 UTC, L1 at 16:38 UTC: 0 restarts, 0 answers 5xx, 0 pool lines at
+  about 9 requests a second). Pull request 188 merged on his word (`abb264c`, documents and one test). Pull
+  request 189 is a DRAFT, documents only, head `c810f25` green at 19:10 UTC — merge only on his word.
+- **THE FREEZE STANDS to 6 Jan 2027.** JOB 2: W18 on or after 12 Dec 00:01 UTC, then his word and a fresh backup.
+  JOB 4: first reading after D8 taken (sweeper 795.8 MiB of 3 GiB after 1 h 34 min, 0 restarts). JOB 5 untouched.
+- **WHAT THE EVENING FOUND (blocks file, E1–E4):** the BrotherSniper MT5 EA (`BS-MT5`, `pine_ver 18.12`) posts its
+  own journal to our signal door in TWO builds (`18.12-mt5.2` old, hidden process; `18.12-mt5.5` meant to run),
+  one demo account not registered with us; it has no line to the brain. Our WATCH ONLY message hears
+  `event: fired`, which the EA sends for SMART_SCALP only — its pullbacks (`placed` → `executed`) are silent.
+  Asked of Shyam, not built: a message at a pullback's first `placed` and at `executed`, and a head line that
+  does not say NOT TRADED. Pine's two-day silence was EXPIRED TradingView alerts; he re-activated them 9 Dec.
+- **THE OTHER WINDOWS:** the Terminal draws the macro readings (their 2.33.0). The bot window sleeps to about 23
+  Dec; nothing was stopped. **Watch from about 14 Dec:** the DXY line on `/desk/news-state` (DISAGREE = a fresh
+  stamp over stopped bars; the snapshot's gate does not read the bars — a gate change is his word).
+- **NOT DONE, NAMED:** the 15 Traceback lines of L1 (no 5xx beside them) are not explained; block L2 was promised
+  and not written. Polish of 5.271 (an age in days; the earlier official value with its date) waits for 6 Jan.
+- **LAWS LEARNED THIS EVENING:** (1) a row keeps its LAST line — never count events from a row's stored
+  `event`; count them in the door log. (2) Two lines under one id are two POSTS, not two trades — who posted is
+  not who traded. (3) A label is not a sender: `BSv18` covers Pine and the session caller, `BS-MT5` two builds.
+  (4) "No signal" and "no sender" look the same from our door; ask which before writing either.
 ## 15ax. THE MACRO WINDOW — 10 DEC 2026 (17:00 UTC, corrected 17:25 UTC): **5.272, 5.273 AND 5.274 ARE ON THE BOX AND WITNESSED (N2 at 17:13 UTC: `app 5.274  sweeper 5.274  head bdafe01`, 0 tracebacks). WHERE THIS SECTION BELOW STILL SAYS "5.274 NOT WITNESSED", THIS LINE WINS. THE NOTE FOR THE TERMINAL WINDOW IS IN THE TOP ENTRY OF OPEN_ITEMS. THE WINDOW IS CLOSED.** READ THIS ONE FIRST, THEN THE TOP FIVE ENTRIES OF OPEN_ITEMS. The next prompt is `docs/NEXT_WINDOW_PROMPTS.md` §Q
 
 - **What this window was:** one day on the macro pages, every step started by a paste of his screen. 5.272 the
@@ -2063,6 +2089,30 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   `test_brotherbot.db`; a focused run during a full run corrupts the full run silently.
 - **This sandbox:** FRED and the page's CSS host are blocked, so no official figure can be checked here and no
   screenshot is true to the page. Say so; the box is the witness.
+
+## 15ay. WINDOW S — 15 DEC 2026 (17:41 UTC): **REPO AT 5.279 (MERGE `6710491`); THE DXY BIAS WAS FRIDAY'S FOR FOUR DAYS; X1 NOT READ BACK**
+
+- **State.** This window's branch holds the box branch (5.279) plus its own documents; pull request 189 is a draft,
+  merged only on his word; no subscription, no check-in (§15aw-b). The box's version is NOT SEEN since 10 Dec.
+- **His direction of 15 Dec:** "we do not want more develop now. we want system performance and stability" and
+  "Make system stable data automatic server clean old data so can system run along." Read with the freeze (6 Jan
+  2027): measure first (block X1), clean nothing before he names the line.
+- **The fault and the law it teaches: A FRESH STAMP IS NOT A FRESH CANDLE.** The bot box's pusher stamped the DXY
+  row `now` from a dead contract's bars; our gate reads only the stamp, so Friday's trend passed as LIVE from about
+  11 Dec 21:00 UTC to 15 Dec about 17:30 UTC. The Freshness Law was kept by the letter and broken in fact. Evidence
+  rows of that stretch are marked in OPEN_ITEMS; any DXY cut excludes them. The gate change is his word, not built.
+- **A correction worth carrying:** two things another window called NO SOURCE have one here by code: a per-bar
+  spread on `/api/v1/market/candles` and the real 10-year yield (FRED DFII10) in `/api/v1/macro/engine`. Before
+  saying NO SOURCE for the platform, grep the route and the series list; before saying it IS served, read the box.
+- **His word on length, 15 Dec 19:31 UTC (binding):** "why write lot here sir. please only write massage what i need
+  to know and command." An answer is a few lines and the one block; tables, reasoning and what-it-hides lists go
+  to the blocks file, not to him, unless a line changes what he must do.
+- **Done the same evening on his word:** W20 on the Windows box (reporter service `BrotherBotReporter`: `DXY_Z6` →
+  `DXY_H7`, one restart, 19:01 UTC), proved by X2 and X3. **A contract roll needs this by hand every quarter**
+  (March next for DXY; VIX rolls monthly and is dead since 14 Dec, not fixed). The daily comparison cannot see a
+  dead contract (it said MATCH).
+- **Where the record is:** `docs/BLOCKS_2026-12-08_WINDOW_S.md`, the 15 DEC section (both notes, block X1 word for
+  word, what it hides); OPEN_ITEMS, top entry.
 
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
