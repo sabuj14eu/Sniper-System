@@ -2124,6 +2124,10 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
   January) is the witness: `C:\brotherbot\contract_rolls.log`. Deploy order: Linux box first (it serves the
   files), then the Windows fetch by hash. An agent-file release is a platform release: version, CHANGELOG, marker
   test, the three reporter-version pins and the README's pinned compare hash all move together.
+- **21:23 UTC — 5.280 MERGED (`28c6b63`), NOT ON ANY BOX.** VIX is back (X4: `VIX_F7`, bars on every timeframe).
+  Next: D9 on the Linux box, then W22 on the Windows box, both in the blocks file. **New open item: the MT5
+  calendar push delivered 450 rows once, on 10 Dec, and stopped; 0 actuals.** Read the Windows side before any
+  paid feed is discussed.
 - **Where the record is:** `docs/BLOCKS_2026-12-08_WINDOW_S.md`, the 15 DEC section (both notes, block X1 word for
   word, what it hides); OPEN_ITEMS, top entry.
 

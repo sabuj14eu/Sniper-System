@@ -1,3 +1,21 @@
+## 2026-12-15 (window S, 21:21 UTC) — VIX CLOSED (PROOF X4). THE MT5 CALENDAR PUSH STOPPED ON 10 DEC. BLOCKS D9 AND W22 WRITTEN FOR THE 5.280 DEPLOY.
+
+- **CLOSED, proof = X4 read 1 (21:17:00 UTC):** VIX candles arrive again on every timeframe (1m 21:14, 57 bars in
+  60 min). `VIX_F7` was the right name.
+- **NEW, OPEN: the MT5 calendar push delivered once and stopped.** `mt5_calendar_values`: 450 rows, all received
+  by 10 Dec 23:41 UTC; 243 values released in the last 7 days, 0 with an actual. Whether MT5 holds the actual is
+  NOT SEEN; that the push stopped is seen. First step = one read-only block on the Windows box (is the export
+  service running, is there a task for `mt5_calendar_push.py`, the CSV's age). His word. A paid calendar feed
+  is not to be decided before that.
+- **OPEN: the VIX hole** on 1m (14 Dec 21:59 to about 19:25 UTC 15 Dec) and 5m (to about 12:45), NOT MEASURED;
+  with the DXY hole, repair tool, his word, JOB 2.
+- **Gold against silver (X4 reads 3 to 5), recorded, no action:** real trades 30 days: 52834417 GOLD 12 closed
+  −6.02, SILVER 21 closed +54.49; 52901228 GOLD 4 −21.66, SILVER 8 +36.56; three of four cells under n=20.
+  Paper lanes: GOLD +294.6R on 1,268 filled, SILVER −44.8R on 1,168, not independent trades.
+- **5.280: PULL REQUEST 200 MERGED on his word at 21:23:40 UTC 15 Dec** (merge commit `28c6b63`, both checks
+  green on head `f9e436e`). **NOT ON ANY BOX YET.** Deploy = D9 (Linux) then W22 (Windows), both in the blocks
+  file with their tests. Closed only by the `contract` lines in the reporter's log.
+
 ## 2026-12-15 (window S, 21:13 UTC) — W21 RUN BY HIM (VIX_Z6 -> VIX_F7, 21:02 UTC). BUILT ON HIS WORD: 5.280 / REPORTER 1.13.0, CONTRACTS ROLL BY THEMSELVES. NOT MERGED, NOT DEPLOYED.
 
 - **W21:** the change took (one name, 6 lines, one restart). **A stored VIX bar is NOT SEEN** until X4 read 1.
