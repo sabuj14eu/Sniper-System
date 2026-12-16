@@ -191,3 +191,11 @@ def history(thread_id: str = "", limit: int = 50, db: Session = Depends(get_db),
 @router.get("/ai/plans.json")
 def plans(db: Session = Depends(get_db), user: User = Depends(current_user)):
     return ac.scorecard(db, user.id)
+
+
+@router.get("/ai/plan-compare.json")
+def plan_compare(symbol: str = "", db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """v5.285 — AI plans beside lane plans, one cell shape (services.plan_compare). Read-only."""
+    from app.services import plan_compare as pc
+
+    return pc.compare(db, user.id, symbol[:32])

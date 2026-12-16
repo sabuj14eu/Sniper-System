@@ -1,3 +1,40 @@
+## 5.285 — AI plans beside lane plans in one table: `plan-compare-v1` (`GET /ai/plan-compare.json`), read-only
+
+**No schema change. Nothing is written, moved or deleted. No strategy, threshold, gate, grade, cost, cap or
+lifecycle rule changes; no lane, desk, sweeper or notifier reads this table; nothing here writes an order,
+dispatches or routes (Iron Rule 1; no model in the decision path).** Built during the freeze on Shyam's word of
+16 Dec 2026 ("that you can do", after I named the joint scorecard as the platform's next piece).
+Written 22:51 UTC 16 Dec 2026. **NOT MERGED. NOT DEPLOYED. The box runs 5.284.**
+
+- **Why.** He compared one AI plan on SOL with the Session lane's plan (same side, same target area, a nearer
+  entry) and asked that the brain learn from the AI; the Terminal window proposed one scorecard for both
+  (its note of about 22:25 UTC). One case is not evidence. This is the table that can become evidence.
+- **What a row is.** A LANE plan = one (engine, symbol, structure, side, entry) of `lane_observations`, read at
+  its FIRST bar, filled or not, as scored by `lane-resolve-v1`. This is a different count from `lane-cells-v2`,
+  which reads the first FILLED bar because it measures R only. An AI plan = one ACCEPTED row of `ai_plans`
+  (`ai-plan-score-v1`), per model.
+- **One cell for both.** plans, waiting, not_scored, resolved, filled, no_fill, fill_pct, tp1, sl, held, n
+  (= TP1 + SL), tp1_rate, avg_r (over n), the Evidence-Law word. Cut as the desk cuts distance: 5 depth buckets
+  (`desk.DIST_BUCKETS`, entry distance from the last close in ATR at birth) plus DEPTH UNKNOWN, each with all /
+  by_side / by_alignment (`desk._alignment`). Engines are never pooled, models are never pooled, `-v2` lanes are
+  not read.
+- **The comparison never names a winner.** For each cell both sides have plans in: CANNOT SEPARATE when either
+  side has under 20 finished plans, else "BOTH AT OR OVER THE FLOOR — paper populations: a proposal, not a rule".
+- **What is NOT the same on the two sides, printed with every answer (`differences`).** Who asks (a person, one
+  symbol, one moment, against every symbol on every bar); the fill window (12 h against the engine's horizon);
+  a plan held to the end (AI: EXPIRED, no R; lane: TIMEOUT with an R, so the lane's R with it is the separate
+  key `avg_r_with_held`); an AI plan's depth comes from the context stored with its question and is DEPTH
+  UNKNOWN when that is missing.
+- **Load.** The lane half is a snapshot (`plan-compare-lanes-v1`, 10 minutes) that the sweeper does NOT warm: no
+  new standing load. The first ask starts it in a thread and answers `lanes_state.state = COMPUTING` with an
+  empty `lanes` (NOT KNOWN YET, never zero); the next ask reads it. Measured here on Postgres 16 with 600,160
+  stand-in rows: 2.0 to 2.2 s to compute, 170 KB stored, 0.007 s to read. On the box: NOT MEASURED.
+- **A guard was widened by one name, on purpose.** `tests/test_ai_chart_5238.py` lists the only files that may
+  read `ai_plans`; `services/plan_compare.py` is added to it. Its mirror is new: nothing but
+  `routers/ai_chart.py` may import the table (`tests/test_plan_compare_5285.py`, 9 tests).
+- **Not in this release.** Ask AI failing with `claude-sonnet-5-5` ("the call failed (ValueError)"): cause read
+  in the code (answer limit 1,200 with a model that thinks first), fix proposed, NOT built, no word given.
+
 ## 5.284 — a hole in the candles is filled, and only a hole: `mt5_fill.py` and the receiver's `only_missing` rule
 
 **No schema change. No stored bar is changed or removed by anything here** — the new path can only ADD a row

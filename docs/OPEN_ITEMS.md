@@ -1,3 +1,35 @@
+## 2026-12-16 (window S, 22:52 UTC) — 5.285 BUILT, **NOT MERGED, NOT DEPLOYED**: AI PLANS BESIDE LANE PLANS IN ONE TABLE. PR 209 WAS MERGED AT 19:18 UTC. THE ASK AI FAULT HAS A CAUSE AND NO FIX YET.
+
+- **PR 209 merged 19:18:35 UTC 16 Dec** on his word ("write note for terminal and merge sir also give report"),
+  merge commit `f890feb`, both CI runs success on `4267b72`. Documents only; the box needed no update.
+- **The Terminal's note of about 22:25 UTC** (word for word in the blocks file): Ask AI answers with
+  `claude-sonnet-4-6` and fails with `claude-sonnet-5-5` ("the call failed (ValueError)"); his SOL case (AI plan
+  and Session plan: same side, same target area, the AI's entry nearer); proposal (a) show both, (b) one
+  scorecard, (c) only on evidence a new versioned Session engine. Its note of 22:10 was NOT SEEN here.
+- **OPEN — Ask AI with a model that thinks first.** Read in the code, no live call: `ai_ledger.call_chat` sends
+  an answer limit of 1,200 and reads no stop reason; the model spends the limit thinking, no text is left,
+  `parse_response` raises. PROPOSED, NOT BUILT, NO WORD GIVEN: limit 1,200 to 8,000, key test 16 to 1,024, read
+  the stop reason and say "cut by the limit", timeout 60 to 120 s. Until then: a model that answers.
+- **BUILT on his word ("that you can do"): 5.285, `plan-compare-v1`, `GET /ai/plan-compare.json`.** Read-only,
+  no schema change, not warmed by the sweeper, no reader in any decision path (CHANGELOG 5.285). One guard list
+  was widened by one name on purpose (`tests/test_ai_chart_5238.py`). **OPEN: his word to merge, then a deploy
+  block after a live read of the box (LIVE BEFORE COMMAND).** After a deploy: read the table once with his login;
+  the lane half's compute time on the box is NOT MEASURED (2 s on 600k stand-in rows here).
+- **What the table is for, and what it is not.** It may PROPOSE (for example: a nearer entry fills more often at
+  the same TP1 rate). It cannot justify a rule: both sides are paper. A rule change needs v7's own filled trades
+  and would be a NEW versioned engine on his word. How many ACCEPTED AI plans exist on the box: NOT SEEN (few;
+  the table will read LUCK / CANNOT SEPARATE for a long time, and that is the true answer).
+- **OPEN — his review list for the AI analysis layer (about 22:55 UTC, word for word in the blocks file):**
+  8 points, display-only (timeframe conflict, FVG and order-block edges, SL against higher-timeframe zones,
+  current price and "entry touched", strategy provenance, stale or disputed macro, volume candle, fixed report
+  sections). The answer and the Evidence Report it judges were NOT SEEN here. Read as sound; split given to him
+  22:59 UTC: (1) platform arithmetic on every stored plan at read time, (2) a NEW prompt version, (3) the
+  Terminal sends zones as numbers. **NOTHING BUILT. Each part needs his word.**
+- **Named to him, not ours:** whether the v18 council's approved signals beat its rejected ones is the bot
+  window's number to read before anyone stops the council to save tokens.
+- **Still NOT SEEN:** tonight's backup pull (23:10 UTC) and nightly fill (02:10 UTC), the first after the SSH
+  change and the reboot. Block S0 of `docs/START_HERE.md` when he writes.
+
 ## 2026-12-16 (window S, 19:05 UTC) — **THE LINUX BOX WAS REBOOTED (kernel 6.8.0-155) AND EVERYTHING CAME BACK BY ITSELF. PORT 8443 IS HIS OWN BRAIN, FIREWALLED.** BOTH ITEMS OF 18:18 UTC CLOSED.
 
 - **CLOSED, proof = his Q1, Q2, B1 and Q3 pastes (blocks file, last section, word for word):** reboot called
