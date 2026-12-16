@@ -1,0 +1,42 @@
+# SIGNALMESH — GO-LIVE STATUS AGAINST THE 15-POINT AUDIT (short) — 16 Dec 2026, 15:59 UTC, platform window S
+
+**Verdict: NOT READY FOR PRODUCTION APPROVAL.** This is a status from evidence already held (Shyam's pastes from the
+boxes, the repo's files, the test run of today). It is NOT the full audit: most sections were not independently
+re-checked today and say so. Nothing here was deployed or changed. Everything runs on DEMO accounts; this repo
+(the platform) never sends an order. Trading logic lives in Pine, the v7 bot and the brain, which are other
+windows' repos and are not judged here.
+
+Statuses: PASS = seen with evidence · FAIL = a known problem · NOT TESTED = no evidence · BLOCKED = needs someone else.
+
+| # | Section | Status | Evidence, or what is missing |
+|---|---|---|---|
+| 1 | Architecture | PARTIAL | The audit of Nov 2026 (`sabuj14eu/brother-developer`, `docs/audit_2026-11/`) found 1 CRITICAL and about 30 HIGH across all sides. On the platform: the CRITICAL (DB-17, seed rows in the journal) was closed on the box 1 Dec (rows archived, his paste); SE-01, TG-01, UI-02/03, RM-05, DB-06 were fixed in 5.240. Still open at the last record (1 Dec): MD-03/RM-02 (which source may write), PF-03/04/05 (holdout), PINE-01 (two alerts can share one signal id), REC-01 (restore drill). Not re-checked today. Dead code, unused dependencies, every endpoint: NOT TESTED. |
+| 2 | Database | FAIL | No migration tool and no rollback procedure (tables by `create_all` plus a schema guard, `app/main.py`). Restoration: never run on the box. PINE-01 open: the platform keeps one row per signal id and a later alert with the same id overwrites it, so that history can change. PASS: an account that holds trades cannot be deleted (5.240, test); candle writes by the tools are archived and audited; race tests in the suite pass. |
+| 3 | Market data | PARTIAL | PASS for MT5 candles: 16 Dec 14:08 UTC, 297,327 of 304,544 bars identical to MT5, clock AGREE, 31 of 31 symbols in real time (12:24 UTC). Known: 27 of 310 series differ (contract rename of 15 Dec, VIX 1m 1,180 bars missing). NOT TESTED today: calendar, actual releases, news, bid/ask, spreads. DXY, UST10Y and VIX are dated contracts that roll; a roll handled end to end has not been seen. |
+| 4 | AI and MCP | NOT TESTED | No real model turn has been witnessed (no model key stored; acceptance point 1 of 5.282 open). By law no LLM is in the decision path. Timeouts, retries, malformed replies: unit tests only. |
+| 5 | Trading logic | BLOCKED | Not in this repo (Pine sensor, v7, brain). No win rate or profitability is claimed. Platform law: n<20 is luck, about 100 to judge. |
+| 6 | Security | FAIL | Last recorded 24 Nov: the Linux box accepts SSH password login and root login (not re-read since). The repo is public. The v7 webhook secret is not rotated (deferred by decision while DEMO). `requirements.txt` has no pinned versions and no vulnerability scan has been run. PASS on record: `security_verify` 66 PASS, 0 FAIL on 5.226 (24 Nov), not re-run on 5.284. |
+| 7 | Infrastructure | PARTIAL | PASS by file: every service has `restart: unless-stopped`. PASS by paste: log limit on app and sweeper (D13, 16 Dec). FAIL: on a straight line the disk is full in about 8 months unless keep rules are decided. Sweeper memory grows, cause not known. NOT TESTED: reboot, database restart, network cut, worker crash. Windows box: not read. |
+| 8 | Monitoring, alerts | FAIL | Watchers exist and are shown on a page. Alerts found in code only for a failed backup and an offline bot. No alert when a watcher turns RED, no outside uptime monitor found. On 24 Nov no admin had Telegram connected (not re-read). |
+| 9 | Backup, recovery | FAIL | PASS: nightly dump, verified by its table of contents (K pastes, 16 Dec). PASS once by hand: off-server copy, 1.3 GB, sha256 equal (16 Dec 11:58 UTC); its first scheduled night is NOT SEEN. **FAIL: a restore has never been run** (`scripts/restore_drill.sh` exists; the Nov audit says it reports a false FAIL). RTO not measured; RPO is up to 24 hours by design. Backup of `.env`: NOT KNOWN. |
+| 10 | 12 months unattended | FAIL | Certificate: renewal timer present, current one ends 21 Feb 2027, a renewal not yet witnessed. Needs a human today: disk keep rules, contract rolls (about monthly for VIX, quarterly for DXY and UST10Y), demo-account and provider expiry (not monitored), dependency updates, the Windows box. |
+| 11 | Load | NOT TESTED | No load test on record. One 504 incident (1 Dec) was fixed in 5.236/5.237. |
+| 12 | Frontend | NOT TESTED | Route smoke tests pass in the suite. No browser, mobile or broken-link pass was run. |
+| 13 | Legal | NOT TESTED | One legal page with a disclaimer is in the templates. Privacy policy, terms, cookies, data-retention and market-data licence (broker data shown to users) are not verified. Needs a qualified person. |
+| 14 | Acceptance tests | PARTIAL | Full suite today 16:07 UTC: 3,125 run, 3,075 passed, 0 failed, 50 skipped. Known: one test fails when run in a 22-file subset (test order), passes alone and in the full suite. Not run: end-to-end browser, failure injection, restore, security scan, signal replay. |
+| 15 | Final | NOT READY | See blockers. |
+
+## Blockers before any approval
+
+- **P0** A restore has never been proven. · SSH password and root login on the Linux box (last seen 24 Nov).
+- **P1** No alert when a watcher turns RED; no outside monitor. · Disk full in about 8 months. · No migration or
+  rollback procedure. · Dependencies not pinned. · Contract rolls need a hand. · Nov audit items still open on the
+  platform (MD-03/RM-02, PF-03/04/05, PINE-01, REC-01).
+- **P2** Sweeper memory growth unexplained. · 27 of 310 candle series differ from MT5 (known reasons). · No load
+  test. · Legal pages not verified. · One order-dependent test.
+
+## What the full audit still needs (each is work, none is done)
+
+A restore drill on the box with its time measured · a fresh SSH and security read · a dependency scan · reboot and
+failure tests in a quiet hour · a load test with numbers · a browser pass of every page · a legal review ·
+Shyam's item-by-item decisions on the open Nov audit items.

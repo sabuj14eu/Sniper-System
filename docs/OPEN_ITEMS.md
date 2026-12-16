@@ -1,3 +1,19 @@
+## 2026-12-16 (window S, 15:59 UTC) — HE ASKED FOR THE 15-POINT GO-LIVE AUDIT, SHORT. GIVEN AS A STATUS: **NOT READY**. THE FULL AUDIT IS NOT DONE.
+
+- **Given:** `docs/GO_LIVE_STATUS_2026-12-16.md` (one table, 15 rows, blockers by severity). It is built from
+  evidence already held, and says per section what was NOT re-checked today. Nothing deployed, nothing changed.
+- **P0 on that page (two), each needs his word before any act:** a restore has never been run on the box
+  (`scripts/restore_drill.sh`; audit item REC-01 says it false-FAILs) · SSH password and root login on the Linux
+  box (last read 24 Nov).
+- **Found while writing it:** `requirements.txt` pins nothing (`>=` only), so a `build --no-cache` can pull a new
+  major version of any library; and no alert is sent when a watcher turns RED (alerts exist only for a failed
+  backup and an offline bot, as far as the code read went: `scripts/backup_alert.py`, `app/services/sweeper.py`).
+  Neither is fixed. The freeze stands; these are for his decision.
+- **My first draft was wrong in three places and was corrected before it was given:** it called DB-17 and DB-06
+  open and listed five items fixed in 5.240 as open. I had read the register of an older entry; the entry of 1 Dec
+  23:35 UTC and CHANGELOG 5.240 say otherwise. Newest entry first means the FIRST match is the one to read.
+- **He wants another model to review the report.** The page's PASS lines each name their evidence.
+
 ## 2026-12-16 (window S, 15:13 UTC) — A NEW WINDOW STARTS FROM `docs/START_HERE.md` (ONE PAGE, KEPT TRUE BY A TEST). PR 208 IS OPEN AND NOT MERGED.
 
 - **DONE, on his order "make something that new window can not make mistake":** `docs/START_HERE.md`,

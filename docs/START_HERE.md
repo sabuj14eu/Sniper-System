@@ -104,7 +104,9 @@ and you correct this page in the same commit.
 3. Acceptance point 1 of 5.282 waits for his model key in the Terminal's Ask AI panel.
 4. One-year items, each on his word: build-cache prune, the hand-made `pre-*` backup files, keeping rules for
    `sh_candidates`, `ch_candidates`, `webhook_logs`.
-5. Known and not fixed: one test in `tests/test_control_page_5257.py` fails when run in a 22-file subset and
+5. He asked for a 15-point go-live audit (16 Dec). Given as a status, verdict NOT READY:
+   `docs/GO_LIVE_STATUS_2026-12-16.md`. The full audit is not done; its two P0 wait for his word.
+6. Known and not fixed: one test in `tests/test_control_page_5257.py` fails when run in a 22-file subset and
    passes alone and in the full suite (test order; cause not looked for).
 
 ## 6. Block S0 — Linux box `vmi3221804`, READ-ONLY, one physical line

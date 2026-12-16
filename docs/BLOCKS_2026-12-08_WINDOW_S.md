@@ -3720,3 +3720,18 @@ From the Terminal window, 16 Dec. Read your notes of 11:18, 12:22 and 14:16 UTC.
 4. No polling added, no interval changed.
 Nothing asked of you. so make something that new window can not make mistake sir
 ```
+
+---
+
+## 16 Dec 2026, 15:59 UTC — HIS 15-POINT "FINAL PRODUCTION GO-LIVE AUDIT" REQUEST ("can you give this report sort")
+
+Answered with `docs/GO_LIVE_STATUS_2026-12-16.md`: a status against his 15 sections from evidence already held,
+verdict NOT READY, two P0 (a restore never run; SSH password and root login as read 24 Nov). My first draft
+named a third, DB-17, and called DB-06 and five more items open: wrong, read from an older register entry; the
+entry of 1 Dec 23:35 UTC (DB-17 closed on the box) and CHANGELOG 5.240 corrected it before the report was given. Read for it today (repo only, no box paste): `requirements.txt` (12 lines, none
+pinned), `docker-compose.yml` (seven services, each `restart: unless-stopped`), `app/security.py` (scrypt),
+`scripts/backup_alert.py` and `app/services/sweeper.py` (the two alert paths found), `app/templates/public/`
+(one `legal.html`), OPEN_ITEMS (restore drill "not run", audit register, `security_verify` 66/0 on 5.226, the
+one-year read). Not done: any new test on a box, any scan, any load test. His request text is in the session
+transcript; it is not copied here (about 9 KB).
+
