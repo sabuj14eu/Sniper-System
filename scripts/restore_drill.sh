@@ -64,7 +64,7 @@ cleanup() {
   rm -f "$ABORT" "$OUT/.lowest-$STAMP"
 }
 trap cleanup EXIT
-trap 'say "interrupted"; exit 130' INT TERM
+trap 'say "interrupted"; exit 130' INT TERM HUP
 
 say "RESTORE DRILL · file $FILE ($(( $(stat -c %s "$FILE") / 1048576 )) MB) · log $LOG"
 
@@ -110,6 +110,7 @@ fi
 
 # ── the watchdog ───────────────────────────────────────────────────────────────────────────────────────────────
 (
+  trap '' HUP                 # a closed terminal must not take the watchdog away while the restore runs on
   LOW=$AVAIL
   while true; do
     A=$(mem_avail); [ "$A" -lt "$LOW" ] && LOW=$A
@@ -127,14 +128,18 @@ WATCH_PID=$!
 
 # ── the restore ────────────────────────────────────────────────────────────────────────────────────────────────
 $DRILL_EXEC psql -q -d postgres -c "DROP DATABASE IF EXISTS drill" -c "CREATE DATABASE drill" >> "$LOG" 2>&1 \
-  || { say "FAIL — the scratch database could not be created in the drill server"; exit 1; }
+  || { [ -f "$ABORT" ] && { say "ABORTED by the watchdog before the restore began: $(cat "$ABORT"). NOT a verdict on the backup."; exit 4; }
+       say "FAIL — the scratch database could not be created in the drill server"; exit 1; }
 # the dump names its owner; a role of that name must exist where it is restored
 $DRILL_EXEC psql -q -d postgres -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='brotherbot') THEN CREATE ROLE brotherbot; END IF; END \$\$" >> "$LOG" 2>&1
 T0=$(date +%s)
 say "restoring (this is the long step; the log gains a memory line every ${DRILL_WATCH_S:-15} s)"
 case "$FILE" in
   *.sql.gz) nice -n 19 gunzip -c "$FILE" | $DRILL_EXEC psql -q -d drill -v ON_ERROR_STOP=1 >> "$LOG" 2>&1; RC=$? ;;
-  *.dump)   nice -n 19 cat "$FILE" | $DRILL_EXEC pg_restore --no-owner --no-acl --exit-on-error -d drill >> "$LOG" 2>&1; RC=$? ;;
+  # No pipe here (audit REC-01, fixed 16 Dec 2026): with `cat file | pg_restore` under pipefail, a pg_restore that
+  # ends 0 before cat has written its last byte leaves cat dead of SIGPIPE (141), and a backup that restored
+  # completely was reported FAIL. The file is the command's own stdin, so the only status is pg_restore's.
+  *.dump)   nice -n 19 $DRILL_EXEC pg_restore --no-owner --no-acl --exit-on-error -d drill < "$FILE" >> "$LOG" 2>&1; RC=$? ;;
   *)        say "FAIL — $FILE is neither .dump nor .sql.gz"; exit 1 ;;
 esac
 SECS=$(( $(date +%s) - T0 ))

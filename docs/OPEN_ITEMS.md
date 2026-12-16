@@ -1,3 +1,68 @@
+## 2026-12-16 (window S, 16:33 UTC) — THE RESTORE DRILL: TOOL FIXED AND REHEARSED IN A STAND-IN; **NOT RUN ON THE BOX YET**. R1 IS WITH SHYAM.
+
+- **His word:** "Start restore drill" (first of the go-live blockers; the order is in the go-live status page).
+- **DONE here:** audit item REC-01 fixed in `scripts/restore_drill.sh` (no pipe), two more small faults fixed,
+  `tests/test_restore_drill.py` (7 tests; 3 fail on the old script). The drill ran for real in a docker stand-in
+  with the platform's schema: PASS on a good dump, FAIL on a cut one, ABORTED by the watchdog, nothing left
+  behind. Table and blocks: blocks file, last section.
+- **OPEN, in this order:** (1) his R1 paste (read-only: memory, disk, last dump, image). (2) his "merge" of pull
+  request 208, which carries the fixed script. (3) R2, on his word and at an hour he chooses: it pulls and
+  starts the drill detached; the drill reads the live database, never writes it, and is capped at 768 MB and one
+  CPU. (4) R3 reads the verdict and the seconds, which is the first measured part of a recovery time.
+- **REC-01 stays open in the register until R3 shows a verdict from the box.**
+- **NOT KNOWN:** how long the restore takes on the box; whether the box would ever have shown the false FAIL.
+
+## 2026-12-16 (window S, 15:59 UTC) — HE ASKED FOR THE 15-POINT GO-LIVE AUDIT, SHORT. GIVEN AS A STATUS: **NOT READY**. THE FULL AUDIT IS NOT DONE.
+
+- **Given:** `docs/GO_LIVE_STATUS_2026-12-16.md` (one table, 15 rows, blockers by severity). It is built from
+  evidence already held, and says per section what was NOT re-checked today. Nothing deployed, nothing changed.
+- **P0 on that page (two), each needs his word before any act:** a restore has never been run on the box
+  (`scripts/restore_drill.sh`; audit item REC-01 says it false-FAILs) · SSH password and root login on the Linux
+  box (last read 24 Nov).
+- **Found while writing it:** `requirements.txt` pins nothing (`>=` only), so a `build --no-cache` can pull a new
+  major version of any library; and no alert is sent when a watcher turns RED (alerts exist only for a failed
+  backup and an offline bot, as far as the code read went: `scripts/backup_alert.py`, `app/services/sweeper.py`).
+  Neither is fixed. The freeze stands; these are for his decision.
+- **My first draft was wrong in three places and was corrected before it was given:** it called DB-17 and DB-06
+  open and listed five items fixed in 5.240 as open. I had read the register of an older entry; the entry of 1 Dec
+  23:35 UTC and CHANGELOG 5.240 say otherwise. Newest entry first means the FIRST match is the one to read.
+- **He wants another model to review the report.** The page's PASS lines each name their evidence.
+
+## 2026-12-16 (window S, 15:13 UTC) — A NEW WINDOW STARTS FROM `docs/START_HERE.md` (ONE PAGE, KEPT TRUE BY A TEST). PR 208 IS OPEN AND NOT MERGED.
+
+- **DONE, on his order "make something that new window can not make mistake":** `docs/START_HERE.md`,
+  `tests/test_start_here.py` (8 tests), a section in CLAUDE.md, a STOP banner on the handoff, section 16 marked
+  SUPERSEDED. No app code, no version change, the box needs nothing. Detail: blocks file, last section.
+- **OPEN — block S0 has not run on the box.** It is tested in a stand-in only. Its first real paste is the next
+  step whenever he writes, and it is also the Linux half of the first-night witness below.
+- **OPEN — pull request 208 is a draft, both checks were green on `11c382a`; it now also carries this work. Merge
+  only on his word** ("if all done then", 14:37 UTC, was not the word).
+- **OPEN, small, not a product fault:** `tests/test_control_page_5257.py::test_a_new_ea_signal_sends_one_watch_only_message_and_a_repost_sends_none`
+  failed once in a 22-file subset run, passes alone and in the full suite. Test order. Cause not looked for.
+- **FROM THE TERMINAL WINDOW (its note, 16 Dec):** its `terminal_evidence` text was over our 12,000 characters and
+  was cut (as built: `truncated` is stamped); Terminal 2.36.1 writes it shorter, merged, not on the box. Its
+  container has a log limit since 2.34.0. Nothing asked of us.
+- **A RELEASE NOW MOVES FOUR LINES:** `app/version.py`, the CHANGELOG heading, the marker test, and the version
+  line of `docs/START_HERE.md` (re-read its section 4 when you move it).
+
+## 2026-12-16 (window S, 14:16 UTC) — THE HOLES ARE FILLED (11,484 BARS) AND THE FILL RUNS EVERY NIGHT. THE OUTSIDE WITNESS IS STILL RED FOR KNOWN REASONS: 27 OF 310.
+
+- **DONE AND WITNESSED (his pastes F1 to F4 and D13; blocks file, last section):** 5.284 merged (`b1d011f`) and on
+  the box; dry run explained against the comparison to the bar (298 apart: bars the comparison counts in two windows, and 11
+  hours of window movement); apply: 11,484 sent, stored, read back, 0 unaccounted; the daily task
+  now fills, then compares; the comparison after it: MISSING 12,962 → 1,180.
+- **OPEN — witness the first night (17 Dec, 03:10 Windows time), when he writes:** `fill_daily.txt` (verdict, what
+  it filled), the comparison's counts, and whether the 19 single-bar series have left the window (then the hole
+  was 9 Dec).
+- **OPEN, his decision, not urgent:** the 19 stored 1m bars that differ from MT5 (one per symbol, at the old
+  hole's edge): leave them, or `mt5_repair.py` on that one hour (dry run first, fresh backup, his word; the hour
+  is NOT SEEN yet). VIX 1m's 1,180 missing bars stay unfilled while the comparison finds SHIFTED rows there.
+- **KNOWN RED, not a fault:** VIX and DXY bars of the contract before the 15 Dec rename, until the comparison's
+  windows pass them (7-day window: the run of 23 Dec; the 300-bar window on 1h: about 13 trading days).
+- **NOT DONE:** the reporter's own 100-bar re-send is unchanged; a silence older than 7 days needs a wider run by
+  hand; no watcher reads `fill_daily.txt` (the comparison after it is the check).
+- **Named to him, not this window's side:** `MT5_sensor` runs twice; a terminal folder `MT5_real` is running.
+
 ## 2026-12-16 (window S, 13:06 UTC) — 5.284 BUILT, NOT MERGED, NOT DEPLOYED: THE FILL TOOL. HOLES STAY BECAUSE THE REPORTER RE-SENDS ONLY ITS NEWEST 100 BARS.
 
 - **His word:** "fill missing bars only sir please solve permanetly this bar problem". PR 206 merged (`cf118ea`).

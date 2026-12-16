@@ -3347,3 +3347,464 @@ $d='C:\brotherbot'; $m={ param($t) (("$t" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_
 ```
 cd /srv/brotherbot && echo "== D13: update the box to 5.284 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.283" ] || [ "$v" = "5.284" ] ; } && f="$HOME/applog-before-5.284.log" && { [ "$v" = "5.284" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.283 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && git pull --ff-only && grep -q 'VERSION = "5.284"' app/version.py && docker compose config -q < /dev/null && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "log limit  app $(docker inspect -f '{{.HostConfig.LogConfig}}' "$(docker compose ps -q app < /dev/null)" 2>&1)   sweeper $(docker inspect -f '{{.HostConfig.LogConfig}}' "$(docker compose ps -q sweeper < /dev/null)" 2>&1)" ; echo "-- the three agent files this box now serves (sha256) --" ; docker compose exec -T app python -c "import httpx; [print(' ', n, httpx.get('http://127.0.0.1:8000/downloads/' + n + '.sha256', timeout=30).text.strip()) for n in ('mt5-reporter.py', 'mt5-compare.py', 'mt5-fill.py')]" < /dev/null ; echo "fill-only rule in the running app: $(docker compose exec -T app python -c 'import inspect; from app.routers.webhooks import upsert_candles_report as f; print("only_missing" in inspect.signature(f).parameters)' < /dev/null 2>&1)" ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D13 done ==" ; } || echo "== D13 STOPPED: a check or a step above failed; nothing after it ran =="
 ```
+
+---
+
+## 16 Dec 2026, 13:17 to 14:16 UTC — 5.284 MERGED AND ON THE BOX · 11,484 MISSING BARS FILLED · THE FILL NOW RUNS EVERY NIGHT BEFORE THE COMPARISON (F1 TO F4, D13)
+
+| step | his paste (box clock, UTC) | what it showed |
+|---|---|---|
+| F1 read-only | 13:17:42 | no `mt5_fill.py`; compare and reporter files = repo; `BBRepair` runs `repair_run.cmd`, `BBCompareDaily` runs `compare_daily.cmd` daily 03:10 local; five `terminal64` processes |
+| merge of PR 207 | 13:18:33 | on his word with the F1 paste ("if candel done then marge sir"); `b1d011f`; both checks green on `ba75868` |
+| D13 | about 13:27 | app 5.284, sweeper 5.284, head `b1d011f`; served `mt5-fill.py` `de424ce3…ce06` = repo; "fill-only rule in the running app: True"; Traceback 0 / 0 |
+| F2 dry run | 13:30:14 | CLOCK AGREE; door OPEN; 155 series, none unread; missing 12,664, to fill 11,484, left 1,180 (VIX 1m, SHIFTED rows) |
+| F3 apply | run started 13:45:03 | sent 11,484, filled and read back 11,484, already held 0, refused 0, NOT ACCOUNTED FOR 0; list `C:\brotherbot\fill_list_20261216T134503.csv`, 11,484 rows |
+| F4 daily | 13:58:16 | `compare_daily.cmd` = set line, fill line (`--apply --yes`), compare line; test run: fill NOTHING TO FILL; comparison 14:08 UTC: 27 of 310 differ, MISSING 1,180, EXTRA 422, DIFFERENT 6,034, SHIFTED 3; report #15 |
+
+### What stands
+
+- **The first real run of the tool is explained against the comparison to the bar.** Dry run: 27 ordinary 1m series
+  1,467 (the sum of C3's 27 lines), DXY 2,417 + 64, UST10Y 6,744 + 356 + 186 + 197 + 53; sum 11,484 = the tool's
+  own total. The tool's missing was 12,664 against the comparison's 12,962. The 298 between them: the comparison
+  counts a bar that lies in both of its windows twice (DXY 15m 64, UST10Y 1m 19, 15m 188, 1h 14 = 285), and the
+  newest-300 windows had moved on 11 hours since the comparison of 02:14 UTC (UST10Y 1h 197 → 186, 4h 199 → 197
+  = 13). 285 + 13 = 298. After the apply the comparison's MISSING went from 12,962 to 1,180 = exactly what the
+  tool said it left (VIX 1m).
+- **27 series still differ, and they are named by arithmetic, not by a paste:** VIX 5 lines and DXY 3 lines (bars
+  of the contract before the rename, never touched by a fill) and 19 ordinary symbols with ONE 1m bar each that
+  differs from MT5 (C3 printed `DIFFERENT 1` on 19 of the 27). 8 + 19 = 27. The per-series lines of the 14:08
+  comparison were hidden by my block: NOT SEEN.
+- **My prediction, checked:** "far fewer than 43" was 27; I had not counted that the 19 single DIFFERENT bars keep
+  their series on the list. The ordinary holes, VIX 1m left and UST10Y were as said; DXY had no missing bar among
+  old-contract bars (I expected some to be left; left 0).
+- **The 19 single bars are stored bars that differ from MT5** (C3: at most 0.37 on gold, 3.99 on BTC, 2.5 on
+  US30). The fill cannot change them by design. Changing them is `mt5_repair.py`'s job (dry run first, his word,
+  fresh backup) and needs the hole's day and hour, which is still NOT SEEN. If the hole was 9 Dec they leave the
+  comparison's window in the run of 17 Dec, but the rows stay as they are (1m, pruned at 90 days).
+- **`mt5_outside_witness` stays RED for known reasons** until the comparison's windows pass the rename of 15 Dec.
+  A NEW missing count after tonight is a new fault.
+- **AAPL has no hole while NVDA and ANT have it: NOT KNOWN why.**
+- **Seen in F1, not this window's side, named to him:** `C:\MT5_sensor\terminal64.exe` runs twice (session 0 and
+  session 1); a terminal folder `C:\MT5_real` is running, what it is logged into NOT SEEN. The reporter's own
+  terminal is `C:\Program Files\MetaTrader 5 IC Markets EU\terminal64.exe` (F2), account 52834417.
+- **NOT SEEN:** a real night (03:10 local, 17 Dec); how long the fill takes; the F3 lines he did not paste
+  (Status, Last Result, the per-series lines). F4 printed `repair_run.cmd holds --apply: False`.
+- **Undo:** the 11,484 rows are listed in the CSV above; `compare_daily_before_F4.cmd` is the old daily file.
+
+### How the blocks were tested
+
+F2, F3 and F4 in the stand-in PowerShell with REAL file operations in a temp folder (the path `C:\brotherbot`
+substituted) and stand-ins for `schtasks`, `Invoke-WebRequest` and `Start-Sleep`. F2: normal, wrong file fetched,
+download fails, task running, task runs another file, compare hash differs. F3: normal, fill file changed, fill
+file missing, task running, still running at the limit. F4: normal, pasted again, other content in the run file,
+running, fill file changed, run file armed. My harness failed twice before the block ran: its `$global:T` was the
+block's `$t`. None of the three had run on the box before he ran them.
+
+### The note for the Terminal window, as given 14:16 UTC, word for word
+
+```
+FROM THE PLATFORM WINDOW (S), 16 Dec 2026, 14:16 UTC.
+
+1. Candle holes are filled, and from tonight they fill themselves. Today 11,484 bars that MT5 held and the platform did not were added (sent, stored, read back equal: 11,484 of 11,484). No stored bar was changed.
+2. What was filled: one hole of about 56 one-minute bars on 27 symbols (1,467 bars, 1m only); DXY's gap at its new contract name (2,417 on 1m, 64 on 15m); UST10Y's history, which had only about 100 bars per timeframe (1m 6,744; 15m 356; 1h 186; 4h 197; 1d 53). If you cache candles, UST10Y and DXY now return more bars for the past week than they did this morning.
+3. What was NOT changed, on purpose: VIX and DXY bars stored before the contract rename of 15 Dec are the earlier contract's prices and stay as stored (a front-month series has a seam at the roll). VIX 1m still has 1,180 missing bars in the past week; the tool left them because the comparison finds shifted rows there. 19 symbols each hold ONE 1m bar that differs from MT5 by a small amount, at the edge of the old hole.
+4. Expect the outside witness (mt5_outside_witness) to stay RED: the comparison stored at 14:08 UTC says 27 of 310 series differ, MISSING 1,180, DIFFERENT 6,034 (this morning: 43 series, MISSING 12,962). I have not read the witness row itself since. It is RED for these known reasons until the comparison's windows pass the rename; a NEW missing count after tonight would be a new fault.
+5. How it stays fixed: every night at 03:10 Windows time the task BBCompareDaily first runs mt5_fill.py (adds only bars the platform lacks; the platform itself refuses to overwrite), then the comparison. Cause of the holes: the reporter re-sends only its newest 100 bars per series, so a longer silence was never healed.
+6. Platform is 5.284 on the box. No route you read changed. One request field was added to the reporter's own candle route (only_missing); it is not yours to send. Candles still arrive in real time (read today 12:24 UTC: on 31 of 31 symbols the newest stored 1m bar was under 3 minutes old).
+7. Still open on our side: acceptance point 1 of 5.282 (a real model reading terminal_evidence) waits for Shyam adding a model key in your Ask AI panel.
+
+Nothing asked of you.
+```
+
+### F1 PASTED BACK — word for word
+
+```
+== F1: before the fill tool (READ-ONLY) ==
+2026-12-16 13:17:42 UTC (this box)
+-- 1. the tool files --
+mt5_fill.py  NOT THERE
+mt5_compare.py  sha256 e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781  written 2026-12-15 23:01 UTC
+mt5_repair.py  sha256 b9f95354125f754011fd11a6b1d1ca56542b0245f1c4c7e3ef12593e3085ffbf  written 2026-12-03 13:47 UTC
+mt5_reporter.py  sha256 0cbc25e14d0dd4f721c07ab87de66f5e5801e376ec7db270f8a2f7dfc40b0ed1  written 2026-12-15 21:53 UTC
+-- 2. the two tasks --
+BBRepair
+  Next Run Time:                        N/A
+  Status:                               Ready
+  Logon Mode:                           Interactive/Background
+  Last Run Time:                        12/9/2026 2:11:42 PM
+  Last Result:                          2
+  Task To Run:                          C:\brotherbot\repair_run.cmd
+  Run As User:                          Administrator
+  Schedule Type:                        One Time Only
+  Start Time:                           11:59:00 PM
+BBCompareDaily
+  Next Run Time:                        12/17/2026 3:10:00 AM
+  Status:                               Ready
+  Logon Mode:                           Interactive/Background
+  Last Run Time:                        12/16/2026 3:10:01 AM
+  Last Result:                          1
+  Task To Run:                          C:\brotherbot\compare_daily.cmd
+  Run As User:                          Administrator
+  Schedule Type:                        Daily
+  Start Time:                           3:10:00 AM
+-- 3. the two run files (keys masked) --
+[compare_daily.cmd]
+  set PYTHONIOENCODING=utf-8
+  "C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_compare.py --service BrotherBotReporter --bars 300 --no-named-windows --past-days 7 --report > C:\brotherbot\compare_daily.txt 2>&1
+[repair_run.cmd]
+  set PYTHONIOENCODING=utf-8
+  "C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_repair.py --service BrotherBotReporter --tfs 1m --from 2026-12-08 --to 2026-12-08 > C:\brotherbot\repair_dry_20261208.txt 2>&1
+-- 4. python and the terminals --
+python311 there: True
+  terminal64 pid 1740 session 0  C:\MT5_v18\terminal64.exe
+  terminal64 pid 5016 session 0  C:\Program Files\MetaTrader 5 IC Markets EU\terminal64.exe
+  terminal64 pid 6204 session 0  C:\MT5_sensor\terminal64.exe
+  terminal64 pid 13072 session 1  C:\MT5_real\terminal64.exe
+  terminal64 pid 13584 session 1  C:\MT5_sensor\terminal64.exe
+== F1 done == if candel done then marge sir
+```
+
+### D13 PASTED BACK — word for word (he pasted from the `app` line; two brain-side log lines came with it, not asked, nothing done with them)
+
+```
+D13 done, give Windows dry run command. app 5.284  sweeper 5.284  head b1d011f
+log limit  app {json-file map[max-file:10 max-size:100m]}   sweeper {json-file map[max-file:10 max-size:100m]}
+-- the three agent files this box now serves (sha256) --
+  mt5-reporter.py 0cbc25e14d0dd4f721c07ab87de66f5e5801e376ec7db270f8a2f7dfc40b0ed1
+  mt5-compare.py e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781
+  mt5-fill.py de424ce3034c59e30f52c07e242c5195fbaac28eef2912ae53cb48972286ce06
+fill-only rule in the running app: True
+Traceback lines since the restart: app 0  sweeper 0
+== D13 done ==
+shyam@vmi3221804:/srv/brotherbot$ grep -F "DXY" /home/shyam/brain-v2/brain/logs/bias_push.log | tail -n 2 | cut -c1-300
+[bias] DXY: served by broker symbol DXY_H7 (DATED CONTRACT — will roll)
+[bias] 2026-12-16T13:00:07.870539+00:00 pushed=30 (XAUUSD, XAGUSD, USTEC, US30, EURUSD, USDJPY, BTCUSD, ETHUSD, XRPUSD, NVDA, AUDUSD, GBPUSD, NZDUSD, USDCAD, USDCHF, LTCUSD, AAPL, ANT, ADA, BNB, DOT, SOL, EURGBP, EURJPY, GBPJPY, US500, GER40, DXY, OIL, US10Y) resp={'ok': True, 'updated': 30, 'refuse
+shyam@vmi3221804:/srv/brotherbot$
+```
+
+### BLOCK F2 — Windows, fetches the tool and DRY RUN, word for word
+
+```
+$w='de424ce3034c59e30f52c07e242c5195fbaac28eef2912ae53cb48972286ce06'; $c='e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781'; $d='C:\brotherbot'; "== F2: fetch the fill tool and DRY RUN it (no bar is sent; nothing changes on the platform) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $t=(schtasks /Query /TN BBRepair /V /FO LIST 2>&1 | Out-String); $hc=(Get-FileHash "$d\mt5_compare.py" -Algorithm SHA256).Hash.ToLower(); if($t -notmatch 'repair_run\.cmd'){ "STOPPED - the task BBRepair was not found, or it does not run repair_run.cmd. Nothing was written." } elseif($t -match '(?m)^Status:\s+Running'){ "STOPPED - BBRepair is RUNNING now. Nothing was written. Wait, then paste this line again." } elseif($hc -ne $c){ "STOPPED - mt5_compare.py is not the expected file ($hc). Nothing was written." } else { $f="$d\mt5_fill.py"; $n="$f.new"; Remove-Item $n -ErrorAction SilentlyContinue; try { Invoke-WebRequest 'https://app.signalmesh.dev/downloads/mt5-fill.py' -OutFile $n -UseBasicParsing -ErrorAction Stop } catch { 'download failed: '+$_.Exception.Message }; $got='NOT FETCHED'; if(Test-Path $n){ $got=(Get-FileHash $n -Algorithm SHA256).Hash.ToLower() }; if($got -ne $w){ Remove-Item $n -ErrorAction SilentlyContinue; "STOPPED - the fetched tool is not the expected file ($got). Nothing was saved, nothing was started." } else { Move-Item -Force $n $f; 'mt5_fill.py saved, sha256 matches'; $o="$d\fill_dry.txt"; $l=@('set PYTHONIOENCODING=utf-8','"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_fill.py --service BrotherBotReporter > C:\brotherbot\fill_dry.txt 2>&1'); Copy-Item "$d\repair_run.cmd" "$d\repair_run_before_F2.cmd" -Force; Remove-Item $o -ErrorAction SilentlyContinue; Set-Content -Encoding ASCII "$d\repair_run.cmd" $l; "== the run file now reads: ONE fill line, no --apply =="; Get-Content "$d\repair_run.cmd"; if((Get-Content "$d\repair_run.cmd" | Out-String) -match '--apply'){ "STOPPED - the word --apply is in the run file. NOT started." } else { schtasks /Run /TN BBRepair | Out-Null; "started; waiting until it has finished (20 minutes at most)"; Start-Sleep 5; $k=0; while(((schtasks /Query /TN BBRepair /FO LIST | Out-String) -match 'Running') -and $k -lt 240){ Start-Sleep 5; $k++ }; schtasks /Query /TN BBRepair /V /FO LIST | Select-String 'Status|Last Result' | ForEach-Object { $_.Line }; if(Test-Path $o){ $a=@(Get-Content -Encoding UTF8 $o); "== the dry run output, every line (cut at 300 characters; other signs shown as |) =="; $a | ForEach-Object { $s=((''+$_) -replace '[^\x20-\x7E]+','|'); $s.Substring(0,[Math]::Min(300,$s.Length)) }; 'lines: '+$a.Count } else { 'fill_dry.txt NOT THERE' } } } }; "== F2 done ==";
+```
+
+### F2 PASTED BACK — word for word
+
+```
+ount } else { 'fill_dry.txt NOT THERE' } } } }; "== F2 done ==";
+== F2: fetch the fill tool and DRY RUN it (no bar is sent; nothing changes on the platform) ==
+2026-12-16 13:30:14 UTC (this box)
+mt5_fill.py saved, sha256 matches
+== the run file now reads: ONE fill line, no --apply ==
+set PYTHONIOENCODING=utf-8
+"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_fill.py --service BrotherBotReporter > C:\brotherbot\fill_dry.txt 2>&1
+started; waiting until it has finished (20 minutes at most)
+Status:                               Ready
+Last Result:                          0
+== the dry run output, every line (cut at 300 characters; other signs shown as |) ==
+mt5_fill 1.0.0 | sha256 de424ce3034c59e30f52c07e242c5195fbaac28eef2912ae53cb48972286ce06 | C:\brotherbot\mt5_fill.py
+mt5_compare 1.1.3 | sha256 e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781
+MODE: DRY RUN -- no bar is sent
+settings taken from service BrotherBotReporter (names only): BB_API_KEY, BB_CANDLE_SYMBOLS, BB_CANDLE_TFS, BB_MT5_PATH, BB_PLATFORM_URL, BB_PUSH_CANDLES
+reporter 1.13.0 | sha256 0cbc25e14d0dd4f721c07ab87de66f5e5801e376ec7db270f8a2f7dfc40b0ed1 | C:\brotherbot\mt5_reporter.py
+platform https://app.signalmesh.dev | key set (never printed) | BB_MT5_PATH C:\Program Files\MetaTrader 5 IC Markets EU\terminal64.exe
+attached to MT5 account 52834417 | server ICMarketsEU-Demo | broker calendar America/New_York+7h
+31 symbol(s) | timeframes 1m,15m,1h,4h,1d | the newest 300 closed bars | and 2026-12-09 00:00:00 to 2026-12-15 23:59:59 UTC
+
+== CLOCK WITNESS: newest closed 1m bar against three clocks ==
+2026-12-16 14:30:28,481 INFO broker UTC offset detected: +2h (agreed by AAPL.NAS-24, ANT.NAS-24, AUDUSD, BNBUSD, BTCUSD, DE40, ETHUSD, EURGBP, EURJPY, EURUSD, GBPJPY, GBPUSD, LTCUSD, NVDA.NAS-24, NZDUSD, SOLUSD, US30, US500, USDCAD, USDCHF, USDJPY, UST10Y_H7, USTEC, VIX_F7, XAGUSD, XAUUSD, XRPUSD, X
+  reporter's own detection: +2h; its calendar America/New_York+7h says +2h -> AGREE
+  BTCUSD (24/7, platform BTC)
+    MT5 raw server time of the newest closed 1m bar : 2026-12-16 15:29:00
+    the reporter's conversion of it (UTC)           : 2026-12-16 13:29:00   -> the calendar applied +2h
+    this machine's own UTC clock (third witness)    : 2026-12-16 13:30:28   -> the bar ended 28 s ago
+    MT5's newest bar of all (position 0), converted : 2026-12-16 13:30:00   -> opened 28 s before the machine clock
+    the live tick against the machine clock         : server is +2.00h from UTC
+      pair TICK+MACHINE CLOCK vs REPORTER CALENDAR  : AGREE (+2h both)
+      pair CONVERTED BARS vs MACHINE CLOCK          : AGREE (a live market: newest bar opened 28 s ago, newest closed bar ended 28 s ago)
+    the platform's newest closed 1m bar (UTC)       : 2026-12-16 13:28:00   -> -60 s from the converted MT5 bar
+      pair PLATFORM vs CONVERTED BAR                : AGREE (same bar, or within the push delay)
+    => AGREE
+  XTIUSD (FX, platform OIL)
+    MT5 raw server time of the newest closed 1m bar : 2026-12-16 15:29:00
+    the reporter's conversion of it (UTC)           : 2026-12-16 13:29:00   -> the calendar applied +2h
+    this machine's own UTC clock (third witness)    : 2026-12-16 13:30:33   -> the bar ended 33 s ago
+    MT5's newest bar of all (position 0), converted : 2026-12-16 13:30:00   -> opened 33 s before the machine clock
+    the live tick against the machine clock         : server is +2.00h from UTC
+      pair TICK+MACHINE CLOCK vs REPORTER CALENDAR  : AGREE (+2h both)
+      pair CONVERTED BARS vs MACHINE CLOCK          : AGREE (a live market: newest bar opened 33 s ago, newest closed bar ended 33 s ago)
+    the platform's newest closed 1m bar (UTC)       : 2026-12-16 13:28:00   -> -60 s from the converted MT5 bar
+      pair PLATFORM vs CONVERTED BAR                : AGREE (same bar, or within the push delay)
+    => AGREE
+  CLOCK: AGREE  (24/7 BTCUSD AGREE; FX XTIUSD AGREE; reporter detection AGREE)
+
+FILL-ONLY DOOR (one empty POST): OPEN -- this platform build stores a bar only where none is held
+
+== SERIES WITH MISSING BARS (a series with none is counted, not printed) ==
+XAUUSD>GOLD 1m | missing 57 | to fill 57 | left 0 | WOULD FILL
+XAGUSD>SILVER 1m | missing 57 | to fill 57 | left 0 | WOULD FILL
+XTIUSD>OIL 1m | missing 57 | to fill 57 | left 0 | WOULD FILL
+BTCUSD>BTC 1m | missing 57 | to fill 57 | left 0 | WOULD FILL
+ETHUSD>ETH 1m | missing 55 | to fill 55 | left 0 | WOULD FILL
+XRPUSD>XRP 1m | missing 55 | to fill 55 | left 0 | WOULD FILL
+LTCUSD>LTC 1m | missing 55 | to fill 55 | left 0 | WOULD FILL
+SOLUSD>SOL 1m | missing 55 | to fill 55 | left 0 | WOULD FILL
+ADAUSD>ADA 1m | missing 44 | to fill 44 | left 0 | WOULD FILL
+BNBUSD>BNB 1m | missing 55 | to fill 55 | left 0 | WOULD FILL
+DOTUSD>DOT 1m | missing 28 | to fill 28 | left 0 | WOULD FILL
+US30 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+USTEC>US100 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+US500 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+DE40>GER40 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+VIX_F7>VIX 1m | missing 1180 | to fill 0 | left 1180 | NOTHING TO FILL
+   left 1180: the comparison finds SHIFTED rows in this range: a clock question first
+EURUSD 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+GBPUSD 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+USDJPY 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+AUDUSD 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+USDCAD 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+USDCHF 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+NZDUSD 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+EURGBP 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+EURJPY 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+GBPJPY 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+DXY_H7>DXY 1m | missing 2417 | to fill 2417 | left 0 | WOULD FILL
+DXY_H7>DXY 15m | missing 64 | to fill 64 | left 0 | WOULD FILL
+NVDA.NAS-24>NVDA 1m | missing 56 | to fill 56 | left 0 | WOULD FILL
+ANT.NAS-24>ANT 1m | missing 52 | to fill 52 | left 0 | WOULD FILL
+UST10Y_H7>UST10Y 1m | missing 6744 | to fill 6744 | left 0 | WOULD FILL
+UST10Y_H7>UST10Y 15m | missing 356 | to fill 356 | left 0 | WOULD FILL
+UST10Y_H7>UST10Y 1h | missing 186 | to fill 186 | left 0 | WOULD FILL
+UST10Y_H7>UST10Y 4h | missing 197 | to fill 197 | left 0 | WOULD FILL
+UST10Y_H7>UST10Y 1d | missing 53 | to fill 53 | left 0 | WOULD FILL
+
+== SUMMARY ==
+series 155 | with missing bars 35 | not read 0
+bars: missing 12664 | to fill 11484 | left as they are 1180
+DRY RUN: no bar was sent. An apply would send the 11484 bar(s) above
+VERDICT: DRY RUN COMPLETE
+lines: 81
+== F2 done ==
+```
+
+### BLOCK F3 — Windows, APPLY, word for word
+
+```
+$w='de424ce3034c59e30f52c07e242c5195fbaac28eef2912ae53cb48972286ce06'; $c='e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781'; $d='C:\brotherbot'; "== F3: APPLY the fill (ADDS the missing bars to the platform; no held bar is changed) =="; $u=(Get-Date).ToUniversalTime(); $u.ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $s=$u.ToString('yyyyMMddTHHmmss'); $t=(schtasks /Query /TN BBRepair /V /FO LIST 2>&1 | Out-String); $hc=(Get-FileHash "$d\mt5_compare.py" -Algorithm SHA256).Hash.ToLower(); $hf='NOT THERE'; if(Test-Path "$d\mt5_fill.py"){ $hf=(Get-FileHash "$d\mt5_fill.py" -Algorithm SHA256).Hash.ToLower() }; if($t -notmatch 'repair_run\.cmd'){ "STOPPED - the task BBRepair was not found, or it does not run repair_run.cmd. Nothing was written." } elseif($t -match '(?m)^Status:\s+Running'){ "STOPPED - BBRepair is RUNNING now. Nothing was written. Wait, then paste this line again." } elseif($hc -ne $c -or $hf -ne $w){ "STOPPED - a tool file is not the expected one. Nothing was written. fill $hf compare $hc" } else { $o="$d\fill_apply_$s.txt"; $q="$d\fill_list_$s.csv"; $dry=@('set PYTHONIOENCODING=utf-8','"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_fill.py --service BrotherBotReporter > C:\brotherbot\fill_dry.txt 2>&1'); $l=@('set PYTHONIOENCODING=utf-8',('"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_fill.py --service BrotherBotReporter --apply --yes --list '+$q+' > '+$o+' 2>&1')); Copy-Item "$d\repair_run.cmd" "$d\repair_run_before_F3.cmd" -Force; Set-Content -Encoding ASCII "$d\repair_run.cmd" $l; "== the run file now reads: ONE fill line WITH --apply --yes =="; Get-Content "$d\repair_run.cmd"; schtasks /Run /TN BBRepair | Out-Null; "started; waiting until it has finished (40 minutes at most)"; Start-Sleep 5; $k=0; while(((schtasks /Query /TN BBRepair /FO LIST | Out-String) -match 'Running') -and $k -lt 480){ Start-Sleep 5; $k++ }; $e=(schtasks /Query /TN BBRepair /V /FO LIST | Out-String); $e -split "`r?`n" | Select-String 'Status|Last Result' | ForEach-Object { $_.Line }; if($e -match '(?m)^Status:\s+Running'){ "STILL RUNNING after 40 minutes: the run file was left as it is. Paste this." } else { Set-Content -Encoding ASCII "$d\repair_run.cmd" $dry; "the run file is back to the DRY line (no --apply): "+(-not ((Get-Content "$d\repair_run.cmd" | Out-String) -match '--apply')) }; if(Test-Path $o){ $a=@(Get-Content -Encoding UTF8 $o); "== the apply output: everything from the FILL-ONLY DOOR line on, plus MODE and CLOCK (cut at 300 characters; other signs shown as |) =="; $on=$false; foreach($x in $a){ $y=((''+$x) -replace '[^\x20-\x7E]+','|'); if($y -match '^FILL-ONLY DOOR'){ $on=$true }; if($on -or ($y -match '^MODE:|^\s+CLOCK:|^STOPPED|^attached')){ $y.Substring(0,[Math]::Min(300,$y.Length)) } }; 'lines in the file: '+$a.Count+'   file: '+$o } else { 'the output file is NOT THERE: '+$o }; if(Test-Path $q){ 'list of filled bars: '+$q+'   rows: '+(@(Get-Content $q).Count-1) } else { 'list of filled bars NOT THERE (nothing was filled, or the run did not finish)' } }; "== F3 done ==";
+```
+
+### F3 PASTED BACK — word for word (the summary; he asked whether the full report is needed: no)
+
+```
+== SUMMARY ==
+series 155 | with missing bars 35 | not read 0
+bars: missing 12664 | to fill 11484 | left as they are 1180
+sent 11484 | filled and read back 11484 | already held 0 | refused by the value rule 0 | not sent 0 | NOT ACCOUNTED FOR 0
+the 11484 filled bar(s) are listed in C:\brotherbot\fill_list_20261216T134503.csv
+VERDICT: FILLED
+lines in the file: 82   file: C:\brotherbot\fill_apply_20261216T134503.txt
+list of filled bars: C:\brotherbot\fill_list_20261216T134503.csv   rows: 11484
+== F3 done == do you need full report?
+```
+
+### BLOCK F4 — Windows, the daily task, word for word
+
+```
+$w='de424ce3034c59e30f52c07e242c5195fbaac28eef2912ae53cb48972286ce06'; $c='e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781'; $d='C:\brotherbot'; "== F4: the daily task fills first, then compares (CHANGES compare_daily.cmd; runs BBCompareDaily once as a test) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $t=(schtasks /Query /TN BBCompareDaily /V /FO LIST 2>&1 | Out-String); $r=(schtasks /Query /TN BBRepair /V /FO LIST 2>&1 | Out-String); $hc=(Get-FileHash "$d\mt5_compare.py" -Algorithm SHA256).Hash.ToLower(); $hf='NOT THERE'; if(Test-Path "$d\mt5_fill.py"){ $hf=(Get-FileHash "$d\mt5_fill.py" -Algorithm SHA256).Hash.ToLower() }; $old=@('set PYTHONIOENCODING=utf-8','"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_compare.py --service BrotherBotReporter --bars 300 --no-named-windows --past-days 7 --report > C:\brotherbot\compare_daily.txt 2>&1'); $new=@($old[0],'"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_fill.py --service BrotherBotReporter --apply --yes > C:\brotherbot\fill_daily.txt 2>&1',$old[1]); $cur=@(); if(Test-Path "$d\compare_daily.cmd"){ $cur=@(Get-Content "$d\compare_daily.cmd" | ForEach-Object { (''+$_).Trim() } | Where-Object { $_ -ne '' }) }; $go=$false; 'repair_run.cmd holds --apply: '+[bool]((Get-Content "$d\repair_run.cmd" -ErrorAction SilentlyContinue | Out-String) -match '--apply'); if($t -notmatch 'compare_daily\.cmd'){ "STOPPED - the task BBCompareDaily was not found, or it does not run compare_daily.cmd. Nothing was written." } elseif(($t -match '(?m)^Status:\s+Running') -or ($r -match '(?m)^Status:\s+Running')){ "STOPPED - BBCompareDaily or BBRepair is RUNNING now. Nothing was written. Wait, then paste this line again." } elseif($hc -ne $c -or $hf -ne $w){ "STOPPED - a tool file is not the expected one. Nothing was written. fill $hf compare $hc" } elseif(($cur -join '|') -eq ($new -join '|')){ 'compare_daily.cmd already holds the fill line: not written again'; $go=$true } elseif(($cur -join '|') -ne ($old -join '|')){ "STOPPED - compare_daily.cmd is not the file block F1 showed. Nothing was written. It reads:"; $cur } else { Copy-Item "$d\compare_daily.cmd" "$d\compare_daily_before_F4.cmd" -Force; Set-Content -Encoding ASCII "$d\compare_daily.cmd" $new; 'compare_daily.cmd written (the old one is kept as compare_daily_before_F4.cmd)'; $go=$true }; if($go){ "== compare_daily.cmd now reads =="; Get-Content "$d\compare_daily.cmd"; $fo="$d\fill_daily.txt"; $co="$d\compare_daily.txt"; Remove-Item $fo -ErrorAction SilentlyContinue; schtasks /Run /TN BBCompareDaily | Out-Null; "started the daily task once; waiting until it has finished (40 minutes at most)"; Start-Sleep 5; $k=0; while(((schtasks /Query /TN BBCompareDaily /FO LIST | Out-String) -match 'Running') -and $k -lt 480){ Start-Sleep 5; $k++ }; (schtasks /Query /TN BBCompareDaily /V /FO LIST | Out-String) -split "`r?`n" | Select-String 'Status|Last Run Time|Last Result|Next Run Time' | ForEach-Object { $_.Line }; "== the fill's output (MODE, CLOCK, and everything from the FILL-ONLY DOOR line on) =="; if(Test-Path $fo){ $on=$false; foreach($x in @(Get-Content -Encoding UTF8 $fo)){ $y=((''+$x) -replace '[^\x20-\x7E]+','|'); if($y -match '^FILL-ONLY DOOR'){ $on=$true }; if($on -or ($y -match '^MODE:|^\s+CLOCK:|^STOPPED')){ $y.Substring(0,[Math]::Min(300,$y.Length)) } } } else { 'fill_daily.txt NOT THERE' }; "== the comparison after it (summary lines only) =="; if(Test-Path $co){ 'compare_daily.txt written '+(Get-Item $co).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC'; foreach($x in @(Get-Content -Encoding UTF8 $co)){ $y=((''+$x) -replace '[^\x20-\x7E]+','|'); if($y -match '^series |^bars compared |OVERALL VERDICT|^report:|^\s+CLOCK:'){ $y.Substring(0,[Math]::Min(300,$y.Length)) } } } else { 'compare_daily.txt NOT THERE' } }; "== F4 done ==";
+```
+
+### F4 PASTED BACK — word for word
+
+```
+F4 done, write note for terminal sir == F4: the daily task fills first, then compares (CHANGES compare_daily.cmd; runs BBCompareDaily once as a test) ==
+2026-12-16 13:58:16 UTC (this box)
+repair_run.cmd holds --apply: False
+compare_daily.cmd written (the old one is kept as compare_daily_before_F4.cmd)
+== compare_daily.cmd now reads ==
+set PYTHONIOENCODING=utf-8
+"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_fill.py --service BrotherBotReporter --apply --yes > C:\brotherbot\fill_daily.txt 2>&1
+"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_compare.py --service BrotherBotReporter --bars 300 --no-named-windows --past-days 7 --report > C:\brotherbot\compare_daily.txt 2>&1
+started the daily task once; waiting until it has finished (40 minutes at most)
+Next Run Time:                        12/17/2026 3:10:00 AM
+Status:                               Ready
+Last Run Time:                        12/16/2026 2:58:17 PM
+Last Result:                          1
+== the fill's output (MODE, CLOCK, and everything from the FILL-ONLY DOOR line on) ==
+MODE: APPLY -- bars MT5 holds and the platform does not WILL be added; no held bar is changed
+  CLOCK: AGREE  (24/7 BTCUSD AGREE; FX XTIUSD AGREE; reporter detection AGREE)
+FILL-ONLY DOOR (one empty POST): OPEN -- this platform build stores a bar only where none is held
+
+== SERIES WITH MISSING BARS (a series with none is counted, not printed) ==
+VIX_F7>VIX 1m | missing 1180 | to fill 0 | left 1180 | NOTHING TO FILL
+   left 1180: the comparison finds SHIFTED rows in this range: a clock question first
+
+== SUMMARY ==
+series 155 | with missing bars 1 | not read 0
+bars: missing 1180 | to fill 0 | left as they are 1180
+sent 0 | filled and read back 0 | already held 0 | refused by the value rule 0 | not sent 0 | NOT ACCOUNTED FOR 0
+VERDICT: NOTHING TO FILL
+== the comparison after it (summary lines only) ==
+compare_daily.txt written 2026-12-16 14:08 UTC
+  CLOCK: AGREE  (24/7 BTCUSD AGREE; FX XTIUSD AGREE; reporter detection AGREE)
+series 310 | MATCH 283 | DIFFERENCES 27 | NOT COMPARED 0
+bars compared 304544 | identical 297327 | MISSING 1180 | EXTRA 422 | DIFFERENT 6034 | SHIFTED 3
+OVERALL VERDICT: DIFFERENCES FOUND: 27 of 310 series differ
+report: STORED by the platform as #15 | verdict DIFFERENCES FOUND | this tool's file is the one the platform serves
+== F4 done ==
+```
+
+---
+
+## 16 Dec 2026, 14:25 to 15:13 UTC — PR 208 OPEN, NOT MERGED · THE TERMINAL'S NOTE · "MAKE SOMETHING THAT NEW WINDOW CAN NOT MAKE MISTAKE": `docs/START_HERE.md`, ITS TEST, BLOCK S0
+
+- **14:25 UTC:** the records above committed (`11c382a`), draft pull request 208, unsubscribed twice (the harness
+  subscribed by itself after the first). Both `test` checks green (read 14:37 UTC).
+- **14:37 UTC:** he pasted the F4 output a second time, ending "== F4 done == if all done then". The sentence stops
+  there. NOT merged: "if all done then" is not the word. Asked in one line.
+- **Owed from 14:25 and written here:** after the full suite (3067 passed, 50 skipped, 14:23 UTC) I re-ran, as a
+  subset, the 22 test files that name the documents: 232 passed, 1 FAILED,
+  `tests/test_control_page_5257.py::test_a_new_ea_signal_sends_one_watch_only_message_and_a_repost_sends_none`.
+  The same file alone: 15 passed. In the full suite: passed. So it depends on which files run before it. Cause
+  NOT LOOKED FOR. No product fault seen; a test-isolation item (OPEN_ITEMS).
+- **His next message carried the Terminal window's note and one order** (word for word below). What the note says
+  about us: the platform cut the Terminal's `terminal_evidence` text at 12,000 characters (GOLD sent 12,793, SILVER
+  13,225). That is `TE_MAX_CHARS` in `app/services/ai_chart.py`: the text is cut and the turn is stamped
+  `truncated` with `sent_chars`. Nothing wrong on this side; nothing changed. Terminal 2.36.0 on the box and
+  2.36.1 merged are the Terminal window's words, not a paste we read.
+
+### What was built on his order (no app code, no version change, nothing for the box)
+
+Found first: the handoff a new window is told to read began with September's state, and its section 16 ("paste
+this as the first message") described 5.200 and said "subscribe to it and END YOUR TURN", five weeks after he
+forbade subscriptions. A window that followed the document would have broken his rule in its first hour.
+
+- `docs/START_HERE.md`, one page (12.8 KB, limit 16 KB): why it exists; the first reply, step by step; his rules
+  in his words; fifteen mistakes already made here; the state with who witnessed each line; what is open; block
+  S0; the one-sentence first message.
+- `tests/test_start_here.py`, 8 tests: the page's version line equals `app/version.py`; the page stays under the
+  limit; his rules are on it word for word; it names the box's branch and never says to subscribe; S0 is one
+  line, read-only by its own text, with no command that writes, no redirect to a file, and only `select`
+  statements through the read-only helper; every repo path it names exists; CLAUDE.md and the handoff's first
+  lines point at it and section 16 is marked SUPERSEDED. Shown to bite: seven bad edits (an `rm`, a redirect, an
+  `update`, a stale version, the block on two lines, the page grown by 4 KB, a path that does not exist) each
+  failed exactly one test. My first deny-list failed the good block: "platform --" contains "rm -"; the check
+  now matches whole commands.
+- `CLAUDE.md`: a section "NEW WINDOW: START HERE" with four of his rules, because CLAUDE.md is in every window's
+  context without anyone pasting anything.
+- Handoff: a STOP banner at the top; section 16's heading now says SUPERSEDED, do not paste.
+
+### BLOCK S0 — Linux box, READ-ONLY, word for word (NOT given to him yet; NOT run on the box)
+
+Parts taken from blocks that ran on the box: the version line and Traceback count (D13), the read-only `P()`
+helper and the watcher rows (C1), the comparison rows (C2), the backup files (K6). Tested 15:11 UTC in the
+stand-in (fake `docker` and `git`, local Postgres 16 with the two tables): empty tables; seeded rows (RED, AMBER
+with no run, GREEN counted); database down (each part prints the error, the block goes on); a receipt naming
+another dump (False, False). NOT TESTED: `docker compose ps --format` on the box's compose version (the same form
+ran there in window R), `df` on the box. LAST.json's keys read from `scripts/backup.sh`, not guessed (my first
+draft guessed a key `at`; the file has `finished`).
+
+```
+cd /srv/brotherbot && echo "== S0: the live state a new window starts from (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)" ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)" ; echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 2 the platform's watchers that are not GREEN --" ; w="$(P -Atc "select name || ' · ' || status || ' · ' || coalesce(to_char(last_run_at at time zone 'UTC','MM-DD HH24:MI'),'never') || ' UTC · ' || left(coalesce(detail,''), 200) from engineering_checks where status <> 'GREEN' order by status, name" 2>&1 | cut -c1-300)" ; echo "${w:-no row that is not GREEN (read the count on the next line before believing it)}" ; echo "watcher rows: $(P -Atc "select count(*) || '   GREEN ' || count(*) filter (where status='GREEN') || '   newest run ' || coalesce(to_char(max(last_run_at) at time zone 'UTC','MM-DD HH24:MI'),'none') || ' UTC' from engineering_checks" 2>&1 | cut -c1-160)" ; echo "-- 3 the newest three comparisons of MT5 against the platform --" ; echo "received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock" ; c="$(P -Atc "select to_char(received_at at time zone 'UTC','MM-DD HH24:MI') || ' | ' || mt5_login || ' | ' || series || ' | ' || n_differences || ' | ' || bars_compared || ' | ' || missing || ' | ' || extra || ' | ' || different || ' | ' || shifted || ' | ' || clock_status from compare_reports order by received_at desc limit 3" 2>&1 | cut -c1-200)" ; echo "${c:-NO ROWS in compare_reports}" ; echo "-- 4 the nightly backup and its off-server receipt --" ; /usr/bin/python3 -c $'import json,os\nr="backups/nightly"\ntry:\n    L=json.load(open(r+"/LAST.json"))\nexcept Exception as e:\n    print("LAST.json NOT READABLE:", type(e).__name__, str(e)[:120]); raise SystemExit(0)\nprint("last backup: file", os.path.basename(str(L.get("file"))), " bytes", L.get("bytes"), " ok", L.get("ok"), " finished", L.get("finished"), " reason", str(L.get("reason"))[:80])\ntry:\n    O=json.load(open(r+"/OFFSITE.json"))\nexcept Exception as e:\n    print("OFFSITE.json NOT READABLE:", type(e).__name__, str(e)[:120]); raise SystemExit(0)\nprint("off-server receipt: file", O.get("file"), " host", O.get("host"), " at", O.get("at"))\nprint("  the receipt names the last backup:", O.get("file")==os.path.basename(str(L.get("file"))), "  same sha256:", O.get("sha256")==L.get("sha256"))' 2>&1 | cut -c1-220 ; echo "-- 5 the last 24 hours --" ; echo "Traceback lines: app $(docker compose logs --since 24h app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 24h sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== S0 done =="
+```
+
+### THE TERMINAL WINDOW'S NOTE AND HIS ORDER — word for word
+
+```
+From the Terminal window, 16 Dec. Read your notes of 11:18, 12:22 and 14:16 UTC.
+1. Your question on logs: the signalmesh-terminal container has had a log limit
+   (max-size 20m, max-file 3) since Terminal 2.34.0. Witnessed on the box 15 Dec 21:22 UTC.
+2. Terminal 2.36.0 is on the box (witnessed 16 Dec 10:38 UTC, 0 FAIL, 0 restarts).
+3. Fault on my side, found in that paste: the terminal_evidence text was 12,793 (GOLD)
+   and 13,225 (SILVER) chars, over your 12,000, so its end was cut.
+   Terminal 2.36.1 is merged (head 5bfa4b7) and writes it shorter. On the box when Shyam runs it.
+4. No polling added, no interval changed.
+Nothing asked of you. so make something that new window can not make mistake sir
+```
+
+---
+
+## 16 Dec 2026, 15:59 UTC — HIS 15-POINT "FINAL PRODUCTION GO-LIVE AUDIT" REQUEST ("can you give this report sort")
+
+Answered with `docs/GO_LIVE_STATUS_2026-12-16.md`: a status against his 15 sections from evidence already held,
+verdict NOT READY, two P0 (a restore never run; SSH password and root login as read 24 Nov). My first draft
+named a third, DB-17, and called DB-06 and five more items open: wrong, read from an older register entry; the
+entry of 1 Dec 23:35 UTC (DB-17 closed on the box) and CHANGELOG 5.240 corrected it before the report was given. Read for it today (repo only, no box paste): `requirements.txt` (12 lines, none
+pinned), `docker-compose.yml` (seven services, each `restart: unless-stopped`), `app/security.py` (scrypt),
+`scripts/backup_alert.py` and `app/services/sweeper.py` (the two alert paths found), `app/templates/public/`
+(one `legal.html`), OPEN_ITEMS (restore drill "not run", audit register, `security_verify` 66/0 on 5.226, the
+one-year read). Not done: any new test on a box, any scan, any load test. His request text is in the session
+transcript; it is not copied here (about 9 KB).
+
+---
+
+## 16 Dec 2026, 16:10 to 16:33 UTC — HIS WORD "Start restore drill": REC-01 FIXED IN THE REPO, THE DRILL RUN FOR REAL IN A STAND-IN (DOCKER), BLOCKS R1, R2, R3
+
+His question before it: "So solve the problem then give final pass report that is good idea?" Answered yes, one
+item at a time, each with its own proof; some rows cannot become PASS from this window. Then his word above.
+
+### What was found
+
+- **The drill's container path had never run anywhere** (records: "the drill's container lines are untested").
+  This container can run a docker daemon, so it ran here for real: a `db` service from the box's own image
+  (`postgres:16-alpine`), the platform's real schema (122 tables, made by the app and `scripts.seed`), 9.9 million
+  candle rows (1.9 GB), a dump made the way `scripts/backup.sh` makes it.
+- **REC-01 (the drill prints FAIL for a good backup) did NOT reproduce in container mode: 4 runs of the unchanged
+  script, 4 PASS.** The mechanism is real all the same and is now shown by a test: a `pg_restore` that ends 0
+  before `cat` has written its last byte leaves `cat` dead of SIGPIPE, and `pipefail` turns that into exit 141.
+  On the script as it was, `tests/test_restore_drill.py` fails 3 of 7; on the fixed script 7 pass. Whether the
+  box would have hit it: NOT KNOWN.
+- **Found by a hang-up sent in the middle of a restore:** the memory watchdog died and the restore went on
+  without it until the step ended. Bash acts on a signal only after the running step; the watchdog's subshell
+  had no such delay.
+
+### What was changed (`scripts/restore_drill.sh`; no app code, no version)
+
+1. The dump is the command's own stdin (`pg_restore ... < "$FILE"`), no pipe. The only status is pg_restore's.
+2. A watchdog stop before the restore began is printed as ABORTED (exit 4), not as "FAIL — the scratch database
+   could not be created".
+3. HUP is trapped like INT and TERM, and the watchdog ignores HUP.
+
+### Real runs here (docker 29.9.3, stand-in database)
+
+| run | result |
+|---|---|
+| unchanged script, small and real schema, 4 times | PASS each time, nothing left behind |
+| fixed script, good dump | PASS, counts equal to live, container and volume removed |
+| dump cut at 60% | FAIL exit 1, removed |
+| watchdog floor above what is free | ABORTED exit 4, removed |
+| a container of that name exists | NOT STARTED exit 3, the other container untouched |
+| 1.9 GB database through R2 | restored in 68 s, PASS; memory cap 768 MB, 1 CPU |
+| hang-up mid-restore, before change 3 | watchdog gone, "interrupted" after the step, removed |
+| hang-up mid-restore, after change 3 | watchdog kept writing (14 lines), "interrupted", removed |
+
+NOT TESTED: the box itself (shared with other projects, about 10 GB of database, other disk); how long it takes
+there is NOT KNOWN (68 s for 1.9 GB here says little about that box). The PASS line says "every table above is
+present with rows" also when a table is empty both live and in the backup (0 and 0): wording left as it was.
+
+### BLOCK R1 — Linux box, READ-ONLY, word for word (given 16:33 UTC)
+
+Tested in the stand-in with real docker. Its "a drill is running" count read 1 once: it had matched my own
+tool call, whose text held the script's name; from a clean call it reads 0, and 2 while a drill runs (the
+script and its watchdog).
+
+```
+cd /srv/brotherbot && echo "== R1: before the restore drill (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC  (%A)' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)" ; echo "memory available: $(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo) MB (the drill starts only above 900 and stops itself under 350)   load $(cut -d' ' -f1-3 /proc/loadavg)" ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "live database: $(P -Atc "select pg_size_pretty(pg_database_size(current_database())) || '  (' || pg_database_size(current_database())/1048576 || ' MB)'" 2>&1 | cut -c1-80)" ; r="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null)" ; echo "disk where docker keeps its data (${r:-NOT READ, /var/lib/docker assumed}): $(df -Ph "${r:-/var/lib/docker}" 2>&1 | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; /usr/bin/python3 -c $'import json,os\nr="backups/nightly"\ntry:\n    L=json.load(open(r+"/LAST.json"))\nexcept Exception as e:\n    print("LAST.json NOT READABLE:", type(e).__name__, str(e)[:120]); raise SystemExit(0)\nf=os.path.basename(str(L.get("file")))\nprint("last backup: file", f, " bytes", L.get("bytes"), " ok", L.get("ok"), " finished", L.get("finished"))\nprint("  that file is on disk:", os.path.isfile(r+"/"+f), " its size:", os.path.getsize(r+"/"+f) if os.path.isfile(r+"/"+f) else "none")\nd=sorted(x for x in os.listdir(r) if x.endswith(".dump"))\nprint("  dumps in", r+":", len(d), " newest by name:", d[-1] if d else "none")' 2>&1 | cut -c1-220 ; echo "database image: $(docker inspect -f '{{.Config.Image}}' "$(docker compose ps -q db < /dev/null)" 2>&1 | cut -c1-80)" ; echo "a container named bb-restore-drill exists: $(docker ps -a --format '{{.Names}}' 2>&1 | grep -cx bb-restore-drill)   a drill is running: $(ps -eo args | grep -c '[b]ash scripts/restore_drill.sh')" ; echo "the drill script on this box feeds the dump without a pipe: $(grep -c 'pg_restore --no-owner --no-acl --exit-on-error -d drill < ' scripts/restore_drill.sh)   (0 = the script before the fix; R2 pulls the fixed one)" ; echo "earlier drill files in backups/drills: $(ls backups/drills 2>/dev/null | wc -l)" ; echo "== R1 done =="
+```
+
+### BLOCK R2 — Linux box, PULLS the fixed script and STARTS the drill, word for word (NOT given; needs the merge)
+
+Tested: normal (pull, start, first lines); pasted again while a drill runs (STOPPED); wrong branch (STOPPED);
+pull fails (STOPPED); pull brings no fix (STOPPED, no drill). The pull moves the checkout's files (documents,
+tests, this script); no container is rebuilt or restarted, so the running app stays what it is.
+
+```
+cd /srv/brotherbot && echo "== R2: pull the fixed drill script and START the restore drill (the live database is only read; no service is restarted) ==" && date -u +'box clock %Y-%m-%d %H:%M:%S UTC' && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ "$(docker ps -a --format '{{.Names}}' | grep -cx bb-restore-drill)" = "0" ] && [ "$(ps -eo args | grep -c '[b]ash scripts/restore_drill.sh')" = "0" ] && echo "head before $(git rev-parse --short HEAD)" && git pull --ff-only && echo "head now $(git rev-parse --short HEAD)" && [ "$(grep -c 'pg_restore --no-owner --no-acl --exit-on-error -d drill < ' scripts/restore_drill.sh)" = "1" ] && mkdir -p backups/drills && o="backups/drills/run-$(date -u +%Y%m%d-%H%M%S).out" && { DRILL_TABLES="users signals trades candles audit_logs decision_events lane_observations mt5_accounts" nohup setsid bash scripts/restore_drill.sh > "$o" 2>&1 < /dev/null & } && sleep 30 && echo "-- the drill's first lines ($o) --" && cut -c1-200 "$o" && echo "== R2 done: the drill goes on by itself, also if this window closes; R3 reads its result ==" || echo "== R2 STOPPED: a check or a step above failed; if no line starting with [ is printed above, no drill was started =="
+```
+
+### BLOCK R3 — Linux box, READ-ONLY, the result, word for word (NOT given)
+
+Tested while a drill ran and after it ended. My first version counted the line "without an error" as an error.
+
+```
+cd /srv/brotherbot && echo "== R3: the restore drill's result (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; o="$(ls -t backups/drills/run-*.out 2>/dev/null | head -n 1)" ; l="$(ls -t backups/drills/restore-drill-*.log 2>/dev/null | head -n 1)" ; echo "output file: ${o:-NONE}   log: ${l:-NONE}" ; [ -n "$o" ] && cut -c1-220 "$o" ; echo "-- a drill is running: $(ps -eo args | grep -c '[b]ash scripts/restore_drill.sh')   drill container: $(docker ps -a --format '{{.Names}} {{.Status}}' 2>&1 | grep '^bb-restore-drill' || echo none)   drill volume: $(docker volume ls -q 2>&1 | grep -c '^bb-restore-drill-data$')" ; [ -n "$l" ] && echo "-- memory lines in the log: $(grep -c ' watch ' "$l")   the last one: $(grep ' watch ' "$l" | tail -n 1 | cut -c1-120)" ; [ -n "$l" ] && echo "-- lines of the log that say error (the line 'without an error' is not counted): $(grep -i 'error' "$l" | grep -vc 'without an error')" && grep -i 'error' "$l" | grep -v 'without an error' | head -n 5 | cut -c1-200 ; echo "== R3 done =="
+```

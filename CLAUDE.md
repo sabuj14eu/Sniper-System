@@ -136,6 +136,18 @@ scalp/session/swing-v1, _resolve) never change in place — new behavior is
 a NEW versioned engine. No LLM in the decision path, ever. Read the plan
 before modifying the desk, lanes, lab, or any outcome recorder.
 
+## NEW WINDOW: START HERE (added 2026-12-16 at Shyam's request: "make something that new window can not make mistake")
+**docs/START_HERE.md** is ONE page and is read FIRST, before the handoff
+below: Shyam's rules in his own words, the mistakes already made here,
+the state with who witnessed it, what is open, and the tested read-only
+block S0 that a new window gives before anything else. A test
+(`tests/test_start_here.py`) fails when a release does not move it, when
+it grows past one page, or when its block could write. Four of his rules
+are repeated here because this file is always in context: **one block
+per step and a short answer · merge only when he writes "merge" · never
+subscribe to a pull request and never schedule a check-in (the harness
+subscribes by itself: unsubscribe) · NOT SEEN and NOT KNOWN are answers.**
+
 ## SESSION HANDOFF (read this second, before OPEN_ITEMS)
 **docs/HANDOFF_PLATFORM_SESSION.md** is the living handoff for the
 platform session: what this side owns and does not, how Shyam works

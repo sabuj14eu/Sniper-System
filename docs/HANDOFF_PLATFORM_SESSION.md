@@ -1,5 +1,11 @@
 # HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.210 — §15, §15c, §15d, §15e, §15f, §15g, §15h and §16 are current; 2026-11-24, v5.227 — §15ab is the newest and is read first)
 
+> **STOP — 16 Dec 2026. READ `docs/START_HERE.md` FIRST.** This file is history in the order it happened: the lines
+> just below describe September, and section 16 (the old "paste this first") describes November and tells a window
+> to subscribe to pull requests, which Shyam has forbidden since 9 Dec. The newest state is in the LAST paragraphs
+> before section 16. Where this file and `docs/START_HERE.md` disagree, that page wins; where that page and the box
+> disagree, the box wins.
+
 This is for the NEXT Claude window. State below is as of v5.44 (2026-09-15 night; CHANGELOG 5.33–5.44 are the soak's own story). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
 then `docs/OPEN_ITEMS.md` (the debts). Do not start work until you have
@@ -2282,7 +2288,30 @@ and `mt5_fill.py`. The box is still **5.283 / `5724efd`**. Next, each on his wor
 blocks F2 to F4 written from F1's paste. **Law: A TOOL THAT SETS A WINDOW IS NOT A TOOL THAT FILLS A HOLE. WHEN
 THE ORDER IS "ADD ONLY", THE RECEIVER MUST BE THE ONE THAT REFUSES TO OVERWRITE.**
 
-## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
+**14:16 UTC, 16 Dec — THE HOLES ARE FILLED AND THE FILL IS NIGHTLY.** 5.284 merged on his word (`b1d011f`), D13
+run by him: the box is at **5.284 / `b1d011f`**. Windows blocks F1 to F4, all run by him: `mt5_fill.py` fetched,
+dry run explained against the comparison to the bar, apply 11,484 of 11,484 read back, and `compare_daily.cmd` now runs the
+fill before the comparison (task `BBCompareDaily`, 03:10 Windows time). The witness is RED 27 of 310 for known
+reasons (old-contract VIX and DXY bars, 19 single bars, VIX 1m's 1,180). A night is NOT SEEN. **Law: PREDICT THE
+NUMBER BEFORE THE DRY RUN AND WRITE IT DOWN; THE DIFFERENCE IS WHAT YOU DID NOT UNDERSTAND.**
+
+**15:12 UTC, 16 Dec — A NEW WINDOW NOW STARTS FROM ONE PAGE.** His word: "make something that new window can not
+make mistake". Found while doing it: this file's opening lines and its section 16 were months old, and section 16
+told the next window to subscribe to pull requests. Built: `docs/START_HERE.md` (his rules in his words, fifteen
+mistakes already made, the state with its witness, what is open, block S0 tested in a stand-in and NOT yet run on
+the box, the one-sentence first message), `tests/test_start_here.py` (the page moves with every release, stays one
+page, its block cannot write, CLAUDE.md and this file point at it), a short section in CLAUDE.md. No app code, no
+version change, nothing for the box. **Law: A HANDOFF THAT ONLY GROWS IS READ FROM ITS OLDEST LINE. THE PAGE A NEW
+WINDOW STARTS FROM MUST BE SHORT ENOUGH TO BE REPLACED, AND CHECKED BY A TEST, NOT BY A PROMISE.**
+
+**16:33 UTC, 16 Dec — THE GO-LIVE BLOCKERS, ONE AT A TIME; THE FIRST IS THE RESTORE DRILL.** He asked for a
+15-point go-live audit; given as a status (`docs/GO_LIVE_STATUS_2026-12-16.md`, NOT READY). His word then: solve
+the blockers, restore drill first. `scripts/restore_drill.sh` fixed (REC-01 and two more), run for real in a docker
+stand-in here, R1 given, R2 and R3 written and tested. Nothing ran on the box. **Law: WHEN THE CONTAINER CAN RUN
+THE REAL THING, RUN THE REAL THING; A STAND-IN OF A STAND-IN HAD LEFT THE DRILL'S CONTAINER LINES UNRUN FOR
+THREE WEEKS.**
+
+## 16. THE OLD FIRST MESSAGE (v5.200, 2026-11-10) — SUPERSEDED 2026-12-16 by `docs/START_HERE.md` section 7; kept as history, DO NOT PASTE IT, DO NOT FOLLOW IT
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
 > its read-only TERMINAL. Two repositories: `sabuj14eu/Sniper-System` (the platform; develop on a new

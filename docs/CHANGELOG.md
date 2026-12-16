@@ -4,7 +4,19 @@
 where none is held. No strategy, threshold, gate, grade, cost, cap or lifecycle rule changes; nothing here writes
 an order, dispatches or routes (Iron Rule 1). Built during the freeze on Shyam's word of 16 Dec ("fill missing
 bars only sir please solve permanetly this bar problem"), which is the candle repair the freeze excepts.
-Written 12:57 UTC 16 Dec 2026. **NOT DEPLOYED.**
+**16 Dec 2026, no version (no app code): `scripts/restore_drill.sh` — audit REC-01 fixed (the dump is fed without a
+pipe, so a restore that ended well can no longer be printed as FAIL), a watchdog stop before the restore is printed
+as ABORTED, a hang-up no longer takes the watchdog away. `tests/test_restore_drill.py`. Run for real in a docker
+stand-in; NOT run on the box.**
+
+**Since 16 Dec 2026 a release moves FOUR lines, not three: `app/version.py`, this file's heading, the marker test,
+and the version line of `docs/START_HERE.md` (`tests/test_start_here.py` fails otherwise). No version of its own:
+no app code changed.**
+
+Written 12:57 UTC 16 Dec 2026. **DEPLOYED 16 Dec 2026 (block D13, his paste: both containers 5.284, head `b1d011f`,
+served `mt5-fill.py` = the repo file, the rule in the running app). FIRST RUN THE SAME DAY (blocks F2, F3): 11,484 bars
+sent, stored and read back equal, none unaccounted for; the comparison's MISSING fell from 12,962 to 1,180 (VIX 1m,
+left by the tool). SINCE F4 THE DAILY TASK RUNS THE FILL BEFORE THE COMPARISON.**
 
 - **What was measured (his C1, C2, C3 pastes, 16 Dec).** Candles arrive in real time (31 of 31 symbols). The
   outside witness counted 12,962 bars MT5 holds and the platform does not, in three kinds: one hole of about 56
@@ -46,9 +58,10 @@ Written 12:57 UTC 16 Dec 2026. **NOT DEPLOYED.**
   someone else since the read is left and not listed; a bar MT5 answers differently the second time is not sent),
   the hole rule alone, the file (no trading call, one POST site, `only_missing` in every payload, ASCII), the
   download hash, and the tool against the platform's own route end to end.
-- **NOT SEEN, and where the truth will come from.** The tool has not run on the Windows box: its dry run there
-  is the first real evidence, and its numbers should be near the comparison's (12,962 missing; what it would
-  leave is VIX's and DXY's old-contract ranges). The day of the one-hour hole is still NOT SEEN.
+- **NOT SEEN when this was written, seen since (16 Dec, blocks file).** The tool's dry run on the Windows box
+  is explained against the comparison to the bar (12,664 against 12,962; the 298 are bars the comparison counts in
+  two windows and 11 hours of window movement). Still NOT SEEN: a real night, and the day of the one-hour hole. Still
+  different by design: 19 single 1m bars at that hole's edge and VIX's and DXY's old-contract bars.
 
 ## 5.283 — a container log has an end: a size limit on the app's and the sweeper's log
 
