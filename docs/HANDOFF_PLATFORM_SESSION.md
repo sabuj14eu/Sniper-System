@@ -2267,6 +2267,14 @@ no stored password. **Not yet seen: a night** — tomorrow's read-only block, wh
 zone. `BACKUP_KEEP` stays 14 until then. **Law: BEFORE SAYING "NEVER DONE", "NOT KNOWN" OR "I WILL KEEP IT OUT",
 SEARCH THIS REPOSITORY FOR THE THING — three times today its own records already held the answer.**
 
+**12:42 UTC, 16 Dec — CANDLES IN REAL TIME; THE OUTSIDE WITNESS RED AND READ TO THE LAST BAR.** PR 205 merged on
+his word (`26a7ff2`, documents). Blocks C1 to C3, read-only, run by him: 31 of 31 symbols arrive within about two
+minutes of the bar's close; `mt5_outside_witness` is RED with 43 of 310 series, and the 43 add up exactly: one
+one-hour hole on every symbol's 1m (1,467), UST10Y's unloaded history (7,770), VIX and DXY compared across a
+contract rename (6,062 different, 422 extra, DXY 2,545 missing). Nothing repaired, nothing given; the three
+decisions are at the top of OPEN_ITEMS. **Law: A COMPARE TOOL WITH TWO WINDOWS HEALS AT TWO SPEEDS. BEFORE SAYING
+"IT WEARS OFF", NAME THE SLOWEST WINDOW.**
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
