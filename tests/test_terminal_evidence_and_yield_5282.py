@@ -59,7 +59,7 @@ class TestTerminalEvidenceIsReadAndNothingIsInvented:
 
     def test_without_the_key_the_turn_is_what_it_was(self, user_client, monkeypatch):
         v, seen, _ = _ask(user_client, monkeypatch, {"visible_from": "a", "visible_to": "b"}, label="t-te-none")
-        assert "terminal_evidence" not in v and seen["prompt_version"] == "chartchat-v1"
+        assert "terminal_evidence" not in v and seen["prompt_version"] == "chartchat-v2"
         assert "TERMINAL EVIDENCE" not in seen["messages"][-1]["content"]
         assert ac.read_terminal_evidence({}) is None and ac.read_terminal_evidence(None) is None
 
@@ -73,7 +73,7 @@ class TestTerminalEvidenceIsReadAndNothingIsInvented:
         sent = seen["messages"][-1]["content"]
         assert f"<<<TERMINAL REPORT\n{REPORT}\nTERMINAL REPORT>>>" in sent
         assert "NOT a signal and NOT a SignalMesh decision" in sent and "does not change PLAN_ALLOWED" in sent
-        assert seen["prompt_version"] == "chartchat-v1+te1"            # its own population, never pooled silently
+        assert seen["prompt_version"] == "chartchat-v2+te1"            # its own population, never pooled silently
         # a report that says CONFIRMED cannot make a plan allowed: plan_allowed is what the platform's own freshness
         # says with or without it (whatever other tests left in the shared database)
         db = SessionLocal()
@@ -90,7 +90,7 @@ class TestTerminalEvidenceIsReadAndNothingIsInvented:
         t = db.get(AIChatTurn, v["id"])
         kept = t.context["terminal_evidence"]                           # stored as it arrived, with its stamps
         assert kept["text"] == REPORT and kept["method_version"] == "evidence-report-v2" and kept["read"] is True
-        assert kept["as_of"] and t.prompt_version == "chartchat-v1+te1"
+        assert kept["as_of"] and t.prompt_version == "chartchat-v2+te1"
         assert t.context["stamps"]["terminal_evidence"]["chars"] == len(REPORT)
         db.close()
         h = user_client.get("/ai/history.json?thread_id=te1").json()["turns"][-1]
@@ -127,7 +127,7 @@ class TestTerminalEvidenceIsReadAndNothingIsInvented:
             v, seen, _ = _ask(user_client, monkeypatch, {"terminal_evidence": bad}, label=f"t-te-bad{i}", thread=f"teb{i}")
             te = v["terminal_evidence"]
             assert te["read"] is False and te["chars"] == 0 and "not read" in te["why"], bad
-            assert "TERMINAL EVIDENCE" not in seen["messages"][-1]["content"] and seen["prompt_version"] == "chartchat-v1"
+            assert "TERMINAL EVIDENCE" not in seen["messages"][-1]["content"] and seen["prompt_version"] == "chartchat-v2"
 
     def test_no_provider_answer_and_no_call_both_say_not_read(self, user_client, monkeypatch):
         from app.services import ai_ledger

@@ -4747,3 +4747,63 @@ stored turn (`ai_chat_turns.model`): NOT SEEN; his word is "sonnet 5.6", the Ter
    as numbers (kind, timeframe, top, bottom, time), and the timeframe table with the time of each change.
 Not possible without that: the platform cannot validate an FVG or an order block it does not compute.
 
+## 16 Dec 2026, 23:02 to 23:12 UTC — HIS WORD TO BUILD THE REVIEW CHECKS · 5.286 BUILT · THE NOTE OF 22:52 WAS NOT SENT AND IS REPLACED
+
+His message, word for word: "i did not send to terminal . after you build if you think this good idea then merge
+and update then i will send massage to terminal?"
+
+Pull request 210 (draft, 5.285) was opened at 22:59 UTC; the system subscribed to it by itself twice and I
+unsubscribed twice. 5.286 went onto the same branch.
+
+| checked | how | result |
+|---|---|---|
+| the new tests | `tests/test_ai_report_5286.py` | 9 passed |
+| his SOL case by arithmetic | SELL 54.470, SL 55.090, TP 53.182 / 52.852 | risk 0.62, R:R 2.08 and 2.61 (1.288 / 0.62, 1.618 / 0.62) |
+| a thinking model that uses the whole limit | a stand-in provider answer with no text and stop reason "max_tokens" | "the answer limit (1200 tokens) was used up before any text was written", no ValueError |
+| the prompt against a real model | | NOT TESTED (no key here) |
+
+My errors: the first run of the new tests failed 23 ways because two of them used the database without the
+fixture that creates it (test order, not the code); one expected number was my own rounding mistake (0.925 is
+stored as 0.92, I wrote 0.93).
+
+### THE NOTE FOR THE TERMINAL WINDOW, given 23:12 UTC — word for word (it replaces the note of 22:52 UTC, which he did not send)
+
+```
+FROM THE PLATFORM WINDOW (S) - 16 Dec 2026, 23:12 UTC. For the Terminal window. Nothing is asked of you; point 6 is an offer.
+Your note of about 22:25 UTC is read. Your note of 22:10 was not pasted to me: NOT SEEN.
+Platform 5.285 and 5.286 are built and merged into the box's branch. They are NOT on the box until Shyam runs the update; until then /ai/plan-compare.json answers 404 and nothing below is live.
+
+1. ASK AI WITH A MODEL THAT THINKS FIRST (5.286). The answer limit is 8,000 tokens (was 1,200), the wait 120 s (was 60), the key test 1,024 (was 16). When the limit still cuts an answer: no text -> status ERROR with error "the answer limit (N tokens) was used up before any text was written"; some text -> status OK and a new key "answer_cut" on the turn (a sentence). Please show answer_cut when it is there. If your own request to /ai/ask.json gives up before 120 s, that is now the shorter limit.
+2. NEW PROMPT VERSION chartchat-v2 (chartchat-v2+te1 with your report); the turn carries "prompt_version". The model is told to write the parts CONFIRMED / CONFLICTING / UNKNOWN OR STALE / PLAN / THE MATH / WRONG IF / WHAT THIS IS, never to call timeframes aligned unless all are, to name a zone with top and bottom, to say when a stop is inside a higher-timeframe zone, to treat stale or disputed macro as no support, to name the candle of a volume number (tick volume), and to keep the separate studies of your section 20 separate. A prompt lowers these errors; it does not end them.
+3. ARITHMETIC BESIDE EVERY AI PLAN (5.286): a new key "math" on the plan in /ai/ask.json, /ai/history.json and /ai/plans.json "recent". Computed by the platform, not by the model: risk, reward_tp1, rr_tp1, reward_tp2, rr_tp2, levels_in_order, targets_in_order, first_target, at_birth {last_close, atr, last_closed_bar, entry_dist, entry_dist_atr, risk_atr, entry_side}, status, entry_touched, plan_age_min, and for a plan still WAITING or OPEN: now {last_closed_bar, last_close, entry_dist, entry_dist_atr, bars_closed_since_plan, live_quote} and "reassess" when bars have closed since. A field that cannot be computed is null with a "why". live_quote is always UNKNOWN here: the platform holds closed candles only; your bridge quote is yours to show, with its time or the word UNKNOWN. Please show "math" beside the model's own numbers so a difference is visible.
+4. ONE TABLE FOR AI PLANS AND LANE PLANS (5.285): GET /ai/plan-compare.json (same login as /ai/plans.json), optional ?symbol=<platform symbol>. "lanes" (one entry per engine, session-v1 first) and "models" (one per model and prompt version), each with "all" and "cuts": six depth rows (entry distance from the last close in ATR at birth), each with all / by_side / by_alignment. Every cell: plans, waiting, not_scored, resolved, filled, no_fill, fill_pct, tp1, sl, held, n, tp1_rate, avg_r, word. Each model carries "against": the cells both sides have, side by side, with a verdict: CANNOT SEPARATE whenever either side has under 20 finished plans. It never names a winner; please do not add one. Show "law" and "differences" with it.
+5. "lanes_state.state" is COMPUTING on the first ask after a quiet time: "lanes" is then empty and means NOT KNOWN YET, not zero. Ask once more after some seconds; no polling.
+6. WHAT I CANNOT CHECK, AND AN OFFER. Shyam's review found a stop called clear of a 1h order block it sits inside, and an FVG bottom called its top. The platform does not compute those zones; your report is text to me. If you send the zones as numbers in chart (kind, timeframe, top, bottom, time of creation, and each timeframe's structure with the time of its last change), I can check a plan's stop and first target against them by arithmetic and show it in "math". Your decision and Shyam's.
+```
+
+### Full suite after 5.286, 23:18 UTC 16 Dec: 3,150 run, **3,100 passed, 0 failed, 50 skipped** (3,091 + the 9 new)
+
+### His words while the suite ran (about 23:14 UTC), word for word
+
+"The AI proposes. The Terminal supplies evidence. The platform independently checks the mathematics and data validity.
+
+That is a much stronger architecture than relying on a better AI prompt alone. so you good thinking sir"
+
+### BLOCK Z1 — Linux box `vmi3221804`, READ-ONLY — the live state before the 5.286 update (given 23:2x UTC), word for word
+
+```
+cd /srv/brotherbot && echo "== Z1: the live state before the 5.286 update (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  files changed by hand: $(git status --porcelain 2>/dev/null | wc -l)" ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)" ; echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 2 Ask AI questions by model, prompt stamp and status (no question text is read) --" ; a="$(P -Atc "select model || ' · ' || coalesce(nullif(prompt_version,''),'no prompt stamp') || ' · ' || status || ' · ' || count(*) || ' · newest ' || to_char(max(created_at) at time zone 'UTC','MM-DD HH24:MI') || ' UTC' from ai_chat_turns group by model, prompt_version, status order by max(created_at) desc limit 20" 2>&1 | cut -c1-200)" ; echo "${a:-no Ask AI question is stored}" ; echo "-- 3 the newest 5 Ask AI errors (the platform's own words, never the provider's text) --" ; e="$(P -Atc "select to_char(created_at at time zone 'UTC','MM-DD HH24:MI') || ' UTC · ' || model || ' · ' || left(coalesce(error,''),120) from ai_chat_turns where status = 'ERROR' order by id desc limit 5" 2>&1 | cut -c1-220)" ; echo "${e:-no Ask AI error is stored}" ; echo "-- 4 AI plans by model, verdict and outcome --" ; p="$(P -Atc "select model || ' · ' || verdict || ' · ' || outcome || ' · ' || count(*) from ai_plans group by model, verdict, outcome order by model, verdict, outcome limit 40" 2>&1 | cut -c1-200)" ; echo "${p:-no AI plan is stored}" ; echo "-- 5 lane rows the new table will read --" ; echo "lane_observations rows: $(P -Atc "select count(*) || '   with BUY or SELL and an entry: ' || count(*) filter (where decision in ('BUY','SELL') and entry is not null) from lane_observations" 2>&1 | cut -c1-120)" ; echo "-- 6 how long the web server waits for the platform (no line here = the built-in 60 s) --" ; n=0 ; for f in $(sudo grep -rlF 'app.signalmesh.dev' /etc/nginx/sites-enabled /etc/nginx/conf.d 2>/dev/null | head -4) ; do n=$((n+1)) ; echo "file $(basename "$f"):" ; sudo grep -nE 'proxy_(read|send|connect)_timeout|location |proxy_pass' "$f" 2>/dev/null | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[addr]/g' | cut -c1-140 ; done ; [ "$n" = 0 ] && echo "NOT READ: no web server file names the platform's site (or sudo was refused)" ; echo "set for every site: $(sudo grep -rnE 'proxy_read_timeout' /etc/nginx/nginx.conf 2>/dev/null | cut -c1-120 | tr '\n' ' ')" ; echo "-- 7 room --" ; echo "disk free on /: $(df -h / | awk 'NR==2 {print $4 " of " $2}')   memory available: $(free -m | awk '/^Mem:/ {print $7 " MB"}')" ; echo "== Z1 done =="
+```
+
+Correct output: the branch `claude/quirky-davinci-8wvfxd`, app 5.284 and sweeper 5.284, then seven parts and
+`== Z1 done ==`. Any numbers are an answer; it is read here.
+
+What the block hides, named: sudo's own error text (a refused sudo shows as "NOT READ" in part 6); lines are cut
+at 120 to 220 characters; part 2 shows at most 20 groups, part 4 at most 40; every address in part 6 is printed
+as `[addr]`. It reads no question text and no answer text.
+
+Tested here with stand-in programs and the local test database: empty tables (each part says so in words);
+seeded rows (three groups, one error line, one plan; the seeded question text is not printed: 0 hits); sudo
+refused (NOT READ); no timeout line in the site file and one in nginx.conf; database down (the error is shown in
+every part, no number is invented). NOT TESTED: the box's real nginx file layout.
+

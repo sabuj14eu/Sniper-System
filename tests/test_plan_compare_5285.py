@@ -141,7 +141,7 @@ def test_ai_half_and_the_route(db, user_client):
     assert "CANNOT SEPARATE" in card["law"] and len(card["differences"]) >= 5
     assert card["lanes_state"]["state"] == "FRESH"
     assert card["lanes"][0]["engine"] == "session-v1"
-    m = next(x for x in card["models"] if x["model"] == f"anthropic:{MODEL}")
+    m = next(x for x in card["models"] if x["model"] == f"anthropic:{MODEL} · prompt NOT STAMPED")
     cut = {c["bucket"]: c for c in m["cuts"]}
     a = cut["≤0.5 ATR"]["all"]
     assert (a["plans"], a["not_scored"], a["resolved"], a["filled"], a["no_fill"], a["held"]) == (5, 1, 4, 3, 1, 1)

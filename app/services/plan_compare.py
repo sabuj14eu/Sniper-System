@@ -8,7 +8,8 @@ What a row is:
 - LANE plan = one (engine, symbol, structure, side, entry) of `lane_observations`, read at its FIRST bar —
   the plan as it was born, scored by `lane-resolve-v1` from that bar. (lane-cells-v2 reads the first FILLED
   bar instead, because it measures R; this table measures the fill rate too, so an unfilled birth must count.)
-- AI plan = one ACCEPTED row of `ai_plans`, scored by `ai-plan-score-v1`. Per model, never pooled.
+- AI plan = one ACCEPTED row of `ai_plans`, scored by `ai-plan-score-v1`. Per model AND prompt version, never
+  pooled.
 
 The laws it keeps: engines are never pooled with each other, models are never pooled; n is in every cell;
 under 20 finished plans the word is LUCK and a comparison reads CANNOT SEPARATE (Evidence Authority: a split
@@ -137,7 +138,7 @@ def ai_depth(entry, market: dict | None):
 
 
 def compute_ai(db: Session, user_id: int, symbol: str | None = None) -> dict:
-    """{model: {bucket|side|align: [9 counters]}} over the user's ACCEPTED plans (newest 2000, as the scorecard)."""
+    """{model · prompt version: {bucket|side|align: [9 counters]}} over the user's ACCEPTED plans (newest 2000)."""
     from app.models.trading import AIChatTurn, AIPlan
     from app.services import ai_chart as ac
     from app.services.desk import _alignment
@@ -148,16 +149,19 @@ def compute_ai(db: Session, user_id: int, symbol: str | None = None) -> dict:
         q = q.filter(AIPlan.symbol == symbol)
     plans = q.order_by(AIPlan.id.desc()).limit(2000).all()
     turn_ids = sorted({p.turn_id for p in plans if p.turn_id})
-    market = {}
+    market, prompt = {}, {}
     for i in range(0, len(turn_ids), 500):
-        for tid, ctx in db.query(AIChatTurn.id, AIChatTurn.context).filter(AIChatTurn.id.in_(turn_ids[i:i + 500])):
+        for tid, ctx, pv in (db.query(AIChatTurn.id, AIChatTurn.context, AIChatTurn.prompt_version)
+                             .filter(AIChatTurn.id.in_(turn_ids[i:i + 500]))):
             market[tid] = (ctx or {}).get("market") if isinstance(ctx, dict) else None
+            prompt[tid] = pv
     models: dict = {}
     for p in plans:
         if p.side not in SIDES:
             continue
         bucket = depth_bucket(ai_depth(p.entry, market.get(p.turn_id)))
-        c = (models.setdefault(f"{p.provider}:{p.model}", {})
+        # a prompt version is its own population (5.282, 5.286): never pooled with another one
+        c = (models.setdefault(f"{p.provider}:{p.model} · prompt {prompt.get(p.turn_id) or 'NOT STAMPED'}", {})
              .setdefault(_key(bucket, p.side, _alignment(p.side, p.bias_at_plan or "")), [0] * _N))
         kind = _AI_KIND.get(p.outcome, OTHER)        # DATA_HOLE and anything unknown: never a result
         if kind in (TP1, SL) and p.r is None:

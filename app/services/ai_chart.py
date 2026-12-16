@@ -30,7 +30,7 @@ from app.models.trading import AIChatTurn, AIModelKey, AIPlan, Candle
 from app.models.user import utcnow
 from app.services.market_time import TF_SECONDS, aware
 
-PROMPT_VERSION = "chartchat-v1"
+PROMPT_VERSION = "chartchat-v2"      # 5.286: the report form and the review rules; v1 turns keep their own stamp
 LABEL = "AI opinion - not a signal"
 PLAN_LABEL = "AI plan - not validated, not a signal"
 LEAVES_BOX = ("The chart data you ask about (candles, levels, bias, news) and your question are sent to the provider "
@@ -38,7 +38,7 @@ LEAVES_BOX = ("The chart data you ask about (candles, levels, bias, news) and yo
 MAX_QUESTION = 4000
 # 5.282 — the Terminal's Evidence Report, sent as chart.terminal_evidence (Shyam, 15 Dec 2026: approved to build).
 # A turn that carries it is its own population: it is stamped with its own prompt version, never pooled silently.
-PROMPT_VERSION_TE = "chartchat-v1+te1"
+PROMPT_VERSION_TE = "chartchat-v2+te1"
 TE_MAX_CHARS = 12000             # the Terminal's own cap; a longer text is cut and said to be cut
 TE_MAX_AGE_MIN = 15              # one 15m bar: an older report is STALE and the model is told so
 TE_SKEW_MIN = 2                  # a stamp this far ahead of our clock is still "now"; further ahead is UNKNOWN
@@ -54,6 +54,14 @@ FILL_BARS = 48                   # 12 h to be filled (a STALE PLAN is not ready 
 HOLD_BARS = 96                   # 24 h after the fill, then EXPIRED
 MAX_ENTRY_ATR = 3.0              # an entry further than this from the last close is not a plan for this chart
 LUCK_BELOW, JUDGE_FROM = 20, 100
+# 5.286 — the provider's answer limit. 1,200 was used up by a model that thinks first before it wrote one word, and
+# the v2 report form does not fit in it either. It is a cap on the USER's own key, not a target.
+ANSWER_LIMIT = 8000
+KEY_TEST_LIMIT = 1024            # "Say OK." — room for a model that thinks before it answers
+ASK_TIMEOUT_S = 120
+MATH_RULE = "ai-plan-math-v1"
+MATH_SOURCE = ("computed by the platform from the plan's own levels and its stored CLOSED candles; "
+               "no model wrote these numbers")
 FINAL = ("TP1", "SL", "NO_FILL", "EXPIRED", "DATA_HOLE")
 
 SYSTEM = """You are the chart analyst inside the SignalMesh Terminal. A trader is looking at a live chart and talks to \
@@ -72,7 +80,44 @@ made on it now.
 4. The LAST line of EVERY answer is exactly one of:
    PLAN: {"side": "BUY" or "SELL", "entry": number, "sl": number, "tp1": number, "tp2": number or null}
    PLAN: NONE
-   Write the PLAN line with levels only when you gave a trade plan in the answer."""
+   Write the PLAN line with levels only when you gave a trade plan in the answer.
+
+HOW TO REPORT (the trader was misled before by answers that sounded more certain than the data; these rules exist \
+so that he can see what is solid and what is not)
+5. When you analyse the chart or give a plan, write these parts in this order, each under its own short heading, \
+and write "none" where a part is empty. A short follow-up that is not an analysis may be answered briefly.
+   CONFIRMED - what the fresh DATA shows.
+   CONFLICTING - everything that speaks against your view. Any timeframe whose structure points the other way \
+belongs here.
+   UNKNOWN OR STALE - everything marked STALE, UNKNOWN, DISAGREE, DISPUTED, NOT AVAILABLE, NO SOURCE or older than \
+its stated limit. Nothing in this part may be used as support.
+   PLAN - side, entry, stop, targets (only when rule 3 allows it), and the reason for the stop.
+   THE MATH - risk = |entry - stop|; reward = |target - entry| for each target; R:R = reward / risk. Write the \
+numbers. Also the distance from the last closed bar's close to your entry.
+   WRONG IF - the price or the event that invalidates the idea.
+   WHAT THIS IS - one line: an AI opinion on the data above, not a validated strategy signal.
+6. Timeframes. Give each timeframe's structure on its own, with the time of its latest change when the DATA has \
+it. If one timeframe disagrees, or the DATA says CONFLICT, say that they disagree and name which. Never write that \
+all timeframes are aligned unless every one of them is.
+7. Zones and levels. Name a gap (FVG) or an order block with BOTH edges: top is the higher price, bottom the \
+lower. The first target of a SELL is the first level price meets on the way DOWN; of a BUY, on the way UP. For the \
+stop, say which zone it is beyond. If it sits INSIDE a zone of a higher timeframe, say so in those words. The stop \
+you would execute with and the level that would invalidate the structure can be two different prices: name both.
+8. The current price. The DATA holds CLOSED candles; give the time of the last closed bar you used. A live quote \
+counts only with its own time; without one its time is UNKNOWN and you say so. If price has already traded through \
+your entry, say that the entry is already touched.
+9. Macro and volume. A macro reading (dollar index, yields, VIX) that is stale, or whose witnesses disagree, \
+confirms nothing: it goes under UNKNOWN OR STALE. With a volume number, name the candle (its time) it belongs to, \
+and never set two different candles side by side as if they were one moment. MT5 volume is TICK volume, a count of \
+price changes, not traded volume.
+10. Other plans in the DATA (strategy studies, lane or session plans, hypothetical plans in the Terminal report) \
+are separate studies, each with its own rules and its own record. Report them one by one. Several of them pointing \
+the same way are NOT several confirmations of one trade, and your own plan is not one of them: it has no \
+validation record.
+11. If you gave a plan earlier in this conversation, check it against the new DATA before anything else: has the \
+entry been touched, has structure changed since (a new CHoCH or BOS, with its time), is the plan still valid? Say \
+which. Never repeat an old plan as if nothing had changed.
+Rule 4 still holds: the PLAN line is the last line."""
 
 
 # --------------------------------------------------------------------- models (keys)
@@ -323,6 +368,113 @@ def check_plan(plan: dict, ctx: dict) -> tuple[str, str, dict]:
     return "ACCEPTED", "", lv
 
 
+# --------------------------------------------------------------------- the math (5.286): arithmetic, no model
+def _r(v, nd: int = 4):
+    return None if v is None else round(v, nd)
+
+
+def plan_math(p: AIPlan, market: dict | None, now_bar: dict | None = None, bars_since: int | None = None,
+              now: datetime | None = None) -> dict:
+    """What can be said about a plan by arithmetic alone. `market` = the snapshot stored with the question (last
+    close and ATR AT BIRTH); `now_bar` = the newest stored CLOSED bar {t, c}. Anything that cannot be computed is
+    None with its reason, never a guessed number."""
+    now = now or datetime.now(timezone.utc)
+    e, sl, t1, t2 = p.entry, p.sl, p.tp1, p.tp2
+    out: dict = {"rule": MATH_RULE, "source": MATH_SOURCE}
+    risk = abs(e - sl) if None not in (e, sl) else None
+    ok = bool(risk) and t1 is not None and p.side in ("BUY", "SELL") and (
+        (sl < e < t1) if p.side == "BUY" else (sl > e > t1))
+    out["levels_in_order"] = ok
+    if not ok:
+        out["why"] = "side, entry, stop and target 1 are not a readable plan: nothing is computed on them"
+        return out
+    out.update(risk=_r(risk), reward_tp1=_r(abs(t1 - e)), rr_tp1=_r(abs(t1 - e) / risk, 2),
+               reward_tp2=_r(abs(t2 - e)) if t2 is not None else None,
+               rr_tp2=_r(abs(t2 - e) / risk, 2) if t2 is not None else None,
+               targets_in_order=(None if t2 is None else (t2 >= t1) if p.side == "BUY" else (t2 <= t1)),
+               first_target=f"on the way {'up' if p.side == 'BUY' else 'down'} from the entry, price meets tp1 "
+                            f"({t1:g}) first" + ("" if t2 is None else f", then tp2 ({t2:g})"
+                                                 if ((t2 >= t1) if p.side == "BUY" else (t2 <= t1))
+                                                 else f"; tp2 ({t2:g}) is NOT beyond tp1"))
+    last = _num((market or {}).get("last_close"))
+    atr = _num((market or {}).get("atr"))
+    birth = {"last_close": last, "atr": atr,
+             "last_closed_bar": ((p.stamps or {}).get("last_closed_bar") or {}).get(p.tf) if p.tf else None}
+    if last is None or not atr:
+        birth["why"] = "the last close / ATR stored with the question is missing: distances in ATR are UNKNOWN"
+    else:
+        birth.update(entry_dist=_r(abs(e - last)), entry_dist_atr=_r(abs(e - last) / atr, 2),
+                     risk_atr=_r(risk / atr, 2),
+                     entry_side=("above" if e > last else "below" if e < last else "at") + " the last close")
+    out["at_birth"] = birth
+    if p.verdict != "ACCEPTED":
+        out["status"] = f"NOT SCORED — {p.verdict}: {p.verdict_reason}".rstrip(": ")
+        return out
+    age_min = round((now - aware(p.created_at)).total_seconds() / 60, 1) if p.created_at else None
+    touched = (f"YES — a closed {SCORE_TF} bar traded through the entry at {_iso(p.entered_at)}" if p.entered_at else
+               "NO — never inside the fill window" if p.outcome == "NO_FILL" else
+               "UNKNOWN — a hole in the stored candles" if p.outcome == "DATA_HOLE" else
+               f"NO — not in the {bars_since} closed {SCORE_TF} bar(s) since the plan" if bars_since is not None else
+               "UNKNOWN — the bars since the plan were not read")
+    out["status"] = {
+        "WAITING": f"WAITING — entry not touched yet; after {FILL_BARS} closed bars (12 h) it is NO_FILL",
+        "OPEN": f"ENTERED — neither stop nor target 1 yet; {HOLD_BARS} bars (24 h) after the fill it is EXPIRED",
+        "TP1": "FINISHED — target 1 was reached", "SL": "FINISHED — the stop was reached",
+        "NO_FILL": "FINISHED — the entry was never touched in 12 h: the plan is over",
+        "EXPIRED": "FINISHED — entered, then 24 h without stop or target 1: the plan is over",
+        "DATA_HOLE": "NOT SCORED — a hole in the stored candles; no result is claimed",
+    }.get(p.outcome, p.outcome)
+    out["entry_touched"] = touched
+    out["plan_age_min"] = age_min
+    if p.outcome in ("WAITING", "OPEN"):
+        nw: dict = {"bars_closed_since_plan": bars_since,
+                    "live_quote": "UNKNOWN — the platform holds closed candles only; a quote on the screen is the "
+                                  "Terminal's, with its own time"}
+        if now_bar:
+            c = now_bar["c"]
+            nw.update(last_closed_bar=datetime.fromtimestamp(now_bar["t"], timezone.utc).isoformat(), last_close=c,
+                      entry_dist=_r(abs(e - c)),
+                      entry_dist_atr=_r(abs(e - c) / atr, 2) if atr else None,
+                      atr_used="the ATR stored at birth" if atr else None,
+                      entry_side=("above" if e > c else "below" if e < c else "at") + " the last close")
+        else:
+            nw["why"] = f"no closed {SCORE_TF} bar is stored for this symbol: the distance now is UNKNOWN"
+        out["now"] = nw
+        if p.outcome == "WAITING" and bars_since:
+            out["reassess"] = (f"{bars_since} bar(s) have closed since this plan was written. Its reasons were true "
+                               "for the data of its own time; ask again before acting on it.")
+    return out
+
+
+def plan_maths(db: Session, plans: list[AIPlan]) -> dict[int, dict]:
+    """plan id -> plan_math, for a handful of plans: one query for their questions' stored context, and for the
+    unfinished ones one newest-bar query per symbol and one count per plan."""
+    plans = [p for p in plans if p is not None]
+    if not plans:
+        return {}
+    now = datetime.now(timezone.utc)
+    step = TF_SECONDS[SCORE_TF]
+    ids = sorted({p.turn_id for p in plans if p.turn_id})
+    market = {tid: (ctx or {}).get("market") if isinstance(ctx, dict) else None
+              for tid, ctx in (db.query(AIChatTurn.id, AIChatTurn.context).filter(AIChatTurn.id.in_(ids)) if ids else [])}
+    live = [p for p in plans if p.verdict == "ACCEPTED" and p.outcome in ("WAITING", "OPEN")]
+    newest: dict[str, dict | None] = {}
+    for sym in {p.symbol for p in live}:
+        rows = (db.query(Candle.ts, Candle.close).filter(Candle.symbol == sym, Candle.tf == SCORE_TF)
+                .order_by(Candle.ts.desc()).limit(3).all())
+        closed = [(ts, c) for ts, c in rows if aware(ts) + timedelta(seconds=step) <= now]
+        newest[sym] = {"t": int(aware(closed[0][0]).timestamp()), "c": closed[0][1]} if closed else None
+    out = {}
+    for p in plans:
+        since = None
+        if p in live:
+            since = (db.query(Candle.id).filter(Candle.symbol == p.symbol, Candle.tf == SCORE_TF,
+                                                Candle.ts >= aware(p.created_at) - timedelta(seconds=1),
+                                                Candle.ts <= now - timedelta(seconds=step)).count())
+        out[p.id] = plan_math(p, market.get(p.turn_id), newest.get(p.symbol), since, now)
+    return out
+
+
 # --------------------------------------------------------------------- ask
 def history_messages(db: Session, user_id: int, thread_id: str) -> list[dict]:
     turns = (db.query(AIChatTurn).filter(AIChatTurn.user_id == user_id, AIChatTurn.thread_id == thread_id,
@@ -335,20 +487,22 @@ def history_messages(db: Session, user_id: int, thread_id: str) -> list[dict]:
     return out
 
 
-def turn_view(t: AIChatTurn, plan: AIPlan | None = None) -> dict:
+def turn_view(t: AIChatTurn, plan: AIPlan | None = None, math: dict | None = None) -> dict:
     return {"id": t.id, "created_at": _iso(t.created_at), "thread_id": t.thread_id, "provider": t.provider,
             "model": t.model, "symbol": t.symbol, "tf": t.tf, "question": t.question, "answer": t.answer,
             "status": t.status, "error": t.error, "label": LABEL,
             "data_as_of": (t.context or {}).get("as_of"),
             "plan_allowed": (t.context or {}).get("plan_allowed"),
             "plan_refused_because": (t.context or {}).get("plan_refused_because") or [],
-            "plan": plan_view(plan) if plan else None,
+            "plan": plan_view(plan, math) if plan else None,
+            "prompt_version": t.prompt_version,
+            **({"answer_cut": (t.context or {})["answer_cut"]} if (t.context or {}).get("answer_cut") else {}),
             **({"terminal_evidence": te_view((t.context or {}).get("terminal_evidence"))}
                if (t.context or {}).get("terminal_evidence") else {})}
 
 
-def plan_view(p: AIPlan) -> dict:
-    return {"id": p.id, "label": PLAN_LABEL, "created_at": _iso(p.created_at), "provider": p.provider,
+def plan_view(p: AIPlan, math: dict | None = None) -> dict:
+    return {**({"math": math} if math is not None else {}), "id": p.id, "label": PLAN_LABEL, "created_at": _iso(p.created_at), "provider": p.provider,
             "model": p.model, "symbol": p.symbol, "tf": p.tf, "side": p.side, "entry": p.entry, "sl": p.sl,
             "tp1": p.tp1, "tp2": p.tp2, "verdict": p.verdict, "verdict_reason": p.verdict_reason,
             "bias_at_plan": p.bias_at_plan, "outcome": p.outcome, "r": p.r, "entered_at": _iso(p.entered_at),
@@ -390,7 +544,8 @@ def ask(db: Session, user, model_key: AIModelKey, question: str, symbol: str, tf
     res = call_fn(provider=model_key.provider,
                   base_url=ai_providers.base_url_for(model_key.provider, model_key.base_url),
                   model=model_key.model, api_key=decrypt_secret(model_key.key_enc), system=SYSTEM,
-                  messages=messages, symbol=symbol, prompt_version=version)
+                  messages=messages, symbol=symbol, prompt_version=version,
+                  max_tokens=ANSWER_LIMIT, timeout_s=ASK_TIMEOUT_S)
     stored_ctx = {k: ctx[k] for k in ("as_of", "symbol", "tf", "plan_allowed", "plan_refused_because", "market",
                                       "candles", "terminal_view", "stamps")}
     if te is not None:
@@ -407,6 +562,8 @@ def ask(db: Session, user, model_key: AIModelKey, question: str, symbol: str, tf
         db.add(t)
         db.commit()
         return turn_view(t)
+    if res.get("cut"):                             # 5.286: the text stops where the limit fell, and the turn says so
+        stored_ctx["answer_cut"] = f"the answer was cut by the answer limit ({ANSWER_LIMIT} tokens); it is not complete"
     answer, plan, _ = split_plan(res["text"])
     t = AIChatTurn(**base, context=stored_ctx, answer=answer, status="OK", duration_ms=res.get("duration_ms"))
     db.add(t)
@@ -421,7 +578,7 @@ def ask(db: Session, user, model_key: AIModelKey, question: str, symbol: str, tf
                    outcome="WAITING" if verdict == "ACCEPTED" else "NOT SCORED")
         db.add(p)
     db.commit()
-    return turn_view(t, p)
+    return turn_view(t, p, plan_maths(db, [p]).get(p.id) if p is not None else None)
 
 
 # --------------------------------------------------------------------- scoring
@@ -545,6 +702,7 @@ def scorecard(db: Session, user_id: int) -> dict:
             cells.append({**c, "win_rate": round(c["wins"] / c["n"] * 100, 1), "avg_r": round(c["r_sum"] / c["n"], 3),
                           "word": sample_word(c["n"])})
         out.append({**m, "cells": cells})
+    maths = plan_maths(db, plans[:50])             # 5.286: arithmetic beside each recent plan
     return {"rule": SCORE_RULE, "label": PLAN_LABEL,
             "how_scored": (f"stored CLOSED {SCORE_TF} candles after the plan: filled when a bar trades through the "
                            f"entry within {FILL_BARS} bars (12 h) else NO_FILL; then the stop first when one bar "
@@ -554,4 +712,4 @@ def scorecard(db: Session, user_id: int) -> dict:
                     "finished plans is luck, about 100 to judge, models are never pooled, and when the deciding cell "
                     "is small the honest verdict is CANNOT SEPARATE."),
             "models": sorted(out, key=lambda m: -m["plans"]),
-            "recent": [plan_view(p) for p in plans[:50]]}
+            "recent": [plan_view(p, maths.get(p.id)) for p in plans[:50]]}

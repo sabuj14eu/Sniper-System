@@ -2343,6 +2343,14 @@ LIST STOPS YOUR OWN NEW FILE, ADD THE NAME IN THE OPEN AND WRITE THE MIRROR GUAR
 rule**; **A NEW READ MODEL OVER A BIG TABLE IS TIMED ON A STAND-IN OF THE BOX'S SIZE BEFORE IT IS OFFERED, AND
 IT IS NOT GIVEN TO THE SWEEPER DURING A FREEZE.**
 
+**16 Dec 2026, 23:12 UTC — 5.286 BUILT on his word: the AI analysis layer says what is solid.** Arithmetic
+beside every AI plan (`math`, no model writes it), a NEW prompt version (`chartchat-v2`) with the report parts
+and the rules his review asked for, and the answer limit a thinking model fits in (1,200 to 8,000). Display
+only. NOT deployed; the prompt is NOT tested against a real model. Laws of the day: **WHAT A MODEL MUST NOT GET
+WRONG IS COMPUTED BESIDE IT, NOT ASKED OF IT** (a prompt lowers an error, arithmetic ends it); **A REVIEW OF AN
+ANSWER I DID NOT SEE IS READ AS A LIST OF CLAIMS, AND SAID SO**; **WHEN ONE ORDERED PART CANNOT SHIP WITHOUT AN
+UNORDERED ONE, BUILD BOTH AND NAME IT IN THE FIRST LINE HE READS** (the report parts did not fit the old limit).
+
 ## 16. THE OLD FIRST MESSAGE (v5.200, 2026-11-10) — SUPERSEDED 2026-12-16 by `docs/START_HERE.md` section 7; kept as history, DO NOT PASTE IT, DO NOT FOLLOW IT
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

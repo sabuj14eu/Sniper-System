@@ -1,3 +1,52 @@
+## 5.286 — the AI analysis says what is solid and what is not: a new prompt version, arithmetic beside every AI plan, and an answer limit a thinking model fits in
+
+**Display only. No schema change. Nothing is written that was not written before** (the outcome of an AI plan was
+already filled in when the scorecard is read; it is now also filled in when the history is read). **No strategy,
+Smart Money rule, threshold, gate, cost, cap or lifecycle rule changes; no lane, desk, sweeper or notifier reads
+any of this; nothing here writes an order, dispatches or routes (Iron Rule 1). No profitability is claimed.**
+Built on Shyam's word of 16 Dec 2026 (his review list of about 22:55 UTC and "after you build if you think this
+good idea then merge and update"). Written 23:12 UTC 16 Dec 2026. **NOT DEPLOYED. The box runs 5.284.**
+
+- **Why.** He had one Ask AI answer on SOL reviewed by a second model. The review found: "aligned on every
+  timeframe" while the 15m had turned; an FVG's bottom called its top; a stop called clear of a 1h order block it
+  sits inside; a disputed, stale DXY used as support; a volume number without its candle; six separate studies
+  read as six confirmations; an old WAITING plan repeated as if nothing had changed. The answer and the report
+  were NOT SEEN by this window; the list was read on its own words and against this code.
+- **1. Arithmetic beside every AI plan (`ai-plan-math-v1`, key `math` on a plan in `/ai/ask.json`,
+  `/ai/history.json`, `/ai/plans.json`).** Computed by the platform from the plan's own levels and stored CLOSED
+  15m candles; no model writes these numbers: risk, reward and R:R to TP1 and TP2; whether the levels and the two
+  targets are in order and which target price meets first; at birth, the entry's distance from the last close
+  (price and ATR) and the risk in ATR; for a plan still WAITING or OPEN, the newest closed bar, the distance to
+  the entry now, bars closed since the plan, whether the entry was touched and when, and a line to ask again
+  when bars have closed since. A live quote is stated as UNKNOWN: the platform holds closed candles only. What
+  cannot be computed is None with its reason, never a number.
+- **2. A NEW prompt version, `chartchat-v2` (`chartchat-v2+te1` with the Terminal's report).** Rules 1 to 4 are
+  word for word what they were (stale data gets no plan; the PLAN line is the last line). Added: the report
+  parts CONFIRMED, CONFLICTING, UNKNOWN OR STALE, PLAN, THE MATH, WRONG IF, WHAT THIS IS; each timeframe on its
+  own and never "aligned" unless all are; a zone named with top and bottom, the first target in the trade
+  direction, a stop said to be inside a higher-timeframe zone when it is, execution stop and structural
+  invalidation named apart; the time of the last closed bar and an untimed quote as UNKNOWN; stale or disputed
+  macro confirms nothing; a volume number with its candle, and MT5 volume is tick volume; other plans in the
+  data are separate studies, not confirmations; an earlier plan is checked against new data first.
+  **A prompt lowers these errors; it does not end them. That is what part 1 is for.** NOT TESTED against a real
+  model: there is no key in this workshop. v1 turns keep their stamp; `plan-compare-v1` now keeps each prompt
+  version as its own population (key `provider:model · prompt <version>`).
+- **3. The answer limit (the Ask AI fault of the Terminal's note).** `ai_ledger.call_chat` now reads WHY the
+  provider stopped (one enum field per format, never its error text). No text and "limit reached" is no longer
+  "the call failed (ValueError)" but "the answer limit (N tokens) was used up before any text was written"; text
+  that was cut is delivered with `answer_cut` on the turn. Ask AI sends 8,000 instead of 1,200 (a model that
+  thinks first spent 1,200 before its first word, and the report parts do not fit in it either), waits 120 s
+  instead of 60, and the key test sends 1,024 instead of 16. **This is a cap on the user's own key and it makes
+  one question cost more:** at most about 8,000 answer tokens where it was 1,200 (my estimate, not measured:
+  some US cents more per question on a Sonnet model).
+- **What is NOT done, and whose it is.** FVG and order-block edges, the stop against a 1h block and the time of
+  each structure change cannot be CHECKED here: the platform does not compute those zones. The Terminal's report
+  is text to the platform. A check by arithmetic needs the zones as numbers from the Terminal.
+- **Tests.** `tests/test_ai_report_5286.py` (9). Changed on purpose: `tests/test_terminal_evidence_and_yield_5282.py`
+  pinned the prompt version `chartchat-v1`, now `chartchat-v2` (4 places).
+- **NOT KNOWN:** whether nginx on the box cuts a request before 120 s (read it before the deploy); whether
+  OpenAI's own newest models still accept the field `max_tokens` (from memory they want another name; not tested).
+
 ## 5.285 — AI plans beside lane plans in one table: `plan-compare-v1` (`GET /ai/plan-compare.json`), read-only
 
 **No schema change. Nothing is written, moved or deleted. No strategy, threshold, gate, grade, cost, cap or
