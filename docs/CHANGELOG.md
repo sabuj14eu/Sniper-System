@@ -4,6 +4,10 @@
 where none is held. No strategy, threshold, gate, grade, cost, cap or lifecycle rule changes; nothing here writes
 an order, dispatches or routes (Iron Rule 1). Built during the freeze on Shyam's word of 16 Dec ("fill missing
 bars only sir please solve permanetly this bar problem"), which is the candle repair the freeze excepts.
+**Since 16 Dec 2026 a release moves FOUR lines, not three: `app/version.py`, this file's heading, the marker test,
+and the version line of `docs/START_HERE.md` (`tests/test_start_here.py` fails otherwise). No version of its own:
+no app code changed.**
+
 Written 12:57 UTC 16 Dec 2026. **DEPLOYED 16 Dec 2026 (block D13, his paste: both containers 5.284, head `b1d011f`,
 served `mt5-fill.py` = the repo file, the rule in the running app). FIRST RUN THE SAME DAY (blocks F2, F3): 11,484 bars
 sent, stored and read back equal, none unaccounted for; the comparison's MISSING fell from 12,962 to 1,180 (VIX 1m,

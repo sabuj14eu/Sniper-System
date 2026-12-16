@@ -1,5 +1,11 @@
 # HANDOFF — the platform session (written 2026-09-02, v5.17; updated 2026-09-05, v5.32; updated 2026-09-15, v5.44; updated 2026-11-10, v5.200; updated 2026-11-20, v5.210 — §15, §15c, §15d, §15e, §15f, §15g, §15h and §16 are current; 2026-11-24, v5.227 — §15ab is the newest and is read first)
 
+> **STOP — 16 Dec 2026. READ `docs/START_HERE.md` FIRST.** This file is history in the order it happened: the lines
+> just below describe September, and section 16 (the old "paste this first") describes November and tells a window
+> to subscribe to pull requests, which Shyam has forbidden since 9 Dec. The newest state is in the LAST paragraphs
+> before section 16. Where this file and `docs/START_HERE.md` disagree, that page wins; where that page and the box
+> disagree, the box wins.
+
 This is for the NEXT Claude window. State below is as of v5.44 (2026-09-15 night; CHANGELOG 5.33–5.44 are the soak's own story). Read
 CLAUDE.md first (the laws), then this file (the state and the habits),
 then `docs/OPEN_ITEMS.md` (the debts). Do not start work until you have
@@ -2289,7 +2295,16 @@ fill before the comparison (task `BBCompareDaily`, 03:10 Windows time). The witn
 reasons (old-contract VIX and DXY bars, 19 single bars, VIX 1m's 1,180). A night is NOT SEEN. **Law: PREDICT THE
 NUMBER BEFORE THE DRY RUN AND WRITE IT DOWN; THE DIFFERENCE IS WHAT YOU DID NOT UNDERSTAND.**
 
-## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
+**15:12 UTC, 16 Dec — A NEW WINDOW NOW STARTS FROM ONE PAGE.** His word: "make something that new window can not
+make mistake". Found while doing it: this file's opening lines and its section 16 were months old, and section 16
+told the next window to subscribe to pull requests. Built: `docs/START_HERE.md` (his rules in his words, fifteen
+mistakes already made, the state with its witness, what is open, block S0 tested in a stand-in and NOT yet run on
+the box, the one-sentence first message), `tests/test_start_here.py` (the page moves with every release, stays one
+page, its block cannot write, CLAUDE.md and this file point at it), a short section in CLAUDE.md. No app code, no
+version change, nothing for the box. **Law: A HANDOFF THAT ONLY GROWS IS READ FROM ITS OLDEST LINE. THE PAGE A NEW
+WINDOW STARTS FROM MUST BE SHORT ENOUGH TO BE REPLACED, AND CHECKED BY A TEST, NOT BY A PROMISE.**
+
+## 16. THE OLD FIRST MESSAGE (v5.200, 2026-11-10) — SUPERSEDED 2026-12-16 by `docs/START_HERE.md` section 7; kept as history, DO NOT PASTE IT, DO NOT FOLLOW IT
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
 > its read-only TERMINAL. Two repositories: `sabuj14eu/Sniper-System` (the platform; develop on a new

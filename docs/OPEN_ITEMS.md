@@ -1,3 +1,20 @@
+## 2026-12-16 (window S, 15:13 UTC) — A NEW WINDOW STARTS FROM `docs/START_HERE.md` (ONE PAGE, KEPT TRUE BY A TEST). PR 208 IS OPEN AND NOT MERGED.
+
+- **DONE, on his order "make something that new window can not make mistake":** `docs/START_HERE.md`,
+  `tests/test_start_here.py` (8 tests), a section in CLAUDE.md, a STOP banner on the handoff, section 16 marked
+  SUPERSEDED. No app code, no version change, the box needs nothing. Detail: blocks file, last section.
+- **OPEN — block S0 has not run on the box.** It is tested in a stand-in only. Its first real paste is the next
+  step whenever he writes, and it is also the Linux half of the first-night witness below.
+- **OPEN — pull request 208 is a draft, both checks were green on `11c382a`; it now also carries this work. Merge
+  only on his word** ("if all done then", 14:37 UTC, was not the word).
+- **OPEN, small, not a product fault:** `tests/test_control_page_5257.py::test_a_new_ea_signal_sends_one_watch_only_message_and_a_repost_sends_none`
+  failed once in a 22-file subset run, passes alone and in the full suite. Test order. Cause not looked for.
+- **FROM THE TERMINAL WINDOW (its note, 16 Dec):** its `terminal_evidence` text was over our 12,000 characters and
+  was cut (as built: `truncated` is stamped); Terminal 2.36.1 writes it shorter, merged, not on the box. Its
+  container has a log limit since 2.34.0. Nothing asked of us.
+- **A RELEASE NOW MOVES FOUR LINES:** `app/version.py`, the CHANGELOG heading, the marker test, and the version
+  line of `docs/START_HERE.md` (re-read its section 4 when you move it).
+
 ## 2026-12-16 (window S, 14:16 UTC) — THE HOLES ARE FILLED (11,484 BARS) AND THE FILL RUNS EVERY NIGHT. THE OUTSIDE WITNESS IS STILL RED FOR KNOWN REASONS: 27 OF 310.
 
 - **DONE AND WITNESSED (his pastes F1 to F4 and D13; blocks file, last section):** 5.284 merged (`b1d011f`) and on

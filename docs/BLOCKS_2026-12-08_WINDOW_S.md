@@ -3652,3 +3652,71 @@ OVERALL VERDICT: DIFFERENCES FOUND: 27 of 310 series differ
 report: STORED by the platform as #15 | verdict DIFFERENCES FOUND | this tool's file is the one the platform serves
 == F4 done ==
 ```
+
+---
+
+## 16 Dec 2026, 14:25 to 15:13 UTC — PR 208 OPEN, NOT MERGED · THE TERMINAL'S NOTE · "MAKE SOMETHING THAT NEW WINDOW CAN NOT MAKE MISTAKE": `docs/START_HERE.md`, ITS TEST, BLOCK S0
+
+- **14:25 UTC:** the records above committed (`11c382a`), draft pull request 208, unsubscribed twice (the harness
+  subscribed by itself after the first). Both `test` checks green (read 14:37 UTC).
+- **14:37 UTC:** he pasted the F4 output a second time, ending "== F4 done == if all done then". The sentence stops
+  there. NOT merged: "if all done then" is not the word. Asked in one line.
+- **Owed from 14:25 and written here:** after the full suite (3067 passed, 50 skipped, 14:23 UTC) I re-ran, as a
+  subset, the 22 test files that name the documents: 232 passed, 1 FAILED,
+  `tests/test_control_page_5257.py::test_a_new_ea_signal_sends_one_watch_only_message_and_a_repost_sends_none`.
+  The same file alone: 15 passed. In the full suite: passed. So it depends on which files run before it. Cause
+  NOT LOOKED FOR. No product fault seen; a test-isolation item (OPEN_ITEMS).
+- **His next message carried the Terminal window's note and one order** (word for word below). What the note says
+  about us: the platform cut the Terminal's `terminal_evidence` text at 12,000 characters (GOLD sent 12,793, SILVER
+  13,225). That is `TE_MAX_CHARS` in `app/services/ai_chart.py`: the text is cut and the turn is stamped
+  `truncated` with `sent_chars`. Nothing wrong on this side; nothing changed. Terminal 2.36.0 on the box and
+  2.36.1 merged are the Terminal window's words, not a paste we read.
+
+### What was built on his order (no app code, no version change, nothing for the box)
+
+Found first: the handoff a new window is told to read began with September's state, and its section 16 ("paste
+this as the first message") described 5.200 and said "subscribe to it and END YOUR TURN", five weeks after he
+forbade subscriptions. A window that followed the document would have broken his rule in its first hour.
+
+- `docs/START_HERE.md`, one page (12.8 KB, limit 16 KB): why it exists; the first reply, step by step; his rules
+  in his words; fifteen mistakes already made here; the state with who witnessed each line; what is open; block
+  S0; the one-sentence first message.
+- `tests/test_start_here.py`, 8 tests: the page's version line equals `app/version.py`; the page stays under the
+  limit; his rules are on it word for word; it names the box's branch and never says to subscribe; S0 is one
+  line, read-only by its own text, with no command that writes, no redirect to a file, and only `select`
+  statements through the read-only helper; every repo path it names exists; CLAUDE.md and the handoff's first
+  lines point at it and section 16 is marked SUPERSEDED. Shown to bite: seven bad edits (an `rm`, a redirect, an
+  `update`, a stale version, the block on two lines, the page grown by 4 KB, a path that does not exist) each
+  failed exactly one test. My first deny-list failed the good block: "platform --" contains "rm -"; the check
+  now matches whole commands.
+- `CLAUDE.md`: a section "NEW WINDOW: START HERE" with four of his rules, because CLAUDE.md is in every window's
+  context without anyone pasting anything.
+- Handoff: a STOP banner at the top; section 16's heading now says SUPERSEDED, do not paste.
+
+### BLOCK S0 — Linux box, READ-ONLY, word for word (NOT given to him yet; NOT run on the box)
+
+Parts taken from blocks that ran on the box: the version line and Traceback count (D13), the read-only `P()`
+helper and the watcher rows (C1), the comparison rows (C2), the backup files (K6). Tested 15:11 UTC in the
+stand-in (fake `docker` and `git`, local Postgres 16 with the two tables): empty tables; seeded rows (RED, AMBER
+with no run, GREEN counted); database down (each part prints the error, the block goes on); a receipt naming
+another dump (False, False). NOT TESTED: `docker compose ps --format` on the box's compose version (the same form
+ran there in window R), `df` on the box. LAST.json's keys read from `scripts/backup.sh`, not guessed (my first
+draft guessed a key `at`; the file has `finished`).
+
+```
+cd /srv/brotherbot && echo "== S0: the live state a new window starts from (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)" ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)" ; echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 2 the platform's watchers that are not GREEN --" ; w="$(P -Atc "select name || ' · ' || status || ' · ' || coalesce(to_char(last_run_at at time zone 'UTC','MM-DD HH24:MI'),'never') || ' UTC · ' || left(coalesce(detail,''), 200) from engineering_checks where status <> 'GREEN' order by status, name" 2>&1 | cut -c1-300)" ; echo "${w:-no row that is not GREEN (read the count on the next line before believing it)}" ; echo "watcher rows: $(P -Atc "select count(*) || '   GREEN ' || count(*) filter (where status='GREEN') || '   newest run ' || coalesce(to_char(max(last_run_at) at time zone 'UTC','MM-DD HH24:MI'),'none') || ' UTC' from engineering_checks" 2>&1 | cut -c1-160)" ; echo "-- 3 the newest three comparisons of MT5 against the platform --" ; echo "received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock" ; c="$(P -Atc "select to_char(received_at at time zone 'UTC','MM-DD HH24:MI') || ' | ' || mt5_login || ' | ' || series || ' | ' || n_differences || ' | ' || bars_compared || ' | ' || missing || ' | ' || extra || ' | ' || different || ' | ' || shifted || ' | ' || clock_status from compare_reports order by received_at desc limit 3" 2>&1 | cut -c1-200)" ; echo "${c:-NO ROWS in compare_reports}" ; echo "-- 4 the nightly backup and its off-server receipt --" ; /usr/bin/python3 -c $'import json,os\nr="backups/nightly"\ntry:\n    L=json.load(open(r+"/LAST.json"))\nexcept Exception as e:\n    print("LAST.json NOT READABLE:", type(e).__name__, str(e)[:120]); raise SystemExit(0)\nprint("last backup: file", os.path.basename(str(L.get("file"))), " bytes", L.get("bytes"), " ok", L.get("ok"), " finished", L.get("finished"), " reason", str(L.get("reason"))[:80])\ntry:\n    O=json.load(open(r+"/OFFSITE.json"))\nexcept Exception as e:\n    print("OFFSITE.json NOT READABLE:", type(e).__name__, str(e)[:120]); raise SystemExit(0)\nprint("off-server receipt: file", O.get("file"), " host", O.get("host"), " at", O.get("at"))\nprint("  the receipt names the last backup:", O.get("file")==os.path.basename(str(L.get("file"))), "  same sha256:", O.get("sha256")==L.get("sha256"))' 2>&1 | cut -c1-220 ; echo "-- 5 the last 24 hours --" ; echo "Traceback lines: app $(docker compose logs --since 24h app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 24h sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== S0 done =="
+```
+
+### THE TERMINAL WINDOW'S NOTE AND HIS ORDER — word for word
+
+```
+From the Terminal window, 16 Dec. Read your notes of 11:18, 12:22 and 14:16 UTC.
+1. Your question on logs: the signalmesh-terminal container has had a log limit
+   (max-size 20m, max-file 3) since Terminal 2.34.0. Witnessed on the box 15 Dec 21:22 UTC.
+2. Terminal 2.36.0 is on the box (witnessed 16 Dec 10:38 UTC, 0 FAIL, 0 restarts).
+3. Fault on my side, found in that paste: the terminal_evidence text was 12,793 (GOLD)
+   and 13,225 (SILVER) chars, over your 12,000, so its end was cut.
+   Terminal 2.36.1 is merged (head 5bfa4b7) and writes it shorter. On the box when Shyam runs it.
+4. No polling added, no interval changed.
+Nothing asked of you. so make something that new window can not make mistake sir
+```
