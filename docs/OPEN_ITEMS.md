@@ -1,3 +1,15 @@
+## 2026-12-16 (window S, 13:06 UTC) — 5.284 BUILT, NOT MERGED, NOT DEPLOYED: THE FILL TOOL. HOLES STAY BECAUSE THE REPORTER RE-SENDS ONLY ITS NEWEST 100 BARS.
+
+- **His word:** "fill missing bars only sir please solve permanetly this bar problem". PR 206 merged (`cf118ea`).
+- **Built:** `only_missing` on the candle ingest (a held bar cannot be changed by it) and
+  `agents/mt5_reporter/mt5_fill.py` (CHANGELOG 5.284; blocks file, last section). Suite 3067 passed, 50 skipped.
+- **OPEN, in order, each on his word:** merge → block D13 → F2 dry run on the Windows box → F3 apply → F4 daily,
+  in front of `BBCompareDaily`'s comparison. F1 (read-only) is given; F2 to F4 are written after F1 is read.
+- **WILL STAY RED BY DESIGN after the fill:** VIX's and DXY's bars stored from the contract before the rename
+  (DIFFERENT, never changed by the fill) until the comparison's windows pass them.
+- **NOT DONE:** the reporter's own 100-bar re-send is unchanged; a silence older than 7 days when found needs a
+  wider run by hand (`--past-days`).
+
 ## 2026-12-16 (window S, 12:42 UTC) — CANDLES ARRIVE IN REAL TIME. THE OUTSIDE WITNESS IS RED: 43 OF 310 SERIES, ALL NAMED, AND IT WILL STAY RED FOR WEEKS UNLESS UST10Y'S HISTORY IS LOADED.
 
 - **WITNESSED (his pastes C1, C2, C3; blocks file, last section):** 31 of 31 symbols' closed 1m bars reach the

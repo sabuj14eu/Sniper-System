@@ -1,3 +1,55 @@
+## 5.284 — a hole in the candles is filled, and only a hole: `mt5_fill.py` and the receiver's `only_missing` rule
+
+**No schema change. No stored bar is changed or removed by anything here** — the new path can only ADD a row
+where none is held. No strategy, threshold, gate, grade, cost, cap or lifecycle rule changes; nothing here writes
+an order, dispatches or routes (Iron Rule 1). Built during the freeze on Shyam's word of 16 Dec ("fill missing
+bars only sir please solve permanetly this bar problem"), which is the candle repair the freeze excepts.
+Written 12:57 UTC 16 Dec 2026. **NOT DEPLOYED.**
+
+- **What was measured (his C1, C2, C3 pastes, 16 Dec).** Candles arrive in real time (31 of 31 symbols). The
+  outside witness counted 12,962 bars MT5 holds and the platform does not, in three kinds: one hole of about 56
+  one-minute bars on every symbol at once; the history of UST10Y, a series added the day before (7,770); the gap
+  at DXY's new contract name (2,545), with VIX's and DXY's stored bars of the week belonging to the contract
+  before the rename (6,062 DIFFERENT, by design of a front-month series).
+- **Root cause.** `mt5_reporter.report_candles` re-sends the newest 100 closed bars of each series every cycle and
+  nothing else ever looks back. Any silence longer than 100 bars of a timeframe (100 minutes on 1m) leaves a hole
+  for good, and a new series starts with 100 bars. The only tool that could write history, `mt5_repair.py`, SETS
+  a window to MT5's bars: it also overwrites and removes, so it is the wrong tool for a hole and would have
+  rewritten the old-contract bars.
+- **The receiver's rule (`webhooks.upsert_candles_report(only_missing=True)`, request field `only_missing` on
+  POST /api/v1/heartbeat/candles).** A bar is stored only where no row is held at its time. A held row keeps its
+  values and its source, also when another writer stores it between the sender's read and its write (the batch
+  path and the race path both skip). The reply then carries `only_missing: true`, `skipped_existing` and
+  `skipped_existing_ts`. A call without the field behaves and answers exactly as before (pinned). A fill that
+  stored anything writes one `candles.fill` audit row: key owner, series, counts, source. The value and clock
+  refusals (MD-01, future, forming) stand unchanged.
+- **The tool (`agents/mt5_reporter/mt5_fill.py` 1.0.0, served at `/downloads/mt5-fill.py` with its `.sha256`).**
+  It imports `mt5_compare.py` and reads both sides as the daily comparison does, over the same two ranges (the
+  newest 300 closed bars, the past 7 whole UTC days). Missing bars that stand together are one hole. **A hole is
+  filled only when, of the up to five held bars nearest to it on one side, at least four in five equal MT5's own
+  bars.** Holes among bars that differ on both sides are LEFT and said so (another contract, or a clock question);
+  a range where the comparison finds SHIFTED rows is left whole. It writes only when the clock witness says AGREE
+  and only after the platform has answered an EMPTY batch with `only_missing: true` (an older build would
+  overwrite, so it is never sent a bar). Before sending, each bar is read from MT5 a second time: the spread
+  comes from that read, and a bar whose prices changed between the two reads is not sent. After sending, the
+  platform is read back; a bar counts as filled only when held and equal, and every filled bar goes into a CSV
+  (the exact undo list). Dry run unless `--apply --yes`. MT5 is only read.
+- **What it does NOT do.** It does not change a held bar, so the DIFFERENT bars of VIX and DXY stay as stored and
+  the witness keeps showing them until its windows pass. It does not start a series the platform holds nothing
+  of. It does not look further back than `--past-days` (7): a silence found later than that needs a wider run by
+  hand. The reporter's 100-bar re-send is unchanged; the fill is the second net, run daily before the comparison.
+- **Checks.** `tests/test_candle_fill_5284.py`, 21 tests: the receiver (stores only where nothing is held; held
+  values and source untouched; the race; an empty batch; refusals stand; every other caller unchanged), the tool
+  over a fake terminal and platform (dry run sends no bar; an apply fills exactly the hole, reads back, lists; a
+  hole days back; a new series' history; another contract's bars left and the gap at the new name filled; a
+  shifted range left whole; a build without the rule and a clock not witnessed get no bar; a row stored by
+  someone else since the read is left and not listed; a bar MT5 answers differently the second time is not sent),
+  the hole rule alone, the file (no trading call, one POST site, `only_missing` in every payload, ASCII), the
+  download hash, and the tool against the platform's own route end to end.
+- **NOT SEEN, and where the truth will come from.** The tool has not run on the Windows box: its dry run there
+  is the first real evidence, and its numbers should be near the comparison's (12,962 missing; what it would
+  leave is VIX's and DXY's old-contract ranges). The day of the one-hour hole is still NOT SEEN.
+
 ## 5.283 — a container log has an end: a size limit on the app's and the sweeper's log
 
 **No schema change. No row is touched. No Python file of the platform changes** — one compose setting, a test and

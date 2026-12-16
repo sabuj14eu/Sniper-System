@@ -223,6 +223,22 @@ and nowhere else, the platform holds the counts only. A run by hand does not nee
 it becomes that login's newest report and is what the board then shows. The task stays installed. To remove it:
 `schtasks /Delete /TN BBCompareDaily /F` (the board then reads STALE after 26 hours, which is the truth).
 
+## Filling holes (`mt5_fill.py`, dry run unless told otherwise; platform 5.284)
+
+The reporter re-sends the newest 100 closed bars each cycle, so a silence longer than that leaves a hole.
+`mt5_fill.py` reads MT5 and the platform as `mt5_compare.py` does and sends ONLY the bars the platform does
+not hold, with `only_missing`: the platform stores a bar only where no row is held, so a held bar cannot be
+changed by it. A hole is filled only when the stored series beside it equals MT5's on one side; holes among
+bars of another contract are left and said so. It writes only when the clock witness says AGREE.
+
+```
+"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_fill.py --service BrotherBotReporter
+"C:\Program Files\Python311\python.exe" C:\brotherbot\mt5_fill.py --service BrotherBotReporter --apply --yes
+```
+
+It imports `mt5_compare.py` from the same folder. Every filled bar is listed in `mt5_fill_<UTC>.csv`.
+Run it through a scheduled task, like the comparison, so that it attaches in the terminal's Windows session.
+
 ## Repairing a past window (`mt5_repair.py`, dry run unless told otherwise)
 
 In the weeks where the US and the EU clocks disagree, history written before

@@ -906,7 +906,7 @@ def _bar_fault(o: float, h: float, l: float, cl: float, c: dict) -> str | None:
 
 
 def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
-                          source: str = "") -> dict:
+                          source: str = "", only_missing: bool = False) -> dict:
     """Idempotent candle upsert. Returns a REPORT, not just a count.
 
     v4.41 (the 2026-08-20 offset incident): every rejection below used to
@@ -934,6 +934,16 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
     that key, so the gap between sent and stored is explained without an
     agent release), `rejected_invalid` is that share of it, and
     `rejected_reasons` / `rejected_examples` say why and which.
+
+    v5.284 — `only_missing` (the fill tool, `agents/mt5_reporter/mt5_fill.py`):
+    a bar is stored ONLY where no row is held at its time. A row already
+    held is left exactly as it is — values and source — and counted in
+    `skipped_existing` with its time in `skipped_existing_ts`; it is not in
+    `stored`. The guarantee is made here, at the receiver, and not by the
+    sender's promise: a row another writer stores between the tool's read
+    and its write is skipped too (both the batch path and the race path).
+    The reply carries those keys and `only_missing: true` only for such a
+    call; every other caller's reply is unchanged.
     """
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
 
@@ -991,27 +1001,36 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
 
     existing = _find_candles(db, symbol, tf, [v[0] for v in parsed.values()]) if parsed else {}
     fresh = []
+    skipped: list = []                           # only_missing: times already held, left untouched
     for key, (ts, o, h, l, cl, c) in parsed.items():
         row = existing.get(key)
         if row is not None:
+            if only_missing:
+                skipped.append(ts)               # held: left exactly as it is
+                continue
             _apply_candle(row, o, h, l, cl, c, source)
             stored += 1
         else:
             fresh.append((ts, o, h, l, cl, c))
 
-    def _per_row(ts, o, h, l, cl, c) -> bool:
-        # the v4.48 path: one savepoint per bar; on losing the race, update the winner's row
+    def _per_row(ts, o, h, l, cl, c):
+        # the v4.48 path: one savepoint per bar; on losing the race, update the winner's row.
+        # True stored, False refused, None left alone (only_missing and a row is held).
         try:
             with db.begin_nested():
                 row = _find_candle(db, symbol, tf, ts)
                 if row is None:
                     row = Candle(symbol=symbol, tf=tf, ts=ts, open=o, high=h, low=l, close=cl)
                     db.add(row)
+                elif only_missing:
+                    return None
                 _apply_candle(row, o, h, l, cl, c, source)
         except IntegrityError:
             row = _find_candle(db, symbol, tf, ts)
             if row is None:                      # pragma: no cover
                 return False
+            if only_missing:
+                return None                      # the other writer's row stands
             _apply_candle(row, o, h, l, cl, c, source)
         return True
 
@@ -1030,8 +1049,11 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
             log.info("candle ingest %s %s: lost an insert race on a %d-bar set; recovering per row",
                      symbol, tf, len(fresh))
             for ts, o, h, l, cl, c in fresh:
-                if _per_row(ts, o, h, l, cl, c):
+                done = _per_row(ts, o, h, l, cl, c)
+                if done:
                     stored += 1
+                elif done is None:
+                    skipped.append(ts)
                 else:
                     rejected_bad += 1
                     reasons["lost_race"] = reasons.get("lost_race", 0) + 1
@@ -1050,13 +1072,17 @@ def upsert_candles_report(db: Session, symbol: str, tf: str, rows: list[dict],
             "cannot be a bar — %s; first at %s. Nothing was stored for them "
             "and no held bar was changed.",
             symbol, tf, source, rejected_invalid, reasons, examples[0]["ts"])
-    return {"stored": stored, "rejected_future": rejected_future,
-            "rejected_forming": rejected_forming,
-            "rejected_malformed": rejected_bad,
-            "received": len(rows),
-            "rejected_invalid": rejected_invalid,
-            "rejected_reasons": reasons,
-            "rejected_examples": examples}
+    report = {"stored": stored, "rejected_future": rejected_future,
+              "rejected_forming": rejected_forming,
+              "rejected_malformed": rejected_bad,
+              "received": len(rows),
+              "rejected_invalid": rejected_invalid,
+              "rejected_reasons": reasons,
+              "rejected_examples": examples}
+    if only_missing:
+        report.update(only_missing=True, skipped_existing=len(skipped),
+                      skipped_existing_ts=[t.isoformat() for t in sorted(skipped)])
+    return report
 
 
 @router.post("/brain/candles")
