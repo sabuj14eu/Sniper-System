@@ -4,6 +4,11 @@
 where none is held. No strategy, threshold, gate, grade, cost, cap or lifecycle rule changes; nothing here writes
 an order, dispatches or routes (Iron Rule 1). Built during the freeze on Shyam's word of 16 Dec ("fill missing
 bars only sir please solve permanetly this bar problem"), which is the candle repair the freeze excepts.
+**16 Dec 2026, no version (no app code): `scripts/restore_drill.sh` — audit REC-01 fixed (the dump is fed without a
+pipe, so a restore that ended well can no longer be printed as FAIL), a watchdog stop before the restore is printed
+as ABORTED, a hang-up no longer takes the watchdog away. `tests/test_restore_drill.py`. Run for real in a docker
+stand-in; NOT run on the box.**
+
 **Since 16 Dec 2026 a release moves FOUR lines, not three: `app/version.py`, this file's heading, the marker test,
 and the version line of `docs/START_HERE.md` (`tests/test_start_here.py` fails otherwise). No version of its own:
 no app code changed.**

@@ -3735,3 +3735,76 @@ pinned), `docker-compose.yml` (seven services, each `restart: unless-stopped`), 
 one-year read). Not done: any new test on a box, any scan, any load test. His request text is in the session
 transcript; it is not copied here (about 9 KB).
 
+---
+
+## 16 Dec 2026, 16:10 to 16:33 UTC — HIS WORD "Start restore drill": REC-01 FIXED IN THE REPO, THE DRILL RUN FOR REAL IN A STAND-IN (DOCKER), BLOCKS R1, R2, R3
+
+His question before it: "So solve the problem then give final pass report that is good idea?" Answered yes, one
+item at a time, each with its own proof; some rows cannot become PASS from this window. Then his word above.
+
+### What was found
+
+- **The drill's container path had never run anywhere** (records: "the drill's container lines are untested").
+  This container can run a docker daemon, so it ran here for real: a `db` service from the box's own image
+  (`postgres:16-alpine`), the platform's real schema (122 tables, made by the app and `scripts.seed`), 9.9 million
+  candle rows (1.9 GB), a dump made the way `scripts/backup.sh` makes it.
+- **REC-01 (the drill prints FAIL for a good backup) did NOT reproduce in container mode: 4 runs of the unchanged
+  script, 4 PASS.** The mechanism is real all the same and is now shown by a test: a `pg_restore` that ends 0
+  before `cat` has written its last byte leaves `cat` dead of SIGPIPE, and `pipefail` turns that into exit 141.
+  On the script as it was, `tests/test_restore_drill.py` fails 3 of 7; on the fixed script 7 pass. Whether the
+  box would have hit it: NOT KNOWN.
+- **Found by a hang-up sent in the middle of a restore:** the memory watchdog died and the restore went on
+  without it until the step ended. Bash acts on a signal only after the running step; the watchdog's subshell
+  had no such delay.
+
+### What was changed (`scripts/restore_drill.sh`; no app code, no version)
+
+1. The dump is the command's own stdin (`pg_restore ... < "$FILE"`), no pipe. The only status is pg_restore's.
+2. A watchdog stop before the restore began is printed as ABORTED (exit 4), not as "FAIL — the scratch database
+   could not be created".
+3. HUP is trapped like INT and TERM, and the watchdog ignores HUP.
+
+### Real runs here (docker 29.9.3, stand-in database)
+
+| run | result |
+|---|---|
+| unchanged script, small and real schema, 4 times | PASS each time, nothing left behind |
+| fixed script, good dump | PASS, counts equal to live, container and volume removed |
+| dump cut at 60% | FAIL exit 1, removed |
+| watchdog floor above what is free | ABORTED exit 4, removed |
+| a container of that name exists | NOT STARTED exit 3, the other container untouched |
+| 1.9 GB database through R2 | restored in 68 s, PASS; memory cap 768 MB, 1 CPU |
+| hang-up mid-restore, before change 3 | watchdog gone, "interrupted" after the step, removed |
+| hang-up mid-restore, after change 3 | watchdog kept writing (14 lines), "interrupted", removed |
+
+NOT TESTED: the box itself (shared with other projects, about 10 GB of database, other disk); how long it takes
+there is NOT KNOWN (68 s for 1.9 GB here says little about that box). The PASS line says "every table above is
+present with rows" also when a table is empty both live and in the backup (0 and 0): wording left as it was.
+
+### BLOCK R1 — Linux box, READ-ONLY, word for word (given 16:33 UTC)
+
+Tested in the stand-in with real docker. Its "a drill is running" count read 1 once: it had matched my own
+tool call, whose text held the script's name; from a clean call it reads 0, and 2 while a drill runs (the
+script and its watchdog).
+
+```
+cd /srv/brotherbot && echo "== R1: before the restore drill (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC  (%A)' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)" ; echo "memory available: $(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo) MB (the drill starts only above 900 and stops itself under 350)   load $(cut -d' ' -f1-3 /proc/loadavg)" ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "live database: $(P -Atc "select pg_size_pretty(pg_database_size(current_database())) || '  (' || pg_database_size(current_database())/1048576 || ' MB)'" 2>&1 | cut -c1-80)" ; r="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null)" ; echo "disk where docker keeps its data (${r:-NOT READ, /var/lib/docker assumed}): $(df -Ph "${r:-/var/lib/docker}" 2>&1 | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; /usr/bin/python3 -c $'import json,os\nr="backups/nightly"\ntry:\n    L=json.load(open(r+"/LAST.json"))\nexcept Exception as e:\n    print("LAST.json NOT READABLE:", type(e).__name__, str(e)[:120]); raise SystemExit(0)\nf=os.path.basename(str(L.get("file")))\nprint("last backup: file", f, " bytes", L.get("bytes"), " ok", L.get("ok"), " finished", L.get("finished"))\nprint("  that file is on disk:", os.path.isfile(r+"/"+f), " its size:", os.path.getsize(r+"/"+f) if os.path.isfile(r+"/"+f) else "none")\nd=sorted(x for x in os.listdir(r) if x.endswith(".dump"))\nprint("  dumps in", r+":", len(d), " newest by name:", d[-1] if d else "none")' 2>&1 | cut -c1-220 ; echo "database image: $(docker inspect -f '{{.Config.Image}}' "$(docker compose ps -q db < /dev/null)" 2>&1 | cut -c1-80)" ; echo "a container named bb-restore-drill exists: $(docker ps -a --format '{{.Names}}' 2>&1 | grep -cx bb-restore-drill)   a drill is running: $(ps -eo args | grep -c '[b]ash scripts/restore_drill.sh')" ; echo "the drill script on this box feeds the dump without a pipe: $(grep -c 'pg_restore --no-owner --no-acl --exit-on-error -d drill < ' scripts/restore_drill.sh)   (0 = the script before the fix; R2 pulls the fixed one)" ; echo "earlier drill files in backups/drills: $(ls backups/drills 2>/dev/null | wc -l)" ; echo "== R1 done =="
+```
+
+### BLOCK R2 — Linux box, PULLS the fixed script and STARTS the drill, word for word (NOT given; needs the merge)
+
+Tested: normal (pull, start, first lines); pasted again while a drill runs (STOPPED); wrong branch (STOPPED);
+pull fails (STOPPED); pull brings no fix (STOPPED, no drill). The pull moves the checkout's files (documents,
+tests, this script); no container is rebuilt or restarted, so the running app stays what it is.
+
+```
+cd /srv/brotherbot && echo "== R2: pull the fixed drill script and START the restore drill (the live database is only read; no service is restarted) ==" && date -u +'box clock %Y-%m-%d %H:%M:%S UTC' && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && [ "$(docker ps -a --format '{{.Names}}' | grep -cx bb-restore-drill)" = "0" ] && [ "$(ps -eo args | grep -c '[b]ash scripts/restore_drill.sh')" = "0" ] && echo "head before $(git rev-parse --short HEAD)" && git pull --ff-only && echo "head now $(git rev-parse --short HEAD)" && [ "$(grep -c 'pg_restore --no-owner --no-acl --exit-on-error -d drill < ' scripts/restore_drill.sh)" = "1" ] && mkdir -p backups/drills && o="backups/drills/run-$(date -u +%Y%m%d-%H%M%S).out" && { DRILL_TABLES="users signals trades candles audit_logs decision_events lane_observations mt5_accounts" nohup setsid bash scripts/restore_drill.sh > "$o" 2>&1 < /dev/null & } && sleep 30 && echo "-- the drill's first lines ($o) --" && cut -c1-200 "$o" && echo "== R2 done: the drill goes on by itself, also if this window closes; R3 reads its result ==" || echo "== R2 STOPPED: a check or a step above failed; if no line starting with [ is printed above, no drill was started =="
+```
+
+### BLOCK R3 — Linux box, READ-ONLY, the result, word for word (NOT given)
+
+Tested while a drill ran and after it ended. My first version counted the line "without an error" as an error.
+
+```
+cd /srv/brotherbot && echo "== R3: the restore drill's result (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; o="$(ls -t backups/drills/run-*.out 2>/dev/null | head -n 1)" ; l="$(ls -t backups/drills/restore-drill-*.log 2>/dev/null | head -n 1)" ; echo "output file: ${o:-NONE}   log: ${l:-NONE}" ; [ -n "$o" ] && cut -c1-220 "$o" ; echo "-- a drill is running: $(ps -eo args | grep -c '[b]ash scripts/restore_drill.sh')   drill container: $(docker ps -a --format '{{.Names}} {{.Status}}' 2>&1 | grep '^bb-restore-drill' || echo none)   drill volume: $(docker volume ls -q 2>&1 | grep -c '^bb-restore-drill-data$')" ; [ -n "$l" ] && echo "-- memory lines in the log: $(grep -c ' watch ' "$l")   the last one: $(grep ' watch ' "$l" | tail -n 1 | cut -c1-120)" ; [ -n "$l" ] && echo "-- lines of the log that say error (the line 'without an error' is not counted): $(grep -i 'error' "$l" | grep -vc 'without an error')" && grep -i 'error' "$l" | grep -v 'without an error' | head -n 5 | cut -c1-200 ; echo "== R3 done =="
+```

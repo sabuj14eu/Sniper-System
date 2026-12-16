@@ -60,7 +60,7 @@ and you correct this page in the same commit.
 7. **A secret in chat or in the repo.** Never: `.env`, tokens, passwords, API keys, the Windows box's address, the
    account registry. The only logins that may be written are 52834417 and 52901228.
 8. **A subset of the tests before a commit.** `rm -f .env test_brotherbot.db`, then the FULL `pytest -q`, one
-   process at a time, about 7.5 minutes. Last count: 3075 passed, 50 skipped (in the first 90 minutes of a UTC day
+   process at a time, about 7.5 minutes. Last count: 3082 passed, 50 skipped (in the first 90 minutes of a UTC day
    one fewer passes and one more is skipped). A lower count is a finding.
 9. **Half a release.** A release moves FOUR lines together: `app/version.py`, the heading in `docs/CHANGELOG.md`,
    line 225 of `tests/test_crypto_hunter_5185_investment_replay.py`, and the version line of this page.
@@ -105,7 +105,9 @@ and you correct this page in the same commit.
 4. One-year items, each on his word: build-cache prune, the hand-made `pre-*` backup files, keeping rules for
    `sh_candidates`, `ch_candidates`, `webhook_logs`.
 5. He asked for a 15-point go-live audit (16 Dec). Given as a status, verdict NOT READY:
-   `docs/GO_LIVE_STATUS_2026-12-16.md`. The full audit is not done; its two P0 wait for his word.
+   `docs/GO_LIVE_STATUS_2026-12-16.md`. He chose to solve its blockers one at a time. First: the restore drill.
+   The tool is fixed and rehearsed; on the box it has NOT run. Blocks R1, R2, R3 are in the blocks file (last
+   sections); R2 needs his merge and his hour.
 6. Known and not fixed: one test in `tests/test_control_page_5257.py` fails when run in a 22-file subset and
    passes alone and in the full suite (test order; cause not looked for).
 

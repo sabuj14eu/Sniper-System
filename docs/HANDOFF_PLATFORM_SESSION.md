@@ -2304,6 +2304,13 @@ page, its block cannot write, CLAUDE.md and this file point at it), a short sect
 version change, nothing for the box. **Law: A HANDOFF THAT ONLY GROWS IS READ FROM ITS OLDEST LINE. THE PAGE A NEW
 WINDOW STARTS FROM MUST BE SHORT ENOUGH TO BE REPLACED, AND CHECKED BY A TEST, NOT BY A PROMISE.**
 
+**16:33 UTC, 16 Dec — THE GO-LIVE BLOCKERS, ONE AT A TIME; THE FIRST IS THE RESTORE DRILL.** He asked for a
+15-point go-live audit; given as a status (`docs/GO_LIVE_STATUS_2026-12-16.md`, NOT READY). His word then: solve
+the blockers, restore drill first. `scripts/restore_drill.sh` fixed (REC-01 and two more), run for real in a docker
+stand-in here, R1 given, R2 and R3 written and tested. Nothing ran on the box. **Law: WHEN THE CONTAINER CAN RUN
+THE REAL THING, RUN THE REAL THING; A STAND-IN OF A STAND-IN HAD LEFT THE DRILL'S CONTAINER LINES UNRUN FOR
+THREE WEEKS.**
+
 ## 16. THE OLD FIRST MESSAGE (v5.200, 2026-11-10) — SUPERSEDED 2026-12-16 by `docs/START_HERE.md` section 7; kept as history, DO NOT PASTE IT, DO NOT FOLLOW IT
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

@@ -1,3 +1,17 @@
+## 2026-12-16 (window S, 16:33 UTC) — THE RESTORE DRILL: TOOL FIXED AND REHEARSED IN A STAND-IN; **NOT RUN ON THE BOX YET**. R1 IS WITH SHYAM.
+
+- **His word:** "Start restore drill" (first of the go-live blockers; the order is in the go-live status page).
+- **DONE here:** audit item REC-01 fixed in `scripts/restore_drill.sh` (no pipe), two more small faults fixed,
+  `tests/test_restore_drill.py` (7 tests; 3 fail on the old script). The drill ran for real in a docker stand-in
+  with the platform's schema: PASS on a good dump, FAIL on a cut one, ABORTED by the watchdog, nothing left
+  behind. Table and blocks: blocks file, last section.
+- **OPEN, in this order:** (1) his R1 paste (read-only: memory, disk, last dump, image). (2) his "merge" of pull
+  request 208, which carries the fixed script. (3) R2, on his word and at an hour he chooses: it pulls and
+  starts the drill detached; the drill reads the live database, never writes it, and is capped at 768 MB and one
+  CPU. (4) R3 reads the verdict and the seconds, which is the first measured part of a recovery time.
+- **REC-01 stays open in the register until R3 shows a verdict from the box.**
+- **NOT KNOWN:** how long the restore takes on the box; whether the box would ever have shown the false FAIL.
+
 ## 2026-12-16 (window S, 15:59 UTC) — HE ASKED FOR THE 15-POINT GO-LIVE AUDIT, SHORT. GIVEN AS A STATUS: **NOT READY**. THE FULL AUDIT IS NOT DONE.
 
 - **Given:** `docs/GO_LIVE_STATUS_2026-12-16.md` (one table, 15 rows, blockers by severity). It is built from
