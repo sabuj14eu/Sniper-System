@@ -4,7 +4,8 @@
 the version. No strategy, threshold, gate, grade, cost, cap or lifecycle rule changes; nothing here writes an
 order, dispatches or routes (Iron Rule 1). Built during the freeze on Shyam's word for the one-year goal ("Make
 it stable that next 1 year can run system without problem", 15 Dec; "do best sir", 16 Dec, to "which fix first").
-Written 10:49 UTC 16 Dec 2026. **NOT DEPLOYED.**
+Written 10:49 UTC 16 Dec 2026. **DEPLOYED 16 Dec 2026 (block D12, his paste: both containers 5.283, head `5724efd`, docker
+reports `max-file:10 max-size:100m` on both).**
 
 - **What was measured (his Y1 and Y2 pastes, 16 Dec).** All six platform containers log to docker's `json-file`
   with no limit (`log=json-file map[]`). In the 11 hours since its last recreate the app wrote 32,692,019 bytes
