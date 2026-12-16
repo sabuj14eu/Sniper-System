@@ -1,3 +1,13 @@
+## 2026-12-16 (window S, 11:19 UTC) — 5.283 IS ON THE BOX (`5724efd`): THE APP'S AND THE SWEEPER'S LOG HAVE A 1 GB LIMIT, WITNESSED FROM DOCKER ITSELF.
+
+- **DONE AND WITNESSED (his D12 paste):** app 5.283, sweeper 5.283, head `5724efd`; `docker inspect` prints
+  `max-file:10 max-size:100m` for both; Traceback lines 0 and 0. Proof: the blocks file, last section.
+- **STILL OPEN from the entry below, each his word:** the off-server backup pull (DB-12, block K) — the larger
+  risk; then `BACKUP_KEEP` 14 → 7; the build cache; the hand-made `pre-*` files by name; a keeping rule for
+  `sh_candidates`, `ch_candidates`, `webhook_logs`.
+- **WATCH:** the sweeper's memory needs a third sample (it restarted with D12, so the count starts again); the
+  first log rotation, due in about a day and a half.
+
 ## 2026-12-16 (window S, 10:52 UTC) — Y2 READ: NO BACKUP COPY LEAVES THE SERVER; THE YEAR FITS THE DISK ONLY WITH THREE CHANGES. 5.283 (LOG SIZE LIMIT) BUILT, NOT MERGED, NOT DEPLOYED.
 
 - **CORRECTION of the entry below:** `metal_telemetry` is NOT a grower — it already prunes to 14 days

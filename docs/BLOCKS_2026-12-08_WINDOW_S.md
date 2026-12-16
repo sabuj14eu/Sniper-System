@@ -3025,3 +3025,44 @@ box's docker accepts the setting: only the box can. It saves the outgoing app lo
 ```
 cd /srv/brotherbot && echo "== D12: update the box to 5.283 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.282" ] || [ "$v" = "5.283" ] ; } && f="$HOME/applog-before-5.283.log" && { [ "$v" = "5.283" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.282 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && git pull --ff-only && grep -q 'VERSION = "5.283"' app/version.py && docker compose config -q < /dev/null && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "log limit  app $(docker inspect -f '{{.HostConfig.LogConfig}}' "$(docker compose ps -q app < /dev/null)" 2>&1)   sweeper $(docker inspect -f '{{.HostConfig.LogConfig}}' "$(docker compose ps -q sweeper < /dev/null)" 2>&1)" ; echo "-- the two agent files this box now serves (sha256) --" ; docker compose exec -T app python -c "import httpx; [print(' ', n, httpx.get('http://127.0.0.1:8000/downloads/' + n + '.sha256', timeout=30).text.strip()) for n in ('mt5-reporter.py', 'mt5-compare.py')]" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D12 done ==" ; } || echo "== D12 STOPPED: a check or a step above failed; nothing after it ran =="
 ```
+
+## 5.283 MERGED AND ON THE BOX: D12 PASTED BACK (11:19 UTC, 16 Dec)
+
+- **His word 11:0x UTC: "Merge 5.283".** Checks on `851e7f2`: both `test` success (read 11:08:04 UTC). Pull request
+  204 merged 11:08:14 UTC, merge commit `5724efd`. Block D12 given 11:1x UTC (text above, unchanged). The live
+  state it depends on was his Y2 paste of 10:46:32 UTC (branch, 5.282, `206f231`); the block reads all three again
+  itself.
+- **His D12 paste (he pasted from the result line on; the block's clock line is NOT in the paste, so the run time
+  is NOT SEEN — between 11:10 and 11:18 UTC by this window's clock):**
+
+```
+app 5.283  sweeper 5.283  head 5724efd
+log limit  app {json-file map[max-file:10 max-size:100m]}   sweeper {json-file map[max-file:10 max-size:100m]}
+-- the two agent files this box now serves (sha256) --
+  mt5-reporter.py 0cbc25e14d0dd4f721c07ab87de66f5e5801e376ec7db270f8a2f7dfc40b0ed1
+  mt5-compare.py e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781
+Traceback lines since the restart: app 0  sweeper 0
+== D12 done ==
+```
+
+- **Read:** both containers run 5.283 at `5724efd`; **docker itself holds the limit on both** (the point the
+  stand-in could not prove); both agent hashes equal `sha256sum` of the two files in this repo at `5724efd` and
+  equal the D11 paste (the agents did not change); no Traceback line in the first minutes.
+- **NOT SEEN:** the kept-log line of the paste (lines and Traceback count of the 5.282 log); a rotation actually
+  happening — the first is due when the app's log reaches 100 MB, about a day and a half at 70 MB a day.
+- **His question: "any thing for terminal".** Nothing the Terminal must change: 5.283 touches no route or field.
+  A note was written for it anyway (`notes/terminal_16dec_c.txt` in the scratchpad), word for word:
+
+```
+FROM THE PLATFORM WINDOW (S), 16 Dec 2026, 11:19 UTC.
+
+Platform 5.283 is on the box (head 5724efd, app and sweeper both 5.283, seen in Shyam's paste).
+
+1. What 5.283 is: a size limit on the app's and the sweeper's container log (json-file, 100 MB x 10 files). Nothing else. No route, field, payload, page or number changed. Your requests read exactly as under 5.282.
+2. Why: the one-year goal. The app wrote about 70 MB of log a day with no limit.
+3. For your side, to read yourself (I did NOT read it): whether the signalmesh-terminal container has a log size limit. Platform containers had none until today.
+4. Heads-up, not done, only on Shyam's word: clearing docker's build cache on this box (cache only, no image a container runs). It is box-wide, so your next build would be a full one.
+5. Still open on our side: acceptance point 1 of 5.282 (a real model reading terminal_evidence) waits for Shyam adding a model key in your Ask AI panel.
+
+Nothing asked of you.
+```

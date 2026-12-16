@@ -2256,6 +2256,10 @@ request, **not merged, not deployed**. The order after it, each on his word: off
 K) → only then keep 7 dumps → clear the build cache → the hand-made `pre-*` files by name. **Law: A CLEAN-UP THAT
 ALREADY EXISTS IN THE CODE IS FOUND BY READING THE CODE, NOT BY DIVIDING ROW COUNTS.**
 
+**11:19 UTC, 16 Dec — 5.283 ON THE BOX.** Merged on his word (pull request 204, `5724efd`), D12 run by him: both
+containers 5.283, docker reports the log limit on both, no Traceback. The box is at **5.283 / `5724efd`**; §15az's
+"5.282 (`206f231`)" is history. Next on the one-year list, on his word only: the off-server backup pull.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
