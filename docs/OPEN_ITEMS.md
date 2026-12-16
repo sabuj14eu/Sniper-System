@@ -1,3 +1,20 @@
+## 2026-12-16 (window S, 12:06 UTC) — DB-12 CLOSED IN ITS FIRST HALF: THE NIGHTLY BACKUP HAS A COPY ON THE SECOND SERVER, WITNESSED BY THE PLATFORM'S OWN WATCHER (GREEN). A NIGHT IS NOT YET SEEN.
+
+- **DONE AND WITNESSED (his pastes K1 to K7, 11:37 to 12:05 UTC; blocks file, last section):** the backup key may
+  open one door on the Linux box (`authorized_keys`, one line, `from=` + `restrict` + forced command); the Windows
+  box copied `brotherbot-20261215-2222.dump` (1,337,656,054 bytes) and its own sha256 equals ours; the receipt is
+  stored; `backup_freshness` is GREEN; a nightly task runs at 23:10 UTC with no stored password and its test run
+  ended with code 0.
+- **OPEN — witness the first night (tomorrow, a read-only block):** receipt names `brotherbot-20261216-2222.dump`,
+  watcher GREEN, two dumps on the Windows box; and READ the Linux box's time zone (the task is on Windows local
+  time; if the two clocks ever disagree by season the copy runs a night behind).
+- **OPEN, his word, only after that night:** `BACKUP_KEEP` 14 → 7.
+- **OPEN, his decision, named to him today:** this repository is PUBLIC and its records hold the Windows box's
+  address (since November), account logins and the box's layout. The Linux box still offers password login
+  (seen in K3's refusal line; on record since 24 Nov).
+- **Still open from the entries below:** the build cache; the hand-made `pre-*` files by name; a keeping rule for
+  `sh_candidates`, `ch_candidates`, `webhook_logs`; the sweeper's memory (third sample); the first log rotation.
+
 ## 2026-12-16 (window S, 11:19 UTC) — 5.283 IS ON THE BOX (`5724efd`): THE APP'S AND THE SWEEPER'S LOG HAVE A 1 GB LIMIT, WITNESSED FROM DOCKER ITSELF.
 
 - **DONE AND WITNESSED (his D12 paste):** app 5.283, sweeper 5.283, head `5724efd`; `docker inspect` prints
