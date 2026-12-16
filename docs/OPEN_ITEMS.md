@@ -1,3 +1,19 @@
+## 2026-12-16 (window S, 23:36 UTC) — PR 210 MERGED (23:27 UTC). Z1 READ. **D14 (THE 5.286 UPDATE) IS WITH SHYAM; THE BOX STILL RUNS 5.284.**
+
+- Merge commit `e6302ed`, on his word; both CI runs success on `bc8bc55`.
+- His Z1 paste (23:32 UTC, in the blocks file): the reviewed answer was written by `claude-sonnet-4-6`;
+  `claude-sonnet-5-5` failed once with the ValueError; one AI plan stored; 498,651 lane rows.
+- **OPEN, NEW: two files in `/srv/brotherbot` are changed or unknown to git ("files changed by hand: 2").** Which:
+  NOT SEEN. D14 names them and stops on a tracked one.
+- **OPEN: nginx's wait for the platform is NOT KNOWN** (sudo got no password in Z1). Matters only for an answer
+  slower than 60 s.
+- **OPEN, small, mine:** `plan_math`'s word `entry_touched` ("NO — not in the N closed bars since the plan") is
+  true only when the plan was scored first. The three routes do that. A caller that does not would print a
+  claim that was not checked. Harden it with the plan's `scored_at` in the next release; no user sees it wrong
+  today.
+- After D14: the note for the Terminal (in the blocks file, line 3 to be set to "on the box"), then his
+  acceptance of 5.286 (listed in the entry below).
+
 ## 2026-12-16 (window S, 23:12 UTC) — 5.286 BUILT ON HIS WORD: THE AI REPORT RULES, ARITHMETIC BESIDE EVERY AI PLAN, THE ANSWER LIMIT. **NOT DEPLOYED.** THE ASK AI FAULT IS FIXED IN THE REPO.
 
 - **His word (about 23:02 UTC), word for word:** "i did not send to terminal . after you build if you think this

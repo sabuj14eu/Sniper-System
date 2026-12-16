@@ -4807,3 +4807,86 @@ seeded rows (three groups, one error line, one plan; the seeded question text is
 refused (NOT READ); no timeout line in the site file and one in nginx.conf; database down (the error is shown in
 every part, no number is invented). NOT TESTED: the box's real nginx file layout.
 
+## 16 Dec 2026, 23:27 to 23:36 UTC — PR 210 MERGED · Z1 PASTED BACK · BLOCK D14 (THE 5.286 UPDATE) GIVEN
+
+**Pull request 210 was merged at 23:27:15 UTC 16 Dec** on his word ("after you build if you think this good idea
+then merge and update"), merge commit `e6302ed`, both CI runs success on `bc8bc55`. Z1 was given at 23:28 UTC.
+
+### His Z1 paste (box clock 23:32:18 UTC), word for word
+
+```
+== Z1: the live state before the 5.286 update (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==
+box clock 2026-12-16 23:32:18 UTC
+branch claude/quirky-davinci-8wvfxd  head 3d742ab  files changed by hand: 2
+app 5.284  sweeper 5.284
+-- 1 the containers --
+app  Up 5 hours (healthy)
+cryptohunter  Up 5 hours (unhealthy)
+db  Up 5 hours (healthy)
+redis  Up 5 hours
+stockhunter  Up 5 hours
+sweeper  Up 5 hours
+-- 2 Ask AI questions by model, prompt stamp and status (no question text is read) --
+claude-sonnet-4-6 · chartchat-v1+te1 · OK · 1 · newest 12-16 22:03 UTC
+claude-sonnet-5-5 · chartchat-v1+te1 · ERROR · 1 · newest 12-16 21:38 UTC
+Sonnets · chartchat-v1+te1 · ERROR · 4 · newest 12-16 21:36 UTC
+-- 3 the newest 5 Ask AI errors (the platform's own words, never the provider's text) --
+12-16 21:38 UTC · claude-sonnet-5-5 · the call failed (ValueError)
+12-16 21:36 UTC · Sonnets · the provider answered HTTP 404
+12-16 20:48 UTC · Sonnets · the provider answered HTTP 401
+12-16 20:46 UTC · Sonnets · the provider answered HTTP 401
+12-16 20:46 UTC · Sonnets · the provider answered HTTP 401
+-- 4 AI plans by model, verdict and outcome --
+claude-sonnet-4-6 · ACCEPTED · WAITING · 1
+-- 5 lane rows the new table will read --
+lane_observations rows: 498651   with BUY or SELL and an entry: 251294
+-- 6 how long the web server waits for the platform (no line here = the built-in 60 s) --
+[sudo] password for shyam:
+NOT READ: no web server file names the platform's site (or sudo was refused)
+set for every site:
+-- 7 room --
+disk free on /: 91G of 193G   memory available: 7141 MB
+== Z1 done == any addtional massage for terminal
+```
+
+**Read.**
+- Branch and versions as expected: `claude/quirky-davinci-8wvfxd`, head `3d742ab`, app and sweeper 5.284.
+- **"files changed by hand: 2" — NEW, not on record. Which two files: NOT SEEN.** D14 prints their names and stops
+  if either is a file git tracks.
+- The model that wrote his reviewed answer, by the box's own record: **`claude-sonnet-4-6`** (one OK turn,
+  22:03 UTC). His "sonnet 5.6" is that. `claude-sonnet-5-5`: one turn, ERROR "the call failed (ValueError)"
+  (21:38 UTC) = the fault 5.286 fixes. A model entered under the name "Sonnets": 4 errors, HTTP 401 three times
+  (the provider refused the key) and HTTP 404 once (no model of that name). His entries; nothing of ours.
+- One AI plan is stored (ACCEPTED, WAITING). The new table will say CANNOT SEPARATE for a long time.
+- `lane_observations`: 498,651 rows, 251,294 with a side and an entry: inside the size I tested (600,160).
+- **Part 6 NOT READ:** sudo asked for his password on the terminal and got none. How long nginx waits for the
+  platform is NOT KNOWN. Consequence if it is the built-in 60 s: an answer that takes longer is cut at the
+  browser side while the platform still stores the turn; it then shows in the history.
+- `cryptohunter Up 5 hours (unhealthy)`: the label on record, unchanged. Disk 91G free, memory 7,141 MB.
+- He asked: "any addtional massage for terminal". Answer: one note, after the update (below, when D14 is back).
+
+### BLOCK D14 — Linux box `vmi3221804` — UPDATES the platform to 5.286 (RESTARTS app and sweeper), given 23:36 UTC, word for word
+
+```
+cd /srv/brotherbot && echo "== D14: update the box to 5.286 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && t=$((10#$(date -u +%H%M))) && echo "time guard: not 02:00-02:50 UTC (nightly fill) and not 22:15-22:45 UTC (nightly dump)" && { [ "$t" -lt 200 ] || [ "$t" -gt 250 ] ; } && { [ "$t" -lt 2215 ] || [ "$t" -gt 2245 ] ; } && echo "files changed by hand (?? = a file git does not know; anything else stops the update):" && { git status --porcelain | cut -c1-120 ; true ; } && [ -z "$(git status --porcelain | grep -v '^??')" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.284" ] || [ "$v" = "5.286" ] ; } && f="$HOME/applog-before-5.286.log" && { [ "$v" = "5.286" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.284 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && git pull --ff-only && grep -q 'VERSION = "5.286"' app/version.py && docker compose config -q < /dev/null && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- in the running app --" ; docker compose exec -T app python -c "from app.services import ai_chart as c; from app.routers import ai_chart as r; print('prompt', c.PROMPT_VERSION, '  answer limit', c.ANSWER_LIMIT, '  key test', c.KEY_TEST_LIMIT, '  wait', c.ASK_TIMEOUT_S, 's   route in the code:', any(getattr(x, 'path', '') == '/ai/plan-compare.json' for x in r.router.routes))" < /dev/null 2>&1 | cut -c1-200 ; echo "the running server answers /ai/plan-compare.json with: $(docker compose exec -T app python -c "import httpx; print(httpx.get('http://127.0.0.1:8000/ai/plan-compare.json', follow_redirects=False, timeout=30).status_code)" < /dev/null 2>&1 | tail -1 | cut -c1-80)   (401, 302 or 303 = it is there and wants a login; 404 = it is NOT there)" ; echo "-- the arithmetic on the newest 3 AI plans (read-only) --" ; docker compose exec -T app python -c "from app.database import SessionLocal as S; from app.models.trading import AIPlan; from app.services import ai_chart as c; d = S(); ps = d.query(AIPlan).order_by(AIPlan.id.desc()).limit(3).all(); m = c.plan_maths(d, ps); [print(' ', p.symbol, p.side, 'entry', p.entry, 'sl', p.sl, 'tp1', p.tp1, 'tp2', p.tp2, '| R:R', m[p.id].get('rr_tp1'), m[p.id].get('rr_tp2'), '| stored outcome', p.outcome, '| last close', (m[p.id].get('now') or {}).get('last_close'), 'at', (m[p.id].get('now') or {}).get('last_closed_bar'), '| bars since', (m[p.id].get('now') or {}).get('bars_closed_since_plan')) for p in ps]; print('  plans read:', len(ps))" < /dev/null 2>&1 | cut -c1-420 ; echo "-- the lane half of the new table, computed once here (read-only) --" ; docker compose exec -T app python -c "import time; from app.database import SessionLocal as S; from app.services import plan_compare as pc; d = S(); t = time.time(); o = pc.compute_lanes(d); print('  lane plans', o['plans'], '  engines', sorted(o['cells']), '  seconds', round(time.time() - t, 1))" < /dev/null 2>&1 | cut -c1-240 ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D14 done ==" ; } || echo "== D14 STOPPED: a check or a step above failed; nothing after it ran =="
+```
+
+Correct output: `running 5.284`, the pull, two builds, then `app 5.286  sweeper 5.286  head e6302ed`,
+`prompt chartchat-v2   answer limit 8000   key test 1024   wait 120 s   route in the code: True`, the server
+answering 401, 302 or 303, one line for his SOL plan with `R:R 2.08 2.61`, the lane count with its seconds,
+`Traceback lines ... 0 ... 0`, `== D14 done ==`.
+
+What the block hides or does not do, named: it prints only the last line of the server's answer and cuts long
+lines; the plan line shows the STORED outcome and does not re-score the plan (re-scoring writes; the block's
+reads write nothing); the lane count is computed once in a side process, not by the running server.
+
+Tested here: real git (a clone one commit behind its origin), the real 5.286 code on a stand-in database, a real
+local server for the route check, stand-in docker / sleep / clock. Normal (two files git does not know: goes
+on); 02:10 and 22:30 UTC (STOPPED before anything); 00:05 (allowed); a tracked file changed (STOPPED, named);
+running 5.283 (STOPPED); build fails (STOPPED, nothing started); compose config fails (STOPPED, nothing built);
+a second run on 5.286 (rebuilds, ends done). NOT TESTED: a real docker build.
+
+**My error, found by this test:** the first draft printed the plan's `entry_touched` word. That word is true only
+after the plan was re-scored against the bars, which the routes do and this block must not (it writes). Taken
+out of the block. In the product the three routes score first, so the word is true there.
+

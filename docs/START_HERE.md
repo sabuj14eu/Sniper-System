@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.286
-Last checked: 2026-12-16 23:12 UTC, by window S.
+Last checked: 2026-12-16 23:36 UTC, by window S.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -103,7 +103,7 @@ and you correct this page in the same commit.
    nightly fill (`fill_daily.txt`, then the comparison's counts). S0 shows the Linux half.
 2. His decisions, none acted on: the 19 single 1m bars that differ; VIX 1m's 1,180 missing bars; `BACKUP_KEEP`
    14 to 7 after the backup night; the repo is public.
-3. Repo 5.285 + 5.286 wait for the deploy on the box (live read first). Then his acceptance: Ask AI with
+3. Repo 5.285 + 5.286 are merged (`e6302ed`); block D14 (the update) is with him. Then his acceptance: Ask AI with
    `claude-sonnet-5-5` answers; the answer has the report parts; each plan shows `math`. NOT SEEN until then.
 4. One-year items, each on his word: build-cache prune, the hand-made `pre-*` backup files, keeping rules for
    `sh_candidates`, `ch_candidates`, `webhook_logs`.
