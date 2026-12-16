@@ -1,3 +1,17 @@
+## 2026-12-16 (window S, 23:40 UTC) — **THE BOX RUNS 5.286** (his D14 paste). OPEN: HIS ACCEPTANCE WITH ONE REAL QUESTION.
+
+- His paste (in the blocks file): app 5.286, sweeper 5.286, head `e6302ed`; prompt `chartchat-v2`; answer limit
+  8,000; the running server answers `/ai/plan-compare.json` with 302; his SOL plan R:R 2.08 / 2.61 by the
+  platform's arithmetic; the lane half computed on the real table: 72,449 plans in 4.2 s; 0 Traceback lines.
+- **OPEN — acceptance, NOT SEEN:** (1) the key test and one question with `claude-sonnet-5-5` answer; (2) the
+  answer has the report parts and does not call a conflict aligned; (3) the plan shows `math`; (4) the Terminal
+  shows it. The prompt has never met a real model. If the model still errs, that is a finding, not a surprise.
+- **OPEN — the two files changed by hand on the box:** names NOT SEEN (he pasted from the "app" line on). The
+  update went on, so neither is a file git tracks.
+- **OPEN — nginx's wait** NOT KNOWN; **the `entry_touched` wording** (entry below); **the Terminal's part** (zones
+  as numbers). The note for the Terminal was given 23:40 UTC; he sends it.
+- Still NOT SEEN: tonight's backup pull (23:10 UTC) and the nightly fill (02:10 UTC).
+
 ## 2026-12-16 (window S, 23:36 UTC) — PR 210 MERGED (23:27 UTC). Z1 READ. **D14 (THE 5.286 UPDATE) IS WITH SHYAM; THE BOX STILL RUNS 5.284.**
 
 - Merge commit `e6302ed`, on his word; both CI runs success on `bc8bc55`.

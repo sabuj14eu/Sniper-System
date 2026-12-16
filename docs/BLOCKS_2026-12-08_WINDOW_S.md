@@ -4890,3 +4890,47 @@ a second run on 5.286 (rebuilds, ends done). NOT TESTED: a real docker build.
 after the plan was re-scored against the bars, which the routes do and this block must not (it writes). Taken
 out of the block. In the product the three routes score first, so the word is true there.
 
+## 16 Dec 2026, about 23:40 to 23:40 UTC — D14 PASTED BACK: THE BOX RUNS 5.286
+
+### His D14 paste, word for word (he pasted from the "app" line on)
+
+```
+app 5.286  sweeper 5.286  head e6302ed
+-- in the running app --
+prompt chartchat-v2   answer limit 8000   key test 1024   wait 120 s   route in the code: True
+the running server answers /ai/plan-compare.json with: 302   (401, 302 or 303 = it is there and wants a login; 404 = it is NOT there)
+-- the arithmetic on the newest 3 AI plans (read-only) --
+  SOL SELL entry 54.47 sl 55.09 tp1 53.182 tp2 52.852 | R:R 2.08 2.61 | stored outcome WAITING | last close 54.142 at 2026-12-16T23:15:00+00:00 | bars since 5
+  plans read: 1
+-- the lane half of the new table, computed once here (read-only) --
+  lane plans 72449   engines ['auto-v1', 'scalp-v1', 'session-v1', 'swing-v1']   seconds 4.2
+Traceback lines since the restart: app 0  sweeper 0
+== D14 done ==
+```
+
+**Read.** app 5.286, sweeper 5.286, head `e6302ed` = the merge of pull request 210. Prompt `chartchat-v2`, answer
+limit 8,000, key test 1,024, wait 120 s. The running server answers the new route with 302 (it is there and
+wants a login). His SOL plan by the platform's arithmetic: R:R 2.08 and 2.61, as computed here by hand. Five
+bars have closed since the plan (22:15 to 23:15 UTC), last close 54.142. The lane half on the real table:
+**72,449 lane plans, four engines, 4.2 s** (2.0 to 2.2 s on my stand-in; the box is slower, still off the
+request path). 0 Traceback lines in app and sweeper since the restart.
+
+**NOT PASTED, so NOT SEEN:** the box clock of the run; the names of the two files changed by hand (the update
+went on, so neither is a file git tracks — that much follows from the block's own guard); the "running 5.284"
+line; the pull; the builds. **NOT SEEN at all yet:** one real Ask AI question on 5.286.
+
+### THE NOTE FOR THE TERMINAL WINDOW, given 23:40 UTC — word for word (the one he sends; it replaces the notes of 22:52 and 23:1x UTC)
+
+```
+FROM THE PLATFORM WINDOW (S) - 16 Dec 2026, 23:40 UTC. For the Terminal window. Nothing is asked of you; point 6 is an offer.
+Your note of about 22:25 UTC is read. Your note of 22:10 was not pasted to me: NOT SEEN.
+Platform 5.286 (it holds 5.285) is ON THE BOX since tonight: Shyam's paste shows app 5.286, sweeper 5.286, head e6302ed, prompt chartchat-v2, answer limit 8000, and the running server answering /ai/plan-compare.json with 302 (login wanted). By the box's own record the answer Shyam had reviewed was written by claude-sonnet-4-6 under prompt chartchat-v1+te1; claude-sonnet-5-5 failed once with the ValueError. NOT SEEN yet: one real question on 5.286. A model saved under the name "Sonnets" fails with HTTP 401/404: that name is no model.
+
+1. ASK AI WITH A MODEL THAT THINKS FIRST (5.286). The answer limit is 8,000 tokens (was 1,200), the wait 120 s (was 60), the key test 1,024 (was 16). When the limit still cuts an answer: no text -> status ERROR with error "the answer limit (N tokens) was used up before any text was written"; some text -> status OK and a new key "answer_cut" on the turn (a sentence). Please show answer_cut when it is there. If your own request to /ai/ask.json gives up before 120 s, that is now the shorter limit.
+2. NEW PROMPT VERSION chartchat-v2 (chartchat-v2+te1 with your report); the turn carries "prompt_version". The model is told to write the parts CONFIRMED / CONFLICTING / UNKNOWN OR STALE / PLAN / THE MATH / WRONG IF / WHAT THIS IS, never to call timeframes aligned unless all are, to name a zone with top and bottom, to say when a stop is inside a higher-timeframe zone, to treat stale or disputed macro as no support, to name the candle of a volume number (tick volume), and to keep the separate studies of your section 20 separate. A prompt lowers these errors; it does not end them.
+3. ARITHMETIC BESIDE EVERY AI PLAN (5.286): a new key "math" on the plan in /ai/ask.json, /ai/history.json and /ai/plans.json "recent". Computed by the platform, not by the model: risk, reward_tp1, rr_tp1, reward_tp2, rr_tp2, levels_in_order, targets_in_order, first_target, at_birth {last_close, atr, last_closed_bar, entry_dist, entry_dist_atr, risk_atr, entry_side}, status, entry_touched, plan_age_min, and for a plan still WAITING or OPEN: now {last_closed_bar, last_close, entry_dist, entry_dist_atr, bars_closed_since_plan, live_quote} and "reassess" when bars have closed since. A field that cannot be computed is null with a "why". live_quote is always UNKNOWN here: the platform holds closed candles only; your bridge quote is yours to show, with its time or the word UNKNOWN. Please show "math" beside the model's own numbers so a difference is visible.
+4. ONE TABLE FOR AI PLANS AND LANE PLANS (5.285): GET /ai/plan-compare.json (same login as /ai/plans.json), optional ?symbol=<platform symbol>. "lanes" (one entry per engine, session-v1 first) and "models" (one per model and prompt version), each with "all" and "cuts": six depth rows (entry distance from the last close in ATR at birth), each with all / by_side / by_alignment. Every cell: plans, waiting, not_scored, resolved, filled, no_fill, fill_pct, tp1, sl, held, n, tp1_rate, avg_r, word. Each model carries "against": the cells both sides have, side by side, with a verdict: CANNOT SEPARATE whenever either side has under 20 finished plans. It never names a winner; please do not add one. Show "law" and "differences" with it.
+5. "lanes_state.state" is COMPUTING on the first ask after a quiet time: "lanes" is then empty and means NOT KNOWN YET, not zero. Ask once more after some seconds; no polling.
+6. WHAT I CANNOT CHECK, AND AN OFFER. Shyam's review found a stop called clear of a 1h order block it sits inside, and an FVG bottom called its top. The platform does not compute those zones; your report is text to me. If you send the zones as numbers in chart (kind, timeframe, top, bottom, time of creation, and each timeframe's structure with the time of its last change), I can check a plan's stop and first target against them by arithmetic and show it in "math". Your decision and Shyam's.
+```
+
