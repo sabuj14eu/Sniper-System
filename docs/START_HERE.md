@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.284
-Last checked: 2026-12-16 15:12 UTC, by window S.
+Last checked: 2026-12-16 18:18 UTC, by window S.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -107,8 +107,9 @@ and you correct this page in the same commit.
    `sh_candidates`, `ch_candidates`, `webhook_logs`.
 5. He asked for a 15-point go-live audit (16 Dec). Given as a status, verdict NOT READY:
    `docs/GO_LIVE_STATUS_2026-12-16.md`. He chose to solve its blockers one at a time. Done: the restore drill PASSED on
-   the box (16 Dec 17:19 UTC, 1,248 s). Next in his order: the SSH read, the RED-watcher alert, pinned
-   dependencies, disk keeping rules. One at a time, each on his word.
+   the box (16 Dec 17:19 UTC, 1,248 s); SSH password and root login are OFF (16 Dec 18:14 UTC; he logs in with
+   his own key, never ask him for a password). Next in his order: the RED-watcher alert, pinned dependencies,
+   disk keeping rules. One at a time, each on his word.
 6. Known and not fixed: one test in `tests/test_control_page_5257.py` fails when run in a 22-file subset and
    passes alone and in the full suite (test order; cause not looked for).
 

@@ -1,3 +1,20 @@
+## 2026-12-16 (window S, 18:18 UTC) — **SSH PASSWORD LOGIN AND ROOT LOGIN ARE OFF ON THE LINUX BOX.** THE SECOND GO-LIVE P0 IS CLOSED. NO P0 IS OPEN.
+
+- **CLOSED, proof = his P4 paste (box clock 18:14:32 UTC) and his third P3 paste (login 18:16:28 UTC), blocks
+  file, last section, word for word:** the running server answers a password request with `Permission denied
+  (publickey)`; settings in force `permitrootlogin no`, `passwordauthentication no`; a window opened after the
+  change logged in by his own key. The change is ONE file, `/etc/ssh/sshd_config.d/00-signalmesh.conf`; undo =
+  remove it and reload ssh (his word).
+- **Read first (H1 to H3):** 3,768 failed passwords in 24 h; every accepted login of 7 days was his or the backup
+  key's ("Yes, all me"). No sign of a break-in.
+- **NOT SEEN:** tonight's backup pull (23:10 UTC) after the change — a key login, expected to work; read it with
+  S0 and his receipt tomorrow. The provider's console (the way in if his PC's key file is lost).
+- **OPEN, named to him, each on his word, none acted on:** a reboot wanted by kernel updates (running 6.8.0-147,
+  6.8.0-155 installed, up 59 days) · port 8443 open outward, held by a `python` process that is not the
+  platform's (which program NOT KNOWN; ufw default policy NOT SEEN).
+- **Next blocker in his order:** an alert when a watcher turns RED (and an outside monitor), then pinned
+  dependencies, then disk keeping rules. Each is a build: the freeze applies, his word first.
+
 ## 2026-12-16 (window S, 17:21 UTC) — **THE RESTORE DRILL PASSED ON THE BOX** (his R3 paste, 17:20 UTC). REC-01 CLOSED. THE FIRST GO-LIVE P0 IS CLOSED.
 
 - **CLOSED, proof = his R3 paste (box clock 17:20:31 UTC; blocks file, last section, word for word):** the nightly

@@ -3908,3 +3908,301 @@ output file: backups/drills/run-20261216-165808.out   log: backups/drills/restor
 -- lines of the log that say error (the line 'without an error' is not counted): 0
 == R3 done ==
 ```
+
+## 16 Dec 2026, 17:36 to 18:18 UTC — **THE SECOND GO-LIVE BLOCKER CLOSED ON THE BOX: SSH PASSWORD LOGIN AND ROOT LOGIN ARE OFF** (H1, H2, H3 read; P1 his key; P2 key on the box; P3 key login witnessed; P4 the change; P3 again after it)
+
+Order he agreed: restore drill (passed), then the SSH read. Everything below is his paste, word for word. No
+address was printed by any block; the pastes were searched for an address before they were written here: none.
+
+**What is now true, each with its witness:**
+
+| Fact | Witness |
+|---|---|
+| Before: `permitrootlogin yes`, `passwordauthentication yes`; 3,768 failed passwords in 24 h (1,460 for root) | H1, 17:40:22 UTC |
+| No sign of a break-in: every accepted login of 7 days was shyam, from his address, an earlier address of his, or the backup key | H2 17:44:33, H3 17:47:53, and his answer "Yes, all me" on the card |
+| He logged in by PASSWORD himself (no key of his own on the box), so passwords could not simply be turned off | H1 (1 key, `signalmesh-backup`, limited) + H2 |
+| His own key made on his PC, fingerprint `SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U` | P1 paste, 17:58 UTC |
+| Its public half added on the box; 2 key lines; old file copied first | P2, 18:01:58 UTC |
+| A new window logged in BY THAT KEY | P3 second paste, login 18:11:15 UTC |
+| `/etc/ssh/sshd_config.d/00-signalmesh.conf` written, ssh reloaded; the RUNNING server answers `Permission denied (publickey)` | P4, 18:14:32 UTC |
+| A fresh login AFTER the change works by key; settings in force `permitrootlogin no`, `passwordauthentication no` | P3 third paste, login 18:16:28 UTC |
+
+**NOT SEEN / NOT KNOWN, said plainly:**
+- Tonight's backup pull (23:10 UTC) through the backup key after the change. It is a key login, so it is expected
+  to work; it is NOT SEEN until block S0 / his receipt tomorrow.
+- The provider's console for the box (the way in if his PC's key file is ever lost). Not seen, not tested.
+- Whether his key has a passphrase. Not asked and must not be asked.
+- Port 8443 is open outward and held by a `python` process (pid 604853 at 17:44 UTC) that is not the platform's
+  and is not in ufw's list. Which program: NOT KNOWN. ufw's default policy: NOT SEEN.
+- A reboot is wanted by updates (running kernel 6.8.0-147, 6.8.0-155 installed; the box is up 59 days). His word.
+- fail2ban is active; its settings were not read.
+- The Windows VPS: his sentence "Linux SSH - from windows cmd and windows VPS - windows google Chrome desktop
+  sharing" is read (my reading) as: Linux by SSH from his PC's cmd; the Windows VPS by Chrome Remote Desktop.
+  The 7-day log shows no password login from the VPS's address, only the backup key.
+
+**Undo, if it is ever needed (his word; from a window that is already logged in):**
+`sudo rm /etc/ssh/sshd_config.d/00-signalmesh.conf && sudo systemctl reload ssh.service`
+The copy of the old key file is `/home/shyam/.ssh/authorized_keys.before-p2-20261216-180158`.
+
+**How the blocks were tested here:** H1 to H3 and P3 with stand-in programs (fake `sudo`, `journalctl`,
+`systemctl`, `ufw`, `ss`); P2 in a stand-in home folder, 5 cases; **P4 against a REAL sshd in this container set
+up like his P3 paste** (Include at line 12, `PermitRootLogin yes` at line 42, `50-cloud-init.conf` yes, the `60-`
+file no), 5 cases: a password window REFUSED and nothing written · reload fails → says the old settings are still
+in force · real run → `(publickey,password)` before, `(publickey)` after, key login still works, root with a key
+refused · second run ALREADY THERE · `sshd -t` fails → UNDONE, file removed. P1 was NOT TESTED (no Windows cmd
+here) and was said so; it worked on his PC. NOT TESTED here: systemd's own reload with `ssh.socket` active; it
+worked on the box (P4 paste).
+
+**My errors in this stretch:** (1) P3's first paste came from his OLD window (login 16:55:45 by password): I had
+written "in that new window" but he ran it where he was. The block answered correctly, `VERDICT: NO`, which is why
+the verdict is taken from the box's log line for THIS window's address and source port, never from what was
+intended. (2) "when all done sir" and "if done" were not read as the word to merge.
+
+### BLOCK H1 (Linux, read-only) — given 17:36 UTC, word for word
+
+```
+cd /srv/brotherbot && echo "== H1: how this box can be logged in to, and what guards it (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "cpus $(nproc)   $(uptime | sed 's/^ *//' | cut -c1-90)" ; s="$(sudo sshd -T 2>&1)" ; echo "-- 1 sshd, the settings in force --" ; if echo "$s" | grep -qi '^passwordauthentication ' ; then echo "$s" | grep -iE '^(port|passwordauthentication|permitrootlogin|pubkeyauthentication|kbdinteractiveauthentication|permitemptypasswords|maxauthtries|allowusers|allowgroups|authenticationmethods) ' ; else echo "NOT READ: $(echo "$s" | head -n 2 | cut -c1-160)" ; fi ; echo "-- 2 keys that may log in (type and name only; the key and any address are not printed) --" ; for f in /home/shyam/.ssh/authorized_keys /root/.ssh/authorized_keys ; do if k="$(sudo cat "$f" 2>/dev/null)" ; then echo "$f: $(echo "$k" | grep -cE '(ssh-|ecdsa-|sk-)') key line(s)" ; echo "$k" | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^(ssh-|ecdsa-|sk-)/) { r = ($1 ~ /^(ssh-|ecdsa-|sk-)/) ? "no limits" : "limited (from/command)" ; print "   " $i "  name: " ((i + 2 <= NF) ? $(i + 2) : "none") "  " r ; break } }' | cut -c1-120 ; else echo "$f: NOT READ, or there is no such file" ; fi ; done ; echo "-- 3 login attempts in the last 24 hours (counts only) --" ; j="$(sudo journalctl -u ssh -u sshd --since '24 hours ago' --no-pager 2>&1)" ; echo "log lines read: $(echo "$j" | grep -c .)   failed password: $(echo "$j" | grep -c 'Failed password')   of them for root: $(echo "$j" | grep -c 'Failed password for root')   invalid user: $(echo "$j" | grep -c 'Invalid user')   accepted by password: $(echo "$j" | grep -c 'Accepted password')   accepted by key: $(echo "$j" | grep -c 'Accepted publickey')" ; [ "$(echo "$j" | grep -c .)" -lt 3 ] && echo "   the log said: $(echo "$j" | head -n 1 | cut -c1-140)" ; echo "-- 4 guards --" ; echo "fail2ban: $(systemctl is-active fail2ban 2>&1 | head -n 1)   firewall (ufw): $(sudo ufw status 2>&1 | head -n 1 | cut -c1-60)   automatic security updates: $(systemctl is-enabled unattended-upgrades 2>&1 | head -n 1)   reboot wanted by an update: $( [ -f /var/run/reboot-required ] && echo yes || echo no )" ; echo "-- 5 ports that listen on an address other than this box itself --" ; ss -tlnH 2>&1 | awk '$4 !~ /^(127\.|\[::1\])/ { print $4 }' | sed 's/.*://' | sort -n | uniq | tr '\n' ' ' | cut -c1-200 ; echo ; echo "== H1 done =="
+```
+
+### H1 PASTED BACK — word for word
+
+```
+done =="
+== H1: how this box can be logged in to, and what guards it (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==
+box clock 2026-12-16 17:40:22 UTC
+cpus 6   18:40:22 up 59 days,  4:38,  1 user,  load average: 2.12, 2.45, 3.25
+[sudo] password for shyam:
+-- 1 sshd, the settings in force --
+port 22
+maxauthtries 6
+permitrootlogin yes
+pubkeyauthentication yes
+passwordauthentication yes
+kbdinteractiveauthentication no
+permitemptypasswords no
+authenticationmethods any
+-- 2 keys that may log in (type and name only; the key and any address are not printed) --
+/home/shyam/.ssh/authorized_keys: 1 key line(s)
+   ssh-ed25519  name: signalmesh-backup  limited (from/command)
+/root/.ssh/authorized_keys: 0 key line(s)
+-- 3 login attempts in the last 24 hours (counts only) --
+log lines read: 17186   failed password: 3768   of them for root: 1460   invalid user: 2213   accepted by password: 10   accepted by key: 11
+-- 4 guards --
+fail2ban: active   firewall (ufw): Status: active   automatic security updates: enabled   reboot wanted by an update: yes
+-- 5 ports that listen on an address other than this box itself --
+22 80 443 8443
+
+== H1 done ==
+```
+
+### BLOCK H2 (Linux, read-only) — word for word
+
+```
+cd /srv/brotherbot && echo "== H2: who was let in during the last 7 days, and what the firewall lets through (READ-ONLY; no address is printed) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; me="${SSH_CLIENT%% *}" ; w="$(sudo cat /home/shyam/.ssh/authorized_keys 2>/dev/null | grep -o 'from="[^"]*"' | head -n 1 | cut -d'"' -f2)" ; echo "this session came in over ssh: $( [ -n "$me" ] && echo yes || echo NO, so no login can be matched to it )   the backup key is limited to an address: $( [ -n "$w" ] && echo yes || echo NOT READ )" ; j="$(sudo journalctl -u ssh -u sshd --since '7 days ago' --no-pager 2>&1)" ; echo "log lines read: $(echo "$j" | grep -c .)   first line dated: $(echo "$j" | grep -m 1 'sshd' | cut -c1-15)" ; echo "-- 1 accepted logins: count x user, method, where from --" ; echo "$j" | awk -v me="$me" -v w="$w" '/Accepted (password|publickey)/ { m = "?"; u = "?"; a = "?"; for (i = 1; i <= NF; i++) if ($i == "Accepted") { m = $(i + 1); u = $(i + 3); a = $(i + 5) } ; src = (me != "" && a == me) ? "from the address of this session" : ((w != "" && index(w, a) > 0) ? "from the address the backup key is limited to" : "from ANOTHER address") ; c[u " by " m " " src]++ ; if (src == "from ANOTHER address") o[a] = 1 } END { n = 0 ; for (k in c) { print "  " c[k] " x " k ; n++ } ; if (n == 0) print "  no accepted login found in the log" ; d = 0 ; for (a in o) d++ ; print "different OTHER addresses: " d }' ; echo "-- 2 the firewall's rules (addresses masked) --" ; sudo ufw status 2>&1 | grep -v '^$' | sed -E 's/[0-9]{1,3}(\.[0-9]{1,3}){3}(\/[0-9]+)?/<address>/g' | head -n 30 | cut -c1-110 ; echo "-- 3 what holds port 8443 --" ; p="$(sudo ss -tlnpH 2>&1 | grep -E ':8443 ' | grep -o 'users:.*' | head -n 2 | cut -c1-100)" ; echo "${p:-NOT READ, or nothing listens on 8443}" ; echo "-- 4 the update that wants a reboot --" ; echo "packages named: $( { cat /var/run/reboot-required.pkgs 2>/dev/null | sort -u | tr '\n' ' ' ; } | cut -c1-200)" ; echo "running kernel: $(uname -r)" ; echo "== H2 done =="
+```
+
+### H2 PASTED BACK — word for word
+
+```
+== H2: who was let in during the last 7 days, and what the firewall lets through (READ-ONLY; no address is printed) ==
+box clock 2026-12-16 17:44:33 UTC
+this session came in over ssh: yes   the backup key is limited to an address: yes
+log lines read: 129468   first line dated: Dec 09 18:44:47
+-- 1 accepted logins: count x user, method, where from --
+  14 x shyam by password from the address of this session
+  11 x shyam by publickey from the address the backup key is limited to
+  7 x shyam by password from ANOTHER address
+different OTHER addresses: 1
+-- 2 the firewall's rules (addresses masked) --
+Status: active
+To                         Action      From
+--                         ------      ----
+Nginx Full                 ALLOW       Anywhere
+OpenSSH                    ALLOW       Anywhere
+Nginx Full (v6)            ALLOW       Anywhere (v6)
+OpenSSH (v6)               ALLOW       Anywhere (v6)
+-- 3 what holds port 8443 --
+users:(("python",pid=604853,fd=16))
+-- 4 the update that wants a reboot --
+packages named: dbus libc6 linux-base linux-image-6.8.0-149-generic linux-image-6.8.0-151-generic linux-image-6.8.0-155-generic
+running kernel: 6.8.0-147-generic
+== H2 done ==
+```
+
+### BLOCK H3 (Linux, read-only) — word for word
+
+```
+cd /srv/brotherbot && echo "== H3: when the logins from the OTHER address happened (READ-ONLY; no address is printed) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; me="${SSH_CLIENT%% *}" ; w="$(sudo cat /home/shyam/.ssh/authorized_keys 2>/dev/null | grep -o 'from="[^"]*"' | head -n 1 | cut -d'"' -f2)" ; j="$(sudo journalctl --utc -u ssh -u sshd --since '7 days ago' --no-pager 2>&1)" ; echo "log lines read: $(echo "$j" | grep -c .)   accepted logins in them: $(echo "$j" | grep -cE 'Accepted (password|publickey)')" ; echo "-- every accepted login that came from neither this session's address nor the backup key's --" ; echo "$j" | awk -v me="$me" -v w="$w" '/Accepted (password|publickey)/ { m = "?"; u = "?"; a = "?"; for (i = 1; i <= NF; i++) if ($i == "Accepted") { m = $(i + 1); u = $(i + 3); a = $(i + 5) } ; d = $1 " " $2 ; if (me != "" && a == me) { s[d]++ } else if (w != "" && index(w, a) > 0) { b[d]++ } else { n++ ; split(a, x, ".") ; split(me, y, ".") ; h = (a ~ /:/ || me ~ /:/) ? "not comparable (IPv6)" : ((x[1] == y[1] && x[2] == y[2]) ? "yes" : "no") ; print "  " d " " substr($3, 1, 5) " UTC   " u " by " m "   same network as this session (first two numbers equal): " h } } END { if (n == 0) print "  none" ; printf "logins from the address of this session, per day:" ; for (k in s) printf "  %s: %d", k, s[k] ; print "" ; printf "logins with the backup key, per day:" ; for (k in b) printf "  %s: %d", k, b[k] ; print "" }' ; echo "logged in right now: $(who | awk '{print $1}' | sort | uniq -c | tr '\n' ' ')" ; echo "== H3 done =="
+```
+
+### H3 PASTED BACK — word for word
+
+```
+== H3: when the logins from the OTHER address happened (READ-ONLY; no address is printed) ==
+box clock 2026-12-16 17:47:53 UTC
+log lines read: 129438   accepted logins in them: 32
+-- every accepted login that came from neither this session's address nor the backup key's --
+  Dec 09 18:04 UTC   shyam by password   same network as this session (first two numbers equal): yes
+  Dec 10 14:47 UTC   shyam by password   same network as this session (first two numbers equal): yes
+  Dec 10 15:57 UTC   shyam by password   same network as this session (first two numbers equal): yes
+  Dec 10 17:10 UTC   shyam by password   same network as this session (first two numbers equal): yes
+  Dec 10 22:31 UTC   shyam by password   same network as this session (first two numbers equal): yes
+  Dec 10 23:46 UTC   shyam by password   same network as this session (first two numbers equal): yes
+  Dec 11 00:31 UTC   shyam by password   same network as this session (first two numbers equal): yes
+logins from the address of this session, per day:  Dec 16: 4  Dec 12: 3  Dec 15: 7
+logins with the backup key, per day:  Dec 16: 11
+logged in right now:       1 shyam
+== H3 done ==
+```
+
+His answers: on the card, for the 7 logins from the other address: "Yes, all me". In chat: "Linux SSH - from
+windows cmd and windows VPS - windows google Chrome desktop sharing".
+
+### BLOCK P1 (HIS OWN PC, Windows cmd; NOT TESTED here) — word for word
+
+```
+(if not exist "%USERPROFILE%\.ssh" mkdir "%USERPROFILE%\.ssh") & (if not exist "%USERPROFILE%\.ssh\id_ed25519" ssh-keygen -t ed25519 -f "%USERPROFILE%\.ssh\id_ed25519" -C shyam-own-pc) & echo == the public key, safe to paste == & type "%USERPROFILE%\.ssh\id_ed25519.pub" & echo == P1 done ==
+```
+
+### P1 PASTED BACK — word for word (a public key and a fingerprint are not secrets)
+
+```
+Generating public/private ed25519 key pair.
+Enter passphrase (empty for no passphrase):
+Enter same passphrase again:
+Your identification has been saved in C:\Users\sabuj\.ssh\id_ed25519
+Your public key has been saved in C:\Users\sabuj\.ssh\id_ed25519.pub
+The key fingerprint is:
+SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U shyam-own-pc
+The key's randomart image is:
++--[ED25519 256]--+
+|        o.o...   |
+|       . + ... . |
+|      . = o . * .|
+|       = O   = =E|
+|        S = . = .|
+|         * B * .o|
+|        . + O = +|
+|           * o..o|
+|          ..=+oo.|
++----[SHA256]-----+
+== the public key, safe to paste ==
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEYY38jINZKQFOIWYrk/5J9ukEHK+0U2uYX+LFP0R01Z shyam-own-pc
+== P1 done ==c
+```
+
+### BLOCK P2 (Linux, WRITES one line to shyam's `authorized_keys`) — word for word
+
+```
+cd /srv/brotherbot && echo "== P2: add your own PC's public key for shyam (WRITES one line; nothing is removed) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; K='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEYY38jINZKQFOIWYrk/5J9ukEHK+0U2uYX+LFP0R01Z shyam-own-pc' ; f="$HOME/.ssh/authorized_keys" ; if [ "$(id -un)" != shyam ] ; then echo "REFUSED: you are $(id -un), not shyam. Nothing written." ; elif [ ! -f "$f" ] ; then echo "REFUSED: $f is not there. Nothing written." ; elif [ "$(printf '%s\n' "$K" | ssh-keygen -l -f - 2>/dev/null | cut -d' ' -f2)" != 'SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U' ] ; then echo "REFUSED: the key in this block is not the key of your P1 paste. Nothing written." ; elif grep -qF 'AAAAC3NzaC1lZDI1NTE5AAAAIEYY38jINZKQFOIWYrk/5J9ukEHK+0U2uYX+LFP0R01Z' "$f" ; then echo "ALREADY THERE: nothing written." ; else b="$(grep -c . "$f")" ; c="$f.before-p2-$(date -u +%Y%m%d-%H%M%S)" ; if cp -p "$f" "$c" ; then [ -n "$(tail -c 1 "$f")" ] && echo >> "$f" ; printf '%s\n' "$K" >> "$f" ; echo "WRITTEN. key lines before: $b   after: $(grep -c . "$f")   copy of the old file: $(basename "$c")" ; else echo "REFUSED: could not copy the old file first. Nothing written." ; fi ; fi ; echo "-- the keys in the file now (size, fingerprint, name):" ; ssh-keygen -l -f "$f" 2>&1 | cut -c1-120 ; echo "-- owner and mode (wanted: shyam 600 for the file, shyam 700 for the folder): $(stat -c '%U %a' "$f" 2>&1)   $(stat -c '%U %a' "$HOME/.ssh" 2>&1)" ; echo "== P2 done =="
+```
+
+### P2 PASTED BACK — word for word
+
+```
+== P2: add your own PC's public key for shyam (WRITES one line; nothing is removed) ==
+box clock 2026-12-16 18:01:58 UTC
+WRITTEN. key lines before: 1   after: 2   copy of the old file: authorized_keys.before-p2-20261216-180158
+-- the keys in the file now (size, fingerprint, name):
+256 SHA256:1JvOj2aAF0lTFK4DsQ73j+KY/5kCSaPWiB24sAcObOM signalmesh-backup (ED25519)
+256 SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U shyam-own-pc (ED25519)
+-- owner and mode (wanted: shyam 600 for the file, shyam 700 for the folder): shyam 600   shyam 700
+== P2 done == when all done sir
+```
+
+### BLOCK P3 (Linux, read-only) — word for word; run three times
+
+```
+cd /srv/brotherbot && echo "== P3: did THIS login use your own key, and what P4 has to change (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; me="${SSH_CLIENT%% *}" ; p="$(echo "$SSH_CLIENT" | cut -s -d' ' -f2)" ; j="$(sudo journalctl --utc -u ssh -u sshd --since '6 hours ago' --no-pager 2>&1)" ; l="$(echo "$j" | grep -E 'Accepted (password|publickey) for ' | grep -F " from $me port $p " | tail -n 1)" ; echo "-- 1 this window's own login --" ; if [ -z "$me" ] || [ -z "$p" ] ; then echo "NOT KNOWN: this window does not say where it came from (SSH_CLIENT is empty)" ; elif [ -z "$l" ] ; then echo "NOT FOUND in the log. log lines read: $(echo "$j" | grep -c .)   the log said: $(echo "$j" | head -n 1 | cut -c1-120 | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/ADDRESS/g')" ; else m="$(echo "$l" | sed -E 's/.*Accepted ([a-z]+) for ([^ ]+) from .*/\2 by \1/')" ; fp="$(echo "$l" | grep -o 'SHA256:[^ ]*' | tail -n 1)" ; echo "at $(echo "$l" | awk '{print $1, $2, substr($3, 1, 8)}') UTC: $m   key: ${fp:-none}" ; case "$l" in *"Accepted publickey for shyam "*"SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U"*) echo "VERDICT: YES - this window logged in with your own PC's key" ;; *"Accepted password for "*) echo "VERDICT: NO - this window logged in with the PASSWORD. P4 must NOT be run." ;; *) echo "VERDICT: NO - a different key or user. P4 must NOT be run." ;; esac ; fi ; echo "-- 2 sshd, the settings in force --" ; s="$(sudo sshd -T 2>&1)" ; if echo "$s" | grep -qi '^passwordauthentication ' ; then echo "$s" | grep -iE '^(passwordauthentication|permitrootlogin|pubkeyauthentication|kbdinteractiveauthentication|usepam|authenticationmethods) ' | tr '\n' ';' ; echo ; else echo "NOT READ: $(echo "$s" | head -n 2 | cut -c1-160)" ; fi ; echo "-- 3 where they are set (file:line; the first file that sets a word wins) --" ; echo "files in /etc/ssh/sshd_config.d: $(ls /etc/ssh/sshd_config.d 2>&1 | tr '\n' ' ')" ; sudo grep -HnEi '^[[:space:]]*(passwordauthentication|permitrootlogin|kbdinteractiveauthentication|challengeresponseauthentication|authenticationmethods|include|match)[[:space:]]' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>&1 | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/ADDRESS/g' | cut -c1-140 ; echo "-- 4 the service --" ; for u in ssh.service ssh.socket sshd.service ; do printf '%s: %s   ' "$u" "$(systemctl is-active "$u" 2>&1 | head -n 1)" ; done ; echo ; echo "== P3 done =="
+```
+
+### P3 PASTED BACK, first time, from the OLD window — word for word
+
+```
+done =="
+== P3: did THIS login use your own key, and what P4 has to change (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==
+box clock 2026-12-16 18:05:23 UTC
+[sudo] password for shyam:
+-- 1 this window's own login --
+at Dec 16 16:55:45 UTC: shyam by password   key: none
+VERDICT: NO - this window logged in with the PASSWORD. P4 must NOT be run.
+-- 2 sshd, the settings in force --
+usepam yes;permitrootlogin yes;pubkeyauthentication yes;passwordauthentication yes;kbdinteractiveauthentication no;authenticationmethods any;
+-- 3 where they are set (file:line; the first file that sets a word wins) --
+files in /etc/ssh/sshd_config.d: 50-cloud-init.conf 60-cloudimg-settings.conf
+/etc/ssh/sshd_config:12:Include /etc/ssh/sshd_config.d/*.conf
+/etc/ssh/sshd_config:42:PermitRootLogin yes
+/etc/ssh/sshd_config:71:KbdInteractiveAuthentication no
+/etc/ssh/sshd_config.d/50-cloud-init.conf:1:PasswordAuthentication yes
+/etc/ssh/sshd_config.d/60-cloudimg-settings.conf:1:PasswordAuthentication no
+-- 4 the service --
+ssh.service: active   ssh.socket: active   sshd.service: inactive
+== P3 done ==
+```
+
+### P3 PASTED BACK, second time, from a NEW window, before the change — word for word
+
+```
+== P3: did THIS login use your own key, and what P4 has to change (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==
+box clock 2026-12-16 18:11:23 UTC
+[sudo] password for shyam:
+-- 1 this window's own login --
+at Dec 16 18:11:15 UTC: shyam by publickey   key: SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U
+VERDICT: YES - this window logged in with your own PC's key
+-- 2 sshd, the settings in force --
+usepam yes;permitrootlogin yes;pubkeyauthentication yes;passwordauthentication yes;kbdinteractiveauthentication no;authenticationmethods any;
+-- 3 where they are set (file:line; the first file that sets a word wins) --
+files in /etc/ssh/sshd_config.d: 50-cloud-init.conf 60-cloudimg-settings.conf
+/etc/ssh/sshd_config:12:Include /etc/ssh/sshd_config.d/*.conf
+/etc/ssh/sshd_config:42:PermitRootLogin yes
+/etc/ssh/sshd_config:71:KbdInteractiveAuthentication no
+/etc/ssh/sshd_config.d/50-cloud-init.conf:1:PasswordAuthentication yes
+/etc/ssh/sshd_config.d/60-cloudimg-settings.conf:1:PasswordAuthentication no
+-- 4 the service --
+ssh.service: active   ssh.socket: active   sshd.service: inactive
+== P3 done ==
+```
+
+### BLOCK P4 (Linux, WRITES one new file and reloads ssh) — word for word
+
+```
+cd /srv/brotherbot && echo "== P4: turn OFF password login and root login over SSH (WRITES one new file and reloads ssh; windows that are open stay open) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; D=/etc/ssh/sshd_config.d/00-signalmesh.conf ; me="${SSH_CLIENT%% *}" ; p="$(echo "$SSH_CLIENT" | cut -s -d' ' -f2)" ; l="$(sudo journalctl --utc -u ssh -u sshd --since '6 hours ago' --no-pager 2>&1 | grep -E 'Accepted (password|publickey) for ' | grep -F " from $me port $p " | tail -n 1)" ; probe() { ssh -o BatchMode=yes -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8 shyam@localhost true 2>&1 | tail -n 1 | cut -c1-120 ; } ; case "$l" in *"Accepted publickey for shyam "*"SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U"*) k=yes ;; *) k=no ;; esac ; if [ -z "$me" ] || [ -z "$p" ] || [ "$k" != yes ] ; then echo "REFUSED: this window did not log in with your own PC's key. Nothing written, nothing reloaded." ; elif sudo test -e "$D" ; then echo "ALREADY THERE: $D exists. Nothing written, nothing reloaded." ; else echo "before: asked for a password login, the server answered: $(probe)" ; printf '%s\n' '# SignalMesh, 16 Dec 2026: no password login and no root login over SSH.' '# Undo: remove this file, then: sudo systemctl reload ssh.service' 'PasswordAuthentication no' 'PermitRootLogin no' | sudo tee "$D" > /dev/null ; sudo chmod 600 "$D" ; t="$(sudo sshd -t 2>&1)" ; tr=$? ; s="$(sudo sshd -T 2>&1)" ; if [ "$tr" != 0 ] || ! echo "$s" | grep -qix 'passwordauthentication no' || ! echo "$s" | grep -qix 'permitrootlogin no' ; then sudo rm -f "$D" ; echo "UNDONE: the new file did not give the wanted settings. It is removed and ssh was NOT reloaded. sshd said: $(echo "$t" | head -n 2 | cut -c1-160)" ; elif r="$(sudo systemctl reload ssh.service 2>&1)" ; then sleep 2 ; echo "WRITTEN and RELOADED." ; else echo "WRITTEN, but the RELOAD FAILED, so the old settings are still in force: $(echo "$r" | head -n 2 | cut -c1-160)" ; fi ; fi ; echo "-- the state now --" ; echo "the new file: $(sudo cat "$D" 2>&1 | grep -v '^#' | tr '\n' ';')" ; echo "settings the files give: $(sudo sshd -T 2>&1 | grep -iE '^(passwordauthentication|permitrootlogin|pubkeyauthentication|kbdinteractiveauthentication) ' | tr '\n' ';')" ; a="$(probe)" ; echo "asked the RUNNING server for a password login, it answered: $a" ; case "$a" in *assword*) echo "VERDICT: passwords are STILL accepted" ;; *"Permission denied (publickey)"*) echo "VERDICT: OFF - the running server accepts a key only" ;; *) echo "VERDICT: NOT KNOWN - the answer is neither of the two expected" ;; esac ; echo "ssh.service: $(systemctl is-active ssh.service 2>&1 | head -n 1)   key lines for shyam (wanted 2): $(grep -c . "$HOME/.ssh/authorized_keys" 2>&1)" ; echo "== P4 done =="
+```
+
+### P4 PASTED BACK — word for word
+
+```
+this new window - == P4: turn OFF password login and root login over SSH (WRITES one new file and reloads ssh; windows that are open stay open) ==
+box clock 2026-12-16 18:14:32 UTC
+before: asked for a password login, the server answered: shyam@localhost: Permission denied (publickey,password).
+WRITTEN and RELOADED.
+-- the state now --
+the new file: PasswordAuthentication no;PermitRootLogin no;
+settings the files give: permitrootlogin no;pubkeyauthentication yes;passwordauthentication no;kbdinteractiveauthentication no;
+asked the RUNNING server for a password login, it answered: shyam@localhost: Permission denied (publickey).
+VERDICT: OFF - the running server accepts a key only
+ssh.service: active   key lines for shyam (wanted 2): 2
+== P4 done == i closed old window sir. heheh
+```
+
+### P3 PASTED BACK, third time, from a window opened AFTER the change — word for word (he pasted from part 1 on)
+
+```
+-- 1 this window's own login --
+at Dec 16 18:16:28 UTC: shyam by publickey   key: SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U
+VERDICT: YES - this window logged in with your own PC's key
+-- 2 sshd, the settings in force --
+usepam yes;permitrootlogin no;pubkeyauthentication yes;passwordauthentication no;kbdinteractiveauthentication no;authenticationmethods any;
+-- 3 where they are set (file:line; the first file that sets a word wins) --
+files in /etc/ssh/sshd_config.d: 00-signalmesh.conf 50-cloud-init.conf 60-cloudimg-settings.conf
+/etc/ssh/sshd_config:12:Include /etc/ssh/sshd_config.d/*.conf
+/etc/ssh/sshd_config:42:PermitRootLogin yes
+/etc/ssh/sshd_config:71:KbdInteractiveAuthentication no
+/etc/ssh/sshd_config.d/00-signalmesh.conf:3:PasswordAuthentication no
+/etc/ssh/sshd_config.d/00-signalmesh.conf:4:PermitRootLogin no
+/etc/ssh/sshd_config.d/50-cloud-init.conf:1:PasswordAuthentication yes
+/etc/ssh/sshd_config.d/60-cloudimg-settings.conf:1:PasswordAuthentication no
+-- 4 the service --
+ssh.service: active   ssh.socket: active   sshd.service: inactive
+== P3 done == ok?
+```
