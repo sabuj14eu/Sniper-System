@@ -2592,7 +2592,7 @@ cd /srv/brotherbot && echo "== A1: acceptance of 5.282 (part 1 makes ONE real As
 - **In the tests** (stand-in model, `tests/test_terminal_evidence_and_yield_5282.py`) `read` is true and the stored
   text equals the sent text. A test is not the box.
 
-### BLOCK A2 — Linux box. MAKES ONE REAL ASK-AI CALL AND STORES ONE CHAT TURN when a model with a key exists; otherwise read-only. Given 00:00 UTC; not yet pasted back.
+### BLOCK A2 — Linux box. MAKES ONE REAL ASK-AI CALL AND STORES ONE CHAT TURN when a model with a key exists; otherwise read-only. Given 00:00 UTC; PASTED BACK (see below).
 
 ```
 cd /srv/brotherbot && echo "== A2: acceptance point 1 again (makes ONE real Ask-AI call with your stored model and stores ONE chat turn; nothing else is written) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import AIChatTurn, AIModelKey\nfrom app.models.user import User\nfrom app.services import ai_chart as ac\ndb = SessionLocal()\nR = db.query(AIModelKey).order_by(AIModelKey.id).all()\nprint("0. rows in ai_model_keys:", len(R), " deleted:", sum(1 for x in R if x.deleted_at), " enabled:", sum(1 for x in R if x.enabled and not x.deleted_at), " holding a key:", sum(1 for x in R if x.key_enc and not x.deleted_at), " (no key is printed)")\nfor x in R:\n    print("   row", x.id, x.provider, x.model, " enabled", x.enabled, " key stored", bool(x.key_enc), " deleted", bool(x.deleted_at), " last test:", (x.last_test or "never"), " last used:", str(x.last_used_at)[:16])\nm = db.query(AIModelKey).filter(AIModelKey.enabled.is_(True), AIModelKey.key_enc != "", AIModelKey.deleted_at.is_(None)).order_by(AIModelKey.last_used_at.desc().nullslast(), AIModelKey.id.desc()).first()\ntext = "ACCEPTANCE TEST OF SIGNALMESH 5.282. This text is not a market reading and holds no market data. If you can read it, begin your answer with the words: REPORT RECEIVED 5282."\nchart = {"terminal_evidence": {"method_version": "acceptance-test-5282", "as_of": dt.datetime.now(dt.timezone.utc).isoformat(), "text": text}}\nif m is None:\n    print("1. NO enabled model with a stored key: the call cannot be made, so READ cannot be proven here")\n    print("   the reader alone says:", ac.te_view(ac.read_terminal_evidence(chart)))\nelse:\n    u = db.get(User, m.user_id)\n    print("1. ONE real Ask-AI call with the stored model:", m.provider, m.model, "  calls today before:", ac.calls_today(db, m.id), "of", m.daily_limit)\n    v = ac.ask(db, u, m, "Acceptance test. Did you receive a Terminal report? Quote its first sentence. Give no trade plan.", "GOLD", "15m", "acceptance-5282", chart)\n    print("   turn", v.get("id"), " status", v.get("status"), " error", (v.get("error") or "none")[:120])\n    print("   terminal_evidence in the answer:", v.get("terminal_evidence"))\n    print("   the model answered:", (v.get("answer") or "")[:300].replace(chr(10), " | "))\n    print("   plan:", v.get("plan"), "  plan_allowed:", v.get("plan_allowed"))\n    t = db.get(AIChatTurn, v.get("id")) if v.get("id") else None\n    k = ((t.context or {}).get("terminal_evidence") or {}) if t else {}\n    print("   stored with the turn: prompt_version", (t.prompt_version if t else None), " method", k.get("method_version"), " as_of", k.get("as_of"), " state", k.get("state"), " chars", k.get("chars"), " read", k.get("read"), " stored text equals the sent text:", k.get("text") == text)\n    print("   calls today after:", ac.calls_today(db, m.id))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-600 ; echo "== A2 done =="
@@ -2642,4 +2642,46 @@ FROM THE PLATFORM WINDOW - 15 Dec 2026 (23:59 UTC). Platform 5.282 is on the box
 
 Nothing asked of you.
 ```
+
+## A2 READ BACK: THE MODEL TABLE IS EMPTY · HIS WORD ON `mt5_accounts` ID 4 · BLOCK T1 (00:15 UTC, 16 Dec)
+
+- **His paste of A2 (box clock 00:11:16 UTC 16 Dec, head `206f231`, app 5.282):** `rows in ai_model_keys: 0  deleted: 0
+  enabled: 0  holding a key: 0`, then `NO enabled model with a stored key`. **Read:** no model was ever added on
+  this box (not a disabled or deleted one: none). Acceptance point 1 stays NOT PROVEN. It needs his own key in the
+  Terminal's Ask AI panel; nothing this window can do for him, and nothing false will stand in for it.
+- **A fact for the records, from the 00:08 UTC suite:** 3040 passed, 51 skipped, one more skip than at 23:54.
+  Witnessed alone: `tests/test_honest_words.py:45` skips "under 90 minutes into the UTC day". Not a fault.
+- **His word, same message:** "solve this sir mt5_accounts id 4 then any new note for terminal".
+- **What the repository already says about it (read now, not remembered):** this is audit item DB-07.
+  `scripts/dedupe_account_twins.py` records that on 1 and 3 Dec login …1228 sat on row 4 (last heartbeat 15 Sep)
+  and row 5 (the live one) and that **20 broker tickets were stored under BOTH rows** — one deal counted twice by
+  every page that sums trades. So "solve id 4" is two things, not one: (a) take row 4 out of use
+  (`status inactive`: the page's own Deactivate button on `/mt5`, audited with its actor; the row and its history
+  stay), (b) archive the doubled trade copies with the tool that exists (moves real rows; needs a fresh backup
+  and its `--expect` number). Neither is run on a document: T1 reads the live state first.
+- **What `inactive` changes, read in the code:** the sweeper's offline check and the engineering expected-set read
+  only `active` rows. `/api/v1/accounts` still returns the row, with `status: inactive` and `online: false` — so
+  whether the Terminal's `••••1228 OFFLINE` goes away depends on the Terminal reading `status`. That is the note
+  for the Terminal, to be written after the row is changed, not before.
+
+### BLOCK T1 — Linux box, READ-ONLY (the twin tool's dry run and three reads). Given 00:15 UTC; not yet pasted back.
+
+```
+cd /srv/brotherbot && echo "== T1: the two rows of login 52901228 (READ-ONLY: a dry run, nothing changes) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; echo "1. the platform's own twin tool, dry run:" ; docker compose exec -T app python -m scripts.dedupe_account_twins --login 52901228 < /dev/null 2>&1 | cut -c1-300 | head -80 ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import CopierLink, MT5Account, Trade\nfrom app.models.user import AuditLog\ndb = SessionLocal()\nnow = dt.datetime.now(dt.timezone.utc)\nR = db.query(MT5Account).filter(MT5Account.login == "52901228").order_by(MT5Account.id).all()\nprint("2. rows carrying login 52901228:", len(R))\nfor a in R:\n    hb = a.last_heartbeat_at\n    if hb is not None and hb.tzinfo is None:\n        hb = hb.replace(tzinfo=dt.timezone.utc)\n    age = "never" if hb is None else str(int((now - hb).total_seconds() // 60)) + " min"\n    cl = db.query(CopierLink).filter((CopierLink.master_account_id == a.id) | (CopierLink.slave_account_id == a.id)).count()\n    q = db.query(Trade).filter(Trade.account_id == a.id)\n    lt = q.order_by(Trade.open_time.desc()).first()\n    print("   row", a.id, " user", a.user_id, " status", a.status, " online", a.is_online, " heartbeat age", age, " is_master", a.is_master, " offline_notified", a.offline_notified, " copier links", cl, " trades", q.count(), " newest trade opened", (str(lt.open_time)[:16] if lt else "none"), " row created", str(a.created_at)[:10])\nA = db.query(AuditLog).filter(AuditLog.action == "mt5_login_ambiguous")\nlast = A.order_by(AuditLog.id.desc()).first()\nprint("3. audit rows mt5_login_ambiguous (one a day while a report meets two rows):", A.count(), " newest:", (str(last.created_at)[:16] if last else "none"))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-400 ; echo "== T1 done =="
+```
+
+- **Correct output:** part 1 names `2 rows · LIVE row #5`, each row with status, last heartbeat and trade counts,
+  `tickets under BOTH rows: N`, a line per ticket, `would be archived: N`, `DRY RUN — nothing was changed` · part 2
+  one line per row (row 4: `online False`, a heartbeat age of about 131,000 min; `copier links` and `is_master`
+  decide whether deactivating is clean) · part 3 the count of ambiguity audit rows.
+- **Tested** with stand-ins on a seeded database: two rows with three doubled tickets (3 would be archived); a
+  copier link on the dead row (shown); one row only ("No (server, login) is registered on more than one row");
+  the tool missing from the image (its error line shows, parts 2 and 3 still print). The database file was
+  byte-identical before and after. The doubled paste parses and only prints twice.
+- **MY FAULT, FOUND IN THE TEST AND FIXED BEFORE GIVING:** my usual traceback filter drops lines that start with
+  four spaces — and the tool prints the row that is NOT live with six. The first version of this block hid the
+  very row the block is about. Part 1 now has no such filter (only a cut at 300 characters and 80 lines).
+- **What it hides:** part 1 past 80 lines and 300 characters; in parts 2 and 3 traceback lines are cut to their
+  last. It prints the login (one of the two the constitutions name), account names, user ids and broker tickets;
+  no password, no key.
 

@@ -2175,6 +2175,12 @@ tests. He adds a model in the Terminal's Ask AI panel, then block A2 (blocks fil
 in the blocks file and says the same, including what was not witnessed. **Law kept: AN ACCEPTANCE BLOCK MUST BE
 ABLE TO SAY "CANNOT BE PROVEN HERE" — A1 had that branch and it is the one that fired.**
 
+**00:15 UTC, 16 Dec — A2 READ; ID 4.** `ai_model_keys` holds 0 rows on the box: point 1 waits for his own key.
+He gave his word to solve `mt5_accounts` id 4; it is audit item DB-07 and has TWO halves (deactivate the dead row;
+archive the trade copies stored under both rows) — T1, read-only, is given first. **Law earned again: MY OWN
+FILTER HID THE ROW THE BLOCK WAS ABOUT. A filter written for one command is re-read against every new command's
+output before it is reused — "name anything your own command hides" starts with finding it.**
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

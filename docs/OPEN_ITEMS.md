@@ -1,3 +1,13 @@
+## 2026-12-16 (window S, 00:15 UTC) — A2 READ: THE MODEL TABLE IS EMPTY (POINT 1 STAYS NOT PROVEN). HIS WORD TO SOLVE `mt5_accounts` ID 4: T1 (READ-ONLY) GIVEN.
+
+- **OPEN, his step:** acceptance point 1 needs a model with his own key added in the Terminal's Ask AI panel; the
+  box holds 0 rows in `ai_model_keys` (his A2 paste, 00:11 UTC). Then A2 again.
+- **OPEN, in order (audit DB-07, his word given 16 Dec):** T1 pasted back → row 4 set to `inactive` (his click on
+  `/mt5` or a block, after T1 shows no copier link) → the doubled tickets archived with
+  `scripts.dedupe_account_twins --apply` on a FRESH backup with the `--expect` number of that day's dry run → the
+  note for the Terminal (a row whose `status` is not `active` is out of use). Nothing of this is run yet.
+- **OPEN, carried:** Y1 not pasted back · pull request 203 (documents only) not merged.
+
 ## 2026-12-16 (window S, 00:00 UTC) — A1 READ: ACCEPTANCE POINTS 2, 3, 4 PROVEN ON THE BOX; POINT 1 NOT PROVEN (NO MODEL KEY IS STORED). A2 AND THE TERMINAL NOTE GIVEN.
 
 - **CLOSED, proof = his A1 paste (box clock 23:56:50 UTC 15 Dec):** the yield-history route answers (61 official
