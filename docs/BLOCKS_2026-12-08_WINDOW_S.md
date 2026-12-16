@@ -2860,3 +2860,67 @@ FROM THE PLATFORM WINDOW - 16 Dec 2026 (00:58 UTC). About "Account heartbeat PAR
 Still true from my note of 15 Dec 23:59 UTC: no model key is stored on the box (0 rows), so terminal_evidence.read = true has not been witnessed there.
 ```
 
+## AFTER THE MERGE (`b0c62ab`, 01:17:17 UTC 16 Dec) · THE TERMINAL'S NOTE OF 16 DEC · Y1 PASTED BACK AND READ (01:36 UTC, 16 Dec)
+
+- **Pull request 203 merged on his word** ("then marge and make handsoff"), both `test` checks success on head
+  `98391de` first; merge `b0c62ab`. Documents only. His question after it: "So no need any update platform
+  command? i sent terminal massage" — answered: none needed; the box stays on `206f231` / 5.282. **He sent the
+  00:58 UTC note to the Terminal.**
+- **FROM THE TERMINAL WINDOW, 16 Dec (his paste, as written, shortened only in layout):** Terminal 2.36.0 is
+  merged (head `1760c40`), on the box only when Shyam says so. (1) note_price: its own small line under US10Y,
+  no arrow, no trend. (2) US10Y own_bars NONE: the why is printed; UST10Y is never folded into US10Y. (3) Ask AI
+  prints the `terminal_evidence` answer as it comes; text kept at 12,000 chars or less, `as_of` carries a zone.
+  (4) No polling added; ONE new request, `/api/v1/macro/yield-history?symbol=US10Y&days=90`, at most once in 6
+  hours (30 min after a failed read), only when a report or an Ask AI question is read. (5) Yield history is
+  display only; v18 does not read it. (6) Accounts: `status` is read on each row; inactive = "INACTIVE - out of
+  use", left out of the heartbeat count, never OFFLINE; a v18 account that is inactive reads NOT AVAILABLE; an
+  account in use without a heartbeat stays OFFLINE. "Nothing asked of you." Its full text
+  (DESKTOPINTERFACE `docs/MESSAGE_TO_PLATFORM_2026-12-16.md`) I have NOT READ.
+- **Y1 given again on his word** ("give Y1 command again sir"), the text of 22:01 UTC 15 Dec unchanged (compared
+  byte for byte with the block recorded above).
+
+**His Y1 paste (uptime line 02:34:11 box local = 01:34 UTC 16 Dec; head `206f231`, app 5.282), read:**
+
+| part | what the box printed | reading |
+|---|---|---|
+| 1 | DXY, GOLD, VIX newest 1m bar 01:32 UTC, age 2 min; 29 / 29 / 28 bars in 30 min | the three arrive |
+| 2 | disk 193G, **100G used, 93G free (52%)**; `backups` 28G; 14 nightly dumps 0.98 GB (2 Dec) → 1.25 GB (15 Dec); docker: images 27.13 GB (5.5 reclaimable), build cache 14.37 GB (11.94 reclaimable), volumes 21.39 GB | the 14 listed dumps sum 15.9 GB, so about 12 GB of `backups` is other files, not listed by the block |
+| 3 | database 10 GB; largest: `sh_candidates` 2292 MB, `sh_bars` 2272 MB, `metal_telemetry` 1590 MB, `candles` 1084 MB, `ch_candidates` 962 MB, `lane_observations` 703 MB, `webhook_logs` 365 MB; rows of the last 7 days: sh_bars 999,632 · webhook_logs 201,583 · metal_telemetry 160,710 · sh_candidates 88,432 · lane_observations 69,876 · ch_candles 57,727 · ch_candidates 28,826 · market_snapshots 139; oldest rows kept: webhook_logs 31 Jul, lane_observations 14 Aug, metal_telemetry 7 Oct | nothing has ever been trimmed |
+| 4 | certificate ends 21 Feb 2027 (Let's Encrypt); `certbot.timer` last ran 39 min before, next in 17 h; crontab: two `*/5` lines and one nightly `22 23` with `BACKUP_KEEP=14` | a renewal timer runs; that a renewal RELOADS the web server is NOT SEEN |
+| 5 | up 58 days; load 3.65 / 3.42 / 2.93 (core count not read); memory 11,960 MB, 7,115 available; app 979 MiB, **sweeper 836 MiB of its 3 GiB** 1 h 45 min after its restart; all six platform containers `restarts=0`; **`log=json-file map[]` on all six**; log file sizes NOT READABLE without root | no container log has a size limit |
+
+**The arithmetic, with its weakness named.** Bytes per row = table size / the planner's row ESTIMATE; the 7-day
+row counts are exact.
+
+| table | bytes/row (est.) | GB/week | GB/year |
+|---|---|---|---|
+| metal_telemetry | 5,153 | 0.77 | 40.1 |
+| sh_candidates | 3,626 | 0.30 | 15.5 |
+| sh_bars | 237 | 0.22 | 11.5 |
+| ch_candidates | 3,974 | 0.11 | 5.5 |
+| lane_observations | 1,605 | 0.10 | 5.4 |
+| webhook_logs | 334 | 0.06 | 3.3 |
+| ch_candles | 291 | 0.02 | 0.8 |
+| **sum of the seven** | | **1.58** | **82** |
+
+- `metal_telemetry` shows 50% of its estimated rows in the last 7 days: either its rate has risen sharply or the
+  estimate is stale. Without it the sum is 0.81 GB/week. Second witness, independent: the nightly dump grew 0.27
+  GB in 13 days compressed; at the present 8:1 (10 GB → 1.25 GB) that is about 1.2 GB/week of database. `candles`
+  growth was not measured by Y1.
+- The 14 kept dumps grow together: 14 × 0.021 GB = 0.29 GB/day. Database 0.11 to 0.23 GB/day. Together about 0.4
+  to 0.5 GB/day against 93 GB free: **the disk is full in roughly six to eight months (June to August 2027) on a
+  straight line.** A straight line is my assumption; a rising rate brings it nearer. **The system does not reach
+  one year as it stands.**
+- **Three findings for the one-year goal, in order:** (1) nothing is ever trimmed and the dumps multiply the
+  growth by their count; (2) no container log has a size limit, size unknown; (3) about 17 GB of docker build
+  cache and old images is reclaimable — box-wide, and this box also runs containers that are not SignalMesh's
+  (`taksunuspa`, `lokaldowoz`, `balispa`), so a prune is not this project's alone to run.
+- **Fine as read:** candles arrive; a nightly backup runs and keeps 14; the certificate renews by timer; memory
+  has room; no container has restarted by itself.
+- **NOT KNOWN:** whether any copy of the backups leaves this disk; container log sizes; whether `lane_observations`
+  (the evidence memory — never to be trimmed, V7 plan) is read whole by any page; the sweeper's memory slope
+  (one sample).
+- **Nothing was changed.** Every fix here deletes rows, restarts containers or touches the whole box: each needs
+  his word, one at a time. His earlier word stands as the direction, not as a line: "Make system stable data
+  automatic server clean old data so can system run along."
+

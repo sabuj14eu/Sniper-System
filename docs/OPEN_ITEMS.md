@@ -1,3 +1,23 @@
+## 2026-12-16 (window S, 01:36 UTC) — Y1 READ: THE DISK FILLS IN ABOUT SIX TO EIGHT MONTHS ON A STRAIGHT LINE; NO CONTAINER LOG HAS A SIZE LIMIT. NOTHING CHANGED.
+
+- **FINDING 1 (his Y1 paste, 01:34 UTC):** 93 GB free; the database (10 GB) grows about 0.8 to 1.6 GB a week and
+  nothing is ever trimmed (oldest rows: 31 Jul, 14 Aug, 7 Oct); the 14 kept nightly dumps grow 0.29 GB a day
+  together. Largest growers: `metal_telemetry`, `sh_candidates`, `sh_bars`. Arithmetic and its weak point (row
+  estimates) are in the blocks file. **OPEN, his decision per table: how long each is kept.** `lane_observations`
+  is the evidence memory and is not a candidate.
+- **FINDING 2:** all six platform containers log to `json-file` with no size limit; sizes NOT READABLE without
+  root. **OPEN:** a limit in the compose file = a small release and a recreate of the containers (his word).
+- **FINDING 3:** about 17 GB of docker build cache and unused images is reclaimable, but the box is shared with
+  three other projects' containers. **OPEN:** his word, and a block that shows what would go before it goes.
+- **FINE:** candles arrive, nightly backup keeps 14, certificate renews by timer (ends 21 Feb 2027), memory has
+  room, restarts 0. **NOT KNOWN:** an off-box copy of the backups; the sweeper's memory slope (836 MiB of 3 GiB
+  after 1 h 45 min — one sample).
+- **Also in this entry:** pull request 203 merged 01:17:17 UTC (`b0c62ab`, documents only; the box needs no
+  update) · he sent the 00:58 note to the Terminal · the Terminal answered (2.36.0 merged, head `1760c40`, on
+  the box only on his word; it reads `status`, asks the yield history at most once in 6 hours; nothing asked).
+- **OPEN, carried:** the Windows half of the one-year read (Y2, not written) · acceptance point 1 of 5.282 (his
+  model key, then A2) · the owner-wide read of account rows · `trades.id 130` · JOB 2 / W18.
+
 ## 2026-12-16 (window S, 00:58 UTC) — `mt5_accounts` ROW 4 IS INACTIVE (T3, WITNESSED). THE KEY MOVE WAS WITHDRAWN BEFORE ANY CHANGE. HANDOFF WRITTEN (§15az, prompt R).
 
 - **CLOSED, proof = his T3 paste (box clock 00:56:49 UTC):** row 4 `status inactive`, row 5 untouched and online,
