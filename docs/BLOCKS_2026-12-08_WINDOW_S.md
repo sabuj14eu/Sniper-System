@@ -3808,3 +3808,103 @@ Tested while a drill ran and after it ended. My first version counted the line "
 ```
 cd /srv/brotherbot && echo "== R3: the restore drill's result (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; o="$(ls -t backups/drills/run-*.out 2>/dev/null | head -n 1)" ; l="$(ls -t backups/drills/restore-drill-*.log 2>/dev/null | head -n 1)" ; echo "output file: ${o:-NONE}   log: ${l:-NONE}" ; [ -n "$o" ] && cut -c1-220 "$o" ; echo "-- a drill is running: $(ps -eo args | grep -c '[b]ash scripts/restore_drill.sh')   drill container: $(docker ps -a --format '{{.Names}} {{.Status}}' 2>&1 | grep '^bb-restore-drill' || echo none)   drill volume: $(docker volume ls -q 2>&1 | grep -c '^bb-restore-drill-data$')" ; [ -n "$l" ] && echo "-- memory lines in the log: $(grep -c ' watch ' "$l")   the last one: $(grep ' watch ' "$l" | tail -n 1 | cut -c1-120)" ; [ -n "$l" ] && echo "-- lines of the log that say error (the line 'without an error' is not counted): $(grep -i 'error' "$l" | grep -vc 'without an error')" && grep -i 'error' "$l" | grep -v 'without an error' | head -n 5 | cut -c1-200 ; echo "== R3 done =="
 ```
+
+---
+
+## 16 Dec 2026, 16:55 to 17:21 UTC — **THE RESTORE DRILL PASSED ON THE BOX**: last night's dump restored in 1,248 s without an error (R1, merge of 208, R2, R3)
+
+| step | box clock (UTC) | what it showed |
+|---|---|---|
+| R1, his paste | 16:55:52 | branch and 5.284 as expected, head `b1d011f`; memory available 6,987 MB; load 2.99; live database 10,591 MB; docker disk 92 GB free of 193; last backup `brotherbot-20261215-2222.dump`, 1,337,656,054 bytes, ok True, on disk with the same size; 14 dumps; image `postgres:16-alpine`; no drill; old script |
+| merge of pull request 208 | 16:57:08 | on his word with the R1 paste ("if done then marge"); both checks green on `3dccf07`; merge `3d742ab`. No file under `app/` differs from `b1d011f` |
+| R2 | 16:58:08 by the drill's own first line | his message was "R2 done, give R3."; R2's own output was NOT pasted. That it ran is seen in R3: the output file `run-20261216-165808.out` and the fixed script's behaviour |
+| R3, first paste | 17:01:20 | restoring since 16:58:16; container Up 3 minutes; memory available 6,863 MB (lowest 6,761); load 3.80; 0 error lines |
+| R3, second paste | 17:20:31 | **restored in 1,248 s without an error; PASS**; container none, volume 0, no drill running; 84 memory lines, lowest 6,709 MB available; load 6.52 at the last memory line; 0 error lines |
+
+### What stands
+
+- **A real backup of production restores.** `brotherbot-20261215-2222.dump` (the nightly dump of 15 Dec, the same
+  file the Windows box holds a copy of, sha256 `df18caf0…0cb4` by the K5 paste) was restored into a second
+  PostgreSQL of the same image, with no network, in 20 min 48 s on one CPU and 768 MB.
+- **It is the database it claims to be.** Rows in the backup beside rows live 19 hours later: users 5 / 5, signals
+  34,618 / 35,169, trades 426 / 436, candles 4,251,056 / 4,287,289, audit_logs 501 / 555, decision_events 104,285
+  / 107,943, lane_observations 484,611 / 495,295, mt5_accounts 3 / 3. Every table is a little lower in the
+  backup or equal, never higher. Newest candle in the backup 22:21 UTC on 15 Dec; the file is dated 22:29.
+- **What a PASS proves and what it does not.** It proves: the archive restores without one error, and eight
+  tables hold the rows they should. It does not prove: that every one of the 122 tables was compared row by row;
+  that the app starts on the restored database; a recovery on a NEW box (image, `.env`, volumes, DNS). The
+  1,248 s is the restore step alone, not a recovery time for the whole system.
+- **Cost on the box, seen:** load went from about 3.0 before to 3.8 after three minutes and 6.52 at the last
+  memory line; memory available never went under 6,709 MB. The number of CPUs is NOT SEEN, so whether 6.5 is
+  heavy for this box is NOT KNOWN. Whether candles or the sweeper were slowed during those 21 minutes: NOT LOOKED
+  AT. The drill ran in the US session on a Wednesday; he chose the hour.
+- **My numbers before the run:** I said the time on the box was NOT KNOWN and that the stand-in's rate (1.9 GB in
+  68 s) "says little"; at that rate 10.6 GB would have been about 6 minutes, the box took 21. Disk wanted:
+  said 14,792 MB, the drill printed 14,793.
+- **REC-01 (audit) is closed:** the tool gave a true verdict on a good production backup. **The go-live blocker
+  "a restore has never been proven" is closed**, with the limits above.
+
+### R1 PASTED BACK — word for word
+
+```
+== R1: before the restore drill (READ-ONLY) ==
+box clock 2026-12-16 16:55:52 UTC  (Wednesday)
+branch claude/quirky-davinci-8wvfxd  head b1d011f  app 5.284
+memory available: 6987 MB (the drill starts only above 900 and stops itself under 350)   load 2.99 2.89 2.86
+live database: 10 GB  (10591 MB)
+disk where docker keeps its data (/var/lib/docker): 92G free of 193G, 53% used
+last backup: file brotherbot-20261215-2222.dump  bytes 1337656054  ok True  finished 2026-12-15T22:29:38Z
+  that file is on disk: True  its size: 1337656054
+  dumps in backups/nightly: 14  newest by name: brotherbot-20261215-2222.dump
+database image: postgres:16-alpine
+a container named bb-restore-drill exists: 0   a drill is running: 0
+the drill script on this box feeds the dump without a pipe: 0   (0 = the script before the fix; R2 pulls the fixed one)
+earlier drill files in backups/drills: 0
+== R1 done == if done then marge
+```
+
+### R3 PASTED BACK, 17:01 UTC — word for word
+
+```
+== R3: the restore drill's result (READ-ONLY) ==
+box clock 2026-12-16 17:01:20 UTC
+output file: backups/drills/run-20261216-165808.out   log: backups/drills/restore-drill-20261216-1658.log
+[16:58:08] RESTORE DRILL · file backups/nightly/brotherbot-20261215-2222.dump (1275 MB) · log /srv/brotherbot/backups/drills/restore-drill-20261216-1658.log
+[16:58:08] memory available: 7005 MB (start needs 900, the watchdog stops the drill under 350) · load 3.05 2.84 2.84
+[16:58:09] disk: 93645 MB free under /var/lib/docker; the restore wants about 14793 MB (live database 10591 MB × 1.3 + 1 GB)
+[16:58:10] starting bb-restore-drill from postgres:16-alpine — no network, memory 768m, 1 CPU, its own volume
+[16:58:16] restoring (this is the long step; the log gains a memory line every 15 s)
+-- a drill is running: 2   drill container: bb-restore-drill Up 3 minutes   drill volume: 1
+-- memory lines in the log: 13   the last one: [17:01:16] watch · memory available 6863 MB (lowest 6761) · load 3.80
+-- lines of the log that say error (the line 'without an error' is not counted): 0
+== R3 done ==
+```
+
+### R3 PASTED BACK, 17:20 UTC — word for word
+
+```
+== R3: the restore drill's result (READ-ONLY) ==
+box clock 2026-12-16 17:20:31 UTC
+output file: backups/drills/run-20261216-165808.out   log: backups/drills/restore-drill-20261216-1658.log
+[16:58:08] RESTORE DRILL · file backups/nightly/brotherbot-20261215-2222.dump (1275 MB) · log /srv/brotherbot/backups/drills/restore-drill-20261216-1658.log
+[16:58:08] memory available: 7005 MB (start needs 900, the watchdog stops the drill under 350) · load 3.05 2.84 2.84
+[16:58:09] disk: 93645 MB free under /var/lib/docker; the restore wants about 14793 MB (live database 10591 MB × 1.3 + 1 GB)
+[16:58:10] starting bb-restore-drill from postgres:16-alpine — no network, memory 768m, 1 CPU, its own volume
+[16:58:16] restoring (this is the long step; the log gains a memory line every 15 s)
+[17:19:04] restored in 1248 s without an error · lowest memory available during the drill: 6709 MB
+  table               in the backup       live now
+  users                           5              5
+  signals                     34618          35169
+  trades                        426            436
+  candles                   4251056        4287289
+  audit_logs                    501            555
+  decision_events            104285         107943
+  lane_observations          484611         495295
+  mt5_accounts                    3              3
+[17:19:20] newest candle in the backup: 2026-12-15 22:21 UTC · the file is dated 2026-12-15 22:29 UTC
+[17:19:20] PASS — backups/nightly/brotherbot-20261215-2222.dump restores: every table above is present with rows. The drill's server and volume are being removed.
+-- a drill is running: 0   drill container: none   drill volume: 0
+-- memory lines in the log: 84   the last one: [17:19:06] watch · memory available 6838 MB (lowest 6709) · load 6.52
+-- lines of the log that say error (the line 'without an error' is not counted): 0
+== R3 done ==
+```

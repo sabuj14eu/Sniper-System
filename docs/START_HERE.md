@@ -81,7 +81,8 @@ and you correct this page in the same commit.
 ## 4. The state when this page was last checked (fact · who saw it, when)
 
 - Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`, app 5.284, sweeper 5.284,
-  head `b1d011f` · his D13 paste, 16 Dec about 13:27 UTC.
+  head `b1d011f` · his D13 paste, 16 Dec about 13:27 UTC. Since R2 (16:58 UTC) the checkout is at `3d742ab`
+  (documents, tests, one script); the running image is still 5.284.
 - Windows box `VMI3230873`, `C:\brotherbot`: `mt5_reporter.py` 1.13.0, `mt5_compare.py` 1.1.3, `mt5_fill.py`
   1.0.0 (the served files, by sha256); service `BrotherBotReporter`, account 52834417, 31 symbols on 5 timeframes ·
   his F1 and F2 pastes, 16 Dec.
@@ -105,9 +106,9 @@ and you correct this page in the same commit.
 4. One-year items, each on his word: build-cache prune, the hand-made `pre-*` backup files, keeping rules for
    `sh_candidates`, `ch_candidates`, `webhook_logs`.
 5. He asked for a 15-point go-live audit (16 Dec). Given as a status, verdict NOT READY:
-   `docs/GO_LIVE_STATUS_2026-12-16.md`. He chose to solve its blockers one at a time. First: the restore drill.
-   The tool is fixed and rehearsed; on the box it has NOT run. Blocks R1, R2, R3 are in the blocks file (last
-   sections); R2 needs his merge and his hour.
+   `docs/GO_LIVE_STATUS_2026-12-16.md`. He chose to solve its blockers one at a time. Done: the restore drill PASSED on
+   the box (16 Dec 17:19 UTC, 1,248 s). Next in his order: the SSH read, the RED-watcher alert, pinned
+   dependencies, disk keeping rules. One at a time, each on his word.
 6. Known and not fixed: one test in `tests/test_control_page_5257.py` fails when run in a 22-file subset and
    passes alone and in the full suite (test order; cause not looked for).
 

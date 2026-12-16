@@ -2311,6 +2311,10 @@ stand-in here, R1 given, R2 and R3 written and tested. Nothing ran on the box. *
 THE REAL THING, RUN THE REAL THING; A STAND-IN OF A STAND-IN HAD LEFT THE DRILL'S CONTAINER LINES UNRUN FOR
 THREE WEEKS.**
 
+**17:21 UTC, 16 Dec — THE RESTORE DRILL PASSED ON THE BOX.** R1 read, pull request 208 merged on his word
+(`3d742ab`), R2 run by him at 16:58 UTC, R3 at 17:20 UTC: the nightly dump of 15 Dec restored in 1,248 s without
+an error, counts beside live, everything removed. REC-01 closed. Next blocker in his order: the SSH read.
+
 ## 16. THE OLD FIRST MESSAGE (v5.200, 2026-11-10) — SUPERSEDED 2026-12-16 by `docs/START_HERE.md` section 7; kept as history, DO NOT PASTE IT, DO NOT FOLLOW IT
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

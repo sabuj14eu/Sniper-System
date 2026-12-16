@@ -1,3 +1,17 @@
+## 2026-12-16 (window S, 17:21 UTC) — **THE RESTORE DRILL PASSED ON THE BOX** (his R3 paste, 17:20 UTC). REC-01 CLOSED. THE FIRST GO-LIVE P0 IS CLOSED.
+
+- **CLOSED, proof = his R3 paste (box clock 17:20:31 UTC; blocks file, last section, word for word):** the nightly
+  dump of 15 Dec restored in 1,248 s without an error in its own container; eight tables counted beside live;
+  container and volume removed. Pull request 208 merged on his word (`3d742ab`); the box's checkout is at that
+  head by the pull inside R2 (R2's own output NOT pasted), the running app is still the 5.284 image.
+- **NOT proven by it, and still on the go-live page:** a recovery onto a NEW box (image, `.env`, volumes, DNS,
+  time); the app starting on a restored database; a backup of `.env`.
+- **SEEN, to weigh before the next drill:** load 3.0 → 6.5 during the 21 minutes. CPUs of the box NOT SEEN;
+  effect on candle arrival NOT LOOKED AT.
+- **OPEN, next blocker in the order he agreed:** the SSH read on the Linux box (read-only), then his decision on
+  password and root login. Then: alert on a RED watcher · pinned dependencies · disk keeping rules.
+- **A drill is not scheduled.** One PASS is one night's dump. Whether to repeat it monthly is his decision.
+
 ## 2026-12-16 (window S, 16:33 UTC) — THE RESTORE DRILL: TOOL FIXED AND REHEARSED IN A STAND-IN; **NOT RUN ON THE BOX YET**. R1 IS WITH SHYAM.
 
 - **His word:** "Start restore drill" (first of the go-live blockers; the order is in the go-live status page).
