@@ -2325,6 +2325,14 @@ GUARD READS THE LOG LINE OF THE WINDOW IT RUNS IN, NOT THE INSTRUCTION IT WAS GI
 run in the old one, and only the block's own check of this window's address and port kept P4 from being
 runnable there.**
 
+**19:05 UTC, 16 Dec — THE LINUX BOX REBOOTED ON HIS WORD AND CAME BACK BY ITSELF; PORT 8443 IS HIS BRAIN.** Q1
+read every listening port and who starts it (nothing by hand), Q2 the readiness (ssh.socket enabled, start image
+there), B1 the guarded reboot at 18:55 UTC, Q3 the comparison: 13 of 13 containers, 14 of 14 ports, database clean
+and ready in 61 s, candles arriving. The box also carries his other projects; a reboot is never only the
+platform's. **Law: BEFORE A REBOOT ASK WHAT WAS STARTED BY HAND; "enabled at boot" is read per service from the
+box, and a one-line list written BEFORE is the only honest AFTER.** My Q3 labelled a CET start time as UTC; the
+stand-in ran in UTC and could not see it.
+
 ## 16. THE OLD FIRST MESSAGE (v5.200, 2026-11-10) — SUPERSEDED 2026-12-16 by `docs/START_HERE.md` section 7; kept as history, DO NOT PASTE IT, DO NOT FOLLOW IT
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

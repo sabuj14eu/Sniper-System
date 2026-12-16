@@ -1,3 +1,22 @@
+## 2026-12-16 (window S, 19:05 UTC) — **THE LINUX BOX WAS REBOOTED (kernel 6.8.0-155) AND EVERYTHING CAME BACK BY ITSELF. PORT 8443 IS HIS OWN BRAIN, FIREWALLED.** BOTH ITEMS OF 18:18 UTC CLOSED.
+
+- **CLOSED, proof = his Q1, Q2, B1 and Q3 pastes (blocks file, last section, word for word):** reboot called
+  18:55:09 UTC after a database checkpoint; 23 s without a log line; database ready 18:56:10 after a CLEAN stop;
+  13 of 13 containers, 14 of 14 ports, 66 of 67 services back (`fwupd.service` inactive, an on-demand helper);
+  SSH settings held; app and sweeper 5.284; 279 candles in the last 10 minutes at 19:00 UTC; 0 Traceback lines.
+- **CLOSED:** port 8443 = `brother-brain.service`; ufw default deny incoming, no rule names it.
+- **First measured reboot recovery:** about 61 s from the call to the database ready.
+- **NOT READ:** how the brain, v7, the Terminal and his other sites judge their own start (bot side and Terminal
+  side); whether a signal fired in the gap; the Windows VPS (not rebooted).
+- **NAMED TO HIM, bot side, not ours:** `brother-scanner-mt5.service` is active and enabled at boot; the brain's
+  CLAUDE.md says an MT5 scanner was retired. What this one does was NOT READ.
+- **Watchers after the reboot: 18, GREEN 15.** The three not GREEN are the three already on this page
+  (`shared_signal_ids` AMBER, `mt5_outside_witness` RED 27 of 310, `trade_links` RED 3 of 235).
+- **STILL NOT SEEN, read tomorrow with S0:** the backup pull of tonight (first after the SSH change AND the
+  reboot) and the nightly fill.
+- **Next blocker in his order:** an alert when a watcher turns RED, then pinned dependencies, then disk keeping
+  rules. Each is a build: the freeze applies, his word first.
+
 ## 2026-12-16 (window S, 18:18 UTC) — **SSH PASSWORD LOGIN AND ROOT LOGIN ARE OFF ON THE LINUX BOX.** THE SECOND GO-LIVE P0 IS CLOSED. NO P0 IS OPEN.
 
 - **CLOSED, proof = his P4 paste (box clock 18:14:32 UTC) and his third P3 paste (login 18:16:28 UTC), blocks
