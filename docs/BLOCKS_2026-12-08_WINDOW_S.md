@@ -3160,3 +3160,143 @@ cd /srv/brotherbot && echo "== K6: does the platform hold the Windows box's rece
 ```
 "== K7: the nightly task (CREATES one scheduled task on this box, then runs it once as a test) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshBackups'; $key=Join-Path $b 'signalmesh_backup'; $scr=Join-Path $b 'offsite_pull.ps1'; $log=Join-Path $b 'offsite.log'; $name='SignalMesh off-server backup pull'; $me=(''+(whoami)).Trim(); 'this window runs as '+$me+'   time zone of this box: '+[TimeZoneInfo]::Local.Id; $ok=(($me -like '*\administrator') -and (Test-Path $key) -and (Test-Path $scr) -and (Test-Path (Join-Path $b 'known_hosts'))); if(-not $ok){ 'STOPPED: this must be the Administrator window, and the key, the script and known_hosts must be in '+$b+'. Nothing was created' } else { $ex=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue; if($ex){ '-- 1 the task ALREADY exists: not created again --' } else { '-- 1 creating the task --'; $at=([datetime]::SpecifyKind([datetime]::UtcNow.Date.AddHours(23).AddMinutes(10),[DateTimeKind]::Utc)).ToLocalTime(); $act=New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Argument ('-NoProfile -ExecutionPolicy Bypass -File '+$scr+' -Remote shyam@app.signalmesh.dev -Key '+$key); $trg=New-ScheduledTaskTrigger -Daily -At $at; $set=New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew; $pri=New-ScheduledTaskPrincipal -UserId $me -LogonType S4U -RunLevel Highest; try{ Register-ScheduledTask -TaskName $name -Action $act -Trigger $trg -Settings $set -Principal $pri -Description 'Pulls the verified nightly SignalMesh backup from the Linux box and sends a receipt. No password is stored.' -ErrorAction Stop | Out-Null; '   created: every day at '+$at.ToString('HH:mm')+' local time (that is 23:10 UTC today)' }catch{ '   NOT CREATED: '+$_.Exception.Message } }; $tk=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue; if($tk){ '-- 2 the task as Windows holds it --'; '   state '+$tk.State+'   runs as '+$tk.Principal.UserId+'   logon type '+$tk.Principal.LogonType+'   run level '+$tk.Principal.RunLevel; foreach($g in $tk.Triggers){ '   trigger starts '+$g.StartBoundary+'   every '+$g.DaysInterval+' day(s)' }; foreach($x in $tk.Actions){ '   runs: '+$x.Execute+' '+$x.Arguments }; '-- 3 one run now (the backup is already held, so it only sends the receipt again; up to 2 minutes) --'; $t0=(Get-Date).AddSeconds(-2); $n0=@(Get-Content $log -ErrorAction SilentlyContinue).Count; Start-ScheduledTask -TaskName $name; $inf=$null; foreach($i in 1..40){ Start-Sleep -Seconds 3; $inf=Get-ScheduledTaskInfo -TaskName $name; if(($inf.LastRunTime -gt $t0) -and ((Get-ScheduledTask -TaskName $name).State -ne 'Running')){ break } }; '   last run '+$inf.LastRunTime.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC   result code '+$inf.LastTaskResult+' (0 means it ended without error)   next run '+$inf.NextRunTime.ToUniversalTime().ToString('yyyy-MM-dd HH:mm')+' UTC'; $new=@(Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Skip $n0); '   new lines in offsite.log: '+$new.Count; foreach($l in $new){ $s=''+$l; '   | '+$s.Substring(0,[Math]::Min(260,$s.Length)) } } }; '== K7 done ==';
 ```
+
+---
+
+## 16 Dec 2026, 12:22 to 12:42 UTC — PR 205 MERGED · CANDLES ARRIVE IN REAL TIME (C1) · THE OUTSIDE WITNESS IS RED AND ITS 43 SERIES ARE NAMED AND ADD UP (C2, C3)
+
+**His word (12:22 UTC):** "merge 205 and write note for terminal sir also little check candel send realtime no late".
+
+### What was done, from my own notes of the hour (one line each, as written then)
+
+- 12:22 UTC 16 Dec: his word "merge 205 and write note for terminal sir also little check candel send realtime no late". Checks on 834d672 both success (12:21:53); PR 205 merged (see merge commit in git log). Terminal note written: notes/terminal_16dec_d.txt (given in chat). BLOCK C1 GIVEN (Linux READ-ONLY, ~80 s; blk/c1.txt): newest closed 1m bar per symbol read twice 75 s apart + 15m summary + watcher rows candle_freshness, mt5_outside_witness. Tested on a local Postgres with seeded bars: two symbols that receive a new bar during the wait -> "moved on: yes"; stale symbols -> no; empty watcher table -> NO ROW line; database down -> NOT A ROW lines, zero counts, error text shown. The candles table has NO arrival-time column: lateness is read as age of the newest closed bar and as movement between two reads, not as a per-bar delivery delay (said to him).
+- C1 PASTED BACK (box clock 12:23:28 UTC 16 Dec; reads at 12:23:31 and 12:24:47): 31 symbols with 1m bars; at read 1 every symbol's newest closed bar was 12:21 (age 150 s); at read 2, 5 symbols held 12:23 (AAPL, ANT, DXY, GBPJPY, UST10Y; age 106 s) and 26 held 12:22 (age 166 s); 31 of 31 under 4 minutes; 31 of 31 moved on inside the 75 s. 15m: 31 of 31 under 32 min (oldest 24 min). candle_freshness GREEN 12:24 (31 current; US10Y retired; UST10Y on the calendar clock). READING (mine): bar 12:22 closed 12:23:00 and was NOT stored 31 s later, bar 12:23 closed 12:24:00 and was stored for 5 of 31 symbols 47 s later -> a closed 1m bar reaches the platform about 30 to 105 s after it closes = the reporter's 60 s loop; ONE sample pair, bounds only.
+- FINDING IN C1 part 3: mt5_outside_witness RED 12:24 UTC: MT5 52834417, 43 of 310 series differ, 304,529 bars compared, 285,483 identical, MISSING 12,962, EXTRA 422, DIFFERENT 6,081, SHIFTED 3, clock AGREE. The record of early Dec (OPEN_ITEMS ~2409) had the standing check at 3 of 300, DIFFERENT 1, SHIFTED 18 -> the counts JUMPED. This is stored HISTORY of the past 7 days against MT5, not arrival. Which series: NOT SEEN (the platform stores counts only; names are in the compare tool's own output on the Windows box). MY READING, NOT SEEN: the contracts renamed on 15 Dec (DXY -> DXY_H7, VIX -> its new contract, the new UST10Y series) - MT5 now answers with the new contract's 7 days while the platform holds the old contract's rows for the days before the change (DIFFERENT), and the new series has no rows before 15 Dec (MISSING); 300 -> 310 series = one new symbol x 10.
+- BLOCK C2 GIVEN (Linux READ-ONLY; blk/c2.txt): the newest 16 compare_reports rows (counts per run) + total. Tested on local Postgres: empty table -> NO ROWS line; two seeded rows printed newest first.
+- C2 PASTED BACK (box clock 12:27:03 UTC 16 Dec): 14 compare_reports rows, 3 Dec to 16 Dec 02:14, all login 52834417, clock AGREE. 4-8 Dec runs: 300 series, 0 differ. 9 Dec run (window 2-8 Dec): 28 differ, MISSING 154, DIFFERENT 25. 10-15 Dec runs: 29 differ, MISSING 1,729, DIFFERENT 45, the SAME numbers six runs in a row (a fixed hole on 8-9 Dec that nothing refilled; the 8 Dec broker cut is on record). 16 Dec run (tool 1.1.3 for the first time, 310 series, window 9-15 Dec): 43 differ, MISSING 12,962, EXTRA 422, DIFFERENT 6,081, SHIFTED 3. THREE THINGS CHANGED BETWEEN THE 15 AND 16 DEC RUNS: tool 1.1.1 -> 1.1.3, 300 -> 310 series (the new UST10Y), and the renamed contracts of 15 Dec. My reading (renames + new series) fits the DATE; it is not separated from the tool change. Which series: NOT SEEN -> block C3.
+- BLOCK C3 GIVEN (Windows READ-ONLY; blk/c3.txt): reads C:\brotherbot\compare_daily.txt, prints section headers, the summary lines and every series line that ends in DIFFERENCES. Tested in the stand-in PowerShell on a sample written in the tool's own line format (pair_line, SEP = middle dot): prints the 2 differing series lines and skips the bar-detail lines; file missing -> NOT THERE; doubled paste. NOT TESTED: the real file (its size and exact lines are NOT SEEN); under 5.1.
+
+### The note for the Terminal window, as given 12:22 UTC, word for word
+
+```
+FROM THE PLATFORM WINDOW (S), 16 Dec 2026, 12:22 UTC.
+
+1. The nightly backup now has a copy on the second server. The Windows VPS pulls the verified dump from the Linux box every night at 23:10 UTC and sends a receipt. First copy made today, proven by a sha256 computed on the Windows box.
+2. What you may see: the platform's watcher backup_freshness reads GREEN ("verified here and held on <the Windows box>"). Before today it read AMBER ("exists ONLY on the server it backs up"). If you show that watcher, AMBER or RED there now means a missed night, not a missing set-up.
+3. On the Windows VPS: one scheduled task "SignalMesh off-server backup pull" and one folder C:\SignalMeshBackups (at most 3 dumps, about 1.3 GB each today). The copy takes about 6 minutes and is limited to 4 MB a second on the Linux side. It touches no MT5, EA or bridge file. The bot window should know this too.
+4. Platform is 5.283 on the box. No route, field, payload or number changed since my note of 11:18 UTC.
+5. Still open on our side: acceptance point 1 of 5.282 (a real model reading terminal_evidence) waits for Shyam adding a model key in your Ask AI panel.
+
+Nothing asked of you.
+```
+
+### C3 PASTED BACK (Windows clock 12:29:37 UTC) — his paste, word for word
+
+```
+== C3: which series differ in the outside witness's last run (READ-ONLY) ==
+2026-12-16 12:29:37 UTC (this box)
+file written 2026-12-16 02:14 UTC   99268 bytes
+mt5_compare 1.1.3 | sha256 e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781 | C:\brotherbot\mt5_compare.py
+READ-ONLY: MT5 is only read; the platform is only asked with GET. --report: ONE POST of this run's counts follows the verdict; no bars.
+settings taken from service BrotherBotReporter (names only): BB_API_KEY, BB_CANDLE_SYMBOLS, BB_CANDLE_TFS, BB_MT5_PATH, BB_PLATFORM_URL, BB_PUSH_CANDLES
+== CLOCK WITNESS: newest closed 1m bar against three clocks ==
+  CLOCK: AGREE  (24/7 BTCUSD AGREE; FX XTIUSD AGREE; reporter detection AGREE)
+== SERIES: MT5 against the platform, bar by bar on the UTC open time ==
+   VIX_F7>VIX 15m | compared 300 | identical 117 | MISSING 0 | EXTRA 0 | DIFFERENT 183 (max 193.0 points = 1.93) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h]
+   VIX_F7>VIX 1h | compared 113 | identical 105 | MISSING 0 | EXTRA 0 | DIFFERENT 8 (max 39.0 points = 0.39) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h]
+   DXY_H7>DXY 15m | compared 300 | identical 201 | MISSING 64 | EXTRA 0 | DIFFERENT 35 (max 347.0 points = 0.347) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; tick volume differs on 2 (reported only)]
+   UST10Y_H7>UST10Y 1m | compared 300 | identical 281 | MISSING 19 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out]
+   UST10Y_H7>UST10Y 15m | compared 300 | identical 112 | MISSING 188 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h]
+   UST10Y_H7>UST10Y 1h | compared 300 | identical 103 | MISSING 197 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h]
+   UST10Y_H7>UST10Y 4h | compared 300 | identical 101 | MISSING 199 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h,+3h]
+   UST10Y_H7>UST10Y 1d | compared 153 | identical 100 | MISSING 53 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h,+3h]
+== WINDOW: past 7 days 2026-12-09..2026-12-15  (2026-12-09 00:00:00 to 2026-12-15 23:59:59 UTC) ==
+   XAUUSD>GOLD 1m | compared 6883 | identical 6825 | MISSING 57 | EXTRA 0 | DIFFERENT 1 (max 37.0 points = 0.37) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 1 (reported only)]
+   XAGUSD>SILVER 1m | compared 6893 | identical 6835 | MISSING 57 | EXTRA 0 | DIFFERENT 1 (max 32.0 points = 0.032) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out]
+   XTIUSD>OIL 1m | compared 6885 | identical 6828 | MISSING 57 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 1 (reported only)]
+   BTCUSD>BTC 1m | compared 10002 | identical 9944 | MISSING 57 | EXTRA 0 | DIFFERENT 1 (max 399.0 points = 3.99) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 11 (reported only)]
+   ETHUSD>ETH 1m | compared 10002 | identical 9946 | MISSING 55 | EXTRA 0 | DIFFERENT 1 (max 2.0 points = 0.02) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 2 (reported only)]
+   XRPUSD>XRP 1m | compared 9990 | identical 9935 | MISSING 55 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 1 (reported only)]
+   LTCUSD>LTC 1m | compared 9989 | identical 9933 | MISSING 55 | EXTRA 0 | DIFFERENT 1 (max 1.0 points = 0.01) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 1 (reported only)]
+   SOLUSD>SOL 1m | compared 9993 | identical 9937 | MISSING 55 | EXTRA 0 | DIFFERENT 1 (max 100.0 points = 0.01) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 1 (reported only)]
+   ADAUSD>ADA 1m | compared 9157 | identical 9112 | MISSING 44 | EXTRA 0 | DIFFERENT 1 (max 10.0 points = 0.0001) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out]
+   BNBUSD>BNB 1m | compared 9985 | identical 9929 | MISSING 55 | EXTRA 0 | DIFFERENT 1 (max 80.0 points = 0.08) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 1 (reported only)]
+   DOTUSD>DOT 1m | compared 9132 | identical 9104 | MISSING 28 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out]
+   US30 1m | compared 6897 | identical 6840 | MISSING 56 | EXTRA 0 | DIFFERENT 1 (max 250.0 points = 2.5) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 1 (reported only)]
+   USTEC>US100 1m | compared 6898 | identical 6841 | MISSING 56 | EXTRA 0 | DIFFERENT 1 (max 70.0 points = 0.7) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out]
+   US500 1m | compared 6895 | identical 6838 | MISSING 56 | EXTRA 0 | DIFFERENT 1 (max 20.0 points = 0.2) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out]
+   DE40>GER40 1m | compared 6820 | identical 6763 | MISSING 56 | EXTRA 0 | DIFFERENT 1 (max 100.0 points = 1) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 1 (reported only)]
+   VIX_F7>VIX 1m | compared 6339 | identical 216 | MISSING 1180 | EXTRA 394 | DIFFERENT 4940 (max 193.0 points = 1.93) | SHIFTED 3 (by -3 h; 0 extra rows beside the series, 3 in place of MT5's own bar) | DIFFERENCES  [server-UTC +2h;
+   VIX_F7>VIX 15m | compared 438 | identical 109 | MISSING 0 | EXTRA 23 | DIFFERENT 329 (max 193.0 points = 1.93) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h]
+   VIX_F7>VIX 1h | compared 111 | identical 103 | MISSING 0 | EXTRA 5 | DIFFERENT 8 (max 39.0 points = 0.39) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h]
+   EURUSD 1m | compared 7190 | identical 7134 | MISSING 56 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out]
+   GBPUSD 1m | compared 7166 | identical 7110 | MISSING 56 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 2 (reported only)]
+   USDJPY 1m | compared 7190 | identical 7133 | MISSING 56 | EXTRA 0 | DIFFERENT 1 (max 4.0 points = 0.004) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 2 (reported only)]
+   AUDUSD 1m | compared 7190 | identical 7134 | MISSING 56 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out]
+   USDCAD 1m | compared 7166 | identical 7109 | MISSING 56 | EXTRA 0 | DIFFERENT 1 (max 1.0 points = 1e-05) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 1 (reported only)]
+   USDCHF 1m | compared 7185 | identical 7128 | MISSING 56 | EXTRA 0 | DIFFERENT 1 (max 1.0 points = 1e-05) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out]
+   NZDUSD 1m | compared 7190 | identical 7134 | MISSING 56 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out]
+   EURGBP 1m | compared 7190 | identical 7133 | MISSING 56 | EXTRA 0 | DIFFERENT 1 (max 1.0 points = 1e-05) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out]
+   EURJPY 1m | compared 7170 | identical 7113 | MISSING 56 | EXTRA 0 | DIFFERENT 1 (max 5.0 points = 0.005) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 1 (reported only)]
+   GBPJPY 1m | compared 7164 | identical 7107 | MISSING 56 | EXTRA 0 | DIFFERENT 1 (max 4.0 points = 0.004) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 1 (reported only)]
+   DXY_H7>DXY 1m | compared 6420 | identical 3479 | MISSING 2417 | EXTRA 0 | DIFFERENT 524 (max 351.0 points = 0.351) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 1 (reported only)]
+   DXY_H7>DXY 15m | compared 428 | identical 329 | MISSING 64 | EXTRA 0 | DIFFERENT 35 (max 347.0 points = 0.347) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; tick volume differs on 2 (reported only)]
+   NVDA.NAS-24>NVDA 1m | compared 6967 | identical 6910 | MISSING 56 | EXTRA 0 | DIFFERENT 1 (max 2.0 points = 0.02) | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out]
+   ANT.NAS-24>ANT 1m | compared 6900 | identical 6848 | MISSING 52 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out; tick volume differs on 1 (reported only)]
+   UST10Y_H7>UST10Y 1m | compared 6899 | identical 155 | MISSING 6744 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h; 5 settling bar(s) left out]
+   UST10Y_H7>UST10Y 15m | compared 460 | identical 104 | MISSING 356 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h]
+   UST10Y_H7>UST10Y 1h | compared 115 | identical 101 | MISSING 14 | EXTRA 0 | DIFFERENT 0 | SHIFTED 0 | DIFFERENCES  [server-UTC +2h]
+== SUMMARY ==
+series 310 | MATCH 267 | DIFFERENCES 43 | NOT COMPARED 0
+bars compared 304529 | identical 285483 | MISSING 12962 | EXTRA 422 | DIFFERENT 6081 | SHIFTED 3
+OVERALL VERDICT: DIFFERENCES FOUND: 43 of 310 series differ
+report: STORED by the platform as #14 | verdict DIFFERENCES FOUND | this tool's file is the one the platform serves
+lines in the file: 1238   series lines with DIFFERENCES printed: 43
+== C3 done ==
+```
+
+**What my block hid:** every series line is cut at 230 characters, so the tail of the `VIX_F7>VIX 1m` line is not
+shown; and the file's other 1,180 or so lines (the per-bar detail with the times) are not printed, so THE DATE AND
+HOUR OF EACH HOLE IS NOT SEEN.
+
+### C3 READ — the 43 series, added up by me from the lines above; every total equals the tool's own summary
+
+| group | series | MISSING | EXTRA | DIFFERENT | SHIFTED | what it is |
+|---|---|---|---|---|---|---|
+| 27 ordinary symbols, 1m only, window 9 to 15 Dec | 27 | 1,467 | 0 | 19 | 0 | ONE HOLE of about 56 one-minute bars on every symbol at once (crypto too, so not a market break): the feed was not arriving for about an hour. A REAL GAP. Its day is NOT SEEN here; the six identical runs of 10 to 15 Dec say 9 Dec. Their 15m, 1h, 4h and 1d series MATCH. |
+| UST10Y (new series since 15 Dec), 8 lines | 8 | 7,770 | 0 | 0 | 0 | history from before the series was added was never loaded: about 100 bars per timeframe are there and identical. NOT A FAULT IN A STORED BAR. |
+| VIX (tool now reads `VIX_F7`), 5 lines | 5 | 1,180 | 422 | 5,468 | 3 | the stored bars of 9 to 15 Dec came from the contract before the rename; the tool compares them with the new contract. Two contracts, two prices (largest 1.93). |
+| DXY (tool now reads `DXY_H7`), 3 lines | 3 | 2,545 | 0 | 594 | 0 | the same, plus a real gap of 2,417 one-minute bars between the old name going quiet and the new name being set. |
+| **total** | **43** | **12,962** | **422** | **6,081** | **3** | = the summary line of the tool |
+
+- **MY C2 READING STANDS IN ITS CAUSE AND WAS WRONG IN ITS END:** the jump of 16 Dec is the renamed contracts and the
+  new series, to the last bar. But "it wears off by itself within 7 days" is true only of the 7-day window. The
+  tool's other window is the newest 300 bars per timeframe, and UST10Y is 199 bars short on 4h and 53 short on 1d:
+  **`mt5_outside_witness` stays RED for weeks** unless that history is loaded. A watcher that is red for a known
+  reason for weeks hides the next real fault.
+- **The compare tool's version change (1.1.1 to 1.1.3) is not needed to explain any line.** That is arithmetic, not a
+  test of the tool.
+- **NOT DONE, NOT GIVEN:** no repair. `mt5_repair.py` SETS a window to what MT5 holds: it would also overwrite the
+  old-contract VIX and DXY bars with the new contract's prices. Whether a stored old-contract bar is wrong is a
+  decision, not a fault (a stitched front-month series has a seam at the roll). Filling the MISSING bars only
+  (UST10Y's history, DXY's gap, the one-hour hole) is a different act and the tool as written does not offer it:
+  read its code before promising anything. Writes rows; his word and a fresh backup first.
+- **Today's candles are not touched by any of this** (C1: 31 of 31 symbols in real time).
+
+### BLOCK C1 — Linux, READ-ONLY, word for word
+
+```
+cd /srv/brotherbot && echo "== C1: do the candles arrive in real time (READ-ONLY; takes about 80 seconds) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)" ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; Q="select symbol || '|' || to_char(max(ts) at time zone 'UTC','DD HH24:MI') || '|' || extract(epoch from (now()-max(ts)))::int from candles where tf='1m' and ts > now() - interval '3 days' group by symbol order by max(ts) desc, symbol" ; a="$(P -Atc "$Q" 2>&1)" ; echo "first read taken $(date -u +%H:%M:%S), waiting 75 seconds" ; sleep 75 ; b="$(P -Atc "$Q" 2>&1)" ; echo "second read taken $(date -u +%H:%M:%S)" ; echo "-- 1 the newest CLOSED 1m bar of every symbol (a bar is named by its opening minute, so 1 to 3 minutes old is real time) --" ; { echo "$a" ; echo "==" ; echo "$b" ; } | awk -F'|' '$0=="=="{s=1;next} NF!=3{print "  NOT A ROW: " substr($0,1,160);next} s==0{t[$1]=$2;g[$1]=$3;next} {n++; adv="no"; if($2!=t[$1]){adv="yes";m++}; if($3<=240)f++; printf "  %-12s newest %s UTC   age %6ds   75 s earlier: %s, age %6ds   moved on: %s\n",$1,$2,$3,(t[$1]==""?"none":t[$1]),g[$1],adv} END{printf "symbols with 1m bars in the last 3 days: %d   newest bar under 4 minutes old: %d   moved on to a newer bar inside the 75 s: %d\n",n,f,m}' ; echo "-- 2 the 15m bars --" ; P -Atc "select 'symbols with 15m bars in the last 3 days: ' || count(*) || '   newest bar under 32 minutes old: ' || count(*) filter (where age <= 1920) || '   oldest: ' || coalesce((array_agg(symbol || ' ' || (age/60) || ' min' order by age desc))[1], 'none') from (select symbol, extract(epoch from (now()-max(ts)))::int as age from candles where tf='15m' and ts > now() - interval '3 days' group by symbol) x" 2>&1 | cut -c1-300 ; echo "-- 3 what the platform's own watchers say --" ; w="$(P -Atc "select name || ' · ' || status || ' · ' || to_char(last_run_at at time zone 'UTC','HH24:MI') || ' UTC · ' || left(detail, 260) from engineering_checks where name in ('candle_freshness','mt5_outside_witness') order by name" 2>&1 | cut -c1-380)" ; echo "${w:-NO ROW for candle_freshness or mt5_outside_witness}" ; echo "== C1 done =="
+```
+
+### BLOCK C2 — Linux, READ-ONLY, word for word
+
+```
+cd /srv/brotherbot && echo "== C2: the outside witness day by day: when did its counts jump (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "received (UTC) | login | tool | series | differ | compared | missing | extra | different | shifted | clock | windows" ; w="$(P -Atc "select to_char(received_at at time zone 'UTC','MM-DD HH24:MI') || ' | ' || mt5_login || ' | ' || tool_version || ' | ' || series || ' | ' || n_differences || ' | ' || bars_compared || ' | ' || missing || ' | ' || extra || ' | ' || different || ' | ' || shifted || ' | ' || clock_status || ' | ' || left(windows::text, 90) from compare_reports order by received_at desc limit 16" 2>&1 | cut -c1-260)" ; echo "${w:-NO ROWS in compare_reports}" ; echo "rows in all: $(P -Atc "select count(*) || '   first ' || coalesce(to_char(min(received_at) at time zone 'UTC','YYYY-MM-DD HH24:MI'),'none') || '   newest ' || coalesce(to_char(max(received_at) at time zone 'UTC','YYYY-MM-DD HH24:MI'),'none') from compare_reports" 2>&1 | cut -c1-160)" ; echo "== C2 done =="
+```
+
+### BLOCK C3 — Windows, READ-ONLY, word for word
+
+```
+$f='C:\brotherbot\compare_daily.txt'; "== C3: which series differ in the outside witness's last run (READ-ONLY) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; if(-not (Test-Path $f)){ 'NOT THERE: '+$f } else { $i=Get-Item $f; 'file written '+$i.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC   '+$i.Length+' bytes'; $n=0; $k=0; foreach($l in (Get-Content $f -Encoding UTF8)){ $k++; $s=((''+$l) -replace '[^\x20-\x7E]+','|'); if(($s -match '^== ') -or ($s -match '^(series |bars compared )') -or ($s -match 'CLOCK:|OVERALL VERDICT|^report:') -or ($k -le 3)){ $s.Substring(0,[Math]::Min(200,$s.Length)) } elseif($s -match 'compared \d+.*MISSING \d+.*DIFFERENCES'){ $n++; '   '+$s.Substring(0,[Math]::Min(230,$s.Length)) } }; 'lines in the file: '+$k+'   series lines with DIFFERENCES printed: '+$n }; '== C3 done ==';
+```

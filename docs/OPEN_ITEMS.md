@@ -1,3 +1,20 @@
+## 2026-12-16 (window S, 12:42 UTC) — CANDLES ARRIVE IN REAL TIME. THE OUTSIDE WITNESS IS RED: 43 OF 310 SERIES, ALL NAMED, AND IT WILL STAY RED FOR WEEKS UNLESS UST10Y'S HISTORY IS LOADED.
+
+- **WITNESSED (his pastes C1, C2, C3; blocks file, last section):** 31 of 31 symbols' closed 1m bars reach the
+  platform about 30 to 105 seconds after the close. The 43 differing series add up to the tool's own totals:
+  27 ordinary symbols with one hole of about 56 one-minute bars each (1,467 bars; a real gap, most likely 9 Dec,
+  the day NOT SEEN); UST10Y 7,770 bars of history never loaded (new series, no stored bar wrong); VIX 5,468 and
+  DXY 594 bars DIFFERENT because the stored bars are the contract before the rename; DXY a real gap of 2,417
+  one-minute bars at the rename.
+- **OPEN, his decision:** (a) load UST10Y's history and fill the DXY gap and the one-hour hole (MISSING bars only;
+  `mt5_repair.py` as written SETS a window and would also overwrite — read its code first; writes rows, fresh
+  backup, his word); (b) whether old-contract VIX and DXY bars stay as stored (my recommendation: they stay; a
+  front-month series has a seam at the roll); (c) until (a), `mt5_outside_witness` is RED for a known reason and
+  hides the next real fault.
+- **TO WATCH, no build:** the 17 Dec run (02:14 UTC). If the 27 ordinary lines are gone, the hole was 9 Dec.
+- **MY OWN ERROR, corrected to him:** "wears off within 7 days" was true of one of the tool's two windows only.
+- PR 205 (documents) merged on his word 12:22:09 UTC, `26a7ff2`; the Terminal note of 12:22 is in the blocks file.
+
 ## 2026-12-16 (window S, 12:06 UTC) — DB-12 CLOSED IN ITS FIRST HALF: THE NIGHTLY BACKUP HAS A COPY ON THE SECOND SERVER, WITNESSED BY THE PLATFORM'S OWN WATCHER (GREEN). A NIGHT IS NOT YET SEEN.
 
 - **DONE AND WITNESSED (his pastes K1 to K7, 11:37 to 12:05 UTC; blocks file, last section):** the backup key may
