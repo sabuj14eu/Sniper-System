@@ -2275,6 +2275,13 @@ contract rename (6,062 different, 422 extra, DXY 2,545 missing). Nothing repaire
 decisions are at the top of OPEN_ITEMS. **Law: A COMPARE TOOL WITH TWO WINDOWS HEALS AT TWO SPEEDS. BEFORE SAYING
 "IT WEARS OFF", NAME THE SLOWEST WINDOW.**
 
+**13:06 UTC, 16 Dec — 5.284 BUILT (NOT MERGED): HOLES ARE FILLED, AND ONLY HOLES.** PR 206 merged on his word
+(`cf118ea`). His order: "fill missing bars only … solve permanetly". Cause read in the code: the reporter re-sends
+its newest 100 bars and nothing looks back. Built: the ingest's `only_missing` (receiver-side, cannot overwrite)
+and `mt5_fill.py`. The box is still **5.283 / `5724efd`**. Next, each on his word: merge, D13, then the Windows
+blocks F2 to F4 written from F1's paste. **Law: A TOOL THAT SETS A WINDOW IS NOT A TOOL THAT FILLS A HOLE. WHEN
+THE ORDER IS "ADD ONLY", THE RECEIVER MUST BE THE ONE THAT REFUSES TO OVERWRITE.**
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

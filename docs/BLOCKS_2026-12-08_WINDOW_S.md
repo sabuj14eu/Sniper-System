@@ -3300,3 +3300,50 @@ cd /srv/brotherbot && echo "== C2: the outside witness day by day: when did its 
 ```
 $f='C:\brotherbot\compare_daily.txt'; "== C3: which series differ in the outside witness's last run (READ-ONLY) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; if(-not (Test-Path $f)){ 'NOT THERE: '+$f } else { $i=Get-Item $f; 'file written '+$i.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC   '+$i.Length+' bytes'; $n=0; $k=0; foreach($l in (Get-Content $f -Encoding UTF8)){ $k++; $s=((''+$l) -replace '[^\x20-\x7E]+','|'); if(($s -match '^== ') -or ($s -match '^(series |bars compared )') -or ($s -match 'CLOCK:|OVERALL VERDICT|^report:') -or ($k -le 3)){ $s.Substring(0,[Math]::Min(200,$s.Length)) } elseif($s -match 'compared \d+.*MISSING \d+.*DIFFERENCES'){ $n++; '   '+$s.Substring(0,[Math]::Min(230,$s.Length)) } }; 'lines in the file: '+$k+'   series lines with DIFFERENCES printed: '+$n }; '== C3 done ==';
 ```
+
+---
+
+## 16 Dec 2026, 12:49 to 13:06 UTC — PR 206 MERGED · WHY A HOLE STAYS · 5.284 BUILT: `mt5_fill.py` AND THE RECEIVER'S `only_missing` RULE
+
+**His word (after the C3 read):** "merge 206 and fill missing bars only sir please solve permanetly this bar
+problem.thanks"
+
+- **PR 206 merged** on that word, 12:49:20 UTC, `cf118ea`, both checks green, documents only.
+- **Root cause, read in the code:** `mt5_reporter.report_candles` calls `_push_rates(symbol, tf, 100)` every
+  cycle; nothing else looks back. A silence longer than 100 bars of a timeframe leaves a hole for good; a new
+  series starts with 100 bars (C3: UST10Y `identical 100` to `104` on every timeframe). `mt5_repair.py` SETS a
+  window (overwrite and remove, archived): there was no fill-only path at all. I had read only its header before;
+  its code confirms it.
+- **Built (5.284, CHANGELOG top entry; not merged, not deployed):** the ingest takes `only_missing` and then
+  stores a bar only where no row is held (enforced at the receiver, race path included); `mt5_fill.py` 1.0.0
+  reads as the daily comparison reads, fills a hole only when the stored series beside it equals MT5's on one
+  side (4 of the nearest 5 held bars), leaves holes among bars that differ, leaves a range with SHIFTED rows
+  whole, never writes without CLOCK AGREE or to a build that does not answer `only_missing: true`, reads each
+  bar from MT5 twice, reads the platform back, and lists every filled bar in a CSV.
+- **What I expect on his box, said before it is seen:** to fill, about 1,467 (the one-hour hole, 27 series),
+  7,770 (UST10Y) and most of DXY's 2,545; to leave, VIX 1m's whole 7-day range (the comparison found 3 SHIFTED
+  rows there) and the missing bars standing among old-contract bars. If the dry run says something else, the dry
+  run is right and this line is wrong.
+- **Checks:** `tests/test_candle_fill_5284.py` 21 passed; full suite 3067 passed, 50 skipped (13:06 UTC); after
+  that one test argument changed (a test left a CSV in the repo folder) and the three candle test files were
+  re-run, 75 passed. Served sha256 of `mt5-fill.py` read from a local copy of the app:
+  `de424ce3034c59e30f52c07e242c5195fbaac28eef2912ae53cb48972286ce06` = the repo file.
+- **Blocks:** F1 (Windows, read-only) tested in the stand-in PowerShell with a planted key and password line:
+  printed 0 times. D13 tested in the docker stand-in: a normal run, a wrong version pulled, a wrong branch and a
+  box on 5.282 (the last three STOP). The stand-in has no app on port 8000, so D13's hash line was checked
+  separately against a local copy of the app.
+- **The order, each on his word:** merge → D13 (restarts app and sweeper) → F2 fetch the tool and DRY RUN → F3
+  apply → F4 put the fill in front of the daily comparison. F2 to F4 are NOT WRITTEN yet: they depend on what F1
+  shows.
+
+### BLOCK F1 — Windows, READ-ONLY, word for word
+
+```
+$d='C:\brotherbot'; $m={ param($t) (("$t" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_***') -replace '(KEY|SECRET|TOKEN|PASSWORD)(\s*[=:]\s*)\S+','$1$2***') }; "== F1: before the fill tool (READ-ONLY) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; "-- 1. the tool files --"; foreach($f in 'mt5_fill.py','mt5_compare.py','mt5_repair.py','mt5_reporter.py'){ if(Test-Path "$d\$f"){ $f+'  sha256 '+(Get-FileHash "$d\$f" -Algorithm SHA256).Hash.ToLower()+'  written '+(Get-Item "$d\$f").LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC' } else { $f+'  NOT THERE' } }; "-- 2. the two tasks --"; foreach($t in 'BBRepair','BBCompareDaily'){ $t; schtasks /Query /TN $t /V /FO LIST 2>&1 | Select-String 'Status|Last Run Time|Last Result|Next Run Time|Task To Run|Run As User|Logon Mode|Schedule Type|Start Time' | ForEach-Object { '  '+(& $m $_.Line) } }; "-- 3. the two run files (keys masked) --"; foreach($c in 'compare_daily.cmd','repair_run.cmd'){ '['+$c+']'; if(Test-Path "$d\$c"){ Get-Content "$d\$c" | ForEach-Object { '  '+(& $m $_) } } else { '  NOT THERE' } }; "-- 4. python and the terminals --"; 'python311 there: '+(Test-Path 'C:\Program Files\Python311\python.exe'); Get-Process terminal64 -ErrorAction SilentlyContinue | ForEach-Object { '  terminal64 pid '+$_.Id+' session '+$_.SessionId+'  '+$_.Path }; "== F1 done ==";
+```
+
+### BLOCK D13 — Linux, RESTARTS app and sweeper, only after the merge, word for word
+
+```
+cd /srv/brotherbot && echo "== D13: update the box to 5.284 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.283" ] || [ "$v" = "5.284" ] ; } && f="$HOME/applog-before-5.284.log" && { [ "$v" = "5.284" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.283 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && git pull --ff-only && grep -q 'VERSION = "5.284"' app/version.py && docker compose config -q < /dev/null && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "log limit  app $(docker inspect -f '{{.HostConfig.LogConfig}}' "$(docker compose ps -q app < /dev/null)" 2>&1)   sweeper $(docker inspect -f '{{.HostConfig.LogConfig}}' "$(docker compose ps -q sweeper < /dev/null)" 2>&1)" ; echo "-- the three agent files this box now serves (sha256) --" ; docker compose exec -T app python -c "import httpx; [print(' ', n, httpx.get('http://127.0.0.1:8000/downloads/' + n + '.sha256', timeout=30).text.strip()) for n in ('mt5-reporter.py', 'mt5-compare.py', 'mt5-fill.py')]" < /dev/null ; echo "fill-only rule in the running app: $(docker compose exec -T app python -c 'import inspect; from app.routers.webhooks import upsert_candles_report as f; print("only_missing" in inspect.signature(f).parameters)' < /dev/null 2>&1)" ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D13 done ==" ; } || echo "== D13 STOPPED: a check or a step above failed; nothing after it ran =="
+```

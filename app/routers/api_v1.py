@@ -601,6 +601,8 @@ class CandleBatch(BaseModel):
     tf: str = Field(pattern="^(1m|5m|15m|30m|1h|4h|1d)$")
     candles: list[dict]
     source: str = ""  # data provenance, e.g. "mt5:52834417"
+    # v5.284 — the fill tool: store a bar ONLY where no row is held at its time; a held row is never touched.
+    only_missing: bool = False
 
 
 class DepthProbe(BaseModel):
@@ -664,7 +666,17 @@ def candle_ingest(batch: CandleBatch, db: Session = Depends(get_db), user: User 
     # agent compares them against what it sent and warns — that gap is
     # what hid a one-hour clock error behind clean-looking logs.
     rep = upsert_candles_report(db, batch.symbol, batch.tf,
-                                batch.candles[:500], source=batch.source[:64])
+                                batch.candles[:500], source=batch.source[:64],
+                                only_missing=batch.only_missing)
+    if batch.only_missing and rep["stored"]:
+        # the platform's own record of a fill: who, which series, how many. The live push writes none
+        # (one a minute per series); a fill is rare and adds history, so it is written down.
+        from app.services.audit import audit
+
+        audit(db, "candles.fill",
+              "%s %s: %d missing bar(s) stored, %d already held and left as they were, source %s"
+              % (batch.symbol[:32], batch.tf, rep["stored"], rep["skipped_existing"], batch.source[:64] or "(none)"),
+              user_id=user.id, actor="api:mt5_fill", commit=False)
     db.commit()
     return {"ok": True, **rep}
 

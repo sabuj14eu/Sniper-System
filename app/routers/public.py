@@ -157,6 +157,9 @@ _AGENT_FILES = {
     # comparison, POSTs the window to /api/v1/market/candles/repair. Dry run
     # unless --apply --yes --actor --backup-file. No secret in it.
     "mt5-repair.py": ("agents/mt5_reporter/mt5_repair.py", "mt5_repair.py"),
+    # v5.284 — the fill tool: adds the bars MT5 holds and the platform does not, through the reporter's own
+    # route with `only_missing`. It cannot overwrite a held bar. Dry run unless --apply --yes. No secret in it.
+    "mt5-fill.py": ("agents/mt5_reporter/mt5_fill.py", "mt5_fill.py"),
     # MT5 calendar ACTUALS: the Python half (CSV -> platform) and the MQL5 Service that writes the CSV. Neither
     # holds a secret; the MQL5 file makes no network call and trades nothing.
     "mt5-calendar-push.py": ("agents/mt5_reporter/mt5_calendar_push.py", "mt5_calendar_push.py"),
@@ -268,6 +271,18 @@ def download_repair():
 @router.get("/downloads/mt5-repair.py.sha256")
 def download_repair_sha256():
     return _agent_sha256("mt5-repair.py")
+
+
+@router.get("/downloads/mt5-fill.py")
+def download_fill():
+    """`agents/mt5_reporter/mt5_fill.py`: reads MT5 (read-only calls) and adds
+    to the platform only the bars it does not hold. Dry run by default."""
+    return _agent_file("mt5-fill.py")
+
+
+@router.get("/downloads/mt5-fill.py.sha256")
+def download_fill_sha256():
+    return _agent_sha256("mt5-fill.py")
 
 
 @router.get("/downloads/sniper-executor.py")
