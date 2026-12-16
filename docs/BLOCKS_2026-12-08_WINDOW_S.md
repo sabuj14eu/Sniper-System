@@ -2488,3 +2488,375 @@ cd /srv/brotherbot && echo "== P1: the chart bridge (bid and ask), UST10Y, the o
   nothing stored · lines of a Python traceback are cut, only its last line shows · every line is cut at 400
   characters · logins other than the two named in the constitution print as `****` and four digits · it proves
   the bridge and the stored data; it CANNOT prove the two new routes, which are not on the box.
+
+## P1 READ BACK · 5.282 MERGED (`206f231`, 23:46:24 UTC 15 Dec) · BLOCK D11 (23:47 UTC)
+
+His words: "merge and give update command." Both `test` checks were success on head `de84f94` before the merge
+(pull request 202).
+
+**P1, his paste (bridge asked at 23:42:11 UTC; the header lines were not in the paste):**
+- **1-2 the bridge SENDS bid and ask, and the platform hands them on.** Raw keys: `ask, bid, closed_only, count,
+  forming_last, rows, spread, spread_points, status, symbol, tf, utc_normalized`. GOLD (asked as XAUUSD in the
+  reply) bid 3699.86 / ask 3699.93 / spread 0.07 / spread_points 7.0; EURUSD bid 1.07607 / ask 1.07608 / spread
+  1e-05. Platform view: `state LIVE`, the same bid, ask and spread, `last_ts 23:42:00`, `age_s 11`.
+  **The reply carries NO time of its own for bid and ask.** My block printed `keys that name a time:
+  ['spread_points']`: that is a FALSE HIT of my own test (the name ends in "ts"); no key names a time. What stands
+  for "current": the newest bar is the forming one of the asking minute, 11 s old, and its close equals the bid
+  (3699.86; 1.07607). A tick time is NOT SENT, so "current to the second" is NOT PROVEN.
+- **3 UST10Y is stored on every timeframe:** 1m 136 bars, newest 23:40 (2 min); 5m 107; 15m 102; 30m 101; 1h 100;
+  4h 100; 1d 100 (newest 14 Dec 22:00). Closes 104.2 to 108.9: a note price.
+- **4 DGS10:** 790 days stored, 2023-10-16 to 2026-12-14, 3.63 to 5.31, newest value 4.86, last fetch 22:50 UTC,
+  sources `FRED,TREASURY`, 0 values at 20 or more. (The 14 Dec value read 4.88 in an earlier read today: a later
+  fetch or the other source changed it; which one is NOT KNOWN until the route shows that row's source and
+  `revised`.)
+- **5 under the name US10Y:** 4,836 old note-price bars (15m 1664, 1h 1319, 4h 1330, 1d 523; newest 27 Aug) and 70
+  daily bars at a yield level (4.77 to 5.31, newest 14 Dec). The two are separable by level, as the rule says.
+- **6 accounts:** id 3 `52834417` heartbeat 1 min ago · id 5 `52901228` 0 min ago · **id 4 `52901228`, status
+  active, last heartbeat 2026-09-15 21:42 (131,159 min).** That dead row is the Terminal's `••••1228 OFFLINE`:
+  the V18 account itself reports. Changing row 4 changes a real row: his word first.
+- **7 signals in 14 days:** NO signal at all for NVDA, ANT or AAPL from any system. AUDUSD, GBPUSD, USDCAD,
+  USDCHF (and LTC, SOL) arrive only from system `NQ-EA`, none from v18. v18 heard: BTC 33, ETH 14, EURUSD 24,
+  GOLD 10, OIL 1, SILVER 12, US100 6, US30 9, USDJPY 10, XRP 10. **So the brain sends no Telegram message for
+  NVDA / ANT / those pairs because no v18 signal for them ever reaches it** (the brain messages only an approved
+  signal). Why the sensor sends none for them is the bot window's question.
+
+### BLOCK D11 — Linux box, updates to 5.282 (RESTARTS app and sweeper). Given 23:47 UTC; PASTED BACK (see below).
+
+```bash
+cd /srv/brotherbot && echo "== D11: update the box to 5.282 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.281" ] || [ "$v" = "5.282" ] ; } && f="$HOME/applog-before-5.282.log" && { [ "$v" = "5.282" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.281 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && git pull --ff-only && grep -q 'VERSION = "5.282"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- the two agent files this box now serves (sha256) --" ; docker compose exec -T app python -c "import httpx; [print(' ', n, httpx.get('http://127.0.0.1:8000/downloads/' + n + '.sha256', timeout=30).text.strip()) for n in ('mt5-reporter.py', 'mt5-compare.py')]" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D11 done ==" ; } || echo "== D11 STOPPED: a check or a step above failed; nothing after it ran =="
+```
+
+- **Correct output:** `running 5.281`, then `app 5.282  sweeper 5.282  head 206f231`, both hashes unchanged
+  (`0cbc25e1…`, `e75195d9…`), `Traceback lines since the restart: app 0  sweeper 0`, `== D11 done ==`.
+- **Tested** with the stand-ins and a local server, five situations (normal; run again; wrong branch; a pull with
+  no 5.282; a box on 5.280). It is D10 with the two version numbers moved (checked by diff).
+- **Next:** the acceptance block (the four proofs). The `terminal_evidence` part needs ONE real Ask-AI call with
+  his own model key (one call of his daily limit, one row in his chat history): named in that block.
+
+## D11 READ BACK · BLOCK A1, THE ACCEPTANCE OF 5.282 (23:55 UTC, 15 Dec)
+
+**D11, his paste:** `app 5.282  sweeper 5.282  head 206f231` · `mt5-reporter.py 0cbc25e1…` · `mt5-compare.py
+e75195d9…` · `Traceback lines since the restart: app 0  sweeper 0` · `== D11 done ==`. **5.282 is on the box.**
+Suite on the merged head before this commit: 3041 passed, 50 skipped (23:54 UTC).
+
+### BLOCK A1 — Linux box. PART 1 MAKES ONE REAL ASK-AI CALL AND STORES ONE CHAT TURN; parts 2 to 4 are read-only. Given 23:55 UTC; PASTED BACK (see below).
+
+```bash
+cd /srv/brotherbot && echo "== A1: acceptance of 5.282 (part 1 makes ONE real Ask-AI call and stores ONE chat turn; parts 2 to 4 are READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import AIChatTurn, AIModelKey\nfrom app.models.user import User\nfrom app.services import ai_chart as ac\ndb = SessionLocal()\nm = db.query(AIModelKey).filter(AIModelKey.enabled.is_(True), AIModelKey.key_enc != "", AIModelKey.deleted_at.is_(None)).order_by(AIModelKey.last_used_at.desc().nullslast(), AIModelKey.id.desc()).first()\ntext = "ACCEPTANCE TEST OF SIGNALMESH 5.282. This text is not a market reading and holds no market data. If you can read it, begin your answer with the words: REPORT RECEIVED 5282."\nchart = {"terminal_evidence": {"method_version": "acceptance-test-5282", "as_of": dt.datetime.now(dt.timezone.utc).isoformat(), "text": text}}\nif m is None:\n    print("1. NO enabled model with a stored key: the call cannot be made, so READ cannot be proven here")\n    print("   the reader alone says:", ac.te_view(ac.read_terminal_evidence(chart)))\nelse:\n    u = db.get(User, m.user_id)\n    print("1. ONE real Ask-AI call with the stored model:", m.provider, m.model, "  calls today before:", ac.calls_today(db, m.id), "of", m.daily_limit)\n    v = ac.ask(db, u, m, "Acceptance test. Did you receive a Terminal report? Quote its first sentence. Give no trade plan.", "GOLD", "15m", "acceptance-5282", chart)\n    print("   turn", v.get("id"), " status", v.get("status"), " error", (v.get("error") or "none")[:120])\n    print("   terminal_evidence in the answer:", v.get("terminal_evidence"))\n    print("   the model answered:", (v.get("answer") or "")[:300].replace(chr(10), " | "))\n    print("   plan:", v.get("plan"), "  plan_allowed:", v.get("plan_allowed"))\n    t = db.get(AIChatTurn, v.get("id")) if v.get("id") else None\n    k = ((t.context or {}).get("terminal_evidence") or {}) if t else {}\n    print("   stored with the turn: prompt_version", (t.prompt_version if t else None), " method", k.get("method_version"), " as_of", k.get("as_of"), " state", k.get("state"), " chars", k.get("chars"), " read", k.get("read"), " stored text equals the sent text:", k.get("text") == text)\n    print("   calls today after:", ac.calls_today(db, m.id))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-600 ; docker compose exec -T app python -c $'import httpx, datetime as dt\nfrom app.config import get_settings\nfrom app.database import SessionLocal\nfrom app.models.trading import Candle\nfrom app.services.bridge import fetch_chart_candles\nfrom app.services.bridge_config import resolve\nH = {"X-Brain-Secret": get_settings().brain_webhook_secret}\nB = "http://127.0.0.1:8000/api/v1/macro/"\nr = httpx.get(B + "yield-history", params={"symbol": "US10Y", "days": 90}, headers=H, timeout=30)\nprint("2. GET /api/v1/macro/yield-history?symbol=US10Y&days=90 -> http", r.status_code)\nj = r.json() if r.status_code == 200 else {}\nrows = j.get("rows") or []\nvals = [x["value"] for x in rows]\nprint("   rule", j.get("rule"), " series", j.get("series"), " unit", j.get("unit"), " state", j.get("state"), " count", j.get("count"), " window", j.get("window"))\nprint("   newest", j.get("newest"))\nprint("   lowest", (min(vals) if vals else None), " highest", (max(vals) if vals else None), " refused_not_a_yield", j.get("refused_not_a_yield"), " sources", sorted({x["source"] for x in rows}), " revised rows", sum(1 for x in rows if x["revised"]))\nprint("   weekdays with no observation (listed, never filled):", j.get("no_observation_weekdays"))\nprint("   not published yet:", j.get("not_published_yet"))\nprint("   weekend dates among the rows:", [x["date"] for x in rows if dt.date.fromisoformat(x["date"]).weekday() > 4] or "none")\nfor x in rows[:2] + rows[-3:]:\n    print("   row", x["date"], x["value"], x["unit"], x["source"], " first stored", x["first_seen_at"], " last confirmed", x["last_seen_at"], " revised", x["revised"])\nr2 = httpx.get(B + "yield-history", params={"symbol": "UST10Y"}, headers=H, timeout=30)\nprint("3. the same route asked for the NOTE (symbol=UST10Y) -> http", r2.status_code, r2.text[:150])\nr3 = httpx.get(B + "readings", headers=H, timeout=30)\nus = [x for x in (r3.json().get("rows") or []) if x.get("symbol") == "US10Y"] if r3.status_code == 200 else []\nu = us[0] if us else {}\no = u.get("official") or {}; n = u.get("note_price") or {}; nb = n.get("bars") or {}; ob = u.get("own_bars") or {}\nprint("   macro/readings US10Y -> http", r3.status_code, " official:", o.get("series"), o.get("value"), o.get("unit"), "as of", o.get("as_of"), o.get("state"))\nprint("   macro/readings US10Y own_bars:", ob.get("state"), "-", (ob.get("why") or "")[:160])\nprint("   macro/readings US10Y note_price:", n.get("symbol"), nb.get("state"), " newest bar", nb.get("newest_bar"), " age_min", nb.get("age_min"))\ndb = SessionLocal()\nc = db.query(Candle).filter(Candle.symbol == "UST10Y", Candle.tf == "15m").order_by(Candle.ts.desc()).first()\nprint("   newest stored UST10Y 15m bar:", ((c.close, str(c.ts)) if c else "NONE"), " (a PRICE; the yield rows above are all under 20)")\nk = resolve(db)\nd = fetch_chart_candles("GOLD", "1", 3, url=k["url"], key=k["key"])\nprint("4. the bridge through the platform, GOLD: state", d.get("state"), " symbol", d.get("symbol"), " bid", d.get("bid"), " ask", d.get("ask"), " spread", d.get("spread"), " newest bar", d.get("last_ts"), " age_s", d.get("age_s"), " fetched", d.get("fetched_at"), " error", (str(d.get("error"))[:90] or "none"))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-600 ; echo "== A1 done =="
+```
+
+- **What it proves, one part per point he listed:** 1 a `terminal_evidence` report goes through the real ask
+  function to his own stored model and comes back `read: True`, with the stored copy equal to what was sent · 2
+  the yield-history route answers on the box with the stored DGS10 rows · 3 the same route refuses `UST10Y`, the
+  readings show the yield and the note under their own names, and the newest stored UST10Y bar is a price · 4
+  the bridge's bid, ask and spread as the platform hands them on.
+- **What part 1 writes and spends, said before he runs it:** one call to his own model provider (one of the
+  model's daily limit; the provider bills it), one row in `ai_chat_turns` in thread `acceptance-5282` (it shows
+  in his Ask-AI history), one line in the AI ledger, the model's last-used time. The question and the usual chart
+  data for GOLD (candles, bias, news) leave the box to that provider, as on every Ask-AI question. The report
+  text is a plainly named test sentence, NOT market data. If no enabled model with a key is stored, part 1 says
+  so and proves nothing.
+- **Correct output:** part 1 `status OK`, `'read': True, 'chars': 172`, an answer that begins with or quotes
+  `REPORT RECEIVED 5282`, `plan: None`, `prompt_version chartchat-v1+te1`, `stored text equals the sent text:
+  True` · part 2 `http 200`, `series DGS10  unit percent`, `count` about 60, lowest and highest between 3 and 6,
+  `refused_not_a_yield 0`, `weekend dates among the rows: none` · part 3 `http 400`, `own_bars: NONE - … is
+  note-price`, `note_price: UST10Y LIVE` · part 4 `state LIVE` with bid, ask, spread.
+- **Tested** with stand-ins (the real ask function, the real route on a local server, a fake bridge): a provider
+  that answers (read True, stored text equal); a provider that refuses (status ERROR, read False, "the provider
+  did not answer"); no model stored; bridge down; platform not answering (one error line, nothing invented).
+  Planted keys (provider, bridge, brain secret) printed 0 times. **What the stand-in could not test: his real
+  provider's answer.** In the refusing case my test sent ONE real request with a planted fake key to the
+  provider named in the stand-in row; it answered 401. Named here because it left this machine.
+- **What it hides:** traceback lines are cut to their last line; lines are cut at 600 characters; the model's
+  answer at 300; it reads the brain secret and the bridge key from the settings to make its calls and never
+  prints them.
+
+## A1 READ BACK: POINTS 2, 3, 4 PROVEN ON THE BOX; POINT 1 NOT PROVEN (NO MODEL KEY) · BLOCK A2 · THE NOTE FOR THE TERMINAL (00:00 UTC, 16 Dec)
+
+**His paste of A1 (box clock 23:56:50 UTC 15 Dec, head `206f231`, app 5.282), read against his four acceptance points:**
+
+| his point | what the box printed | verdict |
+|---|---|---|
+| 1. actual terminal_evidence ingestion | `NO enabled model with a stored key: the call cannot be made`; the reader alone: `read False, chars 172, sent_chars 172, truncated False, state LIVE, age_min 0` | **NOT PROVEN.** The platform read and measured the report; no model was called, so `read: true` was never seen on the box. No chat turn was stored. |
+| 2. actual historical US 10Y yield retrieval | `http 200`, `yield-history-v1`, `series DGS10 unit percent state MEASURED count 61`, window 2026-09-16 → 2026-12-15, newest 2026-12-14 = 4.86 FRESH, lowest 4.84, highest 5.31, sources FRED and TREASURY, 0 revised, each row with first stored / last confirmed | **PROVEN** |
+| handles missing observations and weekends | `weekdays with no observation: 2026-10-12, 2026-11-11, 2026-11-26` (listed, never filled), `not published yet: 2026-12-15`, `weekend dates among the rows: none` | **PROVEN** (the three dates are weekdays without an observation; WHY they have none is not printed by the block) |
+| 3. separation of yield and instrument price | the same route for `UST10Y` → `http 400 no official yield history under 'UST10Y'`; `refused_not_a_yield 0`; `macro/readings` US10Y official `DGS10 4.86 percent`, own_bars `NONE … note-price … excluded, never converted`, note_price `UST10Y LIVE` newest bar 23:30 UTC; newest stored UST10Y 15m close `107.162` | **PROVEN** |
+| 4. actual bid/ask from the bridge | GOLD `state LIVE bid 3696.27 ask 3696.32 spread 0.05`, newest bar 23:56:00, age 58 s, fetched 23:56:58 UTC | **PROVEN** (second witness after P1; the bridge sends no tick time, so the age of the quote itself is NOT KNOWN) |
+
+- **Why point 1 failed, as far as it is known:** the block's query (enabled, key stored, not deleted) found no row in
+  `ai_model_keys`. Whether the table is empty, or holds rows that are disabled, deleted or keyless, was NOT
+  PRINTED by A1 — block A2 prints it (counts and rows, never a key).
+- **What point 1 needs:** a model with his own key, added in the Terminal's Ask AI panel (the routes are
+  `/ai/models.json`, called by the Terminal on the same site; which button on which screen I have NOT SEEN). The
+  key goes into that form only, never into chat. Then A2.
+- **In the tests** (stand-in model, `tests/test_terminal_evidence_and_yield_5282.py`) `read` is true and the stored
+  text equals the sent text. A test is not the box.
+
+### BLOCK A2 — Linux box. MAKES ONE REAL ASK-AI CALL AND STORES ONE CHAT TURN when a model with a key exists; otherwise read-only. Given 00:00 UTC; PASTED BACK (see below).
+
+```
+cd /srv/brotherbot && echo "== A2: acceptance point 1 again (makes ONE real Ask-AI call with your stored model and stores ONE chat turn; nothing else is written) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import AIChatTurn, AIModelKey\nfrom app.models.user import User\nfrom app.services import ai_chart as ac\ndb = SessionLocal()\nR = db.query(AIModelKey).order_by(AIModelKey.id).all()\nprint("0. rows in ai_model_keys:", len(R), " deleted:", sum(1 for x in R if x.deleted_at), " enabled:", sum(1 for x in R if x.enabled and not x.deleted_at), " holding a key:", sum(1 for x in R if x.key_enc and not x.deleted_at), " (no key is printed)")\nfor x in R:\n    print("   row", x.id, x.provider, x.model, " enabled", x.enabled, " key stored", bool(x.key_enc), " deleted", bool(x.deleted_at), " last test:", (x.last_test or "never"), " last used:", str(x.last_used_at)[:16])\nm = db.query(AIModelKey).filter(AIModelKey.enabled.is_(True), AIModelKey.key_enc != "", AIModelKey.deleted_at.is_(None)).order_by(AIModelKey.last_used_at.desc().nullslast(), AIModelKey.id.desc()).first()\ntext = "ACCEPTANCE TEST OF SIGNALMESH 5.282. This text is not a market reading and holds no market data. If you can read it, begin your answer with the words: REPORT RECEIVED 5282."\nchart = {"terminal_evidence": {"method_version": "acceptance-test-5282", "as_of": dt.datetime.now(dt.timezone.utc).isoformat(), "text": text}}\nif m is None:\n    print("1. NO enabled model with a stored key: the call cannot be made, so READ cannot be proven here")\n    print("   the reader alone says:", ac.te_view(ac.read_terminal_evidence(chart)))\nelse:\n    u = db.get(User, m.user_id)\n    print("1. ONE real Ask-AI call with the stored model:", m.provider, m.model, "  calls today before:", ac.calls_today(db, m.id), "of", m.daily_limit)\n    v = ac.ask(db, u, m, "Acceptance test. Did you receive a Terminal report? Quote its first sentence. Give no trade plan.", "GOLD", "15m", "acceptance-5282", chart)\n    print("   turn", v.get("id"), " status", v.get("status"), " error", (v.get("error") or "none")[:120])\n    print("   terminal_evidence in the answer:", v.get("terminal_evidence"))\n    print("   the model answered:", (v.get("answer") or "")[:300].replace(chr(10), " | "))\n    print("   plan:", v.get("plan"), "  plan_allowed:", v.get("plan_allowed"))\n    t = db.get(AIChatTurn, v.get("id")) if v.get("id") else None\n    k = ((t.context or {}).get("terminal_evidence") or {}) if t else {}\n    print("   stored with the turn: prompt_version", (t.prompt_version if t else None), " method", k.get("method_version"), " as_of", k.get("as_of"), " state", k.get("state"), " chars", k.get("chars"), " read", k.get("read"), " stored text equals the sent text:", k.get("text") == text)\n    print("   calls today after:", ac.calls_today(db, m.id))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-600 ; echo "== A2 done =="
+```
+
+- **What it does:** line 0 prints how many rows `ai_model_keys` holds (deleted, enabled, holding a key) and each
+  row's id, provider, model name, enabled, key stored yes/no, last test, last use — never a key. Line 1 is A1's
+  part 1 unchanged.
+- **Correct output:** `holding a key: 1` or more, then `status OK`, `'read': True, 'chars': 172`, an answer that
+  begins with or quotes `REPORT RECEIVED 5282`, `plan: None`, `prompt_version chartchat-v1+te1`, `stored text
+  equals the sent text: True`.
+- **Tested** with the stand-ins: a stored model whose provider answers (read True, text equal, calls 0 → 1); no
+  model (line 0 all zeros, line 1 says the call cannot be made). The doubled paste parses and would make TWO calls.
+  **What the stand-in could not test: his real provider's answer.**
+- **What it hides:** traceback lines are cut to their last line; lines at 600 characters; the answer at 300.
+  **What leaves the box:** the question, the 172-character test text and the platform's GOLD 15m context, to his
+  own provider, once.
+- **My own slip while testing, 00:00 UTC:** I ran the seed script once without its database setting; it created a
+  stray `brotherbot.db` in my working copy (ignored by git, never committed). Deleted. Nothing on the box.
+
+### THE NOTE FOR THE TERMINAL WINDOW (`notes/terminal_15dec_f.txt` in the scratchpad, word for word)
+
+```
+FROM THE PLATFORM WINDOW - 15 Dec 2026 (23:59 UTC). Platform 5.282 is on the box (head 206f231). Answers to your four points of 15 Dec.
+
+1. FYI, nothing to answer.
+
+2. /ai/ask.json now reads chart.terminal_evidence {method_version, as_of, text}.
+   - The answer carries terminal_evidence: {read, chars, sent_chars, truncated, method_version, as_of, age_min, state, why}.
+   - read is true ONLY when a model answered the call that held the report. DISABLED, LIMIT or a provider error -> read false, with why.
+   - state: LIVE when as_of is 15 min old or less, STALE when older, UNKNOWN when as_of is missing, has no zone, or is more than 2 min ahead of the platform clock. A STALE or UNKNOWN report is still given to the model, labelled so.
+   - text is cut at 12,000 characters (truncated true, sent_chars = what you sent).
+   - Optional source, direction, confidence are handed on only if you send them; nothing is derived from the text.
+   - No terminal_evidence key in the request -> no such key in the answer, as before.
+   - The report never changes plan_allowed. Turns that held a report are stored with prompt version chartchat-v1+te1.
+   - WITNESSED on the box: the reader (172 chars, LIVE, read false). NOT WITNESSED on the box: a real model reading it - no enabled model with a stored key exists on the box (15 Dec 23:56 UTC). In tests with a stand-in model it reads true.
+
+3. US10Y history: GET /api/v1/macro/yield-history?symbol=US10Y&days=90 (days 1..400; same login as /api/v1/macro/readings).
+   - rows oldest first: {date, value, unit "percent", source, first_seen_at, last_seen_at, revised}. Series DGS10 (official 10-year yield).
+   - Also: state MEASURED|STALE|NO_DATA, newest {date, value, age_days, freshness}, no_observation_weekdays, not_published_yet, refused_not_a_yield.
+   - Weekends and holidays are NOT filled: a day with no observation has no row. Please do not carry a value forward as if published.
+   - WITNESSED 15 Dec 23:56 UTC: http 200, 61 rows 2026-09-16 to 2026-12-14, 4.84 to 5.31, newest 4.86 (14 Dec), holes 12 Oct, 11 Nov, 26 Nov, 0 weekend rows.
+   - symbol=UST10Y -> http 400. UST10Y is the 10-year NOTE's PRICE (about 107), pushed from MT5 since 15 Dec 23:05 UTC. It is never a yield: please never put it in a yield field. /api/v1/macro/readings US10Y now carries note_price {symbol UST10Y, meaning, bars}.
+
+4. Bid and ask: YES. /chart/candles.json hands on bid, ask, spread from the bot-box bridge. WITNESSED 15 Dec 23:56 UTC: GOLD bid 3696.27 ask 3696.32 spread 0.05, state LIVE.
+   - The bridge sends NO tick time. The age of bid/ask is NOT KNOWN from the payload; only the fetch time and the newest bar are.
+
+Nothing asked of you.
+```
+
+## A2 READ BACK: THE MODEL TABLE IS EMPTY · HIS WORD ON `mt5_accounts` ID 4 · BLOCK T1 (00:15 UTC, 16 Dec)
+
+- **His paste of A2 (box clock 00:11:16 UTC 16 Dec, head `206f231`, app 5.282):** `rows in ai_model_keys: 0  deleted: 0
+  enabled: 0  holding a key: 0`, then `NO enabled model with a stored key`. **Read:** no model was ever added on
+  this box (not a disabled or deleted one: none). Acceptance point 1 stays NOT PROVEN. It needs his own key in the
+  Terminal's Ask AI panel; nothing this window can do for him, and nothing false will stand in for it.
+- **A fact for the records, from the 00:08 UTC suite:** 3040 passed, 51 skipped, one more skip than at 23:54.
+  Witnessed alone: `tests/test_honest_words.py:45` skips "under 90 minutes into the UTC day". Not a fault.
+- **His word, same message:** "solve this sir mt5_accounts id 4 then any new note for terminal".
+- **What the repository already says about it (read now, not remembered):** this is audit item DB-07.
+  `scripts/dedupe_account_twins.py` records that on 1 and 3 Dec login …1228 sat on row 4 (last heartbeat 15 Sep)
+  and row 5 (the live one) and that **20 broker tickets were stored under BOTH rows** — one deal counted twice by
+  every page that sums trades. So "solve id 4" is two things, not one: (a) take row 4 out of use
+  (`status inactive`: the page's own Deactivate button on `/mt5`, audited with its actor; the row and its history
+  stay), (b) archive the doubled trade copies with the tool that exists (moves real rows; needs a fresh backup
+  and its `--expect` number). Neither is run on a document: T1 reads the live state first.
+- **What `inactive` changes, read in the code:** the sweeper's offline check and the engineering expected-set read
+  only `active` rows. `/api/v1/accounts` still returns the row, with `status: inactive` and `online: false` — so
+  whether the Terminal's `••••1228 OFFLINE` goes away depends on the Terminal reading `status`. That is the note
+  for the Terminal, to be written after the row is changed, not before.
+
+### BLOCK T1 — Linux box, READ-ONLY (the twin tool's dry run and three reads). Given 00:15 UTC; PASTED BACK (see below).
+
+```
+cd /srv/brotherbot && echo "== T1: the two rows of login 52901228 (READ-ONLY: a dry run, nothing changes) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; echo "1. the platform's own twin tool, dry run:" ; docker compose exec -T app python -m scripts.dedupe_account_twins --login 52901228 < /dev/null 2>&1 | cut -c1-300 | head -80 ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import CopierLink, MT5Account, Trade\nfrom app.models.user import AuditLog\ndb = SessionLocal()\nnow = dt.datetime.now(dt.timezone.utc)\nR = db.query(MT5Account).filter(MT5Account.login == "52901228").order_by(MT5Account.id).all()\nprint("2. rows carrying login 52901228:", len(R))\nfor a in R:\n    hb = a.last_heartbeat_at\n    if hb is not None and hb.tzinfo is None:\n        hb = hb.replace(tzinfo=dt.timezone.utc)\n    age = "never" if hb is None else str(int((now - hb).total_seconds() // 60)) + " min"\n    cl = db.query(CopierLink).filter((CopierLink.master_account_id == a.id) | (CopierLink.slave_account_id == a.id)).count()\n    q = db.query(Trade).filter(Trade.account_id == a.id)\n    lt = q.order_by(Trade.open_time.desc()).first()\n    print("   row", a.id, " user", a.user_id, " status", a.status, " online", a.is_online, " heartbeat age", age, " is_master", a.is_master, " offline_notified", a.offline_notified, " copier links", cl, " trades", q.count(), " newest trade opened", (str(lt.open_time)[:16] if lt else "none"), " row created", str(a.created_at)[:10])\nA = db.query(AuditLog).filter(AuditLog.action == "mt5_login_ambiguous")\nlast = A.order_by(AuditLog.id.desc()).first()\nprint("3. audit rows mt5_login_ambiguous (one a day while a report meets two rows):", A.count(), " newest:", (str(last.created_at)[:16] if last else "none"))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-400 ; echo "== T1 done =="
+```
+
+- **Correct output:** part 1 names `2 rows · LIVE row #5`, each row with status, last heartbeat and trade counts,
+  `tickets under BOTH rows: N`, a line per ticket, `would be archived: N`, `DRY RUN — nothing was changed` · part 2
+  one line per row (row 4: `online False`, a heartbeat age of about 131,000 min; `copier links` and `is_master`
+  decide whether deactivating is clean) · part 3 the count of ambiguity audit rows.
+- **Tested** with stand-ins on a seeded database: two rows with three doubled tickets (3 would be archived); a
+  copier link on the dead row (shown); one row only ("No (server, login) is registered on more than one row");
+  the tool missing from the image (its error line shows, parts 2 and 3 still print). The database file was
+  byte-identical before and after. The doubled paste parses and only prints twice.
+- **MY FAULT, FOUND IN THE TEST AND FIXED BEFORE GIVING:** my usual traceback filter drops lines that start with
+  four spaces — and the tool prints the row that is NOT live with six. The first version of this block hid the
+  very row the block is about. Part 1 now has no such filter (only a cut at 300 characters and 80 lines).
+- **What it hides:** part 1 past 80 lines and 300 characters; in parts 2 and 3 traceback lines are cut to their
+  last. It prints the login (one of the two the constitutions name), account names, user ids and broker tickets;
+  no password, no key.
+
+## T1 READ BACK: THE TWO ROWS BELONG TO TWO DIFFERENT USERS; NOTHING IS DOUBLED · BLOCK T2 (00:25 UTC, 16 Dec)
+
+**His paste of T1 (box clock 00:23:35 UTC 16 Dec, head `206f231`, app 5.282):**
+
+| | row 4 | row 5 |
+|---|---|---|
+| user | **4** | **14** |
+| name | `V18-AI` | `copy` |
+| status | active | active |
+| last heartbeat | 2026-09-15 21:42 UTC (131,200 min) | 00:22 UTC, online |
+| trades | 53 (52 closed, 1 pending), newest opened 26 Aug | 183 (181 closed, 1 pending), newest 15 Dec 01:47 |
+| copier links / is_master | 0 / False | 0 / False |
+| row created | 2026-08-07 | 2026-09-15 |
+
+- `tickets under BOTH rows: 0`, `would be archived: 0`. **The 20 doubled tickets the tool's own text records for
+  1 and 3 Dec are not there now.** Whether an archive run removed them or they were counted otherwise is NOT
+  KNOWN from this paste (`quarantined_rows` was not read). So half (b) of the plan — archive — has nothing to do.
+- One pending trade sits on the dead row: `trades.id 130`, ticket 1868995872, ETH BUY, pending, last touched not
+  recorded. No report will ever close it there. Named, NOT touched; what it should become is his decision.
+- `mt5_login_ambiguous` audit rows: 0 — as the code predicts, because the resolver works per user and each user
+  holds the login once.
+- **THE FINDING THAT CHANGES THE PLAN:** the rows are not one user's duplicate. Row 4 is user 4's registration of
+  the login (created 7 Aug); on 15 Sep, the minute row 4 went silent, row 5 was created under user 14 and the
+  reporter has fed that one since. `/api/v1/accounts` returns only the asking user's rows. So if the Terminal is
+  logged in as user 4 it sees row 4 (OFFLINE) and can NOT see row 5 at all; setting row 4 to `inactive` would
+  leave it with no V18 account, and its "V18 account connectivity — WARNING" would be about the wrong thing. If
+  it is logged in as user 14 it sees row 5 and row 4 is not its row. **Which user the Terminal's session belongs
+  to is NOT KNOWN** — P1 printed the rows without their users, and I read "dead duplicate" into them. That was an
+  inference from a missing column; T2 reads it.
+- **Nothing is changed.** Deactivating row 4 is held until T2 is read: it may be right, or the real fault may be
+  that two users each hold half of one system.
+
+### BLOCK T2 — Linux box, READ-ONLY. Given 00:25 UTC; PASTED BACK (see below).
+
+```
+cd /srv/brotherbot && echo "== T2: who owns which account row, and who is logged in (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import MT5Account, Trade\nfrom app.models.user import User, UserSession\ndb = SessionLocal()\nnow = dt.datetime.now(dt.timezone.utc)\ndef age(ts):\n    if ts is None:\n        return "never"\n    if ts.tzinfo is None:\n        ts = ts.replace(tzinfo=dt.timezone.utc)\n    m = int((now - ts).total_seconds() // 60)\n    return str(m) + " min" if m < 2880 else str(m // 1440) + " days"\nR = db.query(MT5Account).order_by(MT5Account.id).all()\nprint("1. every row of mt5_accounts:", len(R), " (login shown by its last 4 digits only)")\nfor a in R:\n    print("   row", a.id, " user", a.user_id, " login ..." + str(a.login)[-4:], " name", repr(a.account_name), " status", a.status, " online", a.is_online, " heartbeat", age(a.last_heartbeat_at), " trades", db.query(Trade).filter(Trade.account_id == a.id).count())\nids = sorted({a.user_id for a in R})\nprint("2. the users who own those rows (no name, no email):")\nfor u in db.query(User).filter(User.id.in_(ids)).order_by(User.id).all():\n    S = db.query(UserSession).filter(UserSession.user_id == u.id, UserSession.revoked.is_(False))\n    last = S.order_by(UserSession.last_seen_at.desc()).first()\n    print("   user", u.id, " role", u.role, " access", u.access_level, " approval", u.approval_status, " suspended", u.is_suspended, " created", str(u.created_at)[:10], " last login", age(u.last_login_at), " open sessions", S.count(), " newest session seen", age(last.last_seen_at if last else None))\nt = db.get(Trade, 130)\nprint("3. trades.id 130:", ("NOT FOUND" if t is None else " ".join(str(x) for x in ("account", t.account_id, "user", t.user_id, "ticket", t.ticket, t.symbol, t.direction, "status", t.status, "opened", str(t.open_time)[:16], "signal link", t.signal_id))))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-400 ; echo "== T2 done =="
+```
+
+- **Correct output:** part 1 every account row with its user, the login's last 4 digits, status, online and
+  heartbeat age · part 2 one line per owning user: role, access, last login, open sessions, how long ago the
+  newest session was seen (the user with a session seen minutes ago is the one using the site and the Terminal)
+  · part 3 the pending trade.
+- **Tested** on a seeded database (three rows, one session, the trade present and absent); file byte-identical
+  after; the doubled paste parses and only prints twice.
+- **What it hides / prints:** no name, no email, no phone, no password; logins by their last 4 digits; account
+  names as stored. Traceback lines are cut to their last; lines at 400 characters.
+
+## T2 READ BACK: THE LIVE V18 ACCOUNT REPORTS UNDER A SECOND USER THE OWNER'S LOGIN CANNOT SEE · HIS DECISION ASKED · A NOTE FOR THE TERMINAL (00:35 UTC, 16 Dec)
+
+**His paste of T2 (box clock 00:34:00 UTC 16 Dec):**
+
+| row | user | login | name | status | heartbeat | trades |
+|---|---|---|---|---|---|---|
+| 3 | 4 | …4417 | `V7-6 Agent` | active | 0 min, online | 190 |
+| 4 | 4 | …1228 | `V18-AI` | active | 91 days, offline | 53 |
+| 5 | 14 | …1228 | `copy` | active | 0 min, online | 183 |
+
+| user | role | access | created | last login | open sessions | newest session seen |
+|---|---|---|---|---|---|---|
+| 4 | superadmin | standard | 2026-07-28 | 6 days | 18 | 4 days |
+| 14 | user | full | 2026-09-15 | 91 days | 1 | 77 days |
+
+`trades.id 130`: account 4, user 4, ticket 1868995872, ETH BUY, pending, opened 2026-08-19 11:03, no signal link.
+
+- **Read:** since 15 Sep the V18 reporter has reported under user 14 — a user created that day, last logged in 91
+  days ago. Its heartbeat and 183 trades are on that user's row 5. User 4, the superadmin who owns V7's row and
+  the old V18 row, sees V7 online and V18 silent. The Terminal's page (`••••4417` up, `••••1228 OFFLINE`,
+  "PARTIAL") is exactly user 4's two rows and cannot be user 14's view (one row, online) — so the Terminal acts
+  as user 4. Two witnesses: his Readiness paste and this one.
+- **Not reliable in this paste, named:** "newest session seen" — `deps.py` sets `last_seen_at` on each request,
+  but whether a read-only request commits it I have NOT checked. It is not used for the conclusion above.
+- **NOT KNOWN:** why user 14 was made and the reporter pointed at its key on 15 Sep (the name `copy` suggests a
+  copier test; that is a guess and is labelled one). What else is stored under user 14 (36 columns in the models
+  point at a user) was not read.
+- **Three ways, his decision (nothing is run):**
+  1. **Give the V18 reporter a key of user 4** (Windows: one setting of service `BrotherBotReporterV18`, then a
+     restart). Row 4 comes alive, V18 shows online to him and the Terminal, new trades land under user 4. No row
+     is moved; undone by putting the old key back. Costs, said plainly: V18's trades from 15 Sep to about a week
+     ago stay under user 14 (kept, but not on his pages — the reporter re-sends only `BB_HISTORY_DAYS` = 7 days);
+     the restart also loads reporter 1.13.0 into that service, which still runs 1.12.1 in memory; row 5 then goes
+     silent and should be set inactive. **My recommendation.**
+  2. **Only set row 4 inactive.** The OFFLINE marker may go (if the Terminal reads `status`), and V18 stays
+     invisible to him. It tidies the display and leaves the fault. Not recommended.
+  3. **Move user 14's row and trades to user 4.** One user, whole history — and a move of real rows across 36
+     user-keyed columns, plus the key change of way 1 anyway. Not during the freeze; not recommended.
+- **Row 4 is unchanged. `trades.id 130` is unchanged.**
+
+### THE NOTE FOR THE TERMINAL WINDOW (`notes/terminal_16dec_a.txt` in the scratchpad, word for word)
+
+```
+FROM THE PLATFORM WINDOW - 16 Dec 2026 (00:35 UTC). About "Account heartbeat PARTIAL - ....1228 OFFLINE" on your Readiness page.
+
+1. Your reading is correct, not a display fault. /api/v1/accounts returns only the rows of the logged-in platform user.
+   The platform user your requests act as holds two rows: ....4417 (online) and ....1228 (no heartbeat since 2026-09-15 21:42 UTC).
+2. The V18 account itself IS reporting (heartbeat 0 min at 00:34 UTC, 16 Dec) - under a DIFFERENT platform user, created 15 Sep.
+   Your session cannot see that row, so for you V18 has no live account. Witnessed on the box 16 Dec 00:23 and 00:34 UTC.
+3. Nothing is changed on the platform yet. Which user should own the V18 account is Shyam's decision.
+4. Please keep showing OFFLINE as you do. Do not hide the row and do not infer V18 is healthy from anything else.
+5. Each row carries "status" (active | inactive | error). If a row is later set to inactive, it means "taken out of use by its owner", not "offline".
+
+Nothing asked of you.
+```
+
+## HIS WORD ON THE KEY MOVE · W24 READ · THE KEY MOVE WITHDRAWN BY ME · T3 RUN: ROW 4 IS INACTIVE · THE NOTE FOR THE TERMINAL (00:58 UTC, 16 Dec)
+
+- **His word, 00:44 UTC:** "Move v18 reporter key set then marge and make handsoff sir" (way 1 of the section above).
+- **Two things I owed him before that word and gave only after it (00:47 UTC):** (1) the reporter re-sends
+  `BB_HISTORY_DAYS` = 7 days of deals, so under a user-4 key about a week of V18 tickets would have sat on rows 4
+  AND 5 again; (2) **my "NOT KNOWN why the 20 doubled tickets are gone" was knowable from this repository:**
+  OPEN_ITEMS, 3 Dec 14:00 — batch `account-twins-20261203T124702Z-118b56`, 20 rows archived, backup
+  `backups/pre-twins-20261203-1329.sql.gz`, "which row should exist stays open". The same file already said
+  "Reporter of 52901228 (user 14)". I called row 4 a dead duplicate without reading the repository's own records.
+
+### BLOCK W24 — Windows VPS, READ-ONLY. Given 00:47 UTC; PASTED BACK.
+
+```
+$m={ param($x) ((("$x" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_***') -replace '(KEY|SECRET|TOKEN|PASSWORD|PWD)(\s*[=:]\s*)\S+','$1$2***') -replace '(-\w*(pass|pwd|key|token|secret)\w*)\s+\S+','$1 ***') }; "== W24: the two reporter services, their settings by NAME, and whether they hold the same key (READ-ONLY; no key is printed) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $k=@{}; foreach($svc in 'BrotherBotReporter','BrotherBotReporterV18'){ $r='HKLM:\SYSTEM\CurrentControlSet\Services\'+$svc+'\Parameters'; $q=Get-ItemProperty $r -ErrorAction SilentlyContinue; '--- '+$svc+'   status '+(Get-Service $svc -ErrorAction SilentlyContinue).Status; if(-not $q){ '   its settings cannot be read (not an administrator window, or no such service)'; continue }; '   program: '+(& $m $q.Application); '   arguments: '+(& $m $q.AppParameters); '   folder: '+$q.AppDirectory+'   log: '+$q.AppStderr; $e=@($q.AppEnvironmentExtra | Where-Object { $_ }); '   settings lines: '+$e.Count; foreach($l in $e){ $s=''+$l; $n=$s.Split('=')[0]; if($n -eq 'BB_API_KEY'){ $v=$s.Substring($n.Length+1); $k[$svc]=$v; '   BB_API_KEY=(hidden)   length '+$v.Length+'   starts with bb_: '+$v.StartsWith('bb_') } else { '   '+(& $m $s) } }; if(-not $k.ContainsKey($svc)){ '   NO BB_API_KEY line in the settings of this service' }; foreach($f in @(([regex]::Matches(''+$q.Application+' '+$q.AppParameters,'[A-Za-z]:\\[^"\s]+\.(bat|cmd|ps1)') | ForEach-Object { $_.Value }))){ if(Test-Path $f){ '   launcher file '+$f+' (first 25 lines, values hidden):'; Get-Content $f -TotalCount 25 | ForEach-Object { '     | '+(& $m $_) } } }; if($q.AppStderr -and (Test-Path $q.AppStderr)){ '   last 4 log lines:'; Get-Content $q.AppStderr -Tail 4 | ForEach-Object { $x=(& $m $_); '     | '+$x.Substring(0,[Math]::Min(200,$x.Length)) } } }; if($k.Count -eq 2){ 'the two services hold the SAME key: '+($k['BrotherBotReporter'] -ceq $k['BrotherBotReporterV18']) } else { 'keys found in the service settings: '+$k.Count+' of 2, so they cannot be compared here' }; 'python processes:'; Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' } | ForEach-Object { '   pid '+$_.ProcessId+'  started '+$_.CreationDate.ToUniversalTime().ToString('yyyy-MM-dd HH:mm')+' UTC  '+(& $m $_.CommandLine) }; "== W24 done ==";
+```
+
+- **Tested** in a stand-in PowerShell: different keys; the same key; no key line with a launcher file (that branch
+  with a test-only path pattern); settings unreadable. Planted keys and passwords were printed 0 times in every
+  case. The doubled paste prints twice. The block holds no Set-, Restart-, Remove- or Copy- command.
+- **His paste (Windows clock 00:53:25 UTC):** both services `Running`, program Python 3.11, arguments
+  `C:\brotherbot\mt5_reporter.py`. `BrotherBotReporter`: 6 settings lines (URL, key hidden length 46, the IC
+  Markets EU terminal, `BB_PUSH_CANDLES=1`, 7 timeframes, 31 symbols ending `UST10Y_H7`), log `service_err.log`.
+  `BrotherBotReporterV18`: 5 lines (URL, key hidden length 46, `BB_MT5_PATH=C:\MT5_v18\terminal64.exe`,
+  `BB_PUSH_CANDLES=0`, `BB_EXECUTOR_HEALTH_URL=http://127.0.0.1:8080/health`), log `service_err_v18.log`,
+  `account heartbeat ok (62 ms)`, offset +2h agreed by 5 names. **`the two services hold the SAME key: False`.**
+  Python processes: 4232 and 4036 (`sniper_executor.py`, since 18 Oct), 3228 (uvicorn `src.main:app` on 8080,
+  since 20 Oct), 2052 (reporter, 21 Nov), 7500 (reporter, 15 Dec 23:01).
+
+### THE KEY MOVE WITHDRAWN (00:55 UTC), BEFORE ANYTHING WAS CHANGED
+
+Read in the code after his word — it should have been read before the recommendation:
+
+- `api_v1.vps_heartbeat` keeps **ONE `VPSStatus` row PER USER** (`mt5_running`, `internet_ok`, versions, last
+  order). `kill_switch.record_health` and `identity_journal.record` are keyed by user too.
+- `engineering`'s reporter check judges each user's row. It is the check that saw 52834417 lose its broker on
+  8 Dec (`mt5_running=true`, `internet_ok=false`); its own comment names "user 14 MT5 NOT RUNNING".
+- One user's key on both reporters = two terminals overwriting one row every minute. V18's `internet_ok=true`
+  would cover V7's `false` half the time. The identity journal's own comment calls this "two writers, one row".
+- **So the two users are the two reporters' identities, by design.** Row 4 is the registration V18 had before it
+  got its own user; it can never receive a heartbeat while that design stands. The honest fix for row 4 is the
+  small one: `inactive`. `api_v1.py:398` sets `acc.status = hb.status`, so a heartbeat would revive it by itself.
+
+### BLOCK T3 — Linux box. CHANGES ONE COLUMN OF ONE ROW and writes one audit row. Given 00:55 UTC on his word "solve this sir mt5_accounts id 4"; RUN by him 00:56:49 UTC.
+
+```
+cd /srv/brotherbot && echo "== T3: set mt5_accounts row 4 to inactive (CHANGES ONE COLUMN OF ONE ROW and writes one audit row; restarts nothing, deletes nothing) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import CopierLink, MT5Account\nfrom app.models.user import AuditLog\nfrom app.services.audit import audit\ndb = SessionLocal()\nnow = dt.datetime.now(dt.timezone.utc)\ndef age(a):\n    ts = a.last_heartbeat_at\n    if ts is None:\n        return None\n    if ts.tzinfo is None:\n        ts = ts.replace(tzinfo=dt.timezone.utc)\n    return (now - ts).total_seconds() / 60\ndef line(tag, a):\n    g = age(a)\n    print(tag, "row", a.id, " user", a.user_id, " login ..." + str(a.login)[-4:], " name", repr(a.account_name), " status", a.status, " online", a.is_online, " heartbeat", ("never" if g is None else str(int(g)) + " min"))\na = db.get(MT5Account, 4)\nb = db.get(MT5Account, 5)\nstop = ""\nif a is None or b is None:\n    stop = "row 4 or row 5 does not exist"\nelse:\n    line("before:", a)\n    line("before:", b)\n    links = db.query(CopierLink).filter((CopierLink.master_account_id == 4) | (CopierLink.slave_account_id == 4)).count()\n    ga, gb = age(a), age(b)\n    if str(a.login) != "52901228" or str(b.login) != "52901228":\n        stop = "row 4 and row 5 do not both carry login 52901228"\n    elif a.user_id != 4 or b.user_id == 4:\n        stop = "the owners are not as read at 00:34 UTC (row 4 user 4, row 5 another user)"\n    elif a.status != "active":\n        stop = "row 4 is already " + str(a.status)\n    elif ga is not None and ga < 43200:\n        stop = "row 4 had a heartbeat in the last 30 days, so it is not a dead row"\n    elif gb is None or gb > 5:\n        stop = "row 5 is not reporting now, so this is not the moment to retire row 4"\n    elif links:\n        stop = "row 4 holds " + str(links) + " copier link(s)"\nif stop:\n    print("STOP:", stop + ". NOTHING CHANGED.")\nelse:\n    a.status = "inactive"\n    audit(db, "mt5_connect", "deactivate account #4 " + str(a.broker) + "/" + str(a.login) + " (" + str(a.account_name) + ") - block T3: no heartbeat since 15 Sep 2026, the V18 reporter reports to row 5; the row and its trades are kept", user_id=4, actor="owner word 16 Dec, block T3", commit=False)\n    db.commit()\n    db.expire_all()\n    line("after: ", db.get(MT5Account, 4))\n    line("after: ", db.get(MT5Account, 5))\n    r = db.query(AuditLog).order_by(AuditLog.id.desc()).first()\n    print("audit row", r.id, " actor", repr(r.actor), " action", r.action, " detail:", r.detail[:150])\n    print("CHANGED: one column of one row (mt5_accounts id 4 status active -> inactive) and one audit row. To undo: the Activate button of that account on the /mt5 page.")' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-400 ; echo "== T3 done =="
+```
+
+- **Tested** on seeded rows: the good case (row 4 inactive, one audit row, trades untouched) and eight refusals —
+  already inactive; row 4 heartbeat two days old; row 5 silent three hours; a copier link on row 4; another
+  owner; another login; row 5 missing; the doubled paste's second run — each `STOP … NOTHING CHANGED`, checked in
+  the database. The undo it names (the Activate button, `dash/mt5.html`) was read in the template.
+- **His paste (box clock 00:56:49 UTC):** before — row 4 `status active online False heartbeat 131234 min`, row 5
+  `active online True 0 min`; after — row 4 **`status inactive`**, row 5 unchanged; `audit row 532 actor 'owner
+  word 16 Dec, block T3' action mt5_connect`; `CHANGED: one column of one row`. **DONE AND WITNESSED.**
+- **Not solved by it, said to him:** his login and the Terminal still cannot see V18's live row (user 14's). That
+  needs an owner-wide read of account rows — a platform build, NOT built, his word, after the freeze.
+  `trades.id 130` (ETH BUY pending since 19 Aug on row 4) is unchanged.
+
+### THE NOTE FOR THE TERMINAL WINDOW (`notes/terminal_16dec_b.txt` in the scratchpad, word for word; it replaces the 00:35 UTC note)
+
+```
+FROM THE PLATFORM WINDOW - 16 Dec 2026 (00:58 UTC). About "Account heartbeat PARTIAL - ....1228 OFFLINE". Replaces my note of 00:35 UTC.
+
+1. CHANGED on the platform at 00:56 UTC, 16 Dec: the row ....1228 "V18-AI" that /api/v1/accounts returns to you now has status "inactive" (audited). It has had no heartbeat since 2026-09-15 21:42 UTC and will not get one. Its balance and equity are of that date.
+2. ASK: read "status" on each row. inactive = taken out of use by its owner. Please do not count an inactive row as an expected heartbeat and do not show it as OFFLINE: show it as inactive / out of use, or leave it out of the heartbeat gate. "online" stays false for it. If a heartbeat ever arrives for that row, the platform sets its status from the heartbeat by itself.
+3. FYI: V18's LIVE account row (same login, heartbeat 0 min at 00:56 UTC) belongs to another platform user - one user per reporter, by design, because the server-status row is per user. /api/v1/accounts returns only your user's rows, so it cannot show you that row. From this route V18's account heartbeat is NOT AVAILABLE to you: please say NOT AVAILABLE, not OK and not OFFLINE. An owner-wide read is not built; Shyam decides.
+4. No route changed, no field added. Platform is still 5.282.
+
+Still true from my note of 15 Dec 23:59 UTC: no model key is stored on the box (0 rows), so terminal_evidence.read = true has not been witnessed there.
+```
+

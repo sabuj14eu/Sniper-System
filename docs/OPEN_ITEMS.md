@@ -1,3 +1,88 @@
+## 2026-12-16 (window S, 00:58 UTC) — `mt5_accounts` ROW 4 IS INACTIVE (T3, WITNESSED). THE KEY MOVE WAS WITHDRAWN BEFORE ANY CHANGE. HANDOFF WRITTEN (§15az, prompt R).
+
+- **CLOSED, proof = his T3 paste (box clock 00:56:49 UTC):** row 4 `status inactive`, row 5 untouched and online,
+  audit row 532. Undo: the Activate button on `/mt5`.
+- **WITHDRAWN, not done, and why it must not be done:** giving the V18 reporter a key of user 4. One user's key on
+  two reporters makes two terminals write ONE `VPSStatus` row; the reporter check that caught the 8 Dec broker cut
+  would be masked. The two users are the two reporters' identities. (W24, read-only, showed two different keys.)
+- **OPEN, his decisions, none run:** (1) an owner-wide read of account rows so his login and the Terminal can see
+  V18's live row (a build; after the freeze unless he orders it) · (2) `trades.id 130`, ETH BUY pending since
+  19 Aug on row 4 · (3) acceptance point 1 of 5.282: `ai_model_keys` holds 0 rows; he adds a model with his own
+  key in the Terminal's Ask AI panel, then block A2 (blocks file).
+- **WRITTEN FOR THE TERMINAL (blocks file, 16 Dec; whether sent NOT KNOWN):** read `status`; `inactive` is not
+  OFFLINE; V18's account heartbeat is NOT AVAILABLE through `/api/v1/accounts`.
+- **OPEN, carried:** Y1 (one-year stability, Linux half) never pasted back, the Windows half not written · JOB 2 /
+  W18 (candle repair, his word, fresh backup) · the V18 reporter service still runs 1.12.1 in memory (pid 2052
+  since 21 Nov) · a real contract roll not yet seen · his next direction (win rate: shorter TP, entry nearer SL)
+  is NOT a build order.
+
+## 2026-12-16 (window S, 00:35 UTC) — T2 READ: THE LIVE V18 ACCOUNT REPORTS UNDER USER 14; THE OWNER (USER 4) AND THE TERMINAL SEE ONLY THE SILENT ROW 4. HIS DECISION IS ASKED.
+
+- **FINDING (his T1 and T2 pastes):** `••••1228 OFFLINE` is true for user 4 and is not a duplicate to tidy: since
+  15 Sep the V18 reporter's key belongs to user 14 (last login 91 days ago), so V18's heartbeat and 183 trades are
+  on a user nobody logs in as.
+- **OPEN, his decision — three ways in the blocks file; recommended: way 1,** a key of user 4 on service
+  `BrotherBotReporterV18` and a restart (Windows; his word; LIVE BEFORE COMMAND: read the service first; the key
+  never in chat). No row moved; reversible.
+- **OPEN, named:** `trades.id 130` (ETH BUY pending since 19 Aug on row 4) · what else sits under user 14 (not
+  read) · row 4 and row 5 statuses — all unchanged.
+- **Written, whether sent NOT KNOWN:** a note for the Terminal (its OFFLINE reading is correct; keep it).
+- **OPEN, carried:** acceptance point 1 (his key in the Terminal's Ask AI panel, then A2) · Y1 · pull request 203.
+
+## 2026-12-16 (window S, 00:25 UTC) — T1 READ: ROWS 4 AND 5 BELONG TO TWO DIFFERENT USERS (4 AND 14); NOTHING IS DOUBLED. THE DEACTIVATION IS HELD; T2 (READ-ONLY) GIVEN.
+
+- **CLOSED by his T1 paste:** the archive half of DB-07 for this login — 0 tickets under both rows, 0 to archive
+  (why the 20 of early December are gone: NOT KNOWN, `quarantined_rows` not read).
+- **OPEN:** which user the Terminal is logged in as. If user 4, deactivating row 4 hides the fault and the live
+  V18 row (user 14's) stays invisible to it; the fix would then be about WHO OWNS the row, his decision. T2 reads
+  it. **Row 4 is unchanged.**
+- **OPEN, named:** `trades.id 130` (ETH BUY, pending since August, on the dead row) — his decision.
+- **OPEN, carried:** acceptance point 1 (his key in the Terminal's Ask AI panel, then A2) · Y1 · pull request 203.
+
+## 2026-12-16 (window S, 00:15 UTC) — A2 READ: THE MODEL TABLE IS EMPTY (POINT 1 STAYS NOT PROVEN). HIS WORD TO SOLVE `mt5_accounts` ID 4: T1 (READ-ONLY) GIVEN.
+
+- **OPEN, his step:** acceptance point 1 needs a model with his own key added in the Terminal's Ask AI panel; the
+  box holds 0 rows in `ai_model_keys` (his A2 paste, 00:11 UTC). Then A2 again.
+- **OPEN, in order (audit DB-07, his word given 16 Dec):** T1 pasted back → row 4 set to `inactive` (his click on
+  `/mt5` or a block, after T1 shows no copier link) → the doubled tickets archived with
+  `scripts.dedupe_account_twins --apply` on a FRESH backup with the `--expect` number of that day's dry run → the
+  note for the Terminal (a row whose `status` is not `active` is out of use). Nothing of this is run yet.
+- **OPEN, carried:** Y1 not pasted back · pull request 203 (documents only) not merged.
+
+## 2026-12-16 (window S, 00:00 UTC) — A1 READ: ACCEPTANCE POINTS 2, 3, 4 PROVEN ON THE BOX; POINT 1 NOT PROVEN (NO MODEL KEY IS STORED). A2 AND THE TERMINAL NOTE GIVEN.
+
+- **CLOSED, proof = his A1 paste (box clock 23:56:50 UTC 15 Dec):** the yield-history route answers (61 official
+  rows, 4.84 to 5.31, three weekday holes listed and not filled, no weekend row) · yield and note price are kept
+  apart (`UST10Y` refused with 400; note 107.162 beside yield 4.86) · bid and ask arrive through the platform
+  (GOLD 3696.27 / 3696.32).
+- **OPEN:** acceptance point 1. The box holds no enabled model with a stored key, so no model has read a Terminal
+  report there; `read: true` is seen only in tests. Needs: he adds a model with his key in the Terminal's Ask AI
+  panel (never in chat), then block A2 (one call, one stored turn).
+- **OPEN, carried:** `mt5_accounts` id 4 (dead duplicate, his word) · Y1 not pasted back · pull request 203
+  (documents only) not merged · the Terminal note is written (blocks file) — whether he sent it is NOT KNOWN.
+
+## 2026-12-15 (window S, 23:55 UTC) — 5.282 IS ON THE BOX (D11 READ). THE ACCEPTANCE BLOCK A1 IS GIVEN.
+
+- **CLOSED, proof = his D11 paste:** `app 5.282  sweeper 5.282  head 206f231`, 0 Traceback lines.
+- **OPEN:** A1 given, not pasted back (its part 1 spends one call of his model and stores one chat turn) · the
+  note for the Terminal, to be written from A1's read-back, not before · `mt5_accounts` id 4 (dead duplicate,
+  his word) · Y1 not pasted back · pull request for these records not merged.
+
+## 2026-12-15 (window S, 23:47 UTC) — 5.282 MERGED (`206f231`), D11 GIVEN. P1 READ: THE BRIDGE SENDS BID AND ASK; `••••1228 OFFLINE` IS A DEAD ROW; NO SIGNAL EXISTS FOR NVDA / ANT.
+
+- **CLOSED by his P1 paste:** the Terminal's question 4 (bid and ask are sent by the bridge and handed on by
+  `/chart/candles.json`; no tick time is sent) · UST10Y bars arrive on all seven timeframes · his Telegram
+  question (no v18 signal for NVDA, ANT, AAPL, AUDUSD, GBPUSD, USDCAD, USDCHF reaches the brain, so nothing can be
+  approved and messaged; the sensor side is the bot window's).
+- **OPEN, in order:** D11 (update to 5.282) given, not pasted back · the acceptance block (four proofs; one real
+  Ask-AI call of his) NOT WRITTEN · the note for the Terminal (terminal_evidence answer key, the yield route, the
+  bid/ask answer, UST10Y is pushed) NOT WRITTEN.
+- **NEW, needs his word (it changes a real row):** `mt5_accounts` id 4, login `52901228`, status `active`, last
+  heartbeat 2026-09-15: the duplicate that the Terminal shows as `••••1228 OFFLINE`. The live row is id 5.
+  Proposal, not done: set id 4 to `inactive` (nothing deleted), after reading what else points at id 4.
+- **My block's false hit:** P1 printed `spread_points` as "a key that names a time". It does not; no key does.
+- **Carried:** Y1 not pasted back · the `Traceback` line at reporter restarts, body never read.
+
 ## 2026-12-15 (window S, 23:14 UTC) — UST10Y IS PUSHED (W23 READ). 5.282 BUILT ON HIS APPROVAL, NOT MERGED, NOT DEPLOYED. P1 GIVEN.
 
 - **CLOSED, proof = his W23 paste:** `UST10Y_H7` confirmed and pushed since 23:05:11 UTC; compare 1.1.3 on the
