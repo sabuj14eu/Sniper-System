@@ -2191,6 +2191,56 @@ the Terminal see only user 4's silent row 4. Three ways are written in the block
 the V18 reporter service) is recommended and waits for his word. Nothing is changed. **Law: A STATUS PAGE THAT IS
 RIGHT ABOUT ITS OWN ROWS CAN STILL BE WRONG ABOUT THE SYSTEM — ASK WHOSE ROWS IT IS ALLOWED TO SEE.**
 
+## 15az. WINDOW S, HANDOFF — 16 DEC 2026 (00:58 UTC): **BOX AT 5.282 (`206f231`, WITNESSED BY HIS D11 PASTE, 15 DEC); THREE OF FOUR ACCEPTANCE POINTS PROVEN; `mt5_accounts` ROW 4 INACTIVE; NOTHING WAITING ON THIS WINDOW.** READ THIS FIRST, THEN THE TOP SIX ENTRIES OF OPEN_ITEMS. The next prompt is `docs/NEXT_WINDOW_PROMPTS.md` §R
+
+- **What this side owns and does not.** The platform (`/srv/brotherbot`, app + sweeper + db) and the two reporter
+  services on the Windows VPS. NOT the bot box's v7 / brain, NOT the Terminal (`/srv/signalmesh-terminal`, its
+  own window, 2.35.0 on the box; 2.36.0 drafted, it will send `chart.terminal_evidence`), NOT Pine.
+- **State, each with its witness.** Linux box: `app 5.282  sweeper 5.282  head 206f231`, 0 tracebacks (his D11
+  paste, 15 Dec). Box branch `claude/quirky-davinci-8wvfxd`; a documents-only merge follows this section, so the
+  branch head is NEWER than the box's — no update is owed for it; witness both before any command. Windows VPS
+  (his W24 paste, 16 Dec 00:53 UTC): `BrotherBotReporter` pid 7500 since 15 Dec 23:01 (reporter 1.13.0, compare
+  1.1.3, 31 symbols ending `UST10Y_H7`); `BrotherBotReporterV18` pid 2052 since 21 Nov (1.12.1 in memory, pushes
+  no candles, reports executor health). The two services hold two different keys = two platform users.
+- **Built on his orders during the freeze, all on the box:** 5.280 (dated contracts follow forward by
+  themselves), 5.281 (`UST10Y` = the 10-year NOTE's price; `US10Y` stays the Treasury YIELD), 5.282 (Ask AI reads
+  the Terminal's Evidence Report; `GET /api/v1/macro/yield-history`). The freeze runs to 6 Jan 2027: read-only
+  blocks, the candle repair, a fault that stops the system, or a build he names — nothing else.
+- **His acceptance of 5.282 (his four points, 15 Dec 23:07 UTC), read from his A1 and A2 pastes:** yield history
+  PROVEN (61 official rows, holes listed not filled) · yield apart from note price PROVEN (`UST10Y` refused 400)
+  · bid and ask through the bridge PROVEN (no tick time is sent) · **`terminal_evidence` read by a real model: NOT
+  PROVEN — `ai_model_keys` holds 0 rows.** He adds a model with his own key in the Terminal's Ask AI panel, then
+  block A2. Never write that 5.282 is "accepted".
+- **The account rows (his T1, T2, W24, T3 pastes).** Login 52901228 is on row 4 (user 4, `V18-AI`, silent since
+  15 Sep, **`inactive` since 16 Dec 00:56 UTC, audit row 532**) and row 5 (user 14, `copy`, live). User 4 is his
+  superadmin login and owns V7's row 3. ONE USER PER REPORTER IS THE DESIGN: `VPSStatus`, the executor health
+  ledger and the identity journal are per user. **Never give two reporters one user's key.** His login and the
+  Terminal cannot see row 5 through `/api/v1/accounts`; an owner-wide read is a build he has not ordered.
+- **How he works, as he said it in this window.** "why write lot here sir. please only write massage what i need
+  to know and command." · "save token please" · "Please no auto subscription. when i write then check sir." (the
+  harness subscribes each new pull request by itself: unsubscribe at once, twice if it comes back) · "I do not
+  want anything false sir." · "Merge only when I say merge." One paste per step; the block word for word; what
+  correct output looks like; what the block hides. Long reasoning goes to the blocks file, not the chat.
+- **Laws earned 15 and 16 Dec (the mistakes are mine; each is in the blocks file with its time):**
+  1. **READ THE REPOSITORY'S OWN RECORDS BEFORE NAMING A THING.** I called row 4 a "dead duplicate" and wrote "NOT
+     KNOWN why the doubled tickets are gone"; OPEN_ITEMS of 3 Dec held both answers.
+  2. **A RECOMMENDATION IS A COMMAND IN WAITING: READ THE CODE IT TOUCHES BEFORE GIVING IT.** I recommended the
+     key move, he approved it, and only then did I read that the status row is per user. It was withdrawn before
+     any change — by luck of order, not by method.
+  3. **"DUPLICATE" IS A CLAIM ABOUT EVERY COLUMN: READ THE OWNER FIRST.**
+  4. **A FILTER WRITTEN FOR ONE COMMAND IS RE-READ AGAINST EVERY NEW COMMAND'S OUTPUT.** My traceback filter hid
+     the very row a block was about; found in the stand-in test.
+  5. **AN ACCEPTANCE BLOCK MUST BE ABLE TO SAY "CANNOT BE PROVEN HERE".** A1's did, and that branch fired.
+  6. **A STATUS PAGE THAT IS RIGHT ABOUT ITS OWN ROWS CAN STILL BE WRONG ABOUT THE SYSTEM: ASK WHOSE ROWS IT MAY
+     SEE.**
+  7. Carried: a fresh stamp is not a fresh candle · a name that means two instruments is fixed at the door · a
+     report is "read" only when a provider answered the call that held it · every clock time in a document comes
+     from `date -u`, never from memory.
+- **Practical.** The suite is `rm -f .env test_brotherbot.db && pytest -q`, about 7.5 min, one process at a time;
+  3040 passed, 51 skipped in the first 90 minutes of a UTC day (one test skips then), 3041 / 50 otherwise. Every
+  block is tested in the scratchpad stand-ins first (blocks file says how) and given word for word. A stand-in
+  seed run without its `BB_DATABASE_URL` writes a stray `brotherbot.db` into the working copy: set it.
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

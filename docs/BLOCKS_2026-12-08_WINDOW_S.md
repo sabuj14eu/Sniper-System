@@ -2788,3 +2788,75 @@ FROM THE PLATFORM WINDOW - 16 Dec 2026 (00:35 UTC). About "Account heartbeat PAR
 Nothing asked of you.
 ```
 
+## HIS WORD ON THE KEY MOVE · W24 READ · THE KEY MOVE WITHDRAWN BY ME · T3 RUN: ROW 4 IS INACTIVE · THE NOTE FOR THE TERMINAL (00:58 UTC, 16 Dec)
+
+- **His word, 00:44 UTC:** "Move v18 reporter key set then marge and make handsoff sir" (way 1 of the section above).
+- **Two things I owed him before that word and gave only after it (00:47 UTC):** (1) the reporter re-sends
+  `BB_HISTORY_DAYS` = 7 days of deals, so under a user-4 key about a week of V18 tickets would have sat on rows 4
+  AND 5 again; (2) **my "NOT KNOWN why the 20 doubled tickets are gone" was knowable from this repository:**
+  OPEN_ITEMS, 3 Dec 14:00 — batch `account-twins-20261203T124702Z-118b56`, 20 rows archived, backup
+  `backups/pre-twins-20261203-1329.sql.gz`, "which row should exist stays open". The same file already said
+  "Reporter of 52901228 (user 14)". I called row 4 a dead duplicate without reading the repository's own records.
+
+### BLOCK W24 — Windows VPS, READ-ONLY. Given 00:47 UTC; PASTED BACK.
+
+```
+$m={ param($x) ((("$x" -creplace 'bb_[A-Za-z0-9_\-]{6,}','bb_***') -replace '(KEY|SECRET|TOKEN|PASSWORD|PWD)(\s*[=:]\s*)\S+','$1$2***') -replace '(-\w*(pass|pwd|key|token|secret)\w*)\s+\S+','$1 ***') }; "== W24: the two reporter services, their settings by NAME, and whether they hold the same key (READ-ONLY; no key is printed) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $k=@{}; foreach($svc in 'BrotherBotReporter','BrotherBotReporterV18'){ $r='HKLM:\SYSTEM\CurrentControlSet\Services\'+$svc+'\Parameters'; $q=Get-ItemProperty $r -ErrorAction SilentlyContinue; '--- '+$svc+'   status '+(Get-Service $svc -ErrorAction SilentlyContinue).Status; if(-not $q){ '   its settings cannot be read (not an administrator window, or no such service)'; continue }; '   program: '+(& $m $q.Application); '   arguments: '+(& $m $q.AppParameters); '   folder: '+$q.AppDirectory+'   log: '+$q.AppStderr; $e=@($q.AppEnvironmentExtra | Where-Object { $_ }); '   settings lines: '+$e.Count; foreach($l in $e){ $s=''+$l; $n=$s.Split('=')[0]; if($n -eq 'BB_API_KEY'){ $v=$s.Substring($n.Length+1); $k[$svc]=$v; '   BB_API_KEY=(hidden)   length '+$v.Length+'   starts with bb_: '+$v.StartsWith('bb_') } else { '   '+(& $m $s) } }; if(-not $k.ContainsKey($svc)){ '   NO BB_API_KEY line in the settings of this service' }; foreach($f in @(([regex]::Matches(''+$q.Application+' '+$q.AppParameters,'[A-Za-z]:\\[^"\s]+\.(bat|cmd|ps1)') | ForEach-Object { $_.Value }))){ if(Test-Path $f){ '   launcher file '+$f+' (first 25 lines, values hidden):'; Get-Content $f -TotalCount 25 | ForEach-Object { '     | '+(& $m $_) } } }; if($q.AppStderr -and (Test-Path $q.AppStderr)){ '   last 4 log lines:'; Get-Content $q.AppStderr -Tail 4 | ForEach-Object { $x=(& $m $_); '     | '+$x.Substring(0,[Math]::Min(200,$x.Length)) } } }; if($k.Count -eq 2){ 'the two services hold the SAME key: '+($k['BrotherBotReporter'] -ceq $k['BrotherBotReporterV18']) } else { 'keys found in the service settings: '+$k.Count+' of 2, so they cannot be compared here' }; 'python processes:'; Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' } | ForEach-Object { '   pid '+$_.ProcessId+'  started '+$_.CreationDate.ToUniversalTime().ToString('yyyy-MM-dd HH:mm')+' UTC  '+(& $m $_.CommandLine) }; "== W24 done ==";
+```
+
+- **Tested** in a stand-in PowerShell: different keys; the same key; no key line with a launcher file (that branch
+  with a test-only path pattern); settings unreadable. Planted keys and passwords were printed 0 times in every
+  case. The doubled paste prints twice. The block holds no Set-, Restart-, Remove- or Copy- command.
+- **His paste (Windows clock 00:53:25 UTC):** both services `Running`, program Python 3.11, arguments
+  `C:\brotherbot\mt5_reporter.py`. `BrotherBotReporter`: 6 settings lines (URL, key hidden length 46, the IC
+  Markets EU terminal, `BB_PUSH_CANDLES=1`, 7 timeframes, 31 symbols ending `UST10Y_H7`), log `service_err.log`.
+  `BrotherBotReporterV18`: 5 lines (URL, key hidden length 46, `BB_MT5_PATH=C:\MT5_v18\terminal64.exe`,
+  `BB_PUSH_CANDLES=0`, `BB_EXECUTOR_HEALTH_URL=http://127.0.0.1:8080/health`), log `service_err_v18.log`,
+  `account heartbeat ok (62 ms)`, offset +2h agreed by 5 names. **`the two services hold the SAME key: False`.**
+  Python processes: 4232 and 4036 (`sniper_executor.py`, since 18 Oct), 3228 (uvicorn `src.main:app` on 8080,
+  since 20 Oct), 2052 (reporter, 21 Nov), 7500 (reporter, 15 Dec 23:01).
+
+### THE KEY MOVE WITHDRAWN (00:55 UTC), BEFORE ANYTHING WAS CHANGED
+
+Read in the code after his word — it should have been read before the recommendation:
+
+- `api_v1.vps_heartbeat` keeps **ONE `VPSStatus` row PER USER** (`mt5_running`, `internet_ok`, versions, last
+  order). `kill_switch.record_health` and `identity_journal.record` are keyed by user too.
+- `engineering`'s reporter check judges each user's row. It is the check that saw 52834417 lose its broker on
+  8 Dec (`mt5_running=true`, `internet_ok=false`); its own comment names "user 14 MT5 NOT RUNNING".
+- One user's key on both reporters = two terminals overwriting one row every minute. V18's `internet_ok=true`
+  would cover V7's `false` half the time. The identity journal's own comment calls this "two writers, one row".
+- **So the two users are the two reporters' identities, by design.** Row 4 is the registration V18 had before it
+  got its own user; it can never receive a heartbeat while that design stands. The honest fix for row 4 is the
+  small one: `inactive`. `api_v1.py:398` sets `acc.status = hb.status`, so a heartbeat would revive it by itself.
+
+### BLOCK T3 — Linux box. CHANGES ONE COLUMN OF ONE ROW and writes one audit row. Given 00:55 UTC on his word "solve this sir mt5_accounts id 4"; RUN by him 00:56:49 UTC.
+
+```
+cd /srv/brotherbot && echo "== T3: set mt5_accounts row 4 to inactive (CHANGES ONE COLUMN OF ONE ROW and writes one audit row; restarts nothing, deletes nothing) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import CopierLink, MT5Account\nfrom app.models.user import AuditLog\nfrom app.services.audit import audit\ndb = SessionLocal()\nnow = dt.datetime.now(dt.timezone.utc)\ndef age(a):\n    ts = a.last_heartbeat_at\n    if ts is None:\n        return None\n    if ts.tzinfo is None:\n        ts = ts.replace(tzinfo=dt.timezone.utc)\n    return (now - ts).total_seconds() / 60\ndef line(tag, a):\n    g = age(a)\n    print(tag, "row", a.id, " user", a.user_id, " login ..." + str(a.login)[-4:], " name", repr(a.account_name), " status", a.status, " online", a.is_online, " heartbeat", ("never" if g is None else str(int(g)) + " min"))\na = db.get(MT5Account, 4)\nb = db.get(MT5Account, 5)\nstop = ""\nif a is None or b is None:\n    stop = "row 4 or row 5 does not exist"\nelse:\n    line("before:", a)\n    line("before:", b)\n    links = db.query(CopierLink).filter((CopierLink.master_account_id == 4) | (CopierLink.slave_account_id == 4)).count()\n    ga, gb = age(a), age(b)\n    if str(a.login) != "52901228" or str(b.login) != "52901228":\n        stop = "row 4 and row 5 do not both carry login 52901228"\n    elif a.user_id != 4 or b.user_id == 4:\n        stop = "the owners are not as read at 00:34 UTC (row 4 user 4, row 5 another user)"\n    elif a.status != "active":\n        stop = "row 4 is already " + str(a.status)\n    elif ga is not None and ga < 43200:\n        stop = "row 4 had a heartbeat in the last 30 days, so it is not a dead row"\n    elif gb is None or gb > 5:\n        stop = "row 5 is not reporting now, so this is not the moment to retire row 4"\n    elif links:\n        stop = "row 4 holds " + str(links) + " copier link(s)"\nif stop:\n    print("STOP:", stop + ". NOTHING CHANGED.")\nelse:\n    a.status = "inactive"\n    audit(db, "mt5_connect", "deactivate account #4 " + str(a.broker) + "/" + str(a.login) + " (" + str(a.account_name) + ") - block T3: no heartbeat since 15 Sep 2026, the V18 reporter reports to row 5; the row and its trades are kept", user_id=4, actor="owner word 16 Dec, block T3", commit=False)\n    db.commit()\n    db.expire_all()\n    line("after: ", db.get(MT5Account, 4))\n    line("after: ", db.get(MT5Account, 5))\n    r = db.query(AuditLog).order_by(AuditLog.id.desc()).first()\n    print("audit row", r.id, " actor", repr(r.actor), " action", r.action, " detail:", r.detail[:150])\n    print("CHANGED: one column of one row (mt5_accounts id 4 status active -> inactive) and one audit row. To undo: the Activate button of that account on the /mt5 page.")' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-400 ; echo "== T3 done =="
+```
+
+- **Tested** on seeded rows: the good case (row 4 inactive, one audit row, trades untouched) and eight refusals —
+  already inactive; row 4 heartbeat two days old; row 5 silent three hours; a copier link on row 4; another
+  owner; another login; row 5 missing; the doubled paste's second run — each `STOP … NOTHING CHANGED`, checked in
+  the database. The undo it names (the Activate button, `dash/mt5.html`) was read in the template.
+- **His paste (box clock 00:56:49 UTC):** before — row 4 `status active online False heartbeat 131234 min`, row 5
+  `active online True 0 min`; after — row 4 **`status inactive`**, row 5 unchanged; `audit row 532 actor 'owner
+  word 16 Dec, block T3' action mt5_connect`; `CHANGED: one column of one row`. **DONE AND WITNESSED.**
+- **Not solved by it, said to him:** his login and the Terminal still cannot see V18's live row (user 14's). That
+  needs an owner-wide read of account rows — a platform build, NOT built, his word, after the freeze.
+  `trades.id 130` (ETH BUY pending since 19 Aug on row 4) is unchanged.
+
+### THE NOTE FOR THE TERMINAL WINDOW (`notes/terminal_16dec_b.txt` in the scratchpad, word for word; it replaces the 00:35 UTC note)
+
+```
+FROM THE PLATFORM WINDOW - 16 Dec 2026 (00:58 UTC). About "Account heartbeat PARTIAL - ....1228 OFFLINE". Replaces my note of 00:35 UTC.
+
+1. CHANGED on the platform at 00:56 UTC, 16 Dec: the row ....1228 "V18-AI" that /api/v1/accounts returns to you now has status "inactive" (audited). It has had no heartbeat since 2026-09-15 21:42 UTC and will not get one. Its balance and equity are of that date.
+2. ASK: read "status" on each row. inactive = taken out of use by its owner. Please do not count an inactive row as an expected heartbeat and do not show it as OFFLINE: show it as inactive / out of use, or leave it out of the heartbeat gate. "online" stays false for it. If a heartbeat ever arrives for that row, the platform sets its status from the heartbeat by itself.
+3. FYI: V18's LIVE account row (same login, heartbeat 0 min at 00:56 UTC) belongs to another platform user - one user per reporter, by design, because the server-status row is per user. /api/v1/accounts returns only your user's rows, so it cannot show you that row. From this route V18's account heartbeat is NOT AVAILABLE to you: please say NOT AVAILABLE, not OK and not OFFLINE. An owner-wide read is not built; Shyam decides.
+4. No route changed, no field added. Platform is still 5.282.
+
+Still true from my note of 15 Dec 23:59 UTC: no model key is stored on the box (0 rows), so terminal_evidence.read = true has not been witnessed there.
+```
+

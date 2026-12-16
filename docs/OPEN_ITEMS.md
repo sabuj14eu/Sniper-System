@@ -1,3 +1,21 @@
+## 2026-12-16 (window S, 00:58 UTC) — `mt5_accounts` ROW 4 IS INACTIVE (T3, WITNESSED). THE KEY MOVE WAS WITHDRAWN BEFORE ANY CHANGE. HANDOFF WRITTEN (§15az, prompt R).
+
+- **CLOSED, proof = his T3 paste (box clock 00:56:49 UTC):** row 4 `status inactive`, row 5 untouched and online,
+  audit row 532. Undo: the Activate button on `/mt5`.
+- **WITHDRAWN, not done, and why it must not be done:** giving the V18 reporter a key of user 4. One user's key on
+  two reporters makes two terminals write ONE `VPSStatus` row; the reporter check that caught the 8 Dec broker cut
+  would be masked. The two users are the two reporters' identities. (W24, read-only, showed two different keys.)
+- **OPEN, his decisions, none run:** (1) an owner-wide read of account rows so his login and the Terminal can see
+  V18's live row (a build; after the freeze unless he orders it) · (2) `trades.id 130`, ETH BUY pending since
+  19 Aug on row 4 · (3) acceptance point 1 of 5.282: `ai_model_keys` holds 0 rows; he adds a model with his own
+  key in the Terminal's Ask AI panel, then block A2 (blocks file).
+- **WRITTEN FOR THE TERMINAL (blocks file, 16 Dec; whether sent NOT KNOWN):** read `status`; `inactive` is not
+  OFFLINE; V18's account heartbeat is NOT AVAILABLE through `/api/v1/accounts`.
+- **OPEN, carried:** Y1 (one-year stability, Linux half) never pasted back, the Windows half not written · JOB 2 /
+  W18 (candle repair, his word, fresh backup) · the V18 reporter service still runs 1.12.1 in memory (pid 2052
+  since 21 Nov) · a real contract roll not yet seen · his next direction (win rate: shorter TP, entry nearer SL)
+  is NOT a build order.
+
 ## 2026-12-16 (window S, 00:35 UTC) — T2 READ: THE LIVE V18 ACCOUNT REPORTS UNDER USER 14; THE OWNER (USER 4) AND THE TERMINAL SEE ONLY THE SILENT ROW 4. HIS DECISION IS ASKED.
 
 - **FINDING (his T1 and T2 pastes):** `••••1228 OFFLINE` is true for user 4 and is not a duplicate to tidy: since
