@@ -3808,3 +3808,671 @@ Tested while a drill ran and after it ended. My first version counted the line "
 ```
 cd /srv/brotherbot && echo "== R3: the restore drill's result (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; o="$(ls -t backups/drills/run-*.out 2>/dev/null | head -n 1)" ; l="$(ls -t backups/drills/restore-drill-*.log 2>/dev/null | head -n 1)" ; echo "output file: ${o:-NONE}   log: ${l:-NONE}" ; [ -n "$o" ] && cut -c1-220 "$o" ; echo "-- a drill is running: $(ps -eo args | grep -c '[b]ash scripts/restore_drill.sh')   drill container: $(docker ps -a --format '{{.Names}} {{.Status}}' 2>&1 | grep '^bb-restore-drill' || echo none)   drill volume: $(docker volume ls -q 2>&1 | grep -c '^bb-restore-drill-data$')" ; [ -n "$l" ] && echo "-- memory lines in the log: $(grep -c ' watch ' "$l")   the last one: $(grep ' watch ' "$l" | tail -n 1 | cut -c1-120)" ; [ -n "$l" ] && echo "-- lines of the log that say error (the line 'without an error' is not counted): $(grep -i 'error' "$l" | grep -vc 'without an error')" && grep -i 'error' "$l" | grep -v 'without an error' | head -n 5 | cut -c1-200 ; echo "== R3 done =="
 ```
+
+---
+
+## 16 Dec 2026, 16:55 to 17:21 UTC — **THE RESTORE DRILL PASSED ON THE BOX**: last night's dump restored in 1,248 s without an error (R1, merge of 208, R2, R3)
+
+| step | box clock (UTC) | what it showed |
+|---|---|---|
+| R1, his paste | 16:55:52 | branch and 5.284 as expected, head `b1d011f`; memory available 6,987 MB; load 2.99; live database 10,591 MB; docker disk 92 GB free of 193; last backup `brotherbot-20261215-2222.dump`, 1,337,656,054 bytes, ok True, on disk with the same size; 14 dumps; image `postgres:16-alpine`; no drill; old script |
+| merge of pull request 208 | 16:57:08 | on his word with the R1 paste ("if done then marge"); both checks green on `3dccf07`; merge `3d742ab`. No file under `app/` differs from `b1d011f` |
+| R2 | 16:58:08 by the drill's own first line | his message was "R2 done, give R3."; R2's own output was NOT pasted. That it ran is seen in R3: the output file `run-20261216-165808.out` and the fixed script's behaviour |
+| R3, first paste | 17:01:20 | restoring since 16:58:16; container Up 3 minutes; memory available 6,863 MB (lowest 6,761); load 3.80; 0 error lines |
+| R3, second paste | 17:20:31 | **restored in 1,248 s without an error; PASS**; container none, volume 0, no drill running; 84 memory lines, lowest 6,709 MB available; load 6.52 at the last memory line; 0 error lines |
+
+### What stands
+
+- **A real backup of production restores.** `brotherbot-20261215-2222.dump` (the nightly dump of 15 Dec, the same
+  file the Windows box holds a copy of, sha256 `df18caf0…0cb4` by the K5 paste) was restored into a second
+  PostgreSQL of the same image, with no network, in 20 min 48 s on one CPU and 768 MB.
+- **It is the database it claims to be.** Rows in the backup beside rows live 19 hours later: users 5 / 5, signals
+  34,618 / 35,169, trades 426 / 436, candles 4,251,056 / 4,287,289, audit_logs 501 / 555, decision_events 104,285
+  / 107,943, lane_observations 484,611 / 495,295, mt5_accounts 3 / 3. Every table is a little lower in the
+  backup or equal, never higher. Newest candle in the backup 22:21 UTC on 15 Dec; the file is dated 22:29.
+- **What a PASS proves and what it does not.** It proves: the archive restores without one error, and eight
+  tables hold the rows they should. It does not prove: that every one of the 122 tables was compared row by row;
+  that the app starts on the restored database; a recovery on a NEW box (image, `.env`, volumes, DNS). The
+  1,248 s is the restore step alone, not a recovery time for the whole system.
+- **Cost on the box, seen:** load went from about 3.0 before to 3.8 after three minutes and 6.52 at the last
+  memory line; memory available never went under 6,709 MB. The number of CPUs is NOT SEEN, so whether 6.5 is
+  heavy for this box is NOT KNOWN. Whether candles or the sweeper were slowed during those 21 minutes: NOT LOOKED
+  AT. The drill ran in the US session on a Wednesday; he chose the hour.
+- **My numbers before the run:** I said the time on the box was NOT KNOWN and that the stand-in's rate (1.9 GB in
+  68 s) "says little"; at that rate 10.6 GB would have been about 6 minutes, the box took 21. Disk wanted:
+  said 14,792 MB, the drill printed 14,793.
+- **REC-01 (audit) is closed:** the tool gave a true verdict on a good production backup. **The go-live blocker
+  "a restore has never been proven" is closed**, with the limits above.
+
+### R1 PASTED BACK — word for word
+
+```
+== R1: before the restore drill (READ-ONLY) ==
+box clock 2026-12-16 16:55:52 UTC  (Wednesday)
+branch claude/quirky-davinci-8wvfxd  head b1d011f  app 5.284
+memory available: 6987 MB (the drill starts only above 900 and stops itself under 350)   load 2.99 2.89 2.86
+live database: 10 GB  (10591 MB)
+disk where docker keeps its data (/var/lib/docker): 92G free of 193G, 53% used
+last backup: file brotherbot-20261215-2222.dump  bytes 1337656054  ok True  finished 2026-12-15T22:29:38Z
+  that file is on disk: True  its size: 1337656054
+  dumps in backups/nightly: 14  newest by name: brotherbot-20261215-2222.dump
+database image: postgres:16-alpine
+a container named bb-restore-drill exists: 0   a drill is running: 0
+the drill script on this box feeds the dump without a pipe: 0   (0 = the script before the fix; R2 pulls the fixed one)
+earlier drill files in backups/drills: 0
+== R1 done == if done then marge
+```
+
+### R3 PASTED BACK, 17:01 UTC — word for word
+
+```
+== R3: the restore drill's result (READ-ONLY) ==
+box clock 2026-12-16 17:01:20 UTC
+output file: backups/drills/run-20261216-165808.out   log: backups/drills/restore-drill-20261216-1658.log
+[16:58:08] RESTORE DRILL · file backups/nightly/brotherbot-20261215-2222.dump (1275 MB) · log /srv/brotherbot/backups/drills/restore-drill-20261216-1658.log
+[16:58:08] memory available: 7005 MB (start needs 900, the watchdog stops the drill under 350) · load 3.05 2.84 2.84
+[16:58:09] disk: 93645 MB free under /var/lib/docker; the restore wants about 14793 MB (live database 10591 MB × 1.3 + 1 GB)
+[16:58:10] starting bb-restore-drill from postgres:16-alpine — no network, memory 768m, 1 CPU, its own volume
+[16:58:16] restoring (this is the long step; the log gains a memory line every 15 s)
+-- a drill is running: 2   drill container: bb-restore-drill Up 3 minutes   drill volume: 1
+-- memory lines in the log: 13   the last one: [17:01:16] watch · memory available 6863 MB (lowest 6761) · load 3.80
+-- lines of the log that say error (the line 'without an error' is not counted): 0
+== R3 done ==
+```
+
+### R3 PASTED BACK, 17:20 UTC — word for word
+
+```
+== R3: the restore drill's result (READ-ONLY) ==
+box clock 2026-12-16 17:20:31 UTC
+output file: backups/drills/run-20261216-165808.out   log: backups/drills/restore-drill-20261216-1658.log
+[16:58:08] RESTORE DRILL · file backups/nightly/brotherbot-20261215-2222.dump (1275 MB) · log /srv/brotherbot/backups/drills/restore-drill-20261216-1658.log
+[16:58:08] memory available: 7005 MB (start needs 900, the watchdog stops the drill under 350) · load 3.05 2.84 2.84
+[16:58:09] disk: 93645 MB free under /var/lib/docker; the restore wants about 14793 MB (live database 10591 MB × 1.3 + 1 GB)
+[16:58:10] starting bb-restore-drill from postgres:16-alpine — no network, memory 768m, 1 CPU, its own volume
+[16:58:16] restoring (this is the long step; the log gains a memory line every 15 s)
+[17:19:04] restored in 1248 s without an error · lowest memory available during the drill: 6709 MB
+  table               in the backup       live now
+  users                           5              5
+  signals                     34618          35169
+  trades                        426            436
+  candles                   4251056        4287289
+  audit_logs                    501            555
+  decision_events            104285         107943
+  lane_observations          484611         495295
+  mt5_accounts                    3              3
+[17:19:20] newest candle in the backup: 2026-12-15 22:21 UTC · the file is dated 2026-12-15 22:29 UTC
+[17:19:20] PASS — backups/nightly/brotherbot-20261215-2222.dump restores: every table above is present with rows. The drill's server and volume are being removed.
+-- a drill is running: 0   drill container: none   drill volume: 0
+-- memory lines in the log: 84   the last one: [17:19:06] watch · memory available 6838 MB (lowest 6709) · load 6.52
+-- lines of the log that say error (the line 'without an error' is not counted): 0
+== R3 done ==
+```
+
+## 16 Dec 2026, 17:36 to 18:18 UTC — **THE SECOND GO-LIVE BLOCKER CLOSED ON THE BOX: SSH PASSWORD LOGIN AND ROOT LOGIN ARE OFF** (H1, H2, H3 read; P1 his key; P2 key on the box; P3 key login witnessed; P4 the change; P3 again after it)
+
+Order he agreed: restore drill (passed), then the SSH read. Everything below is his paste, word for word. No
+address was printed by any block; the pastes were searched for an address before they were written here: none.
+
+**What is now true, each with its witness:**
+
+| Fact | Witness |
+|---|---|
+| Before: `permitrootlogin yes`, `passwordauthentication yes`; 3,768 failed passwords in 24 h (1,460 for root) | H1, 17:40:22 UTC |
+| No sign of a break-in: every accepted login of 7 days was shyam, from his address, an earlier address of his, or the backup key | H2 17:44:33, H3 17:47:53, and his answer "Yes, all me" on the card |
+| He logged in by PASSWORD himself (no key of his own on the box), so passwords could not simply be turned off | H1 (1 key, `signalmesh-backup`, limited) + H2 |
+| His own key made on his PC, fingerprint `SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U` | P1 paste, 17:58 UTC |
+| Its public half added on the box; 2 key lines; old file copied first | P2, 18:01:58 UTC |
+| A new window logged in BY THAT KEY | P3 second paste, login 18:11:15 UTC |
+| `/etc/ssh/sshd_config.d/00-signalmesh.conf` written, ssh reloaded; the RUNNING server answers `Permission denied (publickey)` | P4, 18:14:32 UTC |
+| A fresh login AFTER the change works by key; settings in force `permitrootlogin no`, `passwordauthentication no` | P3 third paste, login 18:16:28 UTC |
+
+**NOT SEEN / NOT KNOWN, said plainly:**
+- Tonight's backup pull (23:10 UTC) through the backup key after the change. It is a key login, so it is expected
+  to work; it is NOT SEEN until block S0 / his receipt tomorrow.
+- The provider's console for the box (the way in if his PC's key file is ever lost). Not seen, not tested.
+- Whether his key has a passphrase. Not asked and must not be asked.
+- Port 8443 is open outward and held by a `python` process (pid 604853 at 17:44 UTC) that is not the platform's
+  and is not in ufw's list. Which program: NOT KNOWN. ufw's default policy: NOT SEEN.
+- A reboot is wanted by updates (running kernel 6.8.0-147, 6.8.0-155 installed; the box is up 59 days). His word.
+- fail2ban is active; its settings were not read.
+- The Windows VPS: his sentence "Linux SSH - from windows cmd and windows VPS - windows google Chrome desktop
+  sharing" is read (my reading) as: Linux by SSH from his PC's cmd; the Windows VPS by Chrome Remote Desktop.
+  The 7-day log shows no password login from the VPS's address, only the backup key.
+
+**Undo, if it is ever needed (his word; from a window that is already logged in):**
+`sudo rm /etc/ssh/sshd_config.d/00-signalmesh.conf && sudo systemctl reload ssh.service`
+The copy of the old key file is `/home/shyam/.ssh/authorized_keys.before-p2-20261216-180158`.
+
+**How the blocks were tested here:** H1 to H3 and P3 with stand-in programs (fake `sudo`, `journalctl`,
+`systemctl`, `ufw`, `ss`); P2 in a stand-in home folder, 5 cases; **P4 against a REAL sshd in this container set
+up like his P3 paste** (Include at line 12, `PermitRootLogin yes` at line 42, `50-cloud-init.conf` yes, the `60-`
+file no), 5 cases: a password window REFUSED and nothing written · reload fails → says the old settings are still
+in force · real run → `(publickey,password)` before, `(publickey)` after, key login still works, root with a key
+refused · second run ALREADY THERE · `sshd -t` fails → UNDONE, file removed. P1 was NOT TESTED (no Windows cmd
+here) and was said so; it worked on his PC. NOT TESTED here: systemd's own reload with `ssh.socket` active; it
+worked on the box (P4 paste).
+
+**My errors in this stretch:** (1) P3's first paste came from his OLD window (login 16:55:45 by password): I had
+written "in that new window" but he ran it where he was. The block answered correctly, `VERDICT: NO`, which is why
+the verdict is taken from the box's log line for THIS window's address and source port, never from what was
+intended. (2) "when all done sir" and "if done" were not read as the word to merge.
+
+### BLOCK H1 (Linux, read-only) — given 17:36 UTC, word for word
+
+```
+cd /srv/brotherbot && echo "== H1: how this box can be logged in to, and what guards it (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "cpus $(nproc)   $(uptime | sed 's/^ *//' | cut -c1-90)" ; s="$(sudo sshd -T 2>&1)" ; echo "-- 1 sshd, the settings in force --" ; if echo "$s" | grep -qi '^passwordauthentication ' ; then echo "$s" | grep -iE '^(port|passwordauthentication|permitrootlogin|pubkeyauthentication|kbdinteractiveauthentication|permitemptypasswords|maxauthtries|allowusers|allowgroups|authenticationmethods) ' ; else echo "NOT READ: $(echo "$s" | head -n 2 | cut -c1-160)" ; fi ; echo "-- 2 keys that may log in (type and name only; the key and any address are not printed) --" ; for f in /home/shyam/.ssh/authorized_keys /root/.ssh/authorized_keys ; do if k="$(sudo cat "$f" 2>/dev/null)" ; then echo "$f: $(echo "$k" | grep -cE '(ssh-|ecdsa-|sk-)') key line(s)" ; echo "$k" | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^(ssh-|ecdsa-|sk-)/) { r = ($1 ~ /^(ssh-|ecdsa-|sk-)/) ? "no limits" : "limited (from/command)" ; print "   " $i "  name: " ((i + 2 <= NF) ? $(i + 2) : "none") "  " r ; break } }' | cut -c1-120 ; else echo "$f: NOT READ, or there is no such file" ; fi ; done ; echo "-- 3 login attempts in the last 24 hours (counts only) --" ; j="$(sudo journalctl -u ssh -u sshd --since '24 hours ago' --no-pager 2>&1)" ; echo "log lines read: $(echo "$j" | grep -c .)   failed password: $(echo "$j" | grep -c 'Failed password')   of them for root: $(echo "$j" | grep -c 'Failed password for root')   invalid user: $(echo "$j" | grep -c 'Invalid user')   accepted by password: $(echo "$j" | grep -c 'Accepted password')   accepted by key: $(echo "$j" | grep -c 'Accepted publickey')" ; [ "$(echo "$j" | grep -c .)" -lt 3 ] && echo "   the log said: $(echo "$j" | head -n 1 | cut -c1-140)" ; echo "-- 4 guards --" ; echo "fail2ban: $(systemctl is-active fail2ban 2>&1 | head -n 1)   firewall (ufw): $(sudo ufw status 2>&1 | head -n 1 | cut -c1-60)   automatic security updates: $(systemctl is-enabled unattended-upgrades 2>&1 | head -n 1)   reboot wanted by an update: $( [ -f /var/run/reboot-required ] && echo yes || echo no )" ; echo "-- 5 ports that listen on an address other than this box itself --" ; ss -tlnH 2>&1 | awk '$4 !~ /^(127\.|\[::1\])/ { print $4 }' | sed 's/.*://' | sort -n | uniq | tr '\n' ' ' | cut -c1-200 ; echo ; echo "== H1 done =="
+```
+
+### H1 PASTED BACK — word for word
+
+```
+done =="
+== H1: how this box can be logged in to, and what guards it (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==
+box clock 2026-12-16 17:40:22 UTC
+cpus 6   18:40:22 up 59 days,  4:38,  1 user,  load average: 2.12, 2.45, 3.25
+[sudo] password for shyam:
+-- 1 sshd, the settings in force --
+port 22
+maxauthtries 6
+permitrootlogin yes
+pubkeyauthentication yes
+passwordauthentication yes
+kbdinteractiveauthentication no
+permitemptypasswords no
+authenticationmethods any
+-- 2 keys that may log in (type and name only; the key and any address are not printed) --
+/home/shyam/.ssh/authorized_keys: 1 key line(s)
+   ssh-ed25519  name: signalmesh-backup  limited (from/command)
+/root/.ssh/authorized_keys: 0 key line(s)
+-- 3 login attempts in the last 24 hours (counts only) --
+log lines read: 17186   failed password: 3768   of them for root: 1460   invalid user: 2213   accepted by password: 10   accepted by key: 11
+-- 4 guards --
+fail2ban: active   firewall (ufw): Status: active   automatic security updates: enabled   reboot wanted by an update: yes
+-- 5 ports that listen on an address other than this box itself --
+22 80 443 8443
+
+== H1 done ==
+```
+
+### BLOCK H2 (Linux, read-only) — word for word
+
+```
+cd /srv/brotherbot && echo "== H2: who was let in during the last 7 days, and what the firewall lets through (READ-ONLY; no address is printed) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; me="${SSH_CLIENT%% *}" ; w="$(sudo cat /home/shyam/.ssh/authorized_keys 2>/dev/null | grep -o 'from="[^"]*"' | head -n 1 | cut -d'"' -f2)" ; echo "this session came in over ssh: $( [ -n "$me" ] && echo yes || echo NO, so no login can be matched to it )   the backup key is limited to an address: $( [ -n "$w" ] && echo yes || echo NOT READ )" ; j="$(sudo journalctl -u ssh -u sshd --since '7 days ago' --no-pager 2>&1)" ; echo "log lines read: $(echo "$j" | grep -c .)   first line dated: $(echo "$j" | grep -m 1 'sshd' | cut -c1-15)" ; echo "-- 1 accepted logins: count x user, method, where from --" ; echo "$j" | awk -v me="$me" -v w="$w" '/Accepted (password|publickey)/ { m = "?"; u = "?"; a = "?"; for (i = 1; i <= NF; i++) if ($i == "Accepted") { m = $(i + 1); u = $(i + 3); a = $(i + 5) } ; src = (me != "" && a == me) ? "from the address of this session" : ((w != "" && index(w, a) > 0) ? "from the address the backup key is limited to" : "from ANOTHER address") ; c[u " by " m " " src]++ ; if (src == "from ANOTHER address") o[a] = 1 } END { n = 0 ; for (k in c) { print "  " c[k] " x " k ; n++ } ; if (n == 0) print "  no accepted login found in the log" ; d = 0 ; for (a in o) d++ ; print "different OTHER addresses: " d }' ; echo "-- 2 the firewall's rules (addresses masked) --" ; sudo ufw status 2>&1 | grep -v '^$' | sed -E 's/[0-9]{1,3}(\.[0-9]{1,3}){3}(\/[0-9]+)?/<address>/g' | head -n 30 | cut -c1-110 ; echo "-- 3 what holds port 8443 --" ; p="$(sudo ss -tlnpH 2>&1 | grep -E ':8443 ' | grep -o 'users:.*' | head -n 2 | cut -c1-100)" ; echo "${p:-NOT READ, or nothing listens on 8443}" ; echo "-- 4 the update that wants a reboot --" ; echo "packages named: $( { cat /var/run/reboot-required.pkgs 2>/dev/null | sort -u | tr '\n' ' ' ; } | cut -c1-200)" ; echo "running kernel: $(uname -r)" ; echo "== H2 done =="
+```
+
+### H2 PASTED BACK — word for word
+
+```
+== H2: who was let in during the last 7 days, and what the firewall lets through (READ-ONLY; no address is printed) ==
+box clock 2026-12-16 17:44:33 UTC
+this session came in over ssh: yes   the backup key is limited to an address: yes
+log lines read: 129468   first line dated: Dec 09 18:44:47
+-- 1 accepted logins: count x user, method, where from --
+  14 x shyam by password from the address of this session
+  11 x shyam by publickey from the address the backup key is limited to
+  7 x shyam by password from ANOTHER address
+different OTHER addresses: 1
+-- 2 the firewall's rules (addresses masked) --
+Status: active
+To                         Action      From
+--                         ------      ----
+Nginx Full                 ALLOW       Anywhere
+OpenSSH                    ALLOW       Anywhere
+Nginx Full (v6)            ALLOW       Anywhere (v6)
+OpenSSH (v6)               ALLOW       Anywhere (v6)
+-- 3 what holds port 8443 --
+users:(("python",pid=604853,fd=16))
+-- 4 the update that wants a reboot --
+packages named: dbus libc6 linux-base linux-image-6.8.0-149-generic linux-image-6.8.0-151-generic linux-image-6.8.0-155-generic
+running kernel: 6.8.0-147-generic
+== H2 done ==
+```
+
+### BLOCK H3 (Linux, read-only) — word for word
+
+```
+cd /srv/brotherbot && echo "== H3: when the logins from the OTHER address happened (READ-ONLY; no address is printed) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; me="${SSH_CLIENT%% *}" ; w="$(sudo cat /home/shyam/.ssh/authorized_keys 2>/dev/null | grep -o 'from="[^"]*"' | head -n 1 | cut -d'"' -f2)" ; j="$(sudo journalctl --utc -u ssh -u sshd --since '7 days ago' --no-pager 2>&1)" ; echo "log lines read: $(echo "$j" | grep -c .)   accepted logins in them: $(echo "$j" | grep -cE 'Accepted (password|publickey)')" ; echo "-- every accepted login that came from neither this session's address nor the backup key's --" ; echo "$j" | awk -v me="$me" -v w="$w" '/Accepted (password|publickey)/ { m = "?"; u = "?"; a = "?"; for (i = 1; i <= NF; i++) if ($i == "Accepted") { m = $(i + 1); u = $(i + 3); a = $(i + 5) } ; d = $1 " " $2 ; if (me != "" && a == me) { s[d]++ } else if (w != "" && index(w, a) > 0) { b[d]++ } else { n++ ; split(a, x, ".") ; split(me, y, ".") ; h = (a ~ /:/ || me ~ /:/) ? "not comparable (IPv6)" : ((x[1] == y[1] && x[2] == y[2]) ? "yes" : "no") ; print "  " d " " substr($3, 1, 5) " UTC   " u " by " m "   same network as this session (first two numbers equal): " h } } END { if (n == 0) print "  none" ; printf "logins from the address of this session, per day:" ; for (k in s) printf "  %s: %d", k, s[k] ; print "" ; printf "logins with the backup key, per day:" ; for (k in b) printf "  %s: %d", k, b[k] ; print "" }' ; echo "logged in right now: $(who | awk '{print $1}' | sort | uniq -c | tr '\n' ' ')" ; echo "== H3 done =="
+```
+
+### H3 PASTED BACK — word for word
+
+```
+== H3: when the logins from the OTHER address happened (READ-ONLY; no address is printed) ==
+box clock 2026-12-16 17:47:53 UTC
+log lines read: 129438   accepted logins in them: 32
+-- every accepted login that came from neither this session's address nor the backup key's --
+  Dec 09 18:04 UTC   shyam by password   same network as this session (first two numbers equal): yes
+  Dec 10 14:47 UTC   shyam by password   same network as this session (first two numbers equal): yes
+  Dec 10 15:57 UTC   shyam by password   same network as this session (first two numbers equal): yes
+  Dec 10 17:10 UTC   shyam by password   same network as this session (first two numbers equal): yes
+  Dec 10 22:31 UTC   shyam by password   same network as this session (first two numbers equal): yes
+  Dec 10 23:46 UTC   shyam by password   same network as this session (first two numbers equal): yes
+  Dec 11 00:31 UTC   shyam by password   same network as this session (first two numbers equal): yes
+logins from the address of this session, per day:  Dec 16: 4  Dec 12: 3  Dec 15: 7
+logins with the backup key, per day:  Dec 16: 11
+logged in right now:       1 shyam
+== H3 done ==
+```
+
+His answers: on the card, for the 7 logins from the other address: "Yes, all me". In chat: "Linux SSH - from
+windows cmd and windows VPS - windows google Chrome desktop sharing".
+
+### BLOCK P1 (HIS OWN PC, Windows cmd; NOT TESTED here) — word for word
+
+```
+(if not exist "%USERPROFILE%\.ssh" mkdir "%USERPROFILE%\.ssh") & (if not exist "%USERPROFILE%\.ssh\id_ed25519" ssh-keygen -t ed25519 -f "%USERPROFILE%\.ssh\id_ed25519" -C shyam-own-pc) & echo == the public key, safe to paste == & type "%USERPROFILE%\.ssh\id_ed25519.pub" & echo == P1 done ==
+```
+
+### P1 PASTED BACK — word for word (a public key and a fingerprint are not secrets)
+
+```
+Generating public/private ed25519 key pair.
+Enter passphrase (empty for no passphrase):
+Enter same passphrase again:
+Your identification has been saved in C:\Users\sabuj\.ssh\id_ed25519
+Your public key has been saved in C:\Users\sabuj\.ssh\id_ed25519.pub
+The key fingerprint is:
+SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U shyam-own-pc
+The key's randomart image is:
++--[ED25519 256]--+
+|        o.o...   |
+|       . + ... . |
+|      . = o . * .|
+|       = O   = =E|
+|        S = . = .|
+|         * B * .o|
+|        . + O = +|
+|           * o..o|
+|          ..=+oo.|
++----[SHA256]-----+
+== the public key, safe to paste ==
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEYY38jINZKQFOIWYrk/5J9ukEHK+0U2uYX+LFP0R01Z shyam-own-pc
+== P1 done ==c
+```
+
+### BLOCK P2 (Linux, WRITES one line to shyam's `authorized_keys`) — word for word
+
+```
+cd /srv/brotherbot && echo "== P2: add your own PC's public key for shyam (WRITES one line; nothing is removed) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; K='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEYY38jINZKQFOIWYrk/5J9ukEHK+0U2uYX+LFP0R01Z shyam-own-pc' ; f="$HOME/.ssh/authorized_keys" ; if [ "$(id -un)" != shyam ] ; then echo "REFUSED: you are $(id -un), not shyam. Nothing written." ; elif [ ! -f "$f" ] ; then echo "REFUSED: $f is not there. Nothing written." ; elif [ "$(printf '%s\n' "$K" | ssh-keygen -l -f - 2>/dev/null | cut -d' ' -f2)" != 'SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U' ] ; then echo "REFUSED: the key in this block is not the key of your P1 paste. Nothing written." ; elif grep -qF 'AAAAC3NzaC1lZDI1NTE5AAAAIEYY38jINZKQFOIWYrk/5J9ukEHK+0U2uYX+LFP0R01Z' "$f" ; then echo "ALREADY THERE: nothing written." ; else b="$(grep -c . "$f")" ; c="$f.before-p2-$(date -u +%Y%m%d-%H%M%S)" ; if cp -p "$f" "$c" ; then [ -n "$(tail -c 1 "$f")" ] && echo >> "$f" ; printf '%s\n' "$K" >> "$f" ; echo "WRITTEN. key lines before: $b   after: $(grep -c . "$f")   copy of the old file: $(basename "$c")" ; else echo "REFUSED: could not copy the old file first. Nothing written." ; fi ; fi ; echo "-- the keys in the file now (size, fingerprint, name):" ; ssh-keygen -l -f "$f" 2>&1 | cut -c1-120 ; echo "-- owner and mode (wanted: shyam 600 for the file, shyam 700 for the folder): $(stat -c '%U %a' "$f" 2>&1)   $(stat -c '%U %a' "$HOME/.ssh" 2>&1)" ; echo "== P2 done =="
+```
+
+### P2 PASTED BACK — word for word
+
+```
+== P2: add your own PC's public key for shyam (WRITES one line; nothing is removed) ==
+box clock 2026-12-16 18:01:58 UTC
+WRITTEN. key lines before: 1   after: 2   copy of the old file: authorized_keys.before-p2-20261216-180158
+-- the keys in the file now (size, fingerprint, name):
+256 SHA256:1JvOj2aAF0lTFK4DsQ73j+KY/5kCSaPWiB24sAcObOM signalmesh-backup (ED25519)
+256 SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U shyam-own-pc (ED25519)
+-- owner and mode (wanted: shyam 600 for the file, shyam 700 for the folder): shyam 600   shyam 700
+== P2 done == when all done sir
+```
+
+### BLOCK P3 (Linux, read-only) — word for word; run three times
+
+```
+cd /srv/brotherbot && echo "== P3: did THIS login use your own key, and what P4 has to change (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; me="${SSH_CLIENT%% *}" ; p="$(echo "$SSH_CLIENT" | cut -s -d' ' -f2)" ; j="$(sudo journalctl --utc -u ssh -u sshd --since '6 hours ago' --no-pager 2>&1)" ; l="$(echo "$j" | grep -E 'Accepted (password|publickey) for ' | grep -F " from $me port $p " | tail -n 1)" ; echo "-- 1 this window's own login --" ; if [ -z "$me" ] || [ -z "$p" ] ; then echo "NOT KNOWN: this window does not say where it came from (SSH_CLIENT is empty)" ; elif [ -z "$l" ] ; then echo "NOT FOUND in the log. log lines read: $(echo "$j" | grep -c .)   the log said: $(echo "$j" | head -n 1 | cut -c1-120 | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/ADDRESS/g')" ; else m="$(echo "$l" | sed -E 's/.*Accepted ([a-z]+) for ([^ ]+) from .*/\2 by \1/')" ; fp="$(echo "$l" | grep -o 'SHA256:[^ ]*' | tail -n 1)" ; echo "at $(echo "$l" | awk '{print $1, $2, substr($3, 1, 8)}') UTC: $m   key: ${fp:-none}" ; case "$l" in *"Accepted publickey for shyam "*"SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U"*) echo "VERDICT: YES - this window logged in with your own PC's key" ;; *"Accepted password for "*) echo "VERDICT: NO - this window logged in with the PASSWORD. P4 must NOT be run." ;; *) echo "VERDICT: NO - a different key or user. P4 must NOT be run." ;; esac ; fi ; echo "-- 2 sshd, the settings in force --" ; s="$(sudo sshd -T 2>&1)" ; if echo "$s" | grep -qi '^passwordauthentication ' ; then echo "$s" | grep -iE '^(passwordauthentication|permitrootlogin|pubkeyauthentication|kbdinteractiveauthentication|usepam|authenticationmethods) ' | tr '\n' ';' ; echo ; else echo "NOT READ: $(echo "$s" | head -n 2 | cut -c1-160)" ; fi ; echo "-- 3 where they are set (file:line; the first file that sets a word wins) --" ; echo "files in /etc/ssh/sshd_config.d: $(ls /etc/ssh/sshd_config.d 2>&1 | tr '\n' ' ')" ; sudo grep -HnEi '^[[:space:]]*(passwordauthentication|permitrootlogin|kbdinteractiveauthentication|challengeresponseauthentication|authenticationmethods|include|match)[[:space:]]' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>&1 | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/ADDRESS/g' | cut -c1-140 ; echo "-- 4 the service --" ; for u in ssh.service ssh.socket sshd.service ; do printf '%s: %s   ' "$u" "$(systemctl is-active "$u" 2>&1 | head -n 1)" ; done ; echo ; echo "== P3 done =="
+```
+
+### P3 PASTED BACK, first time, from the OLD window — word for word
+
+```
+done =="
+== P3: did THIS login use your own key, and what P4 has to change (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==
+box clock 2026-12-16 18:05:23 UTC
+[sudo] password for shyam:
+-- 1 this window's own login --
+at Dec 16 16:55:45 UTC: shyam by password   key: none
+VERDICT: NO - this window logged in with the PASSWORD. P4 must NOT be run.
+-- 2 sshd, the settings in force --
+usepam yes;permitrootlogin yes;pubkeyauthentication yes;passwordauthentication yes;kbdinteractiveauthentication no;authenticationmethods any;
+-- 3 where they are set (file:line; the first file that sets a word wins) --
+files in /etc/ssh/sshd_config.d: 50-cloud-init.conf 60-cloudimg-settings.conf
+/etc/ssh/sshd_config:12:Include /etc/ssh/sshd_config.d/*.conf
+/etc/ssh/sshd_config:42:PermitRootLogin yes
+/etc/ssh/sshd_config:71:KbdInteractiveAuthentication no
+/etc/ssh/sshd_config.d/50-cloud-init.conf:1:PasswordAuthentication yes
+/etc/ssh/sshd_config.d/60-cloudimg-settings.conf:1:PasswordAuthentication no
+-- 4 the service --
+ssh.service: active   ssh.socket: active   sshd.service: inactive
+== P3 done ==
+```
+
+### P3 PASTED BACK, second time, from a NEW window, before the change — word for word
+
+```
+== P3: did THIS login use your own key, and what P4 has to change (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==
+box clock 2026-12-16 18:11:23 UTC
+[sudo] password for shyam:
+-- 1 this window's own login --
+at Dec 16 18:11:15 UTC: shyam by publickey   key: SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U
+VERDICT: YES - this window logged in with your own PC's key
+-- 2 sshd, the settings in force --
+usepam yes;permitrootlogin yes;pubkeyauthentication yes;passwordauthentication yes;kbdinteractiveauthentication no;authenticationmethods any;
+-- 3 where they are set (file:line; the first file that sets a word wins) --
+files in /etc/ssh/sshd_config.d: 50-cloud-init.conf 60-cloudimg-settings.conf
+/etc/ssh/sshd_config:12:Include /etc/ssh/sshd_config.d/*.conf
+/etc/ssh/sshd_config:42:PermitRootLogin yes
+/etc/ssh/sshd_config:71:KbdInteractiveAuthentication no
+/etc/ssh/sshd_config.d/50-cloud-init.conf:1:PasswordAuthentication yes
+/etc/ssh/sshd_config.d/60-cloudimg-settings.conf:1:PasswordAuthentication no
+-- 4 the service --
+ssh.service: active   ssh.socket: active   sshd.service: inactive
+== P3 done ==
+```
+
+### BLOCK P4 (Linux, WRITES one new file and reloads ssh) — word for word
+
+```
+cd /srv/brotherbot && echo "== P4: turn OFF password login and root login over SSH (WRITES one new file and reloads ssh; windows that are open stay open) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; D=/etc/ssh/sshd_config.d/00-signalmesh.conf ; me="${SSH_CLIENT%% *}" ; p="$(echo "$SSH_CLIENT" | cut -s -d' ' -f2)" ; l="$(sudo journalctl --utc -u ssh -u sshd --since '6 hours ago' --no-pager 2>&1 | grep -E 'Accepted (password|publickey) for ' | grep -F " from $me port $p " | tail -n 1)" ; probe() { ssh -o BatchMode=yes -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8 shyam@localhost true 2>&1 | tail -n 1 | cut -c1-120 ; } ; case "$l" in *"Accepted publickey for shyam "*"SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U"*) k=yes ;; *) k=no ;; esac ; if [ -z "$me" ] || [ -z "$p" ] || [ "$k" != yes ] ; then echo "REFUSED: this window did not log in with your own PC's key. Nothing written, nothing reloaded." ; elif sudo test -e "$D" ; then echo "ALREADY THERE: $D exists. Nothing written, nothing reloaded." ; else echo "before: asked for a password login, the server answered: $(probe)" ; printf '%s\n' '# SignalMesh, 16 Dec 2026: no password login and no root login over SSH.' '# Undo: remove this file, then: sudo systemctl reload ssh.service' 'PasswordAuthentication no' 'PermitRootLogin no' | sudo tee "$D" > /dev/null ; sudo chmod 600 "$D" ; t="$(sudo sshd -t 2>&1)" ; tr=$? ; s="$(sudo sshd -T 2>&1)" ; if [ "$tr" != 0 ] || ! echo "$s" | grep -qix 'passwordauthentication no' || ! echo "$s" | grep -qix 'permitrootlogin no' ; then sudo rm -f "$D" ; echo "UNDONE: the new file did not give the wanted settings. It is removed and ssh was NOT reloaded. sshd said: $(echo "$t" | head -n 2 | cut -c1-160)" ; elif r="$(sudo systemctl reload ssh.service 2>&1)" ; then sleep 2 ; echo "WRITTEN and RELOADED." ; else echo "WRITTEN, but the RELOAD FAILED, so the old settings are still in force: $(echo "$r" | head -n 2 | cut -c1-160)" ; fi ; fi ; echo "-- the state now --" ; echo "the new file: $(sudo cat "$D" 2>&1 | grep -v '^#' | tr '\n' ';')" ; echo "settings the files give: $(sudo sshd -T 2>&1 | grep -iE '^(passwordauthentication|permitrootlogin|pubkeyauthentication|kbdinteractiveauthentication) ' | tr '\n' ';')" ; a="$(probe)" ; echo "asked the RUNNING server for a password login, it answered: $a" ; case "$a" in *assword*) echo "VERDICT: passwords are STILL accepted" ;; *"Permission denied (publickey)"*) echo "VERDICT: OFF - the running server accepts a key only" ;; *) echo "VERDICT: NOT KNOWN - the answer is neither of the two expected" ;; esac ; echo "ssh.service: $(systemctl is-active ssh.service 2>&1 | head -n 1)   key lines for shyam (wanted 2): $(grep -c . "$HOME/.ssh/authorized_keys" 2>&1)" ; echo "== P4 done =="
+```
+
+### P4 PASTED BACK — word for word
+
+```
+this new window - == P4: turn OFF password login and root login over SSH (WRITES one new file and reloads ssh; windows that are open stay open) ==
+box clock 2026-12-16 18:14:32 UTC
+before: asked for a password login, the server answered: shyam@localhost: Permission denied (publickey,password).
+WRITTEN and RELOADED.
+-- the state now --
+the new file: PasswordAuthentication no;PermitRootLogin no;
+settings the files give: permitrootlogin no;pubkeyauthentication yes;passwordauthentication no;kbdinteractiveauthentication no;
+asked the RUNNING server for a password login, it answered: shyam@localhost: Permission denied (publickey).
+VERDICT: OFF - the running server accepts a key only
+ssh.service: active   key lines for shyam (wanted 2): 2
+== P4 done == i closed old window sir. heheh
+```
+
+### P3 PASTED BACK, third time, from a window opened AFTER the change — word for word (he pasted from part 1 on)
+
+```
+-- 1 this window's own login --
+at Dec 16 18:16:28 UTC: shyam by publickey   key: SHA256:5BtnD5hlpPttuE8SsHAU1+GXS6ytvLfKf4NU/PchM9U
+VERDICT: YES - this window logged in with your own PC's key
+-- 2 sshd, the settings in force --
+usepam yes;permitrootlogin no;pubkeyauthentication yes;passwordauthentication no;kbdinteractiveauthentication no;authenticationmethods any;
+-- 3 where they are set (file:line; the first file that sets a word wins) --
+files in /etc/ssh/sshd_config.d: 00-signalmesh.conf 50-cloud-init.conf 60-cloudimg-settings.conf
+/etc/ssh/sshd_config:12:Include /etc/ssh/sshd_config.d/*.conf
+/etc/ssh/sshd_config:42:PermitRootLogin yes
+/etc/ssh/sshd_config:71:KbdInteractiveAuthentication no
+/etc/ssh/sshd_config.d/00-signalmesh.conf:3:PasswordAuthentication no
+/etc/ssh/sshd_config.d/00-signalmesh.conf:4:PermitRootLogin no
+/etc/ssh/sshd_config.d/50-cloud-init.conf:1:PasswordAuthentication yes
+/etc/ssh/sshd_config.d/60-cloudimg-settings.conf:1:PasswordAuthentication no
+-- 4 the service --
+ssh.service: active   ssh.socket: active   sshd.service: inactive
+== P3 done == ok?
+```
+
+## 16 Dec 2026, 18:31 to 19:01 UTC — HIS WORD "Finish this 2": **PORT 8443 IS HIS OWN BRAIN (FIREWALLED) · THE LINUX BOX WAS REBOOTED ONTO KERNEL 6.8.0-155 AND EVERYTHING CAME BACK BY ITSELF** (Q1, Q2, B1, Q3)
+
+His word, 18:31 UTC: "Finish this 2 then all done then if need to update box or terminal then write and merge sir.
+thanks". The two: the reboot wanted by updates, and port 8443's unknown process.
+
+**What is now true, each with its witness:**
+
+| Fact | Witness |
+|---|---|
+| Port 8443 is `brother-brain.service` (`/home/shyam/brain-v2/brain`, `python -m src.main`, user shyam, enabled at boot). ufw default is deny incoming and no rule names 8443 | Q1, 18:43:44 UTC |
+| Nothing on the box was started by hand (`found: 0`); every listening port belongs to a service enabled at boot or to docker | Q1 |
+| 19 containers, 13 running, 6 `ai-helper-*` exited, all `restart=unless-stopped`. The box also carries other projects of his (taksunuspa, lokaldowoz, balispa, ai-helper, mariadb, accounting) | Q1 |
+| `ssh.socket` active and enabled at boot; `sshd -t` OK; newest kernel 6.8.0-155 has its start image; 0 half-installed packages | Q2, 18:52:05 UTC |
+| The reboot was called at 18:55:09 UTC (19:55:09 CET in the broadcast line) after a database checkpoint; before-list of 67 services and 13 containers written | B1 paste, 18:55:02 UTC |
+| Last log line before the stop 18:55:23 UTC, first after 18:55:46 UTC: **23 seconds without a log line** | Q3, 19:00:49 UTC |
+| Kernel running 6.8.0-155-generic; reboot wanted: no | Q3 |
+| SSH settings held through the reboot: `permitrootlogin no`, `passwordauthentication no`; he logged in again by key | Q3; his "yes In." |
+| 13 of 13 containers running; 66 of 67 services active; the one that is not is `fwupd.service` (inactive) | Q3 |
+| All 14 ports of Q1 listen again | Q3 |
+| The platform's database stopped CLEANLY ("database system was shut down at 2026-12-16 18:55:13 UTC") and was ready at 18:56:10 UTC | Q3 |
+| app 5.284, sweeper 5.284; newest candle 18:59 UTC (2 min old); 279 candles in the last 10 minutes; 0 Traceback lines | Q3 |
+| Watchers 18, GREEN 15, newest run 18:59 UTC. Not GREEN: `shared_signal_ids` AMBER, `mt5_outside_witness` RED (27 of 310 series), `trade_links` RED (3 of 235) — all three were on the record before today | Q3; `docs/OPEN_ITEMS.md` |
+| Failed units after the reboot: none (`systemd-networkd-wait-online.service` was failed before it) | Q2, Q3 |
+
+**Reboot recovery, measured for the first time:** reboot called 18:55:09 · last log line 18:55:23 · first log line
+of the new start 18:55:46 · database ready 18:56:10 · candles arriving again by 18:59 at the latest (the exact first
+minute was NOT READ). From the call to the database ready: about 61 seconds.
+
+**NOT SEEN / NOT KNOWN:**
+- `fwupd.service` is Ubuntu's firmware-update helper; it starts on demand and stops when idle (my knowledge of
+  Ubuntu, not read on the box). Not treated as a fault.
+- `cryptohunter  Up 5 minutes (unhealthy)`: the label is on the record as known and unchanged (the image's health
+  check, `docs/OPEN_ITEMS.md`); whether it showed the same in the minutes before the reboot was NOT READ today.
+- Whether signals fired between 18:55:09 and the brain's start: NOT LOOKED AT (bot side).
+- How the brain, the v7 bot, the Terminal and his other sites judge their own start: NOT READ. Q3 shows only
+  "service active" and "container running", which is not health (CLAUDE.md rule 5).
+- `brother-scanner-mt5.service` is active and enabled at boot. The brain's CLAUDE.md says an MT5 scanner that
+  bypassed the council was retired. What this service does was NOT READ; it is the bot side's. Named to him.
+- The database's stop signal and stop time allowance: NOT SEEN (my Q2 line had a wrong field name). The log shows
+  the stop was clean.
+- The Windows VPS was not rebooted and not read.
+
+**My errors in this stretch (each named to him):**
+1. Q2 "package work running now: 1": my pattern counted Ubuntu's permanent `unattended-upgrade-shutdown` waiter
+   (most likely; which program NOT SEEN). B1 uses a pattern checked on nine command strings.
+2. Q2 "stop signal": a wrong field (`.HostConfig.StopTimeout`; it is `.Config.StopTimeout`) gave a template
+   error. Not tested against a real docker before it was given.
+3. Q3 "started: 2026-12-16 19:55:39 UTC" is WRONG BY ONE HOUR: `uptime -s` prints the box's wall clock (CET) and
+   my line labelled it UTC. The true start is 18:55:39 UTC, as the two log lines beside it show. **Law repeated:
+   A TIME IS LABELLED BY THE CLOCK IT WAS READ FROM, NOT BY THE CLOCK THE LINE WANTS.** The stand-in ran in UTC,
+   so the test could not see it.
+4. The B1 test's "shutdown waiter present" case did not really run (the fake process refused its argument); the
+   pattern was then checked on strings instead.
+
+**How the blocks were tested here:** Q1: the who-starts-it function on five cgroup cases, a real run with a
+listener on 8443 carrying `--token X` and `--api-key=Y` (both printed `[hidden]`), sudo refused, the by-hand list
+with a swapped cgroup file. Q2: stand-in programs, good and bad cases. **B1: a fake reboot command, nine cases**
+(ready → list, checkpoint, one reboot call; dump hour, pull hour, fill hour 0210 REFUSED; 00:08 allowed;
+ssh.socket off + apt-get running REFUSED; no reboot flag + short uptime + no start image REFUSED; checkpoint
+fails → says so, still reboots). Q3: stand-in programs and a local PostgreSQL; one service and one container down
+are named; no before-list = NOT COMPARED. A real reboot was NOT TESTED before his.
+
+### BLOCK Q1 (Linux, read-only) — word for word
+
+```
+cd /srv/brotherbot && echo "== Q1: what holds port 8443, and what a reboot would and would not bring back (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "up: $(uptime -p 2>&1)   kernel running: $(uname -r)   newest installed: $(ls /boot/vmlinuz-* 2>/dev/null | sed 's#.*/vmlinuz-##' | sort -V | tail -n 1)   reboot wanted: $([ -f /var/run/reboot-required ] && echo yes || echo no)" ; kind() { g="$(tail -n 1 /proc/$1/cgroup 2>/dev/null)" ; case "$g" in "") echo "NOT READ" ;; *docker-*) c="$(echo "$g" | sed -E 's#.*docker-([0-9a-f]{12}).*#\1#')" ; echo "docker container $(docker ps --no-trunc --format '{{.ID}} {{.Names}}' 2>/dev/null | grep "^$c" | cut -d' ' -f2)" ;; *session-*.scope*) echo "STARTED BY HAND in a login session: a reboot does NOT bring it back" ;; *user@*) echo "user service $(echo "$g" | sed -E 's#.*/([^/]+)$#\1#') (comes back only if lingering is on: $(loginctl show-user "$(ps -o user= -p $1 2>/dev/null)" -p Linger --value 2>/dev/null || echo 'NOT READ'))" ;; *.service*) u="$(echo "$g" | sed -E 's#.*/([^/]+\.service).*#\1#')" ; echo "service $u, at boot: $(systemctl is-enabled "$u" 2>&1 | head -n 1)" ;; *) echo "other: $(echo "$g" | cut -c1-60)" ;; esac ; } ; echo "-- 1 every listening TCP port: port, open to, program, who starts it --" ; L="$(sudo ss -H -ltnp 2>&1)" ; echo "$L" | grep -q '^LISTEN' || echo "  NOT READ: $(echo "$L" | head -n 1 | cut -c1-100)" ; echo "$L" | awk '$1 == "LISTEN" { a = $4 ; n = split(a, x, ":") ; port = x[n] ; sub(/:[0-9]+$/, "", a) ; k = (a ~ /^127\./ || a == "[::1]") ? "this-box-only" : ((a == "0.0.0.0" || a == "[::]" || a == "*") ? "ALL" : "one-address") ; pid = "?" ; nm = "?" ; if (match($0, /pid=[0-9]+/)) pid = substr($0, RSTART + 4, RLENGTH - 4) ; if (match($0, /\(\("[^"]+"/)) nm = substr($0, RSTART + 3, RLENGTH - 4) ; print port, k, nm, pid }' | sort -n -u -k1,1 -k2,2 | while read -r port k nm pid ; do echo "  $port  $k  $nm  ->  $( [ "$pid" = "?" ] && echo 'NOT READ' || kind "$pid")" ; done ; echo "-- 2 port 8443 --" ; for pid in $(echo "$L" | grep -E ':8443 ' | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u) ; do echo "  user: $(ps -o user= -p "$pid")   started: $(ps -o lstart= -p "$pid")   started by: $(ps -o comm= -p "$(ps -o ppid= -p "$pid" | tr -d ' ')" 2>/dev/null)" ; echo "  folder: $(sudo readlink /proc/$pid/cwd 2>&1)   program: $(sudo readlink /proc/$pid/exe 2>&1)" ; echo "  command (secrets hidden): $(sudo cat /proc/$pid/cmdline 2>/dev/null | tr '\0' '\n' | head -n 8 | awk '{ w = $0 ; if (h || length(w) > 60 || tolower(w) ~ /(token|key|secret|pass|auth)[^=]*=/) w = "[hidden]" ; h = (tolower($0) ~ /^-+.*(token|key|secret|pass|auth)/ && $0 !~ /=/) ; printf "%s ", w }')" ; echo "  who starts it: $(kind "$pid")" ; done ; echo "  firewall: $(sudo ufw status verbose 2>&1 | grep -i -E '^Default|sudo:' | cut -c1-90)   rules that name 8443: $(sudo ufw status 2>&1 | grep -c 8443)" ; echo "-- 3 programs started BY HAND more than 10 minutes ago (a reboot ends them) --" ; n=0 ; while read -r pid usr age cm ; do case "$cm" in sshd|bash|sh|su|sudo|tmux*|screen|systemd|"(sd-pam)"|sftp-server|dbus-daemon) continue ;; esac ; [ "$age" -gt 600 ] 2>/dev/null || continue ; grep -q 'session-.*\.scope' /proc/$pid/cgroup 2>/dev/null || continue ; n=$((n + 1)) ; [ "$n" -le 15 ] && echo "  $cm  user $usr  running $((age / 3600)) h  folder: $(sudo readlink /proc/$pid/cwd 2>/dev/null)" ; done < <(ps -eo pid=,user=,etimes=,comm=) ; echo "  found: $n" ; echo "-- 4 services: name, now, at boot --" ; for u in docker ssh ufw fail2ban nginx caddy cron ; do printf '  %s: %s / %s' "$u" "$(systemctl is-active "$u" 2>&1 | head -n 1 | cut -c1-24)" "$(systemctl is-enabled "$u" 2>&1 | head -n 1 | cut -c1-24)" ; done ; echo ; for f in /etc/systemd/system/*.service /etc/systemd/system/*.timer ; do [ -f "$f" ] && [ ! -L "$f" ] || continue ; u="$(basename "$f")" ; echo "  $u: $(systemctl is-active "$u" 2>&1 | head -n 1) / $(systemctl is-enabled "$u" 2>&1 | head -n 1)" ; done ; echo "-- 5 containers: name, state, restart rule --" ; for c in $(docker ps -a --format '{{.Names}}' 2>&1 | head -n 30) ; do echo "  $(docker inspect -f '{{.Name}} {{.State.Status}} restart={{.HostConfig.RestartPolicy.Name}}' "$c" 2>&1 | cut -c1-100)" ; done ; echo "-- 6 timetables: lines / lines that run at boot --" ; echo "  shyam: $(crontab -l 2>/dev/null | grep -vcE '^[[:space:]]*(#|$)') / $(crontab -l 2>/dev/null | grep -c '^@reboot')   root: $(sudo crontab -l 2>/dev/null | grep -vcE '^[[:space:]]*(#|$)') / $(sudo crontab -l 2>/dev/null | grep -c '^@reboot')" ; echo "-- 7 in flight now --" ; echo "  a restore drill: $(ps -eo args | grep -c '[b]ash scripts/restore_drill.sh')   a database dump: $(ps -eo comm | grep -c '^pg_dump')   people logged in: $(who | wc -l)" ; echo "== Q1 done =="
+```
+
+### Q1 PASTED BACK — word for word (he ended: "i do not know")
+
+```
+== Q1: what holds port 8443, and what a reboot would and would not bring back (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==
+box clock 2026-12-16 18:43:44 UTC
+up: up 8 weeks, 3 days, 5 hours, 42 minutes   kernel running: 6.8.0-147-generic   newest installed: 6.8.0-155-generic   reboot wanted: yes
+-- 1 every listening TCP port: port, open to, program, who starts it --
+[sudo] password for shyam:
+  22  ALL  sshd  ->  service ssh.service, at boot: disabled
+  53  this-box-only  systemd-resolve  ->  service systemd-resolved.service, at boot: enabled
+  80  ALL  nginx  ->  service nginx.service, at boot: enabled
+  443  ALL  nginx  ->  service nginx.service, at boot: enabled
+  3306  this-box-only  mariadbd  ->  service mariadb.service, at boot: enabled
+  5000  this-box-only  gunicorn  ->  service sniper-bot.service, at boot: enabled
+  5100  this-box-only  docker-proxy  ->  service docker.service, at boot: enabled
+  5200  this-box-only  docker-proxy  ->  service docker.service, at boot: enabled
+  5310  this-box-only  docker-proxy  ->  service docker.service, at boot: enabled
+  6379  this-box-only  redis-server  ->  service redis-server.service, at boot: enabled
+  8090  this-box-only  docker-proxy  ->  service docker.service, at boot: enabled
+  8100  this-box-only  docker-proxy  ->  service docker.service, at boot: enabled
+  8443  ALL  python  ->  service brother-brain.service, at boot: enabled
+  9090  this-box-only  python  ->  service brother-dashboard.service, at boot: enabled
+-- 2 port 8443 --
+  user: shyam   started: Sun Dec 13 06:09:32 2026   started by: systemd
+  folder: /home/shyam/brain-v2/brain   program: /usr/bin/python3.12
+  command (secrets hidden): /home/shyam/brain-v2/brain/.venv/bin/python -m src.main
+  who starts it: service brother-brain.service, at boot: enabled
+  firewall: Default: deny (incoming), allow (outgoing), deny (routed)   rules that name 8443: 0
+-- 3 programs started BY HAND more than 10 minutes ago (a reboot ends them) --
+  found: 0
+-- 4 services: name, now, at boot --
+  docker: active / enabled  ssh: active / disabled  ufw: active / enabled  fail2ban: active / enabled  nginx: active / enabled  caddy: inactive / not-found  cron: active / enabled
+  accounting-queue.service: active / enabled
+  accounting-scheduler.service: inactive / static
+  analyst-eye.service: active / enabled
+  bb-backfill-journal.service: inactive / static
+  bb-mirror-outcomes.service: inactive / static
+  bb-monthly-outlook.service: inactive / static
+  bb-push-bias.service: inactive / static
+  bb-push-news.service: inactive / static
+  bb-push-yields.service: inactive / static
+  bb-weekly-outlook.service: inactive / static
+  brother-brain.service: active / enabled
+  brother-dashboard.service: active / enabled
+  brother-pm-scanner.service: inactive / disabled
+  brother-scanner-mt5.service: active / enabled
+  brother-watchdog.service: active / enabled
+  bs7-scorer.service: inactive / static
+  bs7-vote-worker.service: active / enabled
+  evidence-layer.service: active / enabled
+  pine-relay.service: inactive / disabled
+  session-caller.service: inactive / static
+  sniper-bot.service: active / enabled
+  accounting-scheduler.timer: active / enabled
+  bb-backfill-journal.timer: active / enabled
+  bb-mirror-outcomes.timer: active / enabled
+  bb-monthly-outlook.timer: active / enabled
+  bb-push-bias.timer: active / enabled
+  bb-push-news.timer: active / enabled
+  bb-push-yields.timer: active / enabled
+  bb-weekly-outlook.timer: active / enabled
+  bs7-scorer.timer: active / enabled
+  session-caller.timer: active / enabled
+-- 5 containers: name, state, restart rule --
+  /signalmesh-terminal running restart=unless-stopped
+  /brotherbot-app-1 running restart=unless-stopped
+  /brotherbot-sweeper-1 running restart=unless-stopped
+  /brotherbot-stockhunter-1 running restart=unless-stopped
+  /brotherbot-cryptohunter-1 running restart=unless-stopped
+  /taksunuspa-app-1 running restart=unless-stopped
+  /ai-helper-ai-helper-1 exited restart=unless-stopped
+  /taksunuspa-db-1 running restart=unless-stopped
+  /ai-helper-open-webui-1 exited restart=unless-stopped
+  /ai-helper-postgres-1 exited restart=unless-stopped
+  /ai-helper-qdrant-1 exited restart=unless-stopped
+  /ai-helper-n8n-1 exited restart=unless-stopped
+  /ai-helper-ollama-1 exited restart=unless-stopped
+  /lokaldowoz-app-1 running restart=unless-stopped
+  /lokaldowoz-db-1 running restart=unless-stopped
+  /lokaldowoz-redis-1 running restart=unless-stopped
+  /balispa-balispa-1 running restart=unless-stopped
+  /brotherbot-db-1 running restart=unless-stopped
+  /brotherbot-redis-1 running restart=unless-stopped
+-- 6 timetables: lines / lines that run at boot --
+  shyam: 3 / 0   root: 1 / 0
+-- 7 in flight now --
+  a restore drill: 0   a database dump: 0   people logged in: 2
+== Q1 done == i do not know
+```
+
+### BLOCK Q2 (Linux, read-only) — word for word
+
+```
+cd /srv/brotherbot && echo "== Q2: is the box ready for a reboot (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "-- 1 will SSH come back by itself --" ; echo "ssh.socket: now $(systemctl is-active ssh.socket 2>&1 | head -n 1) / at boot $(systemctl is-enabled ssh.socket 2>&1 | head -n 1)   port it listens on: $(systemctl show ssh.socket -p Listen --value 2>&1 | grep -oE ':[0-9]+ ' | sort -u | tr -d '\n')" ; t="$(sudo sshd -t 2>&1)" && echo "sshd settings test: OK" || echo "sshd settings test: FAILED: $(echo "$t" | head -n 1 | cut -c1-120)" ; echo "our file: $(sudo cat /etc/ssh/sshd_config.d/00-signalmesh.conf 2>&1 | grep -v '^#' | tr '\n' ';')   key lines for shyam: $(grep -c . "$HOME/.ssh/authorized_keys" 2>&1)" ; echo "-- 2 will the new kernel start --" ; n="$(ls /boot/vmlinuz-* 2>/dev/null | sed 's#.*/vmlinuz-##' | sort -V | tail -n 1)" ; echo "newest kernel: ${n:-NOT FOUND}   its start image is there: $([ -s "/boot/initrd.img-$n" ] && echo yes || echo NO)   free in /boot: $(df -h /boot 2>&1 | tail -n 1 | awk '{print $4}')   free in /: $(df -h / | tail -n 1 | awk '{print $4}')" ; echo "packages half installed (wanted 0): $(dpkg --audit 2>&1 | grep -c .)   package work running now (wanted 0): $(ps -eo comm | grep -cE '^(dpkg|apt|apt-get|unattended-upgr)')" ; echo "-- 3 what is already broken before the reboot --" ; f="$(systemctl --failed --no-legend --plain 2>&1 | awk '{print $1}' | tr '\n' ' ')" ; echo "failed units: ${f:-none}" ; echo "-- 4 the platform's database --" ; echo "stop signal and seconds it is given: $(docker inspect -f '{{.Config.StopSignal}} / {{.HostConfig.StopTimeout}}' brotherbot-db-1 2>&1 | cut -c1-60)   docker keeps containers through its own restart: $(docker info --format '{{.LiveRestoreEnabled}}' 2>&1 | cut -c1-40)" ; echo "running containers: $(docker ps -q 2>/dev/null | wc -l)   active services of yours: $(for f in /etc/systemd/system/*.service ; do [ -f "$f" ] && [ ! -L "$f" ] && systemctl is-active "$(basename "$f")" 2>/dev/null ; done | grep -c '^active')" ; echo "-- 5 in flight now --" ; echo "a restore drill: $(ps -eo args | grep -c '[b]ash scripts/restore_drill.sh')   a database dump: $(ps -eo comm | grep -c '^pg_dump')   people logged in: $(who | wc -l)" ; echo "== Q2 done =="
+```
+
+### Q2 PASTED BACK — word for word
+
+```
+== Q2: is the box ready for a reboot (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==
+box clock 2026-12-16 18:52:05 UTC
+-- 1 will SSH come back by itself --
+ssh.socket: now active / at boot enabled   port it listens on: :22
+sshd settings test: OK
+our file: PasswordAuthentication no;PermitRootLogin no;   key lines for shyam: 2
+-- 2 will the new kernel start --
+newest kernel: 6.8.0-155-generic   its start image is there: yes   free in /boot: 703M   free in /: 92G
+packages half installed (wanted 0): 0   package work running now (wanted 0): 1
+-- 3 what is already broken before the reboot --
+failed units: systemd-networkd-wait-online.service
+-- 4 the platform's database --
+stop signal and seconds it is given:
+template parsing error: template: :1:38: executing "" at <.H   docker keeps containers through its own restart: false
+running containers: 13   active services of yours: 9
+-- 5 in flight now --
+a restore drill: 0   a database dump: 0   people logged in: 2
+== Q2 done ==
+```
+
+### BLOCK B1 (Linux, REBOOTS the box) — word for word
+
+```
+cd /srv/brotherbot && echo "== B1: REBOOT the Linux box (everything on it stops for some minutes; it refuses when something is not ready) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; hm=$((10#$(date -u +%H%M))) ; n="$(ls /boot/vmlinuz-* 2>/dev/null | sed 's#.*/vmlinuz-##' | sort -V | tail -n 1)" ; why="" ; [ "$(systemctl is-enabled ssh.socket 2>&1 | head -n 1)" = enabled ] || why="$why · ssh.socket is not set to start at boot" ; sudo sshd -t > /dev/null 2>&1 || why="$why · the sshd settings test failed" ; grep -q 'AAAAC3NzaC1lZDI1NTE5AAAAIEYY38jINZKQFOIWYrk/5J9ukEHK+0U2uYX+LFP0R01Z' "$HOME/.ssh/authorized_keys" 2> /dev/null || why="$why · your own key is not in authorized_keys" ; [ -n "$n" ] && [ -s "/boot/initrd.img-$n" ] || why="$why · the newest kernel has no start image" ; [ "$(dpkg --audit 2>&1 | grep -c .)" = 0 ] || why="$why · packages are half installed" ; pk="$(ps -eo args | grep -E '(^|[ /])(dpkg|apt|apt-get|unattended-upgrade|apt\.systemd\.daily)( |$)' | grep -vc grep)" ; [ "$pk" = 0 ] || why="$why · package work is running ($pk)" ; [ "$(ps -eo comm | grep -c '^pg_dump')" = 0 ] || why="$why · a database dump is running" ; [ "$(ps -eo args | grep -c '[b]ash scripts/restore_drill.sh')" = 0 ] || why="$why · a restore drill is running" ; { [ "$hm" -ge 2215 ] && [ "$hm" -le 2240 ] ; } && why="$why · it is the hour of the nightly dump (22:15 to 22:40 UTC)" ; { [ "$hm" -ge 2305 ] && [ "$hm" -le 2330 ] ; } && why="$why · it is the hour of the backup pull (23:05 to 23:30 UTC)" ; { [ "$hm" -ge 205 ] && [ "$hm" -le 245 ] ; } && why="$why · it is the hour of the nightly fill and comparison (02:05 to 02:45 UTC)" ; [ -f /var/run/reboot-required ] || why="$why · no reboot is wanted any more (was it done already?)" ; [ "$(cut -d. -f1 /proc/uptime)" -gt 3600 ] || why="$why · the box started less than an hour ago" ; if [ -n "$why" ] ; then echo "REFUSED, nothing done:$why" ; else b="$HOME/reboot-before-$(date -u +%Y%m%d-%H%M).txt" ; { systemctl list-units --type=service --state=active --no-legend --plain 2> /dev/null | awk '{print "S " $1}' ; docker ps --format 'C {{.Names}}' 2> /dev/null ; } > "$b" ; echo "list of what runs now written to your home folder: $(basename "$b") ($(grep -c '^S ' "$b") services, $(grep -c '^C ' "$b") containers)" ; docker compose exec -T db psql -U brotherbot -d brotherbot -X -q -c 'checkpoint' < /dev/null > /dev/null 2>&1 && echo "platform database: checkpoint done" || echo "platform database: checkpoint NOT done (the reboot is still safe, the start may take longer)" ; sync ; echo "REBOOTING NOW. This window will close by itself. Wait 5 minutes, then log in again." ; sleep 3 ; sudo systemctl reboot ; fi ; echo "== B1 done =="
+```
+
+### B1 PASTED BACK — word for word (it arrived after his "yes In.")
+
+```
+== B1: REBOOT the Linux box (everything on it stops for some minutes; it refuses when something is not ready) ==
+box clock 2026-12-16 18:55:02 UTC
+list of what runs now written to your home folder: reboot-before-20261216-1855.txt (67 services, 13 containers)
+platform database: checkpoint done
+REBOOTING NOW. This window will close by itself. Wait 5 minutes, then log in again.
+
+Broadcast message from root@vmi3221804 on pts/2 (Wed 2026-12-16 19:55:09 CET):
+
+The system will reboot now!
+
+== B1 done ==
+```
+
+### BLOCK Q3 (Linux, read-only) — word for word
+
+```
+cd /srv/brotherbot && echo "== Q3: the box after the reboot, against the list made before it (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "started: $(date -u -d "$(uptime -s)" +'%Y-%m-%d %H:%M:%S UTC')   kernel running: $(uname -r)   reboot wanted: $([ -f /var/run/reboot-required ] && echo yes || echo no)" ; echo "last log line before the stop: $(sudo journalctl -b -1 -n 1 -o short-iso --utc --no-pager 2>&1 | tail -n 1 | awk '{print $1}' | cut -c1-25)   first log line after: $(sudo journalctl -b 0 -o short-iso --utc --no-pager 2>&1 | grep -m 1 -E '^[0-9]{4}-' | awk '{print $1}' | cut -c1-25)" ; echo "-- 1 SSH --" ; echo "settings in force: $(sudo sshd -T 2>&1 | grep -iE '^(passwordauthentication|permitrootlogin|pubkeyauthentication) ' | tr '\n' ';')   ssh.socket: $(systemctl is-active ssh.socket 2>&1 | head -n 1) / at boot $(systemctl is-enabled ssh.socket 2>&1 | head -n 1)" ; echo "-- 2 failed units --" ; f="$(systemctl --failed --no-legend --plain 2>&1 | awk '{print $1}' | tr '\n' ' ')" ; echo "${f:-none}" ; echo "-- 3 before and after --" ; b="$(ls -t "$HOME"/reboot-before-*.txt 2>/dev/null | head -n 1)" ; if [ -z "$b" ] ; then echo "NO before-list found in your home folder: this part is NOT COMPARED" ; else echo "list: $(basename "$b")   services in it: $(grep -c '^S ' "$b")   containers in it: $(grep -c '^C ' "$b")" ; x=0 ; for s in $(grep '^S ' "$b" | cut -d' ' -f2) ; do st="$(systemctl is-active "$s" 2>&1 | head -n 1 | cut -c1-30)" ; [ "$st" = active ] || { x=$((x + 1)) ; echo "  service ran before, now: $s = $st" ; } ; done ; echo "services that ran before and do not now: $x" ; y=0 ; for c in $(grep '^C ' "$b" | cut -d' ' -f2) ; do st="$(docker inspect -f '{{.State.Status}}' "$c" 2>&1 | head -n 1 | cut -c1-40)" ; [ "$st" = running ] || { y=$((y + 1)) ; echo "  container ran before, now: $c = $st" ; } ; done ; echo "containers that ran before and do not now: $y   running now: $(docker ps -q 2>/dev/null | wc -l)" ; fi ; echo "-- 4 ports --" ; now="$(sudo ss -H -ltn 2>&1 | awk '$1 == "LISTEN" { n = split($4, x, ":") ; print x[n] }' | sort -n -u | tr '\n' ' ')" ; echo "listening now: ${now:-NOT READ}" ; m="" ; for p in 22 53 80 443 3306 5000 5100 5200 5310 6379 8090 8100 8443 9090 ; do case " $now " in *" $p "*) ;; *) m="$m $p" ;; esac ; done ; echo "of the 14 ports that listened before (Q1), missing now:${m:- none}" ; echo "-- 5 the platform --" ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "how the database came up:" ; docker compose logs --since 60m db < /dev/null 2>&1 | grep -aE 'database system was|not properly shut down|automatic recovery|ready to accept connections' | tail -n 4 | cut -c1-170 ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "newest candle: $(P -Atc "select to_char(max(ts) at time zone 'UTC','MM-DD HH24:MI') || ' UTC, ' || round(extract(epoch from now() - max(ts)) / 60) || ' min ago   candles of the last 10 minutes: ' || (select count(*) from candles where ts > now() - interval '10 minutes') from candles" 2>&1 | cut -c1-160)" ; echo "watchers: $(P -Atc "select count(*) || '   GREEN ' || count(*) filter (where status='GREEN') || '   newest run ' || coalesce(to_char(max(last_run_at) at time zone 'UTC','MM-DD HH24:MI'),'none') || ' UTC' from engineering_checks" 2>&1 | cut -c1-160)" ; P -Atc "select '  not GREEN: ' || name || ' · ' || status || ' · ' || coalesce(to_char(last_run_at at time zone 'UTC','MM-DD HH24:MI'),'never') || ' UTC · ' || left(coalesce(detail,''), 160) from engineering_checks where status <> 'GREEN' order by status, name" 2>&1 | cut -c1-260 ; echo "Traceback lines in the last 60 minutes: app $(docker compose logs --since 60m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 60m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "== Q3 done =="
+```
+
+### Q3 PASTED BACK — word for word (his words first: "Q3 done, write note for terminal and merge sir also give report.")
+
+```
+Q3 done, write note for terminal and merge sir also give report. == Q3: the box after the reboot, against the list made before it (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==
+box clock 2026-12-16 19:00:49 UTC
+started: 2026-12-16 19:55:39 UTC   kernel running: 6.8.0-155-generic   reboot wanted: no
+[sudo] password for shyam:
+last log line before the stop: 2026-12-16T18:55:23+00:00   first log line after: 2026-12-16T18:55:46+00:00
+-- 1 SSH --
+settings in force: permitrootlogin no;pubkeyauthentication yes;passwordauthentication no;   ssh.socket: active / at boot enabled
+-- 2 failed units --
+none
+-- 3 before and after --
+list: reboot-before-20261216-1855.txt   services in it: 67   containers in it: 13
+  service ran before, now: fwupd.service = inactive
+services that ran before and do not now: 1
+containers that ran before and do not now: 0   running now: 13
+-- 4 ports --
+listening now: 22 53 80 443 3306 5000 5100 5200 5310 6379 8090 8100 8443 9090
+of the 14 ports that listened before (Q1), missing now: none
+-- 5 the platform --
+app 5.284  sweeper 5.284
+app  Up 5 minutes (healthy)
+cryptohunter  Up 5 minutes (unhealthy)
+db  Up 5 minutes (healthy)
+redis  Up 5 minutes
+stockhunter  Up 5 minutes
+sweeper  Up 5 minutes
+how the database came up:
+db-1  | 2026-12-16 18:56:10.273 UTC [29] LOG:  database system was shut down at 2026-12-16 18:55:13 UTC
+db-1  | 2026-12-16 18:56:10.337 UTC [1] LOG:  database system is ready to accept connections
+newest candle: 12-16 18:59 UTC, 2 min ago   candles of the last 10 minutes: 279
+watchers: 18   GREEN 15   newest run 12-16 18:59 UTC
+  not GREEN: shared_signal_ids · AMBER · 12-16 18:59 UTC · last 7 days: 7 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. SS-SELL-20261211154500, SS
+  not GREEN: mt5_outside_witness · RED · 12-16 18:59 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 27 of 310 series differ · 310 series (283 MATCH, 27 DIFFERENCES, 0 NOT COMPARED), 30454
+  not GREEN: trade_links · RED · 12-16 18:59 UTC · 3 of 235 linked trade(s) are joined to a signal of ANOTHER instrument: ticket 1968376617 BTC is on the ETH row SS-SELL-20260928071500; ticket 1982513719 ETH is
+Traceback lines in the last 60 minutes: app 0  sweeper 0
+== Q3 done ==
+```
+
+### THE NOTE FOR THE TERMINAL WINDOW (and two lines for the bot window), given 19:12 UTC — word for word
+
+```
+FROM THE PLATFORM WINDOW (S) - 16 Dec 2026, 19:12 UTC. For the Terminal window. Nothing is asked of you.
+
+1. The Linux box was rebooted today at 18:55:09 UTC on Shyam's word (kernel updates; it now runs 6.8.0-155). Seen in his paste of 19:00:49 UTC: 13 of 13 containers run again, signalmesh-terminal among them; all 14 ports listen; the platform's database stopped cleanly and was ready at 18:56:10 UTC; 279 candles arrived in the last 10 minutes.
+2. For the Terminal I saw only "container running". Its health after the start I did NOT read; that read is yours. The gap in your log is 18:55:09 to about 18:57 UTC.
+3. SSH on the Linux box: password login and root login are OFF since 18:14 UTC. Shyam logs in with his own key. Nothing changes for the Terminal.
+4. Platform: still 5.284. No API change, no interval changed. Merged today: documents and the restore-drill script only (pull requests 208 and 209).
+5. A real restore of last night's backup PASSED on the box today (17:19 UTC, 1,248 s).
+6. NOT SEEN yet: tonight's backup pull and nightly fill, the first after the reboot.
+
+For the bot window: the reboot stopped brother-brain, sniper-bot and the other services for about one minute at 18:55 UTC; all show "active" again. Whether a signal fired in that gap I did not look at. One thing I saw and did not read: brother-scanner-mt5.service is active and starts at boot; your CLAUDE.md says an MT5 scanner was retired.
+```

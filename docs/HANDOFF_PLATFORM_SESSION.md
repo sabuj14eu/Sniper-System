@@ -2311,6 +2311,28 @@ stand-in here, R1 given, R2 and R3 written and tested. Nothing ran on the box. *
 THE REAL THING, RUN THE REAL THING; A STAND-IN OF A STAND-IN HAD LEFT THE DRILL'S CONTAINER LINES UNRUN FOR
 THREE WEEKS.**
 
+**17:21 UTC, 16 Dec — THE RESTORE DRILL PASSED ON THE BOX.** R1 read, pull request 208 merged on his word
+(`3d742ab`), R2 run by him at 16:58 UTC, R3 at 17:20 UTC: the nightly dump of 15 Dec restored in 1,248 s without
+an error, counts beside live, everything removed. REC-01 closed. Next blocker in his order: the SSH read.
+
+**18:18 UTC, 16 Dec — SSH PASSWORD AND ROOT LOGIN ARE OFF ON THE LINUX BOX; NO GO-LIVE P0 IS OPEN.** Read first
+(H1 to H3): no sign of a break-in, but he himself logged in by password. So: his own key (P1, his PC), its public
+half on the box (P2), a key login witnessed in the box's log (P3), then one new file
+`/etc/ssh/sshd_config.d/00-signalmesh.conf` and a reload (P4), then a fresh login witnessed again. He logs in to
+Linux by SSH from his PC's cmd with that key; the Windows VPS by Chrome Remote Desktop. NOT SEEN: the backup pull
+of tonight after the change. Open on his word: a reboot wanted by updates, port 8443's unknown process. **Law: A
+GUARD READS THE LOG LINE OF THE WINDOW IT RUNS IN, NOT THE INSTRUCTION IT WAS GIVEN WITH; "in the new window" was
+run in the old one, and only the block's own check of this window's address and port kept P4 from being
+runnable there.**
+
+**19:05 UTC, 16 Dec — THE LINUX BOX REBOOTED ON HIS WORD AND CAME BACK BY ITSELF; PORT 8443 IS HIS BRAIN.** Q1
+read every listening port and who starts it (nothing by hand), Q2 the readiness (ssh.socket enabled, start image
+there), B1 the guarded reboot at 18:55 UTC, Q3 the comparison: 13 of 13 containers, 14 of 14 ports, database clean
+and ready in 61 s, candles arriving. The box also carries his other projects; a reboot is never only the
+platform's. **Law: BEFORE A REBOOT ASK WHAT WAS STARTED BY HAND; "enabled at boot" is read per service from the
+box, and a one-line list written BEFORE is the only honest AFTER.** My Q3 labelled a CET start time as UTC; the
+stand-in ran in UTC and could not see it.
+
 ## 16. THE OLD FIRST MESSAGE (v5.200, 2026-11-10) — SUPERSEDED 2026-12-16 by `docs/START_HERE.md` section 7; kept as history, DO NOT PASTE IT, DO NOT FOLLOW IT
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

@@ -1,3 +1,53 @@
+## 2026-12-16 (window S, 19:05 UTC) — **THE LINUX BOX WAS REBOOTED (kernel 6.8.0-155) AND EVERYTHING CAME BACK BY ITSELF. PORT 8443 IS HIS OWN BRAIN, FIREWALLED.** BOTH ITEMS OF 18:18 UTC CLOSED.
+
+- **CLOSED, proof = his Q1, Q2, B1 and Q3 pastes (blocks file, last section, word for word):** reboot called
+  18:55:09 UTC after a database checkpoint; 23 s without a log line; database ready 18:56:10 after a CLEAN stop;
+  13 of 13 containers, 14 of 14 ports, 66 of 67 services back (`fwupd.service` inactive, an on-demand helper);
+  SSH settings held; app and sweeper 5.284; 279 candles in the last 10 minutes at 19:00 UTC; 0 Traceback lines.
+- **CLOSED:** port 8443 = `brother-brain.service`; ufw default deny incoming, no rule names it.
+- **First measured reboot recovery:** about 61 s from the call to the database ready.
+- **NOT READ:** how the brain, v7, the Terminal and his other sites judge their own start (bot side and Terminal
+  side); whether a signal fired in the gap; the Windows VPS (not rebooted).
+- **NAMED TO HIM, bot side, not ours:** `brother-scanner-mt5.service` is active and enabled at boot; the brain's
+  CLAUDE.md says an MT5 scanner was retired. What this one does was NOT READ.
+- **Watchers after the reboot: 18, GREEN 15.** The three not GREEN are the three already on this page
+  (`shared_signal_ids` AMBER, `mt5_outside_witness` RED 27 of 310, `trade_links` RED 3 of 235).
+- **STILL NOT SEEN, read tomorrow with S0:** the backup pull of tonight (first after the SSH change AND the
+  reboot) and the nightly fill.
+- **Next blocker in his order:** an alert when a watcher turns RED, then pinned dependencies, then disk keeping
+  rules. Each is a build: the freeze applies, his word first.
+
+## 2026-12-16 (window S, 18:18 UTC) — **SSH PASSWORD LOGIN AND ROOT LOGIN ARE OFF ON THE LINUX BOX.** THE SECOND GO-LIVE P0 IS CLOSED. NO P0 IS OPEN.
+
+- **CLOSED, proof = his P4 paste (box clock 18:14:32 UTC) and his third P3 paste (login 18:16:28 UTC), blocks
+  file, last section, word for word:** the running server answers a password request with `Permission denied
+  (publickey)`; settings in force `permitrootlogin no`, `passwordauthentication no`; a window opened after the
+  change logged in by his own key. The change is ONE file, `/etc/ssh/sshd_config.d/00-signalmesh.conf`; undo =
+  remove it and reload ssh (his word).
+- **Read first (H1 to H3):** 3,768 failed passwords in 24 h; every accepted login of 7 days was his or the backup
+  key's ("Yes, all me"). No sign of a break-in.
+- **NOT SEEN:** tonight's backup pull (23:10 UTC) after the change — a key login, expected to work; read it with
+  S0 and his receipt tomorrow. The provider's console (the way in if his PC's key file is lost).
+- **OPEN, named to him, each on his word, none acted on:** a reboot wanted by kernel updates (running 6.8.0-147,
+  6.8.0-155 installed, up 59 days) · port 8443 open outward, held by a `python` process that is not the
+  platform's (which program NOT KNOWN; ufw default policy NOT SEEN).
+- **Next blocker in his order:** an alert when a watcher turns RED (and an outside monitor), then pinned
+  dependencies, then disk keeping rules. Each is a build: the freeze applies, his word first.
+
+## 2026-12-16 (window S, 17:21 UTC) — **THE RESTORE DRILL PASSED ON THE BOX** (his R3 paste, 17:20 UTC). REC-01 CLOSED. THE FIRST GO-LIVE P0 IS CLOSED.
+
+- **CLOSED, proof = his R3 paste (box clock 17:20:31 UTC; blocks file, last section, word for word):** the nightly
+  dump of 15 Dec restored in 1,248 s without an error in its own container; eight tables counted beside live;
+  container and volume removed. Pull request 208 merged on his word (`3d742ab`); the box's checkout is at that
+  head by the pull inside R2 (R2's own output NOT pasted), the running app is still the 5.284 image.
+- **NOT proven by it, and still on the go-live page:** a recovery onto a NEW box (image, `.env`, volumes, DNS,
+  time); the app starting on a restored database; a backup of `.env`.
+- **SEEN, to weigh before the next drill:** load 3.0 → 6.5 during the 21 minutes. CPUs of the box NOT SEEN;
+  effect on candle arrival NOT LOOKED AT.
+- **OPEN, next blocker in the order he agreed:** the SSH read on the Linux box (read-only), then his decision on
+  password and root login. Then: alert on a RED watcher · pinned dependencies · disk keeping rules.
+- **A drill is not scheduled.** One PASS is one night's dump. Whether to repeat it monthly is his decision.
+
 ## 2026-12-16 (window S, 16:33 UTC) — THE RESTORE DRILL: TOOL FIXED AND REHEARSED IN A STAND-IN; **NOT RUN ON THE BOX YET**. R1 IS WITH SHYAM.
 
 - **His word:** "Start restore drill" (first of the go-live blockers; the order is in the go-live status page).
