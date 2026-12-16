@@ -1,3 +1,13 @@
+## 2026-12-16 (window S, 00:25 UTC) — T1 READ: ROWS 4 AND 5 BELONG TO TWO DIFFERENT USERS (4 AND 14); NOTHING IS DOUBLED. THE DEACTIVATION IS HELD; T2 (READ-ONLY) GIVEN.
+
+- **CLOSED by his T1 paste:** the archive half of DB-07 for this login — 0 tickets under both rows, 0 to archive
+  (why the 20 of early December are gone: NOT KNOWN, `quarantined_rows` not read).
+- **OPEN:** which user the Terminal is logged in as. If user 4, deactivating row 4 hides the fault and the live
+  V18 row (user 14's) stays invisible to it; the fix would then be about WHO OWNS the row, his decision. T2 reads
+  it. **Row 4 is unchanged.**
+- **OPEN, named:** `trades.id 130` (ETH BUY, pending since August, on the dead row) — his decision.
+- **OPEN, carried:** acceptance point 1 (his key in the Terminal's Ask AI panel, then A2) · Y1 · pull request 203.
+
 ## 2026-12-16 (window S, 00:15 UTC) — A2 READ: THE MODEL TABLE IS EMPTY (POINT 1 STAYS NOT PROVEN). HIS WORD TO SOLVE `mt5_accounts` ID 4: T1 (READ-ONLY) GIVEN.
 
 - **OPEN, his step:** acceptance point 1 needs a model with his own key added in the Terminal's Ask AI panel; the

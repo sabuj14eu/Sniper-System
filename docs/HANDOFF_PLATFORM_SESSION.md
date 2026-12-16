@@ -2181,6 +2181,11 @@ archive the trade copies stored under both rows) — T1, read-only, is given fir
 FILTER HID THE ROW THE BLOCK WAS ABOUT. A filter written for one command is re-read against every new command's
 output before it is reused — "name anything your own command hides" starts with finding it.**
 
+**00:25 UTC, 16 Dec — T1 READ; THE "DUPLICATE" IS TWO USERS.** Row 4 (user 4, silent since 15 Sep) and row 5
+(user 14, live) carry the same login; nothing is stored twice. I had called row 4 a dead duplicate from a paste
+that did not print the user column. Row 4 is NOT changed; T2 (who owns what, who is logged in) is given. **Law:
+"DUPLICATE" IS A CLAIM ABOUT EVERY COLUMN THAT MAKES TWO ROWS THE SAME THING — READ THE OWNER BEFORE THE WORD.**
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

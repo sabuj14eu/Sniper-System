@@ -2664,7 +2664,7 @@ Nothing asked of you.
   whether the Terminal's `••••1228 OFFLINE` goes away depends on the Terminal reading `status`. That is the note
   for the Terminal, to be written after the row is changed, not before.
 
-### BLOCK T1 — Linux box, READ-ONLY (the twin tool's dry run and three reads). Given 00:15 UTC; not yet pasted back.
+### BLOCK T1 — Linux box, READ-ONLY (the twin tool's dry run and three reads). Given 00:15 UTC; PASTED BACK (see below).
 
 ```
 cd /srv/brotherbot && echo "== T1: the two rows of login 52901228 (READ-ONLY: a dry run, nothing changes) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; echo "1. the platform's own twin tool, dry run:" ; docker compose exec -T app python -m scripts.dedupe_account_twins --login 52901228 < /dev/null 2>&1 | cut -c1-300 | head -80 ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import CopierLink, MT5Account, Trade\nfrom app.models.user import AuditLog\ndb = SessionLocal()\nnow = dt.datetime.now(dt.timezone.utc)\nR = db.query(MT5Account).filter(MT5Account.login == "52901228").order_by(MT5Account.id).all()\nprint("2. rows carrying login 52901228:", len(R))\nfor a in R:\n    hb = a.last_heartbeat_at\n    if hb is not None and hb.tzinfo is None:\n        hb = hb.replace(tzinfo=dt.timezone.utc)\n    age = "never" if hb is None else str(int((now - hb).total_seconds() // 60)) + " min"\n    cl = db.query(CopierLink).filter((CopierLink.master_account_id == a.id) | (CopierLink.slave_account_id == a.id)).count()\n    q = db.query(Trade).filter(Trade.account_id == a.id)\n    lt = q.order_by(Trade.open_time.desc()).first()\n    print("   row", a.id, " user", a.user_id, " status", a.status, " online", a.is_online, " heartbeat age", age, " is_master", a.is_master, " offline_notified", a.offline_notified, " copier links", cl, " trades", q.count(), " newest trade opened", (str(lt.open_time)[:16] if lt else "none"), " row created", str(a.created_at)[:10])\nA = db.query(AuditLog).filter(AuditLog.action == "mt5_login_ambiguous")\nlast = A.order_by(AuditLog.id.desc()).first()\nprint("3. audit rows mt5_login_ambiguous (one a day while a report meets two rows):", A.count(), " newest:", (str(last.created_at)[:16] if last else "none"))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-400 ; echo "== T1 done =="
@@ -2684,4 +2684,51 @@ cd /srv/brotherbot && echo "== T1: the two rows of login 52901228 (READ-ONLY: a 
 - **What it hides:** part 1 past 80 lines and 300 characters; in parts 2 and 3 traceback lines are cut to their
   last. It prints the login (one of the two the constitutions name), account names, user ids and broker tickets;
   no password, no key.
+
+## T1 READ BACK: THE TWO ROWS BELONG TO TWO DIFFERENT USERS; NOTHING IS DOUBLED · BLOCK T2 (00:25 UTC, 16 Dec)
+
+**His paste of T1 (box clock 00:23:35 UTC 16 Dec, head `206f231`, app 5.282):**
+
+| | row 4 | row 5 |
+|---|---|---|
+| user | **4** | **14** |
+| name | `V18-AI` | `copy` |
+| status | active | active |
+| last heartbeat | 2026-09-15 21:42 UTC (131,200 min) | 00:22 UTC, online |
+| trades | 53 (52 closed, 1 pending), newest opened 26 Aug | 183 (181 closed, 1 pending), newest 15 Dec 01:47 |
+| copier links / is_master | 0 / False | 0 / False |
+| row created | 2026-08-07 | 2026-09-15 |
+
+- `tickets under BOTH rows: 0`, `would be archived: 0`. **The 20 doubled tickets the tool's own text records for
+  1 and 3 Dec are not there now.** Whether an archive run removed them or they were counted otherwise is NOT
+  KNOWN from this paste (`quarantined_rows` was not read). So half (b) of the plan — archive — has nothing to do.
+- One pending trade sits on the dead row: `trades.id 130`, ticket 1868995872, ETH BUY, pending, last touched not
+  recorded. No report will ever close it there. Named, NOT touched; what it should become is his decision.
+- `mt5_login_ambiguous` audit rows: 0 — as the code predicts, because the resolver works per user and each user
+  holds the login once.
+- **THE FINDING THAT CHANGES THE PLAN:** the rows are not one user's duplicate. Row 4 is user 4's registration of
+  the login (created 7 Aug); on 15 Sep, the minute row 4 went silent, row 5 was created under user 14 and the
+  reporter has fed that one since. `/api/v1/accounts` returns only the asking user's rows. So if the Terminal is
+  logged in as user 4 it sees row 4 (OFFLINE) and can NOT see row 5 at all; setting row 4 to `inactive` would
+  leave it with no V18 account, and its "V18 account connectivity — WARNING" would be about the wrong thing. If
+  it is logged in as user 14 it sees row 5 and row 4 is not its row. **Which user the Terminal's session belongs
+  to is NOT KNOWN** — P1 printed the rows without their users, and I read "dead duplicate" into them. That was an
+  inference from a missing column; T2 reads it.
+- **Nothing is changed.** Deactivating row 4 is held until T2 is read: it may be right, or the real fault may be
+  that two users each hold half of one system.
+
+### BLOCK T2 — Linux box, READ-ONLY. Given 00:25 UTC; not yet pasted back.
+
+```
+cd /srv/brotherbot && echo "== T2: who owns which account row, and who is logged in (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import MT5Account, Trade\nfrom app.models.user import User, UserSession\ndb = SessionLocal()\nnow = dt.datetime.now(dt.timezone.utc)\ndef age(ts):\n    if ts is None:\n        return "never"\n    if ts.tzinfo is None:\n        ts = ts.replace(tzinfo=dt.timezone.utc)\n    m = int((now - ts).total_seconds() // 60)\n    return str(m) + " min" if m < 2880 else str(m // 1440) + " days"\nR = db.query(MT5Account).order_by(MT5Account.id).all()\nprint("1. every row of mt5_accounts:", len(R), " (login shown by its last 4 digits only)")\nfor a in R:\n    print("   row", a.id, " user", a.user_id, " login ..." + str(a.login)[-4:], " name", repr(a.account_name), " status", a.status, " online", a.is_online, " heartbeat", age(a.last_heartbeat_at), " trades", db.query(Trade).filter(Trade.account_id == a.id).count())\nids = sorted({a.user_id for a in R})\nprint("2. the users who own those rows (no name, no email):")\nfor u in db.query(User).filter(User.id.in_(ids)).order_by(User.id).all():\n    S = db.query(UserSession).filter(UserSession.user_id == u.id, UserSession.revoked.is_(False))\n    last = S.order_by(UserSession.last_seen_at.desc()).first()\n    print("   user", u.id, " role", u.role, " access", u.access_level, " approval", u.approval_status, " suspended", u.is_suspended, " created", str(u.created_at)[:10], " last login", age(u.last_login_at), " open sessions", S.count(), " newest session seen", age(last.last_seen_at if last else None))\nt = db.get(Trade, 130)\nprint("3. trades.id 130:", ("NOT FOUND" if t is None else " ".join(str(x) for x in ("account", t.account_id, "user", t.user_id, "ticket", t.ticket, t.symbol, t.direction, "status", t.status, "opened", str(t.open_time)[:16], "signal link", t.signal_id))))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-400 ; echo "== T2 done =="
+```
+
+- **Correct output:** part 1 every account row with its user, the login's last 4 digits, status, online and
+  heartbeat age · part 2 one line per owning user: role, access, last login, open sessions, how long ago the
+  newest session was seen (the user with a session seen minutes ago is the one using the site and the Terminal)
+  · part 3 the pending trade.
+- **Tested** on a seeded database (three rows, one session, the trade present and absent); file byte-identical
+  after; the doubled paste parses and only prints twice.
+- **What it hides / prints:** no name, no email, no phone, no password; logins by their last 4 digits; account
+  names as stored. Traceback lines are cut to their last; lines at 400 characters.
 
