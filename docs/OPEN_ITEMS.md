@@ -1,3 +1,15 @@
+## 2026-12-16 (window S, 00:00 UTC) — A1 READ: ACCEPTANCE POINTS 2, 3, 4 PROVEN ON THE BOX; POINT 1 NOT PROVEN (NO MODEL KEY IS STORED). A2 AND THE TERMINAL NOTE GIVEN.
+
+- **CLOSED, proof = his A1 paste (box clock 23:56:50 UTC 15 Dec):** the yield-history route answers (61 official
+  rows, 4.84 to 5.31, three weekday holes listed and not filled, no weekend row) · yield and note price are kept
+  apart (`UST10Y` refused with 400; note 107.162 beside yield 4.86) · bid and ask arrive through the platform
+  (GOLD 3696.27 / 3696.32).
+- **OPEN:** acceptance point 1. The box holds no enabled model with a stored key, so no model has read a Terminal
+  report there; `read: true` is seen only in tests. Needs: he adds a model with his key in the Terminal's Ask AI
+  panel (never in chat), then block A2 (one call, one stored turn).
+- **OPEN, carried:** `mt5_accounts` id 4 (dead duplicate, his word) · Y1 not pasted back · pull request 203
+  (documents only) not merged · the Terminal note is written (blocks file) — whether he sent it is NOT KNOWN.
+
 ## 2026-12-15 (window S, 23:55 UTC) — 5.282 IS ON THE BOX (D11 READ). THE ACCEPTANCE BLOCK A1 IS GIVEN.
 
 - **CLOSED, proof = his D11 paste:** `app 5.282  sweeper 5.282  head 206f231`, 0 Traceback lines.

@@ -2539,7 +2539,7 @@ cd /srv/brotherbot && echo "== D11: update the box to 5.282 (RESTARTS app and sw
 e75195d9…` · `Traceback lines since the restart: app 0  sweeper 0` · `== D11 done ==`. **5.282 is on the box.**
 Suite on the merged head before this commit: 3041 passed, 50 skipped (23:54 UTC).
 
-### BLOCK A1 — Linux box. PART 1 MAKES ONE REAL ASK-AI CALL AND STORES ONE CHAT TURN; parts 2 to 4 are read-only. Given 23:55 UTC; not yet pasted back.
+### BLOCK A1 — Linux box. PART 1 MAKES ONE REAL ASK-AI CALL AND STORES ONE CHAT TURN; parts 2 to 4 are read-only. Given 23:55 UTC; PASTED BACK (see below).
 
 ```bash
 cd /srv/brotherbot && echo "== A1: acceptance of 5.282 (part 1 makes ONE real Ask-AI call and stores ONE chat turn; parts 2 to 4 are READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import AIChatTurn, AIModelKey\nfrom app.models.user import User\nfrom app.services import ai_chart as ac\ndb = SessionLocal()\nm = db.query(AIModelKey).filter(AIModelKey.enabled.is_(True), AIModelKey.key_enc != "", AIModelKey.deleted_at.is_(None)).order_by(AIModelKey.last_used_at.desc().nullslast(), AIModelKey.id.desc()).first()\ntext = "ACCEPTANCE TEST OF SIGNALMESH 5.282. This text is not a market reading and holds no market data. If you can read it, begin your answer with the words: REPORT RECEIVED 5282."\nchart = {"terminal_evidence": {"method_version": "acceptance-test-5282", "as_of": dt.datetime.now(dt.timezone.utc).isoformat(), "text": text}}\nif m is None:\n    print("1. NO enabled model with a stored key: the call cannot be made, so READ cannot be proven here")\n    print("   the reader alone says:", ac.te_view(ac.read_terminal_evidence(chart)))\nelse:\n    u = db.get(User, m.user_id)\n    print("1. ONE real Ask-AI call with the stored model:", m.provider, m.model, "  calls today before:", ac.calls_today(db, m.id), "of", m.daily_limit)\n    v = ac.ask(db, u, m, "Acceptance test. Did you receive a Terminal report? Quote its first sentence. Give no trade plan.", "GOLD", "15m", "acceptance-5282", chart)\n    print("   turn", v.get("id"), " status", v.get("status"), " error", (v.get("error") or "none")[:120])\n    print("   terminal_evidence in the answer:", v.get("terminal_evidence"))\n    print("   the model answered:", (v.get("answer") or "")[:300].replace(chr(10), " | "))\n    print("   plan:", v.get("plan"), "  plan_allowed:", v.get("plan_allowed"))\n    t = db.get(AIChatTurn, v.get("id")) if v.get("id") else None\n    k = ((t.context or {}).get("terminal_evidence") or {}) if t else {}\n    print("   stored with the turn: prompt_version", (t.prompt_version if t else None), " method", k.get("method_version"), " as_of", k.get("as_of"), " state", k.get("state"), " chars", k.get("chars"), " read", k.get("read"), " stored text equals the sent text:", k.get("text") == text)\n    print("   calls today after:", ac.calls_today(db, m.id))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-600 ; docker compose exec -T app python -c $'import httpx, datetime as dt\nfrom app.config import get_settings\nfrom app.database import SessionLocal\nfrom app.models.trading import Candle\nfrom app.services.bridge import fetch_chart_candles\nfrom app.services.bridge_config import resolve\nH = {"X-Brain-Secret": get_settings().brain_webhook_secret}\nB = "http://127.0.0.1:8000/api/v1/macro/"\nr = httpx.get(B + "yield-history", params={"symbol": "US10Y", "days": 90}, headers=H, timeout=30)\nprint("2. GET /api/v1/macro/yield-history?symbol=US10Y&days=90 -> http", r.status_code)\nj = r.json() if r.status_code == 200 else {}\nrows = j.get("rows") or []\nvals = [x["value"] for x in rows]\nprint("   rule", j.get("rule"), " series", j.get("series"), " unit", j.get("unit"), " state", j.get("state"), " count", j.get("count"), " window", j.get("window"))\nprint("   newest", j.get("newest"))\nprint("   lowest", (min(vals) if vals else None), " highest", (max(vals) if vals else None), " refused_not_a_yield", j.get("refused_not_a_yield"), " sources", sorted({x["source"] for x in rows}), " revised rows", sum(1 for x in rows if x["revised"]))\nprint("   weekdays with no observation (listed, never filled):", j.get("no_observation_weekdays"))\nprint("   not published yet:", j.get("not_published_yet"))\nprint("   weekend dates among the rows:", [x["date"] for x in rows if dt.date.fromisoformat(x["date"]).weekday() > 4] or "none")\nfor x in rows[:2] + rows[-3:]:\n    print("   row", x["date"], x["value"], x["unit"], x["source"], " first stored", x["first_seen_at"], " last confirmed", x["last_seen_at"], " revised", x["revised"])\nr2 = httpx.get(B + "yield-history", params={"symbol": "UST10Y"}, headers=H, timeout=30)\nprint("3. the same route asked for the NOTE (symbol=UST10Y) -> http", r2.status_code, r2.text[:150])\nr3 = httpx.get(B + "readings", headers=H, timeout=30)\nus = [x for x in (r3.json().get("rows") or []) if x.get("symbol") == "US10Y"] if r3.status_code == 200 else []\nu = us[0] if us else {}\no = u.get("official") or {}; n = u.get("note_price") or {}; nb = n.get("bars") or {}; ob = u.get("own_bars") or {}\nprint("   macro/readings US10Y -> http", r3.status_code, " official:", o.get("series"), o.get("value"), o.get("unit"), "as of", o.get("as_of"), o.get("state"))\nprint("   macro/readings US10Y own_bars:", ob.get("state"), "-", (ob.get("why") or "")[:160])\nprint("   macro/readings US10Y note_price:", n.get("symbol"), nb.get("state"), " newest bar", nb.get("newest_bar"), " age_min", nb.get("age_min"))\ndb = SessionLocal()\nc = db.query(Candle).filter(Candle.symbol == "UST10Y", Candle.tf == "15m").order_by(Candle.ts.desc()).first()\nprint("   newest stored UST10Y 15m bar:", ((c.close, str(c.ts)) if c else "NONE"), " (a PRICE; the yield rows above are all under 20)")\nk = resolve(db)\nd = fetch_chart_candles("GOLD", "1", 3, url=k["url"], key=k["key"])\nprint("4. the bridge through the platform, GOLD: state", d.get("state"), " symbol", d.get("symbol"), " bid", d.get("bid"), " ask", d.get("ask"), " spread", d.get("spread"), " newest bar", d.get("last_ts"), " age_s", d.get("age_s"), " fetched", d.get("fetched_at"), " error", (str(d.get("error"))[:90] or "none"))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-600 ; echo "== A1 done =="
@@ -2570,3 +2570,76 @@ cd /srv/brotherbot && echo "== A1: acceptance of 5.282 (part 1 makes ONE real As
 - **What it hides:** traceback lines are cut to their last line; lines are cut at 600 characters; the model's
   answer at 300; it reads the brain secret and the bridge key from the settings to make its calls and never
   prints them.
+
+## A1 READ BACK: POINTS 2, 3, 4 PROVEN ON THE BOX; POINT 1 NOT PROVEN (NO MODEL KEY) · BLOCK A2 · THE NOTE FOR THE TERMINAL (00:00 UTC, 16 Dec)
+
+**His paste of A1 (box clock 23:56:50 UTC 15 Dec, head `206f231`, app 5.282), read against his four acceptance points:**
+
+| his point | what the box printed | verdict |
+|---|---|---|
+| 1. actual terminal_evidence ingestion | `NO enabled model with a stored key: the call cannot be made`; the reader alone: `read False, chars 172, sent_chars 172, truncated False, state LIVE, age_min 0` | **NOT PROVEN.** The platform read and measured the report; no model was called, so `read: true` was never seen on the box. No chat turn was stored. |
+| 2. actual historical US 10Y yield retrieval | `http 200`, `yield-history-v1`, `series DGS10 unit percent state MEASURED count 61`, window 2026-09-16 → 2026-12-15, newest 2026-12-14 = 4.86 FRESH, lowest 4.84, highest 5.31, sources FRED and TREASURY, 0 revised, each row with first stored / last confirmed | **PROVEN** |
+| handles missing observations and weekends | `weekdays with no observation: 2026-10-12, 2026-11-11, 2026-11-26` (listed, never filled), `not published yet: 2026-12-15`, `weekend dates among the rows: none` | **PROVEN** (the three dates are weekdays without an observation; WHY they have none is not printed by the block) |
+| 3. separation of yield and instrument price | the same route for `UST10Y` → `http 400 no official yield history under 'UST10Y'`; `refused_not_a_yield 0`; `macro/readings` US10Y official `DGS10 4.86 percent`, own_bars `NONE … note-price … excluded, never converted`, note_price `UST10Y LIVE` newest bar 23:30 UTC; newest stored UST10Y 15m close `107.162` | **PROVEN** |
+| 4. actual bid/ask from the bridge | GOLD `state LIVE bid 3696.27 ask 3696.32 spread 0.05`, newest bar 23:56:00, age 58 s, fetched 23:56:58 UTC | **PROVEN** (second witness after P1; the bridge sends no tick time, so the age of the quote itself is NOT KNOWN) |
+
+- **Why point 1 failed, as far as it is known:** the block's query (enabled, key stored, not deleted) found no row in
+  `ai_model_keys`. Whether the table is empty, or holds rows that are disabled, deleted or keyless, was NOT
+  PRINTED by A1 — block A2 prints it (counts and rows, never a key).
+- **What point 1 needs:** a model with his own key, added in the Terminal's Ask AI panel (the routes are
+  `/ai/models.json`, called by the Terminal on the same site; which button on which screen I have NOT SEEN). The
+  key goes into that form only, never into chat. Then A2.
+- **In the tests** (stand-in model, `tests/test_terminal_evidence_and_yield_5282.py`) `read` is true and the stored
+  text equals the sent text. A test is not the box.
+
+### BLOCK A2 — Linux box. MAKES ONE REAL ASK-AI CALL AND STORES ONE CHAT TURN when a model with a key exists; otherwise read-only. Given 00:00 UTC; not yet pasted back.
+
+```
+cd /srv/brotherbot && echo "== A2: acceptance point 1 again (makes ONE real Ask-AI call with your stored model and stores ONE chat turn; nothing else is written) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import AIChatTurn, AIModelKey\nfrom app.models.user import User\nfrom app.services import ai_chart as ac\ndb = SessionLocal()\nR = db.query(AIModelKey).order_by(AIModelKey.id).all()\nprint("0. rows in ai_model_keys:", len(R), " deleted:", sum(1 for x in R if x.deleted_at), " enabled:", sum(1 for x in R if x.enabled and not x.deleted_at), " holding a key:", sum(1 for x in R if x.key_enc and not x.deleted_at), " (no key is printed)")\nfor x in R:\n    print("   row", x.id, x.provider, x.model, " enabled", x.enabled, " key stored", bool(x.key_enc), " deleted", bool(x.deleted_at), " last test:", (x.last_test or "never"), " last used:", str(x.last_used_at)[:16])\nm = db.query(AIModelKey).filter(AIModelKey.enabled.is_(True), AIModelKey.key_enc != "", AIModelKey.deleted_at.is_(None)).order_by(AIModelKey.last_used_at.desc().nullslast(), AIModelKey.id.desc()).first()\ntext = "ACCEPTANCE TEST OF SIGNALMESH 5.282. This text is not a market reading and holds no market data. If you can read it, begin your answer with the words: REPORT RECEIVED 5282."\nchart = {"terminal_evidence": {"method_version": "acceptance-test-5282", "as_of": dt.datetime.now(dt.timezone.utc).isoformat(), "text": text}}\nif m is None:\n    print("1. NO enabled model with a stored key: the call cannot be made, so READ cannot be proven here")\n    print("   the reader alone says:", ac.te_view(ac.read_terminal_evidence(chart)))\nelse:\n    u = db.get(User, m.user_id)\n    print("1. ONE real Ask-AI call with the stored model:", m.provider, m.model, "  calls today before:", ac.calls_today(db, m.id), "of", m.daily_limit)\n    v = ac.ask(db, u, m, "Acceptance test. Did you receive a Terminal report? Quote its first sentence. Give no trade plan.", "GOLD", "15m", "acceptance-5282", chart)\n    print("   turn", v.get("id"), " status", v.get("status"), " error", (v.get("error") or "none")[:120])\n    print("   terminal_evidence in the answer:", v.get("terminal_evidence"))\n    print("   the model answered:", (v.get("answer") or "")[:300].replace(chr(10), " | "))\n    print("   plan:", v.get("plan"), "  plan_allowed:", v.get("plan_allowed"))\n    t = db.get(AIChatTurn, v.get("id")) if v.get("id") else None\n    k = ((t.context or {}).get("terminal_evidence") or {}) if t else {}\n    print("   stored with the turn: prompt_version", (t.prompt_version if t else None), " method", k.get("method_version"), " as_of", k.get("as_of"), " state", k.get("state"), " chars", k.get("chars"), " read", k.get("read"), " stored text equals the sent text:", k.get("text") == text)\n    print("   calls today after:", ac.calls_today(db, m.id))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-600 ; echo "== A2 done =="
+```
+
+- **What it does:** line 0 prints how many rows `ai_model_keys` holds (deleted, enabled, holding a key) and each
+  row's id, provider, model name, enabled, key stored yes/no, last test, last use — never a key. Line 1 is A1's
+  part 1 unchanged.
+- **Correct output:** `holding a key: 1` or more, then `status OK`, `'read': True, 'chars': 172`, an answer that
+  begins with or quotes `REPORT RECEIVED 5282`, `plan: None`, `prompt_version chartchat-v1+te1`, `stored text
+  equals the sent text: True`.
+- **Tested** with the stand-ins: a stored model whose provider answers (read True, text equal, calls 0 → 1); no
+  model (line 0 all zeros, line 1 says the call cannot be made). The doubled paste parses and would make TWO calls.
+  **What the stand-in could not test: his real provider's answer.**
+- **What it hides:** traceback lines are cut to their last line; lines at 600 characters; the answer at 300.
+  **What leaves the box:** the question, the 172-character test text and the platform's GOLD 15m context, to his
+  own provider, once.
+- **My own slip while testing, 00:00 UTC:** I ran the seed script once without its database setting; it created a
+  stray `brotherbot.db` in my working copy (ignored by git, never committed). Deleted. Nothing on the box.
+
+### THE NOTE FOR THE TERMINAL WINDOW (`notes/terminal_15dec_f.txt` in the scratchpad, word for word)
+
+```
+FROM THE PLATFORM WINDOW - 15 Dec 2026 (23:59 UTC). Platform 5.282 is on the box (head 206f231). Answers to your four points of 15 Dec.
+
+1. FYI, nothing to answer.
+
+2. /ai/ask.json now reads chart.terminal_evidence {method_version, as_of, text}.
+   - The answer carries terminal_evidence: {read, chars, sent_chars, truncated, method_version, as_of, age_min, state, why}.
+   - read is true ONLY when a model answered the call that held the report. DISABLED, LIMIT or a provider error -> read false, with why.
+   - state: LIVE when as_of is 15 min old or less, STALE when older, UNKNOWN when as_of is missing, has no zone, or is more than 2 min ahead of the platform clock. A STALE or UNKNOWN report is still given to the model, labelled so.
+   - text is cut at 12,000 characters (truncated true, sent_chars = what you sent).
+   - Optional source, direction, confidence are handed on only if you send them; nothing is derived from the text.
+   - No terminal_evidence key in the request -> no such key in the answer, as before.
+   - The report never changes plan_allowed. Turns that held a report are stored with prompt version chartchat-v1+te1.
+   - WITNESSED on the box: the reader (172 chars, LIVE, read false). NOT WITNESSED on the box: a real model reading it - no enabled model with a stored key exists on the box (15 Dec 23:56 UTC). In tests with a stand-in model it reads true.
+
+3. US10Y history: GET /api/v1/macro/yield-history?symbol=US10Y&days=90 (days 1..400; same login as /api/v1/macro/readings).
+   - rows oldest first: {date, value, unit "percent", source, first_seen_at, last_seen_at, revised}. Series DGS10 (official 10-year yield).
+   - Also: state MEASURED|STALE|NO_DATA, newest {date, value, age_days, freshness}, no_observation_weekdays, not_published_yet, refused_not_a_yield.
+   - Weekends and holidays are NOT filled: a day with no observation has no row. Please do not carry a value forward as if published.
+   - WITNESSED 15 Dec 23:56 UTC: http 200, 61 rows 2026-09-16 to 2026-12-14, 4.84 to 5.31, newest 4.86 (14 Dec), holes 12 Oct, 11 Nov, 26 Nov, 0 weekend rows.
+   - symbol=UST10Y -> http 400. UST10Y is the 10-year NOTE's PRICE (about 107), pushed from MT5 since 15 Dec 23:05 UTC. It is never a yield: please never put it in a yield field. /api/v1/macro/readings US10Y now carries note_price {symbol UST10Y, meaning, bars}.
+
+4. Bid and ask: YES. /chart/candles.json hands on bid, ask, spread from the bot-box bridge. WITNESSED 15 Dec 23:56 UTC: GOLD bid 3696.27 ask 3696.32 spread 0.05, state LIVE.
+   - The bridge sends NO tick time. The age of bid/ask is NOT KNOWN from the payload; only the fetch time and the newest bar are.
+
+Nothing asked of you.
+```
+

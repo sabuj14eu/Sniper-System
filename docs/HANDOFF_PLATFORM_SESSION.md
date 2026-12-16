@@ -2168,6 +2168,13 @@ users; any read of a stress word by a bot, lane or desk; everything §15ap alrea
 - **23:55 UTC — 5.282 IS ON THE BOX (D11 read back).** The acceptance block A1 is given, not pasted back; the Terminal
   note is written only from its read-back.
 
+**00:00 UTC, 16 Dec — A1 READ BACK.** Three of his four acceptance points for 5.282 are proven on the box (the
+official yield history; yield kept apart from the note's price; bid and ask through the platform). The first is
+NOT: the box holds no enabled model with a stored key, so `terminal_evidence.read` has never been true outside the
+tests. He adds a model in the Terminal's Ask AI panel, then block A2 (blocks file). The note for the Terminal is
+in the blocks file and says the same, including what was not witnessed. **Law kept: AN ACCEPTANCE BLOCK MUST BE
+ABLE TO SAY "CANNOT BE PROVEN HERE" — A1 had that branch and it is the one that fired.**
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
