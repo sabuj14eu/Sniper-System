@@ -1,3 +1,21 @@
+## 2026-12-16 (window S, 14:16 UTC) — THE HOLES ARE FILLED (11,484 BARS) AND THE FILL RUNS EVERY NIGHT. THE OUTSIDE WITNESS IS STILL RED FOR KNOWN REASONS: 27 OF 310.
+
+- **DONE AND WITNESSED (his pastes F1 to F4 and D13; blocks file, last section):** 5.284 merged (`b1d011f`) and on
+  the box; dry run explained against the comparison to the bar (298 apart: bars the comparison counts in two windows, and 11
+  hours of window movement); apply: 11,484 sent, stored, read back, 0 unaccounted; the daily task
+  now fills, then compares; the comparison after it: MISSING 12,962 → 1,180.
+- **OPEN — witness the first night (17 Dec, 03:10 Windows time), when he writes:** `fill_daily.txt` (verdict, what
+  it filled), the comparison's counts, and whether the 19 single-bar series have left the window (then the hole
+  was 9 Dec).
+- **OPEN, his decision, not urgent:** the 19 stored 1m bars that differ from MT5 (one per symbol, at the old
+  hole's edge): leave them, or `mt5_repair.py` on that one hour (dry run first, fresh backup, his word; the hour
+  is NOT SEEN yet). VIX 1m's 1,180 missing bars stay unfilled while the comparison finds SHIFTED rows there.
+- **KNOWN RED, not a fault:** VIX and DXY bars of the contract before the 15 Dec rename, until the comparison's
+  windows pass them (7-day window: the run of 23 Dec; the 300-bar window on 1h: about 13 trading days).
+- **NOT DONE:** the reporter's own 100-bar re-send is unchanged; a silence older than 7 days needs a wider run by
+  hand; no watcher reads `fill_daily.txt` (the comparison after it is the check).
+- **Named to him, not this window's side:** `MT5_sensor` runs twice; a terminal folder `MT5_real` is running.
+
 ## 2026-12-16 (window S, 13:06 UTC) — 5.284 BUILT, NOT MERGED, NOT DEPLOYED: THE FILL TOOL. HOLES STAY BECAUSE THE REPORTER RE-SENDS ONLY ITS NEWEST 100 BARS.
 
 - **His word:** "fill missing bars only sir please solve permanetly this bar problem". PR 206 merged (`cf118ea`).

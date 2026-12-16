@@ -2282,6 +2282,13 @@ and `mt5_fill.py`. The box is still **5.283 / `5724efd`**. Next, each on his wor
 blocks F2 to F4 written from F1's paste. **Law: A TOOL THAT SETS A WINDOW IS NOT A TOOL THAT FILLS A HOLE. WHEN
 THE ORDER IS "ADD ONLY", THE RECEIVER MUST BE THE ONE THAT REFUSES TO OVERWRITE.**
 
+**14:16 UTC, 16 Dec — THE HOLES ARE FILLED AND THE FILL IS NIGHTLY.** 5.284 merged on his word (`b1d011f`), D13
+run by him: the box is at **5.284 / `b1d011f`**. Windows blocks F1 to F4, all run by him: `mt5_fill.py` fetched,
+dry run explained against the comparison to the bar, apply 11,484 of 11,484 read back, and `compare_daily.cmd` now runs the
+fill before the comparison (task `BBCompareDaily`, 03:10 Windows time). The witness is RED 27 of 310 for known
+reasons (old-contract VIX and DXY bars, 19 single bars, VIX 1m's 1,180). A night is NOT SEEN. **Law: PREDICT THE
+NUMBER BEFORE THE DRY RUN AND WRITE IT DOWN; THE DIFFERENCE IS WHAT YOU DID NOT UNDERSTAND.**
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
