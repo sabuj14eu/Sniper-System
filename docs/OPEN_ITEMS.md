@@ -1,3 +1,41 @@
+## 2026-12-16 (window S, 10:52 UTC) — Y2 READ: NO BACKUP COPY LEAVES THE SERVER; THE YEAR FITS THE DISK ONLY WITH THREE CHANGES. 5.283 (LOG SIZE LIMIT) BUILT, NOT MERGED, NOT DEPLOYED.
+
+- **CORRECTION of the entry below:** `metal_telemetry` is NOT a grower — it already prunes to 14 days
+  (`metal_analysis.RETENTION_DAYS`; Y2 witnessed oldest row 2 Dec). "Nothing is ever trimmed" was wrong for
+  `metal_telemetry`, `candles` 1m (90 d), `sh_bars` 5m (400 d), `ch_candles` (60 d / 180 d). Without a rule:
+  `sh_candidates`, `ch_candidates`, `webhook_logs`, and `lane_observations` (evidence memory, never a candidate).
+- **FINDING (his Y2 paste, 10:46:32 UTC):** `backups/nightly/LAST.json` says `offsite: NOT CONFIGURED — this backup
+  exists only on the server it backs up`; `backups/offsite.env` does not exist. **OPEN, his word, both boxes:**
+  install the off-server pull (DB-12, runbook block K). Until then `BACKUP_KEEP` stays 14.
+- **FINDING:** the app writes about 70 MB of log a day with no limit (32,692,019 bytes in 11 h). **BUILT: 5.283**,
+  a 1 GB limit on the app's and the sweeper's log in the compose file. **OPEN:** his "merge", then the update block.
+- **The year (my straight-line arithmetic, blocks file):** as it stands about 237 GB on a 193 GB disk, full around
+  month eight; with 7 dumps kept + the log limit + the build cache cleared about 146 GB.
+- **OPEN, each his word:** build cache clear (about 12 GB; shared box); the 59 hand-made `pre-*` backup files,
+  10.55 GB, undo material — removed only by name; a keeping rule per table for the three without one.
+- **WATCH:** sweeper memory 1.083 GiB of 3 GiB at about 11 h (836 MiB at 1 h 45 m). Two samples. A third decides.
+- **NOT WRITTEN:** the Windows half of the one-year read (services' restart settings, disk, log sizes, tasks).
+
+## 2026-12-16 (window S, 01:36 UTC) — Y1 READ: THE DISK FILLS IN ABOUT SIX TO EIGHT MONTHS ON A STRAIGHT LINE; NO CONTAINER LOG HAS A SIZE LIMIT. NOTHING CHANGED.
+
+- **FINDING 1 (his Y1 paste, 01:34 UTC):** 93 GB free; the database (10 GB) grows about 0.8 to 1.6 GB a week and
+  nothing is ever trimmed (oldest rows: 31 Jul, 14 Aug, 7 Oct); the 14 kept nightly dumps grow 0.29 GB a day
+  together. Largest growers: `metal_telemetry`, `sh_candidates`, `sh_bars`. Arithmetic and its weak point (row
+  estimates) are in the blocks file. **OPEN, his decision per table: how long each is kept.** `lane_observations`
+  is the evidence memory and is not a candidate.
+- **FINDING 2:** all six platform containers log to `json-file` with no size limit; sizes NOT READABLE without
+  root. **OPEN:** a limit in the compose file = a small release and a recreate of the containers (his word).
+- **FINDING 3:** about 17 GB of docker build cache and unused images is reclaimable, but the box is shared with
+  three other projects' containers. **OPEN:** his word, and a block that shows what would go before it goes.
+- **FINE:** candles arrive, nightly backup keeps 14, certificate renews by timer (ends 21 Feb 2027), memory has
+  room, restarts 0. **NOT KNOWN:** an off-box copy of the backups; the sweeper's memory slope (836 MiB of 3 GiB
+  after 1 h 45 min — one sample).
+- **Also in this entry:** pull request 203 merged 01:17:17 UTC (`b0c62ab`, documents only; the box needs no
+  update) · he sent the 00:58 note to the Terminal · the Terminal answered (2.36.0 merged, head `1760c40`, on
+  the box only on his word; it reads `status`, asks the yield history at most once in 6 hours; nothing asked).
+- **OPEN, carried:** the Windows half of the one-year read (Y2, not written) · acceptance point 1 of 5.282 (his
+  model key, then A2) · the owner-wide read of account rows · `trades.id 130` · JOB 2 / W18.
+
 ## 2026-12-16 (window S, 00:58 UTC) — `mt5_accounts` ROW 4 IS INACTIVE (T3, WITNESSED). THE KEY MOVE WAS WITHDRAWN BEFORE ANY CHANGE. HANDOFF WRITTEN (§15az, prompt R).
 
 - **CLOSED, proof = his T3 paste (box clock 00:56:49 UTC):** row 4 `status inactive`, row 5 untouched and online,

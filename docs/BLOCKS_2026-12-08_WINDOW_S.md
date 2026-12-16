@@ -2860,3 +2860,168 @@ FROM THE PLATFORM WINDOW - 16 Dec 2026 (00:58 UTC). About "Account heartbeat PAR
 Still true from my note of 15 Dec 23:59 UTC: no model key is stored on the box (0 rows), so terminal_evidence.read = true has not been witnessed there.
 ```
 
+## AFTER THE MERGE (`b0c62ab`, 01:17:17 UTC 16 Dec) · THE TERMINAL'S NOTE OF 16 DEC · Y1 PASTED BACK AND READ (01:36 UTC, 16 Dec)
+
+- **Pull request 203 merged on his word** ("then marge and make handsoff"), both `test` checks success on head
+  `98391de` first; merge `b0c62ab`. Documents only. His question after it: "So no need any update platform
+  command? i sent terminal massage" — answered: none needed; the box stays on `206f231` / 5.282. **He sent the
+  00:58 UTC note to the Terminal.**
+- **FROM THE TERMINAL WINDOW, 16 Dec (his paste, as written, shortened only in layout):** Terminal 2.36.0 is
+  merged (head `1760c40`), on the box only when Shyam says so. (1) note_price: its own small line under US10Y,
+  no arrow, no trend. (2) US10Y own_bars NONE: the why is printed; UST10Y is never folded into US10Y. (3) Ask AI
+  prints the `terminal_evidence` answer as it comes; text kept at 12,000 chars or less, `as_of` carries a zone.
+  (4) No polling added; ONE new request, `/api/v1/macro/yield-history?symbol=US10Y&days=90`, at most once in 6
+  hours (30 min after a failed read), only when a report or an Ask AI question is read. (5) Yield history is
+  display only; v18 does not read it. (6) Accounts: `status` is read on each row; inactive = "INACTIVE - out of
+  use", left out of the heartbeat count, never OFFLINE; a v18 account that is inactive reads NOT AVAILABLE; an
+  account in use without a heartbeat stays OFFLINE. "Nothing asked of you." Its full text
+  (DESKTOPINTERFACE `docs/MESSAGE_TO_PLATFORM_2026-12-16.md`) I have NOT READ.
+- **Y1 given again on his word** ("give Y1 command again sir"), the text of 22:01 UTC 15 Dec unchanged (compared
+  byte for byte with the block recorded above).
+
+**His Y1 paste (uptime line 02:34:11 box local = 01:34 UTC 16 Dec; head `206f231`, app 5.282), read:**
+
+| part | what the box printed | reading |
+|---|---|---|
+| 1 | DXY, GOLD, VIX newest 1m bar 01:32 UTC, age 2 min; 29 / 29 / 28 bars in 30 min | the three arrive |
+| 2 | disk 193G, **100G used, 93G free (52%)**; `backups` 28G; 14 nightly dumps 0.98 GB (2 Dec) → 1.25 GB (15 Dec); docker: images 27.13 GB (5.5 reclaimable), build cache 14.37 GB (11.94 reclaimable), volumes 21.39 GB | the 14 listed dumps sum 15.9 GB, so about 12 GB of `backups` is other files, not listed by the block |
+| 3 | database 10 GB; largest: `sh_candidates` 2292 MB, `sh_bars` 2272 MB, `metal_telemetry` 1590 MB, `candles` 1084 MB, `ch_candidates` 962 MB, `lane_observations` 703 MB, `webhook_logs` 365 MB; rows of the last 7 days: sh_bars 999,632 · webhook_logs 201,583 · metal_telemetry 160,710 · sh_candidates 88,432 · lane_observations 69,876 · ch_candles 57,727 · ch_candidates 28,826 · market_snapshots 139; oldest rows kept: webhook_logs 31 Jul, lane_observations 14 Aug, metal_telemetry 7 Oct | nothing has ever been trimmed |
+| 4 | certificate ends 21 Feb 2027 (Let's Encrypt); `certbot.timer` last ran 39 min before, next in 17 h; crontab: two `*/5` lines and one nightly `22 23` with `BACKUP_KEEP=14` | a renewal timer runs; that a renewal RELOADS the web server is NOT SEEN |
+| 5 | up 58 days; load 3.65 / 3.42 / 2.93 (core count not read); memory 11,960 MB, 7,115 available; app 979 MiB, **sweeper 836 MiB of its 3 GiB** 1 h 45 min after its restart; all six platform containers `restarts=0`; **`log=json-file map[]` on all six**; log file sizes NOT READABLE without root | no container log has a size limit |
+
+**The arithmetic, with its weakness named.** Bytes per row = table size / the planner's row ESTIMATE; the 7-day
+row counts are exact.
+
+| table | bytes/row (est.) | GB/week | GB/year |
+|---|---|---|---|
+| metal_telemetry | 5,153 | 0.77 | 40.1 |
+| sh_candidates | 3,626 | 0.30 | 15.5 |
+| sh_bars | 237 | 0.22 | 11.5 |
+| ch_candidates | 3,974 | 0.11 | 5.5 |
+| lane_observations | 1,605 | 0.10 | 5.4 |
+| webhook_logs | 334 | 0.06 | 3.3 |
+| ch_candles | 291 | 0.02 | 0.8 |
+| **sum of the seven** | | **1.58** | **82** |
+
+- `metal_telemetry` shows 50% of its estimated rows in the last 7 days: either its rate has risen sharply or the
+  estimate is stale. Without it the sum is 0.81 GB/week. Second witness, independent: the nightly dump grew 0.27
+  GB in 13 days compressed; at the present 8:1 (10 GB → 1.25 GB) that is about 1.2 GB/week of database. `candles`
+  growth was not measured by Y1.
+- The 14 kept dumps grow together: 14 × 0.021 GB = 0.29 GB/day. Database 0.11 to 0.23 GB/day. Together about 0.4
+  to 0.5 GB/day against 93 GB free: **the disk is full in roughly six to eight months (June to August 2027) on a
+  straight line.** A straight line is my assumption; a rising rate brings it nearer. **The system does not reach
+  one year as it stands.**
+- **Three findings for the one-year goal, in order:** (1) nothing is ever trimmed and the dumps multiply the
+  growth by their count; (2) no container log has a size limit, size unknown; (3) about 17 GB of docker build
+  cache and old images is reclaimable — box-wide, and this box also runs containers that are not SignalMesh's
+  (`taksunuspa`, `lokaldowoz`, `balispa`), so a prune is not this project's alone to run.
+- **Fine as read:** candles arrive; a nightly backup runs and keeps 14; the certificate renews by timer; memory
+  has room; no container has restarted by itself.
+- **NOT KNOWN:** whether any copy of the backups leaves this disk; container log sizes; whether `lane_observations`
+  (the evidence memory — never to be trimmed, V7 plan) is read whole by any page; the sweeper's memory slope
+  (one sample).
+- **Nothing was changed.** Every fix here deletes rows, restarts containers or touches the whole box: each needs
+  his word, one at a time. His earlier word stands as the direction, not as a line: "Make system stable data
+  automatic server clean old data so can system run along."
+
+
+## Y2 PASTED BACK AND READ · MY Y1 LINE ON `metal_telemetry` CORRECTED · 5.283 BUILT, NOT MERGED, NOT DEPLOYED (10:52 UTC, 16 Dec)
+
+**His word (10:4x UTC 16 Dec), to my question "which fix first: a retention plan per table, or the container log
+limit?": "do best sir".**
+
+### CORRECTION OF MY OWN Y1 RECORD (the table above, line "metal_telemetry | 5,153 | 0.77 | 40.1")
+
+That line is WRONG and the "sum of the seven 1.58 GB/week, 82 GB/year" with it. I read the code only after writing
+it: `metal_analysis.RETENTION_DAYS = 14` prunes `metal_telemetry` per symbol on every ingest, so "50% of its rows
+in the last 7 days" is a 14-day window, not a rising rate. Y2 witnessed it (about 21 to 22.5 thousand rows per
+symbol, oldest 2 Dec). **The table does not grow.** Law broken, again: read the code before computing from a row
+estimate. Rules that already exist in code, read 16 Dec: `metal_telemetry` 14 days; `candles` 1m 90 days
+(sweeper); `sh_bars` 5m 400 days (decision of 5 Nov); `ch_candles` 5m 60 days, 15m 180 days. **No rule:**
+`sh_candidates`, `ch_candidates`, `lane_observations` (evidence memory: never a candidate), `webhook_logs`.
+
+### BLOCK Y2 — Linux box, READ-ONLY. Given 10:4x UTC on "do best sir"; pasted back 10:46:32 UTC (box clock).
+
+Tested before it was given: `bash -n`; stand-ins for docker/git plus a local Postgres with seeded rows in the
+pruned tables and with empty tables; `LAST.json` present and missing (the first version leaked a shell error line
+when it was missing: fixed and retested); a doubled paste parses and prints twice. Same read-only wrapper `P` as
+Y1. Word for word:
+
+```
+cd /srv/brotherbot && echo "== Y2: the backups, the logs and the clean-up rules that already exist (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1. the nightly backup: its own status file, the off-server copy, and what else lies in backups --" ; echo "LAST.json: $( { { tr -d '\n' < backups/nightly/LAST.json ; } 2>/dev/null || echo NOT READABLE ; } | cut -c1-420)" ; if [ -f backups/offsite.env ] ; then echo "backups/offsite.env: EXISTS (not opened)" ; else echo "backups/offsite.env: does not exist" ; fi ; find backups -type f ! -name 'brotherbot-*.dump' -printf '%s %TY-%Tm-%Td %p\n' 2>/dev/null | sort -rn | awk '{ n++ ; t += $1 ; if (n <= 20) printf "  %7.2f GB  %s  %s\n", $1/1073741824, $2, $3 } END { printf "  files other than nightly dumps: %d, together %.2f GB (the 20 largest are listed)\n", n, t/1073741824 }' ; echo "-- 2. log bytes each container wrote in the last 24 hours --" ; for s in app sweeper db redis stockhunter cryptohunter ; do echo "  $s  $(docker compose logs --since 24h --no-log-prefix "$s" 2>/dev/null < /dev/null | wc -c) bytes" ; done ; echo "-- 3. the clean-up rules that exist: what each table holds now --" ; P -c "select symbol, count(*) as rows_kept, to_char(min(received_at) at time zone 'UTC','YYYY-MM-DD') as oldest, to_char(max(received_at) at time zone 'UTC','MM-DD HH24:MI') as newest_utc from metal_telemetry group by symbol order by 2 desc limit 12" ; P -c "select 'sh_bars 5m (rule: 400 days)' as series, count(*) as rows_now, to_char(min(ts) at time zone 'UTC','YYYY-MM-DD') as oldest, (now()::date - min(ts)::date) as days_held from sh_bars where tf = '5m' union all select 'ch_candles 5m (rule: 60 days)' as series, count(*) as rows_now, to_char(min(open_time) at time zone 'UTC','YYYY-MM-DD') as oldest, (now()::date - min(open_time)::date) as days_held from ch_candles where tf = '5m' union all select 'ch_candles 15m (rule: 180 days)' as series, count(*) as rows_now, to_char(min(open_time) at time zone 'UTC','YYYY-MM-DD') as oldest, (now()::date - min(open_time)::date) as days_held from ch_candles where tf = '15m' union all select 'candles 1m (rule: 90 days)' as series, count(*) as rows_now, to_char(min(ts) at time zone 'UTC','YYYY-MM-DD') as oldest, (now()::date - min(ts)::date) as days_held from candles where tf = '1m' union all select 'sh_candidates (no rule)' as series, count(*) as rows_now, to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') as oldest, (now()::date - min(created_at)::date) as days_held from sh_candidates where true union all select 'ch_candidates (no rule)' as series, count(*) as rows_now, to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') as oldest, (now()::date - min(created_at)::date) as days_held from ch_candidates where true union all select 'webhook_logs (no rule)' as series, count(*) as rows_now, to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') as oldest, (now()::date - min(created_at)::date) as days_held from webhook_logs where true" ; echo "-- 4. the machine --" ; echo "cpu cores: $(nproc)" ; docker stats --no-stream --format '  {{.Name}}  mem {{.MemUsage}}' brotherbot-sweeper-1 brotherbot-app-1 < /dev/null ; docker inspect -f '  {{.Name}}  started={{.State.StartedAt}}' brotherbot-sweeper-1 < /dev/null ; echo "  dangling images: $(docker images -f dangling=true -q < /dev/null | wc -l)" ; echo "== Y2 done =="
+```
+
+### Y2 READ BACK (figures from his paste)
+
+| what | read |
+|---|---|
+| nightly backup receipt `backups/nightly/LAST.json` | ok true; `brotherbot-20261215-2222.dump`, 1,337,656,054 bytes; keep 14; **`"offsite": "NOT CONFIGURED — this backup exists only on the server it backs up"`** |
+| `backups/offsite.env` | does not exist |
+| other files in `backups/` | 59, together 10.55 GB: hand-made `pre-*` backups of 20 Nov to 3 Dec, 0.7 to 0.99 GB each, among them `pre-twins-20261203-1329.sql.gz`. **These are undo material for changes already made.** |
+| container logs, last 24 h (the app container is about 11 h old) | **app 32,692,019 bytes**; sweeper 184,154; db 109,562; redis 0; stockhunter 0; cryptohunter 0 |
+| `metal_telemetry` | about 21 to 22.5 thousand rows per symbol, oldest 2 Dec: the 14-day rule works |
+| `candles` 1m | 2,375,535 rows, 90 days: rule works |
+| `sh_bars` 5m | 8,449,236 rows, 85 days (rule 400: still filling) |
+| `ch_candles` | 5m 386,539 rows, 58 days (rule 60); 15m 143,224 rows, 59 days (rule 180: still filling) |
+| no rule | `sh_candidates` 679,163 since 20 Oct; `ch_candidates` 259,458 since 21 Oct; `webhook_logs` 1,272,690 since 31 Jul |
+| machine | 6 cores; app 1.058 GiB; **sweeper 1.083 GiB of its 3 GiB cap about 11 h after its restart** (Y1: 836 MiB at 1 h 45 m); dangling images 0 |
+
+### THE YEAR, RECOMPUTED (my arithmetic; straight lines; each figure is an estimate from two reads a day apart at most)
+
+- Database: about 40 GB a year — `sh_candidates` about 16, `sh_bars` about 8.8 until it reaches day 400,
+  `ch_candidates` about 5.8, `lane_observations` about 5.4, `webhook_logs` about 3.2. About 0.8 GB a week.
+- Dumps compress about 8 to 1: one dump is about 6.2 GB in a year. 14 kept is about 87 GB; 7 kept about 44 GB.
+- App log about 70 MB a day: about 26 GB in a year with no limit.
+- **As it stands: about 237 GB wanted on a 193 GB disk — full around month eight.** With 7 dumps kept, the log
+  limit and the build cache cleared: about 146 GB — it fits. **Keeping 14 dumps does not fit the year.**
+- **The larger finding is not the disk: NO COPY OF ANY BACKUP LEAVES THIS SERVER.** The receipt says so itself.
+  The mechanism exists (`scripts/offsite_pull.ps1` on the Windows VPS through `scripts/offsite_door.py`; audit item
+  DB-12; runbook block K in `docs/RUNBOOK_USER_APPROVAL_5223.md`) and was never installed. Keeping fewer dumps on
+  the disk before a copy exists elsewhere would make that worse, not better.
+- Sweeper memory: two samples only (836 MiB at 1.75 h, 1,109 MiB at about 11 h: about 30 MiB an hour if it is a
+  line, the 3 GiB cap in under three days more). The cap plus `restart: unless-stopped` is the designed
+  containment (5.236/5.237). A third sample decides whether it is a line or a plateau. NOT KNOWN which.
+
+### THE PLAN (mine; nothing below is run; each step waits for his word; no evidence row is deleted by any of it)
+
+1. **5.283 — a size limit on the app's and the sweeper's log. BUILT in this commit, not merged, not deployed.**
+2. Install the off-server copy of the nightly backup (DB-12, block K): a key on the Windows VPS, one restricted
+   line on the Linux box, a first run by hand, a scheduled task. His word; it touches both boxes.
+3. Only after 2 is witnessed (`backups/nightly/OFFSITE.json` written): `BACKUP_KEEP` 14 → 7 in the crontab line.
+4. Clear docker's build cache (about 12 GB reclaimable; cache only, no image a container runs; the box is shared).
+5. The 59 hand-made `pre-*` files (10.55 GB): listed for him, removed only by name on his word — undo material.
+6. A keeping rule for `sh_candidates`, `ch_candidates`, `webhook_logs`: his decision per table, not proposed here.
+
+### 5.283, WHAT WAS BUILT AND HOW IT WAS CHECKED
+
+`docker-compose.yml`: one shared block `x-bounded-logs` (`json-file`, `max-size: "100m"`, `max-file: "10"`) on `app`
+and `sweeper` only — the two containers an update recreates anyway; `db` (0.1 MB a day), `redis` and the hunters
+(0 bytes) are left alone so that nothing is recreated that an update would not recreate. At most 1 GB per
+container, about two weeks of the app's lines at today's rate. `tests/test_log_limit_5283.py` (5 tests) holds the
+limit, its size window, and the list of exactly two services. Version, CHANGELOG heading and the version-marker
+test moved to 5.283 together. **Not checked here and NOT KNOWN until the box says it:** that the box's docker
+applies the limit — the update block will print `docker inspect -f '{{.HostConfig.LogConfig}}'` of both
+containers after the recreate.
+
+### CHECKS ON 5.283 (11:00 UTC, 16 Dec)
+
+Full suite, one process, `.env` and `test_brotherbot.db` removed first: **3046 passed, 50 skipped** in 7 min 28 s
+(3041 before, plus the 5 new tests).
+
+### BLOCK D12 — Linux box. RESTARTS app and sweeper. PREPARED 10:53 UTC, NOT GIVEN: it is given only after his "merge".
+
+The D11 block with the versions moved, plus two things: `docker compose config -q` before any build (a compose file
+the box's docker refuses stops the block before anything is built), and after the recreate one line that prints
+the log setting docker itself holds for both containers. **Correct output:** `app 5.283  sweeper 5.283`, and
+`log limit  app {json-file map[max-file:10 max-size:100m]}   sweeper {json-file map[max-file:10 max-size:100m]}`,
+Traceback lines `0  0`, last line `== D12 done ==`. If the log limit line reads `map[]` the limit was NOT applied
+and that is a finding to paste back, not a pass. Tested against the stand-ins (`fake9/`): 5.282 → 5.283; run again
+at 5.283; wrong branch (stops before reading anything); box at 5.281 (stops, nothing built); pull brings no 5.283
+(stops, nothing built); compose file refused (stops, nothing built); docker reports no limit (prints `map[]`,
+visibly); doubled paste (runs twice, second time rebuilds the same version). The stand-in cannot say whether the
+box's docker accepts the setting: only the box can. It saves the outgoing app log to
+`$HOME/applog-before-5.283.log` as every update block has. Word for word:
+
+```
+cd /srv/brotherbot && echo "== D12: update the box to 5.283 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.282" ] || [ "$v" = "5.283" ] ; } && f="$HOME/applog-before-5.283.log" && { [ "$v" = "5.283" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.282 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && git pull --ff-only && grep -q 'VERSION = "5.283"' app/version.py && docker compose config -q < /dev/null && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "log limit  app $(docker inspect -f '{{.HostConfig.LogConfig}}' "$(docker compose ps -q app < /dev/null)" 2>&1)   sweeper $(docker inspect -f '{{.HostConfig.LogConfig}}' "$(docker compose ps -q sweeper < /dev/null)" 2>&1)" ; echo "-- the two agent files this box now serves (sha256) --" ; docker compose exec -T app python -c "import httpx; [print(' ', n, httpx.get('http://127.0.0.1:8000/downloads/' + n + '.sha256', timeout=30).text.strip()) for n in ('mt5-reporter.py', 'mt5-compare.py')]" < /dev/null ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D12 done ==" ; } || echo "== D12 STOPPED: a check or a step above failed; nothing after it ran =="
+```
