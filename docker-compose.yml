@@ -1,7 +1,22 @@
+# v5.283 — A CONTAINER LOG HAS AN END. Docker's json-file log has no size limit unless one is written, and none
+# was: on 16 Dec 2026 the app wrote about 33 MB in the 11 hours since its last recreate (about 70 MB a day). The
+# file is deleted only when the container is recreated, i.e. by a release — and in a frozen year there is none:
+# about 26 GB by December 2027, on a disk that was measured to fill within the year. Docker rotates at max-size
+# and keeps max-file files: at most 1 GB per container here, about two weeks of the app's own words.
+# ONLY app and sweeper carry it: they are the two an update recreates anyway, so this line restarts nothing an
+# update would not. db wrote 0.1 MB a day, redis and the hunters 0 bytes (same read); giving them the block
+# would recreate the database for nothing. Read before changing: `docker compose logs --since 24h <service> | wc -c`.
+x-bounded-logs: &bounded-logs
+  driver: json-file
+  options:
+    max-size: "100m"
+    max-file: "10"
+
 services:
   app:
     build: .
     restart: unless-stopped
+    logging: *bounded-logs
     env_file: .env
     environment:
       BB_DATABASE_URL: postgresql+psycopg://brotherbot:${POSTGRES_PASSWORD}@db/brotherbot
@@ -36,6 +51,7 @@ services:
   sweeper:
     build: .
     restart: unless-stopped
+    logging: *bounded-logs
     init: true
     mem_limit: 3g
     # v5.265 — memory + swap together stay at the SAME 3 GB. The box had no swap when the cap was set

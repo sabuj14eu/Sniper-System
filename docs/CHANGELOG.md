@@ -1,3 +1,30 @@
+## 5.283 — a container log has an end: a size limit on the app's and the sweeper's log
+
+**No schema change. No row is touched. No Python file of the platform changes** — one compose setting, a test and
+the version. No strategy, threshold, gate, grade, cost, cap or lifecycle rule changes; nothing here writes an
+order, dispatches or routes (Iron Rule 1). Built during the freeze on Shyam's word for the one-year goal ("Make
+it stable that next 1 year can run system without problem", 15 Dec; "do best sir", 16 Dec, to "which fix first").
+Written 10:49 UTC 16 Dec 2026. **NOT DEPLOYED.**
+
+- **What was measured (his Y1 and Y2 pastes, 16 Dec).** All six platform containers log to docker's `json-file`
+  with no limit (`log=json-file map[]`). In the 11 hours since its last recreate the app wrote 32,692,019 bytes
+  (about 70 MB a day); the sweeper 184,154; db 109,562 in 24 hours; redis and both hunters 0. A container's log
+  file is deleted only when the container is recreated — by a release. In a year without releases the app's log
+  alone is about 26 GB, on a disk measured to fill inside the year.
+- **The change (`docker-compose.yml`).** A shared block `x-bounded-logs` — `json-file`, `max-size: 100m`,
+  `max-file: 10` — on `app` and `sweeper`. Docker rotates the file itself: at most 1 GB per container, about
+  two weeks of the app's own lines at today's rate. `docker compose logs` reads across the rotated files as
+  before.
+- **Why only those two.** They are the containers every update recreates anyway, so the setting takes effect at
+  the next update and restarts nothing an update would not. Giving the block to `db` would recreate the database
+  to bound a file that grows 40 MB a year. A test holds the list to exactly these two; widen it only with a read
+  of `docker compose logs --since 24h <service> | wc -c` that says so.
+- **What it does not do.** It does not shrink the log of a container already running: the limit applies from the
+  recreate. It limits no file the update block itself saves, and no database table.
+- **Tests:** `tests/test_log_limit_5283.py` (5). **Deploy:** the usual update block; no migration, no `.env`
+  change. After it: `docker inspect -f '{{.HostConfig.LogConfig}}' $(docker compose ps -q app)` names `max-size` and
+  `max-file`.
+
 ## 5.282 — Ask AI reads the Terminal's Evidence Report; a daily history route for the official 10-year yield
 
 **No schema change. No row is renamed, moved or deleted.** No strategy, threshold, gate, grade, cost, cap or

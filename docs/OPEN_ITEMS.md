@@ -1,3 +1,21 @@
+## 2026-12-16 (window S, 10:52 UTC) — Y2 READ: NO BACKUP COPY LEAVES THE SERVER; THE YEAR FITS THE DISK ONLY WITH THREE CHANGES. 5.283 (LOG SIZE LIMIT) BUILT, NOT MERGED, NOT DEPLOYED.
+
+- **CORRECTION of the entry below:** `metal_telemetry` is NOT a grower — it already prunes to 14 days
+  (`metal_analysis.RETENTION_DAYS`; Y2 witnessed oldest row 2 Dec). "Nothing is ever trimmed" was wrong for
+  `metal_telemetry`, `candles` 1m (90 d), `sh_bars` 5m (400 d), `ch_candles` (60 d / 180 d). Without a rule:
+  `sh_candidates`, `ch_candidates`, `webhook_logs`, and `lane_observations` (evidence memory, never a candidate).
+- **FINDING (his Y2 paste, 10:46:32 UTC):** `backups/nightly/LAST.json` says `offsite: NOT CONFIGURED — this backup
+  exists only on the server it backs up`; `backups/offsite.env` does not exist. **OPEN, his word, both boxes:**
+  install the off-server pull (DB-12, runbook block K). Until then `BACKUP_KEEP` stays 14.
+- **FINDING:** the app writes about 70 MB of log a day with no limit (32,692,019 bytes in 11 h). **BUILT: 5.283**,
+  a 1 GB limit on the app's and the sweeper's log in the compose file. **OPEN:** his "merge", then the update block.
+- **The year (my straight-line arithmetic, blocks file):** as it stands about 237 GB on a 193 GB disk, full around
+  month eight; with 7 dumps kept + the log limit + the build cache cleared about 146 GB.
+- **OPEN, each his word:** build cache clear (about 12 GB; shared box); the 59 hand-made `pre-*` backup files,
+  10.55 GB, undo material — removed only by name; a keeping rule per table for the three without one.
+- **WATCH:** sweeper memory 1.083 GiB of 3 GiB at about 11 h (836 MiB at 1 h 45 m). Two samples. A third decides.
+- **NOT WRITTEN:** the Windows half of the one-year read (services' restart settings, disk, log sizes, tasks).
+
 ## 2026-12-16 (window S, 01:36 UTC) — Y1 READ: THE DISK FILLS IN ABOUT SIX TO EIGHT MONTHS ON A STRAIGHT LINE; NO CONTAINER LOG HAS A SIZE LIMIT. NOTHING CHANGED.
 
 - **FINDING 1 (his Y1 paste, 01:34 UTC):** 93 GB free; the database (10 GB) grows about 0.8 to 1.6 GB a week and

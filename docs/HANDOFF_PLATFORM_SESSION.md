@@ -2248,6 +2248,14 @@ Nothing is changed; each fix is his word (top entry of OPEN_ITEMS). Prompt R's J
 not from giving Y1 again. **Law: A BACKUP THAT KEEPS N COPIES GROWS N TIMES AS FAST AS WHAT IT BACKS UP — COUNT
 IT IN THE DISK'S YEAR.**
 
+**10:52 UTC, 16 Dec — Y2 READ; 5.283 BUILT.** On his "do best sir" I read the code first and found my Y1 line on
+`metal_telemetry` wrong (it already prunes to 14 days). Y2 then showed the real one-year risks: **no backup copy
+leaves the server** (the receipt says `offsite: NOT CONFIGURED`), and the app's log grows about 70 MB a day with no
+limit. 5.283 puts a 1 GB limit on the app's and the sweeper's log in the compose file; it is in a draft pull
+request, **not merged, not deployed**. The order after it, each on his word: off-server backup pull (DB-12, block
+K) → only then keep 7 dumps → clear the build cache → the hand-made `pre-*` files by name. **Law: A CLEAN-UP THAT
+ALREADY EXISTS IN THE CODE IS FOUND BY READING THE CODE, NOT BY DIVIDING ROW COUNTS.**
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
