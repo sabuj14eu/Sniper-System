@@ -2333,6 +2333,24 @@ platform's. **Law: BEFORE A REBOOT ASK WHAT WAS STARTED BY HAND; "enabled at boo
 box, and a one-line list written BEFORE is the only honest AFTER.** My Q3 labelled a CET start time as UTC; the
 stand-in ran in UTC and could not see it.
 
+**16 Dec 2026, 22:52 UTC — 5.285 is BUILT, NOT MERGED, NOT DEPLOYED: `plan-compare-v1`, AI plans beside lane
+plans in one cell shape (`GET /ai/plan-compare.json`).** He ordered it with "that you can do". It is a table that
+may PROPOSE; it never names a winner and it is in no decision path. PR 209 was merged at 19:18:35 UTC. The Ask AI
+fault (a model that thinks first gets an answer limit of 1,200) has a cause and a proposed fix and NO word.
+Laws of the day: **A SHORT WORD OF CONSENT COVERS THE LAST THING NAMED, NOT EVERYTHING ON THE TABLE** (two builds
+were proposed, "that you can do" followed the second, so one was built and the other asked again); **WHEN A GUARD
+LIST STOPS YOUR OWN NEW FILE, ADD THE NAME IN THE OPEN AND WRITE THE MIRROR GUARD, never loosen the test's
+rule**; **A NEW READ MODEL OVER A BIG TABLE IS TIMED ON A STAND-IN OF THE BOX'S SIZE BEFORE IT IS OFFERED, AND
+IT IS NOT GIVEN TO THE SWEEPER DURING A FREEZE.**
+
+**16 Dec 2026, 23:12 UTC — 5.286 BUILT on his word: the AI analysis layer says what is solid.** Arithmetic
+beside every AI plan (`math`, no model writes it), a NEW prompt version (`chartchat-v2`) with the report parts
+and the rules his review asked for, and the answer limit a thinking model fits in (1,200 to 8,000). Display
+only. NOT deployed; the prompt is NOT tested against a real model. Laws of the day: **WHAT A MODEL MUST NOT GET
+WRONG IS COMPUTED BESIDE IT, NOT ASKED OF IT** (a prompt lowers an error, arithmetic ends it); **A REVIEW OF AN
+ANSWER I DID NOT SEE IS READ AS A LIST OF CLAIMS, AND SAID SO**; **WHEN ONE ORDERED PART CANNOT SHIP WITHOUT AN
+UNORDERED ONE, BUILD BOTH AND NAME IT IN THE FIRST LINE HE READS** (the report parts did not fit the old limit).
+
 ## 16. THE OLD FIRST MESSAGE (v5.200, 2026-11-10) — SUPERSEDED 2026-12-16 by `docs/START_HERE.md` section 7; kept as history, DO NOT PASTE IT, DO NOT FOLLOW IT
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

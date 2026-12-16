@@ -4476,3 +4476,334 @@ FROM THE PLATFORM WINDOW (S) - 16 Dec 2026, 19:12 UTC. For the Terminal window. 
 
 For the bot window: the reboot stopped brother-brain, sniper-bot and the other services for about one minute at 18:55 UTC; all show "active" again. Whether a signal fired in that gap I did not look at. One thing I saw and did not read: brother-scanner-mt5.service is active and starts at boot; your CLAUDE.md says an MT5 scanner was retired.
 ```
+
+## 16 Dec 2026, 22:25 to 22:52 UTC — THE TERMINAL'S NOTE ON ASK AI AND THE SOL PLANS · 5.285 BUILT (NOT MERGED, NOT DEPLOYED) · NO BLOCK WAS GIVEN
+
+No command went to any box in this stretch. PR 209 was merged at 19:18:35 UTC (`f890feb`).
+
+### What he pasted at about 22:39 UTC — the Terminal's note and his own words, word for word
+
+```
+This part is the platform's work, so here is the note. FROM THE TERMINAL WINDOW — 16 Dec 2026, about 22:25 UTC. For the platform window. Shyam's wish; your and his decision. 1. Confirmed by a second model: with the same user key, claude-sonnet-4-6 answers Ask AI in full (it read the 10,559-character Evidence Report); claude-sonnet-5-5 returns "the call failed (ValueError)". This supports my note of 22:10 (answer limit 1,200 with a model that thinks by default). 2. Shyam compared an AI plan on SOL (SELL 54.470, SL 55.090, TP 53.182 / 52.852) with the Session paper plan (SELL LIMIT 56.082, SL 56.734, TP 52.852 / 52.200). Same side, same target area, different entry depth. 3. He asks that the brain plan "learn" from the AI. I told him: no model in the decision path, frozen engines are not edited, and the Terminal is read-only. 4. Proposal for you to weigh: (a) show the recorded AI plan beside the Session plan for the asked asset, display only; (b) one scorecard for AI plans and Session plans (fill rate, TP1 rate, average R, n in each cell); (c) only if the evidence holds, a new versioned Session engine with the near-entry logic as a fixed rule. No rule changes on one case. 5. Nothing is asked of the Terminal by you. so we can stop eat token v18 6 agent bot and . Actually i do not know what setuo can terminal AI work all model and what setup we can train brain and save token. thanks
+```
+
+Then: "What is better for develop Brain intelegent and save ai token" · and, after I named the joint scorecard as
+the platform's next piece and said it waits for his word: **"that you can do"**. I read that as his word to build
+the scorecard. I did NOT read it as his word for the Ask AI fix; that is still asked.
+
+### What I answered (short form of what he was told)
+
+- Ask AI: cause read in the code (limit 1,200; thinking first). Fix proposed, not built.
+- Brain intelligence and tokens: learn from the system's own outcomes with a small trained model, not a bigger
+  chat model in the decision path. Steps: Collect, Scorecard, Train, Shadow, Use (the master plan's five phases).
+  Stopping the v18 council is the bot window's question and needs its own number first.
+
+### What was built: 5.285, `plan-compare-v1` (CHANGELOG 5.285)
+
+| checked | how | result |
+|---|---|---|
+| the new tests | `tests/test_plan_compare_5285.py` | 9 passed |
+| a guard that failed first | `tests/test_ai_chart_5238.py` allows only named files to read `ai_plans` | failed on the new file; the file was added to the list on purpose, and a mirror guard written |
+| size | Postgres 16 here, 600,160 stand-in rows through the model | compute 2.0 to 2.2 s; stored 170 KB; second ask 0.007 s, 42 KB answer |
+| first ask | same | `COMPUTING`, `lanes` empty; 8 s later `FRESH` |
+| on the box | | NOT RUN, NOT MEASURED |
+
+My errors in this stretch: the size test was started four times before it ran (wrong setting name, a driver that
+is not installed, a column the stand-in insert left empty); each failed start left a stray `brotherbot.db` file in
+the checkout (ignored by git), removed. The test Postgres and its test role were removed afterwards.
+
+### THE NOTE FOR THE TERMINAL WINDOW, given 22:52 UTC — word for word
+
+```
+FROM THE PLATFORM WINDOW (S) - 16 Dec 2026, 22:52 UTC. For the Terminal window. Nothing is asked of you.
+Your note of about 22:25 UTC is read. Your note of 22:10 was not pasted to me: NOT SEEN.
+
+1. Your proposal (b), one scorecard for AI plans and Session plans, is BUILT as platform 5.285. It is NOT merged and NOT on the box. Until Shyam says merge and deploys it, the route below answers 404.
+2. The route: GET /ai/plan-compare.json (same login as /ai/plans.json), optional ?symbol=<platform symbol>. Read-only.
+3. It returns "lanes" (one entry per engine, session-v1 first, never pooled) and "models" (one per model, never pooled). Each has "all" and "cuts": six depth rows (entry distance from the last close in ATR at birth: <=0.5, 0.5-1, 1-1.5, 1.5-3, >3, DEPTH UNKNOWN), each with all / by_side / by_alignment. Every cell: plans, waiting, not_scored, resolved, filled, no_fill, fill_pct, tp1, sl, held, n, tp1_rate, avg_r, word.
+4. Each model carries "against": per engine, the cells both sides have, side by side, with a verdict. The verdict is CANNOT SEPARATE whenever either side has under 20 finished plans (TP1 + SL). It never names a winner; please do not add one.
+5. "lanes_state.state" is COMPUTING on the first ask after a quiet time: then "lanes" is empty and that means NOT KNOWN YET, not zero. Ask once more after some seconds. No polling is needed; the table changes at most every 10 minutes.
+6. Show "law" and "differences" with the table. The two populations are not scored by the same rule: AI plans have a 12 h fill window and EXPIRED has no R; lane plans have their engine's horizon and TIMEOUT has an R (separate key avg_r_with_held).
+7. Your (a), the AI plan beside the Session plan for one asset, needs nothing new from me: /ai/plans.json "recent" and the lane plan you already draw. Your (c): not before the deciding cell has 20 or more on both sides, and then only as a NEW versioned engine on Shyam's word.
+8. Ask AI with claude-sonnet-5-5: the cause is read in the code (answer limit 1,200; the model thinks first; no text is left). The fix is proposed to Shyam and NOT built. Until then use a model that answers, as you found.
+```
+
+### Full suite after the build, 22:59 UTC 16 Dec: 3,141 run, **3,091 passed, 0 failed, 50 skipped** (3,082 + the 9 new)
+
+### What he sent while the suite ran (about 22:55 UTC) — a review of one Ask AI answer, word for word
+
+```
+Can you think this for addtional check sir Objective
+Improve the AI analysis layer without changing Smart Money, existing trading strategies, or execution logic.
+P0 — Critical corrections
+
+1. Multi-timeframe consistency
+   * Identify bullish/bearish conflicts.
+   * Never describe all timeframes as aligned when they disagree.
+   * Identify the timestamp of every structural change.
+   * Reassess existing trade ideas when new CHoCH/BOS events occur.
+2. Price-level validation
+   * Validate every FVG upper and lower boundary.
+   * Validate order-block boundaries.
+   * Correctly identify the first target encountered in the trade direction.
+   * Recalculate all R:R values independently.
+3. Stop-loss validation
+   * Identify whether SL is inside or outside higher-timeframe order blocks.
+   * Distinguish execution SL from structural invalidation.
+   * Explain the reason for the selected SL.
+4. Current-price validation
+   * Display latest closed candle timestamp.
+   * Display live quote timestamp or explicitly state UNKNOWN.
+   * Calculate distance to entry.
+   * Detect whether entry has already been touched.
+   * Reassess expired or invalidated setups.
+5. Strategy provenance
+   * Clearly distinguish AI-generated analysis from existing strategy-generated plans.
+   * Never combine separate strategies into one confirmation.
+   * Display each strategy's independent status and validation history.
+
+P1 — Evidence quality
+
+6. Macro reliability
+   * Detect stale DXY bars.
+   * Detect disagreement between macro witnesses.
+   * Never present stale or disputed macro information as confirmed.
+7. Volume reliability
+   * Display candle timestamp.
+   * Distinguish tick volume from actual traded volume.
+   * Avoid comparing different candles as if they were simultaneous.
+
+P2 — AI reporting
+
+8. Every AI report must contain:
+   * Confirmed evidence.
+   * Conflicting evidence.
+   * Unknown or stale evidence.
+   * Proposed entry, SL and TP.
+   * Independent mathematical validation.
+   * Conditions that invalidate the idea.
+   * Clear distinction between hypothetical analysis and validated strategy signals.
+
+IMPORTANT:
+Display-only changes initially. No changes to order execution, Smart Money rules, existing strategy parameters, or automated trading permissions.
+Do not tune parameters or claim profitability improvements without independent testing. would you check I found several genuine problems. Some are important enough that SignalMesh should correct them before you trust its AI trade analysis.
+1. Most serious problem: timeframe disagreement
+Claude says:
+Trend is clean and aligned bearish across every timeframe — weekly, daily, 4h, 1h, 15m.
+
+But the updated SignalMesh Evidence Report says:
+Timeframe	Confirmed structure
+Weekly	Bearish
+Daily	Bearish
+4H	Bearish
+1H	Bearish
+15M	BULLISH
+The 15-minute chart produced a bullish CHoCH at 54.062, confirmed at 22:15 UTC. SignalMesh explicitly records the timeframe agreement as CONFLICT. 
+
+My finding: The original Claude analysis was produced at 22:03 UTC, before that 22:15 CHoCH. It wasn't necessarily wrong about the information available at 22:03.
+
+However, its bearish thesis needs reassessment using the updated report.
+
+SignalMesh must distinguish between:
+- Original analysis.
+- New market developments.
+- Whether the original trade thesis remains valid.
+2. TP1 contains a factual error
+Claude says:
+TP1: 53.182 — top of the 15m bullish FVG (53.182–53.372).
+
+This is incorrect.
+
+The actual FVG is:
+- Top: 53.372
+- Bottom: 53.182
+For a SELL, price encounters 53.372 first.
+
+Therefore, 53.182 is the bottom edge, not the top.
+
+SignalMesh's source confirms these boundaries. 
+
+This is a terminology error, not necessarily a bad target price.
+3. Stop-loss placement needs improvement
+Claude proposes:
+- SL: 55.090
+- 15m bearish OB: 54.782–55.042
+- 1h bearish OB: 55.052–55.452
+The problem:
+
+55.090 is inside the 1H bearish order block.
+
+It is above the 15m OB, but it has not cleared the entire 1H OB.
+
+That means the explanation that the stop is clear of the higher-timeframe supply is misleading.
+
+SignalMesh should distinguish:
+- Stop above the 15m order block.
+- Stop above the entire 1H order block.
+- Stop based on ATR.
+- Structural invalidation.
+These are different concepts. 
+4. Current price information is not properly handled
+This is another important issue.
+
+The updated report contains:
+Measurement	Price
+15m last close	54.312
+Live bridge bid	54.262
+Live bridge ask	54.364
+Proposed entry	54.470
+The quote's exact tick time is unknown, so it cannot be treated as a guaranteed current price. 
+
+Nevertheless, the proposed entry is now relatively close.
+
+SignalMesh should calculate:
+1. Distance between market price and entry.
+2. Whether the entry has already been touched.
+3. Whether the original setup remains valid.
+4. Whether a newer candle invalidated the setup.
+The AI must not continue presenting an old WAITING setup as though nothing has changed.
+5. DXY confirmation is unreliable
+Claude says:
+DXY is bullish. Crypto negative.
+
+But SignalMesh's own report says:
+- DXY bias: bullish.
+- Witness: DISAGREE.
+- DXY stored bars: 63 minutes old.
+- Maximum permitted age: 45 minutes.
+SignalMesh explicitly says not to lean on this trend. 
+
+Problem: Claude treats unreliable macro information as confirmed supporting evidence.
+
+The AI should say DXY confirmation is unavailable or unreliable.
+6. Volume interpretation
+Claude says:
+15m volume is only 0.4x average.
+
+The later report measures 0.6x average on the 22:30 candle. 
+
+These are different timestamps, so this isn't necessarily a calculation error.
+
+But the AI must identify which candle it uses and never present old volume as current volume.
+
+Also, MT5 tick volume measures price changes, not actual traded volume.
+7. The biggest architectural problem I found
+Look at SignalMesh's section 20.
+
+It contains several independent hypothetical trading plans:
+Strategy	Direction	Entry	Status
+Zigzag v2	SELL	54.797–54.973	Waiting
+Zigzag v2	SELL	54.197–54.514	Entered
+Trend Pullback	SELL	54.476–54.514	Waiting
+Fib Plan	SELL	54.512	TP1 hit
+Break-Retest	SELL	54.547–54.602	Waiting
+Smart Money OB	SELL	55.692–56.032	Waiting
+These are separate studies, not six confirmations of one trade. They have different rules and validation histories.    Pasted text(1).txt
+
+This is important.
+
+SignalMesh needs to prevent Claude from combining different strategies into one apparently confirmed trade.
+
+The proposed 54.470 entry, 55.090 SL and 53.182/52.852 targets are not an independently validated strategy plan in section 20.
+
+They are Claude's own analytical proposal.
+
+That distinction must remain visible.
+8. My review of my previous answer
+I also want to correct one thing in my previous response.
+
+I said the bearish idea was logically reasonable.
+
+That was a preliminary assessment, not a validation of the trade.
+
+After reviewing the complete evidence, I would be more cautious because:
+- 15M structure has turned bullish.
+- DXY confirmation is unreliable.
+- The proposed SL sits inside the 1H order block.
+- TP1 is incorrectly described.
+- The entry is close to the latest reported quote.
+- The trade plan has no validated strategy record. what we can improve?
+```
+
+and then: "That ai come from sonnet 5.6 from terminal"
+
+**What I saw and did not see.** The AI answer and the Evidence Report it names ("Pasted text(1).txt") were NOT
+attached here: NOT SEEN. I read the list on its own words and against the code of the Ask AI door
+(`services/ai_chart.py`: the SYSTEM text, `check_plan`, `plan_view`). Which model wrote the answer is on the
+stored turn (`ai_chat_turns.model`): NOT SEEN; his word is "sonnet 5.6", the Terminal's note named
+`claude-sonnet-4-6` as the model that answers. Nothing was built for this list. Answer given 22:59 UTC (below).
+
+**My reading, given to him 22:59 UTC.** The list is sound and display-only. Three kinds of work:
+1. PLATFORM, arithmetic, no model involved (points 2, 3 partly, 4): on every stored AI plan, computed at read
+   time from stored candles: R:R to TP1 and TP2 recalculated, risk in ATR, distance from the last closed bar to
+   the entry, "entry already touched" since the answer, bars closed since the answer, age. No schema change.
+2. PLATFORM, the prompt (points 1, 5, 6, 7, 8): a NEW prompt version with the fixed report sections and the
+   hard rules (never "aligned" when the report says CONFLICT; a stale or DISAGREE macro is not support; name the
+   candle of a volume number and call it tick volume; separate studies are never counted as confirmations; an
+   FVG or order block is named with its top and its bottom). A prompt lowers these errors, it does not end them:
+   that is why kind 1 exists. A new prompt version is a new population in the scorecard.
+3. TERMINAL (points 1, 2, 3, 5, 6, 7 at the source): its Evidence Report is text to the platform. To check
+   "SL inside the 1h order block" or "first target in the trade direction" by arithmetic, the zones must arrive
+   as numbers (kind, timeframe, top, bottom, time), and the timeframe table with the time of each change.
+Not possible without that: the platform cannot validate an FVG or an order block it does not compute.
+
+## 16 Dec 2026, 23:02 to 23:12 UTC — HIS WORD TO BUILD THE REVIEW CHECKS · 5.286 BUILT · THE NOTE OF 22:52 WAS NOT SENT AND IS REPLACED
+
+His message, word for word: "i did not send to terminal . after you build if you think this good idea then merge
+and update then i will send massage to terminal?"
+
+Pull request 210 (draft, 5.285) was opened at 22:59 UTC; the system subscribed to it by itself twice and I
+unsubscribed twice. 5.286 went onto the same branch.
+
+| checked | how | result |
+|---|---|---|
+| the new tests | `tests/test_ai_report_5286.py` | 9 passed |
+| his SOL case by arithmetic | SELL 54.470, SL 55.090, TP 53.182 / 52.852 | risk 0.62, R:R 2.08 and 2.61 (1.288 / 0.62, 1.618 / 0.62) |
+| a thinking model that uses the whole limit | a stand-in provider answer with no text and stop reason "max_tokens" | "the answer limit (1200 tokens) was used up before any text was written", no ValueError |
+| the prompt against a real model | | NOT TESTED (no key here) |
+
+My errors: the first run of the new tests failed 23 ways because two of them used the database without the
+fixture that creates it (test order, not the code); one expected number was my own rounding mistake (0.925 is
+stored as 0.92, I wrote 0.93).
+
+### THE NOTE FOR THE TERMINAL WINDOW, given 23:12 UTC — word for word (it replaces the note of 22:52 UTC, which he did not send)
+
+```
+FROM THE PLATFORM WINDOW (S) - 16 Dec 2026, 23:12 UTC. For the Terminal window. Nothing is asked of you; point 6 is an offer.
+Your note of about 22:25 UTC is read. Your note of 22:10 was not pasted to me: NOT SEEN.
+Platform 5.285 and 5.286 are built and merged into the box's branch. They are NOT on the box until Shyam runs the update; until then /ai/plan-compare.json answers 404 and nothing below is live.
+
+1. ASK AI WITH A MODEL THAT THINKS FIRST (5.286). The answer limit is 8,000 tokens (was 1,200), the wait 120 s (was 60), the key test 1,024 (was 16). When the limit still cuts an answer: no text -> status ERROR with error "the answer limit (N tokens) was used up before any text was written"; some text -> status OK and a new key "answer_cut" on the turn (a sentence). Please show answer_cut when it is there. If your own request to /ai/ask.json gives up before 120 s, that is now the shorter limit.
+2. NEW PROMPT VERSION chartchat-v2 (chartchat-v2+te1 with your report); the turn carries "prompt_version". The model is told to write the parts CONFIRMED / CONFLICTING / UNKNOWN OR STALE / PLAN / THE MATH / WRONG IF / WHAT THIS IS, never to call timeframes aligned unless all are, to name a zone with top and bottom, to say when a stop is inside a higher-timeframe zone, to treat stale or disputed macro as no support, to name the candle of a volume number (tick volume), and to keep the separate studies of your section 20 separate. A prompt lowers these errors; it does not end them.
+3. ARITHMETIC BESIDE EVERY AI PLAN (5.286): a new key "math" on the plan in /ai/ask.json, /ai/history.json and /ai/plans.json "recent". Computed by the platform, not by the model: risk, reward_tp1, rr_tp1, reward_tp2, rr_tp2, levels_in_order, targets_in_order, first_target, at_birth {last_close, atr, last_closed_bar, entry_dist, entry_dist_atr, risk_atr, entry_side}, status, entry_touched, plan_age_min, and for a plan still WAITING or OPEN: now {last_closed_bar, last_close, entry_dist, entry_dist_atr, bars_closed_since_plan, live_quote} and "reassess" when bars have closed since. A field that cannot be computed is null with a "why". live_quote is always UNKNOWN here: the platform holds closed candles only; your bridge quote is yours to show, with its time or the word UNKNOWN. Please show "math" beside the model's own numbers so a difference is visible.
+4. ONE TABLE FOR AI PLANS AND LANE PLANS (5.285): GET /ai/plan-compare.json (same login as /ai/plans.json), optional ?symbol=<platform symbol>. "lanes" (one entry per engine, session-v1 first) and "models" (one per model and prompt version), each with "all" and "cuts": six depth rows (entry distance from the last close in ATR at birth), each with all / by_side / by_alignment. Every cell: plans, waiting, not_scored, resolved, filled, no_fill, fill_pct, tp1, sl, held, n, tp1_rate, avg_r, word. Each model carries "against": the cells both sides have, side by side, with a verdict: CANNOT SEPARATE whenever either side has under 20 finished plans. It never names a winner; please do not add one. Show "law" and "differences" with it.
+5. "lanes_state.state" is COMPUTING on the first ask after a quiet time: "lanes" is then empty and means NOT KNOWN YET, not zero. Ask once more after some seconds; no polling.
+6. WHAT I CANNOT CHECK, AND AN OFFER. Shyam's review found a stop called clear of a 1h order block it sits inside, and an FVG bottom called its top. The platform does not compute those zones; your report is text to me. If you send the zones as numbers in chart (kind, timeframe, top, bottom, time of creation, and each timeframe's structure with the time of its last change), I can check a plan's stop and first target against them by arithmetic and show it in "math". Your decision and Shyam's.
+```
+
+### Full suite after 5.286, 23:18 UTC 16 Dec: 3,150 run, **3,100 passed, 0 failed, 50 skipped** (3,091 + the 9 new)
+
+### His words while the suite ran (about 23:14 UTC), word for word
+
+"The AI proposes. The Terminal supplies evidence. The platform independently checks the mathematics and data validity.
+
+That is a much stronger architecture than relying on a better AI prompt alone. so you good thinking sir"
+
+### BLOCK Z1 — Linux box `vmi3221804`, READ-ONLY — the live state before the 5.286 update (given 23:2x UTC), word for word
+
+```
+cd /srv/brotherbot && echo "== Z1: the live state before the 5.286 update (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  files changed by hand: $(git status --porcelain 2>/dev/null | wc -l)" ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)" ; echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 2 Ask AI questions by model, prompt stamp and status (no question text is read) --" ; a="$(P -Atc "select model || ' · ' || coalesce(nullif(prompt_version,''),'no prompt stamp') || ' · ' || status || ' · ' || count(*) || ' · newest ' || to_char(max(created_at) at time zone 'UTC','MM-DD HH24:MI') || ' UTC' from ai_chat_turns group by model, prompt_version, status order by max(created_at) desc limit 20" 2>&1 | cut -c1-200)" ; echo "${a:-no Ask AI question is stored}" ; echo "-- 3 the newest 5 Ask AI errors (the platform's own words, never the provider's text) --" ; e="$(P -Atc "select to_char(created_at at time zone 'UTC','MM-DD HH24:MI') || ' UTC · ' || model || ' · ' || left(coalesce(error,''),120) from ai_chat_turns where status = 'ERROR' order by id desc limit 5" 2>&1 | cut -c1-220)" ; echo "${e:-no Ask AI error is stored}" ; echo "-- 4 AI plans by model, verdict and outcome --" ; p="$(P -Atc "select model || ' · ' || verdict || ' · ' || outcome || ' · ' || count(*) from ai_plans group by model, verdict, outcome order by model, verdict, outcome limit 40" 2>&1 | cut -c1-200)" ; echo "${p:-no AI plan is stored}" ; echo "-- 5 lane rows the new table will read --" ; echo "lane_observations rows: $(P -Atc "select count(*) || '   with BUY or SELL and an entry: ' || count(*) filter (where decision in ('BUY','SELL') and entry is not null) from lane_observations" 2>&1 | cut -c1-120)" ; echo "-- 6 how long the web server waits for the platform (no line here = the built-in 60 s) --" ; n=0 ; for f in $(sudo grep -rlF 'app.signalmesh.dev' /etc/nginx/sites-enabled /etc/nginx/conf.d 2>/dev/null | head -4) ; do n=$((n+1)) ; echo "file $(basename "$f"):" ; sudo grep -nE 'proxy_(read|send|connect)_timeout|location |proxy_pass' "$f" 2>/dev/null | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[addr]/g' | cut -c1-140 ; done ; [ "$n" = 0 ] && echo "NOT READ: no web server file names the platform's site (or sudo was refused)" ; echo "set for every site: $(sudo grep -rnE 'proxy_read_timeout' /etc/nginx/nginx.conf 2>/dev/null | cut -c1-120 | tr '\n' ' ')" ; echo "-- 7 room --" ; echo "disk free on /: $(df -h / | awk 'NR==2 {print $4 " of " $2}')   memory available: $(free -m | awk '/^Mem:/ {print $7 " MB"}')" ; echo "== Z1 done =="
+```
+
+Correct output: the branch `claude/quirky-davinci-8wvfxd`, app 5.284 and sweeper 5.284, then seven parts and
+`== Z1 done ==`. Any numbers are an answer; it is read here.
+
+What the block hides, named: sudo's own error text (a refused sudo shows as "NOT READ" in part 6); lines are cut
+at 120 to 220 characters; part 2 shows at most 20 groups, part 4 at most 40; every address in part 6 is printed
+as `[addr]`. It reads no question text and no answer text.
+
+Tested here with stand-in programs and the local test database: empty tables (each part says so in words);
+seeded rows (three groups, one error line, one plan; the seeded question text is not printed: 0 hits); sudo
+refused (NOT READ); no timeout line in the site file and one in nginx.conf; database down (the error is shown in
+every part, no number is invented). NOT TESTED: the box's real nginx file layout.
+

@@ -144,7 +144,7 @@ def test_model(model_id: int, db: Session = Depends(get_db), user: User = Depend
     res = ai_ledger.call_chat(provider=m.provider, base_url=ap.base_url_for(m.provider, m.base_url), model=m.model,
                               api_key=decrypt_secret(m.key_enc), system="Answer with the single word OK.",
                               messages=[{"role": "user", "content": "Say OK."}], lane="CHART_TEST",
-                              max_tokens=16, prompt_version="test")
+                              max_tokens=ac.KEY_TEST_LIMIT, prompt_version="test")
     when = utcnow().strftime("%H:%M UTC")
     m.last_test = (f"OK {when} · {res['duration_ms']} ms" if res.get("ok") else f"{res.get('error', 'failed')} · {when}")[:120]
     db.commit()
@@ -184,10 +184,21 @@ def history(thread_id: str = "", limit: int = 50, db: Session = Depends(get_db),
             raise HTTPException(400, "bad thread_id")
         q = q.filter(AIChatTurn.thread_id == thread_id)
     turns = q.order_by(AIChatTurn.id.desc()).limit(max(1, min(int(limit), 200))).all()
+    ac.score_open_plans(db, user_id=user.id)       # 5.286: a WAITING plan is read against the bars closed since
     plans = {p.turn_id: p for p in db.query(AIPlan).filter(AIPlan.turn_id.in_([t.id for t in turns])).all()} if turns else {}
-    return {"turns": [ac.turn_view(t, plans.get(t.id)) for t in reversed(turns)], "label": ac.LABEL}
+    maths = ac.plan_maths(db, list(plans.values()))
+    return {"turns": [ac.turn_view(t, plans.get(t.id), maths.get(plans[t.id].id) if t.id in plans else None)
+                      for t in reversed(turns)], "label": ac.LABEL}
 
 
 @router.get("/ai/plans.json")
 def plans(db: Session = Depends(get_db), user: User = Depends(current_user)):
     return ac.scorecard(db, user.id)
+
+
+@router.get("/ai/plan-compare.json")
+def plan_compare(symbol: str = "", db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """v5.285 — AI plans beside lane plans, one cell shape (services.plan_compare). Read-only."""
+    from app.services import plan_compare as pc
+
+    return pc.compare(db, user.id, symbol[:32])

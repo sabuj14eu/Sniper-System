@@ -229,7 +229,19 @@ def call_chat(*, provider: str, base_url: str, model: str, api_key: str, system:
                     http_status=resp.status_code, error=f"HTTP {resp.status_code}", duration_ms=ms)
             return {"ok": False, "error": f"the provider answered HTTP {resp.status_code}", "duration_ms": ms,
                     "http_status": resp.status_code}
-        text, tin, tout = parse_response(provider, resp.json())
+        body = resp.json()
+        why = stop_word(provider, body)            # v5.286: read WHY the provider stopped, never its error text
+        try:
+            text, tin, tout = parse_response(provider, body)
+        except ValueError:
+            if not why:
+                raise
+            # a model that thinks first can spend the whole answer limit before one word of text (5.286)
+            _record(lane, symbol, tag, prompt_version, "ERROR", price_note=USER_KEY_NOTE, http_status=200,
+                    error=why, duration_ms=ms)
+            said = (f"the answer limit ({max_tokens} tokens) was used up before any text was written"
+                    if why == CUT_BY_LIMIT else "the model declined to answer")
+            return {"ok": False, "error": said, "duration_ms": ms, "stop": why}
     except Exception as exc:  # noqa: BLE001 — every failure is one honest row, never a crash
         ms = int((time.time() - t0) * 1000)
         _record(lane, symbol, tag, prompt_version, "ERROR", price_note=USER_KEY_NOTE,
@@ -237,7 +249,8 @@ def call_chat(*, provider: str, base_url: str, model: str, api_key: str, system:
         return {"ok": False, "error": f"the call failed ({type(exc).__name__})", "duration_ms": ms}
     _record(lane, symbol, tag, prompt_version, "OK", price_note=USER_KEY_NOTE, http_status=200,
             tokens_in=tin, tokens_out=tout, duration_ms=ms, est_cost_usd=0.0)
-    return {"ok": True, "text": text, "tokens_in": tin, "tokens_out": tout, "duration_ms": ms}
+    return {"ok": True, "text": text, "tokens_in": tin, "tokens_out": tout, "duration_ms": ms,
+            "cut": why == CUT_BY_LIMIT, "max_tokens": max_tokens}
 
 
 # ===================================================================== v5.238 PROVIDERS
@@ -317,6 +330,26 @@ def build_request(provider: str, base_url: str, model: str, api_key: str, system
             {"Authorization": f"Bearer {api_key}", "content-type": "application/json"},
             {"model": model, "max_tokens": max_tokens,
              "messages": [{"role": "system", "content": system}, *messages]})
+
+
+CUT_BY_LIMIT, DECLINED = "CUT_BY_LIMIT", "DECLINED"
+
+
+def stop_word(provider: str, body: dict) -> str:
+    """v5.286 — why the provider stopped: CUT_BY_LIMIT, DECLINED or "" (an ordinary end, or not stated).
+    Reads one enum field per format and nothing else of the body."""
+    fmt = PROVIDERS[provider][0]
+    try:
+        if fmt == "anthropic":
+            r = str(body.get("stop_reason") or "")
+            return CUT_BY_LIMIT if r == "max_tokens" else DECLINED if r == "refusal" else ""
+        if fmt == "gemini":
+            r = str(((body.get("candidates") or [{}])[0] or {}).get("finishReason") or "")
+            return CUT_BY_LIMIT if r == "MAX_TOKENS" else DECLINED if r in ("SAFETY", "PROHIBITED_CONTENT") else ""
+        r = str(((body.get("choices") or [{}])[0] or {}).get("finish_reason") or "")
+        return CUT_BY_LIMIT if r == "length" else DECLINED if r == "content_filter" else ""
+    except (AttributeError, IndexError, TypeError):
+        return ""
 
 
 def parse_response(provider: str, body: dict) -> tuple[str, int, int]:

@@ -245,5 +245,6 @@ def test_nothing_in_the_decision_path_imports_the_ai_chart():
     users = [p for p in root.rglob("*.py")
              if ("ai_chart" in p.read_text() or "AIPlan" in p.read_text() or "AIChatTurn" in p.read_text())]
     allowed = {"routers/ai_chart.py", "services/ai_chart.py", "models/trading.py", "main.py",
-               "services/ai_ledger.py"}            # the ledger names its caller in a docstring; it reads no answer
+               "services/ai_ledger.py",            # the ledger names its caller in a docstring; it reads no answer
+               "services/plan_compare.py"}         # v5.285: a read-only table; its only reader is routers/ai_chart.py
     assert {str(p.relative_to(root)) for p in users} <= allowed
