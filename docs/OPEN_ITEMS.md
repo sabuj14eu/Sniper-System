@@ -1,3 +1,16 @@
+## 2026-12-16 (window S, 00:35 UTC) — T2 READ: THE LIVE V18 ACCOUNT REPORTS UNDER USER 14; THE OWNER (USER 4) AND THE TERMINAL SEE ONLY THE SILENT ROW 4. HIS DECISION IS ASKED.
+
+- **FINDING (his T1 and T2 pastes):** `••••1228 OFFLINE` is true for user 4 and is not a duplicate to tidy: since
+  15 Sep the V18 reporter's key belongs to user 14 (last login 91 days ago), so V18's heartbeat and 183 trades are
+  on a user nobody logs in as.
+- **OPEN, his decision — three ways in the blocks file; recommended: way 1,** a key of user 4 on service
+  `BrotherBotReporterV18` and a restart (Windows; his word; LIVE BEFORE COMMAND: read the service first; the key
+  never in chat). No row moved; reversible.
+- **OPEN, named:** `trades.id 130` (ETH BUY pending since 19 Aug on row 4) · what else sits under user 14 (not
+  read) · row 4 and row 5 statuses — all unchanged.
+- **Written, whether sent NOT KNOWN:** a note for the Terminal (its OFFLINE reading is correct; keep it).
+- **OPEN, carried:** acceptance point 1 (his key in the Terminal's Ask AI panel, then A2) · Y1 · pull request 203.
+
 ## 2026-12-16 (window S, 00:25 UTC) — T1 READ: ROWS 4 AND 5 BELONG TO TWO DIFFERENT USERS (4 AND 14); NOTHING IS DOUBLED. THE DEACTIVATION IS HELD; T2 (READ-ONLY) GIVEN.
 
 - **CLOSED by his T1 paste:** the archive half of DB-07 for this login — 0 tickets under both rows, 0 to archive

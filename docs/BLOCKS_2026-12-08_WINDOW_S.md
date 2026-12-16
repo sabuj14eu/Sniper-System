@@ -2717,7 +2717,7 @@ cd /srv/brotherbot && echo "== T1: the two rows of login 52901228 (READ-ONLY: a 
 - **Nothing is changed.** Deactivating row 4 is held until T2 is read: it may be right, or the real fault may be
   that two users each hold half of one system.
 
-### BLOCK T2 — Linux box, READ-ONLY. Given 00:25 UTC; not yet pasted back.
+### BLOCK T2 — Linux box, READ-ONLY. Given 00:25 UTC; PASTED BACK (see below).
 
 ```
 cd /srv/brotherbot && echo "== T2: who owns which account row, and who is logged in (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T app python -c $'import datetime as dt\nfrom app.database import SessionLocal\nfrom app.models.trading import MT5Account, Trade\nfrom app.models.user import User, UserSession\ndb = SessionLocal()\nnow = dt.datetime.now(dt.timezone.utc)\ndef age(ts):\n    if ts is None:\n        return "never"\n    if ts.tzinfo is None:\n        ts = ts.replace(tzinfo=dt.timezone.utc)\n    m = int((now - ts).total_seconds() // 60)\n    return str(m) + " min" if m < 2880 else str(m // 1440) + " days"\nR = db.query(MT5Account).order_by(MT5Account.id).all()\nprint("1. every row of mt5_accounts:", len(R), " (login shown by its last 4 digits only)")\nfor a in R:\n    print("   row", a.id, " user", a.user_id, " login ..." + str(a.login)[-4:], " name", repr(a.account_name), " status", a.status, " online", a.is_online, " heartbeat", age(a.last_heartbeat_at), " trades", db.query(Trade).filter(Trade.account_id == a.id).count())\nids = sorted({a.user_id for a in R})\nprint("2. the users who own those rows (no name, no email):")\nfor u in db.query(User).filter(User.id.in_(ids)).order_by(User.id).all():\n    S = db.query(UserSession).filter(UserSession.user_id == u.id, UserSession.revoked.is_(False))\n    last = S.order_by(UserSession.last_seen_at.desc()).first()\n    print("   user", u.id, " role", u.role, " access", u.access_level, " approval", u.approval_status, " suspended", u.is_suspended, " created", str(u.created_at)[:10], " last login", age(u.last_login_at), " open sessions", S.count(), " newest session seen", age(last.last_seen_at if last else None))\nt = db.get(Trade, 130)\nprint("3. trades.id 130:", ("NOT FOUND" if t is None else " ".join(str(x) for x in ("account", t.account_id, "user", t.user_id, "ticket", t.ticket, t.symbol, t.direction, "status", t.status, "opened", str(t.open_time)[:16], "signal link", t.signal_id))))' < /dev/null 2>&1 | grep -v '^Traceback\|^  File \|^    ' | cut -c1-400 ; echo "== T2 done =="
@@ -2731,4 +2731,60 @@ cd /srv/brotherbot && echo "== T2: who owns which account row, and who is logged
   after; the doubled paste parses and only prints twice.
 - **What it hides / prints:** no name, no email, no phone, no password; logins by their last 4 digits; account
   names as stored. Traceback lines are cut to their last; lines at 400 characters.
+
+## T2 READ BACK: THE LIVE V18 ACCOUNT REPORTS UNDER A SECOND USER THE OWNER'S LOGIN CANNOT SEE · HIS DECISION ASKED · A NOTE FOR THE TERMINAL (00:35 UTC, 16 Dec)
+
+**His paste of T2 (box clock 00:34:00 UTC 16 Dec):**
+
+| row | user | login | name | status | heartbeat | trades |
+|---|---|---|---|---|---|---|
+| 3 | 4 | …4417 | `V7-6 Agent` | active | 0 min, online | 190 |
+| 4 | 4 | …1228 | `V18-AI` | active | 91 days, offline | 53 |
+| 5 | 14 | …1228 | `copy` | active | 0 min, online | 183 |
+
+| user | role | access | created | last login | open sessions | newest session seen |
+|---|---|---|---|---|---|---|
+| 4 | superadmin | standard | 2026-07-28 | 6 days | 18 | 4 days |
+| 14 | user | full | 2026-09-15 | 91 days | 1 | 77 days |
+
+`trades.id 130`: account 4, user 4, ticket 1868995872, ETH BUY, pending, opened 2026-08-19 11:03, no signal link.
+
+- **Read:** since 15 Sep the V18 reporter has reported under user 14 — a user created that day, last logged in 91
+  days ago. Its heartbeat and 183 trades are on that user's row 5. User 4, the superadmin who owns V7's row and
+  the old V18 row, sees V7 online and V18 silent. The Terminal's page (`••••4417` up, `••••1228 OFFLINE`,
+  "PARTIAL") is exactly user 4's two rows and cannot be user 14's view (one row, online) — so the Terminal acts
+  as user 4. Two witnesses: his Readiness paste and this one.
+- **Not reliable in this paste, named:** "newest session seen" — `deps.py` sets `last_seen_at` on each request,
+  but whether a read-only request commits it I have NOT checked. It is not used for the conclusion above.
+- **NOT KNOWN:** why user 14 was made and the reporter pointed at its key on 15 Sep (the name `copy` suggests a
+  copier test; that is a guess and is labelled one). What else is stored under user 14 (36 columns in the models
+  point at a user) was not read.
+- **Three ways, his decision (nothing is run):**
+  1. **Give the V18 reporter a key of user 4** (Windows: one setting of service `BrotherBotReporterV18`, then a
+     restart). Row 4 comes alive, V18 shows online to him and the Terminal, new trades land under user 4. No row
+     is moved; undone by putting the old key back. Costs, said plainly: V18's trades from 15 Sep to about a week
+     ago stay under user 14 (kept, but not on his pages — the reporter re-sends only `BB_HISTORY_DAYS` = 7 days);
+     the restart also loads reporter 1.13.0 into that service, which still runs 1.12.1 in memory; row 5 then goes
+     silent and should be set inactive. **My recommendation.**
+  2. **Only set row 4 inactive.** The OFFLINE marker may go (if the Terminal reads `status`), and V18 stays
+     invisible to him. It tidies the display and leaves the fault. Not recommended.
+  3. **Move user 14's row and trades to user 4.** One user, whole history — and a move of real rows across 36
+     user-keyed columns, plus the key change of way 1 anyway. Not during the freeze; not recommended.
+- **Row 4 is unchanged. `trades.id 130` is unchanged.**
+
+### THE NOTE FOR THE TERMINAL WINDOW (`notes/terminal_16dec_a.txt` in the scratchpad, word for word)
+
+```
+FROM THE PLATFORM WINDOW - 16 Dec 2026 (00:35 UTC). About "Account heartbeat PARTIAL - ....1228 OFFLINE" on your Readiness page.
+
+1. Your reading is correct, not a display fault. /api/v1/accounts returns only the rows of the logged-in platform user.
+   The platform user your requests act as holds two rows: ....4417 (online) and ....1228 (no heartbeat since 2026-09-15 21:42 UTC).
+2. The V18 account itself IS reporting (heartbeat 0 min at 00:34 UTC, 16 Dec) - under a DIFFERENT platform user, created 15 Sep.
+   Your session cannot see that row, so for you V18 has no live account. Witnessed on the box 16 Dec 00:23 and 00:34 UTC.
+3. Nothing is changed on the platform yet. Which user should own the V18 account is Shyam's decision.
+4. Please keep showing OFFLINE as you do. Do not hide the row and do not infer V18 is healthy from anything else.
+5. Each row carries "status" (active | inactive | error). If a row is later set to inactive, it means "taken out of use by its owner", not "offline".
+
+Nothing asked of you.
+```
 

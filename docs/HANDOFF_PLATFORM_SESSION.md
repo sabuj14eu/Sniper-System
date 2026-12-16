@@ -2186,6 +2186,11 @@ output before it is reused — "name anything your own command hides" starts wit
 that did not print the user column. Row 4 is NOT changed; T2 (who owns what, who is logged in) is given. **Law:
 "DUPLICATE" IS A CLAIM ABOUT EVERY COLUMN THAT MAKES TWO ROWS THE SAME THING — READ THE OWNER BEFORE THE WORD.**
 
+**00:35 UTC, 16 Dec — T2 READ.** The V18 reporter has reported under user 14 since 15 Sep; Shyam (user 4) and
+the Terminal see only user 4's silent row 4. Three ways are written in the blocks file; way 1 (a key of user 4 on
+the V18 reporter service) is recommended and waits for his word. Nothing is changed. **Law: A STATUS PAGE THAT IS
+RIGHT ABOUT ITS OWN ROWS CAN STILL BE WRONG ABOUT THE SYSTEM — ASK WHOSE ROWS IT IS ALLOWED TO SEE.**
+
 ## 16. PASTE THIS AS THE FIRST MESSAGE OF THE NEW WINDOW (written for v5.200, 2026-11-10; the box is at 5.201 — read §15b, and for the two defined jobs use docs/NEXT_WINDOW_PROMPTS.md instead)
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus
