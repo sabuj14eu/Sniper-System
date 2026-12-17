@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
-Repo version when this page was last checked: 5.287
-Last checked: 2026-12-17 14:40 UTC, by the academy window (section 4's first line only; the rest is window S's of 16 Dec).
+Repo version when this page was last checked: 5.288
+Last checked: 2026-12-17 15:30 UTC, by the academy window (section 4's first line only; the rest is window S's of 16 Dec).
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -82,7 +82,9 @@ and you correct this page in the same commit.
 
 - 17 Dec about 14:15 UTC (his read-only paste in the academy window): checkout `claude/quirky-davinci-8wvfxd`
   at `e6302ed`, app 5.286, academy folder updated to book commit `a1937cd` (PDF build `134eabc42b8c`, DRAFT).
-  Repo 5.287 (the academy's Practice tab, display only) is NOT on the box until its deploy is witnessed.
+  Later the same afternoon his paste showed app and sweeper 5.287 (Practice tab, 500 questions read), and the
+  owner's RELEASE_STATUS = FINAL with tasks 3 and 4 waived (academy commit `c6dd4cf`). Repo 5.288 (study progress
+  in the browser, display only) is NOT on the box until its deploy is witnessed.
 - Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`, app 5.284, sweeper 5.284,
   head `b1d011f` · his D13 paste, 16 Dec about 13:27 UTC. Since R2 (16:58 UTC) the checkout is at `3d742ab`
   (documents, tests, one script); the running image is still 5.284. Repo 5.285 and 5.286 (the plan table; the
