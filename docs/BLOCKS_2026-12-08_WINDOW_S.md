@@ -5072,3 +5072,39 @@ printed as `<hidden>`, `<ip>`, `<long>`); an empty log; a docker error line. NOT
 line is cut at 260 characters; only the 12 most frequent errors and 10 routes; "where in the app" is the last
 frame whose path holds `/app/` and is outside site-packages, else "no app frame"; the query string of a route
 is dropped; a multi-line error text shows its first line only. His paste: NOT YET.
+
+## 17 Dec 2026, 12:45 UTC — T1 RAN ON THE BOX (his paste)
+
+```
+== T1: what the app's Traceback lines are (READ-ONLY) ==
+box clock 2026-12-17 12:45:04 UTC
+log lines read: 330789   Traceback starts: 41   different errors: 6
+count | first (UTC) | last (UTC) | where in the app | error
+13 | 2026-12-17T04:17:08 | 2026-12-17T11:17:06 | no app frame | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+12 | 2026-12-17T04:17:08 | 2026-12-17T11:17:06 | routers/webhooks.py:1471 crypto_telemetry | starlette.requests.ClientDisconnect
+8 | 2026-12-17T04:17:08 | 2026-12-17T11:17:06 | routers/webhooks.py:1440 metal_telemetry | starlette.requests.ClientDisconnect
+6 | 2026-12-17T04:17:08 | 2026-12-17T11:17:06 | routers/webhooks.py:1503 forex_telemetry | starlette.requests.ClientDisconnect
+1 | 2026-12-17T07:17:06 | 2026-12-17T07:17:06 | no app frame | psycopg.errors.UniqueViolation: duplicate key <hidden> violates unique constraint "ix_signals_signal_id"
+1 | 2026-12-17T07:17:06 | 2026-12-17T07:17:06 | routers/webhooks.py:355 brain_signal | sqlalchemy.exc.IntegrityError: (psycopg.errors.UniqueViolation) duplicate key <hidden> violates unique constraint "ix_signals_signal_id"
+answers 5xx by route:
+  1 x 500 POST /webhooks/brain/signal
+== T1 done ==
+```
+
+**Read** (the code lines are the ones of head `e6302ed`, read in this repo).
+- The 41 add up: 13 + 12 + 8 + 6 + 1 + 1. **None is the platform falling over.**
+- **39 of 41: the SENDER hung up.** Lines 1440 / 1471 / 1503 are `body = await request.json()` in the three
+  telemetry receivers (metal, crypto, forex; ANALYSIS_ONLY telemetry from the bot side). `ClientDisconnect`
+  means the sender closed the connection before its body arrived. 26 posts; 13 of the lines are the wrapper
+  the server prints around them. Those 26 posts were not stored. Whether the sender sent them again: NOT KNOWN
+  (bot side).
+- **2 of 41: one post.** At 07:17:06 one `POST /webhooks/brain/signal` was answered 500: a row with that
+  signal id already existed when the insert ran (two posts of one id in the same moment; the first is stored,
+  the second got the 500). The mirror only; nothing trades from it. A second post of a known id should be
+  answered, not 500: small, mine, on his word.
+- **The odd fact: every first and last time is 17 minutes past an hour (04:17:08, 07:17:06, 11:17:06).** So
+  for a few seconds at that minute, senders wait and give up. What happens at :17 (on this box or on the
+  sender's): NOT KNOWN. T1 shows only first and last time of each row, so "every hour" is NOT SEEN, only
+  three hours are.
+- T1's hide rule printed the duplicate key's value as `<hidden>` (the word "key" matched). The id is not
+  needed for the reading.

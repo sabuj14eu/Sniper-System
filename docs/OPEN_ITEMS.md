@@ -1,3 +1,16 @@
+## 2026-12-17 (window S, 12:50 UTC) — T1 READ: THE 41 TRACEBACK LINES ARE NOT A PLATFORM FAULT. **OPEN: SOMETHING STALLS AT 17 MINUTES PAST THE HOUR (NOT KNOWN WHAT); THE BACKUP RECEIPT.**
+
+- 39 of 41: the bot side's telemetry senders (metal, crypto, forex) closed the connection before their body
+  arrived (`ClientDisconnect`); 26 posts not stored, re-sent or not NOT KNOWN. 2 of 41: one duplicate
+  `POST /webhooks/brain/signal` at 07:17:06 answered 500 (the first post of that id is stored).
+- **OPEN — the :17 pattern.** First and last times are 04:17:08, 07:17:06, 11:17:06 UTC. What runs then: NOT
+  KNOWN. Next read, on his word: all the times (is it every hour), and what the box does at that minute.
+- **OPEN, small, mine, on his word:** a second post of a signal id that lost the race is answered 500; it
+  should be answered as the known row.
+- **OPEN — the backup receipt** (entry below): unchanged. Tonight's pull (23:10 UTC) is the next witness; the
+  Windows read tells why last night's left none.
+- He trades now. Nothing is built.
+
 ## 2026-12-17 (window S, 12:45 UTC) — THE FIRST REAL NIGHT (S0, his paste): THE FILL WORKED. **TWO FINDINGS: NO OFF-SERVER RECEIPT FOR LAST NIGHT'S DUMP; 41 TRACEBACK LINES IN THE APP.** HE TRADES NOW: NOTHING IS BUILT.
 
 - Good, SEEN: comparison of 02:18 UTC, 7 of 310 series differ (was 27), missing 1,171 (was 1,180), extra 63
