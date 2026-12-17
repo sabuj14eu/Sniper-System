@@ -1,3 +1,21 @@
+## 2026-12-17 (window S, 12:35 UTC) — THE TERMINAL SAYS 2.39.1 IS ON THE BOX (ITS STATEMENT). THREE REVIEWER POINTS WRITTEN DOWN, NONE BUILT. **S0 (THE FIRST REAL NIGHT) IS WITH SHYAM.**
+
+- The Terminal's note is in the blocks file as it reached this window. It shows `math`, `answer_cut` and the
+  Compare tab, sends `chart.terminal_zones`, added two display-only studies, and says the load is about 5.9
+  requests a second, as before. None of it witnessed here.
+- **Three points a reviewer raised with him. He has NOT asked for a change. Nothing is built.**
+  1. **Stale DXY in entry scoring** (platform or v18). The Freshness Law says a stale bias is INVALID. Whether
+     every place on the platform that scores with DXY obeys it: NOT CHECKED. A read of the code answers it; a
+     change needs his word. The v18 side belongs to the bot window.
+  2. **Calendar `actual`** is not sent for released events. Already open (the macro and news entries).
+  3. **No tick time on the live bridge:** the age of a live quote is NOT KNOWN. The platform's `math` already
+     says `live_quote UNKNOWN`. Sending the time is the reporter's side, on his word.
+- **With Shyam now:** block S0 (read-only), the first read of a real night: the dump of 16 Dec, the pull at
+  23:10 UTC, the fill and comparison at 02:10 UTC. His paste: NOT YET.
+- Still open from the entries below: his one real Ask AI question on 5.286; the zone check on his word; the
+  two files changed by hand on the box (names NOT SEEN); nginx's wait (NOT KNOWN). PR 211 holds documents
+  only and is not merged.
+
 ## 2026-12-17 (window S, 00:10 UTC) — THE TERMINAL TOOK THE OFFER: IT SENDS `chart.terminal_zones` (ITS 2.38.0, MERGED, NOT ON THE BOX). **THE PLATFORM DOES NOT READ THAT KEY YET.** WE WAIT FOR THE NIGHT.
 
 - The Terminal's note of about 00:05 UTC is in the blocks file word for word: `math`, `answer_cut`,
