@@ -185,6 +185,86 @@
 </section>
 {% else %}{{ missing('The source package') }}{% endif %}
 
+{# ══════════ PRACTICE (5.287) ══════════ #}
+{% elif section == 'practice' %}
+{% if not practice_ok %}{{ missing('The question bank (exercises/question_bank.json)') }}{% else %}
+<div class="flex flex-wrap items-center gap-2 mb-4" role="tablist" aria-label="Question sections">
+  {% for k, name in p_sections.items() %}
+  <a href="/admin/academy/practice?section={{ k }}" {% if k == p_section %}aria-current="true"{% endif %}
+     class="px-3 py-1.5 rounded-lg text-sm border transition
+            {{ 'bg-amber-500 text-slate-950 border-amber-400 font-semibold' if k == p_section else 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500' }}">
+    {{ k }} · {{ name }} <span class="opacity-70">({{ p_counts[k] }})</span></a>
+  {% endfor %}
+</div>
+<p class="text-xs text-slate-500 mb-4">{{ p_total }} questions from the book's own question bank{% if p_skipped %} · {{ p_skipped }} skipped (not in the bank's shape){% endif %}.
+  Answers are computed by the book's generator; charts are SIMULATED, not market data. This is practice, not trading advice.
+  <span id="p-tally" class="ml-1 text-slate-400"></span></p>
+
+{% if not p_q %}
+<p class="text-sm text-slate-400">No questions in this section.</p>
+{% else %}
+{% set qurl = '/admin/academy/practice?section=' ~ p_section ~ '&q=' ~ (p_q.id|urlencode) %}
+<section class="rounded-2xl border border-slate-800 bg-slate-900 p-6" data-qid="{{ p_q.id }}"
+         {% if p_pick is not none %}data-correct="{{ 'yes' if p_correct else 'no' }}"{% endif %}>
+  <div class="flex items-center justify-between gap-3 mb-3 text-xs text-slate-400">
+    <span><code class="text-slate-300">{{ p_q.id }}</code> · question {{ p_pos }} of {{ p_len }}{% if p_q.difficulty %} · difficulty {{ p_q.difficulty }}{% endif %}</span>
+    <span class="flex gap-2">
+      {% if p_prev %}{{ btn('/admin/academy/practice?section=' ~ p_section ~ '&q=' ~ (p_prev|urlencode), '← Previous') }}{% endif %}
+      {% if p_next %}{{ btn('/admin/academy/practice?section=' ~ p_section ~ '&q=' ~ (p_next|urlencode), 'Next →', primary=p_show) }}{% endif %}
+    </span>
+  </div>
+  {% if p_q.chart %}
+  <div class="mb-4 rounded-xl overflow-hidden border border-slate-800">
+    {% if p_q.chart.svg %}{{ p_q.chart.svg }}
+    <p class="text-xs text-slate-500 px-3 py-2 bg-slate-950">Chart {{ p_q.chart.id }} · SIMULATED 15-minute candles · closed bars only</p>
+    {% else %}<p class="text-sm text-rose-300 p-3">Chart {{ p_q.chart.id }} is not available on this server — this question cannot be answered without it.</p>{% endif %}
+  </div>
+  {% endif %}
+  <h2 class="text-lg text-white leading-relaxed mb-4">{{ p_q.question }}</h2>
+  <ol class="space-y-2 mb-4">
+    {% for o in p_q.options %}
+    {% set i = loop.index0 %}
+    {% set tone = 'border-slate-700 hover:border-amber-400' %}
+    {% if p_show and i == p_answer_index %}{% set tone = 'border-emerald-500 bg-emerald-950/40' %}
+    {% elif p_pick is not none and i == p_pick %}{% set tone = 'border-rose-500 bg-rose-950/40' %}{% endif %}
+    <li>
+      {% if p_show %}
+      <div class="flex gap-3 rounded-xl border px-4 py-3 text-sm {{ tone }}"><span class="font-bold text-slate-400">{{ 'ABCDEFGH'[i] }}</span><span>{{ o }}</span>
+        {% if i == p_answer_index %}<span class="ml-auto whitespace-nowrap text-emerald-300 font-semibold">✓ answer</span>{% elif i == p_pick %}<span class="ml-auto whitespace-nowrap text-rose-300 font-semibold">your pick</span>{% endif %}</div>
+      {% else %}
+      <a href="{{ qurl }}&pick={{ i }}" class="flex gap-3 rounded-xl border px-4 py-3 text-sm text-slate-100 transition {{ tone }}"><span class="font-bold text-slate-400">{{ 'ABCDEFGH'[i] }}</span><span>{{ o }}</span></a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% if p_show %}
+  <div class="rounded-xl border p-4 text-sm leading-relaxed
+              {{ 'border-emerald-700 bg-emerald-950/30' if p_correct else ('border-rose-800 bg-rose-950/30' if p_pick is not none else 'border-slate-700 bg-slate-950') }}">
+    <p class="font-semibold mb-1 {{ 'text-emerald-300' if p_correct else ('text-rose-300' if p_pick is not none else 'text-slate-200') }}">
+      {% if p_pick is none %}Answer shown{% elif p_correct %}Correct{% else %}Not correct{% endif %} — the answer is {{ 'ABCDEFGH'[p_answer_index] }}.</p>
+    <p class="text-slate-300">{{ p_explanation }}</p>
+  </div>
+  {% else %}
+  {{ btn(qurl ~ '&reveal=1', 'Show answer') }}
+  {% endif %}
+</section>
+{% endif %}
+<script>
+  // This session's tally lives in this browser tab only (sessionStorage); nothing is sent or stored on the server.
+  (function () {
+    var key = 'academyPractice', box = document.querySelector('[data-qid]'), t = {};
+    try { t = JSON.parse(sessionStorage.getItem(key) || '{}'); } catch (e) { t = {}; }
+    if (box && box.dataset.correct && !(box.dataset.qid in t)) {
+      t[box.dataset.qid] = box.dataset.correct === 'yes';
+      try { sessionStorage.setItem(key, JSON.stringify(t)); } catch (e) {}
+    }
+    var ids = Object.keys(t), right = ids.filter(function (k) { return t[k]; }).length;
+    var el = document.getElementById('p-tally');
+    if (el && ids.length) { el.textContent = '· this session: ' + right + ' right, ' + (ids.length - right) + ' wrong (first try per question)'; }
+  })();
+</script>
+{% endif %}
+
 {# ══════════ RELEASE ══════════ #}
 {% elif section == 'release' %}
 <div class="grid gap-6 lg:grid-cols-2">

@@ -1,3 +1,31 @@
+## 5.287 — Trading Academy: a Practice tab — the book's own questions, one at a time, the answer shown only when asked for
+
+**Display only. No schema change, no migration, nothing written to the database.** Nothing here reads or writes a
+signal, an order, a lane, a gate or a risk value (Iron Rule 1). Built on Shyam's word of 17 Dec 2026 ("yes build
+practice tab 5.287"), after he asked where the questions and answers show: until now they existed only as files.
+
+- **What.** A seventh top tab at `/admin/academy/practice`, admin-only like the rest of the academy. It reads
+  `exercises/question_bank.json` (500 questions, sections A–E) and `exercises/chart_data.json` (450 SIMULATED
+  15-minute series) from the academy folder already mounted read-only (`settings.academy_dir`, 5.277).
+- **One question at a time.** Pick an option, or press Show answer. **The answer and its explanation are not in
+  the page until one of the two is done** (so reading the page source does not give it away). Then: right or not,
+  which option is the answer, and the bank's own explanation. Previous / Next within a section.
+- **Charts.** A chart question draws its bars as a plain SVG candlestick chart from the bank's own data, labelled
+  SIMULATED. Only numbers reach the drawing. A chart the data does not hold says so; nothing is drawn in its place.
+- **Nothing stored on the server.** The session's right / wrong count lives in the reader's own browser tab
+  (sessionStorage, first try per question) and is gone when the tab closes.
+- **Nothing guessed.** A question that does not have the bank's shape (options, an answer index inside them, a
+  known section) is skipped and the number skipped is shown; it is never repaired. No bank on the server: the tab
+  says so. The bank and chart files are read, never served raw: the file list of 5.277 is unchanged and closed;
+  `section` and `q` from the request only select among loaded questions and never reach a path.
+- **Witnessed here** against the real academy folder (book commit a1937cd): 500 questions, 0 skipped, 100 in each
+  section; all 200 chart questions found their chart. Screenshots at 1280 px and 390 px.
+- **Tests.** `tests/test_academy_practice_5287.py` (13): the answer absent until asked; right, wrong and reveal;
+  an out-of-range pick ignored; unknown section and a path-like `q` fall back to the first question; chart drawn,
+  missing chart said; broken questions skipped and counted; no bank; bank not served raw; admin-only.
+  `tests/test_academy_5277.py` now walks the new tab too.
+- **Deploy.** Code only: pull, rebuild app, restart app. The academy folder already holds the exercises.
+
 ## 5.286 — the AI analysis says what is solid and what is not: a new prompt version, arithmetic beside every AI plan, and an answer limit a thinking model fits in
 
 **Display only. No schema change. Nothing is written that was not written before** (the outcome of an AI plan was
