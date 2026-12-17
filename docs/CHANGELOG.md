@@ -27,8 +27,12 @@ the indices all moved) is a THRESHOLD question. A threshold is not moved as a si
 docs/OPEN_ITEMS.md with the radar's validation.
 
 Looked at in a browser on a scratch database with a stand-in list shaped like his paste, at 1500 px and 900 px.
-NOT on the box. The update restarts `app` and `sweeper`; its block is written only after the box is read (LIVE
-BEFORE COMMAND) and only after his word "merge".
+
+Merged 17 Dec 20:37 UTC on his word ("Merge both and give command"). Update block U2 (restarts `app` and
+`sweeper` only) is in docs/BLOCKS_2026-12-17_RADAR_WINDOW.md. It was given without an S0 before it, to save his
+credit: it reads branch, running version and head itself and stops before the pull if they differ. His paste
+(about 20:45 UTC): app 5.290, sweeper 5.290, head `f1943cd`, radar LIVE, 29 measured, 0 Traceback lines.
+`cryptohunter` and `stockhunter` were not restarted and run the 5.289 image; nothing in them changed.
 
 ## 5.289 — ASSET RADAR (`early-move-v1`): which market is getting ready to move, on every page and by Telegram
 

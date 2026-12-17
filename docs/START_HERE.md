@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.290
-Last checked: 2026-12-17 20:13 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
+Last checked: 2026-12-17 21:24 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -86,7 +86,8 @@ and you correct this page in the same commit.
   owner's RELEASE_STATUS = FINAL with tasks 3 and 4 waived (academy commit `c6dd4cf`). 5.289 IS on the box (Asset
   Radar: strip on every page, `/early-move`, Telegram event `early_move`): app, sweeper and cryptohunter 5.289,
   head `f4a147a`, radar LIVE with 29 measured · his U1 and R3 pastes, 17 Dec 18:37 and 18:45 UTC.
-  Repo 5.290 (the radar strip stands still; stage and direction colours; early stages first) is NOT on the box.
+  5.290 IS on the box (the radar strip stands still; stage and direction colours; early stages first): app and
+  sweeper 5.290, head `f1943cd` · his U2 paste, 17 Dec about 20:45 UTC. cryptohunter and stockhunter: 5.289 image.
 - Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`, app 5.284, sweeper 5.284,
   head `b1d011f` · his D13 paste, 16 Dec about 13:27 UTC. Since R2 (16:58 UTC) the checkout is at `3d742ab`
   (documents, tests, one script); the running image is still 5.284. Repo 5.285 and 5.286 (the plan table; the
