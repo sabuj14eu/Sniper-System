@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.286
-Last checked: 2026-12-16 23:12 UTC, by window S.
+Last checked: 2026-12-17 12:50 UTC, by window S.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -80,31 +80,32 @@ and you correct this page in the same commit.
 
 ## 4. The state when this page was last checked (fact · who saw it, when)
 
-- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`, app 5.284, sweeper 5.284,
-  head `b1d011f` · his D13 paste, 16 Dec about 13:27 UTC. Since R2 (16:58 UTC) the checkout is at `3d742ab`
-  (documents, tests, one script); the running image is still 5.284. Repo 5.285 and 5.286 (the plan table; the
-  AI report rules, plan arithmetic and answer limit; built 16 Dec on his word) are NOT on the box.
+- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`, app 5.286, sweeper 5.286,
+  head `e6302ed` · his D14 paste, 16 Dec about 23:40 UTC (its first lines were not pasted). Two files there are
+  unknown to git; which: NOT SEEN.
 - Windows box `VMI3230873`, `C:\brotherbot`: `mt5_reporter.py` 1.13.0, `mt5_compare.py` 1.1.3, `mt5_fill.py`
   1.0.0 (the served files, by sha256); service `BrotherBotReporter`, account 52834417, 31 symbols on 5 timeframes ·
   his F1 and F2 pastes, 16 Dec.
 - Task `BBCompareDaily`, 03:10 Windows time (02:10 UTC): `mt5_fill.py --apply --yes`, then the comparison · F4
-  paste, 16 Dec 13:58 UTC. A real night: NOT SEEN.
-- Candles: 11,484 missing bars added on 16 Dec, none changed. The comparison of 14:08 UTC: 27 of 310 series
-  differ, MISSING 1,180 (VIX 1m), for reasons written in the first entries of OPEN_ITEMS. A NEW missing count is
-  a new fault.
-- Backup: nightly dump about 22:22 UTC on the Linux box; the Windows box pulls a copy (task "SignalMesh off-server
-  backup pull", 23:10 UTC) · K5 to K7 pastes, 16 Dec. A real night of the pull: NOT SEEN.
-- Terminal: 2.36.0 on the box; 2.36.1 merged, not on the box · the Terminal window's note of 16 Dec, not our paste.
+  paste, 16 Dec 13:58 UTC. A real night: SEEN 17 Dec (comparison received 02:18 UTC).
+- Candles: the nightly fill and comparison ran, 17 Dec 02:18 UTC: 7 of 310 series differ, MISSING 1,171 (VIX
+  1m) · his S0 paste, 17 Dec 12:38 UTC. A HIGHER missing count is a new fault.
+- Backup: the dump of 16 Dec was made (ok True). **Its off-server receipt is MISSING: the receipt still names the
+  15 Dec dump** · same paste. Why: NOT KNOWN (Windows task "SignalMesh off-server backup pull", 23:10 UTC).
+- App log: 41 Traceback lines in 13 hours, none a platform fault: 39 are senders hanging up on the telemetry
+  receivers, 2 are one duplicate signal post (500) · his T1 paste, 17 Dec. All at :17 past an hour: why NOT KNOWN.
+- Terminal: 2.39.1 on the box (it sends `chart.terminal_zones`, which the platform does not read yet) · the
+  Terminal window's note of 17 Dec, not our paste.
 - Everything is DEMO. Nothing in this repo sends an order.
 
 ## 5. Open, in this order (the detail is in the first entries of `docs/OPEN_ITEMS.md`)
 
-1. Witness the first night: the backup pull (receipt names last night's dump, watcher `backup_freshness`) and the
-   nightly fill (`fill_daily.txt`, then the comparison's counts). S0 shows the Linux half.
+1. The first night (S0, 17 Dec): the fill is SEEN and good. OPEN: the backup pull left no receipt for the 16 Dec
+   dump (read the Windows task and its log); senders hang up at :17 past the hour (why NOT KNOWN).
 2. His decisions, none acted on: the 19 single 1m bars that differ; VIX 1m's 1,180 missing bars; `BACKUP_KEEP`
    14 to 7 after the backup night; the repo is public.
-3. Repo 5.285 + 5.286 wait for the deploy on the box (live read first). Then his acceptance: Ask AI with
-   `claude-sonnet-5-5` answers; the answer has the report parts; each plan shows `math`. NOT SEEN until then.
+3. 5.286 is on the box (AI plan arithmetic, prompt `chartchat-v2`, answer limit 8,000, `/ai/plan-compare.json`).
+   His acceptance is NOT SEEN: one real question with `claude-sonnet-5-5`; the report parts; `math` on the plan.
 4. One-year items, each on his word: build-cache prune, the hand-made `pre-*` backup files, keeping rules for
    `sh_candidates`, `ch_candidates`, `webhook_logs`.
 5. He asked for a 15-point go-live audit (16 Dec). Given as a status, verdict NOT READY:
@@ -118,7 +119,7 @@ and you correct this page in the same commit.
 ## 6. Block S0 — Linux box `vmi3221804`, READ-ONLY, one physical line
 
 Tested 16 Dec in a stand-in (fake `docker` and `git`, local Postgres): empty tables; seeded rows; database down;
-a receipt naming another dump. NOT run on the box yet. Its parts are from blocks that did run there (D13, C1, C2,
+a receipt naming another dump. First run on the box: 17 Dec 12:38 UTC. Its parts are from blocks that did run there (D13, C1, C2,
 K6). It hides: lines are cut at 120 to 300 characters; Traceback is a count, not the text; only watchers that are
 not GREEN are listed.
 

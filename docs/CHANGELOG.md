@@ -5,7 +5,7 @@ already filled in when the scorecard is read; it is now also filled in when the 
 Smart Money rule, threshold, gate, cost, cap or lifecycle rule changes; no lane, desk, sweeper or notifier reads
 any of this; nothing here writes an order, dispatches or routes (Iron Rule 1). No profitability is claimed.**
 Built on Shyam's word of 16 Dec 2026 (his review list of about 22:55 UTC and "after you build if you think this
-good idea then merge and update"). Written 23:12 UTC 16 Dec 2026. **NOT DEPLOYED. The box runs 5.284.**
+good idea then merge and update"). Written 23:12 UTC 16 Dec 2026. **DEPLOYED 16 Dec 2026 about 23:40 UTC (block D14, his paste: app 5.286, sweeper 5.286, head `e6302ed`, the route answers 302, 0 Traceback lines). NOT SEEN: one real question.**
 
 - **Why.** He had one Ask AI answer on SOL reviewed by a second model. The review found: "aligned on every
   timeframe" while the 15m had turned; an FVG's bottom called its top; a stop called clear of a 1h order block it

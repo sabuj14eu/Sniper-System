@@ -4807,3 +4807,304 @@ seeded rows (three groups, one error line, one plan; the seeded question text is
 refused (NOT READ); no timeout line in the site file and one in nginx.conf; database down (the error is shown in
 every part, no number is invented). NOT TESTED: the box's real nginx file layout.
 
+## 16 Dec 2026, 23:27 to 23:36 UTC — PR 210 MERGED · Z1 PASTED BACK · BLOCK D14 (THE 5.286 UPDATE) GIVEN
+
+**Pull request 210 was merged at 23:27:15 UTC 16 Dec** on his word ("after you build if you think this good idea
+then merge and update"), merge commit `e6302ed`, both CI runs success on `bc8bc55`. Z1 was given at 23:28 UTC.
+
+### His Z1 paste (box clock 23:32:18 UTC), word for word
+
+```
+== Z1: the live state before the 5.286 update (READ-ONLY; sudo may ask for your password on the terminal, never in chat) ==
+box clock 2026-12-16 23:32:18 UTC
+branch claude/quirky-davinci-8wvfxd  head 3d742ab  files changed by hand: 2
+app 5.284  sweeper 5.284
+-- 1 the containers --
+app  Up 5 hours (healthy)
+cryptohunter  Up 5 hours (unhealthy)
+db  Up 5 hours (healthy)
+redis  Up 5 hours
+stockhunter  Up 5 hours
+sweeper  Up 5 hours
+-- 2 Ask AI questions by model, prompt stamp and status (no question text is read) --
+claude-sonnet-4-6 · chartchat-v1+te1 · OK · 1 · newest 12-16 22:03 UTC
+claude-sonnet-5-5 · chartchat-v1+te1 · ERROR · 1 · newest 12-16 21:38 UTC
+Sonnets · chartchat-v1+te1 · ERROR · 4 · newest 12-16 21:36 UTC
+-- 3 the newest 5 Ask AI errors (the platform's own words, never the provider's text) --
+12-16 21:38 UTC · claude-sonnet-5-5 · the call failed (ValueError)
+12-16 21:36 UTC · Sonnets · the provider answered HTTP 404
+12-16 20:48 UTC · Sonnets · the provider answered HTTP 401
+12-16 20:46 UTC · Sonnets · the provider answered HTTP 401
+12-16 20:46 UTC · Sonnets · the provider answered HTTP 401
+-- 4 AI plans by model, verdict and outcome --
+claude-sonnet-4-6 · ACCEPTED · WAITING · 1
+-- 5 lane rows the new table will read --
+lane_observations rows: 498651   with BUY or SELL and an entry: 251294
+-- 6 how long the web server waits for the platform (no line here = the built-in 60 s) --
+[sudo] password for shyam:
+NOT READ: no web server file names the platform's site (or sudo was refused)
+set for every site:
+-- 7 room --
+disk free on /: 91G of 193G   memory available: 7141 MB
+== Z1 done == any addtional massage for terminal
+```
+
+**Read.**
+- Branch and versions as expected: `claude/quirky-davinci-8wvfxd`, head `3d742ab`, app and sweeper 5.284.
+- **"files changed by hand: 2" — NEW, not on record. Which two files: NOT SEEN.** D14 prints their names and stops
+  if either is a file git tracks.
+- The model that wrote his reviewed answer, by the box's own record: **`claude-sonnet-4-6`** (one OK turn,
+  22:03 UTC). His "sonnet 5.6" is that. `claude-sonnet-5-5`: one turn, ERROR "the call failed (ValueError)"
+  (21:38 UTC) = the fault 5.286 fixes. A model entered under the name "Sonnets": 4 errors, HTTP 401 three times
+  (the provider refused the key) and HTTP 404 once (no model of that name). His entries; nothing of ours.
+- One AI plan is stored (ACCEPTED, WAITING). The new table will say CANNOT SEPARATE for a long time.
+- `lane_observations`: 498,651 rows, 251,294 with a side and an entry: inside the size I tested (600,160).
+- **Part 6 NOT READ:** sudo asked for his password on the terminal and got none. How long nginx waits for the
+  platform is NOT KNOWN. Consequence if it is the built-in 60 s: an answer that takes longer is cut at the
+  browser side while the platform still stores the turn; it then shows in the history.
+- `cryptohunter Up 5 hours (unhealthy)`: the label on record, unchanged. Disk 91G free, memory 7,141 MB.
+- He asked: "any addtional massage for terminal". Answer: one note, after the update (below, when D14 is back).
+
+### BLOCK D14 — Linux box `vmi3221804` — UPDATES the platform to 5.286 (RESTARTS app and sweeper), given 23:36 UTC, word for word
+
+```
+cd /srv/brotherbot && echo "== D14: update the box to 5.286 (RESTARTS app and sweeper) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && t=$((10#$(date -u +%H%M))) && echo "time guard: not 02:00-02:50 UTC (nightly fill) and not 22:15-22:45 UTC (nightly dump)" && { [ "$t" -lt 200 ] || [ "$t" -gt 250 ] ; } && { [ "$t" -lt 2215 ] || [ "$t" -gt 2245 ] ; } && echo "files changed by hand (?? = a file git does not know; anything else stops the update):" && { git status --porcelain | cut -c1-120 ; true ; } && [ -z "$(git status --porcelain | grep -v '^??')" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.284" ] || [ "$v" = "5.286" ] ; } && f="$HOME/applog-before-5.286.log" && { [ "$v" = "5.286" ] || docker compose logs -t --no-log-prefix app > "$f" 2>&1 < /dev/null ; } && echo "app log of 5.284 kept: $( { wc -l < "$f" ; } 2>/dev/null) lines in $f   Traceback lines: $(grep -cF "Traceback" "$f" 2>/dev/null)" && git pull --ff-only && grep -q 'VERSION = "5.286"' app/version.py && docker compose config -q < /dev/null && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 60 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- in the running app --" ; docker compose exec -T app python -c "from app.services import ai_chart as c; from app.routers import ai_chart as r; print('prompt', c.PROMPT_VERSION, '  answer limit', c.ANSWER_LIMIT, '  key test', c.KEY_TEST_LIMIT, '  wait', c.ASK_TIMEOUT_S, 's   route in the code:', any(getattr(x, 'path', '') == '/ai/plan-compare.json' for x in r.router.routes))" < /dev/null 2>&1 | cut -c1-200 ; echo "the running server answers /ai/plan-compare.json with: $(docker compose exec -T app python -c "import httpx; print(httpx.get('http://127.0.0.1:8000/ai/plan-compare.json', follow_redirects=False, timeout=30).status_code)" < /dev/null 2>&1 | tail -1 | cut -c1-80)   (401, 302 or 303 = it is there and wants a login; 404 = it is NOT there)" ; echo "-- the arithmetic on the newest 3 AI plans (read-only) --" ; docker compose exec -T app python -c "from app.database import SessionLocal as S; from app.models.trading import AIPlan; from app.services import ai_chart as c; d = S(); ps = d.query(AIPlan).order_by(AIPlan.id.desc()).limit(3).all(); m = c.plan_maths(d, ps); [print(' ', p.symbol, p.side, 'entry', p.entry, 'sl', p.sl, 'tp1', p.tp1, 'tp2', p.tp2, '| R:R', m[p.id].get('rr_tp1'), m[p.id].get('rr_tp2'), '| stored outcome', p.outcome, '| last close', (m[p.id].get('now') or {}).get('last_close'), 'at', (m[p.id].get('now') or {}).get('last_closed_bar'), '| bars since', (m[p.id].get('now') or {}).get('bars_closed_since_plan')) for p in ps]; print('  plans read:', len(ps))" < /dev/null 2>&1 | cut -c1-420 ; echo "-- the lane half of the new table, computed once here (read-only) --" ; docker compose exec -T app python -c "import time; from app.database import SessionLocal as S; from app.services import plan_compare as pc; d = S(); t = time.time(); o = pc.compute_lanes(d); print('  lane plans', o['plans'], '  engines', sorted(o['cells']), '  seconds', round(time.time() - t, 1))" < /dev/null 2>&1 | cut -c1-240 ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -cF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -cF Traceback)" ; echo "== D14 done ==" ; } || echo "== D14 STOPPED: a check or a step above failed; nothing after it ran =="
+```
+
+Correct output: `running 5.284`, the pull, two builds, then `app 5.286  sweeper 5.286  head e6302ed`,
+`prompt chartchat-v2   answer limit 8000   key test 1024   wait 120 s   route in the code: True`, the server
+answering 401, 302 or 303, one line for his SOL plan with `R:R 2.08 2.61`, the lane count with its seconds,
+`Traceback lines ... 0 ... 0`, `== D14 done ==`.
+
+What the block hides or does not do, named: it prints only the last line of the server's answer and cuts long
+lines; the plan line shows the STORED outcome and does not re-score the plan (re-scoring writes; the block's
+reads write nothing); the lane count is computed once in a side process, not by the running server.
+
+Tested here: real git (a clone one commit behind its origin), the real 5.286 code on a stand-in database, a real
+local server for the route check, stand-in docker / sleep / clock. Normal (two files git does not know: goes
+on); 02:10 and 22:30 UTC (STOPPED before anything); 00:05 (allowed); a tracked file changed (STOPPED, named);
+running 5.283 (STOPPED); build fails (STOPPED, nothing started); compose config fails (STOPPED, nothing built);
+a second run on 5.286 (rebuilds, ends done). NOT TESTED: a real docker build.
+
+**My error, found by this test:** the first draft printed the plan's `entry_touched` word. That word is true only
+after the plan was re-scored against the bars, which the routes do and this block must not (it writes). Taken
+out of the block. In the product the three routes score first, so the word is true there.
+
+## 16 Dec 2026, about 23:40 to 23:40 UTC — D14 PASTED BACK: THE BOX RUNS 5.286
+
+### His D14 paste, word for word (he pasted from the "app" line on)
+
+```
+app 5.286  sweeper 5.286  head e6302ed
+-- in the running app --
+prompt chartchat-v2   answer limit 8000   key test 1024   wait 120 s   route in the code: True
+the running server answers /ai/plan-compare.json with: 302   (401, 302 or 303 = it is there and wants a login; 404 = it is NOT there)
+-- the arithmetic on the newest 3 AI plans (read-only) --
+  SOL SELL entry 54.47 sl 55.09 tp1 53.182 tp2 52.852 | R:R 2.08 2.61 | stored outcome WAITING | last close 54.142 at 2026-12-16T23:15:00+00:00 | bars since 5
+  plans read: 1
+-- the lane half of the new table, computed once here (read-only) --
+  lane plans 72449   engines ['auto-v1', 'scalp-v1', 'session-v1', 'swing-v1']   seconds 4.2
+Traceback lines since the restart: app 0  sweeper 0
+== D14 done ==
+```
+
+**Read.** app 5.286, sweeper 5.286, head `e6302ed` = the merge of pull request 210. Prompt `chartchat-v2`, answer
+limit 8,000, key test 1,024, wait 120 s. The running server answers the new route with 302 (it is there and
+wants a login). His SOL plan by the platform's arithmetic: R:R 2.08 and 2.61, as computed here by hand. Five
+bars have closed since the plan (22:15 to 23:15 UTC), last close 54.142. The lane half on the real table:
+**72,449 lane plans, four engines, 4.2 s** (2.0 to 2.2 s on my stand-in; the box is slower, still off the
+request path). 0 Traceback lines in app and sweeper since the restart.
+
+**NOT PASTED, so NOT SEEN:** the box clock of the run; the names of the two files changed by hand (the update
+went on, so neither is a file git tracks — that much follows from the block's own guard); the "running 5.284"
+line; the pull; the builds. **NOT SEEN at all yet:** one real Ask AI question on 5.286.
+
+### THE NOTE FOR THE TERMINAL WINDOW, given 23:40 UTC — word for word (the one he sends; it replaces the notes of 22:52 and 23:1x UTC)
+
+```
+FROM THE PLATFORM WINDOW (S) - 16 Dec 2026, 23:40 UTC. For the Terminal window. Nothing is asked of you; point 6 is an offer.
+Your note of about 22:25 UTC is read. Your note of 22:10 was not pasted to me: NOT SEEN.
+Platform 5.286 (it holds 5.285) is ON THE BOX since tonight: Shyam's paste shows app 5.286, sweeper 5.286, head e6302ed, prompt chartchat-v2, answer limit 8000, and the running server answering /ai/plan-compare.json with 302 (login wanted). By the box's own record the answer Shyam had reviewed was written by claude-sonnet-4-6 under prompt chartchat-v1+te1; claude-sonnet-5-5 failed once with the ValueError. NOT SEEN yet: one real question on 5.286. A model saved under the name "Sonnets" fails with HTTP 401/404: that name is no model.
+
+1. ASK AI WITH A MODEL THAT THINKS FIRST (5.286). The answer limit is 8,000 tokens (was 1,200), the wait 120 s (was 60), the key test 1,024 (was 16). When the limit still cuts an answer: no text -> status ERROR with error "the answer limit (N tokens) was used up before any text was written"; some text -> status OK and a new key "answer_cut" on the turn (a sentence). Please show answer_cut when it is there. If your own request to /ai/ask.json gives up before 120 s, that is now the shorter limit.
+2. NEW PROMPT VERSION chartchat-v2 (chartchat-v2+te1 with your report); the turn carries "prompt_version". The model is told to write the parts CONFIRMED / CONFLICTING / UNKNOWN OR STALE / PLAN / THE MATH / WRONG IF / WHAT THIS IS, never to call timeframes aligned unless all are, to name a zone with top and bottom, to say when a stop is inside a higher-timeframe zone, to treat stale or disputed macro as no support, to name the candle of a volume number (tick volume), and to keep the separate studies of your section 20 separate. A prompt lowers these errors; it does not end them.
+3. ARITHMETIC BESIDE EVERY AI PLAN (5.286): a new key "math" on the plan in /ai/ask.json, /ai/history.json and /ai/plans.json "recent". Computed by the platform, not by the model: risk, reward_tp1, rr_tp1, reward_tp2, rr_tp2, levels_in_order, targets_in_order, first_target, at_birth {last_close, atr, last_closed_bar, entry_dist, entry_dist_atr, risk_atr, entry_side}, status, entry_touched, plan_age_min, and for a plan still WAITING or OPEN: now {last_closed_bar, last_close, entry_dist, entry_dist_atr, bars_closed_since_plan, live_quote} and "reassess" when bars have closed since. A field that cannot be computed is null with a "why". live_quote is always UNKNOWN here: the platform holds closed candles only; your bridge quote is yours to show, with its time or the word UNKNOWN. Please show "math" beside the model's own numbers so a difference is visible.
+4. ONE TABLE FOR AI PLANS AND LANE PLANS (5.285): GET /ai/plan-compare.json (same login as /ai/plans.json), optional ?symbol=<platform symbol>. "lanes" (one entry per engine, session-v1 first) and "models" (one per model and prompt version), each with "all" and "cuts": six depth rows (entry distance from the last close in ATR at birth), each with all / by_side / by_alignment. Every cell: plans, waiting, not_scored, resolved, filled, no_fill, fill_pct, tp1, sl, held, n, tp1_rate, avg_r, word. Each model carries "against": the cells both sides have, side by side, with a verdict: CANNOT SEPARATE whenever either side has under 20 finished plans. It never names a winner; please do not add one. Show "law" and "differences" with it.
+5. "lanes_state.state" is COMPUTING on the first ask after a quiet time: "lanes" is then empty and means NOT KNOWN YET, not zero. Ask once more after some seconds; no polling.
+6. WHAT I CANNOT CHECK, AND AN OFFER. Shyam's review found a stop called clear of a 1h order block it sits inside, and an FVG bottom called its top. The platform does not compute those zones; your report is text to me. If you send the zones as numbers in chart (kind, timeframe, top, bottom, time of creation, and each timeframe's structure with the time of its last change), I can check a plan's stop and first target against them by arithmetic and show it in "math". Your decision and Shyam's.
+```
+
+## 17 Dec 2026, 00:10 UTC — THE TERMINAL'S ANSWER (2.38.0 MERGED, NOT ON THE BOX): IT TOOK THE OFFER AND SENDS `chart.terminal_zones`. NO BLOCK GIVEN.
+
+### What he pasted, word for word (the Terminal's note, then his own question)
+
+```
+FROM THE TERMINAL WINDOW — 17 Dec 2026, about 00:05 UTC. Nothing is asked of you.
+Terminal 2.38.0 is merged (head d6cc718), NOT on the box yet. Your 5.285/5.286 keys were read in your code at e6302ed, not witnessed live.
+
+1. Shown as sent: `math` beside the plan, `answer_cut` as "NOT COMPLETE", `prompt_version`, and the compare table with `law`, `differences` and your verdict. No winner is added.
+2. COMPUTING: one more ask after 6 seconds, then nothing. No polling.
+3. The Terminal sets no timeout of its own on `/ai/ask.json`.
+4. Your offer (point 6) is taken. Every question now carries `chart.terminal_zones`:
+   * `version` "terminal-zones-v1", `as_of`, `symbol`, `decimals`, `rule`
+   * `structure`: one row per 1w, 1d, 4h, 1h, 15m: `tf`, `state` (CONFIRMED / UNKNOWN / NOT AVAILABLE), `external`, `internal` (bullish / bearish / null), `last_change` {`type`, `dir` up/down, `level`, `at`} or null
+   * `zones`: standing order blocks and FVGs on 4h, 1h, 15m: `kind` (OB / FVG), `tf`, `dir`, `top`, `bottom`, `status`, `created_at`, `bar_at`, `last_close`, `filled_pct` (FVG only). `top` is always the higher price.
+   * At most 60 zones, nearest the last close; `zones_left_out` counts the cut; `not_read` names timeframes that could not be read (not known, not "no zone").
+5. Checking a stop against these zones is yours to build, on Shyam's word. if all ok then we wait untill tomorrow for data check pending is it?
+```
+
+**Read.**
+- Nothing here was witnessed by this window: Terminal 2.38.0 is its own statement, and it is not on the box.
+- **`chart.terminal_zones` is NOT READ by the platform today.** `services/ai_chart.py` reads four keys of `chart`
+  (`terminal_evidence`, `levels`, `visible_from`, `visible_to`); any other key is dropped: not stored, not sent
+  to the model, not checked. Nothing breaks. The zones do nothing until the check is built.
+- The check (a plan's stop and first target against the zones, by arithmetic, shown in `math`) is NOT BUILT and
+  waits for his word. The shape it would read is the one in point 4 of the note above.
+- His question: "if all ok then we wait untill tomorrow for data check pending is it?" Answer given 00:10 UTC:
+  yes. Tomorrow: block S0 (the first night of the backup pull and of the nightly fill), then his one real
+  Ask AI question on 5.286; the zone check on his word.
+
+
+## 17 Dec 2026, 12:35 UTC — THE TERMINAL'S NOTE (2.39.1 ON THE BOX, ITS STATEMENT) AND HIS WORD "then check your backup"
+
+His message, as it reached this window (line breaks of the paste were lost on the way; the words are his paste):
+
+```
+To the platform window — 17 Dec 2026, from the Terminal window. For your information. Nothing is asked of you unless Shyam says so.
+
+What the Terminal shipped since your notes of 16 Dec (now 2.39.1 on the box, 4454 acceptance checks, 0 FAIL)
+1. 2.38.0 — your 5.285 / 5.286. Your `math` block is printed beside every AI plan, named as yours. `answer_cut` reads NOT COMPLETE. The Compare tab reads `/ai/plan-compare.json` when opened, never polled; under 20 it prints your CANNOT SEPARATE; no winner is named. A question now also carries `chart.terminal_zones` (`terminal-zones-v1`): order blocks, gaps and structure as numbers, as you offered.
+2. 2.38.1. A finished idea says DO NOTHING in its head. Display only.
+3. 2.39.0. Two new display-only studies: `smc-ob-v2` (v1's order block, entry only after a rejection candle and a confirming close; recorded beside v1) and ONH / ONL (`overnight-v1`, 16:00 to 09:30 New York, shown in UTC, closed 15m bars).
+4. 2.39.1. One acceptance check of the Terminal's own corrected. Nothing on screen changed.
+
+Load toward SignalMesh
+* No polling added and no interval changed.
+* ONH / ONL: on a 15m chart it uses the chart's own bars. On another timeframe it reads the 15m candles at most once per instrument per 15 minutes, through the cache key the 15m chart already uses, and only while a chart is open. With nobody at the screen: zero.
+* Witnessed on the box after the update: about 5.9 requests a second, the same order as before (5.4 to 5.9).
+
+Three points a reviewer raised with Shyam — yours or v18's, not the Terminal's. Shyam has NOT asked for a change. They are written here so they exist in a file.
+1. DXY. When DXY's own bars are stale, should DXY still count in entry scoring? The Terminal's own strategies read no DXY. The Evidence Report already prints the DXY bars' state.
+2. Calendar actuals. Released events carry no `actual`. The report prints that they are not sent; it never reads a missing actual as a surprise in either direction.
+3. Tick time. The live bridge carries bid / ask but no tick time. The report says the quote's age is not known.
+
+The Academy book
+At Shyam's request a brief for the Academy window is in docs/BOOK_UPDATE_FOR_OPUS_2026-12-17.md (the Terminal parts only: Smart Money v2, ONH / ONL, the DO NOTHING card, Ask AI's arithmetic and Compare, Strategy 6, the Telegram rule).
+
+then check your backup
+```
+
+**Read.**
+- Nothing in the note was witnessed by this window: 2.39.1 on the box, the 4454 checks and the 5.9 requests a
+  second are the Terminal's own statements.
+- `chart.terminal_zones` is still NOT READ by the platform (see the entry of 00:10 UTC). Unchanged.
+- The three reviewer points are written into `docs/OPEN_ITEMS.md`. Nothing is built: he has not asked.
+  (1) DXY: the Freshness Law already says a stale bias is INVALID, not neutral. Whether every place on the
+  platform that scores with DXY obeys it is NOT CHECKED (about thirty files name DXY). (2) and (3) are the
+  macro actuals and the tick time, both already known as not sent.
+- His word is "then check your backup": block S0 of `docs/START_HERE.md` given 12:36 UTC, word for word. It is
+  the first read of a real night: the dump of 16 Dec about 22:22 UTC, the pull at 23:10 UTC, the fill and
+  comparison at 02:10 UTC on 17 Dec. S0 has never run on the box. His paste: NOT YET.
+
+## 17 Dec 2026, 12:38 UTC — S0 RAN ON THE BOX FOR THE FIRST TIME (his paste). THE FIRST REAL NIGHT.
+
+His paste, word for word:
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-17 12:38:11 UTC
+branch claude/quirky-davinci-8wvfxd  head e6302ed
+app 5.286  sweeper 5.286
+-- 1 the containers --
+app  Up 13 hours (healthy)
+cryptohunter  Up 18 hours (unhealthy)
+db  Up 18 hours (healthy)
+redis  Up 18 hours
+stockhunter  Up 18 hours
+sweeper  Up 13 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-17 12:37 UTC · last 7 days: 7 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. SS-SELL-20261211154500, SS-SELL-20261211201500, SS-SELL-2026121414
+mt5_outside_witness · RED · 12-17 12:37 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 7 of 310 series differ · 310 series (303 MATCH, 7 DIFFERENCES, 0 NOT COMPARED), 305075 bars compared, 298984 identical, MISSING
+trade_links · RED · 12-17 12:37 UTC · 3 of 236 linked trade(s) are joined to a signal of ANOTHER instrument: ticket 1968376617 BTC is on the ETH row SS-SELL-20260928071500; ticket 1982513719 ETH is on the BTC row SS-BUY-20261002103000; ti
+watcher rows: 18   GREEN 15   newest run 12-17 12:37 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-17 02:18 | 52834417 | 310 | 7 | 305075 | 1171 | 63 | 4919 | 1 | AGREE
+12-16 14:08 | 52834417 | 310 | 27 | 304544 | 1180 | 422 | 6034 | 3 | AGREE
+12-16 02:14 | 52834417 | 310 | 43 | 304529 | 12962 | 422 | 6081 | 3 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261216-2222.dump  bytes 1357431530  ok True  finished 2026-12-16T22:28:37Z  reason
+off-server receipt: file brotherbot-20261215-2222.dump  host VMI3230873  at 2026-12-16T12:05:15Z
+  the receipt names the last backup: False   same sha256: False
+-- 5 the last 24 hours --
+Traceback lines: app 41  sweeper 0
+disk: 89G free of 193G, 55% used
+== S0 done == Now i need to focus trading sir. Not developing. thanks
+```
+
+**Read.**
+- **The nightly fill and comparison ran (02:18 UTC) and the night is better than the day before:** 7 of 310
+  series differ (was 27), missing 1,171 (was 1,180), extra 63 (was 422), different 4,919 (was 6,034), shifted 1
+  (was 3), clock AGREE. `missing` did not rise. First real night of the fill: SEEN, good.
+- **The nightly dump was made:** `brotherbot-20261216-2222.dump`, 1,357,431,530 bytes, ok True, finished
+  22:28:37 UTC.
+- **FINDING 1 — the off-server copy of last night's dump has NO receipt.** The receipt still names the dump of
+  15 Dec, written 16 Dec 12:05:15 UTC (the daytime test, K7). So the 23:10 UTC pull of 16 Dec either did not
+  run, failed, or copied without writing its receipt. Which: NOT KNOWN. A read on the Windows box (the task's
+  last result and its log) answers it. Until then the newest copy off the server is the 15 Dec dump.
+- **FINDING 2 — 41 Traceback lines in the app's log.** The app container is 13 hours old (the 5.286 update), and
+  D14 counted 0 right after it, so all 41 are from the 13 hours on 5.286. What they are: NOT SEEN (S0 counts,
+  it does not show). The app says healthy and answers.
+- Watchers: 15 of 18 GREEN; the three that are not are the three already on record. `trade_links` says 3 of
+  236 (was 3 of 235): one more linked trade, the same 3 wrong joins.
+- Containers Up; app and sweeper 13 hours (D14), the rest 18 hours (the reboot). Disk 89G free.
+- His word with the paste: **"Now i need to focus trading sir. Not developing. thanks"**. Nothing is built.
+
+**Block T1 — Linux box `vmi3221804`, READ-ONLY, one physical line** (given 12:45 UTC, for when he has a minute):
+
+```
+cd /srv/brotherbot && echo "== T1: what the app's Traceback lines are (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose logs --since 24h -t app 2>&1 < /dev/null | /usr/bin/python3 -c $'import sys,re,collections\npre=re.compile("^[^ ]+ +[|] ?")\nts=re.compile("^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})[^ ]* ?")\nH=[(re.compile("(?i)(key|token|secret|password|passwd|authorization|bearer|cookie)([=: \\"]+)[^ ]+"),"\\\\1\\\\2<hidden>"),(re.compile("[0-9]{1,3}([.][0-9]{1,3}){3}"),"<ip>"),(re.compile("[A-Za-z0-9_+/=-]{32,}"),"<long>")]\ndef hide(s):\n    for r,w in H:\n        s=r.sub(w,s)\n    return s\nC=collections.OrderedDict(); R=collections.Counter(); cur=None; n=0; tb=0\nfor raw in sys.stdin:\n    n+=1\n    l=pre.sub("",raw.rstrip("\\n"),1); m=ts.match(l); t=m.group(1) if m else "?"; l=ts.sub("",l,1)\n    q=re.search("\\"([A-Z]+) ([^ ?\\"]+)[^\\"]*\\" (5[0-9]{2})",l)\n    if q:\n        R[q.group(3)+" "+q.group(1)+" "+q.group(2)[:80]]+=1\n    g=l.lstrip()\n    if g.startswith("+"):\n        if "Traceback" not in g:\n            continue\n        l="Traceback"\n    elif g.startswith("|"):\n        l=g[2:] if g.startswith("| ") else g[1:]\n    if "Traceback (most recent call last)" in l or l=="Traceback":\n        tb+=1; cur={"t":t,"f":"no app frame"}; continue\n    if cur is None:\n        continue\n    if l.startswith("  File "):\n        f=re.search("File \\"([^\\"]+)\\", line ([0-9]+), in (.+)",l)\n        if f and "site-packages" not in f.group(1) and "/app/" in f.group(1):\n            cur["f"]=f.group(1).split("/app/")[-1]+":"+f.group(2)+" "+f.group(3)[:40]\n        continue\n    if l.startswith(" ") or not l.strip() or l.startswith("During handling") or l.startswith("The above exception"):\n        continue\n    k=(hide(l)[:150],cur["f"]); e=C.setdefault(k,[0,cur["t"],cur["t"]]); e[0]+=1; e[2]=cur["t"]; cur=None\nprint("log lines read:",n,"  Traceback starts:",tb,"  different errors:",len(C))\nprint("count | first (UTC) | last (UTC) | where in the app | error")\nfor k,e in sorted(C.items(),key=lambda x:-x[1][0])[:12]:\n    print(e[0],"|",e[1],"|",e[2],"|",k[1],"|",k[0])\nprint("answers 5xx by route:", "none in these lines" if not R else "")\nfor k,c in R.most_common(10):\n    print(" ",c,"x",k)' 2>&1 | cut -c1-260 ; echo "== T1 done =="
+```
+
+Tested 12:42 UTC in a stand-in (fake `docker`, made-up log lines): two same errors counted as one row of 2; a
+chained error; an exception group; an error text holding a key, a password, an address and a long string (all
+printed as `<hidden>`, `<ip>`, `<long>`); an empty log; a docker error line. NOT run on the box. It hides: each
+line is cut at 260 characters; only the 12 most frequent errors and 10 routes; "where in the app" is the last
+frame whose path holds `/app/` and is outside site-packages, else "no app frame"; the query string of a route
+is dropped; a multi-line error text shows its first line only. His paste: NOT YET.
+
+## 17 Dec 2026, 12:45 UTC — T1 RAN ON THE BOX (his paste)
+
+```
+== T1: what the app's Traceback lines are (READ-ONLY) ==
+box clock 2026-12-17 12:45:04 UTC
+log lines read: 330789   Traceback starts: 41   different errors: 6
+count | first (UTC) | last (UTC) | where in the app | error
+13 | 2026-12-17T04:17:08 | 2026-12-17T11:17:06 | no app frame | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+12 | 2026-12-17T04:17:08 | 2026-12-17T11:17:06 | routers/webhooks.py:1471 crypto_telemetry | starlette.requests.ClientDisconnect
+8 | 2026-12-17T04:17:08 | 2026-12-17T11:17:06 | routers/webhooks.py:1440 metal_telemetry | starlette.requests.ClientDisconnect
+6 | 2026-12-17T04:17:08 | 2026-12-17T11:17:06 | routers/webhooks.py:1503 forex_telemetry | starlette.requests.ClientDisconnect
+1 | 2026-12-17T07:17:06 | 2026-12-17T07:17:06 | no app frame | psycopg.errors.UniqueViolation: duplicate key <hidden> violates unique constraint "ix_signals_signal_id"
+1 | 2026-12-17T07:17:06 | 2026-12-17T07:17:06 | routers/webhooks.py:355 brain_signal | sqlalchemy.exc.IntegrityError: (psycopg.errors.UniqueViolation) duplicate key <hidden> violates unique constraint "ix_signals_signal_id"
+answers 5xx by route:
+  1 x 500 POST /webhooks/brain/signal
+== T1 done ==
+```
+
+**Read** (the code lines are the ones of head `e6302ed`, read in this repo).
+- The 41 add up: 13 + 12 + 8 + 6 + 1 + 1. **None is the platform falling over.**
+- **39 of 41: the SENDER hung up.** Lines 1440 / 1471 / 1503 are `body = await request.json()` in the three
+  telemetry receivers (metal, crypto, forex; ANALYSIS_ONLY telemetry from the bot side). `ClientDisconnect`
+  means the sender closed the connection before its body arrived. 26 posts; 13 of the lines are the wrapper
+  the server prints around them. Those 26 posts were not stored. Whether the sender sent them again: NOT KNOWN
+  (bot side).
+- **2 of 41: one post.** At 07:17:06 one `POST /webhooks/brain/signal` was answered 500: a row with that
+  signal id already existed when the insert ran (two posts of one id in the same moment; the first is stored,
+  the second got the 500). The mirror only; nothing trades from it. A second post of a known id should be
+  answered, not 500: small, mine, on his word.
+- **The odd fact: every first and last time is 17 minutes past an hour (04:17:08, 07:17:06, 11:17:06).** So
+  for a few seconds at that minute, senders wait and give up. What happens at :17 (on this box or on the
+  sender's): NOT KNOWN. T1 shows only first and last time of each row, so "every hour" is NOT SEEN, only
+  three hours are.
+- T1's hide rule printed the duplicate key's value as `<hidden>` (the word "key" matched). The id is not
+  needed for the reading.

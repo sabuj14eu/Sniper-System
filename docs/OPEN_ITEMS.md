@@ -1,3 +1,92 @@
+## 2026-12-17 (window S, 12:50 UTC) — T1 READ: THE 41 TRACEBACK LINES ARE NOT A PLATFORM FAULT. **OPEN: SOMETHING STALLS AT 17 MINUTES PAST THE HOUR (NOT KNOWN WHAT); THE BACKUP RECEIPT.**
+
+- 39 of 41: the bot side's telemetry senders (metal, crypto, forex) closed the connection before their body
+  arrived (`ClientDisconnect`); 26 posts not stored, re-sent or not NOT KNOWN. 2 of 41: one duplicate
+  `POST /webhooks/brain/signal` at 07:17:06 answered 500 (the first post of that id is stored).
+- **OPEN — the :17 pattern.** First and last times are 04:17:08, 07:17:06, 11:17:06 UTC. What runs then: NOT
+  KNOWN. Next read, on his word: all the times (is it every hour), and what the box does at that minute.
+- **OPEN, small, mine, on his word:** a second post of a signal id that lost the race is answered 500; it
+  should be answered as the known row.
+- **OPEN — the backup receipt** (entry below): unchanged. Tonight's pull (23:10 UTC) is the next witness; the
+  Windows read tells why last night's left none.
+- He trades now. Nothing is built.
+
+## 2026-12-17 (window S, 12:45 UTC) — THE FIRST REAL NIGHT (S0, his paste): THE FILL WORKED. **TWO FINDINGS: NO OFF-SERVER RECEIPT FOR LAST NIGHT'S DUMP; 41 TRACEBACK LINES IN THE APP.** HE TRADES NOW: NOTHING IS BUILT.
+
+- Good, SEEN: comparison of 02:18 UTC, 7 of 310 series differ (was 27), missing 1,171 (was 1,180), extra 63
+  (was 422), clock AGREE. Dump `brotherbot-20261216-2222.dump` made, ok True. App and sweeper 5.286, all
+  containers Up, 15 of 18 watchers GREEN (the three known rows).
+- **OPEN 1 — the off-server pull of 16 Dec 23:10 UTC left no receipt.** The receipt still names the 15 Dec dump
+  (written 16 Dec 12:05 UTC, the daytime test). Did not run, failed, or no receipt written: NOT KNOWN. Next: a
+  read on the Windows box (the task's last result and log). Until then the newest copy off the server is 15 Dec.
+- **OPEN 2 — 41 Traceback lines in the app's log in the 13 hours on 5.286** (0 right after the update). What
+  they are: NOT SEEN. Block T1 (read-only, in the blocks file, stand-in tested) shows them. His paste: NOT YET.
+- His word: "Now i need to focus trading sir. Not developing." Both reads wait for him. A fix for either needs
+  his word.
+
+## 2026-12-17 (window S, 12:35 UTC) — THE TERMINAL SAYS 2.39.1 IS ON THE BOX (ITS STATEMENT). THREE REVIEWER POINTS WRITTEN DOWN, NONE BUILT. **S0 (THE FIRST REAL NIGHT) IS WITH SHYAM.**
+
+- The Terminal's note is in the blocks file as it reached this window. It shows `math`, `answer_cut` and the
+  Compare tab, sends `chart.terminal_zones`, added two display-only studies, and says the load is about 5.9
+  requests a second, as before. None of it witnessed here.
+- **Three points a reviewer raised with him. He has NOT asked for a change. Nothing is built.**
+  1. **Stale DXY in entry scoring** (platform or v18). The Freshness Law says a stale bias is INVALID. Whether
+     every place on the platform that scores with DXY obeys it: NOT CHECKED. A read of the code answers it; a
+     change needs his word. The v18 side belongs to the bot window.
+  2. **Calendar `actual`** is not sent for released events. Already open (the macro and news entries).
+  3. **No tick time on the live bridge:** the age of a live quote is NOT KNOWN. The platform's `math` already
+     says `live_quote UNKNOWN`. Sending the time is the reporter's side, on his word.
+- **With Shyam now:** block S0 (read-only), the first read of a real night: the dump of 16 Dec, the pull at
+  23:10 UTC, the fill and comparison at 02:10 UTC. His paste: NOT YET.
+- Still open from the entries below: his one real Ask AI question on 5.286; the zone check on his word; the
+  two files changed by hand on the box (names NOT SEEN); nginx's wait (NOT KNOWN). PR 211 holds documents
+  only and is not merged.
+
+## 2026-12-17 (window S, 00:10 UTC) — THE TERMINAL TOOK THE OFFER: IT SENDS `chart.terminal_zones` (ITS 2.38.0, MERGED, NOT ON THE BOX). **THE PLATFORM DOES NOT READ THAT KEY YET.** WE WAIT FOR THE NIGHT.
+
+- The Terminal's note of about 00:05 UTC is in the blocks file word for word: `math`, `answer_cut`,
+  `prompt_version` and the compare table are shown as sent, no winner added, one more ask after 6 s on
+  COMPUTING, no timeout of its own, and every question carries `chart.terminal_zones`
+  (`terminal-zones-v1`: structure per timeframe with the time of its last change; standing order blocks and
+  FVGs with top, bottom, timeframe, time). None of it witnessed here.
+- **OPEN, on his word — the zone check (`math`):** is the stop beyond or inside each higher-timeframe zone;
+  which zone edge price meets first in the trade direction; which timeframes disagree, with the time of the
+  change. Until built, the platform drops the key: not stored, not checked. To decide when building: whether
+  the zones are also handed to the model (then a new prompt version) and that they are stored with the turn.
+- **Tomorrow, when he writes:** block S0 of `docs/START_HERE.md` (first night of the backup pull 23:10 UTC and
+  of the nightly fill 02:10 UTC, both the first after the SSH change, the reboot and the 5.286 update); then
+  his one real question with `claude-sonnet-5-5` on 5.286.
+
+## 2026-12-16 (window S, 23:40 UTC) — **THE BOX RUNS 5.286** (his D14 paste). OPEN: HIS ACCEPTANCE WITH ONE REAL QUESTION.
+
+- His paste (in the blocks file): app 5.286, sweeper 5.286, head `e6302ed`; prompt `chartchat-v2`; answer limit
+  8,000; the running server answers `/ai/plan-compare.json` with 302; his SOL plan R:R 2.08 / 2.61 by the
+  platform's arithmetic; the lane half computed on the real table: 72,449 plans in 4.2 s; 0 Traceback lines.
+- **OPEN — acceptance, NOT SEEN:** (1) the key test and one question with `claude-sonnet-5-5` answer; (2) the
+  answer has the report parts and does not call a conflict aligned; (3) the plan shows `math`; (4) the Terminal
+  shows it. The prompt has never met a real model. If the model still errs, that is a finding, not a surprise.
+- **OPEN — the two files changed by hand on the box:** names NOT SEEN (he pasted from the "app" line on). The
+  update went on, so neither is a file git tracks.
+- **OPEN — nginx's wait** NOT KNOWN; **the `entry_touched` wording** (entry below); **the Terminal's part** (zones
+  as numbers). The note for the Terminal was given 23:40 UTC; he sends it.
+- Still NOT SEEN: tonight's backup pull (23:10 UTC) and the nightly fill (02:10 UTC).
+
+## 2026-12-16 (window S, 23:36 UTC) — PR 210 MERGED (23:27 UTC). Z1 READ. **D14 (THE 5.286 UPDATE) IS WITH SHYAM; THE BOX STILL RUNS 5.284.**
+
+- Merge commit `e6302ed`, on his word; both CI runs success on `bc8bc55`.
+- His Z1 paste (23:32 UTC, in the blocks file): the reviewed answer was written by `claude-sonnet-4-6`;
+  `claude-sonnet-5-5` failed once with the ValueError; one AI plan stored; 498,651 lane rows.
+- **OPEN, NEW: two files in `/srv/brotherbot` are changed or unknown to git ("files changed by hand: 2").** Which:
+  NOT SEEN. D14 names them and stops on a tracked one.
+- **OPEN: nginx's wait for the platform is NOT KNOWN** (sudo got no password in Z1). Matters only for an answer
+  slower than 60 s.
+- **OPEN, small, mine:** `plan_math`'s word `entry_touched` ("NO — not in the N closed bars since the plan") is
+  true only when the plan was scored first. The three routes do that. A caller that does not would print a
+  claim that was not checked. Harden it with the plan's `scored_at` in the next release; no user sees it wrong
+  today.
+- After D14: the note for the Terminal (in the blocks file, line 3 to be set to "on the box"), then his
+  acceptance of 5.286 (listed in the entry below).
+
 ## 2026-12-16 (window S, 23:12 UTC) — 5.286 BUILT ON HIS WORD: THE AI REPORT RULES, ARITHMETIC BESIDE EVERY AI PLAN, THE ANSWER LIMIT. **NOT DEPLOYED.** THE ASK AI FAULT IS FIXED IN THE REPO.
 
 - **His word (about 23:02 UTC), word for word:** "i did not send to terminal . after you build if you think this
