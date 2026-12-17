@@ -1,3 +1,16 @@
+## 2026-12-17 (window S, 12:45 UTC) — THE FIRST REAL NIGHT (S0, his paste): THE FILL WORKED. **TWO FINDINGS: NO OFF-SERVER RECEIPT FOR LAST NIGHT'S DUMP; 41 TRACEBACK LINES IN THE APP.** HE TRADES NOW: NOTHING IS BUILT.
+
+- Good, SEEN: comparison of 02:18 UTC, 7 of 310 series differ (was 27), missing 1,171 (was 1,180), extra 63
+  (was 422), clock AGREE. Dump `brotherbot-20261216-2222.dump` made, ok True. App and sweeper 5.286, all
+  containers Up, 15 of 18 watchers GREEN (the three known rows).
+- **OPEN 1 — the off-server pull of 16 Dec 23:10 UTC left no receipt.** The receipt still names the 15 Dec dump
+  (written 16 Dec 12:05 UTC, the daytime test). Did not run, failed, or no receipt written: NOT KNOWN. Next: a
+  read on the Windows box (the task's last result and log). Until then the newest copy off the server is 15 Dec.
+- **OPEN 2 — 41 Traceback lines in the app's log in the 13 hours on 5.286** (0 right after the update). What
+  they are: NOT SEEN. Block T1 (read-only, in the blocks file, stand-in tested) shows them. His paste: NOT YET.
+- His word: "Now i need to focus trading sir. Not developing." Both reads wait for him. A fix for either needs
+  his word.
+
 ## 2026-12-17 (window S, 12:35 UTC) — THE TERMINAL SAYS 2.39.1 IS ON THE BOX (ITS STATEMENT). THREE REVIEWER POINTS WRITTEN DOWN, NONE BUILT. **S0 (THE FIRST REAL NIGHT) IS WITH SHYAM.**
 
 - The Terminal's note is in the blocks file as it reached this window. It shows `math`, `answer_cut` and the

@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.286
-Last checked: 2026-12-17 12:35 UTC, by window S.
+Last checked: 2026-12-17 12:45 UTC, by window S.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -87,20 +87,20 @@ and you correct this page in the same commit.
   1.0.0 (the served files, by sha256); service `BrotherBotReporter`, account 52834417, 31 symbols on 5 timeframes ·
   his F1 and F2 pastes, 16 Dec.
 - Task `BBCompareDaily`, 03:10 Windows time (02:10 UTC): `mt5_fill.py --apply --yes`, then the comparison · F4
-  paste, 16 Dec 13:58 UTC. A real night: NOT SEEN.
-- Candles: 11,484 missing bars added on 16 Dec, none changed. The comparison of 14:08 UTC: 27 of 310 series
-  differ, MISSING 1,180 (VIX 1m), for reasons written in the first entries of OPEN_ITEMS. A NEW missing count is
-  a new fault.
-- Backup: nightly dump about 22:22 UTC on the Linux box; the Windows box pulls a copy (task "SignalMesh off-server
-  backup pull", 23:10 UTC) · K5 to K7 pastes, 16 Dec. A real night of the pull: NOT SEEN.
+  paste, 16 Dec 13:58 UTC. A real night: SEEN 17 Dec (comparison received 02:18 UTC).
+- Candles: the nightly fill and comparison ran, 17 Dec 02:18 UTC: 7 of 310 series differ, MISSING 1,171 (VIX
+  1m) · his S0 paste, 17 Dec 12:38 UTC. A HIGHER missing count is a new fault.
+- Backup: the dump of 16 Dec was made (ok True). **Its off-server receipt is MISSING: the receipt still names the
+  15 Dec dump** · same paste. Why: NOT KNOWN (Windows task "SignalMesh off-server backup pull", 23:10 UTC).
+- App log: 41 Traceback lines in 13 hours on 5.286, what they are NOT SEEN · same paste. Block T1 reads them.
 - Terminal: 2.39.1 on the box (it sends `chart.terminal_zones`, which the platform does not read yet) · the
   Terminal window's note of 17 Dec, not our paste.
 - Everything is DEMO. Nothing in this repo sends an order.
 
 ## 5. Open, in this order (the detail is in the first entries of `docs/OPEN_ITEMS.md`)
 
-1. Witness the first night: the backup pull (receipt names last night's dump, watcher `backup_freshness`) and the
-   nightly fill (`fill_daily.txt`, then the comparison's counts). S0 shows the Linux half.
+1. The first night (S0, 17 Dec): the fill is SEEN and good. OPEN: the backup pull left no receipt for the 16 Dec
+   dump (read the Windows task and its log); 41 Traceback lines in the app (block T1, in the blocks file).
 2. His decisions, none acted on: the 19 single 1m bars that differ; VIX 1m's 1,180 missing bars; `BACKUP_KEEP`
    14 to 7 after the backup night; the repo is public.
 3. 5.286 is on the box (AI plan arithmetic, prompt `chartchat-v2`, answer limit 8,000, `/ai/plan-compare.json`).
@@ -118,7 +118,7 @@ and you correct this page in the same commit.
 ## 6. Block S0 — Linux box `vmi3221804`, READ-ONLY, one physical line
 
 Tested 16 Dec in a stand-in (fake `docker` and `git`, local Postgres): empty tables; seeded rows; database down;
-a receipt naming another dump. NOT run on the box yet. Its parts are from blocks that did run there (D13, C1, C2,
+a receipt naming another dump. First run on the box: 17 Dec 12:38 UTC. Its parts are from blocks that did run there (D13, C1, C2,
 K6). It hides: lines are cut at 120 to 300 characters; Traceback is a count, not the text; only watchers that are
 not GREEN are listed.
 

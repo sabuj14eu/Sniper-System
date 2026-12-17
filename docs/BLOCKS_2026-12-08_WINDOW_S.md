@@ -5005,3 +5005,70 @@ then check your backup
 - His word is "then check your backup": block S0 of `docs/START_HERE.md` given 12:36 UTC, word for word. It is
   the first read of a real night: the dump of 16 Dec about 22:22 UTC, the pull at 23:10 UTC, the fill and
   comparison at 02:10 UTC on 17 Dec. S0 has never run on the box. His paste: NOT YET.
+
+## 17 Dec 2026, 12:38 UTC — S0 RAN ON THE BOX FOR THE FIRST TIME (his paste). THE FIRST REAL NIGHT.
+
+His paste, word for word:
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-17 12:38:11 UTC
+branch claude/quirky-davinci-8wvfxd  head e6302ed
+app 5.286  sweeper 5.286
+-- 1 the containers --
+app  Up 13 hours (healthy)
+cryptohunter  Up 18 hours (unhealthy)
+db  Up 18 hours (healthy)
+redis  Up 18 hours
+stockhunter  Up 18 hours
+sweeper  Up 13 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-17 12:37 UTC · last 7 days: 7 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. SS-SELL-20261211154500, SS-SELL-20261211201500, SS-SELL-2026121414
+mt5_outside_witness · RED · 12-17 12:37 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 7 of 310 series differ · 310 series (303 MATCH, 7 DIFFERENCES, 0 NOT COMPARED), 305075 bars compared, 298984 identical, MISSING
+trade_links · RED · 12-17 12:37 UTC · 3 of 236 linked trade(s) are joined to a signal of ANOTHER instrument: ticket 1968376617 BTC is on the ETH row SS-SELL-20260928071500; ticket 1982513719 ETH is on the BTC row SS-BUY-20261002103000; ti
+watcher rows: 18   GREEN 15   newest run 12-17 12:37 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-17 02:18 | 52834417 | 310 | 7 | 305075 | 1171 | 63 | 4919 | 1 | AGREE
+12-16 14:08 | 52834417 | 310 | 27 | 304544 | 1180 | 422 | 6034 | 3 | AGREE
+12-16 02:14 | 52834417 | 310 | 43 | 304529 | 12962 | 422 | 6081 | 3 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261216-2222.dump  bytes 1357431530  ok True  finished 2026-12-16T22:28:37Z  reason
+off-server receipt: file brotherbot-20261215-2222.dump  host VMI3230873  at 2026-12-16T12:05:15Z
+  the receipt names the last backup: False   same sha256: False
+-- 5 the last 24 hours --
+Traceback lines: app 41  sweeper 0
+disk: 89G free of 193G, 55% used
+== S0 done == Now i need to focus trading sir. Not developing. thanks
+```
+
+**Read.**
+- **The nightly fill and comparison ran (02:18 UTC) and the night is better than the day before:** 7 of 310
+  series differ (was 27), missing 1,171 (was 1,180), extra 63 (was 422), different 4,919 (was 6,034), shifted 1
+  (was 3), clock AGREE. `missing` did not rise. First real night of the fill: SEEN, good.
+- **The nightly dump was made:** `brotherbot-20261216-2222.dump`, 1,357,431,530 bytes, ok True, finished
+  22:28:37 UTC.
+- **FINDING 1 — the off-server copy of last night's dump has NO receipt.** The receipt still names the dump of
+  15 Dec, written 16 Dec 12:05:15 UTC (the daytime test, K7). So the 23:10 UTC pull of 16 Dec either did not
+  run, failed, or copied without writing its receipt. Which: NOT KNOWN. A read on the Windows box (the task's
+  last result and its log) answers it. Until then the newest copy off the server is the 15 Dec dump.
+- **FINDING 2 — 41 Traceback lines in the app's log.** The app container is 13 hours old (the 5.286 update), and
+  D14 counted 0 right after it, so all 41 are from the 13 hours on 5.286. What they are: NOT SEEN (S0 counts,
+  it does not show). The app says healthy and answers.
+- Watchers: 15 of 18 GREEN; the three that are not are the three already on record. `trade_links` says 3 of
+  236 (was 3 of 235): one more linked trade, the same 3 wrong joins.
+- Containers Up; app and sweeper 13 hours (D14), the rest 18 hours (the reboot). Disk 89G free.
+- His word with the paste: **"Now i need to focus trading sir. Not developing. thanks"**. Nothing is built.
+
+**Block T1 — Linux box `vmi3221804`, READ-ONLY, one physical line** (given 12:45 UTC, for when he has a minute):
+
+```
+cd /srv/brotherbot && echo "== T1: what the app's Traceback lines are (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose logs --since 24h -t app 2>&1 < /dev/null | /usr/bin/python3 -c $'import sys,re,collections\npre=re.compile("^[^ ]+ +[|] ?")\nts=re.compile("^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})[^ ]* ?")\nH=[(re.compile("(?i)(key|token|secret|password|passwd|authorization|bearer|cookie)([=: \\"]+)[^ ]+"),"\\\\1\\\\2<hidden>"),(re.compile("[0-9]{1,3}([.][0-9]{1,3}){3}"),"<ip>"),(re.compile("[A-Za-z0-9_+/=-]{32,}"),"<long>")]\ndef hide(s):\n    for r,w in H:\n        s=r.sub(w,s)\n    return s\nC=collections.OrderedDict(); R=collections.Counter(); cur=None; n=0; tb=0\nfor raw in sys.stdin:\n    n+=1\n    l=pre.sub("",raw.rstrip("\\n"),1); m=ts.match(l); t=m.group(1) if m else "?"; l=ts.sub("",l,1)\n    q=re.search("\\"([A-Z]+) ([^ ?\\"]+)[^\\"]*\\" (5[0-9]{2})",l)\n    if q:\n        R[q.group(3)+" "+q.group(1)+" "+q.group(2)[:80]]+=1\n    g=l.lstrip()\n    if g.startswith("+"):\n        if "Traceback" not in g:\n            continue\n        l="Traceback"\n    elif g.startswith("|"):\n        l=g[2:] if g.startswith("| ") else g[1:]\n    if "Traceback (most recent call last)" in l or l=="Traceback":\n        tb+=1; cur={"t":t,"f":"no app frame"}; continue\n    if cur is None:\n        continue\n    if l.startswith("  File "):\n        f=re.search("File \\"([^\\"]+)\\", line ([0-9]+), in (.+)",l)\n        if f and "site-packages" not in f.group(1) and "/app/" in f.group(1):\n            cur["f"]=f.group(1).split("/app/")[-1]+":"+f.group(2)+" "+f.group(3)[:40]\n        continue\n    if l.startswith(" ") or not l.strip() or l.startswith("During handling") or l.startswith("The above exception"):\n        continue\n    k=(hide(l)[:150],cur["f"]); e=C.setdefault(k,[0,cur["t"],cur["t"]]); e[0]+=1; e[2]=cur["t"]; cur=None\nprint("log lines read:",n,"  Traceback starts:",tb,"  different errors:",len(C))\nprint("count | first (UTC) | last (UTC) | where in the app | error")\nfor k,e in sorted(C.items(),key=lambda x:-x[1][0])[:12]:\n    print(e[0],"|",e[1],"|",e[2],"|",k[1],"|",k[0])\nprint("answers 5xx by route:", "none in these lines" if not R else "")\nfor k,c in R.most_common(10):\n    print(" ",c,"x",k)' 2>&1 | cut -c1-260 ; echo "== T1 done =="
+```
+
+Tested 12:42 UTC in a stand-in (fake `docker`, made-up log lines): two same errors counted as one row of 2; a
+chained error; an exception group; an error text holding a key, a password, an address and a long string (all
+printed as `<hidden>`, `<ip>`, `<long>`); an empty log; a docker error line. NOT run on the box. It hides: each
+line is cut at 260 characters; only the 12 most frequent errors and 10 routes; "where in the app" is the last
+frame whose path holds `/app/` and is outside site-packages, else "no app frame"; the query string of a route
+is dropped; a multi-line error text shows its first line only. His paste: NOT YET.
