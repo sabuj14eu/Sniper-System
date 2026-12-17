@@ -1,3 +1,19 @@
+## 2026-12-17 (radar window, 20:13 UTC) — 5.290 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: THE RADAR STRIP CAN BE READ. Record PR 215 was merged at 19:58 UTC on his word "merge both" (documents only; the box needs no update for it).
+
+His words, looking at 5.289 on the box: "this slider text very hard to read" · "sir all show red color. maybe you
+need to develop." What 5.290 does is in docs/CHANGELOG.md (top entry): the changes stand still, the frame is the
+stage and green / red are the direction only, the stages before a move are listed first. Terminal 2.40.1 does the
+same for its row (also a draft). `tests/test_early_move_5290.py` (4 tests; each failed on the 5.289 code first).
+
+- **OPEN 1 — NOT ON THE BOX.** Merge only on his word. Then: S0 read back, then one guarded update block (restarts
+  `app` and `sweeper`), then a read-only block. The Terminal has its own block (T1 of
+  `sabuj14eu/DESKTOPINTERFACE · docs/BLOCKS_2026-12-17_RADAR.md`).
+- **OPEN 2 — IS "MOVING" CALLED TOO EASILY? NOT KNOWN.** 12 of 15 attention rows read MOVING at 19:49 UTC on
+  17 Dec. That day the dollar pairs and the indices did move together, so it may be true; nobody has measured it.
+  `MOVE_D8_PCT` / `MOVE_D20_PCT` are hand-set. NOT changed here: a threshold is never moved as a side effect.
+  It belongs to the radar's validation (OPEN 2 of the 19:39 entry below).
+- The five OPEN points of the 19:39 UTC entry below all stand, the night run of the backup task first.
+
 ## 2026-12-17 (radar window, 19:39 UTC) — **5.289 IS MERGED AND ON THE BOX, WITNESSED. THE ASSET RADAR IS LIVE ON THE PLATFORM AND IN THE TERMINAL (2.40.0).** THE BACKUP HOLE OF 16 DEC IS CLOSED BY HAND; A NIGHT BY THE TASK IS STILL NOT SEEN.
 
 His word: "can solve that then merge so one time will update all". Blocks and what they are: `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`.

@@ -1,3 +1,35 @@
+## 5.290 — THE ASSET RADAR STRIP CAN BE READ: the changes stand still, a colour says one thing, the early stages come first
+
+**No schema change, no migration.** No threshold, state rule, Telegram rule or stored row is changed: `RANK`,
+`ATTENTION_RANK`, `ALERT_RANK`, the cooldown and the daily cap are the ones 5.289 shipped, and a test holds them.
+Built on Shyam's word of 17 Dec 2026, looking at 5.289 on the box: "this slider text very hard to read" and "sir
+all show red color. maybe you need to develop."
+
+Both were true. The last changes ran as ONE sliding line with the evidence words in brackets; and every MOVING
+asset was red whichever way it moved — on his screen 12 of 15 rows, so the strip was a red wall and the three
+rows that were BEFORE a move sat behind "+3 more".
+
+- **The changes stand still** (`dash/_base.html`). Under the assets: "Last changes", newest first, each one whole
+  — time, asset, from → to — as many as fit the line; one that does not fit is not drawn half, and the link at the
+  end says "+N earlier →" and opens `/early-move`, where all of them are. The evidence words of a change are on
+  hover, not in the line. Nothing on the strip moves.
+- **A colour says one thing.** The FRAME of an asset is its STAGE: blue EARLY WATCH · yellow PREPARING · orange
+  BREAKOUT WATCH · grey MOVING (already underway, so the least early row). GREEN and RED are the DIRECTION only:
+  the arrow the radar measured, and the sign of the number. No measured direction: no arrow. The arrow and the
+  +/- say the same without colour. The `/early-move` page wears the same colours.
+- **What is before a move is read first** (`early_move.SHOW_ORDER`): BREAKOUT WATCH, PREPARING, EARLY WATCH, then
+  MOVING, then QUIET. This is the order of the list only. The Terminal lists in this order by itself (it uses
+  SignalMesh's order).
+- The head counts both kinds: "15 watching (4 before a move · 11 already moving)".
+
+NOT changed, and said so: whether MOVING is called too easily (12 of 15 on 17 Dec, a day the dollar pairs and
+the indices all moved) is a THRESHOLD question. A threshold is not moved as a side effect; it stays OPEN in
+docs/OPEN_ITEMS.md with the radar's validation.
+
+Looked at in a browser on a scratch database with a stand-in list shaped like his paste, at 1500 px and 900 px.
+NOT on the box. The update restarts `app` and `sweeper`; its block is written only after the box is read (LIVE
+BEFORE COMMAND) and only after his word "merge".
+
 ## 5.289 — ASSET RADAR (`early-move-v1`): which market is getting ready to move, on every page and by Telegram
 
 **No schema change, no migration.** One new `system_settings` row is written by the sweeper

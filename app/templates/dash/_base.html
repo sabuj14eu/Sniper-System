@@ -227,35 +227,57 @@ d.addEventListener('toggle',function(){st[g]=d.open;try{localStorage.setItem('bb
 </script>
 {# v5.289 ASSET RADAR — on every page. It reads /early-move.json (the sweeper's snapshot, never a compute on
    this request) and shows only what that snapshot holds: the assets with evidence on, and the last changes.
-   A stale or missing radar says so and lists nothing. Attention only — not a signal. #}
+   A stale or missing radar says so and lists nothing. Attention only — not a signal.
+   v5.290 (Shyam, 17 Dec: "this slider text very hard to read" · "all show red color"): the changes STAND STILL,
+   newest first, one whole change or none (never half a change at the edge); and a colour says ONE thing —
+   the frame is the STAGE (blue early watch · yellow preparing · orange breakout watch · grey already moving),
+   the arrow is the measured DIRECTION and the number is its own sign (green up · red down · grey unconfirmed).
+   The arrow and the +/- say the same without colour. #}
 <div id="bb-radar" class="mb-4 px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs">
   <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-    <a href="/early-move" class="font-semibold text-sky-400 whitespace-nowrap" title="Asset Radar — early-move-v1. Attention only, not a signal.">🛰️ ASSET RADAR</a>
-    <span id="bb-radar-head" class="text-slate-500 whitespace-nowrap">reading…</span>
+    <a href="/early-move" class="font-semibold text-sky-400 whitespace-nowrap" title="Asset Radar — early-move-v1. Attention only, not a signal.&#10;Frame colour = stage: blue EARLY WATCH · yellow PREPARING · orange BREAKOUT WATCH · grey MOVING (already underway, not early).&#10;Arrow = measured direction, number = change over the last 96 closed 15m bars: green up · red down · grey unconfirmed.">🛰️ ASSET RADAR</a>
+    <span id="bb-radar-head" class="text-slate-400 whitespace-nowrap">reading…</span>
     <span id="bb-radar-chips" class="flex flex-wrap items-center gap-1.5"></span>
   </div>
-  <div class="overflow-hidden whitespace-nowrap mt-1 hidden" id="bb-radar-feedwrap">
-    <span id="bb-radar-feed" class="inline-block text-slate-400"></span>
+  <div class="hidden mt-1.5 pt-1.5 border-t border-slate-800" id="bb-radar-feedwrap">
+    <div class="flex items-center gap-x-4 whitespace-nowrap">
+      <span class="flex-none text-slate-500" title="The last state changes the radar recorded, newest first. They stand still; the full list is on the Asset Radar page.">Last changes</span>
+      <span id="bb-radar-feed" class="flex-1 min-w-0 flex items-center gap-x-5 overflow-hidden"></span>
+      <a id="bb-radar-more" href="/early-move" class="flex-none text-sky-400 hover:underline">all changes →</a>
+    </div>
   </div>
 </div>
-<style>
-@keyframes bb-radar-slide { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
-#bb-radar-feed.sliding { animation: bb-radar-slide 45s linear infinite; padding-left: 0; }
-#bb-radar-feedwrap:hover #bb-radar-feed { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { #bb-radar-feed.sliding { animation: none; } }
-</style>
 <script>
 (function () {
   var head = document.getElementById('bb-radar-head');
   var chips = document.getElementById('bb-radar-chips');
   var feed = document.getElementById('bb-radar-feed');
   var wrap = document.getElementById('bb-radar-feedwrap');
-  var TONE = {'MOVING': 'bg-rose-500/20 text-rose-300 border-rose-500/40',
-              'BREAKOUT WATCH': 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-              'PREPARING': 'bg-yellow-500/15 text-yellow-200 border-yellow-500/30',
-              'EARLY WATCH': 'bg-sky-500/15 text-sky-300 border-sky-500/30'};
+  var more = document.getElementById('bb-radar-more');
+  var MAX_CHIPS = 10;
+  // The frame is the STAGE. MOVING is grey on purpose: it is already underway, so it is the least "early" row.
+  var FRAME = {'MOVING': 'bg-slate-800 border-slate-600 text-slate-300',
+               'BREAKOUT WATCH': 'bg-orange-500/15 border-orange-400/60 text-orange-300',
+               'PREPARING': 'bg-yellow-400/10 border-yellow-300/50 text-yellow-200',
+               'EARLY WATCH': 'bg-sky-500/15 border-sky-400/50 text-sky-300'};
+  var WORD = {'MOVING': 'text-slate-200', 'BREAKOUT WATCH': 'text-orange-300', 'PREPARING': 'text-yellow-200',
+              'EARLY WATCH': 'text-sky-300', 'QUIET': 'text-slate-500'};
+  var UP = 'text-emerald-400', DOWN = 'text-rose-400', FLAT = 'text-slate-400';
   function el(tag, cls, text) { var e = document.createElement(tag); e.className = cls; e.textContent = text; return e; }
   function hhmm(iso) { return iso ? String(iso).slice(11, 16) : ''; }
+  function arrowOf(dir) { return dir === 'UP' ? el('span', UP, ' ▲') : dir === 'DOWN' ? el('span', DOWN, ' ▼') : null; }
+  function fit() {
+    // one whole change or none: a change that does not fit the line is not drawn half
+    var kids = feed.children, shown = 0, i;
+    for (i = 0; i < kids.length; i++) kids[i].classList.remove('hidden');
+    var edge = feed.getBoundingClientRect().right + 0.5;
+    for (i = 0; i < kids.length; i++) {
+      if (i > 0 && kids[i].getBoundingClientRect().right > edge) break;
+      shown++;
+    }
+    for (i = shown; i < kids.length; i++) kids[i].classList.add('hidden');
+    more.textContent = kids.length > shown ? '+' + (kids.length - shown) + ' earlier →' : 'all changes →';
+  }
   function draw(d) {
     chips.textContent = ''; feed.textContent = '';
     if (d.radar_state !== 'LIVE') {
@@ -264,29 +286,46 @@ d.addEventListener('toggle',function(){st[g]=d.open;try{localStorage.setItem('bb
         : 'not computed yet (' + d.radar_state + ')';
       head.className = 'text-amber-400 whitespace-nowrap'; wrap.classList.add('hidden'); return;
     }
-    head.className = 'text-slate-500 whitespace-nowrap';
-    head.textContent = d.watching + ' watching · ' + d.measured + ' measured'
-      + (d.unknown ? ' · ' + d.unknown + ' not measured' : '') + ' · ' + hhmm(d.as_of) + ' UTC';
-    d.attention.slice(0, 10).forEach(function (a) {
-      var arrow = a.direction === 'UP' ? ' ▲' : a.direction === 'DOWN' ? ' ▼' : '';
-      var chg = (a.change_pct === null || a.change_pct === undefined) ? '' : ' ' + (a.change_pct > 0 ? '+' : '') + a.change_pct.toFixed(2) + '%';
-      var c = el('a', 'px-2 py-0.5 rounded border whitespace-nowrap ' + (TONE[a.state] || 'border-slate-700 text-slate-300'),
-                 a.symbol + arrow + ' · ' + a.state + chg);
+    var moving = d.attention.filter(function (a) { return a.state === 'MOVING'; }).length;
+    head.className = 'text-slate-400 whitespace-nowrap';
+    head.textContent = d.watching + ' watching'
+      + (d.watching ? ' (' + (d.watching - moving) + ' before a move · ' + moving + ' already moving)' : '')
+      + ' · ' + d.measured + ' measured' + (d.unknown ? ' · ' + d.unknown + ' not measured' : '') + ' · ' + hhmm(d.as_of) + ' UTC';
+    d.attention.slice(0, MAX_CHIPS).forEach(function (a) {
+      var c = el('a', 'px-2 py-0.5 rounded border whitespace-nowrap ' + (FRAME[a.state] || 'border-slate-700 text-slate-300'), '');
+      c.appendChild(el('b', 'text-slate-100', a.symbol));
+      var ar = arrowOf(a.direction); if (ar) c.appendChild(ar);
+      c.appendChild(el('span', '', ' · ' + a.state));
+      if (a.change_pct !== null && a.change_pct !== undefined)
+        c.appendChild(el('span', 'font-mono ' + (a.change_pct > 0 ? UP : a.change_pct < 0 ? DOWN : FLAT),
+                         ' ' + (a.change_pct > 0 ? '+' : '') + a.change_pct.toFixed(2) + '%'));
       c.href = '/early-move#' + encodeURIComponent(a.symbol);
-      c.title = a.n_on + '/6 evidence: ' + a.summary;
+      c.title = a.symbol + ' — ' + a.state + (a.state === 'MOVING' ? ' (already underway — not an early warning)' : '')
+        + '\n' + a.n_on + '/6 evidence: ' + a.summary
+        + '\nDirection: ' + (a.direction || 'unconfirmed') + (a.since ? ' · in this state since ' + hhmm(a.since) + ' UTC' : '');
       chips.appendChild(c);
     });
-    if (d.attention.length > 10) chips.appendChild(el('span', 'text-slate-500', '+' + (d.attention.length - 10) + ' more'));
-    if (!d.attention.length) chips.appendChild(el('span', 'text-slate-600', 'no asset shows early-move evidence'));
-    var lines = (d.feed || []).map(function (f) {
-      return hhmm(f.ts) + ' ' + f.symbol + ' ' + f.from + ' → ' + f.to + (f.summary ? ' (' + f.summary + ')' : '');
+    if (d.attention.length > MAX_CHIPS) {
+      var rest = el('a', 'text-slate-400 hover:underline', '+' + (d.attention.length - MAX_CHIPS) + ' more');
+      rest.href = '/early-move'; chips.appendChild(rest);
+    }
+    if (!d.attention.length) chips.appendChild(el('span', 'text-slate-500', 'no asset shows early-move evidence'));
+    (d.feed || []).forEach(function (f) {
+      var quiet = f.to === 'QUIET';
+      var it = el('span', 'flex-none ' + (quiet ? 'text-slate-500' : 'text-slate-400'), '');
+      it.appendChild(el('span', 'font-mono text-slate-500', hhmm(f.ts) + ' '));
+      it.appendChild(el('b', quiet ? 'text-slate-400' : 'text-slate-100', f.symbol));
+      it.appendChild(el('span', '', ' ' + f.from + ' → '));
+      it.appendChild(el('b', WORD[f.to] || 'text-slate-300', f.to));
+      var ar = quiet ? null : arrowOf(f.direction); if (ar) it.appendChild(ar);
+      it.title = hhmm(f.ts) + ' UTC · ' + f.symbol + ' ' + f.from + ' → ' + f.to
+        + (f.price_text ? ' at ' + f.price_text : '') + (f.summary ? '\n' + f.summary : '')
+        + (f.telegram ? '\nTelegram sent' : f.capped ? '\nTelegram NOT sent (daily cap)' : '');
+      feed.appendChild(it);
     });
-    if (lines.length) {
-      feed.textContent = lines.join('   ◆   ');
-      wrap.classList.remove('hidden');
-      feed.classList.toggle('sliding', feed.scrollWidth > wrap.clientWidth);
-    } else { wrap.classList.add('hidden'); }
+    if (feed.children.length) { wrap.classList.remove('hidden'); fit(); } else { wrap.classList.add('hidden'); }
   }
+  window.addEventListener('resize', function () { if (!wrap.classList.contains('hidden')) fit(); });
   function load() {
     fetch('/early-move.json', {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
       .then(function (r) { if (!r.ok) throw 'HTTP ' + r.status; return r.json(); })
