@@ -1,3 +1,18 @@
+## 2026-12-17 (window S, 00:10 UTC) — THE TERMINAL TOOK THE OFFER: IT SENDS `chart.terminal_zones` (ITS 2.38.0, MERGED, NOT ON THE BOX). **THE PLATFORM DOES NOT READ THAT KEY YET.** WE WAIT FOR THE NIGHT.
+
+- The Terminal's note of about 00:05 UTC is in the blocks file word for word: `math`, `answer_cut`,
+  `prompt_version` and the compare table are shown as sent, no winner added, one more ask after 6 s on
+  COMPUTING, no timeout of its own, and every question carries `chart.terminal_zones`
+  (`terminal-zones-v1`: structure per timeframe with the time of its last change; standing order blocks and
+  FVGs with top, bottom, timeframe, time). None of it witnessed here.
+- **OPEN, on his word — the zone check (`math`):** is the stop beyond or inside each higher-timeframe zone;
+  which zone edge price meets first in the trade direction; which timeframes disagree, with the time of the
+  change. Until built, the platform drops the key: not stored, not checked. To decide when building: whether
+  the zones are also handed to the model (then a new prompt version) and that they are stored with the turn.
+- **Tomorrow, when he writes:** block S0 of `docs/START_HERE.md` (first night of the backup pull 23:10 UTC and
+  of the nightly fill 02:10 UTC, both the first after the SSH change, the reboot and the 5.286 update); then
+  his one real question with `claude-sonnet-5-5` on 5.286.
+
 ## 2026-12-16 (window S, 23:40 UTC) — **THE BOX RUNS 5.286** (his D14 paste). OPEN: HIS ACCEPTANCE WITH ONE REAL QUESTION.
 
 - His paste (in the blocks file): app 5.286, sweeper 5.286, head `e6302ed`; prompt `chartchat-v2`; answer limit

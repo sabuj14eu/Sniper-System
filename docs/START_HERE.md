@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.286
-Last checked: 2026-12-16 23:40 UTC, by window S.
+Last checked: 2026-12-17 00:10 UTC, by window S.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -93,7 +93,8 @@ and you correct this page in the same commit.
   a new fault.
 - Backup: nightly dump about 22:22 UTC on the Linux box; the Windows box pulls a copy (task "SignalMesh off-server
   backup pull", 23:10 UTC) · K5 to K7 pastes, 16 Dec. A real night of the pull: NOT SEEN.
-- Terminal: 2.36.0 on the box; 2.36.1 merged, not on the box · the Terminal window's note of 16 Dec, not our paste.
+- Terminal: 2.38.0 merged, NOT on the box (it sends `chart.terminal_zones`, which the platform does not read
+  yet) · the Terminal window's note of 17 Dec 00:05 UTC, not our paste.
 - Everything is DEMO. Nothing in this repo sends an order.
 
 ## 5. Open, in this order (the detail is in the first entries of `docs/OPEN_ITEMS.md`)

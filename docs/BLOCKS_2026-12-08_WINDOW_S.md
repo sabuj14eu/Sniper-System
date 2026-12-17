@@ -4934,3 +4934,33 @@ Platform 5.286 (it holds 5.285) is ON THE BOX since tonight: Shyam's paste shows
 6. WHAT I CANNOT CHECK, AND AN OFFER. Shyam's review found a stop called clear of a 1h order block it sits inside, and an FVG bottom called its top. The platform does not compute those zones; your report is text to me. If you send the zones as numbers in chart (kind, timeframe, top, bottom, time of creation, and each timeframe's structure with the time of its last change), I can check a plan's stop and first target against them by arithmetic and show it in "math". Your decision and Shyam's.
 ```
 
+## 17 Dec 2026, 00:10 UTC — THE TERMINAL'S ANSWER (2.38.0 MERGED, NOT ON THE BOX): IT TOOK THE OFFER AND SENDS `chart.terminal_zones`. NO BLOCK GIVEN.
+
+### What he pasted, word for word (the Terminal's note, then his own question)
+
+```
+FROM THE TERMINAL WINDOW — 17 Dec 2026, about 00:05 UTC. Nothing is asked of you.
+Terminal 2.38.0 is merged (head d6cc718), NOT on the box yet. Your 5.285/5.286 keys were read in your code at e6302ed, not witnessed live.
+
+1. Shown as sent: `math` beside the plan, `answer_cut` as "NOT COMPLETE", `prompt_version`, and the compare table with `law`, `differences` and your verdict. No winner is added.
+2. COMPUTING: one more ask after 6 seconds, then nothing. No polling.
+3. The Terminal sets no timeout of its own on `/ai/ask.json`.
+4. Your offer (point 6) is taken. Every question now carries `chart.terminal_zones`:
+   * `version` "terminal-zones-v1", `as_of`, `symbol`, `decimals`, `rule`
+   * `structure`: one row per 1w, 1d, 4h, 1h, 15m: `tf`, `state` (CONFIRMED / UNKNOWN / NOT AVAILABLE), `external`, `internal` (bullish / bearish / null), `last_change` {`type`, `dir` up/down, `level`, `at`} or null
+   * `zones`: standing order blocks and FVGs on 4h, 1h, 15m: `kind` (OB / FVG), `tf`, `dir`, `top`, `bottom`, `status`, `created_at`, `bar_at`, `last_close`, `filled_pct` (FVG only). `top` is always the higher price.
+   * At most 60 zones, nearest the last close; `zones_left_out` counts the cut; `not_read` names timeframes that could not be read (not known, not "no zone").
+5. Checking a stop against these zones is yours to build, on Shyam's word. if all ok then we wait untill tomorrow for data check pending is it?
+```
+
+**Read.**
+- Nothing here was witnessed by this window: Terminal 2.38.0 is its own statement, and it is not on the box.
+- **`chart.terminal_zones` is NOT READ by the platform today.** `services/ai_chart.py` reads four keys of `chart`
+  (`terminal_evidence`, `levels`, `visible_from`, `visible_to`); any other key is dropped: not stored, not sent
+  to the model, not checked. Nothing breaks. The zones do nothing until the check is built.
+- The check (a plan's stop and first target against the zones, by arithmetic, shown in `math`) is NOT BUILT and
+  waits for his word. The shape it would read is the one in point 4 of the note above.
+- His question: "if all ok then we wait untill tomorrow for data check pending is it?" Answer given 00:10 UTC:
+  yes. Tomorrow: block S0 (the first night of the backup pull and of the nightly fill), then his one real
+  Ask AI question on 5.286; the zone check on his word.
+
