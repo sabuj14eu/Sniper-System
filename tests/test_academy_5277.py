@@ -19,7 +19,7 @@ EVIDENCE = """# Completion evidence — v2 round
 ## 4. Terminology audit — MANUAL READ COMPLETE, OPEN ITEMS REMAIN
 * Open: decimal places; a second, independent reader.
 """
-SECTIONS = ["", "/book", "/evidence", "/terminology", "/source", "/release"]
+SECTIONS = ["", "/book", "/evidence", "/terminology", "/source", "/practice", "/release"]
 
 
 @pytest.fixture
