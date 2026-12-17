@@ -18,6 +18,18 @@ user Administrator, 91 GB free, port 22 open to the Linux box):
   - The dump is read as BYTES straight from the process. (PowerShell 5.1's `>` re-encodes a program's output as
     text and would have damaged the file; the sha256 check would have caught it, every night.)
 
+WHAT CHANGED IN 5.289, AND WHY (read on both boxes on 17 Dec 2026, blocks R2 and W1): the first NIGHT of the
+task, 16 Dec 23:10 UTC, copied nothing. This machine's ssh.exe answered `last` in full (355 bytes here, 355 bytes
+in the door's own log) and then ended with exit -1073741819 (an access violation while it closed its socket:
+"close - IO is still pending on closed socket"). The script read that exit code as "LAST.json could not be read"
+and stopped; the task does not start again on an exit code. Three runs by hand the same day had exit 0.
+  - AN ANSWER IS JUDGED BY ITS OWN CONTENT WHEN ssh.exe ENDS BADLY. `last`: the file is one whole JSON object
+    (a cut one does not parse). `get`: the sha256 computed HERE equals the one LAST.json records. `receipt`: the
+    door answered "receipt stored". A proven answer is taken, and offsite.log says that ssh ended badly.
+  - AN ANSWER THAT IS NOT PROVEN IS ASKED FOR AGAIN, $Tries times in all, $WaitS seconds apart, each failed
+    attempt on its own line of offsite.log. Nothing is ever taken on the exit code alone going wrong OR right:
+    the sha256 comparison and the door's receipt answer below stay exactly as they were.
+
 WHAT IT DOES, IN ORDER
   1. asks `last`: the newest dump `scripts/backup.sh` VERIFIED on the Linux box, and its sha256.
      If the last run there failed, it copies nothing and exits 1.
@@ -54,7 +66,9 @@ param(
   [string]$Dest = "C:\SignalMeshBackups",
   [string]$KnownHosts = "",
   [int]$Keep = 3,
-  [int]$MinFreeGB = 10
+  [int]$MinFreeGB = 10,
+  [int]$Tries = 3,
+  [int]$WaitS = 20
 )
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force -Path $Dest | Out-Null
@@ -100,9 +114,29 @@ function Invoke-Door([string]$Verb, [string]$OutFile, [string]$InFile = "") {
   return @{ code = $p.ExitCode; said = ([string]$err.Result).Trim() }
 }
 
+# One QUESTION through the door: asked up to $Tries times. $Call makes the call; $Proven says, from the answer's own
+# content, whether it arrived whole. Exit 0 is taken as before. A bad exit with a proven answer is taken too, and
+# written down (17 Dec 2026: ssh.exe ended with an access violation AFTER `last` had arrived in full). Lines go to
+# the log and the screen, never into this function's result.
+function Ask-Door([string]$What, [scriptblock]$Call, [scriptblock]$Proven) {
+  $r = $null
+  foreach ($n in 1..$Tries) {
+    $r = & $Call
+    if ($r.code -eq 0) { return $r }
+    $whole = $false
+    try { $whole = [bool](& $Proven) } catch { $whole = $false }
+    if ($whole) {
+      Say "note: ssh ended with exit $($r.code) on '$What' AFTER its answer had arrived whole ($($r.said)) - the answer is judged by its own content" | Out-Host
+      return @{ code = 0; said = $r.said }
+    }
+    if ($n -lt $Tries) { Say "attempt $n of $Tries for '$What' failed (exit $($r.code)): $($r.said) - asking again in $WaitS s" | Out-Host; Start-Sleep -Seconds $WaitS }
+  }
+  return $r
+}
+
 # 1, what the Linux box verified last
 $lastPath = Join-Path $Dest "LAST.json"
-$r = Invoke-Door "last" $lastPath
+$r = Ask-Door "last" { Invoke-Door "last" $lastPath } { $j = Get-Content -Raw $lastPath | ConvertFrom-Json; ($null -ne $j) -and ($null -ne $j.PSObject.Properties['ok']) }
 if ($r.code -ne 0) { Fail "LAST.json could not be read from $Remote (exit $($r.code)): $($r.said)" }
 $last = Get-Content -Raw $lastPath | ConvertFrom-Json
 if (-not $last.ok) { Fail "the last backup run on the Linux box failed ($($last.reason)) - there is nothing verified to copy" }
@@ -113,7 +147,7 @@ $local = Join-Path $Dest $name
 # 2, the copy, proven by its own sha256 computed here
 if (-not (Test-Path $local)) {
   $part = "$local.partial"
-  $r = Invoke-Door "get" $part
+  $r = Ask-Door "get" { Invoke-Door "get" $part } { (Test-Path $part) -and ((Get-FileHash -Algorithm SHA256 -Path $part).Hash.ToLower() -eq ([string]$last.sha256).ToLower()) }
   if ($r.code -ne 0) { Remove-Item -Force -ErrorAction SilentlyContinue $part; Fail "the dump $name could not be copied (exit $($r.code)): $($r.said)" }
   Move-Item -Force $part $local
 }
@@ -126,7 +160,8 @@ Say "copied and verified: $name, $([math]::Round($bytes / 1MB)) MB, sha256 $sha"
 $receipt = [ordered]@{ file = $name; sha256 = $sha; bytes = $bytes; host = $env:COMPUTERNAME; at = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"); keep = $Keep }
 $receiptPath = Join-Path $Dest "OFFSITE.json"
 [System.IO.File]::WriteAllText($receiptPath, ($receipt | ConvertTo-Json -Compress), (New-Object System.Text.ASCIIEncoding))
-$r = Invoke-Door "receipt" (Join-Path $Dest "receipt-answer.txt") $receiptPath
+$answerPath = Join-Path $Dest "receipt-answer.txt"
+$r = Ask-Door "receipt" { Invoke-Door "receipt" $answerPath $receiptPath } { (Test-Path $answerPath) -and ([string](Get-Content -Raw $answerPath) -match '^receipt stored\s*$') }
 if ($r.code -ne 0) { Fail "the copy is held here, but the receipt was not taken (exit $($r.code)): $($r.said) - the platform will keep saying the backup is on one server only" }
 
 # 4, retention by count

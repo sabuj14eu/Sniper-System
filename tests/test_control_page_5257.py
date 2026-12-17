@@ -142,7 +142,8 @@ def test_the_watch_message_has_its_own_switch(client, texts):
     plan, calls, sent = texts
     from app.models.platform import TELEGRAM_EVENTS, TelegramSettings
 
-    assert TELEGRAM_EVENTS[-1] == "sensor_watch"
+    # 5.289 appended "early_move" AFTER it (append-only): the watch event keeps its place, one from the end
+    assert TELEGRAM_EVENTS[-2:] == ["sensor_watch", "early_move"]
     db = SessionLocal()
     for t in db.query(TelegramSettings).filter_by(verified=True).all():
         t.events = {**(t.events or {}), "sensor_watch": False}

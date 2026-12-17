@@ -44,6 +44,7 @@
     ('matrix','/matrix','📊','Performance Matrix'),
     ('dashboard','/dashboard','🏠','Overview'),
     ('radar','/radar','📡','Market Radar'),
+    ('early_move','/early-move','🛰️','Asset Radar'),
     ('watchlist','/watchlist','⭐','Watchlist'),
     ('scanner','/scanner','🔍','Scanner'),
     ('metal','/metal','🥇','Metal Analysis'),
@@ -222,6 +223,80 @@ d.addEventListener('toggle',function(){st[g]=d.open;try{localStorage.setItem('bb
   }
   tick();
   setInterval(tick, 1000);
+})();
+</script>
+{# v5.289 ASSET RADAR — on every page. It reads /early-move.json (the sweeper's snapshot, never a compute on
+   this request) and shows only what that snapshot holds: the assets with evidence on, and the last changes.
+   A stale or missing radar says so and lists nothing. Attention only — not a signal. #}
+<div id="bb-radar" class="mb-4 px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs">
+  <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <a href="/early-move" class="font-semibold text-sky-400 whitespace-nowrap" title="Asset Radar — early-move-v1. Attention only, not a signal.">🛰️ ASSET RADAR</a>
+    <span id="bb-radar-head" class="text-slate-500 whitespace-nowrap">reading…</span>
+    <span id="bb-radar-chips" class="flex flex-wrap items-center gap-1.5"></span>
+  </div>
+  <div class="overflow-hidden whitespace-nowrap mt-1 hidden" id="bb-radar-feedwrap">
+    <span id="bb-radar-feed" class="inline-block text-slate-400"></span>
+  </div>
+</div>
+<style>
+@keyframes bb-radar-slide { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+#bb-radar-feed.sliding { animation: bb-radar-slide 45s linear infinite; padding-left: 0; }
+#bb-radar-feedwrap:hover #bb-radar-feed { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { #bb-radar-feed.sliding { animation: none; } }
+</style>
+<script>
+(function () {
+  var head = document.getElementById('bb-radar-head');
+  var chips = document.getElementById('bb-radar-chips');
+  var feed = document.getElementById('bb-radar-feed');
+  var wrap = document.getElementById('bb-radar-feedwrap');
+  var TONE = {'MOVING': 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+              'BREAKOUT WATCH': 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+              'PREPARING': 'bg-yellow-500/15 text-yellow-200 border-yellow-500/30',
+              'EARLY WATCH': 'bg-sky-500/15 text-sky-300 border-sky-500/30'};
+  function el(tag, cls, text) { var e = document.createElement(tag); e.className = cls; e.textContent = text; return e; }
+  function hhmm(iso) { return iso ? String(iso).slice(11, 16) : ''; }
+  function draw(d) {
+    chips.textContent = ''; feed.textContent = '';
+    if (d.radar_state !== 'LIVE') {
+      head.textContent = d.radar_state === 'STALE'
+        ? 'STALE — last computed ' + Math.round((d.snap_age_s || 0) / 60) + ' min ago; nothing is listed'
+        : 'not computed yet (' + d.radar_state + ')';
+      head.className = 'text-amber-400 whitespace-nowrap'; wrap.classList.add('hidden'); return;
+    }
+    head.className = 'text-slate-500 whitespace-nowrap';
+    head.textContent = d.watching + ' watching · ' + d.measured + ' measured'
+      + (d.unknown ? ' · ' + d.unknown + ' not measured' : '') + ' · ' + hhmm(d.as_of) + ' UTC';
+    d.attention.slice(0, 10).forEach(function (a) {
+      var arrow = a.direction === 'UP' ? ' ▲' : a.direction === 'DOWN' ? ' ▼' : '';
+      var chg = (a.change_pct === null || a.change_pct === undefined) ? '' : ' ' + (a.change_pct > 0 ? '+' : '') + a.change_pct.toFixed(2) + '%';
+      var c = el('a', 'px-2 py-0.5 rounded border whitespace-nowrap ' + (TONE[a.state] || 'border-slate-700 text-slate-300'),
+                 a.symbol + arrow + ' · ' + a.state + chg);
+      c.href = '/early-move#' + encodeURIComponent(a.symbol);
+      c.title = a.n_on + '/6 evidence: ' + a.summary;
+      chips.appendChild(c);
+    });
+    if (d.attention.length > 10) chips.appendChild(el('span', 'text-slate-500', '+' + (d.attention.length - 10) + ' more'));
+    if (!d.attention.length) chips.appendChild(el('span', 'text-slate-600', 'no asset shows early-move evidence'));
+    var lines = (d.feed || []).map(function (f) {
+      return hhmm(f.ts) + ' ' + f.symbol + ' ' + f.from + ' → ' + f.to + (f.summary ? ' (' + f.summary + ')' : '');
+    });
+    if (lines.length) {
+      feed.textContent = lines.join('   ◆   ');
+      wrap.classList.remove('hidden');
+      feed.classList.toggle('sliding', feed.scrollWidth > wrap.clientWidth);
+    } else { wrap.classList.add('hidden'); }
+  }
+  function load() {
+    fetch('/early-move.json', {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function (r) { if (!r.ok) throw 'HTTP ' + r.status; return r.json(); })
+      .then(draw)
+      .catch(function (e) { chips.textContent = ''; wrap.classList.add('hidden');
+                            head.className = 'text-amber-400 whitespace-nowrap';
+                            head.textContent = 'NOT READ (' + (e && e.message ? e.message : e) + ') — nothing is listed'; });
+  }
+  load();
+  setInterval(load, 60000);
 })();
 </script>
   {% block content %}{% endblock %}

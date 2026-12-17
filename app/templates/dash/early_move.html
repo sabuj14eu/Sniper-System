@@ -1,0 +1,80 @@
+{% extends "dash/_base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+{% set tone = {'MOVING':'red','BREAKOUT WATCH':'yellow','PREPARING':'yellow','EARLY WATCH':'blue','QUIET':'slate'} %}
+<div class="flex items-center justify-between mb-4">
+  <div>
+    <h1 class="text-2xl font-bold text-white">Asset Radar</h1>
+    <p class="text-sm text-slate-500">Which market shows evidence that a move may be developing — and which one is already moving. Closed 15m candles only.</p>
+  </div>
+  <div class="flex gap-2 text-xs">
+    {{ badge(radar.rule, 'slate') }}
+    {{ badge('RADAR ' ~ radar.radar_state, 'green' if radar.radar_state == 'LIVE' else 'yellow') }}
+  </div>
+</div>
+<p class="text-xs text-amber-400/90 mb-4"><b>Attention only</b> — not a signal, not an order, read by no engine. The thresholds of {{ radar.rule }} are hand-set constants and are not validated. A state here is a reason to LOOK at a chart; every signal still comes from the brain.</p>
+
+{% if radar.radar_state != 'LIVE' %}
+<div class="bg-slate-900 border border-amber-500/40 rounded-xl p-4 text-sm text-amber-300 mb-4">
+  {% if radar.radar_state == 'STALE' %}The radar was last computed {{ (radar.snap_age_s // 60) }} min ago — too old to list as attention (Freshness Law). The rows below describe the market THEN.
+  {% else %}The radar has not been computed yet ({{ radar.radar_state }}{% if radar.error %}: {{ radar.error }}{% endif %}). The sweeper computes it; reload in a minute.{% endif %}
+</div>
+{% endif %}
+
+{% if radar.assets %}
+<p class="text-[11px] text-slate-500 mb-2">Computed {{ (radar.as_of or '')[:16] | replace('T', ' ') }} UTC · {{ radar.snap_age_s }} s ago · {{ radar.measured }} measured · {{ radar.unknown | length }} not measured · Telegram alerts today: {{ radar.alerts_today }} of {{ radar.thresholds.max_alerts_per_day }}</p>
+<div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl mb-6">
+<table class="w-full text-sm">
+  <thead class="text-[11px] uppercase text-slate-500 border-b border-slate-800">
+    <tr><th class="text-left px-3 py-2">Asset</th><th class="text-left px-3 py-2">State</th><th class="text-left px-3 py-2">Direction</th>
+        <th class="text-right px-3 py-2">Price</th><th class="text-right px-3 py-2">Last {{ em.CHANGE_BARS }} bars</th>
+        <th class="text-left px-3 py-2">Evidence (ON ✓ · off · — not measured)</th><th class="text-left px-3 py-2">Bar · since</th></tr>
+  </thead>
+  <tbody>
+  {% for a in radar.assets %}
+    <tr id="{{ a.symbol }}" class="border-b border-slate-800/60 align-top {{ 'opacity-60' if a.state == 'QUIET' }}">
+      <td class="px-3 py-2"><a class="font-semibold text-white hover:text-sky-400" href="/asset/{{ a.symbol }}">{{ a.symbol }}</a>
+        <div class="text-[10px] text-slate-600">{{ a.group }}</div></td>
+      <td class="px-3 py-2 whitespace-nowrap">{{ badge(a.state, tone.get(a.state, 'slate')) }}<div class="text-[10px] text-slate-500 mt-1">{{ a.n_on }}/6 on</div></td>
+      <td class="px-3 py-2 text-xs">{% if a.direction %}<span class="{{ 'text-emerald-400' if a.direction == 'UP' else 'text-rose-400' }}">{{ '▲' if a.direction == 'UP' else '▼' }} {{ a.direction }}</span>{% else %}<span class="text-slate-500">unconfirmed</span>{% endif %}
+        <div class="text-[10px] text-slate-600">{{ a.direction_note }}</div></td>
+      <td class="px-3 py-2 text-right font-mono text-slate-300">{{ a.price_text or a.price }}</td>
+      <td class="px-3 py-2 text-right font-mono {{ 'text-emerald-400' if (a.change_pct or 0) > 0 else 'text-rose-400' if (a.change_pct or 0) < 0 else 'text-slate-500' }}">{% if a.change_pct is not none %}{{ '%+.2f' | format(a.change_pct) }}%{% else %}—{% endif %}</td>
+      <td class="px-3 py-2 text-xs">
+        {% if a.state == 'MOVING' %}<div class="text-rose-300 mb-1">Already moving: {{ a.move_why }} — not early.</div>{% endif %}
+        {% for e in a.evidence %}
+          <div class="{{ 'text-slate-200' if e.on is true else 'text-slate-600' }}"><span class="font-mono">{{ '✓' if e.on is true else '—' if e.on is none else '·' }}</span> <b>{{ e.label }}</b> — {{ e.text }}</div>
+        {% endfor %}
+      </td>
+      <td class="px-3 py-2 text-[11px] text-slate-500 whitespace-nowrap">{{ (a.bar_ts or '')[5:16] | replace('T', ' ') }} UTC{% if a.since %}<div>since {{ a.since[5:16] | replace('T', ' ') }}</div>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+{% if radar.unknown %}
+<h2 class="text-sm font-semibold text-slate-300 mb-2">Not measured — UNKNOWN, never QUIET</h2>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-6 text-xs text-slate-400 space-y-1">
+  {% for u in radar.unknown %}<div><b class="text-slate-300">{{ u.symbol }}</b> — {{ u.reason }}</div>{% endfor %}
+</div>
+{% endif %}
+
+<h2 class="text-sm font-semibold text-slate-300 mb-2">Attention feed — the last state changes</h2>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-6 text-xs space-y-1">
+  {% for f in radar.feed %}
+    <div class="text-slate-400"><span class="font-mono text-slate-500">{{ f.ts[5:16] | replace('T', ' ') }}</span>
+      <b class="text-slate-200">{{ f.symbol }}</b> {{ f.from }} → <b>{{ f.to }}</b>{% if f.price is not none %} at {{ f.price_text or f.price }}{% endif %}
+      {% if f.summary %}<span class="text-slate-500">({{ f.summary }})</span>{% endif %}
+      {% if f.telegram %}<span class="text-sky-400">· Telegram sent</span>{% elif f.capped %}<span class="text-amber-400">· Telegram NOT sent (daily cap)</span>{% endif %}</div>
+  {% else %}
+    <div class="text-slate-600">No change recorded yet. The first pass after a deploy is recorded silently.</div>
+  {% endfor %}
+</div>
+
+<details class="text-xs text-slate-500">
+  <summary class="cursor-pointer text-slate-400">The rule ({{ radar.rule }}) — every threshold is a hand-set v1 constant, not validated</summary>
+  <pre class="whitespace-pre-wrap mt-2 text-[11px] leading-relaxed">{{ em.__doc__ }}</pre>
+</details>
+{% endblock %}

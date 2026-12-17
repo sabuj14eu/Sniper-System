@@ -47,6 +47,7 @@ def _page(request: Request, name: str, user: User, active: str, **ctx):
 
 
 from app.services.market_time import current_session  # noqa: E402  (one session truth)
+from app.services import early_move as _early_move  # noqa: E402,F401  (registers the early-move snapshot with the app)
 from app.services.brain_view import sender_tag as _sender_tag  # noqa: E402  (one sender vocabulary)
 
 
@@ -289,6 +290,25 @@ def radar(request: Request, db: Session = Depends(get_db), user: User = Depends(
     tradeable = [s for s in symbols if s not in MACRO_SYMBOLS]
     return _page(request, "radar", user, "radar", rows=radar_rows(db, tradeable, user.id),
                  session=current_session(), risk_level=news_risk(db)[0])
+
+
+# --- Asset Radar (v5.289, early-move-v1) ------------------------------------
+# Read-only. The radar is a snapshot the sweeper computes; neither route computes on the request path once a
+# snapshot exists, and neither writes or sends.
+
+
+@router.get("/early-move")
+def early_move_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    from app.services import early_move
+
+    return _page(request, "early_move", user, "early_move", radar=early_move.view(db), em=early_move)
+
+
+@router.get("/early-move.json")
+def early_move_strip(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    from app.services import early_move
+
+    return early_move.strip(db)
 
 
 # --- Watchlist -------------------------------------------------------------

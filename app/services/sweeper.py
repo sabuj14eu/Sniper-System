@@ -421,6 +421,7 @@ def run_sweep(db: Session) -> dict:
         import app.services.hits_snapshot  # noqa: F401 — registers hits-14
         import app.services.macro_engine_snapshot  # noqa: F401 — registers macro-engine (v5.136)
         from app.services import evidence_lab  # noqa: F401 — registers evidence-lab
+        import app.services.early_move  # noqa: F401 — registers early-move (v5.289)
         from app.services.snapshots import warm_all
 
         warm_all(db)
@@ -590,6 +591,18 @@ def run_sweep(db: Session) -> dict:
             result["live_opps"] = lr
     except Exception:
         log.exception("live opportunities failed")
+    # v5.289 — the Asset Radar: reconcile the newest radar against its memory
+    # row and send the transition alerts. The ONLY sender of `early_move`;
+    # a page render never writes the memory and never sends.
+    try:
+        from app.services.early_move import sweep as _radar_sweep
+
+        rr = _radar_sweep(db)
+        if rr.get("alerts") or rr.get("capped") or rr.get("fault"):
+            result["early_move"] = rr
+    except Exception:
+        db.rollback()
+        log.exception("asset radar failed")
     # v5.102 — the session cards: once per session per day, 30 min after the
     # open on the exchange clock; the ONLY sender of that message.
     try:

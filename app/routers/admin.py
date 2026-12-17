@@ -1312,7 +1312,8 @@ def system_page(request: Request, db: Session = Depends(get_db), user: User = De
     # v5.127 — the evidence-lab snapshot row is megabytes of JSON, a cache, not a setting
     settings_rows = (db.query(SystemSetting).filter(~SystemSetting.key.like("ai_%"))
                      .filter(SystemSetting.key != "evidence_lab_snapshot")
-                     .filter(~SystemSetting.key.like("snapshot:%")).all())
+                     .filter(~SystemSetting.key.like("snapshot:%"))
+                     .filter(SystemSetting.key != "early_move:memory").all())
     maintenance = _get_setting(db, "maintenance_mode", "off")
     from app.services import reg_guard
 

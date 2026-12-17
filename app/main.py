@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.requests import ClientDisconnect
 
 from app import __version__
 from app.config import get_settings
@@ -172,6 +173,20 @@ init_db()
 app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
 app.add_exception_handler(LoginRequired, login_redirect_handler)
 app.add_exception_handler(PageForbidden, page_forbidden_handler)
+
+
+async def sender_hangup_handler(request: Request, exc: Exception):
+    """v5.289 — THE SENDER HUNG UP BEFORE ITS BODY ARRIVED. Read on the box on 17 Dec 2026, 15:17:10 UTC: the metal
+    EA's and the crypto EA's posts were each cut by their sender while `await request.json()` was still reading,
+    and the log said "Exception in ASGI application" with a Traceback for each — six "Traceback" lines for a fault
+    that was not the platform's. A hang-up is named in ONE warning with its method and path; the request ends there
+    (no reader is left to answer). ONLY this exception is renamed: any other still leaves the app as a fault."""
+    logging.getLogger("brotherbot.hangup").warning(
+        "SENDER HUNG UP before its body arrived: %s %s — the request ended there", request.method, request.url.path)
+    return PlainTextResponse("", status_code=499)
+
+
+app.add_exception_handler(ClientDisconnect, sender_hangup_handler)
 
 
 SLOW_PAGE_S = 10.0

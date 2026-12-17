@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
-Repo version when this page was last checked: 5.288
-Last checked: 2026-12-17 15:30 UTC, by the academy window (section 4's first line only; the rest is window S's of 16 Dec).
+Repo version when this page was last checked: 5.289
+Last checked: 2026-12-17 18:20 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -60,7 +60,7 @@ and you correct this page in the same commit.
 7. **A secret in chat or in the repo.** Never: `.env`, tokens, passwords, API keys, the Windows box's address, the
    account registry. The only logins that may be written are 52834417 and 52901228.
 8. **A subset of the tests before a commit.** `rm -f .env test_brotherbot.db`, then the FULL `pytest -q`, one
-   process at a time, about 7.5 minutes. Last count: 3082 passed, 50 skipped (in the first 90 minutes of a UTC day
+   process at a time, about 7.5 minutes. Last count: 3149 passed, 50 skipped (in the first 90 minutes of a UTC day
    one fewer passes and one more is skipped). A lower count is a finding.
 9. **Half a release.** A release moves FOUR lines together: `app/version.py`, the heading in `docs/CHANGELOG.md`,
    line 225 of `tests/test_crypto_hunter_5185_investment_replay.py`, and the version line of this page.
@@ -83,8 +83,9 @@ and you correct this page in the same commit.
 - 17 Dec about 14:15 UTC (his read-only paste in the academy window): checkout `claude/quirky-davinci-8wvfxd`
   at `e6302ed`, app 5.286, academy folder updated to book commit `a1937cd` (PDF build `134eabc42b8c`, DRAFT).
   Later the same afternoon his paste showed app and sweeper 5.287 (Practice tab, 500 questions read), and the
-  owner's RELEASE_STATUS = FINAL with tasks 3 and 4 waived (academy commit `c6dd4cf`). Repo 5.288 (study progress
-  in the browser, display only) is NOT on the box until its deploy is witnessed.
+  owner's RELEASE_STATUS = FINAL with tasks 3 and 4 waived (academy commit `c6dd4cf`). 5.288 IS on the box: app
+  and sweeper 5.288, head `1990d79` · his S0 paste, 17 Dec 17:21 UTC. Repo 5.289 (Asset Radar: strip on every
+  page, `/early-move`, Telegram event `early_move`; built 17 Dec on his word) is NOT on the box.
 - Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`, app 5.284, sweeper 5.284,
   head `b1d011f` · his D13 paste, 16 Dec about 13:27 UTC. Since R2 (16:58 UTC) the checkout is at `3d742ab`
   (documents, tests, one script); the running image is still 5.284. Repo 5.285 and 5.286 (the plan table; the

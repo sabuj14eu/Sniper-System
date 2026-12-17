@@ -1216,6 +1216,21 @@ def market_snapshot(symbol: str, db: Session = Depends(get_db),
     })
 
 
+@router.get("/market/early-move")
+def market_early_move(db: Session = Depends(get_db), who: str = Depends(api_or_brain)):
+    """v5.289 — the Asset Radar (`early-move-v1`), read-only: per asset its state (QUIET / EARLY WATCH /
+    PREPARING / BREAKOUT WATCH / MOVING), the six kinds of evidence with what was measured, the assets the
+    radar could NOT measure (UNKNOWN, with the reason), and the transition feed.
+
+    It is the sweeper's snapshot with its age (`snap_age_s`, `radar_state` LIVE / STALE / COLD …); a radar older
+    than twice its TTL lists no attention. The same object for every caller: it holds no account, user or order
+    fact. ATTENTION ONLY — not a signal; nothing reads it to decide anything.
+    """
+    from app.services import early_move
+
+    return _jsonable(early_move.view(db))
+
+
 @router.get("/market/desk")
 def market_desk(symbol: str, db: Session = Depends(get_db),
                 who: str = Depends(api_or_brain)):
