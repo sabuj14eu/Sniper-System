@@ -1,3 +1,36 @@
+## 5.289 — ASSET RADAR (`early-move-v1`): which market is getting ready to move, on every page and by Telegram
+
+**No schema change, no migration.** One new `system_settings` row is written by the sweeper
+(`early_move:memory`: the state each asset holds and the last 200 changes) and one snapshot row
+(`snapshot:early-move`). Nothing here touches a signal, order, lane, gate or risk value, and no engine reads
+the radar (Iron Rule 1). Built on Shyam's word of 17 Dec 2026 ("SignalMesh Early-Move Radar V1 … show on toolbar
+area because maybe i only see silver chart but dot asset move 10% … also possible send telegram massage").
+
+No update line is written here: it is given after block S0 (docs/START_HERE.md) is pasted back and read
+(LIVE BEFORE COMMAND). The release restarts `app` and `sweeper`.
+
+- **What.** For every symbol the platform holds 15m candles for, on CLOSED bars only, six kinds of evidence, each
+  ON, off or NOT MEASURED: volatility compression (market-state-v1 percentiles, behaviour-v1's thresholds),
+  an untaken prior-day or Asia high/low within 0.5 ATR, untaken equal highs/lows, momentum preparation (tick
+  volume and closes), 15m structure (structure-v1), and a related market that is already moving. States: QUIET,
+  EARLY WATCH, PREPARING, BREAKOUT WATCH, MOVING, UNKNOWN. MOVING means the move is underway and says "not early".
+- **Where.** A strip on every dashboard page (`#bb-radar` in `dash/_base.html`, polling `GET /early-move.json`
+  once a minute); the page `GET /early-move` (Asset Radar, in the sidebar under Market Radar) with the evidence
+  per asset, the assets NOT measured and why, and the feed of changes; `GET /api/v1/market/early-move` (API key
+  or brain secret, read-only) for the Terminal.
+- **Telegram** (event `early_move`, appended to `TELEGRAM_EVENTS`, so it is ON for a user until switched off on
+  `/telegram`). One sender, the sweeper. A message when an asset ENTERS PREPARING, BREAKOUT WATCH or MOVING from
+  a lower measured state; inside 180 minutes the same asset rings again only on an escalation; at most 30 alerts
+  per UTC day, and a capped one is written in the feed as NOT sent. The first pass after a deploy and an asset
+  returning from UNKNOWN are recorded silently.
+- **Freshness.** An asset with fewer than 200 closed bars or stale bars is UNKNOWN, listed apart, never QUIET.
+  A radar older than twice its 120 s TTL lists no attention and the strip says STALE; a stale radar never rings.
+- **What it is NOT.** Not validated: every threshold is a hand-set v1 constant, and nothing yet shows that a
+  flagged asset moves more often than an unflagged one (OPEN_ITEMS, first entry). Direction is stated only from
+  measured structure, or the measured sign of a move; otherwise "unconfirmed". Order blocks are not measured.
+  Volume is MT5 tick volume. The radar computes in the sweeper container, off the request path.
+- Tests: `tests/test_early_move_5289.py` (26).
+
 ## 5.288 — Trading Academy: study progress on the Practice tab, kept in the reader's own browser
 
 **Display only. No schema change, no migration, nothing written to the database, no new route.** Nothing here

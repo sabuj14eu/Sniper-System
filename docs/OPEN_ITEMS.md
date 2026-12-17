@@ -1,3 +1,22 @@
+## 2026-12-17 (radar window, 16:59 UTC) — 5.289 BUILT ON HIS WORD: ASSET RADAR (`early-move-v1`). **NOT MERGED, NOT DEPLOYED.**
+
+- **His word, 17 Dec:** "SignalMesh Early-Move Radar V1 … show on toolbar area because maybe i only see silver
+  chart but dot asset move 10% … Maybe also possible send telegram massage", then "after done then give me update
+  code for server … you do not give report because need to save token". Read as a build ordered by name (the
+  9 Dec freeze allows that); questions were skipped on his word.
+- **Open 1 — not on the box.** Draft pull request against `claude/quirky-davinci-8wvfxd`. Merge only on "merge";
+  the update line only after block S0 is pasted back.
+- **Open 2 — NOT VALIDATED.** Every threshold in `app/services/early_move.py` is a hand-set constant. The feed in
+  `early_move:memory` keeps the price at each change (last 200). To judge it: after ~100 changes per state,
+  compare the move of the next N bars for flagged against unflagged assets. Until then the page says so.
+- **Open 3 — his decisions.** (a) Telegram `early_move` is ON for every approved user by default (as
+  `live_opportunity` was); he may switch it off per user on `/telegram`. (b) The cap (30 a day) and the cooldown
+  (180 min) are first guesses. (c) Order blocks are not measured in v1.
+- **Open 4 — first day on the box: NOT SEEN.** How long one radar compute takes in the sweeper, how many assets
+  read UNKNOWN and why, and how many messages a real day sends.
+- **Open 5 — the Terminal toolbar.** The Terminal reads `GET /api/v1/market/early-move`; its strip is its own
+  release in `DESKTOPINTERFACE` and shows nothing until this release is on the box.
+
 ## 2026-12-16 (window S, 23:12 UTC) — 5.286 BUILT ON HIS WORD: THE AI REPORT RULES, ARITHMETIC BESIDE EVERY AI PLAN, THE ANSWER LIMIT. **NOT DEPLOYED.** THE ASK AI FAULT IS FIXED IN THE REPO.
 
 - **His word (about 23:02 UTC), word for word:** "i did not send to terminal . after you build if you think this

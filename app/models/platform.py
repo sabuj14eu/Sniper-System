@@ -17,6 +17,7 @@ TELEGRAM_EVENTS = [
     "live_opportunity",   # v5.82 — proximity alerts from the live board (append-only)
     "session_cards",      # v5.102 — the session's 1–3 pending-order cards (append-only)
     "sensor_watch",       # v5.257 — WATCH ONLY: a new MT5 sensor EA signal, traded by nobody here (append-only)
+    "early_move",         # v5.289 — Asset Radar: an asset entered PREPARING / BREAKOUT WATCH / MOVING (append-only)
 ]
 
 NOTIFICATION_TYPES = [
@@ -24,6 +25,7 @@ NOTIFICATION_TYPES = [
     "bot_offline", "server_restart", "subscription_expiry", "security", "system",
     "live_opportunity", "session_cards",
     "registration",       # v5.223 — a new registration awaits an admin's decision (append-only)
+    "early_move",         # v5.289 — Asset Radar attention (append-only)
 ]
 
 
