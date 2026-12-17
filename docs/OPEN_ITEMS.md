@@ -1,3 +1,28 @@
+## 2026-12-17 (radar window, 21:24 UTC) — **5.290 IS MERGED AND ON THE BOX, WITNESSED. TERMINAL 2.40.1 IS ON THE BOX; ITS ACCEPTANCE RUN REPORTED 1 FAIL (a trade's profit, not the radar).** (The 20:13 entry below was written before.)
+
+Merged 20:37 UTC on his word "Merge both and give command . using credit" (PR 216, merge `f1943cd`; Terminal PR 77,
+merge `eb8bc13`). The blocks were given without an S0 before them, to save his credit; each reads the live state
+itself and stops if it differs.
+
+- **U2, about 20:45 UTC:** app 5.290, sweeper 5.290, head `f1943cd`; app healthy; radar LIVE, age 138 s, 29
+  measured, 1 not measured, 11 watching, 8 changes kept; 0 Traceback lines in app and sweeper.
+- **T5, 21:21:16 UTC:** Terminal `2.40.1 eb8bc13`, healthy; radar row ANSWERED / LIVE, 5 rows, 8 changes; order
+  on the real feed: `OIL EARLY WATCH` first, then four MOVING — the early stage leads, as built.
+
+- **OPEN 1 — THE STRIP WITH HIS OWN EYES: NOT SEEN.** The blocks show numbers, not the screen. Only he can say
+  whether it reads well now.
+- **OPEN 2 — TERMINAL ACCEPTANCE: 4441 checks, 1 FAIL** — `trade 521.profit: engine=83.47 terminal=87.04`. The
+  check (`scripts/verify_parity.py`) reads the trade once from the platform and once from the Terminal, at two
+  moments; only `profit` differed (status, entry, exit did not print). An OPEN trade whose floating profit moved
+  between the two reads would print exactly this. That is a reading, NOT a witness: NOT KNOWN until the step is
+  run again. The radar row has no part in trade numbers. Recorded in the Terminal's `docs/HANDOFF.md`.
+- **OPEN 3 — ALL 11 ATTENTION ROWS READ MOVING at 20:45 UTC.** The threshold question of the 20:13 entry (its
+  OPEN 2) stands, with one more observation. NOT changed.
+- **OPEN 4 — RADAR AGE 138 s (U2) and 126 s as the Terminal saw it.** The limit before STALE is 240 s; the same
+  observation as OPEN 3 of the 19:39 entry. Not changed.
+- cryptohunter ("Up 2 hours") and stockhunter run the 5.289 image by design: U2 restarted app and sweeper only.
+- The OPEN points of the 19:39 UTC entry stand, the NIGHT run of the backup task first (23:10 UTC; read with S0).
+
 ## 2026-12-17 (radar window, 20:13 UTC) — 5.290 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: THE RADAR STRIP CAN BE READ. Record PR 215 was merged at 19:58 UTC on his word "merge both" (documents only; the box needs no update for it).
 
 His words, looking at 5.289 on the box: "this slider text very hard to read" · "sir all show red color. maybe you
