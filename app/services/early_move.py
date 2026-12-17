@@ -59,6 +59,10 @@ QUIET, EARLY, PREPARING, BREAKOUT, MOVING, UNKNOWN = ("QUIET", "EARLY WATCH", "P
                                                       "MOVING", "UNKNOWN")
 RANK = {UNKNOWN: -1, QUIET: 0, EARLY: 1, PREPARING: 2, BREAKOUT: 3, MOVING: 4}
 ATTENTION_RANK = 1          # shown on the strip
+# v5.290 — the ORDER the radar is read in. RANK stays the alert ladder (MOVING highest) and is untouched; this is
+# only which row comes first. An early-move radar lists what is BEFORE a move first: on 17 Dec twelve MOVING rows
+# filled the ten places of the strip and the three early ones sat behind "+3 more".
+SHOW_ORDER = {BREAKOUT: 0, PREPARING: 1, EARLY: 2, MOVING: 3, QUIET: 4}
 ALERT_RANK = 2              # Telegram on entry
 
 PROX_ATR = 0.5              # a level this close to the last close is "nearby"
@@ -417,7 +421,7 @@ def board(measured: dict[str, dict], now: datetime | None = None) -> dict:
         movers = [measured[r] for r in related(sym, universe) if measured[r].get("moving")]
         a = decide(measured[sym], movers)
         (unknown if a["state"] == UNKNOWN else assets).append(a)
-    assets.sort(key=lambda a: (-a["rank"], -a["n_on"], -abs(a["change_pct"] or 0.0), a["symbol"]))
+    assets.sort(key=lambda a: (SHOW_ORDER.get(a["state"], 9), -a["n_on"], -abs(a["change_pct"] or 0.0), a["symbol"]))
     return {"rule": RULE, "tf": TF, "as_of": now.isoformat(), "assets": assets,
             "unknown": [{"symbol": u["symbol"], "reason": u["reason"], "bar_ts": u["bar_ts"]} for u in unknown],
             "attention": [a["symbol"] for a in assets if a["rank"] >= ATTENTION_RANK],

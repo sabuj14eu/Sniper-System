@@ -1,7 +1,10 @@
 {% extends "dash/_base.html" %}
 {% from "_macros.html" import badge %}
 {% block content %}
-{% set tone = {'MOVING':'red','BREAKOUT WATCH':'yellow','PREPARING':'yellow','EARLY WATCH':'blue','QUIET':'slate'} %}
+{# v5.290 — the same colours as the strip: a state's colour is its STAGE, never a direction. MOVING is grey (already underway). #}
+{% set tone = {'MOVING':'bg-slate-700 text-slate-200 border-slate-500','BREAKOUT WATCH':'bg-orange-500/15 text-orange-300 border-orange-400/60',
+               'PREPARING':'bg-yellow-400/10 text-yellow-200 border-yellow-300/50','EARLY WATCH':'bg-sky-500/15 text-sky-300 border-sky-400/50',
+               'QUIET':'bg-slate-500/10 text-slate-500 border-slate-700'} %}
 <div class="flex items-center justify-between mb-4">
   <div>
     <h1 class="text-2xl font-bold text-white">Asset Radar</h1>
@@ -35,13 +38,13 @@
     <tr id="{{ a.symbol }}" class="border-b border-slate-800/60 align-top {{ 'opacity-60' if a.state == 'QUIET' }}">
       <td class="px-3 py-2"><a class="font-semibold text-white hover:text-sky-400" href="/asset/{{ a.symbol }}">{{ a.symbol }}</a>
         <div class="text-[10px] text-slate-600">{{ a.group }}</div></td>
-      <td class="px-3 py-2 whitespace-nowrap">{{ badge(a.state, tone.get(a.state, 'slate')) }}<div class="text-[10px] text-slate-500 mt-1">{{ a.n_on }}/6 on</div></td>
+      <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded border text-xs font-medium {{ tone.get(a.state, tone['QUIET']) }}">{{ a.state }}</span><div class="text-[10px] text-slate-500 mt-1">{{ a.n_on }}/6 on</div></td>
       <td class="px-3 py-2 text-xs">{% if a.direction %}<span class="{{ 'text-emerald-400' if a.direction == 'UP' else 'text-rose-400' }}">{{ '▲' if a.direction == 'UP' else '▼' }} {{ a.direction }}</span>{% else %}<span class="text-slate-500">unconfirmed</span>{% endif %}
         <div class="text-[10px] text-slate-600">{{ a.direction_note }}</div></td>
       <td class="px-3 py-2 text-right font-mono text-slate-300">{{ a.price_text or a.price }}</td>
       <td class="px-3 py-2 text-right font-mono {{ 'text-emerald-400' if (a.change_pct or 0) > 0 else 'text-rose-400' if (a.change_pct or 0) < 0 else 'text-slate-500' }}">{% if a.change_pct is not none %}{{ '%+.2f' | format(a.change_pct) }}%{% else %}—{% endif %}</td>
       <td class="px-3 py-2 text-xs">
-        {% if a.state == 'MOVING' %}<div class="text-rose-300 mb-1">Already moving: {{ a.move_why }} — not early.</div>{% endif %}
+        {% if a.state == 'MOVING' %}<div class="text-slate-300 mb-1">Already moving: {{ a.move_why }} — not early.</div>{% endif %}
         {% for e in a.evidence %}
           <div class="{{ 'text-slate-200' if e.on is true else 'text-slate-600' }}"><span class="font-mono">{{ '✓' if e.on is true else '—' if e.on is none else '·' }}</span> <b>{{ e.label }}</b> — {{ e.text }}</div>
         {% endfor %}
