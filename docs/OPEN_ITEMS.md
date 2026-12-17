@@ -1,3 +1,43 @@
+## 2026-12-17 (radar window, 19:39 UTC) — **5.289 IS MERGED AND ON THE BOX, WITNESSED. THE ASSET RADAR IS LIVE ON THE PLATFORM AND IN THE TERMINAL (2.40.0).** THE BACKUP HOLE OF 16 DEC IS CLOSED BY HAND; A NIGHT BY THE TASK IS STILL NOT SEEN.
+
+His word: "can solve that then merge so one time will update all". Blocks and what they are: `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`.
+
+- **Merged 18:29 UTC on that word:** platform PR 214 (merge `f4a147a`, both checks green on `b4cee11`; full suite
+  3149 passed, 50 skipped) and Terminal PR 75 (merge `48e2e1f`).
+- **CLOSED, proof = his U1 paste (about 18:37 UTC):** app, sweeper and cryptohunter 5.289, head `f4a147a`; the
+  three trade links corrected ("linked trades 233 · joined to a signal of another instrument: 0"), watcher
+  `trade_links` GREEN in R3; Crypto Hunter recreated, no "unhealthy" label, "loop up"; 0 Traceback lines.
+- **CLOSED, proof = his R3 paste (18:45:26 UTC) and his own strip paste (18:46 UTC):** the radar is LIVE —
+  29 measured, 1 unknown (US02Y: no closed 15m candle), 5 then 6 in attention; routes 302 302 401; first compute
+  42.8 s in the sweeper, later 0.1 to 0.2 s; sweeper memory 85 → 644 MB on the first sweep, then 564 MB flat;
+  first pass silent (memory 30 assets, 0 changes, 0 Telegram). Watchers 18, GREEN 16.
+- **CLOSED, proof = his W2 paste (18:52:49 to 19:05:42 UTC):** the Windows box holds the corrected
+  `offsite_pull.ps1` (PowerShell 5.1.26100 parsed it), the task ended 0, `brotherbot-20261216-2222.dump` copied
+  and verified, two dumps held, receipt written 19:05:40.
+- **CLOSED, proof = his T1, T2, T3 pastes (Terminal, 19:35 to 19:38 UTC):** build `2.40.0 48e2e1f`, 4440 checks,
+  0 FAIL, four gates PASS; the Terminal serves the radar row ANSWERED / LIVE, 29 measured, 11 rows.
+- **OPEN 1 — a NIGHT of the backup task is NOT SEEN** (23:10 UTC). The W2 run ended 0 with no "note:" line, so the
+  new `Ask-Door` path (a bad ssh exit with a proven answer) has NOT run on the box. Read with S0: the receipt
+  must name the dump of the night before. The Linux side of the W2 receipt was not read either.
+- **OPEN 2 — the radar is NOT VALIDATED** (unchanged from the entry of 16:59 UTC): hand-set thresholds, no
+  outcome study. At both readings almost every attention row was MOVING (5 of 5 in R3; all 10 printed of 11 in T3); one
+  PREPARING (SILVER, his strip paste). Whether the EARLY states come before moves is the question the feed in
+  `early_move:memory` exists to answer; nobody has read it.
+- **OPEN 3 — the radar's age against its own limit.** Stored 115 s before R3 and 168 s before T3; it reads STALE
+  (and lists nothing) past 240 s. The sweeps ran 32 to 101 s. A slow sweep could blank the strip: NOT SEEN
+  happening, not measured over a day. No limit was moved.
+- **OPEN 4 — the first `early_move` Telegram message: NOT SEEN.** ON for every approved user by default; cap 30 a
+  day, cooldown 180 min (his decisions, entry of 16:59 UTC).
+- **OPEN 5 — NOT KNOWN:** why the metal EA and the crypto EA both hung up at 15:17:10 UTC (Windows side); why
+  that box's ssh.exe (OpenSSH 9.5) sometimes ends with an access violation; Crypto Hunter's first scan heartbeat
+  after the recreate (only "loop up" was read).
+- **UNCHANGED, not faults to fix here:** `mt5_outside_witness` RED 7 of 310 (43, 27, 7 over three runs; which 7
+  NOT SEEN); `shared_signal_ids` AMBER.
+- **READ, nothing asked of us:** the Terminal's `docs/MESSAGE_TO_PLATFORM_2026-12-17.md` (2.38.0 to 2.39.1; three
+  reviewer points for his decision: stale DXY in entry scoring, calendar `actual` not sent, no tick time).
+- **Faults of this window's own blocks, each cost a paste:** R1 read 80 lines after a Traceback (too few); T2
+  asked the Terminal without its key (401) and its FAIL filter caught NOTE and GATE PASS lines.
+
 ## 2026-12-17 (radar window, 17:51 UTC) — HIS WORD: "CAN SOLVE THAT THEN MERGE SO ONE TIME WILL UPDATE ALL". FIVE LINES OF S0 READ CLOSER (S0, R1, R2, W1). **LAST NIGHT'S BACKUP IS NOT ON THE SECOND SERVER (cause found, fixed in the repo).**
 
 The blocks are in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`. His pastes: S0 17:21:57 UTC, R1 17:42:14 UTC, R2 after
@@ -33,7 +73,7 @@ it, W1 18:04:02 UTC. This entry was last written at 18:11 UTC.
 - **A fault of this window's own block:** R1 read 80 lines after each Traceback; the traces are longer, so the
   error line was missing and a second block (R2) was needed.
 
-## 2026-12-17 (radar window, 16:59 UTC) — 5.289 BUILT ON HIS WORD: ASSET RADAR (`early-move-v1`). **NOT MERGED, NOT DEPLOYED.**
+## 2026-12-17 (radar window, 16:59 UTC) — 5.289 BUILT ON HIS WORD: ASSET RADAR (`early-move-v1`). (Merged and on the box since: the first entry of this file. Open 1 and Open 5 below are closed there.)
 
 - **His word, 17 Dec:** "SignalMesh Early-Move Radar V1 … show on toolbar area because maybe i only see silver
   chart but dot asset move 10% … Maybe also possible send telegram massage", then "after done then give me update
