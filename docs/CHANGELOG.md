@@ -6,8 +6,14 @@
 the radar (Iron Rule 1). Built on Shyam's word of 17 Dec 2026 ("SignalMesh Early-Move Radar V1 … show on toolbar
 area because maybe i only see silver chart but dot asset move 10% … also possible send telegram massage").
 
-No update line is written here: it is given after block S0 (docs/START_HERE.md) is pasted back and read
-(LIVE BEFORE COMMAND). The release restarts `app` and `sweeper`.
+Update block U1 (Linux box). Written after his S0, R1 and R2 pastes of 17 Dec (17:21 to about 17:47 UTC: branch
+`claude/quirky-davinci-8wvfxd`, head `1990d79`, app and sweeper 5.288) and run here against stand-in commands on
+the good path and a stop path. It restarts `app` and `sweeper`, RECREATES `cryptohunter` (his word of 17 Dec; its
+container was the one of 22 Oct), and applies the trade-link plan `bc5b7d4e69` read in R1 (refused by the tool if
+a row changed since):
+
+    cd /srv/brotherbot && echo "== U1: update the box to 5.289 (RESTARTS app and sweeper, RECREATES cryptohunter), then correct the three trade links ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running $v   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.288" ] || [ "$v" = "5.289" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.289"' app/version.py && grep -q 'function Ask-Door' scripts/offsite_pull.ps1 && docker compose build --no-cache app && docker compose build sweeper cryptohunter && docker compose up -d app sweeper cryptohunter && sleep 90 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  cryptohunter $(docker compose exec -T cryptohunter python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the three trade links: plan bc5b7d4e69, refused if a row changed since it was read --" ; docker compose exec -T app python -m scripts.repair_trade_links --apply bc5b7d4e69 --actor shyam < /dev/null 2>&1 | cut -c1-300 | head -n 14 ; echo "-- 3 the radar's first reading --" ; docker compose exec -T app python -c $'from collections import Counter\nfrom app.database import SessionLocal\nfrom app.services import early_move as E\ndb = SessionLocal()\ntry:\n    v = E.view(db)\n    print("radar", v.get("radar_state"), " as of", v.get("as_of"), " age s", v.get("snap_age_s"), " measured", v.get("measured"), " unknown", len(v.get("unknown") or []), " attention", len(v.get("attention") or []), " telegram today", v.get("alerts_today"))\n    print("states:", dict(Counter(a.get("state") for a in v.get("assets") or [])))\n    print("attention:", ", ".join(str(x) for x in (v.get("attention") or [])[:12]) or "none")\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-300 | tail -n 6 ; echo "-- 4 the crypto hunter's first lines after the recreate --" ; docker compose logs --since 3m --no-log-prefix cryptohunter 2>&1 < /dev/null | tail -n 3 | cut -c1-170 ; echo "Traceback lines since the restart: app $(docker compose logs --since 3m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 3m sweeper 2>&1 < /dev/null | grep -acF Traceback)  cryptohunter $(docker compose logs --since 3m cryptohunter 2>&1 < /dev/null | grep -acF Traceback)" ; echo "== U1 done ==" ; } || echo "== U1 STOPPED: a check or a step above failed; nothing after it ran =="
+
 
 - **Also in this release (his word of 17 Dec, "can solve that then merge so one time will update all"):** a
   sender that hangs up before its body arrives is ONE warning line (`brotherbot.hangup`: method and path), not
@@ -15,6 +21,15 @@ No update line is written here: it is given after block S0 (docs/START_HERE.md) 
   `tests/test_sender_hangup_5289.py`). Read on the box in blocks R1 and R2: the six Traceback lines of 24 hours
   were one moment, 15:17:10 UTC, the metal EA's and the crypto EA's posts cut by their sender. Only
   `ClientDisconnect` is renamed; every other fault is logged as before.
+- **Also in this release — the Windows backup pull (`scripts/offsite_pull.ps1`, served at
+  `/downloads/offsite-pull.ps1`).** The first night of the task (16 Dec 23:10 UTC) copied nothing: ssh.exe
+  delivered `last` whole and then ended with exit -1073741819 while closing its socket, and the script read the
+  exit code as a failed read (blocks R2 and W1). Now every call goes through `Ask-Door`: a bad exit with an
+  answer PROVEN by its own content is taken and written down (`last`: one whole JSON object; `get`: the sha256
+  computed there equals ours; `receipt`: the door answered "receipt stored"); an unproven answer is asked for
+  again, 3 times in all, 20 s apart. The sha256 guard and the three FAILED lines are unchanged
+  (`tests/test_offsite_pull_5289.py`). Run under PowerShell 7.4.6 with a stand-in ssh, nine cases; NOT run on
+  Windows PowerShell 5.1 before the box. The Windows box must fetch the new file after the update (its own block).
 - **What.** For every symbol the platform holds 15m candles for, on CLOSED bars only, six kinds of evidence, each
   ON, off or NOT MEASURED: volatility compression (market-state-v1 percentiles, behaviour-v1's thresholds),
   an untaken prior-day or Asia high/low within 0.5 ATR, untaken equal highs/lows, momentum preparation (tick

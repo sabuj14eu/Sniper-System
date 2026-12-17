@@ -1,17 +1,22 @@
-## 2026-12-17 (radar window, 17:51 UTC) — HIS WORD: "CAN SOLVE THAT THEN MERGE SO ONE TIME WILL UPDATE ALL". FIVE LINES OF S0 READ CLOSER (S0, R1, R2). **LAST NIGHT'S BACKUP IS NOT ON THE SECOND SERVER.**
+## 2026-12-17 (radar window, 17:51 UTC) — HIS WORD: "CAN SOLVE THAT THEN MERGE SO ONE TIME WILL UPDATE ALL". FIVE LINES OF S0 READ CLOSER (S0, R1, R2, W1). **LAST NIGHT'S BACKUP IS NOT ON THE SECOND SERVER (cause found, fixed in the repo).**
 
-The blocks are in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`. His pastes: S0 17:21:57 UTC, R1 17:42:14 UTC, R2 after it.
+The blocks are in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`. His pastes: S0 17:21:57 UTC, R1 17:42:14 UTC, R2 after
+it, W1 18:04:02 UTC. This entry was last written at 18:11 UTC.
 
 - **Box, witnessed (S0):** branch `claude/quirky-davinci-8wvfxd`, head `1990d79`, app and sweeper 5.288; watchers
   18, GREEN 15 (`shared_signal_ids` AMBER, `mt5_outside_witness` RED 7 of 310, `trade_links` RED 3 of 236); disk
   88 G free. The box's time zone is Europe/Berlin (R2) — the item of 16 Dec that asked for it is answered.
-- **OPEN, A REAL FAULT — the off-server backup pull of 16 Dec did not copy.** The door's own log: the Windows box
-  asked `last` at 23:10:12 UTC; no `get` finished, no receipt, no later call, no door left running. The receipt
-  still names `brotherbot-20261215-2222.dump`; the watcher `backup_freshness` stays GREEN because that older copy
-  is still held and matches (it turns AMBER only after two nights). In the door's whole log ONE copy ever
-  finished: the hand run of 16 Dec 11:57 UTC (334 s). A copy by the scheduled task has NEVER been seen. Cause
-  NOT KNOWN; block W1 (Windows, read-only) reads `offsite.log`, the task's result and the files held. The door
-  writes its `get` line only when a copy ENDS, so a cut copy leaves no line on the Linux side: not changed here.
+- **CAUSE FOUND (W1, his paste 18:04:02 UTC), FIXED IN THE REPO, NOT ON EITHER BOX — the off-server backup pull
+  of 16 Dec did not copy.** The Windows task ran at 23:10:01 UTC and ended with result 1. Its own log: `FAILED:
+  LAST.json could not be read … (exit -1073741819): close - IO is still pending on closed socket`. That exit is an
+  access violation of ssh.exe while it closed; LAST.json had arrived whole (355 bytes there, 355 in the door's
+  log). The script believed the exit code and stopped; the task does not start again on an exit code. Three hand
+  runs the same day ended 0, so it does not happen every time. 5.289 changes `scripts/offsite_pull.ps1`
+  (CHANGELOG). **OPEN:** (1) after the platform update the Windows box fetches the new file, checks its sha256,
+  has PowerShell 5.1 PARSE it, and runs the task once — block W2, not written until the update is witnessed;
+  (2) a NIGHT by the task is still NOT SEEN; (3) why this ssh.exe (OpenSSH 9.5) ends that way: NOT KNOWN, bot
+  side's box. Until (1), last night's dump is on one server only; `backup_freshness` reads GREEN on the older
+  copy and turns AMBER after two nights — it did not say so, and that is how it was built (not changed here).
 - **CLOSED IN THE REPO, not on the box — the six Traceback lines of 24 hours.** One moment, 15:17:10 UTC: the
   metal EA's and the crypto EA's posts cut by their sender (`ClientDisconnect` at `webhooks.py` 1440 and 1471).
   5.289 names a hang-up in one warning line. Why both EAs hung up in that second (Windows side): NOT KNOWN.

@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.289
-Last checked: 2026-12-17 17:51 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
+Last checked: 2026-12-17 18:20 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -60,7 +60,7 @@ and you correct this page in the same commit.
 7. **A secret in chat or in the repo.** Never: `.env`, tokens, passwords, API keys, the Windows box's address, the
    account registry. The only logins that may be written are 52834417 and 52901228.
 8. **A subset of the tests before a commit.** `rm -f .env test_brotherbot.db`, then the FULL `pytest -q`, one
-   process at a time, about 7.5 minutes. Last count: 3146 passed, 50 skipped (in the first 90 minutes of a UTC day
+   process at a time, about 7.5 minutes. Last count: 3149 passed, 50 skipped (in the first 90 minutes of a UTC day
    one fewer passes and one more is skipped). A lower count is a finding.
 9. **Half a release.** A release moves FOUR lines together: `app/version.py`, the heading in `docs/CHANGELOG.md`,
    line 225 of `tests/test_crypto_hunter_5185_investment_replay.py`, and the version line of this page.
