@@ -1,3 +1,28 @@
+## 5.288 — Trading Academy: study progress on the Practice tab, kept in the reader's own browser
+
+**Display only. No schema change, no migration, nothing written to the database, no new route.** Nothing here
+touches a signal, order, lane, gate or risk value (Iron Rule 1). Built on Shyam's word of 17 Dec 2026 ("Build
+progress 5.288"), after he asked how to know his study progress.
+
+- **What.** A "My progress" panel above each practice question: per section A–E, how many questions answered and
+  what share of the section, how many right on the first try, and the questions whose latest try was wrong
+  ("My mistakes", each a link). A **Continue** button goes to the question after the last one answered. **Reset
+  progress** clears it after a confirmation.
+- **Kept in the browser (localStorage, key `academyProgress.v1`).** The server stores nothing about answers and
+  sends nothing back; another browser or phone keeps its own progress. This replaces 5.287's per-tab tally.
+- **Honest counting.** A question counts as right only on the first try. An answer looked at before trying never
+  counts as right, and the panel says how many were looked at. A section with under 20 answered says "too few to
+  judge" (the book's own evidence floor). Opening a page never moves Continue; only an answer or a reveal does.
+- **How the page tells the browser what happened.** The question box carries `data-section`, `data-next`, and
+  `data-correct` (after a pick) or `data-revealed` (after Show answer). The answer itself is still absent from the
+  page until asked for. All text the script writes is set as text, never as HTML.
+- **Witnessed here** in Chromium with the real bank (book commit `c6dd4cf`): a wrong first try, a right retry
+  (stays not-right, leaves the mistakes list), an answer looked at first then picked right (not counted right),
+  Continue moving to the next question, and Reset clearing everything.
+- **Tests.** `tests/test_academy_progress_5288.py` (4): the panel and its data, the marks after pick / wrong /
+  reveal, the last question has no next, and nothing about answers is posted back.
+- **Deploy.** Code only: pull, rebuild app, restart app.
+
 ## 5.287 — Trading Academy: a Practice tab — the book's own questions, one at a time, the answer shown only when asked for
 
 **Display only. No schema change, no migration, nothing written to the database.** Nothing here reads or writes a

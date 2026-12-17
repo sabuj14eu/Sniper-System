@@ -197,15 +197,29 @@
   {% endfor %}
 </div>
 <p class="text-xs text-slate-500 mb-4">{{ p_total }} questions from the book's own question bank{% if p_skipped %} · {{ p_skipped }} skipped (not in the bank's shape){% endif %}.
-  Answers are computed by the book's generator; charts are SIMULATED, not market data. This is practice, not trading advice.
-  <span id="p-tally" class="ml-1 text-slate-400"></span></p>
+  Answers are computed by the book's generator; charts are SIMULATED, not market data. This is practice, not trading advice.</p>
+
+{# 5.288 — progress, kept in THIS browser only (localStorage); the server stores nothing about answers #}
+<section id="p-progress" data-counts='{{ p_counts|tojson }}' data-current="{{ p_section }}"
+         class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 mb-5">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <div><h2 class="text-sm font-semibold text-white">My progress</h2>
+      <p class="text-xs text-slate-500">Saved in this browser only — another browser or phone keeps its own. A question counts as right only on the first try; an answer shown before trying never counts as right.</p></div>
+    <div class="flex gap-2">
+      <a id="p-continue" hidden class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 hover:bg-amber-400" href="#">Continue</a>
+      <button id="p-reset" type="button" class="px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700">Reset progress</button>
+    </div>
+  </div>
+  <div id="p-sections" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-5"></div>
+  <div id="p-mistakes" class="mt-3 text-xs text-slate-400"></div>
+</section>
 
 {% if not p_q %}
 <p class="text-sm text-slate-400">No questions in this section.</p>
 {% else %}
 {% set qurl = '/admin/academy/practice?section=' ~ p_section ~ '&q=' ~ (p_q.id|urlencode) %}
-<section class="rounded-2xl border border-slate-800 bg-slate-900 p-6" data-qid="{{ p_q.id }}"
-         {% if p_pick is not none %}data-correct="{{ 'yes' if p_correct else 'no' }}"{% endif %}>
+<section class="rounded-2xl border border-slate-800 bg-slate-900 p-6" data-qid="{{ p_q.id }}" data-section="{{ p_section }}" data-next="{{ p_next or '' }}"
+         {% if p_pick is not none %}data-correct="{{ 'yes' if p_correct else 'no' }}"{% elif p_show %}data-revealed="1"{% endif %}>
   <div class="flex items-center justify-between gap-3 mb-3 text-xs text-slate-400">
     <span><code class="text-slate-300">{{ p_q.id }}</code> · question {{ p_pos }} of {{ p_len }}{% if p_q.difficulty %} · difficulty {{ p_q.difficulty }}{% endif %}</span>
     <span class="flex gap-2">
@@ -250,17 +264,73 @@
 </section>
 {% endif %}
 <script>
-  // This session's tally lives in this browser tab only (sessionStorage); nothing is sent or stored on the server.
+  // 5.288 — study progress in THIS browser (localStorage). Nothing is sent to or stored on the server.
+  // Per question: s = section, first = right on the first try (an answer shown before trying is never right),
+  // last = the latest try. "at" = the question after the last one answered, for Continue (opening a page never moves it).
   (function () {
-    var key = 'academyPractice', box = document.querySelector('[data-qid]'), t = {};
-    try { t = JSON.parse(sessionStorage.getItem(key) || '{}'); } catch (e) { t = {}; }
-    if (box && box.dataset.correct && !(box.dataset.qid in t)) {
-      t[box.dataset.qid] = box.dataset.correct === 'yes';
-      try { sessionStorage.setItem(key, JSON.stringify(t)); } catch (e) {}
+    var KEY = 'academyProgress.v1', BASE = '/admin/academy/practice';
+    var panel = document.getElementById('p-progress'); if (!panel) return;
+    var counts = {}; try { counts = JSON.parse(panel.dataset.counts || '{}'); } catch (e) { counts = {}; }
+    var st = {}; try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { st = {}; }
+    if (!st || typeof st !== 'object') st = {};
+    if (!st.q || typeof st.q !== 'object') st.q = {};
+    var box = document.querySelector('[data-qid]');
+    if (box) {
+      var id = box.dataset.qid, sec = box.dataset.section, r = st.q[id] || {};
+      r.s = sec;
+      if (box.dataset.correct) {
+        var ok = box.dataset.correct === 'yes';
+        if (r.first === undefined) r.first = r.rev ? false : ok;
+        r.last = ok; r.t = Date.now(); st.q[id] = r;
+        st.at = { s: sec, q: box.dataset.next || id };
+      } else if (box.dataset.revealed) {
+        if (r.first === undefined) r.rev = true;
+        r.t = Date.now(); st.q[id] = r;
+        st.at = { s: sec, q: box.dataset.next || id };
+      }
+      try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
     }
-    var ids = Object.keys(t), right = ids.filter(function (k) { return t[k]; }).length;
-    var el = document.getElementById('p-tally');
-    if (el && ids.length) { el.textContent = '· this session: ' + right + ' right, ' + (ids.length - right) + ' wrong (first try per question)'; }
+    function link(s, q) { return BASE + '?section=' + encodeURIComponent(s) + '&q=' + encodeURIComponent(q); }
+    function el(tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; }
+    var grid = document.getElementById('p-sections'), ids = Object.keys(st.q);
+    Object.keys(counts).forEach(function (k) {
+      var mine = ids.filter(function (i) { return st.q[i] && st.q[i].s === k; });
+      var done = mine.filter(function (i) { return st.q[i].first !== undefined; });
+      var right = done.filter(function (i) { return st.q[i].first === true; }).length;
+      var shown = mine.filter(function (i) { return st.q[i].rev && st.q[i].first === undefined; }).length;
+      var total = counts[k] || 0, pct = total ? Math.round(100 * done.length / total) : 0;
+      var c = el('div', 'rounded-xl border p-3 ' + (k === panel.dataset.current ? 'border-amber-500' : 'border-slate-800') + ' bg-slate-950');
+      c.dataset.sectionCard = k;
+      c.appendChild(el('div', 'text-xs font-semibold text-slate-200', 'Section ' + k));
+      c.appendChild(el('div', 'text-xs text-slate-400 mt-1', done.length + ' of ' + total + ' answered (' + pct + '%)'));
+      var bar = el('div', 'h-1.5 rounded bg-slate-800 mt-1 overflow-hidden'), fill = el('div', 'h-full bg-amber-500');
+      fill.style.width = pct + '%'; bar.appendChild(fill); c.appendChild(bar);
+      var line = done.length ? right + ' right first try (' + Math.round(100 * right / done.length) + '%)' : 'not started';
+      if (done.length && done.length < 20) line += ' — too few to judge';
+      c.appendChild(el('div', 'text-xs mt-1 ' + (done.length ? 'text-slate-200' : 'text-slate-500'), line));
+      if (shown) c.appendChild(el('div', 'text-xs text-slate-500', shown + ' answer(s) looked at without trying'));
+      grid.appendChild(c);
+    });
+    var wrong = ids.filter(function (i) { return st.q[i] && st.q[i].last === false && counts[st.q[i].s] !== undefined; }).sort();
+    var m = document.getElementById('p-mistakes');
+    if (wrong.length) {
+      m.appendChild(el('span', 'text-rose-300 font-semibold', 'My mistakes (' + wrong.length + '), latest try wrong — practise these: '));
+      wrong.slice(0, 40).forEach(function (i) {
+        var a = el('a', 'inline-block mr-2 underline text-slate-300 hover:text-white', i); a.href = link(st.q[i].s, i); m.appendChild(a);
+      });
+      if (wrong.length > 40) m.appendChild(el('span', '', '+' + (wrong.length - 40) + ' more'));
+    } else {
+      m.textContent = ids.length ? 'No mistakes waiting: every latest try was right.' : 'No answers saved yet in this browser.';
+    }
+    var cont = document.getElementById('p-continue');
+    if (st.at && counts[st.at.s] !== undefined && typeof st.at.q === 'string' && !(box && box.dataset.qid === st.at.q)) {
+      cont.href = link(st.at.s, st.at.q); cont.textContent = 'Continue: ' + st.at.q; cont.hidden = false;
+    }
+    document.getElementById('p-reset').addEventListener('click', function () {
+      if (!confirm('Clear all practice progress saved in this browser?')) return;
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      location.href = BASE + '?section=' + encodeURIComponent(panel.dataset.current || 'A');
+    });
   })();
 </script>
 {% endif %}
