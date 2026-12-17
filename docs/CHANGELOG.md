@@ -9,6 +9,12 @@ area because maybe i only see silver chart but dot asset move 10% … also possi
 No update line is written here: it is given after block S0 (docs/START_HERE.md) is pasted back and read
 (LIVE BEFORE COMMAND). The release restarts `app` and `sweeper`.
 
+- **Also in this release (his word of 17 Dec, "can solve that then merge so one time will update all"):** a
+  sender that hangs up before its body arrives is ONE warning line (`brotherbot.hangup`: method and path), not
+  an "Exception in ASGI application" with a Traceback (`app/main.py`, `sender_hangup_handler`;
+  `tests/test_sender_hangup_5289.py`). Read on the box in blocks R1 and R2: the six Traceback lines of 24 hours
+  were one moment, 15:17:10 UTC, the metal EA's and the crypto EA's posts cut by their sender. Only
+  `ClientDisconnect` is renamed; every other fault is logged as before.
 - **What.** For every symbol the platform holds 15m candles for, on CLOSED bars only, six kinds of evidence, each
   ON, off or NOT MEASURED: volatility compression (market-state-v1 percentiles, behaviour-v1's thresholds),
   an untaken prior-day or Asia high/low within 0.5 ATR, untaken equal highs/lows, momentum preparation (tick

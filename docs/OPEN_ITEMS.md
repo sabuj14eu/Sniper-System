@@ -1,3 +1,33 @@
+## 2026-12-17 (radar window, 17:51 UTC) — HIS WORD: "CAN SOLVE THAT THEN MERGE SO ONE TIME WILL UPDATE ALL". FIVE LINES OF S0 READ CLOSER (S0, R1, R2). **LAST NIGHT'S BACKUP IS NOT ON THE SECOND SERVER.**
+
+The blocks are in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`. His pastes: S0 17:21:57 UTC, R1 17:42:14 UTC, R2 after it.
+
+- **Box, witnessed (S0):** branch `claude/quirky-davinci-8wvfxd`, head `1990d79`, app and sweeper 5.288; watchers
+  18, GREEN 15 (`shared_signal_ids` AMBER, `mt5_outside_witness` RED 7 of 310, `trade_links` RED 3 of 236); disk
+  88 G free. The box's time zone is Europe/Berlin (R2) — the item of 16 Dec that asked for it is answered.
+- **OPEN, A REAL FAULT — the off-server backup pull of 16 Dec did not copy.** The door's own log: the Windows box
+  asked `last` at 23:10:12 UTC; no `get` finished, no receipt, no later call, no door left running. The receipt
+  still names `brotherbot-20261215-2222.dump`; the watcher `backup_freshness` stays GREEN because that older copy
+  is still held and matches (it turns AMBER only after two nights). In the door's whole log ONE copy ever
+  finished: the hand run of 16 Dec 11:57 UTC (334 s). A copy by the scheduled task has NEVER been seen. Cause
+  NOT KNOWN; block W1 (Windows, read-only) reads `offsite.log`, the task's result and the files held. The door
+  writes its `get` line only when a copy ENDS, so a cut copy leaves no line on the Linux side: not changed here.
+- **CLOSED IN THE REPO, not on the box — the six Traceback lines of 24 hours.** One moment, 15:17:10 UTC: the
+  metal EA's and the crypto EA's posts cut by their sender (`ClientDisconnect` at `webhooks.py` 1440 and 1471).
+  5.289 names a hang-up in one warning line. Why both EAs hung up in that second (Windows side): NOT KNOWN.
+- **READY, in the update command on his word — `trade_links`.** Plan read in R1: UNLINK three closed trades on
+  52901228 (tickets 1968376617, 1970266786, 1982513719), digest `bc5b7d4e69`. The tool refuses if the rows
+  changed since. Proof after: the watcher GREEN on its next run.
+- **READY, in the update command on his word — Crypto Hunter's container.** Created 22 Oct 17:52 UTC, code 5.185,
+  label "unhealthy" from a check it cannot answer; 288 scans in 24 h, all COMPLETE. Its own folder last changed
+  22 Oct 17:40 UTC, so a recreate brings the shared code (`app.services.notify`, `app.database`) to today's and
+  drops the label. Proof after: `docker compose ps`, its version, a scan heartbeat after the recreate.
+- **NOT A FAULT TO FIX — `mt5_outside_witness` RED.** 43, 27, 7 of 310 over three runs; recorded reason: VIX and
+  DXY bars of the contract before the 15 Dec rename, until the windows pass. Which 7 series: NOT SEEN (Windows
+  side). No limit was moved.
+- **A fault of this window's own block:** R1 read 80 lines after each Traceback; the traces are longer, so the
+  error line was missing and a second block (R2) was needed.
+
 ## 2026-12-17 (radar window, 16:59 UTC) — 5.289 BUILT ON HIS WORD: ASSET RADAR (`early-move-v1`). **NOT MERGED, NOT DEPLOYED.**
 
 - **His word, 17 Dec:** "SignalMesh Early-Move Radar V1 … show on toolbar area because maybe i only see silver
