@@ -78,7 +78,7 @@ def admin_dashboard(request: Request, db: Session = Depends(get_db), user: User 
     recent_signals = db.query(Signal).order_by(Signal.created_at.desc()).limit(8).all()
     # UI-02 (v5.240): the badge is judged from the heartbeat, not the stored word.
     return _page(request, "dashboard", user, "dashboard", stats=stats, nodes=nodes,
-                 health=public_status.judge_rows(nodes, now),
+                 health=public_status.judge_rows(nodes, now), services=_services_panel(db),
                  recent_signals=recent_signals, pending_rows=_pending_rows(db))
 
 
@@ -1075,13 +1075,36 @@ def _sweeper_line(db) -> tuple[str, str, str]:
         return "UNKNOWN", "yellow", f"could not be read: {type(exc).__name__}"
 
 
-@router.get("/services")
-def service_map(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
-    """Master service map across all three boxes. Live rows use the same
-    truths Data Health uses (heartbeats, stream ages); rows without a
-    heartbeat say NOT MONITORED — never a fake green (Iron Rule 5).
-    Topology is read from the real configs (docker-compose.yml,
-    sniper-bot.service, the VPS scheduled task), not guessed."""
+def _hunter_line(db, which: str) -> tuple[str, str, str]:
+    """v5.291 — a hunter's status from the heartbeat rows it writes itself (its own `service_health`, its own
+    limits and its own words). Never asked of the service: the platform ages the rows the service wrote. The app
+    container's own "enabled" setting is NOT read here: it lags the service's (seen on the box, 5.166)."""
+    try:
+        now = utcnow()
+        if which == "crypto":
+            from cryptohunter.health import service_health
+
+            h = service_health(db, now)
+            state, scan = h["service"]["state"], h["jobs"]["scan"]
+        else:
+            from stockhunter.health import service_health
+
+            h = service_health(db, now)
+            state, scan = h["state"], h["jobs"]["scan"]
+        age = scan.get("age_min")
+        why = ("its scan job never wrote a heartbeat" if age is None
+               else f"last scan heartbeat {age:.0f} min ago ({scan.get('status') or 'no status'}), its own limit {scan.get('limit_min'):.0f} min")
+        if scan.get("detail"):
+            why += f" · {scan['detail']}"
+        return state, {"LIVE": "green", "IDLE": "yellow", "PAUSED": "yellow"}.get(state, "red"), why
+    except Exception as exc:                     # noqa: BLE001 — a status line never breaks the page
+        return "UNKNOWN", "yellow", f"could not be read: {type(exc).__name__}"
+
+
+def _service_map(db: Session) -> dict:
+    """The rows of the Master Service Map (the body of the /services route until v5.291, moved here unchanged so
+    that the dashboard's "Server status" panel reads the SAME rows instead of the five seed rows of
+    `server_nodes`, which nothing ever wrote a heartbeat to)."""
     from datetime import timezone as _tz
 
     from sqlalchemy import text
@@ -1132,6 +1155,11 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
             "reachable-over-HTTPS is not a health check (Iron Rule 5); watch cert expiry externally"),
         row("sweeper (own process)", "platform", "offline alerts, risk stops, scan outcomes",
             "db", *_sweeper_line(db)),
+        # v5.291 — the two hunters run as their own containers and write their own heartbeat rows; the map did not list them
+        row("cryptohunter (own process)", "platform", "Crypto Hunter: scans closed 5m candles, alerts by Telegram",
+            "db, market data provider", *_hunter_line(db, "crypto")),
+        row("stockhunter (own process)", "platform", "Stock Hunter: scans in the US session, alerts by Telegram",
+            "db, market data provider", *_hunter_line(db, "stock")),
     ]
 
     # -- Contabo: bot boxes (systemd unit read from the v7 repo) ------------
@@ -1298,9 +1326,46 @@ def service_map(request: Request, db: Session = Depends(get_db), user: User = De
         "Risk authority is the council/bot — the platform displays and audits risk; it never calculates lots.",
     ]
 
-    return _page(request, "services", user, "services",
-                 platform_rows=platform_rows, bots_rows=bots_rows, vps_rows=vps_rows,
-                 conflicts=conflicts, guarantees=guarantees)
+    return {"platform_rows": platform_rows, "bots_rows": bots_rows, "vps_rows": vps_rows,
+            "conflicts": conflicts, "guarantees": guarantees}
+
+
+@router.get("/services")
+def service_map(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """Master service map across all three boxes. Live rows use the same
+    truths Data Health uses (heartbeats, stream ages); rows without a
+    heartbeat say NOT MONITORED — never a fake green (Iron Rule 5).
+    Topology is read from the real configs (docker-compose.yml,
+    sniper-bot.service, the VPS scheduled task), not guessed."""
+    return _page(request, "services", user, "services", **_service_map(db))
+
+
+_PANEL_BAD_WORDS = ("STALE", "DOWN", "NEVER", "NEVER SEEN")
+_PANEL_RECORD_WORDS = ("INTENDED",)
+
+
+def _services_panel(db: Session) -> dict:
+    """v5.291 — the dashboard's "Server status" panel. Shyam, 19 Dec 2026, reading it: "0 of 5 nodes reporting ok
+    … 5 STALE … but system maybe working". It was: the five rows are the development seeder's (`scripts/seed.py`,
+    run once on 2026-07-25 17:51 UTC) and no code path has ever written a node heartbeat, so the panel was true
+    about rows that never were a server and silent about every service that runs. The panel now lists the
+    Service Map's rows, each with its own evidence, and counts them by what that evidence says. A row without a
+    health signal is counted as that, never as up."""
+    try:
+        m = _service_map(db)
+    except Exception as exc:                     # noqa: BLE001 — the dashboard is not lost to its status panel
+        return {"rows": [], "read": False, "why": f"the service map could not be read: {type(exc).__name__}",
+                "up": 0, "no_signal": 0, "bad": 0, "total": 0}
+    rows = ([dict(r, box="platform stack") for r in m["platform_rows"]] + [dict(r, box="trading brains") for r in m["bots_rows"]]
+            + [dict(r, box="Windows VPS") for r in m["vps_rows"]])
+    for r in rows:
+        # Three kinds, from the row's own colour and word. A STALE reporter is yellow on the map and is still "stale" here;
+        # INTENDED is green on the map and is a dated record of how the box is set up, not a signal read now.
+        r["kind"] = ("bad" if r["color"] == "red" or r["status"] in _PANEL_BAD_WORDS
+                     else "up" if r["color"] == "green" and r["status"] not in _PANEL_RECORD_WORDS else "no_signal")
+    return {"rows": rows, "read": True, "why": "", "total": len(rows),
+            "up": sum(r["kind"] == "up" for r in rows), "no_signal": sum(r["kind"] == "no_signal" for r in rows),
+            "bad": sum(r["kind"] == "bad" for r in rows)}
 
 
 # --- super admin -----------------------------------------------------------

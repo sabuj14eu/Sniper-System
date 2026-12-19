@@ -1,3 +1,38 @@
+## 2026-12-19 (radar window, 22:27 UTC) — 5.291 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: ADMIN "SERVER STATUS" LISTS THE REAL SERVICES. (Record PR 217 of 17 Dec was still an open draft; this work rides on the same branch.)
+
+His words, 19 Dec 22:15 UTC, with the panel pasted: "solve Server status … 0 of 5 nodes reporting ok … 5 STALE …
+but system maybe working." The cause was on file since 6 Dec (window O, below): five seed rows, no writer.
+What 5.291 does is in docs/CHANGELOG.md (top entry). **The open choice of 6 Dec is answered by a third way:**
+the panel shows the Service Map's rows and keeps the node rows under a fold named "a list, not a status";
+no row is moved.
+
+- **OPEN 1 — NOT ON THE BOX.** Merge only on his word; then a guarded block (restarts `app` only: no sweeper
+  code changed) and his eyes on `/admin`.
+- **OPEN 2 — WHAT THE PANEL SAYS ON THE BOX IS NOT KNOWN.** Here it was looked at on a scratch database, where
+  nothing runs. On the box each row must be read once: above all the two hunters' rows (first time on a status
+  page) and "v18 council brain", whose rule is "a signal mirrored in the last 24 market hours" — the map's own.
+- **OPEN 3 — THE PUBLIC `/status` PAGE STILL SHOWS THE FIVE SEED ROWS AS STALE.** Not changed: what the public
+  may see is his decision. Choices: three plain rows (web, database, sweeper) from the same evidence, or nothing.
+- **OPEN 4 — THE FIVE ROWS STILL EXIST** in `server_nodes`. Removing them is a move of real rows: his word and a
+  live witness first; the quarantine tool does not cover nodes.
+- **OPEN 5 — TWO TESTS FAIL ON A SATURDAY, ON THE UNCHANGED HEAD TOO** (found 19 Dec 22:27 UTC, a Saturday):
+  `tests/test_audit_se01_5240.py::test_d_missing_candles_are_not_ready` and `::test_d_no_candles_at_all_in_the_window`
+  answer READY where they expect WAIT. Witnessed on a clean checkout of head `9eac662` before any 5.291 line. They passed
+  on 17 Dec (a Thursday). Cause BY READING, NOT PROVEN: the tests build their bars at the real clock and
+  `plan_validity` reads the market calendar, so on a weekend no bar is "missing". Whether that is only a test that needs a
+  fixed clock, or a plan that can read READY over a weekend with no bars, is NOT KNOWN and must be read before it is
+  called harmless. NOT touched (a test is never changed to get green). Full run with 5.291: 3158 passed, 50 skipped,
+  these 2 failed. **The pull request's checks will be red until a weekday run.**
+- **OPEN 6 — HIS ASK OF 19 Dec, NOT BUILT:** "we have /sources card and terminal have all indicator so possible to see
+  what is performance all those indicator." State by reading the code: the Terminal's Forecast Journal already counts
+  every study per method version / symbol / timeframe (recorded, finished, TP1, TP2, SL first, R; `journal.stats`,
+  served at the Terminal's `/api/terminal/journal`); the platform's Sources page shows SENDERS (v18, the EAs) and does
+  not read that. To show them there the platform must read the Terminal's journal figures (it already pulls
+  `/api/terminal/v18/signals` once a minute) and print one card per study with n and the Evidence Law label. A build on
+  both sides, to be ordered by name; no figure is proven below 20 finished, about 100 to judge.
+- The OPEN points of the 17 Dec entries below stand: his eyes on the radar strip, the MOVING threshold, the
+  night run of the backup task (NOT READ since 16 Dec).
+
 ## 2026-12-17 (radar window, 21:24 UTC) — **5.290 IS MERGED AND ON THE BOX, WITNESSED. TERMINAL 2.40.1 IS ON THE BOX; ITS ACCEPTANCE RUN REPORTED 1 FAIL (a trade's profit, not the radar).** (The 20:13 entry below was written before.)
 
 Merged 20:37 UTC on his word "Merge both and give command . using credit" (PR 216, merge `f1943cd`; Terminal PR 77,
