@@ -23,6 +23,12 @@ no row is moved.
   fixed clock, or a plan that can read READY over a weekend with no bars, is NOT KNOWN and must be read before it is
   called harmless. NOT touched (a test is never changed to get green). Full run with 5.291: 3158 passed, 50 skipped,
   these 2 failed. **The pull request's checks will be red until a weekday run.**
+  **Read at 23:00 UTC, same day:** the cause is `terminal_v18._gap_ok`, which `plan_validity.stop_check` uses: a gap of
+  up to 3 days that CONTAINS A SATURDAY is "the weekend" and is not a hole. The two tests delete made-up bars at the real
+  clock, so on a Saturday their hole is excused. The rule is deliberate (a market has a weekend). **But it also excuses a
+  real hole that begins BEFORE the Friday close** (a reporter that died on Friday afternoon reads as "weekend" until
+  Monday): a blind spot of that rule, pre-existing, NOT changed — audit-area code, his word item by item. The tests need
+  a fixed weekday clock; not done here.
 - **OPEN 6 — HIS ASK OF 19 Dec, NOT BUILT:** "we have /sources card and terminal have all indicator so possible to see
   what is performance all those indicator." State by reading the code: the Terminal's Forecast Journal already counts
   every study per method version / symbol / timeframe (recorded, finished, TP1, TP2, SL first, R; `journal.stats`,
@@ -30,6 +36,12 @@ no row is moved.
   not read that. To show them there the platform must read the Terminal's journal figures (it already pulls
   `/api/terminal/v18/signals` once a minute) and print one card per study with n and the Evidence Law label. A build on
   both sides, to be ordered by name; no figure is proven below 20 finished, about 100 to judge.
+- **TERMINAL, FOR THIS SIDE TO KNOW:** Terminal 2.41.0 (Strategy 7 `sweep-ifvg-v1` for US100 / US30 / US500 on 1m and 5m,
+  and the acceptance check's trades fix) was MERGED 19 Dec 23:00 UTC on his word "so can merge if done all work"
+  (DESKTOPINTERFACE PR 78, merge `127c5fa`), NOT on its box yet. Once it runs, its recorder asks about 6 more candle
+  series a minute (the 1m and 5m bars of the three indices). His T6 paste (box clock 22:52:20 UTC): the three indices
+  each store 1m, 5m, 15m, 30m, 1h, 4h, 1d; US500's newest 1m bar was 21:54 UTC on 18 Dec (STALE) against 21:59 for
+  US100 and US30 — cause NOT KNOWN, this side's reporter to read.
 - The OPEN points of the 17 Dec entries below stand: his eyes on the radar strip, the MOVING threshold, the
   night run of the backup task (NOT READ since 16 Dec).
 

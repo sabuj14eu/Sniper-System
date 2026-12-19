@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.291
-Last checked: 2026-12-19 22:27 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
+Last checked: 2026-12-19 23:02 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
