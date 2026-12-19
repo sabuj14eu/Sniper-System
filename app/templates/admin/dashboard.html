@@ -17,7 +17,26 @@
 </div>
 <div class="grid lg:grid-cols-2 gap-6">
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-    <h3 class="font-semibold text-white mb-3">Server status <a class="text-xs text-brand float-right" href="/admin/servers">manage →</a></h3>
+    <h3 class="font-semibold text-white mb-3">Server status <a class="text-xs text-brand float-right" href="/admin/services">service map →</a></h3>
+    {# v5.291: the services that really run, each with its own evidence (the Service Map's rows, admin._service_map).
+       A row without a health signal is counted as that, never as up. The registered node rows are kept below,
+       named for what they are: a list nothing writes a heartbeat to. #}
+    {% if services.read %}
+    <p class="text-xs text-slate-400 mb-2" data-service-summary>{{ services.up }} of {{ services.total }} services show a live signal now · {{ services.no_signal }} without a health signal, quiet, paused or a record · {{ services.bad }} down, stale or never seen. As of {{ health.as_of }}.</p>
+    {% for r in services.rows %}
+    <div class="border-b border-slate-800 py-1.5 text-sm" data-service="{{ r.name }}" data-kind="{{ r.kind }}">
+      <span class="flex justify-between items-baseline gap-3">
+        <span><span class="inline-block w-2 h-2 rounded-full {{ 'bg-emerald-400' if r.kind == 'up' else 'bg-rose-500' if r.kind == 'bad' else 'bg-slate-500' }}"></span>
+          {{ r.name }} <span class="text-[10px] text-slate-600 uppercase">{{ r.box }}</span></span>
+        <b class="text-xs whitespace-nowrap {{ 'text-emerald-400' if r.kind == 'up' else 'text-rose-400' if r.kind == 'bad' else 'text-slate-300' }}">{{ r.status }}</b></span>
+      <span class="text-xs text-slate-500 block pl-4">{{ r.why | truncate(170) }}</span>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="text-xs text-amber-400 mb-2" data-service-summary>NOT READ: {{ services.why }}. Nothing is claimed about any service.</p>
+    {% endif %}
+    <details class="mt-3">
+    <summary class="text-xs text-slate-400 cursor-pointer">Registered node rows: {{ health.summary.total }} — a list, not a status. Nothing on the platform writes a node heartbeat, so STALE or UNKNOWN here says nothing about a service. <a class="text-brand" href="/admin/servers">manage →</a></summary>
     {# UI-02 (v5.240): rows are judged by services/public_status — a stored
        word is shown only beside a heartbeat reported inside the window; the
        summary line is counted from the judged states, never the stored words. #}
@@ -30,6 +49,7 @@
       <span class="flex items-center gap-3 text-xs text-slate-500"><span>{{ h.detail }}</span>{{ badge(h.label, h.tone) }}</span>
     </div>
     {% else %}<p class="text-slate-500 text-sm">No nodes registered.</p>{% endfor %}
+    </details>
   </div>
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
     <h3 class="font-semibold text-white mb-3">Recent signals <a class="text-xs text-brand float-right" href="/admin/engine">engine →</a></h3>

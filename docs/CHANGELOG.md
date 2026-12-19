@@ -1,3 +1,33 @@
+## 5.291 — ADMIN "SERVER STATUS" LISTS THE SERVICES THAT REALLY RUN, not five seed rows
+
+**No schema change, no migration. No row is written, moved or deleted.** Built on Shyam's word of 19 Dec 2026,
+reading the panel on the box at 22:15 UTC: "0 of 5 nodes reporting ok on a heartbeat … 5 STALE … last heartbeat
+147 d 4 h ago (2026-07-25 17:51 UTC) … but system maybe working."
+
+The panel was true about the wrong thing. Its five rows (`contabo-app-1`, `contabo-brain`, `redis-1`,
+`pg-primary`, `worker-1`) are the development seeder's (`scripts/seed.py`, run once at that minute); no code path
+has ever written a node heartbeat (recorded as open on 6 Dec, window O). So it read STALE for rows that never
+were a server and said nothing about any service that runs.
+
+- **The panel now lists the Master Service Map's own rows** (`admin._service_map`, the body of `/admin/services`
+  moved into a function, unchanged): app, db, redis, nginx, sweeper, the two bots' streams, each MT5 reporter —
+  each with the evidence the map already used. One truth, two pages.
+- **The two hunters are on the map** (`_hunter_line`): `cryptohunter` and `stockhunter`, judged by the heartbeat
+  rows they write themselves, with their own limits and words (their `service_health`). They were on no status
+  page before.
+- **Counted by what the evidence says, three kinds:** a live signal now · no health signal, quiet, paused or a
+  record · down, stale or never seen. `redis` (NOT CONSUMED) and `nginx` (NOT MONITORED) are never "up"; a STALE
+  reporter is "stale" although the map paints it yellow; the green row INTENDED is a dated record, not a signal.
+- **The registered node rows are still on the page**, under a fold that names them: "a list, not a status.
+  Nothing on the platform writes a node heartbeat". Their judging (audit correction UI-02) is untouched.
+- If the map cannot be read the panel says NOT READ and claims nothing; the dashboard still renders.
+
+NOT changed, and said so: the PUBLIC `/status` page still prints the five seed rows as STALE to anyone. What it
+should show to the public is his decision (the map's rows carry logins and box details that do not belong
+there). The five rows themselves are not removed: `scripts/quarantine_seed` never touches nodes, by its own rule.
+
+`tests/test_server_status_5291.py` (7 tests). Looked at in a browser on a scratch database. NOT on the box.
+
 ## 5.290 — THE ASSET RADAR STRIP CAN BE READ: the changes stand still, a colour says one thing, the early stages come first
 
 **No schema change, no migration.** No threshold, state rule, Telegram rule or stored row is changed: `RANK`,
@@ -27,8 +57,12 @@ the indices all moved) is a THRESHOLD question. A threshold is not moved as a si
 docs/OPEN_ITEMS.md with the radar's validation.
 
 Looked at in a browser on a scratch database with a stand-in list shaped like his paste, at 1500 px and 900 px.
-NOT on the box. The update restarts `app` and `sweeper`; its block is written only after the box is read (LIVE
-BEFORE COMMAND) and only after his word "merge".
+
+Merged 17 Dec 20:37 UTC on his word ("Merge both and give command"). Update block U2 (restarts `app` and
+`sweeper` only) is in docs/BLOCKS_2026-12-17_RADAR_WINDOW.md. It was given without an S0 before it, to save his
+credit: it reads branch, running version and head itself and stops before the pull if they differ. His paste
+(about 20:45 UTC): app 5.290, sweeper 5.290, head `f1943cd`, radar LIVE, 29 measured, 0 Traceback lines.
+`cryptohunter` and `stockhunter` were not restarted and run the 5.289 image; nothing in them changed.
 
 ## 5.289 — ASSET RADAR (`early-move-v1`): which market is getting ready to move, on every page and by Telegram
 
