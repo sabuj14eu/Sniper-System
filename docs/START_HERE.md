@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.291
-Last checked: 2026-12-19 23:02 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
+Last checked: 2026-12-19 23:50 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -88,7 +88,9 @@ and you correct this page in the same commit.
   head `f4a147a`, radar LIVE with 29 measured · his U1 and R3 pastes, 17 Dec 18:37 and 18:45 UTC.
   5.290 IS on the box (the radar strip stands still; stage and direction colours; early stages first): app and
   sweeper 5.290, head `f1943cd` · his U2 paste, 17 Dec about 20:45 UTC. cryptohunter and stockhunter: 5.289 image.
-  Repo 5.291 (admin "Server status" lists the Service Map's real rows, not the five seed rows) is NOT on the box.
+  5.291 IS on the box (admin "Server status" lists the Service Map's rows, not the five seed rows): app 5.291,
+  head `991cd13`, panel 8 live · 5 no signal · 0 bad of 13 · his U3 paste, 19 Dec between 23:16 and 23:43 UTC.
+  sweeper still runs the 5.290 image (U3 restarts `app` only; no sweeper code changed).
 - Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`, app 5.284, sweeper 5.284,
   head `b1d011f` · his D13 paste, 16 Dec about 13:27 UTC. Since R2 (16:58 UTC) the checkout is at `3d742ab`
   (documents, tests, one script); the running image is still 5.284. Repo 5.285 and 5.286 (the plan table; the

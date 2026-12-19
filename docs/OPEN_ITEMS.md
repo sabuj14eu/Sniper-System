@@ -6,11 +6,14 @@ What 5.291 does is in docs/CHANGELOG.md (top entry). **The open choice of 6 Dec 
 the panel shows the Service Map's rows and keeps the node rows under a fold named "a list, not a status";
 no row is moved.
 
-- **OPEN 1 — NOT ON THE BOX.** Merge only on his word; then a guarded block (restarts `app` only: no sweeper
-  code changed) and his eyes on `/admin`.
-- **OPEN 2 — WHAT THE PANEL SAYS ON THE BOX IS NOT KNOWN.** Here it was looked at on a scratch database, where
-  nothing runs. On the box each row must be read once: above all the two hunters' rows (first time on a status
-  page) and "v18 council brain", whose rule is "a signal mirrored in the last 24 market hours" — the map's own.
+- **OPEN 1 — CLOSED 19 Dec: 5.291 IS ON THE BOX.** Merged on his word ("so can merge if done all work",
+  23:10 UTC, with OPEN 5's two tests red); his U3 paste, between 23:16 and 23:43 UTC (the clock line was not in
+  the paste): app 5.291, head `991cd13`, app healthy, 0 Traceback lines. sweeper keeps the 5.290 image (no
+  sweeper code changed). Block: docs/BLOCKS_2026-12-17_RADAR_WINDOW.md, U3.
+- **OPEN 2 — CLOSED 19 Dec, IN PART: THE PANEL WAS READ ON THE BOX** (U3, the app's own `_services_panel`):
+  read True · 8 live · 5 no signal · 0 down/stale/never of 13. cryptohunter LIVE, stockhunter IDLE (a weekend),
+  v18 council brain PRODUCING, sniper-bot.service PRODUCING, redis NOT CONSUMED, nginx NOT MONITORED.
+  **His eyes on `/admin`: NOT SEEN.** Whether IDLE on a market day is right for stockhunter: NOT KNOWN.
 - **OPEN 3 — THE PUBLIC `/status` PAGE STILL SHOWS THE FIVE SEED ROWS AS STALE.** Not changed: what the public
   may see is his decision. Choices: three plain rows (web, database, sweeper) from the same evidence, or nothing.
 - **OPEN 4 — THE FIVE ROWS STILL EXIST** in `server_nodes`. Removing them is a move of real rows: his word and a
@@ -36,6 +39,9 @@ no row is moved.
   not read that. To show them there the platform must read the Terminal's journal figures (it already pulls
   `/api/terminal/v18/signals` once a minute) and print one card per study with n and the Evidence Law label. A build on
   both sides, to be ordered by name; no figure is proven below 20 finished, about 100 to judge.
+  **19 Dec, later:** he then asked for "one command … just need summary" and "or add this forecast Journal top". Answered on the
+  TERMINAL side, not here: block T9 (read-only) and Terminal 2.41.1, a per-study table at the top of its Forecast
+  Journal (a draft, NOT merged, NOT on the box). The platform's Sources page is still NOT changed and nothing here reads the journal.
 - **TERMINAL, FOR THIS SIDE TO KNOW:** Terminal 2.41.0 (Strategy 7 `sweep-ifvg-v1` for US100 / US30 / US500 on 1m and 5m,
   and the acceptance check's trades fix) was MERGED 19 Dec 23:00 UTC on his word "so can merge if done all work"
   (DESKTOPINTERFACE PR 78, merge `127c5fa`), NOT on its box yet. Once it runs, its recorder asks about 6 more candle
