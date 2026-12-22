@@ -247,3 +247,18 @@ of the merge; three points of sections 4, 5 and 7 change.
 **What changes in section 7:** P1-3 backup night SEEN (off-site still open) · P1-2 disk is urgent to READ, 13 GB a
 week · P0-2 witnessed on both boxes · new P1-13: the Windows box restarts by itself and its normal load is not read.
 
+## 10. DEPLOYMENT VERIFIED (his U5 paste, 22 Dec about 23:14 UTC) — P0-1 IS CLOSED
+
+Merged on his word at 23:01 UTC (merge commit `d8378bf`); block U5 run by him; its print, read back:
+- `app 5.293  sweeper 5.293  head d8378bf`; app healthy, both up 4 minutes; Traceback lines since the restart: app 0, sweeper 0.
+- **The new guard works on the box:** `snapshot_writers` GREEN, ran 23:14:11 UTC, "sweeper 5.293 · every sweep-warmed row
+  was written by version 5.293 or is being replaced" (two rows of 5.292, `evidence-lab` and `hits-14`, named as being
+  replaced). Server status line: "version 5.293, the same as this app".
+- **The Source cards are refreshed by the sweeper:** `snapshot:source-cards written by 5.293 · 215 s old`.
+- Radar LIVE, watching 14, measured 21, market closed 0, **not measured 9** (it was 1 at 21:05 UTC). At 23:14 UTC several
+  markets are in their daily break, which the radar does not know (P2-1); whether that is the whole reason: NOT KNOWN.
+- NOT MEASURED still: the Source cards' compute seconds and the sweeper's memory after some hours on the box (P1-7).
+
+**So 5.293 as a release is DONE: built, tested, merged, on the box, its guard seen GREEN there.** What section 8 says
+about the system stands unchanged: P0-2 (real money on `C:\MT5_real`, his ruling) and the P1 list, with the disk now first.
+

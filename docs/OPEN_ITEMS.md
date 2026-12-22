@@ -1,3 +1,11 @@
+## 2026-12-22 (radar window, 23:17 UTC) — **5.293 IS ON THE BOX, WITNESSED** (his U5 paste, about 23:14 UTC): app 5.293, sweeper 5.293, head `d8378bf`, `snapshot_writers` GREEN, source-cards written by 5.293
+
+Read in `docs/ACCEPTANCE_5293.md`, section 10. Terminal 2.42.0 is merged (`ae89d33`), NOT on its box: block T15 given
+23:18 UTC, pasted back NOT YET. Still owed, in this order: (1) his ruling on real money against "DEMO ONLY";
+(2) the disk read (13 GB in 7 days, cause NOT KNOWN) — block D1 not written yet; (3) the Windows box's CPU in a normal
+hour; (4) off-site backup: the script says NOT CONFIGURED, the Windows pull NOT READ; (5) radar "not measured 9" at
+23:14 UTC — daily break or a fault: NOT KNOWN; (6) the Source cards' compute seconds and the sweeper's memory on the box.
+
 ## 2026-12-22 (radar window, 22:50 UTC) — HIS A1 AND W1 PASTES READ; ON HIS WORD "if all ok then Merge" 5.293 IS MERGED (the pull request's merge commit), **NOT ON THE BOX until U5 is pasted back**
 
 Read in full in `docs/ACCEPTANCE_5293.md`, section 9. What must not be lost:

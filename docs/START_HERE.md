@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.293
-Last checked: 2026-12-22 21:55 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
+Last checked: 2026-12-22 23:17 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -93,9 +93,9 @@ and you correct this page in the same commit.
   sweeper still runs the 5.290 image: U3 restarted `app` only, AND THAT WAS A FAULT — a snapshot row written by
   another version is never served, so for three days the web workers computed their own copies (CHANGELOG 5.292).
   **app and sweeper are restarted TOGETHER on every update, also when no sweeper code changed.**
-  5.292 IS on the box (radar "market closed"; the sweeper refreshes the desk cells): app AND sweeper 5.292, head
-  `ff3d491` · his U4 paste, 22 Dec about 21:05 UTC. Repo 5.293 (source cards refreshed by the sweeper; watcher
-  `snapshot_writers` and VERSION SPLIT on Server status; a test on every update block) is NOT on the box.
+  5.293 IS on the box (source cards refreshed by the sweeper; watcher `snapshot_writers`, VERSION SPLIT on Server
+  status; a test on every update block): app AND sweeper 5.293, head `d8378bf`, the watcher GREEN · his U5 paste,
+  22 Dec about 23:14 UTC.
 - Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`, app 5.284, sweeper 5.284,
   head `b1d011f` · his D13 paste, 16 Dec about 13:27 UTC. Since R2 (16:58 UTC) the checkout is at `3d742ab`
   (documents, tests, one script); the running image is still 5.284. Repo 5.285 and 5.286 (the plan table; the
