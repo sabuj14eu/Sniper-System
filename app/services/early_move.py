@@ -26,6 +26,10 @@ States, v1 constants:
   QUIET            anything less
   UNKNOWN          fewer than 200 closed bars, or the bars are stale on the market clock. UNKNOWN is never QUIET
                    and never attention (Freshness Law).
+                   A CLOSED MARKET IS UNKNOWN TOO (v5.292): from Friday 22:00 to Sunday 22:00 UTC a 24/5 market
+                   is not read at all — the market clock freezes at the close, so Friday's last stage would
+                   otherwise be shown as now for two days. It is listed as "market closed" with the time it
+                   reopens, counted apart from "not measured", and its alert memory waits for the reopen.
 Direction is stated only when structure is directional and momentum does not contradict it; otherwise it is
 "unconfirmed". For MOVING it is the measured sign of the move.
 
@@ -309,8 +313,8 @@ def _structure(bars: list, atr: float, symbol: str | None = None) -> dict:
     return _ev("structure", bool(lean), f"15m {state}" + _fvg_note(bars, atr, symbol), lean=lean, state=state)
 
 
-def _unknown(symbol: str, reason: str, bars: int = 0, bar_ts=None) -> dict:
-    return {"symbol": symbol, "group": group_of(symbol), "state": UNKNOWN, "rank": RANK[UNKNOWN],
+def _unknown(symbol: str, reason: str, bars: int = 0, bar_ts=None, closed: bool = False) -> dict:
+    return {"symbol": symbol, "group": group_of(symbol), "state": UNKNOWN, "rank": RANK[UNKNOWN], "closed": closed,
             "reason": reason, "bars": bars, "bar_ts": _iso(bar_ts), "moving": False, "direction": None,
             "direction_note": "", "evidence": [], "n_on": 0, "price": None, "price_text": "", "change_pct": None, "atr": None,
             "summary": reason}
@@ -423,7 +427,9 @@ def board(measured: dict[str, dict], now: datetime | None = None) -> dict:
         (unknown if a["state"] == UNKNOWN else assets).append(a)
     assets.sort(key=lambda a: (SHOW_ORDER.get(a["state"], 9), -a["n_on"], -abs(a["change_pct"] or 0.0), a["symbol"]))
     return {"rule": RULE, "tf": TF, "as_of": now.isoformat(), "assets": assets,
-            "unknown": [{"symbol": u["symbol"], "reason": u["reason"], "bar_ts": u["bar_ts"]} for u in unknown],
+            "unknown": [{"symbol": u["symbol"], "reason": u["reason"], "bar_ts": u["bar_ts"],
+                         "closed": bool(u.get("closed"))} for u in unknown],
+            "closed": sum(1 for u in unknown if u.get("closed")),
             "attention": [a["symbol"] for a in assets if a["rank"] >= ATTENTION_RANK],
             "measured": len(assets), "authority": AUTHORITY,
             "thresholds": {"prox_atr": PROX_ATR, "eq_atr": EQ_ATR, "eq_window": EQ_WINDOW, "vol_ratio": VOL_RATIO,
@@ -456,7 +462,7 @@ def measure_symbol(db: Session, symbol: str, now: datetime | None = None) -> dic
     from app.models.trading import Candle
     from app.services.bar_clock import bar_age
     from app.services.market_state import BASELINE_BARS
-    from app.services.market_time import closed_only, market_reference_time
+    from app.services.market_time import closed_only, market_reference_time, market_status
     from app.services.scanner import STALE_BARS
 
     now = aware(now) if now else datetime.now(timezone.utc)
@@ -468,6 +474,14 @@ def measure_symbol(db: Session, symbol: str, now: datetime | None = None) -> dic
     if not head:
         return _unknown(symbol, "no closed 15m candle stored")
     newest = aware(head[-1].ts)
+    mkt = market_status(symbol, now)
+    if not mkt["open"]:
+        # v5.292 — Shyam, 22 Dec 2026: "Asset radar do not understand weekend or market closed". The market clock
+        # below FREEZES at Friday's close, so Friday's last bar stayed "fresh" and its stage was shown, as now, until
+        # Sunday night. A closed market cannot be early, preparing or moving: it is not measured, and it says why.
+        return _unknown(symbol, f"market closed — weekend; reopens in about {mkt['reopens_in']} (approximate). The newest "
+                                f"closed 15m bar opened {newest:%d %b %H:%M} UTC: a reading at the close is not a reading now",
+                        bar_ts=newest, closed=True)
     ref = market_reference_time(symbol, now)
     clock = bar_age(newest, TF, ref, stale_bars=STALE_BARS)
     if not clock["fresh"]:
@@ -574,6 +588,9 @@ def reconcile(db: Session, b: dict, now: datetime | None = None) -> dict:
     first = not mem["seeded"]
     current = {a["symbol"]: a for a in b.get("assets", [])}
     for u in b.get("unknown", []):
+        if u.get("closed"):
+            continue                                  # v5.292 — a closed market is not a transition: its memory waits for the reopen,
+                                                      # so a market that opens already moving still rings, and one that reopens as it closed does not
         current[u["symbol"]] = {"symbol": u["symbol"], "state": UNKNOWN, "rank": RANK[UNKNOWN]}
     for sym, a in current.items():
         prev = mem["symbols"].get(sym)
@@ -644,7 +661,7 @@ def view(db: Session, feed_n: int = 40) -> dict:
     if b is None:
         st = SNAP.status()
         return {"rule": RULE, "radar_state": st["state"], "error": st.get("error", ""), "assets": [],
-                "unknown": [], "attention": [], "measured": 0, "feed": [], "authority": AUTHORITY,
+                "unknown": [], "closed": 0, "attention": [], "measured": 0, "feed": [], "authority": AUTHORITY,
                 "snap_age_s": None, "as_of": None}
     mem = _mem_load(db)
     stale = b.get("snap_age_s", 0) > 2 * SNAP_TTL_S
@@ -667,4 +684,5 @@ def strip(db: Session) -> dict:
             for a in v["assets"] if a["symbol"] in set(v["attention"])]
     return {"rule": RULE, "radar_state": v["radar_state"], "as_of": v["as_of"], "snap_age_s": v["snap_age_s"],
             "attention": rows, "watching": len(rows), "measured": v["measured"], "unknown": len(v["unknown"]),
+            "closed": sum(1 for u in v["unknown"] if u.get("closed")),
             "feed": v["feed"], "authority": AUTHORITY}

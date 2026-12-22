@@ -290,7 +290,8 @@ d.addEventListener('toggle',function(){st[g]=d.open;try{localStorage.setItem('bb
     head.className = 'text-slate-400 whitespace-nowrap';
     head.textContent = d.watching + ' watching'
       + (d.watching ? ' (' + (d.watching - moving) + ' before a move · ' + moving + ' already moving)' : '')
-      + ' · ' + d.measured + ' measured' + (d.unknown ? ' · ' + d.unknown + ' not measured' : '') + ' · ' + hhmm(d.as_of) + ' UTC';
+      + ' · ' + d.measured + ' measured' + (d.closed ? ' · ' + d.closed + ' market closed' : '')
+      + ((d.unknown - (d.closed || 0)) > 0 ? ' · ' + (d.unknown - (d.closed || 0)) + ' not measured' : '') + ' · ' + hhmm(d.as_of) + ' UTC';
     d.attention.slice(0, MAX_CHIPS).forEach(function (a) {
       var c = el('a', 'px-2 py-0.5 rounded border whitespace-nowrap ' + (FRAME[a.state] || 'border-slate-700 text-slate-300'), '');
       c.appendChild(el('b', 'text-slate-100', a.symbol));

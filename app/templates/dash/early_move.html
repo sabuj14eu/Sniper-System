@@ -25,7 +25,7 @@
 {% endif %}
 
 {% if radar.assets %}
-<p class="text-[11px] text-slate-500 mb-2">Computed {{ (radar.as_of or '')[:16] | replace('T', ' ') }} UTC · {{ radar.snap_age_s }} s ago · {{ radar.measured }} measured · {{ radar.unknown | length }} not measured · Telegram alerts today: {{ radar.alerts_today }} of {{ radar.thresholds.max_alerts_per_day }}</p>
+<p class="text-[11px] text-slate-500 mb-2">Computed {{ (radar.as_of or '')[:16] | replace('T', ' ') }} UTC · {{ radar.snap_age_s }} s ago · {{ radar.measured }} measured{% if radar.closed %} · {{ radar.closed }} market closed{% endif %} · {{ (radar.unknown | length) - (radar.closed or 0) }} not measured · Telegram alerts today: {{ radar.alerts_today }} of {{ radar.thresholds.max_alerts_per_day }}</p>
 <div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl mb-6">
 <table class="w-full text-sm">
   <thead class="text-[11px] uppercase text-slate-500 border-b border-slate-800">
@@ -57,10 +57,17 @@
 </div>
 {% endif %}
 
-{% if radar.unknown %}
+{% set closed_rows = radar.unknown | selectattr('closed') | list %}{% set unread_rows = radar.unknown | rejectattr('closed') | list %}
+{% if closed_rows %}
+<h2 class="text-sm font-semibold text-slate-300 mb-2" data-radar-closed="{{ closed_rows | length }}">Market closed — not read: a reading at the close is not a reading now</h2>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-6 text-xs text-slate-400 space-y-1">
+  {% for u in closed_rows %}<div><b class="text-slate-300">{{ u.symbol }}</b> — {{ u.reason }}</div>{% endfor %}
+</div>
+{% endif %}
+{% if unread_rows %}
 <h2 class="text-sm font-semibold text-slate-300 mb-2">Not measured — UNKNOWN, never QUIET</h2>
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-6 text-xs text-slate-400 space-y-1">
-  {% for u in radar.unknown %}<div><b class="text-slate-300">{{ u.symbol }}</b> — {{ u.reason }}</div>{% endfor %}
+  {% for u in unread_rows %}<div><b class="text-slate-300">{{ u.symbol }}</b> — {{ u.reason }}</div>{% endfor %}
 </div>
 {% endif %}
 

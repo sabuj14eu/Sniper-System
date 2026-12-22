@@ -314,6 +314,24 @@ def timed(sample_s: float = 1.0):
                         ", ".join(f"{k} {v:.0f} s" for k, v in where) or "not sampled")
 
 
+def register_warmed_snapshots() -> None:
+    """Put every snapshot the sweep warms into the registry of THIS process. `warm_all` warms what is
+    registered, and a snapshot registers itself when its module is imported — so a module nobody imports
+    here is never warmed here.
+
+    v5.292 — `lane_cells` was missing from this list. It was never needed while the sweep ran inside a web
+    worker (every router was imported there). Since 5.236 the sweep is its own process and imports only what a
+    sweep imports: the history cells (`lane-cells`, `lane-cells-v2`) were warmed only after some sweep step
+    happened to reach `desk.lane_history` — an accident of what the market held, not a schedule. Until then
+    each web worker computed its own copy when its copy passed twice the TTL (20 minutes), while the desk said
+    "refreshed about every 10 minutes". No TTL, no rule and no number is changed: this names who refreshes."""
+    import app.services.hits_snapshot  # noqa: F401 — registers hits-14
+    import app.services.macro_engine_snapshot  # noqa: F401 — registers macro-engine (v5.136)
+    from app.services import evidence_lab  # noqa: F401 — registers evidence-lab
+    import app.services.early_move  # noqa: F401 — registers early-move (v5.289)
+    import app.services.lane_cells  # noqa: F401 — registers lane-cells and lane-cells-v2 (v5.292)
+
+
 def run_sweep(db: Session) -> dict:
     from app.services.outcomes import compute_outcomes
 
@@ -418,12 +436,9 @@ def run_sweep(db: Session) -> dict:
     # v5.125 — the whole lab, off the request path: kick a recompute when
     # the snapshot is older than its TTL (never blocks the sweep)
     try:
-        import app.services.hits_snapshot  # noqa: F401 — registers hits-14
-        import app.services.macro_engine_snapshot  # noqa: F401 — registers macro-engine (v5.136)
-        from app.services import evidence_lab  # noqa: F401 — registers evidence-lab
-        import app.services.early_move  # noqa: F401 — registers early-move (v5.289)
         from app.services.snapshots import warm_all
 
+        register_warmed_snapshots()
         warm_all(db)
     except Exception:
         log.exception("evidence lab warm failed")

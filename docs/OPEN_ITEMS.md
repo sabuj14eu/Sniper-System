@@ -1,3 +1,35 @@
+## 2026-12-22 (radar window, 19:15 UTC) — 5.292 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: THE RADAR AND A CLOSED MARKET
+
+His words, 22 Dec about 19:06 UTC: "i did not get any massage Strategy 7 and Asset radder do not understand weekend
+or market closed maybe." The radar half is the platform's and is in docs/CHANGELOG.md (top entry): a closed market
+was shown with Friday's stage all weekend; now it reads "market closed". The Strategy 7 half is the Terminal's.
+
+- **OPEN A — NOT ON THE BOX.** Merge only on his word; then a guarded block that restarts app AND sweeper.
+- **OPEN B — WHAT HE SAW IS NOT SEEN.** The fault was found in the code and shown by a test, not on his screen.
+  The first weekend after the update (26-27 Dec) is the witness: the strip should read "N market closed".
+- **OPEN C — HOLIDAYS AND THE DAILY BREAK ARE NOT KNOWN TO THE RADAR.** `market_status` is the approximate
+  global week. On 25 Dec the 24/5 markets will read "not measured" once their bars go stale, not "market closed".
+  Not built: a holiday calendar is its own piece of work and his decision.
+- **OPEN D — DID THE RADAR EVER RING FOR A CLOSED MARKET? NOT KNOWN.** The code allowed it (cross-asset evidence
+  is recomputed each pass). The `early_move` notifications of 19-20 Dec on the box would say; not read.
+- **THE CELLS THAT WERE 14 TO 20 MINUTES OLD (his T11 and T12 pastes, 22 Dec): CAUSE FOUND, by an agent on his word
+  "solve platform side sir with agent".** Two causes, both in docs/CHANGELOG.md (5.292, "Also in 5.292"):
+  (1) since 5.236 the sweeper never imported `lane_cells` on purpose, so the "every 10 minutes" refresh ran only by
+  accident — FIXED in 5.292 (`sweeper.register_warmed_snapshots`); (2) **this window's own block U3 of 19 Dec
+  restarted `app` only**, leaving app 5.291 beside sweeper 5.290, and a snapshot row of another version is never
+  served — so each of the 4 web workers ran its own 20-minute cycle and two reads disagreed. Which of the two held at
+  18:50 UTC is NOT KNOWN; the update block for 5.292 restarts both and prints both versions.
+- **OPEN E — `source-cards` HAS THE SAME FAULT** (declared sweep-warmed, never imported by the sweeper; 0 computes in
+  the sweeper's log of 6 Dec). One import, but a new standing load on the sweeper: his decision. NOT built.
+- **OPEN F — NOTHING WATCHES FOR "app and sweeper on different versions".** A check that goes AMBER when a snapshot
+  row's writer version is not the reader's would have shown this on 19 Dec. Proposed, NOT built.
+- **OPEN G — HOW LONG A CELLS COMPUTE TAKES ON THE BOX, AND ITS MEMORY: NOT MEASURED.** The sweeper now computes both
+  cell snapshots every 10 minutes from its first sweep (it already did by accident on 6 Dec: 6 computes in 72 min).
+- **TERMINAL, FOR THIS SIDE TO KNOW (22 Dec):** Terminal 2.41.1 is on its box (his T11 paste, 19:05 UTC). Its
+  Strategy 7 sent no Telegram message on 22 Dec because a 1m call reaches its recorder later than one 1m bar — the
+  Terminal's own design fault, fixed there in 2.41.2 (messages on 5m only). Its acceptance check now compares the
+  cells sentence word for word with the age apart: one minute may tick, two is a FAIL.
+
 ## 2026-12-19 (radar window, 22:27 UTC) — 5.291 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: ADMIN "SERVER STATUS" LISTS THE REAL SERVICES. (Record PR 217 of 17 Dec was still an open draft; this work rides on the same branch.)
 
 His words, 19 Dec 22:15 UTC, with the panel pasted: "solve Server status … 0 of 5 nodes reporting ok … 5 STALE …
@@ -6,11 +38,14 @@ What 5.291 does is in docs/CHANGELOG.md (top entry). **The open choice of 6 Dec 
 the panel shows the Service Map's rows and keeps the node rows under a fold named "a list, not a status";
 no row is moved.
 
-- **OPEN 1 — NOT ON THE BOX.** Merge only on his word; then a guarded block (restarts `app` only: no sweeper
-  code changed) and his eyes on `/admin`.
-- **OPEN 2 — WHAT THE PANEL SAYS ON THE BOX IS NOT KNOWN.** Here it was looked at on a scratch database, where
-  nothing runs. On the box each row must be read once: above all the two hunters' rows (first time on a status
-  page) and "v18 council brain", whose rule is "a signal mirrored in the last 24 market hours" — the map's own.
+- **OPEN 1 — CLOSED 19 Dec: 5.291 IS ON THE BOX.** Merged on his word ("so can merge if done all work",
+  23:10 UTC, with OPEN 5's two tests red); his U3 paste, between 23:16 and 23:43 UTC (the clock line was not in
+  the paste): app 5.291, head `991cd13`, app healthy, 0 Traceback lines. sweeper keeps the 5.290 image (no
+  sweeper code changed). Block: docs/BLOCKS_2026-12-17_RADAR_WINDOW.md, U3.
+- **OPEN 2 — CLOSED 19 Dec, IN PART: THE PANEL WAS READ ON THE BOX** (U3, the app's own `_services_panel`):
+  read True · 8 live · 5 no signal · 0 down/stale/never of 13. cryptohunter LIVE, stockhunter IDLE (a weekend),
+  v18 council brain PRODUCING, sniper-bot.service PRODUCING, redis NOT CONSUMED, nginx NOT MONITORED.
+  **His eyes on `/admin`: NOT SEEN.** Whether IDLE on a market day is right for stockhunter: NOT KNOWN.
 - **OPEN 3 — THE PUBLIC `/status` PAGE STILL SHOWS THE FIVE SEED ROWS AS STALE.** Not changed: what the public
   may see is his decision. Choices: three plain rows (web, database, sweeper) from the same evidence, or nothing.
 - **OPEN 4 — THE FIVE ROWS STILL EXIST** in `server_nodes`. Removing them is a move of real rows: his word and a
@@ -36,6 +71,9 @@ no row is moved.
   not read that. To show them there the platform must read the Terminal's journal figures (it already pulls
   `/api/terminal/v18/signals` once a minute) and print one card per study with n and the Evidence Law label. A build on
   both sides, to be ordered by name; no figure is proven below 20 finished, about 100 to judge.
+  **19 Dec, later:** he then asked for "one command … just need summary" and "or add this forecast Journal top". Answered on the
+  TERMINAL side, not here: block T9 (read-only) and Terminal 2.41.1, a per-study table at the top of its Forecast
+  Journal (a draft, NOT merged, NOT on the box). The platform's Sources page is still NOT changed and nothing here reads the journal.
 - **TERMINAL, FOR THIS SIDE TO KNOW:** Terminal 2.41.0 (Strategy 7 `sweep-ifvg-v1` for US100 / US30 / US500 on 1m and 5m,
   and the acceptance check's trades fix) was MERGED 19 Dec 23:00 UTC on his word "so can merge if done all work"
   (DESKTOPINTERFACE PR 78, merge `127c5fa`), NOT on its box yet. Once it runs, its recorder asks about 6 more candle
