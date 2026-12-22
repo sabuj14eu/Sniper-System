@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
-Repo version when this page was last checked: 5.292
-Last checked: 2026-12-22 20:40 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
+Repo version when this page was last checked: 5.293
+Last checked: 2026-12-22 21:55 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -60,7 +60,7 @@ and you correct this page in the same commit.
 7. **A secret in chat or in the repo.** Never: `.env`, tokens, passwords, API keys, the Windows box's address, the
    account registry. The only logins that may be written are 52834417 and 52901228.
 8. **A subset of the tests before a commit.** `rm -f .env test_brotherbot.db`, then the FULL `pytest -q`, one
-   process at a time, about 7.5 minutes. Last count: 3171 passed, 50 skipped, 0 failed (Tue 22 Dec, 17 min on a slow machine); on a Saturday 2 FAIL (OPEN_ITEMS 19 Dec, OPEN 5) (in the first 90 minutes of a UTC day
+   process at a time, about 7.5 minutes. Last count: 3193 passed, 50 skipped (all TA-Lib, not installed), 0 failed (Tue 22 Dec, 19 min here); on a Saturday 2 FAIL (OPEN_ITEMS 19 Dec, OPEN 5) (in the first 90 minutes of a UTC day
    one fewer passes and one more is skipped). A lower count is a finding.
 9. **Half a release.** A release moves FOUR lines together: `app/version.py`, the heading in `docs/CHANGELOG.md`,
    line 225 of `tests/test_crypto_hunter_5185_investment_replay.py`, and the version line of this page.
@@ -93,8 +93,9 @@ and you correct this page in the same commit.
   sweeper still runs the 5.290 image: U3 restarted `app` only, AND THAT WAS A FAULT — a snapshot row written by
   another version is never served, so for three days the web workers computed their own copies (CHANGELOG 5.292).
   **app and sweeper are restarted TOGETHER on every update, also when no sweeper code changed.**
-  Repo 5.292 (the radar reads a closed market as "market closed", not Friday's stage) is NOT on the box;
-  it needs app AND sweeper restarted.
+  5.292 IS on the box (radar "market closed"; the sweeper refreshes the desk cells): app AND sweeper 5.292, head
+  `ff3d491` · his U4 paste, 22 Dec about 21:05 UTC. Repo 5.293 (source cards refreshed by the sweeper; watcher
+  `snapshot_writers` and VERSION SPLIT on Server status; a test on every update block) is NOT on the box.
 - Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`, app 5.284, sweeper 5.284,
   head `b1d011f` · his D13 paste, 16 Dec about 13:27 UTC. Since R2 (16:58 UTC) the checkout is at `3d742ab`
   (documents, tests, one script); the running image is still 5.284. Repo 5.285 and 5.286 (the plan table; the
@@ -110,7 +111,8 @@ and you correct this page in the same commit.
 - Backup: nightly dump about 22:22 UTC on the Linux box; the Windows box pulls a copy (task "SignalMesh off-server
   backup pull", 23:10 UTC) · K5 to K7 pastes, 16 Dec. A real night of the pull: NOT SEEN.
 - Terminal: 2.36.0 on the box; 2.36.1 merged, not on the box · the Terminal window's note of 16 Dec, not our paste.
-- Everything is DEMO. Nothing in this repo sends an order.
+- v18 (52901228) and v7 (52834417) are DEMO. `C:\MT5_real` is REAL money, its EAs trade alone: his word of 8 Dec
+  (brain `OPEN_ITEMS`). Nothing in this repo sends an order. Acceptance of 5.293: `docs/ACCEPTANCE_5293.md`.
 
 ## 5. Open, in this order (the detail is in the first entries of `docs/OPEN_ITEMS.md`)
 

@@ -1,10 +1,54 @@
+## 2026-12-22 (radar window, 22:35 UTC) — ACCEPTANCE REPORT OF 5.293 WRITTEN: READY WITH KNOWN LIMITATIONS, **NOT DONE** (not merged, not on the box)
+
+`docs/ACCEPTANCE_5293.md` (his eight sections; raw run in `docs/ACCEPTANCE_5293_pytest.txt`: 3193 passed, 0 failed,
+50 skipped — all TA-Lib, which is installed nowhere). Code commit `7993ecd`. Blocks U5 (update, NOT given), A1 (Linux
+box, read-only) and W1 (Windows VPS, read-only, NOT TRIED: no PowerShell here) are filed in the radar blocks file.
+
+- **P0-1** 5.293 not merged, not on the box. Waits for his word "merge", then U5 and its paste.
+- **P0-2 — HIS RULING OWED.** His acceptance text says "DEMO ONLY · no automatic live trading". The record says
+  `C:\MT5_real` trades REAL money by itself by his word of 8 Dec (brain `OPEN_ITEMS.md:1001-1004`; audit EA-01).
+  Not this repo's, not caused by 5.293. `START_HERE.md` no longer says "Everything is DEMO". Nothing was changed.
+- **P1, each named in the report with its evidence:** no alert on a RED watcher · disk about 8 months · backup night
+  and off-server pull NOT SEEN · the way back written, NOT TRIED · certificate 21 Feb 2027, demo accounts, contract
+  rolls unwatched · nothing pinned · sweeper memory on the box NOT MEASURED · the Saturday pair (OPEN 5 below) ·
+  open audit items · planner lets news UNKNOWN reach READY (`planner.py:61`, found by reading; a gate, his decision) ·
+  no real AI turn witnessed · the v7 secret's deferral rests on "everything is DEMO".
+- **His paste of 22 Dec about 22:20 UTC:** `mt5_outside_witness` RED, 1 of 310 series, 8 of 304,250 bars DIFFERENT,
+  MISSING 0, clock AGREE, received 20.0 h ago (43 → 27 → 7 → 1 over four runs). Which series: NOT KNOWN.
+- **Found by an agent's reading, NOT reproduced:** `planner.build_plan` does not check the stop's side; no single
+  test walks all of `app/` for order code (about 20 per-module tests do).
+
+## 2026-12-22 (radar window, 21:55 UTC) — 5.292 IS ON THE BOX; 5.293 BUILT ON HIS WORD, **NOT ON THE BOX**: SOURCE CARDS AND THE VERSION-SPLIT GATES
+
+His U4 paste (22 Dec about 21:05 UTC): app 5.292, sweeper 5.292, head `ff3d491`, radar LIVE · 12 watching · 29 measured ·
+0 market closed · 1 not measured; `lane-cells` and `lane-cells-v2` written by 5.292, 223 s and 221 s old; Traceback lines
+app 0, sweeper 0. The Terminal's own check after it (his T14 paste, 21:21 UTC): 4462 checks, 0 FAIL — the six `cells_note`
+FAIL are gone. His words with the pastes: "What problem you did please next time should not do this mistake any window or
+agent make it gates also please update or build Sources cards" and "please do not delete anything."
+
+- **5.293 BUILT, NOT ON THE BOX** (docs/CHANGELOG.md, top entry; built by an agent on his word, reviewed here): source
+  cards refreshed by the sweeper; watcher `snapshot_writers`; VERSION SPLIT on the Server status panel; a test on every
+  update block. Owed after the update (app AND sweeper): the board row `snapshot_writers` must begin `sweeper 5.293 ·` and
+  be GREEN; the sweeper's line on the admin dashboard must say "version 5.293, the same as this app"; and
+  `snapshot source-cards computed in N s` in the sweeper's log — the compute's cost on the box is NOT MEASURED.
+- **MY OWN WORDING FAULT IN BLOCK U4:** it printed "each must be written by the running version" over ALL snapshot rows.
+  Wrong for the on-demand ones (`instruments`, `data-health`, `plan-compare-lanes-v1`), which keep the version that last
+  computed them, for days, and that is normal. The watcher of 5.293 judges only the sweep-warmed rows and lists the rest.
+- **Who wrote the 5.292 `source-cards` row of the U4 paste (216 s old): NOT KNOWN, most likely a web worker** — the 5.292
+  sweeper has no import of `source_cards`, and web workers do not log a compute.
+- **THE VERSION GATE DOES NOT REACH:** blocks filed outside `docs/BLOCKS_*.md` (RUNBOOK, HANDOFF, OPEN_ITEMS); a sweeper
+  older than 5.293 (it reports no version: the panel says "NOT REPORTED" and stays green); a moment when no page reads a
+  sweep-warmed snapshot. No Telegram is sent for a RED board row — the platform has none; adding one is his decision.
+- **STILL OPEN from the entry below:** B (what he saw of the radar on a weekend: NOT SEEN — 26-27 Dec is the witness),
+  C (holidays, daily break), D (did the radar ever ring for a closed market: NOT KNOWN), G (cells compute seconds on the box).
+
 ## 2026-12-22 (radar window, 19:15 UTC) — 5.292 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: THE RADAR AND A CLOSED MARKET
 
 His words, 22 Dec about 19:06 UTC: "i did not get any massage Strategy 7 and Asset radder do not understand weekend
 or market closed maybe." The radar half is the platform's and is in docs/CHANGELOG.md (top entry): a closed market
 was shown with Friday's stage all weekend; now it reads "market closed". The Strategy 7 half is the Terminal's.
 
-- **OPEN A — NOT ON THE BOX.** Merge only on his word; then a guarded block that restarts app AND sweeper.
+- **OPEN A — CLOSED 22 Dec:** 5.292 is on the box, app AND sweeper (his U4 paste, about 21:05 UTC; entry above).
 - **OPEN B — WHAT HE SAW IS NOT SEEN.** The fault was found in the code and shown by a test, not on his screen.
   The first weekend after the update (26-27 Dec) is the witness: the strip should read "N market closed".
 - **OPEN C — HOLIDAYS AND THE DAILY BREAK ARE NOT KNOWN TO THE RADAR.** `market_status` is the approximate
@@ -20,12 +64,12 @@ was shown with Friday's stage all weekend; now it reads "market closed". The Str
   served — so each of the 4 web workers ran its own 20-minute cycle and two reads disagreed. Which of the two held at
   18:50 UTC is NOT KNOWN; the update block for 5.292 restarts both and prints both versions.
 - **OPEN E — `source-cards` HAS THE SAME FAULT** (declared sweep-warmed, never imported by the sweeper; 0 computes in
-  the sweeper's log of 6 Dec). One import, but a new standing load on the sweeper: his decision. NOT built.
+  the sweeper's log of 6 Dec). One import, but a new standing load on the sweeper: his decision. **BUILT in 5.293 on his word (entry above); not on the box.**
 - **OPEN F — NOTHING WATCHES FOR "app and sweeper on different versions".** A check that goes AMBER when a snapshot
-  row's writer version is not the reader's would have shown this on 19 Dec. Proposed, NOT built.
+  row's writer version is not the reader's would have shown this on 19 Dec. **BUILT in 5.293 (entry above); not on the box.**
 - **OPEN G — HOW LONG A CELLS COMPUTE TAKES ON THE BOX, AND ITS MEMORY: NOT MEASURED.** The sweeper now computes both
   cell snapshots every 10 minutes from its first sweep (it already did by accident on 6 Dec: 6 computes in 72 min).
-- **TERMINAL, FOR THIS SIDE TO KNOW (22 Dec):** Terminal 2.41.1 is on its box (his T11 paste, 19:05 UTC). Its
+- **TERMINAL, FOR THIS SIDE TO KNOW (22 Dec):** Terminal 2.41.1 was on its box at 19:05 UTC (T11); 2.41.2 since about 21:05 (T14). Its
   Strategy 7 sent no Telegram message on 22 Dec because a 1m call reaches its recorder later than one 1m bar — the
   Terminal's own design fault, fixed there in 2.41.2 (messages on 5m only). Its acceptance check now compares the
   cells sentence word for word with the age apart: one minute may tick, two is a FAIL.
