@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.292
-Last checked: 2026-12-22 19:15 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
+Last checked: 2026-12-22 20:40 UTC, by the radar window (section 4's first line only; the rest is window S's of 16 Dec).
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -60,7 +60,7 @@ and you correct this page in the same commit.
 7. **A secret in chat or in the repo.** Never: `.env`, tokens, passwords, API keys, the Windows box's address, the
    account registry. The only logins that may be written are 52834417 and 52901228.
 8. **A subset of the tests before a commit.** `rm -f .env test_brotherbot.db`, then the FULL `pytest -q`, one
-   process at a time, about 7.5 minutes. Last count: 3165 passed, 50 skipped, 0 failed (Tue 22 Dec, 15 min on a slow machine); on a Saturday 2 FAIL (OPEN_ITEMS 19 Dec, OPEN 5) (in the first 90 minutes of a UTC day
+   process at a time, about 7.5 minutes. Last count: 3171 passed, 50 skipped, 0 failed (Tue 22 Dec, 17 min on a slow machine); on a Saturday 2 FAIL (OPEN_ITEMS 19 Dec, OPEN 5) (in the first 90 minutes of a UTC day
    one fewer passes and one more is skipped). A lower count is a finding.
 9. **Half a release.** A release moves FOUR lines together: `app/version.py`, the heading in `docs/CHANGELOG.md`,
    line 225 of `tests/test_crypto_hunter_5185_investment_replay.py`, and the version line of this page.
@@ -90,7 +90,9 @@ and you correct this page in the same commit.
   sweeper 5.290, head `f1943cd` · his U2 paste, 17 Dec about 20:45 UTC. cryptohunter and stockhunter: 5.289 image.
   5.291 IS on the box (admin "Server status" lists the Service Map's rows, not the five seed rows): app 5.291,
   head `991cd13`, panel 8 live · 5 no signal · 0 bad of 13 · his U3 paste, 19 Dec between 23:16 and 23:43 UTC.
-  sweeper still runs the 5.290 image (U3 restarts `app` only; no sweeper code changed).
+  sweeper still runs the 5.290 image: U3 restarted `app` only, AND THAT WAS A FAULT — a snapshot row written by
+  another version is never served, so for three days the web workers computed their own copies (CHANGELOG 5.292).
+  **app and sweeper are restarted TOGETHER on every update, also when no sweeper code changed.**
   Repo 5.292 (the radar reads a closed market as "market closed", not Friday's stage) is NOT on the box;
   it needs app AND sweeper restarted.
 - Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`, app 5.284, sweeper 5.284,

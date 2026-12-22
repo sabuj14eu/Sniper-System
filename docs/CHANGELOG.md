@@ -23,6 +23,28 @@ market moved, and that transition could ring Telegram. Stale data as a positive 
 - `tests/test_early_move_5292.py` (5): Friday's bars on a Saturday are not read and say when the market
   reopens · a 24/7 symbol is read on a Saturday · the counts · the memory across a close · the page.
 
+**Also in 5.292 — the desk's history cells are refreshed by the sweeper on purpose, not by accident.** Seen on the
+box on 22 Dec about 18:50 UTC (platform 5.291, the Terminal's acceptance run): "history cells computed N min ago …
+refreshed about every 10 minutes" read N = 14 to 20, and two reads of one symbol seconds apart gave different N.
+- **What was read in the code.** The cells are a snapshot: every process keeps its own copy and they share ONE
+  row. "About every 10 minutes" is the sweeper's schedule, and the sweeper warms what is registered in ITS
+  process. `lane_cells` registers itself when imported; since 5.236 (the sweep in its own process) no sweep
+  imported it on purpose, only when a step happened to reach `desk.lane_history`. Without that refresh a web
+  worker waits until its copy is twice the TTL (20 minutes) and then computes for itself.
+- **The fix is one import in a named list** (`sweeper.register_warmed_snapshots`, called before `warm_all`): the
+  sweeper registers `lane-cells` and `lane-cells-v2` from its first sweep. No TTL, no threshold, no rule, no word
+  of the sentence and no payload key is changed (TTL 600 s, fresh for 1800 s, `lane-cells-v1`).
+- **The second cause is on the box, not in this diff:** a row written by another code version is never served
+  (5.144). From 19 Dec the app ran 5.291 and the sweeper 5.290 (the update restarted `app` only — START_HERE,
+  not witnessed again here), so the web workers could not read what the sweeper refreshed. **`app` and `sweeper`
+  are restarted together, on every update**, also when no sweeper code changed.
+- `tests/test_lane_cells_5292.py` (6): a process that only sweeps registers the cells · the sweep registers
+  before it warms and the list names every sweep-warmed snapshot · no number or word moved · with the sweeper
+  warming, a web worker's copy is at most about 11 minutes old and it computes nothing · with nobody warming, 20
+  minutes · with a sweeper of another version, 20 minutes although the refresh runs.
+- **Known, NOT built:** `source-cards` has the same fault (declared sweep-warmed, never imported by the sweeper;
+  0 computes in the sweeper's log of 6 Dec). Registering it is a new standing load on the sweeper: his decision.
+
 **NOT changed, and known:** the weekend predicate is the approximate global week; it knows no holiday and no
 daily break. On a holiday (25 Dec) a market's bars simply go stale on the running clock and it reads "not
 measured", not "market closed". The single stocks' exchange hours are not used here. The Terminal's strip

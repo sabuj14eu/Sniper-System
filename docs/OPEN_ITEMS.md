@@ -12,11 +12,23 @@ was shown with Friday's stage all weekend; now it reads "market closed". The Str
   Not built: a holiday calendar is its own piece of work and his decision.
 - **OPEN D — DID THE RADAR EVER RING FOR A CLOSED MARKET? NOT KNOWN.** The code allowed it (cross-asset evidence
   is recomputed each pass). The `early_move` notifications of 19-20 Dec on the box would say; not read.
-- **TERMINAL, FOR THIS SIDE TO KNOW (22 Dec):** Terminal 2.41.1 is on its box (his T11 paste, 19:05 UTC, build
-  `2.41.1 f2b247f`). Its acceptance run ended 4431 checks, 6 FAIL, all "verdict board cells_note, word for word":
-  the platform's sentence carries "computed N min ago" and N was 14 to 20 while the sentence says "refreshed about
-  every 10 minutes". **Cells older than their own refresh period is this side's to look at: cause NOT KNOWN.**
-  His Strategy 7 got no Telegram message on 21-22 Dec: cause NOT KNOWN, a read-only block (T12) was given.
+- **THE CELLS THAT WERE 14 TO 20 MINUTES OLD (his T11 and T12 pastes, 22 Dec): CAUSE FOUND, by an agent on his word
+  "solve platform side sir with agent".** Two causes, both in docs/CHANGELOG.md (5.292, "Also in 5.292"):
+  (1) since 5.236 the sweeper never imported `lane_cells` on purpose, so the "every 10 minutes" refresh ran only by
+  accident — FIXED in 5.292 (`sweeper.register_warmed_snapshots`); (2) **this window's own block U3 of 19 Dec
+  restarted `app` only**, leaving app 5.291 beside sweeper 5.290, and a snapshot row of another version is never
+  served — so each of the 4 web workers ran its own 20-minute cycle and two reads disagreed. Which of the two held at
+  18:50 UTC is NOT KNOWN; the update block for 5.292 restarts both and prints both versions.
+- **OPEN E — `source-cards` HAS THE SAME FAULT** (declared sweep-warmed, never imported by the sweeper; 0 computes in
+  the sweeper's log of 6 Dec). One import, but a new standing load on the sweeper: his decision. NOT built.
+- **OPEN F — NOTHING WATCHES FOR "app and sweeper on different versions".** A check that goes AMBER when a snapshot
+  row's writer version is not the reader's would have shown this on 19 Dec. Proposed, NOT built.
+- **OPEN G — HOW LONG A CELLS COMPUTE TAKES ON THE BOX, AND ITS MEMORY: NOT MEASURED.** The sweeper now computes both
+  cell snapshots every 10 minutes from its first sweep (it already did by accident on 6 Dec: 6 computes in 72 min).
+- **TERMINAL, FOR THIS SIDE TO KNOW (22 Dec):** Terminal 2.41.1 is on its box (his T11 paste, 19:05 UTC). Its
+  Strategy 7 sent no Telegram message on 22 Dec because a 1m call reaches its recorder later than one 1m bar — the
+  Terminal's own design fault, fixed there in 2.41.2 (messages on 5m only). Its acceptance check now compares the
+  cells sentence word for word with the age apart: one minute may tick, two is a FAIL.
 
 ## 2026-12-19 (radar window, 22:27 UTC) — 5.291 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: ADMIN "SERVER STATUS" LISTS THE REAL SERVICES. (Record PR 217 of 17 Dec was still an open draft; this work rides on the same branch.)
 
