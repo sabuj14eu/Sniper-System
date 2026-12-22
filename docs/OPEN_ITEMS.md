@@ -1,3 +1,16 @@
+## 2026-12-22 (radar window, 22:50 UTC) — HIS A1 AND W1 PASTES READ; ON HIS WORD "if all ok then Merge" 5.293 IS MERGED (the pull request's merge commit), **NOT ON THE BOX until U5 is pasted back**
+
+Read in full in `docs/ACCEPTANCE_5293.md`, section 9. What must not be lost:
+- **DISK 58 %, 111 G of 193 G; 15 Dec 98 G: 13 GB in 7 days.** What grew: NOT KNOWN (suspect: images and build cache
+  of six updates in a week — inference). Read-only block D1 owed before the update AFTER U5.
+- **Backup night SEEN** (19 to 22 Dec, tonight verified 1366 MB, 122 tables). Off-site: the script says NOT
+  CONFIGURED; the Windows pull task NOT READ.
+- **`C:\MT5_real` IS RUNNING ON REAL MONEY TODAY** (EA row 26 s old says REAL; its terminal came back by itself after
+  the Windows restart). His ruling on the DEMO-ONLY sentence is owed (P0-2). Nothing was touched.
+- **The Windows box restarted at 22:42 UTC, cause NOT KNOWN;** services, four terminals and both ports came back alone.
+  Its CPU read 88 % four minutes after: not a normal reading, owed again.
+- v18 and v7 accounts: DEMO by the broker's own word, heartbeats 18 and 19 s.
+
 ## 2026-12-22 (radar window, 22:35 UTC) — ACCEPTANCE REPORT OF 5.293 WRITTEN: READY WITH KNOWN LIMITATIONS, **NOT DONE** (not merged, not on the box)
 
 `docs/ACCEPTANCE_5293.md` (his eight sections; raw run in `docs/ACCEPTANCE_5293_pytest.txt`: 3193 passed, 0 failed,

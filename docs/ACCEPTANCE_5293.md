@@ -198,3 +198,52 @@ the system runs 1 year without any problem?"**
   "12 months unattended: FAIL" and nothing since has closed its reasons (P1-1 to P1-6). With P1-1 (an alert on RED),
   P1-2 (disk), P1-3 (backups seen) and P1-5 (expiry watched) done, a year with **little** maintenance becomes a
   reasonable aim — never "without any problem".
+
+---
+
+## 9. THE BOXES, READ BY SHYAM AFTER THIS REPORT (his A1 and W1 pastes, 22 Dec 22:44 to 22:47 UTC)
+
+His words with them: "if all ok then Merge or if have problem then solve and update". Nothing below stands in the way
+of the merge; three points of sections 4, 5 and 7 change.
+
+**Linux box (A1, box clock 22:44:37 UTC)**
+- Branch `claude/quirky-davinci-8wvfxd`, head `ff3d491`, app 5.292, sweeper 5.292. Six containers running, restarts 0,
+  out-of-memory kills none. Traceback and ERROR lines in 24 h: 0 in app, sweeper and both hunters.
+- **Backup (P1-3, in part CLOSED):** the scheduled night IS SEEN — dumps of 19, 20, 21 and 22 Dec, 1.40 to 1.43 GB;
+  tonight 22:22 → 22:33 UTC "verified: 1366 MB · 122 tables with data"; 14 kept; the crontab holds the line.
+  **Still open:** the script's own last line says "off-site: NOT CONFIGURED — this backup exists only on the server it
+  backs up" (no `backups/offsite.env`); the Windows task that pulls a copy was NOT READ. A restore-drill folder exists;
+  its contents were not printed (a fault of my block: it listed the folder's name).
+- **Disk — WORSE THAN THE RECORD:** 111 G of 193 G used, 58 %. On 15 Dec it was 98 G, 51 % (`OPEN_ITEMS`, D1 paste). That
+  is 13 GB in 7 days, not "about 8 months". What grew: NOT KNOWN. The database is 11 GB (was 10) and the dumps did not
+  grow, so my first suspect is Docker images and build cache from six updates in a week — an inference, not a reading.
+  **P1-2 is raised: read it (block D1) before the next update after this one.**
+- Memory 11,960 MB: 6,941 available, 269 free, swap 610 of 4,095 MB in use. The box also runs three other applications
+  of his. Load average 2.7; the number of processors was not read.
+- Database: 36 of 100 connections, 0 invalid indexes, newest candle 22:43:00 UTC, newest signal 22:44:02 UTC. Largest
+  tables: `sh_candidates` 2,551 MB, `sh_bars` 2,413 MB, `metal_telemetry` 1,520 MB, `candles` 1,117 MB,
+  `ch_candidates` 1,061 MB — the two candidate tables have no keep rule (P1-2).
+- Watchers: 18 (5.293 adds the 19th), 16 GREEN, all ran within the hour. RED `mt5_outside_witness` (1 of 310 series).
+  AMBER `shared_signal_ids` (7 sender ids in 7 days named more than one signal).
+- **Accounts as the broker states them:** 52834417 DEMO, heartbeat 18 s; 52901228 DEMO, heartbeat 19 s (its second,
+  inactive row: never reported, the DB-07 ghost).
+- **P0-2 IS WITNESSED:** "the NRTR EA says its account is: REAL", newest row 26 s old, `NRTR_QML_MetalScalper` 1.13.0.
+- Certificate ends 21 Feb 2027 09:02 GMT.
+
+**Windows VPS (W1, its clock 22:46:00 UTC; the block ran line by line without an error)**
+- **It had restarted 4 minutes earlier: "up since 2026-12-22 22:42 UTC".** Why: NOT KNOWN (the Windows update worker
+  was among the largest processes and the log holds one WindowsUpdateClient error; no restart is waiting now).
+  **Everything came back by itself:** the four services (`BrotherBotReporter`, `BrotherBotReporterV18`,
+  `SniperExecutorV18`, `SniperExecutorV7`) are Running with start Auto, four MT5 terminals are up, ports 8080 and 5001
+  listen, and the platform had fresh heartbeats 18 s old. A Windows restart survived: SEEN once.
+- **The terminal in folder `MT5_real` came back with the others** (P0-2). The other three: `MetaTrader 5 IC Markets EU`,
+  `MT5_v18`, `MT5_sensor`.
+- **CPU 88 % average, 94 % highest over 20 s on 4 processors — measured 4 minutes after the restart**, with the update
+  worker and the virus scanner among the largest processes. It is NOT a reading of a normal hour; that reading is owed.
+- Memory 8,186 MB, 3,963 free. Disk C: 69 GB free of 150. Clock within 0.004 s of time.windows.com.
+- 26 error events in 24 h: 14 Schannel, 10 TPM-WMI, 1 Security-SPP, 1 WindowsUpdateClient. None carries a name of our
+  services. Their texts were not read.
+
+**What changes in section 7:** P1-3 backup night SEEN (off-site still open) · P1-2 disk is urgent to READ, 13 GB a
+week · P0-2 witnessed on both boxes · new P1-13: the Windows box restarts by itself and its normal load is not read.
+
