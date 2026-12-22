@@ -1,3 +1,23 @@
+## 2026-12-22 (radar window, 19:15 UTC) — 5.292 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: THE RADAR AND A CLOSED MARKET
+
+His words, 22 Dec about 19:06 UTC: "i did not get any massage Strategy 7 and Asset radder do not understand weekend
+or market closed maybe." The radar half is the platform's and is in docs/CHANGELOG.md (top entry): a closed market
+was shown with Friday's stage all weekend; now it reads "market closed". The Strategy 7 half is the Terminal's.
+
+- **OPEN A — NOT ON THE BOX.** Merge only on his word; then a guarded block that restarts app AND sweeper.
+- **OPEN B — WHAT HE SAW IS NOT SEEN.** The fault was found in the code and shown by a test, not on his screen.
+  The first weekend after the update (26-27 Dec) is the witness: the strip should read "N market closed".
+- **OPEN C — HOLIDAYS AND THE DAILY BREAK ARE NOT KNOWN TO THE RADAR.** `market_status` is the approximate
+  global week. On 25 Dec the 24/5 markets will read "not measured" once their bars go stale, not "market closed".
+  Not built: a holiday calendar is its own piece of work and his decision.
+- **OPEN D — DID THE RADAR EVER RING FOR A CLOSED MARKET? NOT KNOWN.** The code allowed it (cross-asset evidence
+  is recomputed each pass). The `early_move` notifications of 19-20 Dec on the box would say; not read.
+- **TERMINAL, FOR THIS SIDE TO KNOW (22 Dec):** Terminal 2.41.1 is on its box (his T11 paste, 19:05 UTC, build
+  `2.41.1 f2b247f`). Its acceptance run ended 4431 checks, 6 FAIL, all "verdict board cells_note, word for word":
+  the platform's sentence carries "computed N min ago" and N was 14 to 20 while the sentence says "refreshed about
+  every 10 minutes". **Cells older than their own refresh period is this side's to look at: cause NOT KNOWN.**
+  His Strategy 7 got no Telegram message on 21-22 Dec: cause NOT KNOWN, a read-only block (T12) was given.
+
 ## 2026-12-19 (radar window, 22:27 UTC) — 5.291 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: ADMIN "SERVER STATUS" LISTS THE REAL SERVICES. (Record PR 217 of 17 Dec was still an open draft; this work rides on the same branch.)
 
 His words, 19 Dec 22:15 UTC, with the panel pasted: "solve Server status … 0 of 5 nodes reporting ok … 5 STALE …

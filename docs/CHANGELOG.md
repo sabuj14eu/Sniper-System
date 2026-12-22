@@ -1,3 +1,34 @@
+## 5.292 — THE ASSET RADAR SAYS "MARKET CLOSED" instead of showing Friday's stage all weekend
+
+**No schema change, no migration. No row is written, moved or deleted. No threshold of early-move-v1 is changed.**
+Built on Shyam's word of 22 Dec 2026: "Asset radar do not understand weekend or market closed maybe." Found by
+reading the code, then shown by a test; what he saw on his screen was NOT SEEN here.
+
+He was right. `measure_symbol` judges freshness on the MARKET clock, and that clock freezes at Friday 22:00 UTC
+(`market_reference_time`), so Friday's last 15m bar stayed "fresh" until Sunday night and Friday's stage (EARLY
+WATCH, PREPARING, BREAKOUT WATCH, MOVING) was shown as now for two days. Worse than idle: the cross-asset
+evidence is recomputed on every pass, so a closed market's stage could CHANGE on a Saturday because a 24/7
+market moved, and that transition could ring Telegram. Stale data as a positive signal (Freshness Law).
+
+- **A closed market is NOT READ.** From Friday 22:00 to Sunday 22:00 UTC (`market_status`, the desk's own
+  weekend predicate) a 24/5 symbol reads UNKNOWN with the reason "market closed — weekend; reopens in about
+  …h …m (approximate). The newest closed 15m bar opened …: a reading at the close is not a reading now".
+  Crypto and the other 24/7 symbols are read as before.
+- **Counted apart from "not measured".** The radar, the strip and `/api/v1/market/early-move` carry a new
+  `closed` count, and each `unknown` row a `closed` flag (APPEND-only: `unknown` keeps every row it had). The
+  strip reads "… · N market closed"; the page lists them under "Market closed — not read".
+- **Closing and reopening is not a transition.** `reconcile` skips a closed symbol, so its alert memory waits:
+  a market that reopens as it closed rings for nothing; one that reopens further on (a gap that is already
+  BREAKOUT WATCH or MOVING) still rings. No message can be sent for a closed market.
+- `tests/test_early_move_5292.py` (5): Friday's bars on a Saturday are not read and say when the market
+  reopens · a 24/7 symbol is read on a Saturday · the counts · the memory across a close · the page.
+
+**NOT changed, and known:** the weekend predicate is the approximate global week; it knows no holiday and no
+daily break. On a holiday (25 Dec) a market's bars simply go stale on the running clock and it reads "not
+measured", not "market closed". The single stocks' exchange hours are not used here. The Terminal's strip
+shows closed markets inside its "not measured" count until the Terminal reads the new `closed` number.
+**Deploy:** app AND sweeper (the sweeper computes the radar and sends its messages).
+
 ## 5.291 — ADMIN "SERVER STATUS" LISTS THE SERVICES THAT REALLY RUN, not five seed rows
 
 **No schema change, no migration. No row is written, moved or deleted.** Built on Shyam's word of 19 Dec 2026,
