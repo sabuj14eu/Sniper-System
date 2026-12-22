@@ -527,9 +527,13 @@ def test_the_read_model_writes_nothing_and_nothing_that_decides_reads_it():
     assert router.count("@router.") == 1 and "@router.get(" in router
     readers = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "app").rglob("*.py")
                      if "source_cards" in p.read_text() and "__pycache__" not in p.parts)
-    assert readers == ["app/main.py", "app/routers/api_v1.py", "app/routers/source_cards.py"], (
-        "only the page's own router, the app that mounts it and (v5.220) the read-only trades route name the "
-        "cards — no engine, gate or lane does")
+    assert readers == ["app/main.py", "app/routers/api_v1.py", "app/routers/source_cards.py", "app/services/sweeper.py"], (
+        "only the page's own router, the app that mounts it, (v5.220) the read-only trades route and (v5.293) the "
+        "sweeper's registration list name the cards — no engine, gate or lane does")
+    # v5.293 — the sweeper REFRESHES the snapshot (declared `warm_in_sweep` since 5.217, never registered in the
+    # sweeper's own process since 5.236). It names the module once, to import it; it reads nothing from it.
+    mentions = [ln.strip() for ln in (ROOT / "app/services/sweeper.py").read_text().splitlines() if "source_cards" in ln]
+    assert len(mentions) == 1 and mentions[0].startswith("import app.services.source_cards  # noqa: F401"), mentions
 
 
 # ── v5.218 — the page answered 500 on the box: one card was built by hand and lacked one key ──────────

@@ -32,11 +32,11 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-WARMED_BY_THE_SWEEP = {"early-move", "evidence-lab", "hits-14", "macro-engine", "lane-cells", "lane-cells-v2"}
-# A module that declares a sweep-warmed snapshot and is NOT in the sweep's list, with the reason. `source-cards`
-# has the same fault as the cells had (0 computes in the sweeper's log, SW3 paste of 6 Dec 2026); adding it is a
-# standing load on the sweeper that nobody has decided — reported on 22 Dec 2026, not built.
-NOT_REGISTERED_ON_PURPOSE = {"source_cards": "reported 22 Dec 2026, not decided: a new standing load on the sweeper"}
+WARMED_BY_THE_SWEEP = {"early-move", "evidence-lab", "hits-14", "macro-engine", "lane-cells", "lane-cells-v2", "source-cards"}
+# A module that declares a sweep-warmed snapshot and is NOT in the sweep's list, with the reason. EMPTY since 5.293:
+# `source_cards` stood here from 22 Dec 2026 (the same fault as the cells; 0 computes in the sweeper's log of 6 Dec)
+# until Shyam ordered it registered the same evening. A name is added here only with the reason and his word.
+NOT_REGISTERED_ON_PURPOSE: dict = {}
 
 
 def test_a_process_that_only_sweeps_registers_the_history_cells():
