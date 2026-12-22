@@ -138,7 +138,7 @@ foreach ($p in 8080, 5001) { $c = Get-NetTCPConnection -State Listen -LocalPort 
 w32tm /stripchart /computer:time.windows.com /samples:3 /dataonly 2>&1 | Select-Object -Last 3
 "-- errors in the Windows event log, last 24 h --"
 $ev = Get-WinEvent -FilterHashtable @{ LogName = "System", "Application"; Level = 1, 2; StartTime = (Get-Date).AddHours(-24) } -ErrorAction SilentlyContinue
-"critical and error events: " + @($ev).Count
+"critical and error events: " + @($ev | Where-Object { $_ }).Count
 $ev | Group-Object ProviderName | Sort-Object Count -Descending | Select-Object -First 5 | ForEach-Object { "  " + $_.Count + " x " + $_.Name }
 "restart waiting (Windows Update): " + ((Test-Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired") -or (Test-Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending"))
 "== W1 done =="
