@@ -1,8 +1,9 @@
 ## 2026-12-22 (radar window, 23:17 UTC) — **5.293 IS ON THE BOX, WITNESSED** (his U5 paste, about 23:14 UTC): app 5.293, sweeper 5.293, head `d8378bf`, `snapshot_writers` GREEN, source-cards written by 5.293
 
-Read in `docs/ACCEPTANCE_5293.md`, section 10. Terminal 2.42.0 is merged (`ae89d33`), NOT on its box: block T15 given
-23:18 UTC, pasted back NOT YET. Still owed, in this order: (1) his ruling on real money against "DEMO ONLY";
-(2) the disk read (13 GB in 7 days, cause NOT KNOWN) — block D1 not written yet; (3) the Windows box's CPU in a normal
+Read in `docs/ACCEPTANCE_5293.md`, section 10. **Terminal 2.42.0 IS ON ITS BOX, WITNESSED** (his T16 paste, 23:48:49 UTC:
+build `2.42.0 ae89d33`, 4470 checks, 0 FAIL; radar row ANSWERED LIVE, not measured 1 — so the 9 at 23:14 UTC fits the
+daily break, itself not measured). Still owed, in this order: (1) his ruling on real money against "DEMO ONLY";
+(2) the disk read (13 GB in 7 days, cause NOT KNOWN) — block D1 given 23:52 UTC, pasted back NOT YET; (3) the Windows box's CPU in a normal
 hour; (4) off-site backup: the script says NOT CONFIGURED, the Windows pull NOT READ; (5) radar "not measured 9" at
 23:14 UTC — daily break or a fault: NOT KNOWN; (6) the Source cards' compute seconds and the sweeper's memory on the box.
 

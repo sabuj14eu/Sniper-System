@@ -144,3 +144,12 @@ $ev | Group-Object ProviderName | Sort-Object Count -Descending | Select-Object 
 "== W1 done =="
 ```
 
+## BLOCK D1 — READ-ONLY (given 22 Dec 2026 23:52 UTC; pasted back: NOT YET): what fills the Linux box's disk
+
+The disk went from 98 G (15 Dec) to 111 G (22 Dec). Docker's own totals, the largest images, the backups folder, the
+largest folders, the container logs. It deletes nothing. Tried on stand-ins (the Docker lines are not answered there).
+
+```bash
+cd /srv/brotherbot && echo "== D1: what fills the disk (READ-ONLY: nothing is deleted, written or restarted) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; df -h / | cut -c1-110 ; echo "-- 1 Docker (images, containers, volumes, build cache) --" ; docker system df < /dev/null 2>&1 | cut -c1-110 ; echo "images not used by any container (dangling): $(docker images -f dangling=true -q < /dev/null 2>/dev/null | wc -l)" ; echo "the 12 largest images:" ; docker images --format '{{.Size}}  {{.Repository}}:{{.Tag}}  made {{.CreatedSince}}' < /dev/null 2>&1 | sort -hr | head -n 12 | cut -c1-120 ; echo "-- 2 backups --" ; du -sh backups backups/nightly backups/drills 2>/dev/null | cut -c1-110 ; echo "files in backups/ that are not the nightly ones: $(find backups -maxdepth 1 -type f 2>/dev/null | wc -l) · their size: $(find backups -maxdepth 1 -type f -printf '%s\n' 2>/dev/null | awk '{s+=$1} END {printf "%.1f GB", s/1073741824}')" ; echo "-- 3 folders --" ; du -xsh /srv/* /home/* /var/lib/docker /var/log /root /opt /tmp 2>/dev/null | sort -hr | head -n 14 | cut -c1-110 ; echo "system journal: $(journalctl --disk-usage 2>/dev/null | cut -c1-90)" ; echo "-- 4 container logs --" ; for c in $(docker ps -q < /dev/null 2>/dev/null) ; do p=$(docker inspect -f '{{.LogPath}}' "$c" 2>/dev/null) ; echo "$(du -sh "$p" 2>/dev/null | cut -f1)  $(docker inspect -f '{{.Name}}' "$c" 2>/dev/null)" ; done | sort -hr | head -n 8 | cut -c1-110 ; echo "== D1 done =="
+```
+

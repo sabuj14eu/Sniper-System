@@ -110,7 +110,7 @@ and you correct this page in the same commit.
   a new fault.
 - Backup: nightly dump about 22:22 UTC on the Linux box; the Windows box pulls a copy (task "SignalMesh off-server
   backup pull", 23:10 UTC) · K5 to K7 pastes, 16 Dec. A real night of the pull: NOT SEEN.
-- Terminal: 2.36.0 on the box; 2.36.1 merged, not on the box · the Terminal window's note of 16 Dec, not our paste.
+- Terminal: 2.42.0 on its box, 4470 checks, 0 FAIL · his T16 paste, 22 Dec 23:48 UTC.
 - v18 (52901228) and v7 (52834417) are DEMO. `C:\MT5_real` is REAL money, its EAs trade alone: his word of 8 Dec
   (brain `OPEN_ITEMS`). Nothing in this repo sends an order. Acceptance of 5.293: `docs/ACCEPTANCE_5293.md`.
 
