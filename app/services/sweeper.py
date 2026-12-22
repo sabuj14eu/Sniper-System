@@ -237,7 +237,19 @@ def process_status(db, now=None) -> tuple[str, str, str]:
     age = ((now or datetime.now(timezone.utc)) - last).total_seconds() / 60
     if age > SWEEP_STALE_MIN:
         return "STALE", "red", f"the last sweep reported {age:.0f} min ago (over {SWEEP_STALE_MIN}) — is the sweeper service running?"
-    return "UP", "green", f"its own process (service `sweeper`) · last report {age:.0f} min ago"
+    why = f"its own process (service `sweeper`) · last report {age:.0f} min ago"
+    # v5.293 — the version in the sweeper's own newest report against the version of the app that draws this line.
+    # From 19 to 22 Dec 2026 they differed (5.290 and 5.291) and this line read UP: the sweeper WAS sweeping, into
+    # rows the app could not read. A split is said here, in red; nothing is restarted by this code.
+    try:
+        from app.services.version_split import sweeper_version
+
+        kind, sentence = sweeper_version(db, now)
+    except Exception as exc:                     # noqa: BLE001 — the version word never costs the status line
+        kind, sentence = "WAIT", f"its version could not be read: {type(exc).__name__}"
+    if kind == "SPLIT":
+        return "VERSION SPLIT", "red", f"{sentence} · it is sweeping: last report {age:.0f} min ago"
+    return "UP", "green", f"{why} · {sentence}"
 
 
 _QUIET_THREADS = {"MainThread", "sweep-timer"}
@@ -330,6 +342,7 @@ def register_warmed_snapshots() -> None:
     from app.services import evidence_lab  # noqa: F401 — registers evidence-lab
     import app.services.early_move  # noqa: F401 — registers early-move (v5.289)
     import app.services.lane_cells  # noqa: F401 — registers lane-cells and lane-cells-v2 (v5.292)
+    import app.services.source_cards  # noqa: F401 — registers source-cards (v5.293: the same fault; 0 computes in the sweeper's log, 6 Dec)
 
 
 def run_sweep(db: Session) -> dict:

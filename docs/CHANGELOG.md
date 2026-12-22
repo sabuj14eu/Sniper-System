@@ -1,3 +1,63 @@
+## 5.293 — THE SWEEPER REFRESHES THE SOURCE CARDS, and an app and a sweeper on two versions cannot go unseen again
+
+**No schema change, no migration. No row is moved or deleted. No TTL, threshold, rule, lane decision or payload key
+is changed.** Built on Shyam's word of 22 Dec 2026: "What problem you did please next time should not do this
+mistake any window or agent make it gates also please update or build Sources cards" and "please do not delete
+anything." What it guards against is the fault of 19 to 22 Dec: update U3 restarted `app` only, the app ran 5.291
+and the sweeper 5.290, a snapshot row of another version is never served (5.144), and for three days the desk said
+"refreshed about every 10 minutes" over cells 14 to 20 minutes old while nothing on the platform was red.
+
+- **Source cards.** `sweeper.register_warmed_snapshots` now imports `app.services.source_cards`: the sweeper
+  registers `source-cards` from its first sweep and refreshes it every 600 s (its own TTL, unchanged). It was
+  declared sweep-warmed since 5.217 and the sweeper's own process never imported it since 5.236 (0 computes in the
+  sweeper's log, SW3 paste of 6 Dec). One compute: 0.02 s on the seeded scratch database (53 trades, 80 signals);
+  2.1 to 2.7 s with 300,000 synthetic lane rows on sqlite. **On the box: NOT MEASURED** — read it in the
+  sweeper's log (`snapshot source-cards computed in N s`) and on the watcher `snapshot_cadence`.
+- **Gate on the box 1 — the watcher `snapshot_writers`** (`app/services/version_split.py`, on /admin/engineering,
+  run by every sweep). For each snapshot the sweeper has promised to refresh it reads WHO WROTE the stored row and
+  when, from the row itself. **RED "TWO VERSIONS ARE RUNNING"** when a row was written by another version more than
+  5 minutes after this container started; it stays red for three TTLs after the other version's last write, so it
+  does not flap each time the sweeper overwrites the row. **AMBER "NOT REFRESHED AS PROMISED"** when a row is older
+  than twice its TTL (plus the compute's own time, where this process knows it), or is still the previous version's
+  row long after a restart, or does not exist. Both say what to do: restart app and sweeper together. It writes its
+  own board row and nothing else: no incident, no restart, no repair.
+- **Gate on the box 2 — the sweeper's line on the admin "Server status" panel and the Service Map.** The watcher's
+  detail begins with who ran it (`sweeper 5.293 · …`): that is the sweeper's version report. The line compares it
+  with the version of the app that draws the page and reads **VERSION SPLIT**, red, counted as bad, "Restart app
+  and sweeper together: the sweeper reports version X and this app runs Y". Same version: "UP … version X, the same
+  as this app".
+- **No false alarm:** on-demand snapshots (`instruments`, `data-health`, `plan-compare-lanes-v1`: computed when a
+  page asks) keep whatever version last computed them and are LISTED, never judged — the two kinds are told apart
+  by the snapshot's own `warm_in_sweep` declaration. After a restart the old rows are tolerated while the container
+  is younger than the TTL plus 5 minutes and while this process is computing them; the U4 paste of 22 Dec (four
+  minutes after the restart, `hits-14` still written by 5.290) is a test fixture and reads GREEN.
+- **Gate in the repo:** `tests/test_update_blocks_5293.py` fails when a line in `docs/BLOCKS_*.md` builds or starts
+  `app` without `sweeper` (or the reverse). Block U3 stays in its file as history, exempt by the sha256 of its own
+  line; the list is closed at that one block. The same file pins the START_HERE sentence "app and sweeper are
+  restarted TOGETHER on every update".
+- Tests: `tests/test_version_split_5293.py` (18), `tests/test_update_blocks_5293.py` (4). Changed on purpose:
+  `tests/test_lane_cells_5292.py` (its "not registered on purpose" list is empty again) and
+  `tests/test_source_cards_5217.py` (the fence on who names the cards now allows the sweeper's one import line and
+  pins that it is the only mention).
+
+**NOT changed, and known:**
+- A split is seen through rows and reports, so it is seen only while both processes are alive and a page reads a
+  sweep-warmed snapshot (the Terminal reads the desk all day). Seen by the sweeper's watcher within about one sweep
+  of the app's first own compute; on the panel 5 minutes after the app's container started.
+- A sweeper OLDER than 5.293 does not have the watcher and reports no version. The panel then says "its version is
+  NOT REPORTED" in the line's text and stays UP/green: an old sweeper is sweeping, and the existing rule "the sweeper
+  is judged by its own last report" (5.236, tested) is not changed. So 5.293 itself must go on the box with app AND
+  sweeper together — the blocks gate holds that.
+- "Run checks now" on /admin/engineering runs the watcher in a web worker, which does not know how long the
+  sweeper's computes take: for a snapshot whose compute is longer than twice its TTL it can read AMBER until the
+  sweeper's own run overwrites the row within a minute.
+- During an update the OLD sweeper can write RED in its last seconds (it sees the new app's first rows); the new
+  sweeper's first run replaces it.
+- Whoever loads a page before the sweeper's first sweep after a restart still computes that snapshot in a web
+  worker (as today); from then on the sweeper refreshes it.
+- No Telegram or e-mail is sent for a RED row: the platform has no admin notice for the engineering board.
+**Deploy:** app AND sweeper.
+
 ## 5.292 — THE ASSET RADAR SAYS "MARKET CLOSED" instead of showing Friday's stage all weekend
 
 **No schema change, no migration. No row is written, moved or deleted. No threshold of early-move-v1 is changed.**

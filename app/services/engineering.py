@@ -1046,6 +1046,11 @@ CHECKS = {
 from app.services.control_checks import CHECKS as _CONTROL_CHECKS  # noqa: E402
 
 CHECKS.update(_CONTROL_CHECKS)
+# v5.293 — `snapshot_writers` (services/version_split.py): who wrote each sweep-warmed snapshot row and whether it is
+# inside its promise; RED when two code versions are writing. Report-only. Its detail carries the runner's version.
+from app.services.version_split import CHECKS as _VERSION_CHECKS  # noqa: E402
+
+CHECKS.update(_VERSION_CHECKS)
 
 
 # ── incident lifecycle ────────────────────────────────────────────────
