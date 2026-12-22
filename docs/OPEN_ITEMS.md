@@ -3,7 +3,9 @@
 Read in `docs/ACCEPTANCE_5293.md`, section 10. **Terminal 2.42.0 IS ON ITS BOX, WITNESSED** (his T16 paste, 23:48:49 UTC:
 build `2.42.0 ae89d33`, 4470 checks, 0 FAIL; radar row ANSWERED LIVE, not measured 1 — so the 9 at 23:14 UTC fits the
 daily break, itself not measured). Still owed, in this order: (1) his ruling on real money against "DEMO ONLY";
-(2) the disk read (13 GB in 7 days, cause NOT KNOWN) — block D1 given 23:52 UTC, pasted back NOT YET; (3) the Windows box's CPU in a normal
+(2) DISK READ (his D1 paste, 23:50 UTC): the week's 13 GB is about 11.5 GB of Docker BUILD CACHE (12 → 23.45 GB, six
+updates), about 1 GB database, about 2 GB backups; 33 hand-made dumps hold 11.6 GB. Clearing the cache and the old
+hand-made dumps DELETE: his word needed, NOT done (`docs/ACCEPTANCE_5293.md`, section 11); (3) the Windows box's CPU in a normal
 hour; (4) off-site backup: the script says NOT CONFIGURED, the Windows pull NOT READ; (5) radar "not measured 9" at
 23:14 UTC — daily break or a fault: NOT KNOWN; (6) the Source cards' compute seconds and the sweeper's memory on the box.
 

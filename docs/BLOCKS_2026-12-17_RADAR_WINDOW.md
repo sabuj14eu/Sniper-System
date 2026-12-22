@@ -144,7 +144,7 @@ $ev | Group-Object ProviderName | Sort-Object Count -Descending | Select-Object 
 "== W1 done =="
 ```
 
-## BLOCK D1 — READ-ONLY (given 22 Dec 2026 23:52 UTC; pasted back: NOT YET): what fills the Linux box's disk
+## BLOCK D1 — READ-ONLY (given 22 Dec 2026 about 23:50 UTC; pasted back 23:50:37 UTC, read in `docs/ACCEPTANCE_5293.md` section 11; its container-log sizes and `/var/lib/docker` came back empty: not run as root): what fills the Linux box's disk
 
 The disk went from 98 G (15 Dec) to 111 G (22 Dec). Docker's own totals, the largest images, the backups folder, the
 largest folders, the container logs. It deletes nothing. Tried on stand-ins (the Docker lines are not answered there).
