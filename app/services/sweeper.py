@@ -481,6 +481,23 @@ def run_sweep(db: Session) -> dict:
             edb.close()
     except Exception:
         log.exception("engineering checks failed")
+    # v5.294 — RED alerts: the board the watchers just wrote is read, a watcher that turned RED is told on Telegram
+    # to every admin with a verified bot, followed until it recovers, and what happened to each message is kept
+    # (services/watcher_alerts.py). ON ITS OWN SESSION, for the reason given above: it commits, and a notification
+    # layer may never take down the sweep whose findings it announces. It restarts and repairs nothing.
+    try:
+        from app.database import SessionLocal as _SLA
+        from app.services import watcher_alerts
+
+        adb = _SLA()
+        try:
+            said = watcher_alerts.summary(watcher_alerts.process(adb))
+            if said:
+                result["alerts"] = said
+        finally:
+            adb.close()
+    except Exception:
+        log.exception("alert step failed")
     # v5.139 — economic-event reactions v2: every (release, asset) window that
     # has closed, from closed candles, at most every 10 minutes. Own session.
     try:

@@ -291,6 +291,61 @@ class EngineeringCheck(Base):
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class WatcherAlert(Base):
+    """v5.294 — ONE RED EPISODE of one watcher, followed until it recovers (`services/watcher_alerts.py`).
+
+    Opened when a watcher's board row reads RED and no episode is open for it; closed (state RECOVERED) after
+    CLEAR_STREAK consecutive GREEN/AMBER reads. UNKNOWN never closes one. This is the notification layer's own
+    memory: it holds what the watcher SAID and what the admin was TOLD, never a verdict of its own, and nothing
+    here feeds back into a watcher, an incident or a trading decision. `storm_of` is the id of the episode whose
+    STORM message also named this one (4 or more opened in the same evaluation are told in one message).
+    New TABLE (create_all); no column is added to an existing table."""
+
+    __tablename__ = "watcher_alerts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    watcher: Mapped[str] = mapped_column(String(64), index=True)
+    state: Mapped[str] = mapped_column(String(12), default="OPEN", index=True)      # OPEN | RECOVERED
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    detail_at_open: Mapped[str] = mapped_column(Text, default="")
+    incident_public_id: Mapped[str] = mapped_column(String(16), default="")         # "" = the watcher opened no incident
+    last_status: Mapped[str] = mapped_column(String(8), default="RED")
+    last_detail: Mapped[str] = mapped_column(Text, default="")
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    clear_streak: Mapped[int] = mapped_column(Integer, default=0)
+    unknown_told: Mapped[bool] = mapped_column(Boolean, default=False)
+    reminders: Mapped[int] = mapped_column(Integer, default=0)
+    last_reminder_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    acked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    acked_by: Mapped[int | None] = mapped_column(Integer, nullable=True)            # a user id; a number, not a foreign key
+    recovered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    recovered_to: Mapped[str] = mapped_column(String(8), default="")
+    storm_of: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class AlertMessage(Base):
+    """v5.294 — THE OUTBOX of the RED alerts: one row per message per recipient, with what happened to it.
+
+    PENDING until Telegram answered ok (SENT) or the bounded retries are spent (FAILED). UNCERTAIN = the request
+    left and no answer came: it may have arrived, so it is repeated exactly once and says so in its first line.
+    `last_error` holds a failure CLASS (`HTTP 403`, `no answer (ReadTimeout)`): never a token, never a chat id.
+    New TABLE (create_all); no column is added to an existing table."""
+
+    __tablename__ = "alert_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    alert_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(12), default="OPEN")    # OPEN|REMINDER|CHANGE|RECOVERED|STORM|DAILY|TEST
+    user_id: Mapped[int] = mapped_column(Integer, index=True)        # the recipient
+    text: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    state: Mapped[str] = mapped_column(String(12), default="PENDING", index=True)   # PENDING|SENT|UNCERTAIN|FAILED
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str] = mapped_column(String(160), default="")
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class CompareReport(Base):
     """ONE SUMMARY of one run of `agents/mt5_reporter/mt5_compare.py --report`: the outside witness's
     word, as it sent it (`POST /api/v1/heartbeat/compare-report`). Counts and a verdict; NO BARS, and no

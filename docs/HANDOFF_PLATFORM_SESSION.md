@@ -2351,6 +2351,32 @@ WRONG IS COMPUTED BESIDE IT, NOT ASKED OF IT** (a prompt lowers an error, arithm
 ANSWER I DID NOT SEE IS READ AS A LIST OF CLAIMS, AND SAID SO**; **WHEN ONE ORDERED PART CANNOT SHIP WITHOUT AN
 UNORDERED ONE, BUILD BOTH AND NAME IT IN THE FIRST LINE HE READS** (the report parts did not fit the old limit).
 
+## 15ba. THE RADAR WINDOW, HANDOFF — 23 Dec 2026 01:05 UTC: **BOX AT 5.293 (WITNESSED 22 DEC 23:14 UTC); REPO AT 5.294 (RED ALERTS ON TELEGRAM; THE THREE DOCUMENTS RE-CHECKED WHOLE); TERMINAL 2.42.0 ON ITS BOX**
+
+(Sections 15az and before are older. This is the newest paragraph of this file; `docs/START_HERE.md` is newer
+than this file whenever they disagree.)
+
+- **What this window did, 17 to 23 Dec:** the Asset Radar (5.289 to 5.292), Server status from the real services
+  (5.291), the version-split guard and the sweeper-warmed source cards (5.293), the acceptance report of 5.293
+  (`docs/ACCEPTANCE_5293.md`, READY WITH KNOWN LIMITATIONS), and 5.294: a Telegram message when a watcher turns
+  RED, followed on `/admin/engineering` until it recovers, with its own watcher `alert_delivery`
+  (`docs/ACCEPTANCE_5294_ALERTS.md`). On the Terminal's side: 2.40 to 2.42.0 (its own handoff is in its repo).
+- **What the next window does first:** `docs/START_HERE.md`, section 1. Nothing else. Then "OPEN TODAY", the
+  first section of `docs/OPEN_ITEMS.md`: it is the whole list, checked on 23 Dec against all 10,397 lines.
+- **This window's own faults, so that they are not repeated:** block U3 (19 Dec) restarted `app` without
+  `sweeper`: three days on two versions (now refused by `tests/test_update_blocks_5293.py`) · block U4's wording
+  called on-demand snapshot rows a fault · a time written from memory in a document on 23 Dec (corrected from the
+  clock before the commit) · `rm -f test_brotherbot.db` run while an agent's tests were running.
+- **His words of 22 and 23 Dec that are rules now:** "please do not delete anything" · "Do not modify code
+  simply to make the tests pass. Do not delete or weaken existing tests. Do not hide pre-existing failures." ·
+  "Do not claim a real-model test passed unless an actual request was executed and recorded." · "Do not
+  automatically restart services, modify trading signals or execute trades." · "i do not want outdated anything".
+- **NOT SEEN at this handoff:** 5.294 on the box (block U6 is filed in
+  `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`; its paste-back is owed) · a real Telegram alert on his phone · the
+  radar on a weekend (26 and 27 Dec) · everything in "OPEN TODAY" section 3.
+- **His decision that outranks the rest:** `C:\MT5_real` trades real money while every acceptance text says
+  "DEMO ONLY". Nothing was touched. It is line 1.1 of "OPEN TODAY".
+
 ## 16. THE OLD FIRST MESSAGE (v5.200, 2026-11-10) — SUPERSEDED 2026-12-16 by `docs/START_HERE.md` section 7; kept as history, DO NOT PASTE IT, DO NOT FOLLOW IT
 
 > You are continuing the PLATFORM session for the Brother Bot / Sniper System (SignalMesh) — the UI side, plus

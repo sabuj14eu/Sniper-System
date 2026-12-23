@@ -1,3 +1,350 @@
+## OPEN TODAY — the only list that counts · checked 2026-12-23 01:04 UTC at repo 5.294 · rewritten in place at every release, never appended to
+
+**How to read this file.** This first section is the state. It was made on 23 Dec 2026 by reading the WHOLE file
+below it (10,397 lines) and deciding every item by the NEWEST entry that speaks of it; an item nobody mentioned
+again is OPEN and marked "nms" (not mentioned since). Everything below this section is HISTORY, newest entry
+first: each entry says what was true on ITS date, and a heading there that says "not on the box" is marked where
+that has since changed. `tests/test_docs_current_5294.py` fails when a release does not re-check this section.
+**Evidence lines.** `H:123` = line 123 of this file as it stood BEFORE this section was put above it, which is
+commit `cb040b4`: `git show cb040b4:docs/OPEN_ITEMS.md | sed -n '123p'`. Those numbers never move.
+ACC = `docs/ACCEPTANCE_5293.md` · GL = `docs/GO_LIVE_STATUS_2026-12-16.md` · BRAIN-OI = the brain repo's
+`docs/OPEN_ITEMS.md`. No box was read for this section: every "on the box" fact is a paste of Shyam's, the newest
+of 22 Dec 23:50 UTC. No secret, address or chat id is written here.
+**5.294 on the box:** NOT SEEN (built and tested in the repo on 23 Dec; the box runs 5.293 until his update paste).
+**Counts:** 1 waits for his decision 88 · 2 this window owes 47 · 3 not seen / not known 41 · 4 another window 20 ·
+5 closed with proof 60 (+1.62 today). Several lines hold more than one item.
+
+### 1. STILL OPEN — WAITS FOR SHYAM'S DECISION
+
+Newest first. "Decision" = the file says the next step is Shyam's word, yes/no, or choice.
+
+1.1 Ruling: `C:\MT5_real` trades REAL money, the acceptance text says "DEMO ONLY · no automatic live trading" — H:5, 19-20, 32-34; ACC P0-2.
+1.2 Clear the Docker build cache (23.45 GB) and DELETE the old hand-made dumps (33 files, 11.6 GB): "his word needed, NOT done" — H:6-8. Older order still on file: "Keep every file under backups/ written on 21 and 22 Nov" — H:5001.
+1.3 Planner lets news UNKNOWN reach READY (`planner.py:61`), "a gate, his decision" — H:38; ACC P1-10.
+1.4 Holiday calendar for the radar (25 Dec, 1 Jan will read "not measured"): "its own piece of work and his decision" — H:78-80.
+1.5 Public `/status` still shows five seed rows STALE: three plain rows or nothing — H:117-118; first asked 1 Dec H:3257.
+1.6 The five seed rows in `server_nodes`: removing is a move of real rows, "his word and a live witness first" — H:119-120.
+1.7 `terminal_v18._gap_ok` excuses a real candle hole that begins before Friday's close ("audit-area code, his word item by item") — H:129-134; ACC P1-8.
+1.8 Indicator performance on `/sources` (asked 19 Dec, NOT BUILT, "to be ordered by name", both sides) — H:135-144.
+1.9 Radar settings: Telegram `early_move` ON by default, cap 30 a day, cooldown 180 min, MOVING thresholds hand-set, age limit 240 s — H:281-283, 189-192, 173-176, 216-222.
+1.10 The Terminal's three reviewer points "for his decision" (stale DXY in entry scoring, calendar `actual` not sent, no tick time) — H:230-231.
+1.11 Pinned dependencies ("pin on your word"; next in the agreed order after the RED alert) — H:359-360, 414-417; ACC P1-6. Code: requirements.txt has 11 lines with `>=`, 0 with `==`.
+1.12 Disk keeping rules for `sh_candidates`, `ch_candidates`, `webhook_logs` — H:501-502, 359-360; sizes 22 Dec ACC:221-223.
+1.13 `BACKUP_KEEP` 14 → 7, "his word, only after that night" — H:497.
+1.14 The repository is PUBLIC and its records hold the Windows box's address, logins and the box's layout — H:498-500.
+1.15 Whether the restore drill is repeated monthly — H:391.
+1.16 The stored 1m bars that differ from MT5: leave or `mt5_repair.py` on that hour — H:449-451 (19 bars, 16 Dec); 22 Dec: 8 bars in 1 series — H:40-41.
+1.17 Old-contract VIX and DXY bars stay as stored (recommended; no decision recorded) — H:480-481.
+1.18 Three of 16 Dec, "none run": owner-wide read of account rows (a build) · `trades.id 130` (ETH BUY pending since 19 Aug) · `ai_model_keys` holds 0 rows, Shyam adds a model with own key — H:559-562.
+1.19 Account rows carry no role and no broker-confirmed positions: two platform builds, NOT BUILT — H:663, 3269-3276.
+1.20 Win-rate direction (shorter TP, entry nearer SL): "NOT a build order"; first step a read-only count "when he says" — H:675-676, 567-568. A win-rate TARGET was refused under the Quant Lab Law — H:2117.
+1.21 A paid economic calendar (the MT5 calendar carries no `actual`) — H:728-729, 715-720.
+1.22 Builds held for after 6 Jan: confirmed-vs-speculation headlines; MFE/MAE + market conditions on real trades — H:782-785.
+1.23 Daily comparison's blind spot (MATCH on a dead contract): count against a calendar, not built — H:840-841.
+1.24 US10Y bias-row label ("do not keep an old label") — H:856-859; older form 14 Oct H:7174-7179.
+1.25 The gate accepts a DXY bias on its stamp alone — H:882.
+1.26 EA pullback rows: the "WATCH ONLY — NOT TRADED" head is false for them; answer owed — H:895, 1155-1165.
+1.27 Macro window, each "his to decide" (10 Dec, nms): scorecard rows without a rule, feed route, market side, number on the card — H:926-928 · PCE fill, ISM row — 997-998 · NONFARM mapping in `market_map` — 1016-1017 · five points — 1057-1069 · three findings — 1123-1128.
+1.28 Large-move alarm "his word and his size" — H:907; answered in part by the Asset Radar 5.289 — H:272-275.
+1.29 Switching the Pine alerts off: waits for the bot window's matched-fire count; TradingView runs to 10 January — H:1144-1146, 1176, 1194-1195.
+1.30 Stop the EA build `mt5.2` ("Shyam's decision, nothing stopped"); row identity holds neither build nor account — H:1166-1174.
+1.31 Two platform changes of 6 Dec (approved message for a row the EA stored first; sender named on the row): "his yes + freeze lifted" — H:1196-1198, 2388-2391.
+1.32 COMEX source (weekly rows / CME note / paid API / NO_SOURCE); "first update after 6 Jan 2027" — H:1297-1301, 1310-1317.
+1.33 Four of 9 Dec, "none taken": combination engine · `asset-own-v1` beyond metals · COMEX · S4's false sentence and D4 TIGHTEST ALL-vs-ANY — H:1346-1355, 1385-1388, 1376.
+1.34 Stress monitor: thresholds hand-chosen, words never judged, who may see `/stress`, sources — H:1465-1489.
+1.35 TA-Lib wheel for CI (the 50 skipped comparisons run nowhere) — H:1526-1527; ACC P2-5.
+1.36 About 30 `async def` routes still query on the event loop: "its own release, on his yes" — H:1564-1565, 1642-1645.
+1.37 `api_v1._INSTRUMENT_KIND["US10Y"]` says dated futures price while US10Y means the yield — H:1724-1726. Code today still says `futures_price`: app/routers/api_v1.py:65-72.
+1.38 Weekly `docker prune` cron yes/no — H:2154, 1777.
+1.39 Question to Shyam, no answer on file: 52901228's previous login of 7 Dec 21:57 from another address — H:1960.
+1.40 After BT3: rebuild the 60 signals that never got a row; correct the 43 rows printing a wrong symbol — H:2251-2253, 2379-2383.
+1.41 NQ-EA plans in the 14-day hit check; NQ-EA as a fourth arm name — H:2483-2485.
+1.42 With the bot window: SMART_SCALP grade B, entry guard for PULLBACK, the day EA18 is pointed at the brain — H:2626-2627; BRAIN-OI:1010-1011.
+1.43 Indicator findings (ATR14 and RSI not Wilder, event-move ATR, VWAP window): a Wilder engine is a NEW versioned engine — H:2813-2816.
+1.44 "WAITING ON SHYAM'S WORD" of 3 Dec, the parts not closed since: unique indexes · re-score of shifted weeks · `session-clock-v3` · publish v2 outcome columns / v2 as headline · `approved_without_ticket` constants · the 19 rows and flagged signals · sender clock skew (24,161 signals) — H:2961-2970.
+1.45 Audit batch 2 decisions: SE-01 research record READY vs truthful · RM-05 wording for users with no MT5 account — H:3250-3256.
+1.46 Memory limit on `ollama`; whether n8n / open-webui stay — H:3333.
+1.47 Plan check (twelve-row pre-trade check) and position card v2: thought through, NOT built, yes/no owed — H:3740-3753, 3796-3803, 3833.
+1.48 Remaining audit ids of this repo, "item by item, your word": MD-03/RM-02, PF-03/04/05, PINE-01 (rest) — ACC P1-9 (ACC:161); H:3266-3268. See 7 (a).
+1.49 Telegram token under admin #4 not saved (24 Nov: "No ADMIN has a bot … Owed: he saves it") — H:4497, 4227; GL:21. nms 25 Nov.
+1.50 Dead Brevo key in `.env` — H:4651. nms 24 Nov.
+1.51 Two stray copies in the checkout (an old `.env` backup, a Caddyfile backup): delete or keep — H:4786-4787. nms 24 Nov.
+1.52 Hardening notes marked HIS: `server_tokens off`, no Content-Security-Policy — H:4521-4522, 4646. nms 24 Nov.
+1.53 The deploy line never recreates the hunters — H:4644. nms 24 Nov.
+1.54 Hunters' alert senders do not ask `has_access` ("ours, on his word") — H:4947-4950. nms 22 Nov.
+1.55 "Make standard as a trading platform": the reading was "NOT confirmed by him" — H:4882-4885.
+1.56 Strategy Factory: `confirm_holdout` re-cuts the holdout by COUNT from the live table; fix "own release on his word"; Model Lab not read for the same — H:5035-5048. Code unchanged: app/services/factory.py:228-229. nms 22 Nov.
+1.57 "Next small release" on Shyam's word: `DECLARED_ARM` out, `engine_last_run` beside ARMED, R per trade — H:5244-5245, 5299-5302. Code: `DECLARED_ARM` still at app/services/source_cards.py:92. nms 22 Nov.
+1.58 v7 trade attribution by ticket in STORED form — H:5548-5552. nms 21 Nov.
+1.59 GROUP B desk cards (Macro / Technical / COT / News) — H:5553-5558. nms 21 Nov.
+1.60 Owed "on his word": R per trade on GROUP A, paper R net of spread, cards cut in two halves, JSON route for the Terminal — H:5568-5572. nms 21 Nov.
+1.61 ✓/✗ on the WHY row still follows the bar count — H:5768-5771. nms 21 Nov.
+1.62 (CLOSED 23 Dec: the sentence in CLAUDE.md now says New York + 7 h, corrected on his order "i do not want outdated anything"; the measurement is at H:5897-5900, 5925.)
+1.63 `NVDA.NAS` alias · brief and headlines for AAPL and ANT · `_plan` in API-key payloads — H:6084-6085, 6245-6251, 6689-6693. nms 21 Nov.
+1.64 Market Outlook phases S2–S4, each on a yes — H:6323, 6345-6346. nms 20 Nov.
+1.65 Turning point: rally study C step two; `docker rm tp_silver_1h_search` when Shyam says — H:6521-6536, 6914-6916.
+1.66 v1-vs-v2 performance table (needs a spec and a go) — H:6679-6682. Macro engine `FRESH_DAYS` 75 — H:6694-6706. nms 19 Nov.
+1.67 Balance / equity / positions per account by eye against MT5 — H:6741-6743. nms Nov.
+1.68 Macro nowcast: FRED key into `.env` by Shyam; silent shadow calls for Housing Starts and CPI — H:6793-6804, 6816-6818. nms Nov.
+1.69 Crypto Hunter: UUSDT as a stablecoin or not; "max 4 pending cards" — H:6934-6938. Stock Hunter: ADS and MLP units — H:6999-7002. nms Oct–Nov.
+1.70 Not approved, not purchased: earnings calendar, Finnhub, any paid feed — H:6858, 6950, 6961.
+1.71 Shyam's direction, NOT STARTED: DEMO stock CFDs on IC Markets MT5; Crypto Hunter automatic in that account — H:6974-6978, 6930-6933.
+1.72 Re-send a touched session card to Telegram or the page is enough — H:7225-7228. nms 14 Oct.
+1.73 When to spend the first FINAL holdout of the macro reaction tables — H:7256-7260. nms 14 Oct.
+1.74 Architecture decisions of 14 Oct (a–d) and "EA posts to the platform or to the brain's door" — H:7204-7208, 7438-7445. Newer direction: "in future we should not depend on pine" — H:1196.
+1.75 US10Y intraday yield SOURCE; US10Y leg direction rule and its threshold — H:7145-7148, 7180-7182, 8355-8359.
+1.76 The exposure switch per account; PLAT-EXPOSURE-1 (NVDA and US100 are one exposure) — H:8363-8365, 8419-8429, 10199-10206. nms Sep.
+1.77 "Restart the window" click on `/soak` — H:7946-7949. nms 10 Oct.
+1.78 NRTR EA side: SOFT STOP and stop-out autopsy wait for "go" — H:8229-8233. nms Oct.
+1.79 A dedicated metal / crypto webhook secret ("explicit decision needed … recommended before the witness leaves DEMO") — H:8278-8280, 8311-8316. Code: no such setting in app/config.py. The EAs now report REAL — H:19.
+1.80 Bias validity for metals (`BIAS_MAX_AGE_H`) — H:8662-8670 · session-range source for the structural panel — 8689-8693 · Telegram toggle for the second user — 8724-8727. nms Sep.
+1.81 Bot-side decisions listed for Shyam on 15 Sep: brain weekly AI budget, does v18 trade OIL, one launcher (WIN01) — H:8999-9007. nms Sep.
+1.82 Lane news gate reads calendar risk, not symbol news (a gate change) — H:9266-9275. nms Sep.
+1.83 C11 — dead rows USOIL / XRPUSD / USA500: "SHYAM'S CALL, STILL OPEN", no deadline — H:9336-9341. nms Sep.
+1.84 31 Aug: DD guard effectively OFF (99 %), "real limits require Shyam to NAME the numbers" — H:10219-10225. nms Aug.
+1.85 Spread sampler on the bot box, "build only if Shyam wants it" — H:9690-9706. nms Aug.
+1.86 Rest of PLAT-SEC-1 (bridge key, reporter keys): "deferred by explicit user decision … wait until demo development ends" — H:9996-10000, 10016, 7963-7964. See 7 (b).
+1.87 Which v7 guard to disable ("His answer is owed"; bot side acts) — H:4025-4037. nms 25 Nov.
+1.88 JOB 5 of 9 Dec ("his yes, one at a time") — H:1376, 1655-1656.
+
+### 2. STILL OPEN — WORK OWED BY THE PLATFORM WINDOW
+
+2.1 5.294 — Telegram alert when a watcher turns RED, followed on `/admin/engineering` until it recovers, with its own watcher `alert_delivery`: BUILT 23 Dec on his order (CHANGELOG 5.294). On the box: see the line under this section's heading. A RED reaches him only when a Telegram bot is saved under an ADMIN account (3.27, 1.49); until then `alert_delivery` is RED and says so.
+2.2 After 5.293: read `snapshot source-cards computed in N s` and the sweeper's memory on the box — H:10, 55-57, 94-95; ACC P1-7.
+2.3 A read-only block for the off-site backup (the receipt and the Windows task) — H:9, 17-18, 213-215.
+2.4 The two Saturday tests "need a fixed weekday clock; not done here" — H:133-134.
+2.5 Order-dependent tests, cause not looked for: `test_control_page_5257` — H:432, 1283; START_HERE(22 Dec):132-133 · `test_user_approval_5223` / `test_admin_notice_5226` — H:3300-3303 · flake `test_market_state_581` — H:1215, 7624.
+2.6 US500 1m stale on 18 Dec, "this side's reporter to read" — H:148-150.
+2.7 One-year stability read: Y1 never pasted back, the Windows half not written — H:565.
+2.8 No watcher reads `fill_daily.txt`; the reporter's 100-bar re-send is unchanged — H:454-455.
+2.9 The version gate does not reach blocks filed outside `docs/BLOCKS_*.md` — H:63-65.
+2.10 Found by reading, not reproduced: `planner.build_plan` has no stop-side check; no single whole-`app/` order-code test — H:42-43.
+2.11 Reaction ledgers (COT first, then geopolitical): Shyam's YES of 21 Nov "ONLY AFTER the candle repair is finished and witnessed"; nothing built — H:5928-5930, 6670-6673. Code: models hold only `EventReaction`, `MacroReaction` (app/models/trading.py:1098, 1777). nms 21 Nov. The freeze applies.
+2.12 Headline classifier calls an opinion headline CONFLICT/CRITICAL; "must land BEFORE the geopolitical ledger" — H:6707-6716. nms 19 Nov.
+2.13 Audit batch 3 never built except REC-01: PF-03/04/05, MD-03/RM-02 — H:3204, 3280. (Each needs Shyam's word: 1.48.)
+2.14 FOUND NOT FIXED, 1 Dec: `mgmt.panel` shows every tenant's open trades · live-opportunity Telegram alert carries platform-wide account names and lots · session cards size lots from the first master balance · `/api/v1/evidence/context` platform-wide to any key · trade latency without age · Deactivate undone by the next heartbeat · SE-03/04/05 · readers call a stopped plan valid — H:3259-3265. nms 1 Dec.
+2.15 New open items of 1 Dec: production bootstrap (plans + first admin) · `/metrics?token=` · session rollback on a ticket race · TG-02's not-done list (retries, per-recipient delivery) — H:3300-3303. nms 1 Dec.
+2.16 S1 card reads `Signal.outcome`, which the brain never writes; S2 pools both MT5 doors; slow pages `/live` 7.4 s, `/desk/context` 6.4 s, `/radar` 5.3 s — H:2676-2678, 2754-2755, 2766-2769. nms 6 Dec.
+2.17 Small owed, 3 Dec: `entry_state` sentence, `integrity_report` heading, compare counts a doubled-stamp bar twice, v2 board has no plan count, no watcher for MT5-calendar staleness, NRTR plan TP1 below price — H:2829-2831.
+2.18 Bot notes G/H owed by the platform: "benched by decision" grey; avg win / avg loss / net beside every win rate — H:2406. nms 6 Dec.
+2.19 "MINE, not built" 25 Nov: Pine card on the executor's rows · "win is a level, not money" and `time stop` on EA cards · the plan check — H:3659-3661, 3766-3770. Code: `time stop` is still in `_TERMINAL_NOFILL` (app/services/ea_performance.py:39).
+2.20 Small faults deferred 25 Nov: 31 `SC-` rows inside Pine's card · "below the highest bar" on a 50-year FX series · `raw_payload` replaced by the newest post — H:3821-3824.
+2.21 Forecast experiment (Model Lab) not built — H:3848-3850, 3858-3861. nms 25 Nov.
+2.22 Trade rows of 52834417 carry no stop (131 tickets), "OURS to find" — H:4323-4327; first as ASK-ROUTE-4 H:8027-8033. nms 25 Nov.
+2.23 Intervals beside each mean in the paper cut — H:4344-4345. nms 25 Nov.
+2.24 Application exceptions (2–3 per container life): type never read, block K0b — H:4527-4531, 4227. nms 25 Nov.
+2.25 Rate limiter counts per worker process — H:4951-4953. nms 22 Nov.
+2.26 `copy_proof` should refuse or split by series identity — H:5288-5289, 4981. nms 22 Nov.
+2.27 Owed since 5.130: `combined_context` 8.2 s and three more slow reads — H:6453-6455 · baseline table in R — H:6440-6444.
+2.28 Adaptive card, Evidence Lab and the fact pack's cell verdict print v1 alone — H:6676-6678. nms 19 Nov.
+2.29 Macro engine: `stale_inputs` naming; REVISED+STALE may leak z — H:6694-6706.
+2.30 VIX and DXY series carry no roll marker — H:6717-6721. nms 19 Nov (rolls done 15 Dec without one: H:700-706).
+2.31 Macro nowcast column NOT built; incremental-value experiment queued behind ≥20 scored events per cell — H:6793-6804, 6820-6823.
+2.32 Stock Hunter R2 "Owed by this side" — H:6840-6843 (5 Nov; not found mentioned as built since).
+2.33 Cosmetic: brief cut at 700 tokens unmarked, grade reason cut on `/desk`, NEUTRAL printed "MIXED" — H:7130-7133.
+2.34 News evidence engine: per-event schema fields and `/news` rendering — H:8748 · crypto news feeds dark — 8777-8788 · dedup over-match diagnostic — 8790-8807. nms Sep.
+2.35 PLAT-CF-1 (counterfactual classifier) and the ICT feature layer, QUEUED — H:9107-9110, 10236-10245, 9780-9787. nms Sep. Code: no classifier module in app/services (the word appears only in exit_replay.py, evidence_integrity.py, decision_log.py).
+2.36 Recording trend context into evidence rows ("future organ") — H:9942-9944 · `mgmt-v1` / `ny-v1` stay UNVALIDATED until the journal replay — 10028-10031.
+2.37 `dedupe_trade_twins --across-users` mode, queued — H:8930-8935. Code: scripts/dedupe_trade_twins.py exists, no such flag.
+2.38 PLAT01: counts per bot before the drop; `scripts.backfill_v7_settings` if v7 < v18 — H:9039-9044. nms Sep.
+2.39 Platform security pass NOT SIGNED, six UNKNOWNs — H:8583-8585. nms Sep.
+2.40 Pine twin (BS-MT5) performance matrix at n≥20 — H:8202-8214 · SESS01 re-cut SS BUY on Pine's session label — 8392-8403.
+2.41 After-freeze small items: long bar age in days — H:1211 · HIGH events beside LOW, one rounding, macro symbol with no row — 1248-1251 · "News risk LOW" one word two facts, 297 vs 296 — 1256-1263.
+2.42 Dead manifests left RUNNING — H:2177 · decision door stores `signal_ref` "None" (45 rows) — 2550 · row order of two listings on Postgres — 1975-1976 · list of readers of `fired_at` not made — 2255-2258.
+2.43 CHANGELOG's 5.175 and 5.180 deploy lines carry a wrong backup check — H:6300-6301.
+2.44 Block W1 (`scripts/ea_context_cut.py`, exists): its paste never seen — H:3552, 3611-3625.
+2.45 5.294, known and NOT closed (CHANGELOG 5.294, "NOT changed, and known"): an episode whose watcher went UNKNOWN or was removed stays open and silent, and there is no close-by-hand button · an OPEN message that ended FAILED still counts as "told", so the next word is the reminder (24 h) · a sweeper crash between Telegram's "ok" and the commit sends that message once more.
+2.46 No monitor OUTSIDE the box: when the whole box or the sweeper is dead, no alert can be sent from inside it; the daily "still alive" message NOT arriving (06:00 UTC) is the only sign. Not built.
+2.47 EXISTING tests reach `api.telegram.org` through `notify_user` when an earlier test leaves a verified bot behind: 22 attempts in the whole suite on 23 Dec, counted with a spy that blocks the call — `tests/test_two_witnesses_542.py` (five tests, 14), `tests/test_user_approval_5223.py::test_a_signal_fan_out_skips_accounts_without_access` (4), `tests/test_v7_flat_and_clock_5148.py::test_mt5_rows_stamped_ahead_of_receipt_read_clock_ahead` (4). None comes from the alert layer. The second was also seen on an untouched copy of 5.293; the others were not checked there. Not fixed: no existing test was changed.
+
+### 3. STILL OPEN — FACTS NOT SEEN / NOT KNOWN (what would be read, on which box)
+
+3.1 Off-site copy of the backup: the script's last line says "NOT CONFIGURED"; the Windows pull task NOT READ since 17 Dec — H:9, 17-18, 152, 213-215; ACC:214-215. Read: `backups/nightly/OFFSITE.json` + watcher `backup_freshness` (Linux box, S0 part 4); the task "SignalMesh off-server backup pull" last result (Windows box).
+3.2 Why the Windows box restarted 22 Dec 22:42 UTC; its CPU in a normal hour — H:8-9, 21-22. Read: Windows event log.
+3.3 Radar "not measured 9" at 23:14 UTC: daily break or fault — H:9-10 (1 at 23:48: H:4). Read: radar row over a daily break, Linux box.
+3.4 Which series is RED in `mt5_outside_witness` (1 of 310, 8 bars) — H:40-41; ACC P2-6. Read: the comparison's own output, Windows box. INC-0073 open since 9 Dec 02:14 UTC — H:1409-1410.
+3.5 Radar: a weekend with Shyam's eyes (witness 26–27 Dec) — H:66, 76-77 · did it ever ring for a closed market (`early_move` notifications 19–20 Dec, Linux box) — 81-82 · first `early_move` Telegram message — 223 · the strip with Shyam's eyes — 165-166 · radar NOT VALIDATED, memory feed never read — 216-219.
+3.6 `/admin` Server status with Shyam's eyes; stockhunter IDLE on a market day right or not — H:116.
+3.7 Who wrote the 5.292 `source-cards` row — H:61-62.
+3.8 A real AI turn (key test, report parts, `math`, `/ai/plan-compare.json`) never witnessed — H:302-305, 39; ACC P1-11. Read: Ask AI → Models → Test, platform.
+3.9 First night of the nightly fill: `fill_daily.txt` never read — H:446-448 (the comparisons after it arrived: 43 → 27 → 7 → 1, H:41). Read: `C:\brotherbot\fill_daily.txt`, Windows box.
+3.10 17 Dec 15:17:10 UTC: metal and crypto EA both hung up; ssh.exe access violation; Crypto Hunter's first scan heartbeat — H:224-226.
+3.11 Not proven by the drill: recovery onto a NEW box; the app starting on a restored database; a backup of `.env` — H:385-386.
+3.12 After the reboot/SSH change: provider console, ufw default policy, how brain / v7 / Terminal judge their own start, what `brother-scanner-mt5.service` does — H:351-354, 371-375.
+3.13 A REAL contract roll (VIX, January) — H:566, 706-709. Read: `C:\brotherbot\contract_rolls.log`, Windows box.
+3.14 Which reporter version the V18 reporter runs in memory (1.12.1 since 21 Nov; the box restarted 22 Dec) — H:565-566, 21. Read: the service's own log, Windows box.
+3.15 The 15 Traceback lines at reporter restarts (block L2 never given) — H:894, 1150.
+3.16 Macro: a written call and a release judged against one; the rate decision's official figure — H:906, 946, 1088-1090.
+3.17 About 540 refused waits against 23 5xx (JOB 5) — H:1655-1656 · two reporter trade posts answered 500 on 8 Dec, re-sent or not — 1674-1675.
+3.18 36 trades in 14 days with no signal — H:1903, 2007-2008 (three links corrected 17 Dec: H:201-203; the rest not explained).
+3.19 `C:\MT5_real` Journal 190–340 MB a day — H:1933-1935.
+3.20 Block W4 (`signal_hit_check --days 120 --all`) never pasted; kernel proof of sweeper restarts; AS2 — H:2411-2412, 2628.
+3.21 Candle causes never found: 1m missing 2–8 Nov; VIX 1m differing 0.01–0.04 — H:2850-2853 · VIX 15m 215 bars; March 2026 15m bars — 3093-3095 · EURUSD 31 Mar 2026 — 3886.
+3.22 "NOT KNOWN until the box says" list of 3 Dec — H:2971-2975 · HC1's list — 2305-2308 · broken v18 signal row — 2711-2712.
+3.23 AI Helper: stopped 1 Dec — H:3304-3308; state today not on file (D1 of 22 Dec lists its image, 19 containers, 13 active: ACC section 11). Read: `docker ps`, Linux box.
+3.24 `backups/` sub-folders never looked at — H:3107-3109; hand-made files counted 59 (10.55 GB, 16 Dec: H:527-528) and 33 (11.6 GB, 22 Dec: H:7). The two counts are not reconciled.
+3.25 12 approved Pine signals not approved at the platform — H:3642-3644. nms 25 Nov.
+3.26 XRPUSD lot minimum 100.0; bridge port 5001 with two listeners — H:4059-4061, 4092, 4372. nms 24 Nov.
+3.27 Is a Telegram bot saved for an ADMIN today (decides whether a RED alert reaches anyone) — H:4497; GL:21 "not re-read". Read: `/telegram` as admin, or the 5.294 check `alert_delivery`, Linux box.
+3.28 Brevo mail's arrival in admin #4's inbox — H:4498, 4651.
+3.29 21 Nov 01:02 UTC, one 502 — H:5835-5836 · 3 trades with no `order_id`, 164 of 282 order ids with no trade row — 6078-6080.
+3.30 Last bar before close across a Monday metals break, and the Terminal's acceptance line — H:5712-5713.
+3.31 Two stale v7 pendings: whether `stale_live_rows --apply` (5.159) ever ran — H:7094, 7100-7109. Read: `audit_log`, Linux box.
+3.32 Who requested the host stop of 18 Oct (`journalctl -b -1`) — H:7083.
+3.33 Second witness for BOT-P0-2 (the brain journal's `signal_id_source` counts) "still to arrive and be COMPARED" — H:6659-6661. Read: brain journal, bot box.
+3.34 COT tabs for SILVER, BTC, ETH — H:8161-8185 · outlook scorecard's first real grades — 10152-10161 · monthly report card falsifier 25–27 Oct — 8574-8581.
+3.35 Bridge key and reporter keys: rotated or not today — H:8350-8351, 8458-8463, 7963-7964. nms 10 Oct.
+3.36 Is the platform's v7/brain webhook secret rotated: the file says both — 7 (b). Read: the fingerprint block at H:8532-8539, both boxes.
+3.37 "Shyam's five final approvals": NOT GRANTED; strategy logic and execution verification NOT TESTED — H:3072-3075.
+3.38 539 dead processes under cryptohunter, 10 under stockhunter (1 Dec) — H:3484-3487; cryptohunter recreated 17 Dec (H:201-203); count since not read.
+3.39 `digits` for SOLUSD — H:10378-10381.
+3.40 Whether the note for the Terminal of 16 Dec was sent — H:563-564.
+3.41 5.294 on the box, all NOT SEEN until his U6 paste and his **Send test** press: a real Telegram delivery · the first-sweep message "Already RED when alerts were switched on" for `mt5_outside_witness` · a reminder · a recovery · the daily message · the two new tables on Postgres · the e-mail fallback. What was tested here: `docs/ACCEPTANCE_5294_ALERTS.md`.
+
+### 4. STILL OPEN — BELONGS TO ANOTHER WINDOW (bot / brain / Terminal / Windows box)
+
+4.1 BOT — US10Y bias STALE on the Terminal is the bias sender's; brain Telegram only for approved signals; NVDA in shadow — H:688-697.
+4.2 BOT — v4 trial (v7 trades Pine's PULLBACK): first read 13 Dec, block S1b; loss-streak pause; automatic upgrade restarts; reboot — BRAIN-OI:985-990, 1005-1009; H:1919-1922.
+4.3 BOT — still open with Shyam on 8 Dec: the EA SELL-id fix, the SMART_SCALP grade B reading, TradingView's end — BRAIN-OI:1010-1011.
+4.4 BOT — cards A2/A3/A7 do not read "paused"; 23 sensor repeats; EAs' "POST failed" times — H:1774-1777, 1819.
+4.5 BOT/EA — EA-03: the EA stamps `fired_at` in broker time as UTC; EA-02; BS5-02/03/04 — H:2255-2258, 2310-2314, 3598-3601.
+4.6 BOT — HC1 findings nobody acted on (rule changes) — H:2264-2267 · non-AI decision layer, nothing started — 2395-2404 · check before EA18 leaves shadow — 2349-2352.
+4.7 BOT — v7 PR 84 and brain PR 16 not merged (3 Dec) — H:2976 · `brother_sniper_v7` PR 14 — 5891-5896.
+4.8 BOT — constitution lines to correct in the bot repos: "PULLBACK validated" tested a touched LIMIT — H:2686-2687 · "Asia is its BEST session" on a fixed-hours clock — 8404-8408 · "ALL DEMO accounts" true of v18 and v7 only — BRAIN-OI:1003-1004 (brother-brain-v2/CLAUDE.md:5, brother_sniper_v7/CLAUDE.md:5 still say it).
+4.9 BOT — `V7_INDEPENDENT_ENGINES` still names `auto-live-v1` — H:4420-4422 · the open-to-all entry in TRUSTED_IPS — 7964 · `news_evidence` end-to-end not demonstrated — 7614-7619 · AUTONOMY_READINESS report — 7924-7927.
+4.10 BOT — silver 10016 invalid stops, auto-weekly outlook poster silent since 26 Aug, EA owes TimeGMT — H:7134-7135 · future-stamped v7 row — 8187-8198 · BTC orphan on 52901228 — 8759-8763.
+4.11 BOT — September queue: EXEC02, EXEC01, 222 closes re-post — H:9009-9016 · ISO gates, journal reconstruction 1–6 Sep, v7 checkout convergence — 9115-9147 · adaptive trade management stage 6 — 9805-9822 · runner final gate — 10227-10234.
+4.12 BOT — `sniper_executor.py` through the relay (repo: `agents/sniper_executor` does not exist) — H:9836-9842, 10261-10263 · MAJOR EARNINGS posts — 10300-10305 · US10Y direction conflict — 10256-10260 · PINE-1 stale Pine copies — 10357-10365 · ADAUSD / SOLUSD sizing — 10372-10376.
+4.13 BOT — old pending orders, 40+ ids "placed" — H:869-870.
+4.14 TERMINAL — audit TM-12 — H:3267, 3296 · Market Watch asks the newest 1m bar every 15 s — 1141-1143 · zones as numbers — 307.
+4.15 TERMINAL — shows the key owner's accounts to every approved user (Shyam's decision, Terminal repo) — H:4943-4946 · SELL LIMIT under price sentence — 2871-2876 · screenshots step — 2793-2795.
+4.16 TERMINAL — v18.13's three questions (NY-trap rule, `pb_fill`, Wolfe v2), the Fib plan's rule, step 2 and step 3 — H:3202-3204, 3232-3237.
+4.17 TERMINAL — 2.41.0/2.41.1/2.41.2 notes (Strategy 7, per-study table) — H:96-99, 142-147; state now 2.42.0 — H:3-4.
+4.18 WINDOWS BOX — `MT5_sensor` runs twice — H:456, 1918 · machine-wide `BB_CANDLE_SYMBOLS` leftover — 843 · sensor demo account not registered — 1182 · `BB_EXECUTOR_HEALTH_URL` on the v18 reporter — 7070-7072.
+4.19 WINDOWS BOX — reporter keys into the service env and revoke-old — H:8350-8351, 8458-8463.
+4.20 PINE / TRADINGVIEW — v18.12's seven logic problems; four gates to switching Pine off — H:3232-3237 · the Location-Gate cap waits for two populations — 9750-9752 · alerts end with TradingView on 10 January — 1176, 1194.
+
+### 5. CLOSED SINCE IT WAS WRITTEN — id/name · where opened · where closed · proof
+
+5.1 5.293 "not on the box" (OPEN A/E/F, P0-1) · H:12, 31, 45, 53, 90-93 · closed H:1 · U5 paste 22 Dec about 23:14 UTC, `snapshot_writers` GREEN.
+5.2 OPEN A (5.292 on the box) · H:69 · closed H:75 · U4 paste.
+5.3 5.291 on the box (OPEN 1 of 19 Dec) · H:101 · closed H:109-112 · U3 paste.
+5.4 5.290 / 5.289 "NOT MERGED, NOT ON THE BOX" · H:179, 186, 276 · closed H:154, 195 · U2, U1, R3 pastes.
+5.5 5.285 + 5.286 "wait for the deploy" · H:289, 300, 311 · closed START_HERE(22 Dec):83-85 (app 5.286 on 17 Dec) and H:1 · the acceptance after it is still NOT SEEN (3.8).
+5.6 Terminal acceptance 1 FAIL (trade 521 profit) · H:167-171 · closed H:49 (4462 checks, 0 FAIL) and 3-4 (4470, 0 FAIL).
+5.7 `trade_links` RED 3 tickets · H:241, 356 · closed H:201-203 · watcher GREEN after U1 (17 Dec).
+5.8 Crypto Hunter container unhealthy for six weeks · H:1552, 1810 · closed H:201-203.
+5.9 Source cards warmed by the sweeper · H:1774, 2046-2053, 90-91 · closed by 5.293 H:1.
+5.10 "Nothing watches app and sweeper on two versions" (OPEN F) · H:92-93 · closed by 5.293 `snapshot_writers`, H:1; app/services/engineering.py:1049-1053.
+5.11 Block S0 never run on the box · H:428; START_HERE(22 Dec):138 · run 17 Dec 17:21:57 UTC, H:237-241.
+5.12 The Linux box's time zone · H:494-496 · answered H:242 (Europe/Berlin).
+5.13 Backup hole of 16 Dec (pull failed) · H:243-253 · closed by hand H:208-210 (W2 paste). A night by the task: still 3.1.
+5.14 SSH password and root login · H:4270-4275, 499-500 · closed H:362.
+5.15 Reboot pending; port 8443 · H:362-377 · closed H:343.
+5.16 REC-01 restore drill · H:3204, 3268, 404 · closed H:379-384 · R3 paste 16 Dec 17:20 UTC; scripts/restore_drill.sh exists.
+5.17 DB-12 first half (a copy on the second server) · H:3267, 3592 · closed H:487-493 · K1–K7 pastes. Second half: 3.1.
+5.18 The scheduled backup NIGHT "NOT SEEN" · H:35-36 · seen H:17 (19–22 Dec; 1366 MB, 122 tables); ACC:212-213.
+5.19 Candle holes (VIX 1m/5m, DXY) · H:745-751 · filled H:440-445 (11,484 bars); VIX 1m 1,180 MISSING (H:451) reads MISSING 0 on 22 Dec (H:40-41).
+5.20 JOB 2 / W18 (repair of 8 Dec 1m) · H:842, 566 · SUPERSEDED in most part by the fill of 16 Dec (H:440-445); the differing bars remain (1.16).
+5.21 `mt5_accounts` row 4 · H:2880-2882 · inactive H:552-555 · T3 paste, audit row 532.
+5.22 DB-07 duplicate 52901228 row · H:7314-7320, 8467-8474, 5797-5799 · archived H:2880-2882 (3 Dec, 20 rows).
+5.23 DB-17 seed rows in the journal · H:3583, 3266 · closed H:3176-3190 (1 Dec 23:30 UTC) · seed calendar events out H:3151-3155.
+5.24 Audit ids fixed in 5.239 / 5.240 — see 7 (a) · H:3290-3291, 3247-3248 · on the box H:3245, 3208.
+5.25 Log size limit · H:540, 2154 · 5.283 H:504.
+5.26 Swap on the Linux box · H:2112, 3333 · done 8 Dec H:1756-1761.
+5.27 No instruments route · H:1749-1751 · built 5.266 H:1719.
+5.28 One admin control page / proposed watchers · H:2470-2473 · 5.257 five control checks H:2358; app/services/control_checks.py:215-221.
+5.29 Chance-failing test `registration_guard` · H:2596-2599 · closed H:1621-1624.
+5.30 Five seed rows on the ADMIN panel · H:2641-2645 · 5.291 H:105-107 (the rows themselves: 1.6).
+5.31 Session caller council only · H:3645-3650 · live since 1 Dec 16:54 UTC H:3413.
+5.32 Written yes/no on the live EA terminal, owed since 11 Oct · H:4053-4056 · given 8 Dec H:1916-1917; BRAIN-OI:1001. (The DEMO-ONLY ruling is new: 1.1.)
+5.33 GitHub Actions did not run (billing) · H:4249-4255, 1585 · runs green later, e.g. H:199.
+5.34 Roll dates VIX_Z6 / DXY_Z6 · H:4972 · rolled 15 Dec H:700-705.
+5.35 1h and below not repaired · H:4974, 5612-5625 · repaired 2–3 Dec H:3006, 2835.
+5.36 Raw-name rows (item of 10 Nov) · H:6765 · closed H:5097-5098 · DXY 47 rows · 5646 → 5177-5179.
+5.37 US10Y retirement / a note-price series under its own name · H:5229-5231, 9324-9334 · UST10Y pushed 15 Dec H:637-640.
+5.38 Reporter's last bar before a break · H:6665-6669 · YES 21 Nov, reporter 1.12.0 H:5928, 5710.
+5.39 Terminal's change B · H:6736-6740 · built 5.213 H:5925-5936.
+5.40 `GET /api/v1/evidence/lanes` not read on the box · H:6650-6652 · read 21 Nov H:5961.
+5.41 BOT-P0-1 · H:10129 · closed 19 Aug H:10129-10138, 6653-6654 · tests/test_signal_status_vocabulary.py (exists).
+5.42 BOT-P0-2 · H:10140-10150 · closed 19 Nov H:6654-6661 · `check_fallback_id` GREEN 0/33 (app/services/engineering.py:363). Second witness: 3.33.
+5.43 INC-0043 · H:7798-7811 · closed H:7528 · INC-0004 · 9179-9193 → 9139.
+5.44 Host port 8000 identity · H:7620 · H:7561-7567 · `/admin/data` 23 s · 7916 → 5.225 H:4768.
+5.45 v7 heartbeat silent 16 days (secret mismatch) · H:8016 · fixed 10 Oct H:8009-8015 · bridge 403 · closed H:7449-7453.
+5.46 5-minute retention before 2027-01-18 · H:6868-6872 · 5.192 H:6850 · 5-minute and 1m candles asked for in Aug–Sep (10056-10060, 8671-8674) exist.
+5.47 Second reporter / broker witness for 52901228 · H:9115-9130 · closed H:8924-8926 · `trade_mode` in heartbeats · 9250-9264 → 5707; DEMO by the broker 22 Dec H:23.
+5.48 Market clock has no daily-break table · H:8949-8956, 9532-9537 · feed clock 5.135 H:7786-7788.
+5.49 USA500 in the bias core set; DXY roll; USA500 decision · H:8999-9007 · closed H:8960-8973.
+5.50 Seven-day soak "DEVELOPMENT IS STOPPED" · H:8829-8833 · complete 17 Sep H:8826; docs/SOAK_REVIEW_2026-09-17.md exists.
+5.51 First scheduled nightly backup run · H:4770 · H:4129-4132 · `BB_ENV` production · 4718 → 4658 · base address · 4620 → 4560.
+5.52 Historical macro actuals source · H:8648-8650 · FRED, 5.136.
+5.53 PLAT-MIRROR-1, PLAT-HOLDOUT-1, PLAT-CHART-1, PLAT-MACRO-1, BOT-OPS-1, BOT-BRIDGE-1, legend audit · closed where written: H:10188, 10208, 10018, 10033, 10092, 10279, 9427.
+5.54 PINE-CALC-1's alert ceremony · H:10179-10186 · alerts recreated 10 Oct H:8058-8069.
+5.55 BOT-BIAS-1 · H:10323, 9707-9719 · root-caused 2 Sep H:9343-9372.
+5.56 `trades` has no `updated_at` · H:9390-9393 · column exists: app/models/trading.py:422-423.
+5.57 C4 (council-approved PULLBACKs on v7; "PULLBACK stays v18-only") · H:7351-7360 · SUPERSEDED by the v4 trial, ON since 6 Dec — H:2458, 1919-1922; BRAIN-OI:989-996.
+5.58 DATA INCIDENT 2026-08-20 "REBUILD" order · H:9843-9926 · SUPERSEDED by the New York + 7 h repair of 21 Nov – 3 Dec — H:5925-5933, 3006.
+5.59 Demo user's password pasted in chat · H:8452-8457 · MOOT: user #1 SUSPENDED — H:4872.
+5.60 `BBCalendarExport.mq5` never compiled · H:2827 · MOOT: the MT5 calendar push ran and carries no `actual` — H:715-720, 745.
+
+
+#### 6. WHAT THE CHECK OF 23 DEC DID NOT READ OR COULD NOT DECIDE
+
+6.1 Not read: docs/CHANGELOG.md beyond its headings 5.282–5.293; docs/HANDOFF_PLATFORM_SESSION.md beyond its headings; both BLOCKS files; docs/NEXT_WINDOW_PROMPTS.md; the audit files in brother-developer; the bot and brain repos beyond BRAIN-OI:985-1015 and the two CLAUDE.md line 5.
+6.2 No box was read. Every "on the box" state here is a paste recorded in a document, newest 22 Dec 23:50 UTC (H:6).
+6.3 CANNOT TELL — the v7/brain webhook secret: rotated-and-closed (H:7962-7964, 9986-9987, 8346) or un-rotated (H:4982, 39; CLAUDE.md(22 Dec):163). Decides it: the two fingerprints of H:8532-8539, Linux box and bot box.
+6.4 CANNOT TELL — off-site backup today (3.1) and whether any admin has a Telegram bot saved (3.27).
+6.5 CANNOT TELL — whether the Windows versions at START_HERE(22 Dec):103-105 still hold after the restart of 22 Dec.
+6.6 CANNOT TELL — "Item 11 macro transmission read model" (H:9823-9832): macro reactions v2 (5.139) may cover it; not checked in code.
+6.7 CANNOT TELL — PLAT-MACRO-2 "nobody is alerted" (H:10074-10076), DXY 1d watch (9800-9804), Friday grade verdict (9736-9739), PLAT-OUTLOOK-1 (10152-10161): no later line found that names them.
+6.8 Counts in section 1 and 2 are of numbered lines; several lines hold more than one item. Items of the bot side inside mixed lists were filed by the owner the file names.
+6.9 Code was checked by `ls` and `grep` only (no test run): the files and lines named above. A grep that finds nothing is not proof that nothing was built under another name.
+6.10 "nms" dates come from a search of OPEN_ITEMS.md for the item's own words; a later mention in other words would be missed.
+6.11 5.294's code was not read by this check (it was being written); its own tests and CHANGELOG entry describe it.
+
+### 7. SEVEN THINGS A WINDOW GETS WRONG, WITH THE LINES (a)–(g)
+
+(a) AUDIT APPROVAL. CLAUDE.md(22 Dec):216 "nothing in the audit is approved yet" = the state of 28 Nov (H:3583) and of 1 Dec 14:00 (H:3486). Newer: Shyam's word 1 Dec 19:37 and 19:50 UTC "you have master audit report so solve that … think and do" and "most rules is very old so permission approved for better performance", read as: platform audit items may be fixed without an item-by-item ask; "anything that deletes or moves real rows, and anything of the bot side, still comes to him first" — H:3285-3289.
+  FIXED 5.239 (H:3290-3291; on the box 3245): TG-02 · DB-02 · MD-01 · UI-01 · RM-01 (relabel) · API-02 · RC-10 · DB-17 code half.
+  FIXED 5.240 (H:3247-3248; on the box 3208): SE-01 · TG-01 (both halves) · UI-02 · UI-03 · RM-05 · DB-06.
+  5.241 (H:3211-3214): quarantine tool; DB-17 rows CLOSED on the box 1 Dec (H:3176-3190).
+  CLOSED later: DB-07 (H:2880-2882; row 4 inactive 552-555) · REC-01 (379-384) · DB-12 first half (487-493).
+  STILL OPEN, platform: MD-03/RM-02 · PF-03 · PF-04 · PF-05 · PINE-01 (part; "partly" per ACC:161) · DB-12 second half (3.1) — H:3266-3268, 3204; ACC:161; GL:14.
+  STILL OPEN, never mentioned after 28 Nov / 1 Dec: DB-19 (H:3605) · DB-18 (3606) · RC-01, RC-03 (3603) · SE-03/04/05 (3264).
+  Other windows: TM-12 (Terminal, 3267) · EA-01/BS5-01 (ruled in part 8 Dec, 1916-1917; DEMO-ONLY ruling owed, 5) · EA-02, EA-03/BS5-02, BS5-03/04 (3598-3601). Owed decisions of batch 2: 1.45. Found, not fixed: 2.14.
+
+(b) v7 WEBHOOK SECRET. Deferral, oldest text: "Status: **deferred by explicit user decision** — the standing instruction is that security, passwords and API keys wait until demo development ends, and all accounts are DEMO. Recorded here so the decision is a *choice* and not an oversight." — H:9996-10000; "Do this **before** any real-money account exists, not after." — 10016; "Deferred by explicit decision while DEMO; real money ends it." — 8543; "Secret rotations at the finish line (PLAT-SEC-1, four secrets now)" — 9656-9657. The words are the window's paraphrase; no sentence of Shyam's own is quoted for it anywhere in the file.
+  Against it, in the same file: "THREE; one closed: the **v7 webhook secret** (… ROTATED AND WITNESSED 2026-09-24 …)" — 9985-9987 · "Brain webhook secret ROTATED — B7 1 of 3 … Remaining for B7: the chart-feed bridge key and the two reporter keys" — 8346-8351 (24 Sep 14:17 UTC, Shyam's paste 15) · "the v7 webhook secret was pasted in chat again on 2026-10-10" — 8096-8097 · "v7 webhook secret rotated and verified (old refused, new 200) → **PLAT-SEC-1 v7 item CLOSED; bridge key and reporter key items stay**" — 7962-7964 (10 Oct evening, bot side's report).
+  Newest mentions say un-rotated: "The platform's un-rotated v7 webhook secret — unchanged, deferred by Shyam's decision while all is DEMO." — 4982 (22 Nov) · 39 (22 Dec) · GL:19 · ACC P1-12 (ACC:164) · CLAUDE.md(22 Dec):163-164. Verdict: CONTRADICTED. The condition of the deferral ("all accounts are DEMO", "before any real-money account exists") is itself no longer met: 19-20.
+
+(c) BOT-P0-1: CLOSED 2026-08-19 — H:10129-10138; proof `tests/test_signal_status_vocabulary.py` (exists, 193 lines) + the start-up repair log line. BOT-P0-2: opened 10140-10150; bot side done (brain commit named at 9665-9670, about 22 Aug); CLOSED 2026-11-19 — 6653-6661, proof `check_fallback_id` → GREEN "0% fallback (0/33)" printed on the box (function at app/services/engineering.py:363); also 3816. Second witness not arrived (3.33). Stale twin in the same entry: 6722-6724.
+
+(d) FREEZES AND "NO UPDATE UNTIL".
+  9 Dec 12:36 UTC: "MERGE 5.270, FINAL UPDATE, THEN NO UPDATE FOR FOUR WEEKS (UNTIL 6 JAN 2027)" — H:1321; "wait 4 weeks" (Shyam, 13:11 UTC) — 1277; "THE FREEZE RUNS UNTIL 6 JAN 2027" — 1288; "until 6 Jan 2027: no platform update is proposed. Allowed on his word only: read-only blocks, the candle repair (data, not code), a fix for a fault that stops the system." — 1326-1327.
+  Exceptions on record, each "on his word": 5.271 (9 Dec, "and fix please", 1227) · 5.272 ("the freeze stands for everything else until 6 Jan 2027", 1113) · 5.273 ("the word that lifts the freeze for THIS build only", 1050-1051) · 5.275 ("This lifts the freeze for THIS build", 916-918) · 5.276–5.279 on the box by 15 Dec (846, 872) · 15 Dec "we do not want more develop now. we want system performance and stability" 873-876 · 5.280–5.288 (15–17 Dec) · 5.289 "a build ordered by name (the 9 Dec freeze allows that)" 272-275 · 5.290–5.293 (17–22 Dec: 179, 101, 69, 45) · 5.294 (today). START_HERE(22 Dec):44-45 adds "or a build he orders by name" to the three allowed kinds.
+  Held behind it: 359-360, 414-417 ("The freeze stands"), 1297-1301 (COMEX, "first update after 6 Jan 2027"), 782-785, 1196-1198.
+  Other dated waits: TradingView runs to 10 January — 1176, 1194 · bot window sleeps until about 23 Dec — 1188 · weekend witness 26–27 Dec — 66, 77 · certificate ends 21 Feb 2027 — ACC:231 · VIX roll in January — 706.
+  Older stops, all over: "DEVELOPMENT IS STOPPED by Shyam's order" (soak, 5 Sep) 8829-8833, complete 17 Sep 8826 · Stock Hunter freeze 22–28 Oct 6940-6943 · seven-day observations 6957-6960, 6925-6926.
+
+(e) REAL MONEY AND DEMO.
+  DEMO: v18 52901228 and v7 52834417 — "DEMO by the broker's own word" H:23; ACC:228-229; `trade_mode` 0 at 5707.
+  REAL: `C:\MT5_real`, three NRTR EAs — opened 10 Oct "Shyam's decision", "on his own REAL account … A third, separate MT5 terminal" 8216-8222; telemetry from it stored and red-flagged 8222-8227; "The platform is DEMO-only by law; a `real` stream is shown as REAL in its own cell and pooled with nothing, but Shyam decides whether a live account's journal belongs on this platform at all" 7390-7395; "SHYAM'S DECISION OF 8 DEC, relayed by the bot window: 'keep it running, yes' — show it as LIVE, never demo" 1916-1917; pages say LIVE — REAL MONEY since 5.264 (1759); "IS RUNNING ON REAL MONEY TODAY" 19-20; ACC:230.
+  The brain file: "DECISION RECORDED (Shyam, 8 Dec, his words): 'C:\MT5_real on real money: keep it running, yes'. The yes owed since 11 Oct is given. It stays … a LIVE account, the platform window's `NRTR_QML` EAs, outside the council, every bot-side gate and the global stop — by his decision. The constitutions' 'ALL DEMO accounts' is true of v18 (52901228) and v7 (52834417) only; the CLAUDE.md text was NOT changed (his to ask for)." — BRAIN-OI:1001-1004.
+  Still owed: the ruling against "DEMO ONLY" (5, 32-34) · no account row on the platform for the real login (3897, 8611-8615) · the EA doors share the brain webhook secret (8311-8316).
+  Standing NO-GO texts for real money on v18/v7: 8328-8337 ("Delete this paragraph only with the review's proof"), 8856-8865, 7970-7971, 9147, 9263-9264. Shyam's words for DEMO: 8109-8114, 5467-5478.
+
+(f) BACKUPS.
+  Nightly: first scheduled run 24 Nov 22:22 UTC verified — H:4129-4132; newest: nights of 19, 20, 21, 22 Dec seen, 22 Dec "verified 1366 MB, 122 tables", 14 kept — 17; ACC:212-213.
+  Off-server pull: Shyam, 24 Nov: "No need additional backup or subscription for backup. manage with this 2 server." — 4598; built as the Windows box pulling through one door (scripts/offsite_door.py, scripts/offsite_pull.ps1 exist); first copy witnessed 16 Dec — 487-493; the night of 16 Dec failed — 243-253; run by hand and verified 17 Dec — 208-210; a night by the task NOT SEEN — 213-215, 152; 22 Dec: script says "NOT CONFIGURED", Windows task NOT READ — 9, 17-18. Newest fact: NOT KNOWN.
+  Restore drill: PASSED once on the box, 16 Dec 17:19 UTC, 1,248 s — 379-384; START_HERE(22 Dec):128-129. Not proven: a new box, the app on a restored database, `.env` — 385-386. Not scheduled — 391.
+  Hand-made dumps: 59 files 10.55 GB (16 Dec, 527-528); 33 files 11.6 GB (22 Dec, 7); delete needs Shyam's word — 8.
+
+(g) ITEMS WAITING FOR A DECISION OR WORD FROM SHYAM: section 1, lines 1.1–1.88. Work the platform window owes without a new decision: section 2 (2.11 has the yes already; 2.13 needs the word of 1.48).
+
+COUNTS: section 1 = 88 · section 2 = 44 · section 3 = 40 · section 4 = 20 · section 5 = 60 · section 6 = 66 (6A 23 · 6B 27 · 6C 16) · section 7 = 11
+
+**— END OF "OPEN TODAY". HISTORY BELOW, NEWEST ENTRY FIRST; each entry says what was true on its own date. —**
+
 ## 2026-12-22 (radar window, 23:17 UTC) — **5.293 IS ON THE BOX, WITNESSED** (his U5 paste, about 23:14 UTC): app 5.293, sweeper 5.293, head `d8378bf`, `snapshot_writers` GREEN, source-cards written by 5.293
 
 Read in `docs/ACCEPTANCE_5293.md`, section 10. **Terminal 2.42.0 IS ON ITS BOX, WITNESSED** (his T16 paste, 23:48:49 UTC:
@@ -22,7 +369,7 @@ Read in full in `docs/ACCEPTANCE_5293.md`, section 9. What must not be lost:
   Its CPU read 88 % four minutes after: not a normal reading, owed again.
 - v18 and v7 accounts: DEMO by the broker's own word, heartbeats 18 and 19 s.
 
-## 2026-12-22 (radar window, 22:35 UTC) — ACCEPTANCE REPORT OF 5.293 WRITTEN: READY WITH KNOWN LIMITATIONS, **NOT DONE** (not merged, not on the box)
+## 2026-12-22 (radar window, 22:35 UTC) — ACCEPTANCE REPORT OF 5.293 WRITTEN: READY WITH KNOWN LIMITATIONS, **NOT DONE** (not merged, not on the box) → [SINCE: merged and ON THE BOX, entry of 23:17 UTC]
 
 `docs/ACCEPTANCE_5293.md` (his eight sections; raw run in `docs/ACCEPTANCE_5293_pytest.txt`: 3193 passed, 0 failed,
 50 skipped — all TA-Lib, which is installed nowhere). Code commit `7993ecd`. Blocks U5 (update, NOT given), A1 (Linux
@@ -42,7 +389,7 @@ box, read-only) and W1 (Windows VPS, read-only, NOT TRIED: no PowerShell here) a
 - **Found by an agent's reading, NOT reproduced:** `planner.build_plan` does not check the stop's side; no single
   test walks all of `app/` for order code (about 20 per-module tests do).
 
-## 2026-12-22 (radar window, 21:55 UTC) — 5.292 IS ON THE BOX; 5.293 BUILT ON HIS WORD, **NOT ON THE BOX**: SOURCE CARDS AND THE VERSION-SPLIT GATES
+## 2026-12-22 (radar window, 21:55 UTC) — 5.292 IS ON THE BOX; 5.293 BUILT ON HIS WORD, **NOT ON THE BOX**: SOURCE CARDS AND THE VERSION-SPLIT GATES → [SINCE: 5.293 ON THE BOX, 22 Dec 23:14 UTC]
 
 His U4 paste (22 Dec about 21:05 UTC): app 5.292, sweeper 5.292, head `ff3d491`, radar LIVE · 12 watching · 29 measured ·
 0 market closed · 1 not measured; `lane-cells` and `lane-cells-v2` written by 5.292, 223 s and 221 s old; Traceback lines
@@ -66,7 +413,7 @@ agent make it gates also please update or build Sources cards" and "please do no
 - **STILL OPEN from the entry below:** B (what he saw of the radar on a weekend: NOT SEEN — 26-27 Dec is the witness),
   C (holidays, daily break), D (did the radar ever ring for a closed market: NOT KNOWN), G (cells compute seconds on the box).
 
-## 2026-12-22 (radar window, 19:15 UTC) — 5.292 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: THE RADAR AND A CLOSED MARKET
+## 2026-12-22 (radar window, 19:15 UTC) — 5.292 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: THE RADAR AND A CLOSED MARKET → [SINCE: ON THE BOX, entry of 21:55 UTC]
 
 His words, 22 Dec about 19:06 UTC: "i did not get any massage Strategy 7 and Asset radder do not understand weekend
 or market closed maybe." The radar half is the platform's and is in docs/CHANGELOG.md (top entry): a closed market
@@ -98,7 +445,7 @@ was shown with Friday's stage all weekend; now it reads "market closed". The Str
   Terminal's own design fault, fixed there in 2.41.2 (messages on 5m only). Its acceptance check now compares the
   cells sentence word for word with the age apart: one minute may tick, two is a FAIL.
 
-## 2026-12-19 (radar window, 22:27 UTC) — 5.291 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: ADMIN "SERVER STATUS" LISTS THE REAL SERVICES. (Record PR 217 of 17 Dec was still an open draft; this work rides on the same branch.)
+## 2026-12-19 (radar window, 22:27 UTC) — 5.291 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: ADMIN "SERVER STATUS" LISTS THE REAL SERVICES. (Record PR 217 of 17 Dec was still an open draft; this work rides on the same branch.) → [SINCE: ON THE BOX, U3 paste 19 Dec]
 
 His words, 19 Dec 22:15 UTC, with the panel pasted: "solve Server status … 0 of 5 nodes reporting ok … 5 STALE …
 but system maybe working." The cause was on file since 6 Dec (window O, below): five seed rows, no writer.
@@ -176,7 +523,7 @@ itself and stops if it differs.
 - cryptohunter ("Up 2 hours") and stockhunter run the 5.289 image by design: U2 restarted app and sweeper only.
 - The OPEN points of the 19:39 UTC entry stand, the NIGHT run of the backup task first (23:10 UTC; read with S0).
 
-## 2026-12-17 (radar window, 20:13 UTC) — 5.290 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: THE RADAR STRIP CAN BE READ. Record PR 215 was merged at 19:58 UTC on his word "merge both" (documents only; the box needs no update for it).
+## 2026-12-17 (radar window, 20:13 UTC) — 5.290 BUILT ON HIS WORD, **NOT MERGED, NOT ON THE BOX**: THE RADAR STRIP CAN BE READ. Record PR 215 was merged at 19:58 UTC on his word "merge both" (documents only; the box needs no update for it). → [SINCE: ON THE BOX, entry of 21:24 UTC]
 
 His words, looking at 5.289 on the box: "this slider text very hard to read" · "sir all show red color. maybe you
 need to develop." What 5.290 does is in docs/CHANGELOG.md (top entry): the changes stand still, the frame is the
@@ -286,7 +633,7 @@ it, W1 18:04:02 UTC. This entry was last written at 18:11 UTC.
 - **Open 5 — the Terminal toolbar.** The Terminal reads `GET /api/v1/market/early-move`; its strip is its own
   release in `DESKTOPINTERFACE` and shows nothing until this release is on the box.
 
-## 2026-12-16 (window S, 23:12 UTC) — 5.286 BUILT ON HIS WORD: THE AI REPORT RULES, ARITHMETIC BESIDE EVERY AI PLAN, THE ANSWER LIMIT. **NOT DEPLOYED.** THE ASK AI FAULT IS FIXED IN THE REPO.
+## 2026-12-16 (window S, 23:12 UTC) — 5.286 BUILT ON HIS WORD: THE AI REPORT RULES, ARITHMETIC BESIDE EVERY AI PLAN, THE ANSWER LIMIT. **NOT DEPLOYED.** THE ASK AI FAULT IS FIXED IN THE REPO. → [SINCE: deployed; the box ran 5.286 on 17 Dec]
 
 - **His word (about 23:02 UTC), word for word:** "i did not send to terminal . after you build if you think this
   good idea then merge and update then i will send massage to terminal?" Read as: build the platform part of his
@@ -308,7 +655,7 @@ it, W1 18:04:02 UTC. This entry was last written at 18:11 UTC.
   block" and "first target" are checked by arithmetic. Not ours to build.
 - **NOT KNOWN:** OpenAI's own newest models and the field name `max_tokens` (not tested).
 
-## 2026-12-16 (window S, 22:52 UTC) — 5.285 BUILT, **NOT MERGED, NOT DEPLOYED**: AI PLANS BESIDE LANE PLANS IN ONE TABLE. PR 209 WAS MERGED AT 19:18 UTC. THE ASK AI FAULT HAS A CAUSE AND NO FIX YET.
+## 2026-12-16 (window S, 22:52 UTC) — 5.285 BUILT, **NOT MERGED, NOT DEPLOYED**: AI PLANS BESIDE LANE PLANS IN ONE TABLE. PR 209 WAS MERGED AT 19:18 UTC. THE ASK AI FAULT HAS A CAUSE AND NO FIX YET. → [SINCE: merged and deployed; the box ran 5.286 on 17 Dec]
 
 - **PR 209 merged 19:18:35 UTC 16 Dec** on his word ("write note for terminal and merge sir also give report"),
   merge commit `f890feb`, both CI runs success on `4267b72`. Documents only; the box needed no update.
@@ -390,7 +737,7 @@ it, W1 18:04:02 UTC. This entry was last written at 18:11 UTC.
   password and root login. Then: alert on a RED watcher · pinned dependencies · disk keeping rules.
 - **A drill is not scheduled.** One PASS is one night's dump. Whether to repeat it monthly is his decision.
 
-## 2026-12-16 (window S, 16:33 UTC) — THE RESTORE DRILL: TOOL FIXED AND REHEARSED IN A STAND-IN; **NOT RUN ON THE BOX YET**. R1 IS WITH SHYAM.
+## 2026-12-16 (window S, 16:33 UTC) — THE RESTORE DRILL: TOOL FIXED AND REHEARSED IN A STAND-IN; **NOT RUN ON THE BOX YET**. R1 IS WITH SHYAM. → [SINCE: the drill PASSED on the box, 16 Dec 17:19 UTC]
 
 - **His word:** "Start restore drill" (first of the go-live blockers; the order is in the go-live status page).
 - **DONE here:** audit item REC-01 fixed in `scripts/restore_drill.sh` (no pipe), two more small faults fixed,

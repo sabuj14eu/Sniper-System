@@ -103,6 +103,88 @@
   <div class="text-[10px] text-slate-600 mt-2">{{ b.note }}</div>
 </div>
 
+{# ══ RED ALERTS (v5.294) — who is told on Telegram when a watcher turns RED, what is being followed, and what
+   happened to each message. Read from the alert layer's own rows; the verdict line is the watcher
+   `alert_delivery` from the board above. ══ #}
+{% if alerts is defined and alerts %}
+{% set av = alerts.verdict if alerts.verdict is defined else none %}
+<div id="red-alerts" class="bg-slate-900 border {{ 'border-rose-800/60' if (av and av.status == 'RED') or alerts.get('fault') else 'border-slate-800' }} rounded-xl p-4 mb-5 text-xs">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+    <div class="text-[10px] uppercase tracking-wider text-slate-500">RED alerts (Telegram)</div>
+    <form method="post" action="/admin/engineering/alerts/test">
+      <button class="bg-slate-800 hover:bg-slate-700 rounded-lg px-3 py-1.5 text-xs text-white">Send test message to my Telegram</button>
+    </form>
+  </div>
+  {% if alerts.get('fault') %}
+  <div class="text-rose-400">FAULT — the alert panel could not be read: {{ alerts.fault }}</div>
+  {% else %}
+  <div class="mb-2" data-alert-verdict="{{ av.status if av else 'NEVER RUN' }}">
+    {{ {'GREEN':'🟢','AMBER':'🟡','RED':'🔴'}.get(av.status if av else '', '⚪') }}
+    <b class="{{ {'GREEN':'text-emerald-300','AMBER':'text-amber-300','RED':'text-rose-300'}.get(av.status if av else '', 'text-slate-300') }}">alert_delivery {{ av.status if av else 'NEVER RUN' }}</b>
+    <span class="text-slate-400">{% if av %}— {{ av.detail }}{% if av.last_run_at %} <span class="text-slate-600">(checked {{ av.last_run_at|age }} ago)</span>{% endif %}{% else %}— the watcher has not run yet: not known, which is not healthy.{% endif %}</span>
+  </div>
+  <div class="text-slate-400 mb-2">
+    Recipients: <b class="{{ 'text-emerald-300' if alerts.recipients else 'text-rose-300' }}" data-alert-recipients="{{ alerts.recipients }}">{{ alerts.recipients }}</b>
+    of {{ alerts.admins }} admin(s) with access have a verified Telegram bot of their own.
+    {% if not alerts.enabled %}<b class="text-rose-300">SWITCHED OFF by config (BB_ALERTS_ENABLED=false): nothing is sent.</b>{% endif %}
+    <span class="text-slate-600">Reminder every {{ '%g' | format(alerts.remind_h) }} h while RED and not acknowledged ·
+      recovery is told after {{ alerts.clear_streak }} checks in a row that are not RED ·
+      {{ alerts.storm_at }} or more at once come as one message ·
+      daily "still alive" message {{ 'at or after %02d:00 UTC' | format(alerts.daily_hour) if alerts.daily else 'OFF' }}.</span>
+  </div>
+
+  <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">open alerts ({{ alerts.open | length }})</div>
+  {% if not alerts.open %}
+  <div class="text-slate-500 mb-3">No RED episode is being followed. That is a count of this layer's own rows: read the health board above for what the watchers say.</div>
+  {% else %}
+  <table class="data w-full text-xs mb-3">
+    <tr><th>watcher</th><th>now</th><th>RED since</th><th>incident</th><th>told</th><th>reminders</th><th>last message</th><th>acknowledged</th><th></th></tr>
+    {% for r in alerts.open %}
+    <tr data-alert-row="{{ r.a.id }}">
+      <td class="font-mono text-white">{{ r.a.watcher }}</td>
+      <td class="{{ 'text-rose-300' if r.a.last_status == 'RED' else 'text-slate-300' }}">{{ r.a.last_status }}{% if r.a.clear_streak %} <span class="text-slate-500">({{ r.a.clear_streak }} of {{ alerts.clear_streak }} to close)</span>{% endif %}</td>
+      <td class="text-slate-300">{{ r.a.opened_at.strftime('%Y-%m-%d %H:%M') }} UTC <span class="text-slate-500">({{ r.red_for }})</span></td>
+      <td class="font-mono">{% if r.a.incident_public_id %}<a class="text-sky-300" href="/admin/engineering?inc={{ r.a.incident_public_id }}">{{ r.a.incident_public_id }}</a>{% else %}<span class="text-slate-600">none</span>{% endif %}</td>
+      <td>{% if r.told and r.told.sent_at %}{{ r.told.sent_at.strftime('%d %b %H:%M') }} UTC{% if r.told.kind == 'STORM' %} <span class="text-slate-500">(in one message with others)</span>{% endif %}
+          {% elif r.told %}<span class="text-amber-300">not yet: {{ r.told.state }}</span>
+          {% else %}<span class="text-rose-300">NOBODY TOLD (no recipient)</span>{% endif %}</td>
+      <td>{{ r.a.reminders }}</td>
+      <td>{% if r.last %}{{ r.last.kind }} <span class="{{ {'SENT':'text-emerald-300','FAILED':'text-rose-300'}.get(r.last.state, 'text-amber-300') }}">{{ r.last.state }}</span>{% else %}<span class="text-slate-600">—</span>{% endif %}</td>
+      <td>{% if r.a.acked_at %}{{ r.acked_by }} · {{ r.a.acked_at.strftime('%d %b %H:%M') }} UTC{% else %}<span class="text-slate-600">no</span>{% endif %}</td>
+      <td>{% if not r.a.acked_at %}
+        <form method="post" action="/admin/engineering/alerts/{{ r.a.id }}/ack">
+          <button class="bg-slate-800 hover:bg-slate-700 rounded px-2 py-1 text-[11px] text-white">Acknowledge</button>
+        </form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">the last {{ alerts.recent | length }} message(s)</div>
+  {% if not alerts.recent %}
+  <div class="text-slate-500">No message has been queued yet.</div>
+  {% else %}
+  <table class="data w-full text-xs">
+    <tr><th>when</th><th>kind</th><th>watcher</th><th>state</th><th>sends</th><th>failure class</th></tr>
+    {% for x in alerts.recent %}
+    <tr>
+      <td class="text-slate-500">{{ x.m.created_at.strftime('%d %b %H:%M') }} UTC</td>
+      <td>{{ x.m.kind }}</td>
+      <td class="font-mono text-slate-300">{{ x.watcher }}</td>
+      <td class="{{ {'SENT':'text-emerald-300','FAILED':'text-rose-300'}.get(x.m.state, 'text-amber-300') }}">{{ x.m.state }}</td>
+      <td>{{ x.m.attempts }} of {{ alerts.max_tries }}</td>
+      <td class="text-slate-400">{{ x.m.last_error or '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  <div class="text-[10px] text-slate-600 mt-2">Acknowledge stops the REMINDERS of that one episode; its recovery is still told and the watcher keeps
+    running. Nothing on this panel restarts a service, changes a watcher or touches a signal. If the whole box or
+    the sweeper is down, no message can be sent from inside it: the daily message not arriving is the sign.</div>
+  {% endif %}
+</div>
+{% endif %}
+
 {# ══ OPEN INCIDENTS ══ #}
 <div class="bg-slate-900 border {{ 'border-rose-800/60' if b.open else 'border-slate-800' }} rounded-xl p-4 mb-5">
   <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">open incidents ({{ b.open|length }})</div>

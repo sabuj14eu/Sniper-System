@@ -1,3 +1,126 @@
+## 5.294 — A RED WATCHER IS TOLD ON TELEGRAM, followed until it recovers, and the alert layer watches itself
+
+**MIGRATION NOTE: two NEW tables, `watcher_alerts` and `alert_messages`, made by `create_all` at start. No ALTER,
+no column added to an existing table, no row moved or deleted. No watcher's verdict, threshold or text is changed;
+no TTL, rule, lane decision or payload key is changed. Nothing here restarts a service, repairs a row, touches a
+signal or reaches an executor.** Built on Shyam's word of 23 Dec 2026 ("APPROVED: Build Telegram RED-alert
+notifications", his eight requirements, and "i like auto engineering update problem … not only send massage and
+sleep"). Until 5.293 a RED row on /admin/engineering was seen only by whoever opened the page;
+`mt5_outside_witness` stood RED for thirteen days that way.
+
+- **The layer** (`app/services/watcher_alerts.py`, run by every sweep right after the watchers, on its own
+  session; it can never take the sweep down). It READS the board the watchers wrote. One row in `watcher_alerts`
+  per RED EPISODE of one watcher; one row in `alert_messages` per message per recipient, with what Telegram
+  answered. It also writes in-app notifications and ONE `system_settings` row (`watcher-alerts:state`, its own
+  report). Nothing else.
+- **Who is told:** every admin who may open the platform and has a VERIFIED Telegram bot of their own with a chat
+  id (saved on /telegram), unless that account switched Telegram off. The message goes through that admin's own
+  bot. No recipient is said in red (below), never silently.
+- **The message** carries his six things: the watcher; the component in plain words; the watcher's own reason
+  (first 600 characters); when it was detected in UTC and local time (`2026-12-23 00:41 UTC · 01:41 CET` — the
+  admin's profile zone when it is not UTC, else `BB_ALERT_TZ`, default Europe/Berlin; the zone's abbreviation,
+  never a city; an unknown zone name says "local time: NOT KNOWN"); the open incident's id and age, or "none (this
+  watcher opens no incident)"; **Still running** — from reported heartbeats and stored rows with their age
+  ("MT5 52834417 reporter heartbeat 18 s ago", "reporter SILENT 14 min", "newest 15m candle opened … ago"), and
+  **NOT KNOWN from the platform** for what it cannot see (the host's backup job, the Windows tasks, the bot box).
+  No HTTP health endpoint is asked (Iron Rule 5); **What to do** — one sentence of read-only advice per watcher
+  (which page, which box's log), from a table that has an entry for every watcher in `engineering.CHECKS` (a test
+  fails when a watcher ships without one); and the page link (from `BB_BASE_URL`). It also says which RED episode
+  of that watcher this is in 7 days.
+- **No repeats.** The same RED over any number of sweeps is one message; a detail that changes while the status
+  stays RED is not a change (details carry ages and counts). A **reminder** ("STILL RED — watcher (2 d 4 h)") after
+  `BB_ALERT_REMIND_H` hours (default 24) and after each further interval, until an admin presses **Acknowledge**
+  on the page. Acknowledge stops the reminders of that one episode; its recovery is still told. Four or more
+  watchers turning RED in the same sweep come as ONE message naming them all; each is followed on its own.
+- **Recovery** is told after TWO consecutive reads that are not RED ("RED → GREEN after 3 h 12 min"), so one
+  flapping minute sends nothing. RED to AMBER says "NO LONGER RED: now AMBER — not healthy yet". **UNKNOWN is not
+  a recovery**: one message "the watcher can no longer see its condition", and the alert stays open. A watcher
+  whose row was not rewritten for 15 minutes is read the same way (it stopped running; its last word is not its
+  word now).
+- **Delivery fails:** a refused send (an HTTP status) or one that never left (connect failure) is retried after
+  1, 2, 4 and 8 minutes; after 5 sends the message is FAILED. A send that left and got NO ANSWER may have arrived
+  (5.224): it is repeated exactly once, and that repeat begins "POSSIBLE REPEAT — the first send got no answer".
+  Every failure is a warning in the sweeper's log with the failure class and the message number; no token and no
+  chat id is logged or stored. At most 4 sends per sweep, 8 s each. A FAILED message gets ONE e-mail to that admin
+  when a mail route is configured; the row says "e-mail fallback: sent | failed | not configured".
+- **The layer watches itself:** a new watcher `alert_delivery` on /admin/engineering (report-only: it opens no
+  incident). **RED** when no admin has a verified bot ("NO RECIPIENT … a RED watcher is told to nobody"), when a
+  message of the last 24 h is FAILED (it names the watcher and the failure class), when the alert step has not
+  reported for 5 minutes ("THE ALERT STEP IS NOT RUNNING") or failed inside its last pass, and when the layer is
+  switched off (`BB_ALERTS_ENABLED=false`: "SWITCHED OFF by config" — a switched-off alarm is not GREEN).
+  **AMBER** when a message has waited more than 5 minutes or a send got no answer. GREEN reads "1 recipient(s) ·
+  alert step ran 58 s ago · 24 h: 3 sent, 0 failed, 0 pending · open alerts 1". Its own RED is alerted like any
+  other watcher's; failed messages ABOUT `alert_delivery` do not count toward its own RED (no RED that feeds
+  itself), and it is never folded into a combined message.
+- **A daily "still alive" message** (`BB_ALERT_DAILY`, default on; at or after `BB_ALERT_DAILY_UTC_HOUR`, default
+  06:00 UTC; once per UTC day): watcher counts by colour, the open alerts with their ages, messages sent and
+  failed in 24 h.
+- **The page** /admin/engineering has a panel "RED alerts (Telegram)": the `alert_delivery` verdict, the number
+  of recipients (a count; no chat id), the open alerts (watcher, RED since, incident, told at, reminders, last
+  message and its state, acknowledged by and when, an Acknowledge button) and the last 10 messages. Two buttons,
+  admin-only, same origin check as every admin form, each written to the audit log with its actor:
+  `POST /admin/engineering/alerts/test` ("Send test message to my Telegram": one real message to the admin who
+  pressed it, tried at once; the page says SENT or the failure class) and
+  `POST /admin/engineering/alerts/{id}/ack`.
+- **Settings** (`app/config.py`): `BB_ALERTS_ENABLED` (true), `BB_ALERT_REMIND_H` (24), `BB_ALERT_TZ`
+  (Europe/Berlin), `BB_ALERT_DAILY` (true), `BB_ALERT_DAILY_UTC_HOUR` (6). In the module: MAX_TRIES 5,
+  CLEAR_STREAK 2, MAX_SENDS_PER_PASS 4, STORM_AT 4.
+- **On the first sweep after this update** every watcher that is RED at that moment is told once, with the words
+  "Already RED when alerts were switched on" (how long it was RED before is not on the board; an open incident's
+  age is). Four or more: one combined message.
+- Tests: `tests/test_watcher_alerts_5294.py` (68): his six acceptance points and the self-watch, the combined
+  message, the daily message, the page and both buttons, escaping. Telegram is a recorder in every test. Six
+  mutations of the module (no duplicate suppression; UNKNOWN as recovery; the self-alert's failures counted; a
+  timeout retried like a refusal; no escaping; recovery on the first GREEN) each fail tests. No existing test was
+  changed.
+
+**NOT changed, and known:**
+- **If the whole box or the sweeper is dead, NO Telegram alert can be sent from inside it.** The daily message
+  not arriving is the only sign, and a person has to notice that. A monitor OUTSIDE the box is still not built.
+- The same holds when the watchers stop while the alert step runs: open alerts then get the "can no longer see"
+  message after 15 minutes and the daily message says "WATCHERS NOT RUNNING", but a RED that would have begun in
+  that time is not seen by anyone.
+- A send that got no answer and whose one repeat is delivered can arrive twice. That is why the repeat is marked.
+- The crash of the sweeper between Telegram's "ok" and the row's commit would send that one message again on the
+  next sweep. NOT SEEN, and not closed.
+- "Still running" is the newest heartbeat or stored row with its age. It is not a proof that a service works
+  (Iron Rule 5): a reporter can beat while its terminal is down, and that is the watcher `heartbeats`' finding.
+- An alert opened while no admin had a verified bot is told when one appears ("nobody could be told then"). A
+  recovery nobody was told the RED of is not told.
+- Reminders are sent only while the watcher reads RED. An open alert whose watcher reads UNKNOWN gets the one
+  "can no longer see" message and then no reminder (the daily message still lists it); a second turn to UNKNOWN
+  in the same episode is not told again. An episode whose watcher is removed by a later release therefore stays
+  open and silent. There is no button that closes an episode by hand.
+- "Run checks now" on the page runs the watchers in a web worker; the alert step runs only in the sweeper, so a
+  RED found by the button is told by the next sweep (within about a minute).
+- `alert_delivery` reads UNKNOWN, not RED, for the first 15 minutes of a process whose alert step has not reported
+  yet, so that an update does not ring a false alarm; and "5 minutes" becomes three of the step's own intervals
+  when the sweep itself takes longer (a slow sweep is `sweep_cadence`'s finding).
+- The e-mail fallback sends through the existing mailer inside the sweep (one mail per FAILED message, at most 4
+  per sweep). On the box: NOT SEEN.
+- On the box nothing of this is witnessed yet: the first real message, the reminder after 24 h, a recovery, the
+  daily message at 06:00 UTC. The test button on the page is the first check.
+**Deploy:** app AND sweeper (two new tables are created at start; no ALTER).
+
+**The three documents a new window reads (same release, on his word of 23 Dec: "inspect these three documents
+first … this all outdated. i do not want outdated anything").** The whole of `docs/OPEN_ITEMS.md` (10,397 lines)
+was read and every item decided by the newest entry that speaks of it; 66 stale sentences were found.
+- `docs/OPEN_ITEMS.md` now STARTS with one section, **"OPEN TODAY"**: 88 lines that wait for his decision, 44 this
+  window owes, 40 NOT SEEN / NOT KNOWN, 20 of another window, 60 closed with their proof, each with its evidence
+  line. Nothing was deleted: the history is below it, and eight headings there that said "not on the box" carry
+  a mark of what happened since. The section is rewritten in place at every release.
+- `CLAUDE.md`: state sentences corrected, no law changed. The audit paragraph (platform items approved 1 Dec; what
+  was fixed, what is open) · "everything is DEMO" (`C:\MT5_real` trades real money) · the v7 webhook secret
+  (the record says both "rotated" and "un-rotated": CANNOT TELL from documents) · the broker's clock (New York +
+  7 h, measured 21 Nov) · the Pine copy (18.12.4 here, the sensor is 18.13.1) · the layout · the reading order ·
+  three known gaps written under the laws they break (planner news UNKNOWN, `confirm_holdout`, PF-03/04/05).
+- `docs/START_HERE.md`: sections 0, 4, 5 and the S0 notes rewritten from the newest pastes; it no longer says
+  5.285 and 5.286 wait for a deploy.
+- `tests/test_docs_current_5294.py` (7 tests): the open-items file starts with OPEN TODAY at THIS version, so a
+  release that does not re-check it fails; a sentence the record proved stale cannot come back. **A release now
+  moves FIVE lines** (the fifth is the OPEN TODAY heading).
+- NOT done: the same stale sentences in the bot repositories' own CLAUDE.md files (other windows own them).
+
 ## 5.293 — THE SWEEPER REFRESHES THE SOURCE CARDS, and an app and a sweeper on two versions cannot go unseen again
 
 **No schema change, no migration. No row is moved or deleted. No TTL, threshold, rule, lane decision or payload key

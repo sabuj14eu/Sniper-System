@@ -542,6 +542,8 @@ def engineering_page(request: Request, inc: str = "",
                  identity=_identity_board(db),
                  # v5.257 — what the last window wrote down, as shipped in this build
                  record=_window_record(),
+                 # v5.294 — the RED alerts: who is told, what is open, what happened to each message
+                 alerts=_alerts_panel(db),
                  msg=request.query_params.get("msg"))
 
 
@@ -582,6 +584,51 @@ def engineering_run(request: Request, db: Session = Depends(get_db),
     return RedirectResponse(
         f"/admin/engineering?msg=Ran {len(out)} check(s) — "
         f"{len(reds) or 'no'} RED", status_code=302)
+
+
+def _alerts_panel(db: Session) -> dict:
+    """FAULT-not-raise, like every other panel on this page."""
+    try:
+        from app.services.watcher_alerts import panel
+
+        return panel(db)
+    except Exception as exc:                     # noqa: BLE001
+        db.rollback()
+        return {"fault": f"{type(exc).__name__}: {str(exc)[:140]}", "open": [], "recent": []}
+
+
+@router.post("/engineering/alerts/test")
+def engineering_alert_test(request: Request, db: Session = Depends(get_db),
+                           user: User = Depends(admin_user)):
+    """v5.294 — ONE test message to the Telegram of the admin who pressed the button, tried at once. This is how
+    real delivery is verified on the box. It sends a message and nothing else."""
+    from app.services.watcher_alerts import send_test
+
+    res = send_test(db, user)
+    audit(db, "admin_alert_test", f"TEST message: {res['state']}" + (f" ({res['why'][:160]})" if res.get("why") else ""),
+          actor=f"admin:{user.id}", request=request)
+    said = ("Test message SENT to your Telegram — look there." if res["state"] == "SENT"
+            else f"Test message {res['state']}: {res.get('why', '')}")
+    return RedirectResponse(f"/admin/engineering?msg={quote(said)}", status_code=302)
+
+
+@router.post("/engineering/alerts/{alert_id}/ack")
+def engineering_alert_ack(alert_id: int, request: Request, db: Session = Depends(get_db),
+                          user: User = Depends(admin_user)):
+    """v5.294 — an admin has seen this RED episode: its REMINDERS stop. Its recovery and an UNKNOWN are still
+    told, the watcher keeps running, and the next RED of the same watcher is a new episode."""
+    from app.services.watcher_alerts import acknowledge
+
+    row = acknowledge(db, alert_id, user)
+    if row is None:
+        raise HTTPException(404)
+    audit(db, "admin_alert_ack", f"alert {row.id} ({row.watcher}, RED since {row.opened_at:%Y-%m-%d %H:%M} UTC) "
+                                 f"acknowledged: reminders stop for this episode",
+          actor=f"admin:{user.id}", request=request, commit=False)
+    db.commit()
+    return RedirectResponse(
+        f"/admin/engineering?msg={quote(f'Alert for {row.watcher} acknowledged — no more reminders for this episode; its recovery is still told.')}",
+        status_code=302)
 
 
 @router.post("/engineering/{public_id}/decide")

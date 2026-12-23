@@ -5,6 +5,14 @@ platform (public site, user dashboard, admin) for the Brother Sniper trading
 system. The trading brain (v18 council) and the v7 bot live elsewhere; this
 platform observes and manages — it never trades.
 
+**Two kinds of sentence live in this file.** LAWS (the locked sections) change only on
+Shyam's decision. STATE sentences (versions, what is open, what runs where) go stale; they
+were last checked against the record on **2026-12-23, repo 5.294**, and
+`tests/test_docs_current_5294.py` fails when a sentence already proven stale comes back.
+The state itself is kept in two places only: `docs/START_HERE.md` (one page) and the FIRST
+section of `docs/OPEN_ITEMS.md` ("OPEN TODAY"). Where this file and they disagree, they win;
+where they and the box disagree, the box wins.
+
 ## IRON RULES — NEVER VIOLATE
 1. NOTHING here dispatches signals. The platform receives a **read-only
    mirror** of signals/decisions from the v18 brain for display, journaling
@@ -30,12 +38,22 @@ platform observes and manages — it never trades.
 ## LAYOUT
 - `app/main.py` — FastAPI app factory; all routers mounted here.
 - `app/models/` — SQLAlchemy models (user, trading, billing, platform).
-- `app/services/` — business logic (otp, analytics, notify, audit, billing).
+- `app/services/` — business logic (about 165 modules: desk, lanes, lab, radar,
+  engineering watchers, watcher alerts, notify, audit, billing ...).
 - `app/routers/` — public site, auth, user dashboard modules, admin, API v1,
   and the brain mirror ingest (`webhooks.py`).
 - `app/templates/` — Jinja2: `public/`, `dash/`, `admin/` on shared bases.
-- `scripts/seed.py` — seed plans, symbols, demo admin + demo data.
-- `tests/` — smoke tests over the full route surface.
+- `agents/mt5_reporter/` — the files the Windows box runs (reporter, compare,
+  fill, repair). Served by sha256; never edited on the box.
+- `cryptohunter/`, `stockhunter/`, `turning_point/` — separate containers /
+  studies with their own images. `pine/` — the TradingView sensor (see below).
+- `scripts/seed.py` — seed plans, symbols, demo admin + demo data. It REFUSES
+  a production database since 5.239 (audit DB-17).
+- `tests/` — the full suite (3,200+ tests, about 19 minutes; `rm -f .env
+  test_brotherbot.db`, then ONE `pytest -q` process). A subset is not a run.
+- Schema: there is no migration tool. New TABLES are made by `create_all` at
+  start; a new COLUMN needs a hand `ALTER` in the update block, and
+  `schema_guard` reports the app DOWN when a column is missing.
 
 ## QUANT LAB LAW (locked 2026-08-08, explicit user decision)
 The Strategy Factory / Model Lab objective is: **find statistically robust,
@@ -51,6 +69,10 @@ Corollaries, enforced in code — keep them enforced:
 - Research uses CLOSED candles only; the 200-candle floor never lowers.
 - Evidence Law: n<20 is luck, ~100 to judge — labels say so.
 - Model Lab artifacts can never emit a signal or reach an executor.
+- KNOWN GAPS against this law, open and NOT fixed (each needs Shyam's word):
+  `factory.confirm_holdout` re-cuts the holdout by COUNT from the live table
+  (found 22 Nov), and audit items PF-03 / PF-04 / PF-05. Until they are
+  closed, "enforced in code" is true of the rest, not of these.
 
 ## FRESHNESS LAW (locked 2026-08-11, explicit user decision)
 STALE DATA MUST NEVER BECOME A VALID POSITIVE SIGNAL.
@@ -62,6 +84,9 @@ STALE DATA MUST NEVER BECOME A VALID POSITIVE SIGNAL.
   (heartbeats only) · STALE SIGNAL ≠ current opportunity · UNKNOWN ≠ any
   direction. Every displayed number needs: source → timestamp → freshness
   → authority → meaning → expiry.
+- KNOWN BREACH, open and NOT fixed (a gate, his decision): the Trade
+  Planner lets news UNKNOWN reach READY with the words "feed missing,
+  verify manually" (`app/routers/planner.py`, `ok = news != "HIGH"`).
 
 ## A CLOCK NEEDS TWO WITNESSES (locked 2026-08-21, after the incident)
 Corollary of the Freshness Law, aimed at INGESTED time rather than
@@ -81,12 +106,16 @@ every bar pushed for 25 minutes was stamped an hour late.
 - **A push is not "delivered" until the receiver says what it stored.**
   The reporter logged "5000 candles pushed" while the platform silently
   dropped rows; both ends now report and compare counts.
-- **A SCALAR OFFSET CANNOT CONVERT A MULTI-YEAR SERIES.** The broker
-  runs EET/EEST and MT5 returns history in server wall-clock, so the
-  seasonal hour is inside the data. Subtracting one number from a deep
+- **A SCALAR OFFSET CANNOT CONVERT A MULTI-YEAR SERIES.** The broker's
+  clock is NEW YORK + 7 HOURS (measured 21 Nov 2026 by two witnesses:
+  13 of 13 GOLD weeks and 35 of 35 SILVER weeks in which the US and
+  Europe were on different seasons; this sentence said "EET/EEST" until
+  23 Dec 2026, which is the same clock EXCEPT in exactly those weeks).
+  MT5 returns history in server wall-clock, so the seasonal hour is
+  inside the data. Subtracting one number from a deep
   backfill is wrong by an hour for every bar of the opposite season
   even when detection succeeds. Convert PER BAR through the broker's
-  DST calendar, or store the raw server stamp plus its timezone and
+  (New York) DST calendar, or store the raw server stamp plus its timezone and
   convert at read time.
 - **INTERNAL CONSISTENCY IS NOT CORRECTNESS**, and this is the trap
   that outranks the rest: a uniformly-wrong series passes every
@@ -123,6 +152,10 @@ never tell whether last month's results came from last month's logic.
 **A sensor that keeps changing measures nothing.** Pine emits; the layer
 that WATCHES it gets smarter. New intelligence belongs in the evidence
 tables and their read models, never in the instrument.
+Newer facts (record of 9-15 Dec 2026): his direction is "in future we should
+not depend on pine" (the MT5 EA on the broker's own prices), and TradingView
+runs to 10 January 2027 by his word. Until he switches it off, Pine stays the
+sensor and this law stands.
 
 ## V7 SELF-DEPENDENCE MASTER PLAN (locked 2026-08-14)
 The long-term destination is documented in **docs/V7_SELF_DEPENDENCE_PLAN.md**
@@ -131,7 +164,11 @@ tables are the MEMORY, a statistics/ML layer (Phases 2-3, Model Lab laws)
 is the PATTERN RECOGNITION, the risk engine stays the GUARDIAN, and v7 on
 the bot box remains the DECISION MAKER — self-dependent within hard rules.
 Five phases (Collect → Analyze → Train → Shadow → Controlled deployment),
-each with exit gates; no phase may be skipped. Frozen engines (auto-v1,
+each with exit gates; no phase may be skipped. (ONE recorded exception, his
+decision of 21 Nov 2026, not argued again: v7 trades the lane plan directly
+on the DEMO account 52834417 with no shadow phase — "no need paper or shadow
+sir need to direct trade this all account demo". Its card starts at n = 0
+and reads UNPROVEN until 20.) Frozen engines (auto-v1,
 scalp/session/swing-v1, _resolve) never change in place — new behavior is
 a NEW versioned engine. No LLM in the decision path, ever. Read the plan
 before modifying the desk, lanes, lab, or any outcome recorder.
@@ -148,27 +185,38 @@ per step and a short answer · merge only when he writes "merge" · never
 subscribe to a pull request and never schedule a check-in (the harness
 subscribes by itself: unsubscribe) · NOT SEEN and NOT KNOWN are answers.**
 
-## SESSION HANDOFF (read this second, before OPEN_ITEMS)
-**docs/HANDOFF_PLATFORM_SESSION.md** is the living handoff for the
-platform session: what this side owns and does not, how Shyam works
-and therefore how commands are written, the state at handoff, and the
+## SESSION HANDOFF (history; read section 2 of it, third)
+Reading order for a new window: `docs/START_HERE.md`, then the FIRST section
+of `docs/OPEN_ITEMS.md` ("OPEN TODAY"), then section 2 of
+**docs/HANDOFF_PLATFORM_SESSION.md** (how Shyam works, and therefore how
+commands are written). The rest of that file (about 195 KB) is HISTORY in
+the order it happened: its opening lines describe September, and its last
+section (16) is marked SUPERSEDED — DO NOT PASTE. It still carries the
 working laws learned between v5.00 and v5.17 that this file does not
-carry (never infer from silence; one word carrying two facts is the
-fault to hunt; a threshold is never moved as a side effect; render the
-branch, do not grep for the words). It ends with the paste-ready
-opening prompt for a new window. Update it at every handoff.
+(never infer from silence; one word carrying two facts is the fault to
+hunt; a threshold is never moved as a side effect; render the branch, do
+not grep for the words). The paste-ready opening prompt is section 7 of
+`docs/START_HERE.md`, nowhere else.
 
 ## OPEN ITEMS (read before declaring anything finished)
-**docs/OPEN_ITEMS.md** carries the deferred work of BOTH sides — the
-platform's un-rotated v7 webhook secret (deferred by explicit user
-decision while everything is DEMO). The bot box's two P0s that this
-paragraph named until 2026-11-19 are both CLOSED, each with its proof in
-that file: BOT-P0-1 (journal outcomes never filled) on 2026-08-19 —
-`tests/test_signal_status_vocabulary.py`; BOT-P0-2 (the brain minting
-its own signal_id instead of adopting Pine's) on 2026-11-19 — its stated
-finish line, the `FALLBACK_ID` share, witnessed on the box at 0 of 33
-v18 signals in three days (`engineering.check_fallback_id`, GREEN). If
-that share ever rises again it is a finding, not history.
+**docs/OPEN_ITEMS.md** — its FIRST section, "OPEN TODAY", is the only list
+that counts: what waits for Shyam's decision, what this window owes, what
+is NOT SEEN, what belongs to another window, and what was closed with its
+proof. It is rewritten in place at every release (a test fails when a
+release does not re-check it). Everything below that section is history,
+newest entry first, and says what was true on its own date.
+Three facts a window must not get wrong (each in that section):
+- **Not everything is DEMO.** v18 (52901228) and v7 (52834417) are DEMO.
+  `C:\MT5_real` on the Windows box trades REAL money by its own EAs (his
+  word of 8 Dec 2026). Nothing in this repo sends an order to any of them.
+- **The v7 webhook secret: CANNOT TELL from documents.** The record says
+  "rotated and witnessed" (24 Sep, 10 Oct) AND "un-rotated, deferred while
+  all is DEMO" (22 Nov, 22 Dec). Only the fingerprint block run on both
+  boxes decides it. The bridge key and the reporter keys are still owed.
+- The bot box's two P0s are CLOSED: BOT-P0-1 on 2026-08-19
+  (`tests/test_signal_status_vocabulary.py`), BOT-P0-2 on 2026-11-19
+  (`engineering.check_fallback_id`, GREEN at 0 of 33). If that share ever
+  rises again it is a finding, not history.
 An item deferred in conversation is an item forgotten — if it is not in
 that file, it does not exist. Delete an entry only when it is done and
 verified, and say where the proof is.
@@ -193,12 +241,15 @@ box says what is true now. Applies to every window and every repo.
 ## PINE WORKSPACE (memory pointer — read before touching anything in pine/)
 `pine/` holds the TradingView side of the system, versioned here so every
 session (and every new window) sees the same state:
-- `BrotherSniperULTIMATE_v18_FINAL_v6.pine` — the indicator, currently
-  **v18.12.x** (five releases on 2026-07-30/08-01: display truth → correctness
-  → execution integrity → full backlog → panel truth).
+- `BrotherSniperULTIMATE_v18_FINAL_v6.pine` — the indicator. **THE COPY HERE
+  IS v18.12.4 AND IT IS BEHIND:** the record says the sensor on TradingView
+  is frozen at 18.13.1, and no 18.13 file or release note was ever put in
+  this folder. Do not read this copy as what fires today. (18.12: five
+  releases on 2026-07-30/08-01: display truth → correctness → execution
+  integrity → full backlog → panel truth.)
 - `BrotherSniper_AssetPulse_v1.pine` — separate session best-asset panel
   (own token budget, no alerts, by the D12 separate-script rule).
-- `V18.9…V18.12_RELEASE_NOTES.md` — the full history: triage verdicts on two
+- `V18.9…V18.12_RELEASE_NOTES.md` — the history up to 18.12: triage verdicts on two
   external reviews, refusals **with arithmetic** (pullback RR gate would delete
   a PF-1.30-1.44-validated engine; payload renames violate append-only),
   token ledger, deploy ceremony.
@@ -209,9 +260,14 @@ until the journal validates them; the council/bot is the single risk
 authority — Pine never blocks signals on quota/PnL (explicit user decision,
 2026-07-30).
 
-## SYSTEM AUDIT 2026-11 (read before changing code — added 2026-11-28 at Shyam's request)
+## SYSTEM AUDIT 2026-11 (read before changing code — added 2026-11-28 at Shyam's request; state corrected 2026-12-23)
 A full read-only audit of the SignalMesh platform, terminal, Pine sensor, v18 and v7 executors exists:
 **sabuj14eu/brother-developer · docs/audit_2026-11/ (PR #40) — start with README.md, then 06_MASTER_REPORT.md**. It holds a prioritised defect register (1 CRITICAL, ~30 HIGH, all re-checked by a second model),
-the live evidence, the auditor's own errors and the severity disputes. Before changing anything it names, read the
-entry; **every correction needs Shyam's explicit approval item by item** — nothing in the audit is approved yet.
-This repo's own items are summarised at the top of docs/OPEN_ITEMS.md.
+the live evidence, the auditor's own errors and the severity disputes. Before changing anything it names, read the entry.
+**Approval, as it stands:** on 1 Dec 2026 Shyam approved the PLATFORM's audit items and performance work without an
+item-by-item ask ("you have master audit report so solve that … think and do"). Kept all the same: **anything that
+deletes or moves real rows, and anything of the bot side, comes to him first**; nothing reaches the box without his command.
+**Fixed since** (each with a test): 5.239 — TG-02, DB-02, MD-01, UI-01, RM-01, API-02, RC-10, DB-17 (code);
+5.240 — SE-01, TG-01, UI-02, UI-03, RM-05, DB-06; later — DB-17 (the rows), DB-07, REC-01, DB-12 (first half).
+**Still open on this repo:** MD-03 / RM-02, PF-03, PF-04, PF-05, PINE-01 (part), DB-12 (off-site copy); never
+mentioned again since 1 Dec: DB-18, DB-19, RC-01, RC-03, SE-03 / 04 / 05. The list is kept in "OPEN TODAY".
