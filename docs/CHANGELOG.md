@@ -1,3 +1,34 @@
+## 5.295 — THE RED ALERT TAKES THE SERVER'S OWN TELEGRAM CHANNEL when no admin has a bot of their own
+
+**MIGRATION NOTE: none. No table, no column, no row moved or deleted. `alert_messages.user_id` 0 now means "the
+server's channel" (no account has id 0; the column has no foreign key). No watcher's verdict, threshold or text
+is changed except `alert_delivery`'s own words; nothing here restarts a service, touches a signal or reaches an
+executor.** Built on Shyam's word of 23 Dec 2026, after 5.294 on the box read "NOBODY TOLD (no recipient)": "you
+can take telegram env and can read automatic".
+
+- **What changed.** 5.294 told only an admin who had saved and tested a bot on `/telegram`; on the box none had,
+  so two RED alerts were open and told to nobody. Now, ONLY while no admin has a bot of their own, the alert is
+  sent to the channel the server already holds in its `.env`: `BB_ALERT_TELEGRAM_BOT_TOKEN` with
+  `BB_ALERT_TELEGRAM_CHAT_ID` when they are set, else Stock Hunter's pair (`BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN` /
+  `_CHAT_ID`), the rule Crypto Hunter has followed since 22 Oct. `BB_ALERT_TELEGRAM_INHERIT=false` never
+  borrows. Half a pair is no channel and is never completed from the other pair.
+- **Never twice.** An admin's own bot comes first and then the channel is not used. An episode already told is
+  not told again when the recipient changes; its reminder and recovery go to whoever is the recipient then.
+- **The alerts already open on the box** are told once on the first sweep that finds the channel, with the words
+  "RED since …: nobody could be told then" (the path 5.294 already had for a recipient who appears later).
+- **Everything else is 5.294's**: one message per episode, reminder every 24 h, recovery after 2 checks, storm at
+  4, 5 tries, the one POSSIBLE REPEAT, the daily message. A channel message that ends FAILED is e-mailed to the
+  admins; its in-app notice goes to the admins (never to an account 0).
+- **`alert_delivery`** is GREEN on the channel and says which names it came from; RED with NO RECIPIENT only when
+  there is neither an admin's bot nor a channel. The panel on `/admin/engineering` says the same, and that
+  everyone who reads that chat reads these alerts. **Send test message** reaches the channel when the admin who
+  presses it has no bot. The token and the chat id are printed nowhere (held by test).
+- **Tests.** `tests/test_alert_channel_5295.py`, 23 tests; six ways of breaking the new code each fail it. The
+  68 tests of 5.294 are unchanged and pass. Full suite: see `docs/ACCEPTANCE_5294_ALERTS.md`, section 5.295.
+- **SEEN on the box before the update** (his D2 paste, 23 Dec 22:37 UTC): Stock Hunter's pair is SET in the app
+  and the sweeper; the alert's own pair is EMPTY. **NOT KNOWN:** who else reads Stock Hunter's chat. **NOT SEEN:**
+  a real Telegram message — only his phone shows it.
+
 ## 5.294 — A RED WATCHER IS TOLD ON TELEGRAM, followed until it recovers, and the alert layer watches itself
 
 **MIGRATION NOTE: two NEW tables, `watcher_alerts` and `alert_messages`, made by `create_all` at start. No ALTER,

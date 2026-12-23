@@ -607,7 +607,9 @@ def engineering_alert_test(request: Request, db: Session = Depends(get_db),
     res = send_test(db, user)
     audit(db, "admin_alert_test", f"TEST message: {res['state']}" + (f" ({res['why'][:160]})" if res.get("why") else ""),
           actor=f"admin:{user.id}", request=request)
-    said = ("Test message SENT to your Telegram — look there." if res["state"] == "SENT"
+    said = ("Test message SENT to the server's Telegram channel (no admin has a bot of their own) — look there."
+            if res["state"] == "SENT" and res.get("channel")
+            else "Test message SENT to your Telegram — look there." if res["state"] == "SENT"
             else f"Test message {res['state']}: {res.get('why', '')}")
     return RedirectResponse(f"/admin/engineering?msg={quote(said)}", status_code=302)
 

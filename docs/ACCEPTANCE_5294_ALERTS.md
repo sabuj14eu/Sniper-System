@@ -3,7 +3,9 @@
 His order, 23 Dec: "APPROVED: Build Telegram RED-alert notifications … DEMO ONLY. No live trading changes." and
 "i like auto engineering update problem … not only send massage and sleep."
 
-**Verdict: BUILT AND TESTED HERE. ON THE BOX: NOT SEEN.** No real Telegram message was sent from this workshop
+**Verdict: BUILT AND TESTED HERE. ON THE BOX: RUNNING (his U6 paste, 23 Dec about 10:07 UTC: app and sweeper
+5.294, 20 watchers, two alerts open, Traceback 0 and 0), AND IT HAS TOLD NOBODY: 0 of 1 admin has a verified
+Telegram bot. A REAL TELEGRAM MESSAGE: NOT SEEN.** No real Telegram message was sent from this workshop
 (it cannot reach Telegram). Every "delivery" below is the platform's own send function answering as Telegram
 would. The real delivery is seen on the box with block U6 and one button; that part is his.
 
@@ -32,12 +34,12 @@ what happened to each message, an **Acknowledge** button and a **Send test messa
 
 | His test | Here | On the box |
 |---|---|---|
-| Simulate a RED watcher and verify Telegram delivery | PASS (simulated answer) | NOT SEEN — U6, then **Send test**; `mt5_outside_witness` is RED there, so the first sweep sends a real one |
+| Simulate a RED watcher and verify Telegram delivery | PASS (simulated answer) | NOT SEEN — the RED was found and its alert opened (alert 2, INC-0073), and nobody could be told: no recipient. He saves a bot on `/telegram`, then **Send test** |
 | Verify duplicate suppression | PASS | NOT SEEN |
 | Verify recovery notification | PASS | NOT SEEN (needs a RED that ends) |
 | Simulate Telegram delivery failure | PASS (refusal, no connection, no answer) | not to be simulated on the box |
 | Verify timestamps and incident details | PASS (UTC + CET in winter, CEST in summer; incident id and age) | NOT SEEN |
-| Confirm existing monitoring remains operational | PASS (full suite; watchers identical on / off) | U6 prints the 20 watchers |
+| Confirm existing monitoring remains operational | PASS (full suite; watchers identical on / off) | SEEN in the U6 paste: 20 watchers ran (16 GREEN, 1 AMBER, 2 RED, 1 UNKNOWN); the standing rows are unchanged |
 
 Mutations (the code broken on purpose; a test must catch it): no dedupe 29 failed · UNKNOWN counted as recovery
 2 · the self-alert's failures counted 1 · a timeout retried like a refusal 7 · no escaping 3 · recovery on the
@@ -54,3 +56,28 @@ first GREEN 5. Each restored.
    arriving is the only sign; a monitor outside the box is not built. An episode whose watcher went UNKNOWN stays
    open and silent (no close-by-hand button). A message that ended FAILED is told again only by the reminder.
 4. The schema: two NEW tables (`watcher_alerts`, `alert_messages`), made at start. No ALTER.
+
+## 5.295 — the server's own channel (added 2026-12-23 22:14 UTC)
+
+His words, 23 Dec, under the panel that read NOBODY TOLD: "you can take telegram env and can read automatic".
+
+| What | Here | On the box |
+|---|---|---|
+| No admin bot, a channel in the environment: a RED watcher, its reminder and its recovery reach that chat | PASS (simulated answer) | NOT SEEN — U7, then **Send test** |
+| The two alerts already open are told once when the channel is found | PASS | NOT SEEN |
+| An admin's own bot comes first; the same alert never arrives twice | PASS | — |
+| Half a pair, or inherit switched off: no channel, `alert_delivery` RED | PASS | — |
+| A channel that refuses: 5 tries, FAILED, one e-mail to the admins | PASS (simulated) | NOT SEEN |
+| The token and the chat id are printed nowhere (detail, log, error, page, state row) | PASS | U7 prints the source name only |
+| Whether the box's `.env` holds a channel at all | cannot be known here | SEEN — D2, 23 Dec 22:37 UTC: Stock Hunter's pair SET in app and sweeper; the alert's own pair EMPTY |
+
+New tests: `tests/test_alert_channel_5295.py`, 23. Mutations, each caught: the channel added beside an admin's
+bot (2 fail) · half a pair completed from the other pair (2) · the inherit switch ignored (2) · the notice written
+to account 0 (1) · the source carrying the chat id (5) · no e-mail for a failed channel message (1).
+Full suite on 5.295, one process, 23 Dec 22:15:55 → 22:27:45 UTC: **3291 passed, 50 skipped (TA-Lib), 0 failed**,
+704 s (5.294: 3267 passed, 51 skipped; 23 new tests, and the test that is skipped by the hour ran this time).
+During the run the proxy refused 11 connections to `api.telegram.org`: the EXISTING tests of OPEN TODAY 2.47.
+Every test of the new file that sends has the recorder in Telegram's place; the spy run of 5.294 was NOT repeated.
+Blocks D2 and U7 were tried on a stand-in only (fake `docker` and `git`, SQLite): NOT on Postgres, no real
+restart, no real Telegram.
+

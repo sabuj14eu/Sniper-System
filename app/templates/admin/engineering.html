@@ -126,6 +126,9 @@
   <div class="text-slate-400 mb-2">
     Recipients: <b class="{{ 'text-emerald-300' if alerts.recipients else 'text-rose-300' }}" data-alert-recipients="{{ alerts.recipients }}">{{ alerts.recipients }}</b>
     of {{ alerts.admins }} admin(s) with access have a verified Telegram bot of their own.
+    {% if alerts.channel and not alerts.recipients %}<b class="text-emerald-300" data-alert-channel="1">So the server's own Telegram channel is used, taken from its .env: {{ alerts.channel }}.</b>
+      <span class="text-slate-500">Everyone who reads that chat reads these alerts. BB_ALERT_TELEGRAM_INHERIT=false stops it.</span>
+    {% elif alerts.channel %}<span class="text-slate-500" data-alert-channel="0">The server's own channel ({{ alerts.channel }}) is not used while an admin has a bot.</span>{% endif %}
     {% if not alerts.enabled %}<b class="text-rose-300">SWITCHED OFF by config (BB_ALERTS_ENABLED=false): nothing is sent.</b>{% endif %}
     <span class="text-slate-600">Reminder every {{ '%g' | format(alerts.remind_h) }} h while RED and not acknowledged ·
       recovery is told after {{ alerts.clear_streak }} checks in a row that are not RED ·

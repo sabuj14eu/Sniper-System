@@ -1,4 +1,4 @@
-## OPEN TODAY — the only list that counts · checked 2026-12-23 01:04 UTC at repo 5.294 · rewritten in place at every release, never appended to
+## OPEN TODAY — the only list that counts · checked 2026-12-23 22:38 UTC at repo 5.295 · rewritten in place at every release, never appended to
 
 **How to read this file.** This first section is the state. It was made on 23 Dec 2026 by reading the WHOLE file
 below it (10,397 lines) and deciding every item by the NEWEST entry that speaks of it; an item nobody mentioned
@@ -10,7 +10,7 @@ commit `cb040b4`: `git show cb040b4:docs/OPEN_ITEMS.md | sed -n '123p'`. Those n
 ACC = `docs/ACCEPTANCE_5293.md` · GL = `docs/GO_LIVE_STATUS_2026-12-16.md` · BRAIN-OI = the brain repo's
 `docs/OPEN_ITEMS.md`. No box was read for this section: every "on the box" fact is a paste of Shyam's, the newest
 of 22 Dec 23:50 UTC. No secret, address or chat id is written here.
-**5.294 on the box:** NOT SEEN (built and tested in the repo on 23 Dec; the box runs 5.293 until his update paste).
+**5.295 on the box:** NOT SEEN (built and tested in the repo 23 Dec; merged and U7 given 2026-12-23 22:38 UTC on his words "if done then merge and give update command"; its paste-back NOT YET). His D2 paste of 22:37 UTC: Stock Hunter's Telegram pair is SET in the app and the sweeper, so 5.295 has a channel. The box runs 5.294: app 5.294, sweeper 5.294, head `c86dea7`, 20 watchers, Traceback 0 and 0 · his U6 paste, 23 Dec about 10:07 UTC (word for word in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`). NO Telegram message has been sent: 0 of 1 admin has a verified bot; his panel paste of 23 Dec 10:16 UTC reads NOBODY TOLD for both open alerts.
 **Counts:** 1 waits for his decision 88 · 2 this window owes 47 · 3 not seen / not known 41 · 4 another window 20 ·
 5 closed with proof 60 (+1.62 today). Several lines hold more than one item.
 
@@ -156,6 +156,7 @@ Newest first. "Decision" = the file says the next step is Shyam's word, yes/no, 
 2.45 5.294, known and NOT closed (CHANGELOG 5.294, "NOT changed, and known"): an episode whose watcher went UNKNOWN or was removed stays open and silent, and there is no close-by-hand button · an OPEN message that ended FAILED still counts as "told", so the next word is the reminder (24 h) · a sweeper crash between Telegram's "ok" and the commit sends that message once more.
 2.46 No monitor OUTSIDE the box: when the whole box or the sweeper is dead, no alert can be sent from inside it; the daily "still alive" message NOT arriving (06:00 UTC) is the only sign. Not built.
 2.47 EXISTING tests reach `api.telegram.org` through `notify_user` when an earlier test leaves a verified bot behind: 22 attempts in the whole suite on 23 Dec, counted with a spy that blocks the call — `tests/test_two_witnesses_542.py` (five tests, 14), `tests/test_user_approval_5223.py::test_a_signal_fan_out_skips_accounts_without_access` (4), `tests/test_v7_flat_and_clock_5148.py::test_mt5_rows_stamped_ahead_of_receipt_read_clock_ahead` (4). None comes from the alert layer. The second was also seen on an untouched copy of 5.293; the others were not checked there. Not fixed: no existing test was changed.
+2.48 5.295 (his word 23 Dec: "you can take telegram env and can read automatic"): D2 read back (the channel is SET), merged, U7 given. Owed: his U7 paste read back · his **Send test** press. Only his phone shows a real message.
 
 ### 3. STILL OPEN — FACTS NOT SEEN / NOT KNOWN (what would be read, on which box)
 
@@ -199,7 +200,10 @@ Newest first. "Decision" = the file says the next step is Shyam's word, yes/no, 
 3.38 539 dead processes under cryptohunter, 10 under stockhunter (1 Dec) — H:3484-3487; cryptohunter recreated 17 Dec (H:201-203); count since not read.
 3.39 `digits` for SOLUSD — H:10378-10381.
 3.40 Whether the note for the Terminal of 16 Dec was sent — H:563-564.
-3.41 5.294 on the box, all NOT SEEN until his U6 paste and his **Send test** press: a real Telegram delivery · the first-sweep message "Already RED when alerts were switched on" for `mt5_outside_witness` · a reminder · a recovery · the daily message · the two new tables on Postgres · the e-mail fallback. What was tested here: `docs/ACCEPTANCE_5294_ALERTS.md`.
+3.41 5.294 on the box, still NOT SEEN after his U6 paste of 23 Dec: a real Telegram delivery (no admin has a verified bot; he saves one on `/telegram`, then presses **Send test**) · the late message "RED since …: nobody could be told then" for the two open alerts · a reminder · a recovery · the daily message · the e-mail fallback · `sweep_cadence` after its first sweep (the paste caught it UNKNOWN, 27 s after the sweeper's first sweep began). SEEN in that paste: the two new tables on Postgres (2 rows, 0 rows), alert 2 bound to INC-0073. The first-sweep message "Already RED when alerts were switched on" will never be sent: the first sweep had no recipient. What was tested here: `docs/ACCEPTANCE_5294_ALERTS.md`.
+3.42 Who reads the chat of Stock Hunter's channel besides Shyam: NOT KNOWN. From 5.295 every RED alert (watcher detail, login 52834417 by name) goes there while no admin has a bot. `BB_ALERT_TELEGRAM_INHERIT=false` stops it; its own pair `BB_ALERT_TELEGRAM_*` moves it.
+3.43 ANSWERED by his D2 paste (23 Dec 22:37 UTC): "MT5 online 2/3" is three rows — row 3 (52834417) ONLINE, row 5 (52901228, `copy`, user 14) ONLINE, row 4 (52901228, `V18-AI`, user 4) `inactive` and OFFLINE since 15 Sep, the old twin of 3 Dec's record. Nothing is down. STILL HIS: whether row 4 should exist (nothing was changed); `status` is a switch a person set, never a health reading. The balance shown beside row 4 is a stored number as old as its last report: NOT READ.
+3.44 His words of 23 Dec on Strategy 7 (Sweep + iFVG): "till now no print signal so maybe condition very hard". Seen so far (T12, 22 Dec): two 1m calls recorded, none on 5m on 21 or 22 Dec, and only 5m is sent. Which condition stops the 5m calls, counted over every stored session: NOT SEEN — block T17 (read-only, filed 23 Dec in the Terminal repo's `docs/BLOCKS_2026-12-17_RADAR.md`), paste-back NOT YET. No number of the rule is changed without that count and his word: its numbers were fixed before any result.
 
 ### 4. STILL OPEN — BELONGS TO ANOTHER WINDOW (bot / brain / Terminal / Windows box)
 

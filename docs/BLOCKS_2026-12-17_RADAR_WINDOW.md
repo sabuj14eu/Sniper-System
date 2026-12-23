@@ -153,7 +153,7 @@ largest folders, the container logs. It deletes nothing. Tried on stand-ins (the
 cd /srv/brotherbot && echo "== D1: what fills the disk (READ-ONLY: nothing is deleted, written or restarted) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; df -h / | cut -c1-110 ; echo "-- 1 Docker (images, containers, volumes, build cache) --" ; docker system df < /dev/null 2>&1 | cut -c1-110 ; echo "images not used by any container (dangling): $(docker images -f dangling=true -q < /dev/null 2>/dev/null | wc -l)" ; echo "the 12 largest images:" ; docker images --format '{{.Size}}  {{.Repository}}:{{.Tag}}  made {{.CreatedSince}}' < /dev/null 2>&1 | sort -hr | head -n 12 | cut -c1-120 ; echo "-- 2 backups --" ; du -sh backups backups/nightly backups/drills 2>/dev/null | cut -c1-110 ; echo "files in backups/ that are not the nightly ones: $(find backups -maxdepth 1 -type f 2>/dev/null | wc -l) · their size: $(find backups -maxdepth 1 -type f -printf '%s\n' 2>/dev/null | awk '{s+=$1} END {printf "%.1f GB", s/1073741824}')" ; echo "-- 3 folders --" ; du -xsh /srv/* /home/* /var/lib/docker /var/log /root /opt /tmp 2>/dev/null | sort -hr | head -n 14 | cut -c1-110 ; echo "system journal: $(journalctl --disk-usage 2>/dev/null | cut -c1-90)" ; echo "-- 4 container logs --" ; for c in $(docker ps -q < /dev/null 2>/dev/null) ; do p=$(docker inspect -f '{{.LogPath}}' "$c" 2>/dev/null) ; echo "$(du -sh "$p" 2>/dev/null | cut -f1)  $(docker inspect -f '{{.Name}}' "$c" 2>/dev/null)" ; done | sort -hr | head -n 8 | cut -c1-110 ; echo "== D1 done =="
 ```
 
-## BLOCK U6 — WRITES (filed 23 Dec 2026 01:05 UTC; given after his word "AFTER FINISH THEN MARGE AND HANDSOFF SIR"; paste-back: NOT YET)
+## BLOCK U6 — WRITES (filed 23 Dec 2026 01:05 UTC; given 23 Dec 01:40 UTC after his word "AFTER FINISH THEN MARGE AND HANDSOFF SIR" and the merge `c86dea7`; pasted back 23 Dec about 10:07 UTC: app 5.294, sweeper 5.294, head `c86dea7`, `== U6 done ==`)
 
 Updates the box from 5.293 to 5.294 (Telegram alert when a watcher turns RED). It RESTARTS `app` AND `sweeper`
 together and nothing else. It reads the branch and the running version itself and stops when one is not what it
@@ -172,5 +172,119 @@ standing rows; an alert row for `mt5_outside_witness`, and with a recipient a me
 
 ```bash
 cd /srv/brotherbot && echo "== U6: update the box to 5.294 (RESTARTS app AND sweeper together; nothing else) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.293" ] || [ "$v" = "5.294" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.294"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the watchers and the RED alerts --" ; docker compose exec -T app python -c $'import json,time\nfrom collections import Counter\nfrom app.database import SessionLocal\nfrom app.models.platform import AlertMessage, EngineeringCheck, SystemSetting, WatcherAlert\nfrom app.services import watcher_alerts as W\ndb = SessionLocal()\ntry:\n    rows = db.query(EngineeringCheck).order_by(EngineeringCheck.name).all()\n    c = Counter(r.status for r in rows)\n    print("watchers", len(rows), "·", "  ".join(k + " " + str(c[k]) for k in ("GREEN", "AMBER", "RED", "UNKNOWN") if c[k]))\n    for r in rows:\n        if r.status != "GREEN" or r.name in ("alert_delivery", "snapshot_writers"):\n            print("  ", r.name, "|", r.status, "| ran", str(r.last_run_at)[:19], "|", str(r.detail or "")[:330])\n    print("admins who can be told on Telegram:", len(W.recipients(db)), "of", len(W.admins(db)), "admin(s)")\n    s = db.query(SystemSetting).filter_by(key=W.STATE_KEY).first()\n    print("the alert step reports:", "NO ROW YET" if s is None else str(s.value)[:300])\n    print("table watcher_alerts", db.query(WatcherAlert).count(), "rows · table alert_messages", db.query(AlertMessage).count(), "rows")\n    for a in db.query(WatcherAlert).order_by(WatcherAlert.id.desc()).limit(8).all():\n        print("   alert", a.id, a.watcher, a.state, "| RED since", str(a.opened_at)[:16], "| incident", a.incident_public_id or "none", "| reminders", a.reminders or 0, "| acknowledged", "yes" if a.acked_at else "no")\n    for m in db.query(AlertMessage).order_by(AlertMessage.id.desc()).limit(8).all():\n        print("   message", m.id, m.kind, m.state, "| tries", m.attempts or 0, "|", str(m.created_at)[:16], "|", str(m.last_error or "")[:120])\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-470 | tail -n 40 ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF Traceback)   alert step failed: $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF 'alert step failed')" ; echo "== U6 done ==" ; }
+```
+
+### U6 — his paste, word for word (read 2026-12-23 10:13 UTC; it began at the line after the build; his words with it: "so all done")
+
+```text
+app 5.294  sweeper 5.294  head c86dea7
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 5 days
+db  Up 6 days (healthy)
+redis  Up 6 days
+stockhunter  Up 6 days
+sweeper  Up 4 minutes
+-- 2 the watchers and the RED alerts --
+watchers 20 · GREEN 16  AMBER 1  RED 2  UNKNOWN 1
+   alert_delivery | RED | ran 2026-12-23 10:06:54 | NO RECIPIENT: 1 admin(s) may open the platform and none has a verified Telegram bot with a chat id and Telegram switched on. An admin saves and tests a bot on /telegram. Until then a RED watcher is told to nobody · 0 recipient(s) · alert step: no report · 24 h: 0 sent, 0 failed, 0 pending · open alerts 0
+   mt5_outside_witness | RED | ran 2026-12-23 10:06:35 | DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 1 of 310 series differ · 310 series (309 MATCH, 1 DIFFERENCES, 0 NOT COMPARED), 304088 bars compared, 304080 identical, MISSING 0, EXTRA 0, DIFFERENT 8, SHIFTED 0, clock AGREE · windows newest, past 7 days 2026-12-16..2026-12-22 · tool 1.1.3 (the file this
+   shared_signal_ids | AMBER | ran 2026-12-23 10:06:53 | last 7 days: 7 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. SS-SELL-20261218133000, SS-SELL-20261218171500, SS-SELL-20261221150000 · BEFORE 5.257: 43 row(s) print a symbol they were not born with (mt5 15, v18 27, v7 1) — overwritten in place and NOT rebuil
+   snapshot_writers | GREEN | ran 2026-12-23 10:06:54 | sweeper 5.294 · every sweep-warmed row was written by version 5.294 or is being replaced, and is inside its promise: early-move 58 s, evidence-lab still the row of 5.293 from before the restart (8 min old), being replaced · this process has been computing it for 28 s, hits-14 still the row of 5.293 from before the restart (6 min
+   sweep_cadence | UNKNOWN | ran 2026-12-23 10:06:27 | no sweep has been timed in this process yet (the first sweep after a start is the one running now)
+admins who can be told on Telegram: 0 of 1 admin(s)
+the alert step reports: {"at": "2026-12-23T10:06:54+00:00", "version": "5.294", "evaluated": 20, "open": 2, "pending": 0, "failed_24h": 0, "sent_24h": 0, "recipients": 0, "interval_s": null, "fault": ""}
+table watcher_alerts 2 rows · table alert_messages 0 rows
+   alert 2 mt5_outside_witness OPEN | RED since 2026-12-23 10:06 | incident INC-0073 | reminders 0 | acknowledged no
+   alert 1 alert_delivery OPEN | RED since 2026-12-23 10:06 | incident none | reminders 0 | acknowledged no
+Traceback lines since the restart: app 0  sweeper 0   alert step failed: 0
+== U6 done ==
+```
+
+Read back against "Correct output":
+- As written: both versions, the head, 20 watchers, the two standing rows, `snapshot_writers` GREEN, Traceback
+  0 and 0, `alert step failed: 0`, the last line. The two new tables exist on Postgres.
+- `alert_delivery` RED with NO RECIPIENT: the second of the two outcomes the block named. 0 of 1 admin has a
+  verified Telegram bot, so NO message was sent (`alert_messages` 0 rows). The answer to "all done" is: the
+  release is on the box and working; the alert reaches nobody until he saves and tests a bot on `/telegram`.
+- NOT named in "Correct output", a fault of the block's note: `sweep_cadence` UNKNOWN. Its own words say why
+  (no sweep timed yet in a process 27 s into its first sweep). Whether it turned GREEN after: NOT SEEN.
+- Two things the paste shows about the first sweep: `alert_delivery` wrote "alert step: no report" and "open
+  alerts 0" because the watchers run BEFORE the alert step, whose first report (same second) says `open 2`;
+  and `interval_s` is null until a second pass. Neither is a fault.
+- NOT SEEN: the block's first lines (the clock, "running app … head before"), the pull and the build; a real
+  Telegram message; anything after the fourth minute.
+
+## BLOCK D2 — READ-ONLY (filed 2026-12-23 22:14 UTC after his words "you can take telegram env and can read automatic" and "MT5 online 2/3 why?"; pasted back, box clock 23 Dec 22:37:13 UTC, every line ran)
+
+Prints, for the app and the sweeper, whether five Telegram names are SET or EMPTY (never a value), and every row
+of `mt5_accounts` with its status, ONLINE or OFFLINE and the age of its last heartbeat. It writes nothing and
+restarts nothing. Logins other than 52834417 and 52901228 are masked. Tried on a stand-in (fake `docker` and
+`git`, SQLite, four account rows; with and without the names set). NOT tried: Postgres. It hides: lines cut at
+240 characters, at most 30 lines.
+
+What decides what: `BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN` and `_CHAT_ID` both SET in the sweeper (or the
+`BB_ALERT_TELEGRAM_` pair) → 5.295 will send there. Both pairs EMPTY → 5.295 changes nothing and he saves a bot
+on `/telegram`. Rows: one OFFLINE row of 52901228 with a heartbeat months old beside an ONLINE one → "2/3" is the
+old twin row (id 4 in the record of 3 Dec), and nothing is down.
+
+```bash
+cd /srv/brotherbot && echo "== D2: the Telegram names in the environment, and the MT5 account rows (READ-ONLY) ==" ; date -u "+box clock %Y-%m-%d %H:%M:%S UTC" ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)" ; echo "-- 0 the same names in the sweeper (it is the sweeper that sends) --" ; docker compose exec -T sweeper python -c $'import os\nfor n in ("BB_ALERT_TELEGRAM_BOT_TOKEN", "BB_ALERT_TELEGRAM_CHAT_ID", "BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN", "BB_STOCKHUNTER_TELEGRAM_CHAT_ID"):\n    print("  ", n, "SET" if (os.environ.get(n) or "").strip() else "EMPTY")' < /dev/null 2>&1 | cut -c1-200 ; docker compose exec -T app python -c $'import os\nfrom datetime import datetime, timezone\nprint("-- 1 the Telegram names in this container (SET or EMPTY; the values are never printed) --")\nfor n in ("BB_ALERT_TELEGRAM_BOT_TOKEN", "BB_ALERT_TELEGRAM_CHAT_ID", "BB_ALERT_TELEGRAM_INHERIT", "BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN", "BB_STOCKHUNTER_TELEGRAM_CHAT_ID"):\n    print("  ", n, "SET" if (os.environ.get(n) or "").strip() else "EMPTY")\nfrom app.database import SessionLocal\nfrom app.models.trading import MT5Account\ndb = SessionLocal()\ntry:\n    now = datetime.now(timezone.utc)\n    rows = db.query(MT5Account).order_by(MT5Account.id).all()\n    print("-- 2 the MT5 account rows (online = a heartbeat under 5 minutes old; status is a switch somebody set) --")\n    print("rows", len(rows), "· online", sum(1 for a in rows if a.is_online), "of", len(rows))\n    for a in rows:\n        login = str(a.login or "")\n        shown = login if login in ("52834417", "52901228") else "****" + login[-3:]\n        hb = a.last_heartbeat_at\n        if hb is not None and hb.tzinfo is None:\n            hb = hb.replace(tzinfo=timezone.utc)\n        age = "NEVER" if hb is None else str(int((now - hb).total_seconds())) + " s ago (" + str(hb)[:19] + " UTC)"\n        print("   row", a.id, "| user", a.user_id, "| login", shown, "|", str(a.account_name or "")[:24], "| status", a.status, "|", "ONLINE" if a.is_online else "OFFLINE", "| last heartbeat", age)\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-240 | tail -n 30 ; echo "== D2 done =="
+```
+
+### D2 — his paste, word for word (read 2026-12-23 22:38 UTC; his words with it: "if done then merge and give update command thanks")
+
+```text
+== D2: the Telegram names in the environment, and the MT5 account rows (READ-ONLY) ==
+box clock 2026-12-23 22:37:13 UTC
+branch claude/quirky-davinci-8wvfxd  head c86dea7  app 5.294  sweeper 5.294
+-- 0 the same names in the sweeper (it is the sweeper that sends) --
+   BB_ALERT_TELEGRAM_BOT_TOKEN EMPTY
+   BB_ALERT_TELEGRAM_CHAT_ID EMPTY
+   BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN SET
+   BB_STOCKHUNTER_TELEGRAM_CHAT_ID SET
+-- 1 the Telegram names in this container (SET or EMPTY; the values are never printed) --
+   BB_ALERT_TELEGRAM_BOT_TOKEN EMPTY
+   BB_ALERT_TELEGRAM_CHAT_ID EMPTY
+   BB_ALERT_TELEGRAM_INHERIT EMPTY
+   BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN SET
+   BB_STOCKHUNTER_TELEGRAM_CHAT_ID SET
+-- 2 the MT5 account rows (online = a heartbeat under 5 minutes old; status is a switch somebody set) --
+rows 3 · online 2 of 3
+   row 3 | user 4 | login 52834417 | V7-6 Agent | status active | ONLINE | last heartbeat 7 s ago (2026-12-23 22:37:12 UTC)
+   row 4 | user 4 | login 52901228 | V18-AI | status inactive | OFFLINE | last heartbeat 8556875 s ago (2026-09-15 21:42:44 UTC)
+   row 5 | user 14 | login 52901228 | copy | status active | ONLINE | last heartbeat 7 s ago (2026-12-23 22:37:12 UTC)
+== D2 done ==
+```
+
+Read back:
+- The box: branch `claude/quirky-davinci-8wvfxd`, head `c86dea7`, app and sweeper 5.294. What U7 expects.
+- Stock Hunter's pair is SET in the sweeper and in the app; the alert's own pair is EMPTY; the inherit switch is
+  EMPTY, which is its default (true). So 5.295 will send the RED alerts to Stock Hunter's chat.
+- "MT5 online 2/3": three rows. Row 3 (52834417) and row 5 (52901228, named `copy`, user 14) are ONLINE, 7 s.
+  Row 4 (52901228, named `V18-AI`, user 4) is the old twin: `inactive`, last heartbeat 15 Sep. The page's
+  "V18-AI … inactive" is row 4. Nothing is down. Row 4 was left as it is: whether it should exist is his word.
+- NOT SEEN here: who reads Stock Hunter's chat; the balance shown beside row 4 (a stored number, as old as its
+  last report; not read by this block).
+
+## BLOCK U7 — WRITES (filed 2026-12-23 22:14 UTC; given 2026-12-23 22:38 UTC after his D2 paste and his words "if done then merge and give update command"; paste-back: NOT YET)
+
+Updates the box from 5.294 to 5.295 (the RED alert takes the server's own Telegram channel while no admin has a
+bot). It RESTARTS `app` AND `sweeper` together and nothing else. It reads the branch and the running version
+itself and stops when one is not what it expects; after the pull it stops unless `app/version.py` says 5.295.
+No schema change. Tried on the stand-in: the good path with and without a channel, a box on 5.293, a wrong
+branch, a build that fails, a pull that did not bring 5.295. NOT tried there: Postgres, a real restart, a real
+Telegram send. It hides: lines cut at 470 characters, at most 44 lines of part 2, Traceback as a count.
+
+Correct output: `app 5.295  sweeper 5.295`; `watchers 20`; the line `the server channel: from BB_…` and
+`told now: 1 recipient(s)`; `mt5_outside_witness` RED and `shared_signal_ids` AMBER are the standing rows;
+`sweep_cadence` may read UNKNOWN (the first sweep after a start is still running); Traceback 0 and 0;
+`alert step failed: 0`; the last line `== U7 done ==`. `alert_delivery` and the messages depend on WHEN the
+first sweep ends: before it, `alert_delivery` still shows the old RED row and no message; after it, GREEN and a
+message `OPEN SENT | to the server channel` for `mt5_outside_witness`. Then the button **Send test message to my
+Telegram**: only his phone can witness the delivery.
+
+```bash
+cd /srv/brotherbot && echo "== U7: update the box to 5.295 (RESTARTS app AND sweeper together; nothing else) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.294" ] || [ "$v" = "5.295" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.295"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the watchers, the channel and the RED alerts --" ; docker compose exec -T app python -c $'import json,time\nfrom collections import Counter\nfrom app.database import SessionLocal\nfrom app.models.platform import AlertMessage, EngineeringCheck, SystemSetting, WatcherAlert\nfrom app.services import watcher_alerts as W\ndb = SessionLocal()\ntry:\n    rows = db.query(EngineeringCheck).order_by(EngineeringCheck.name).all()\n    c = Counter(r.status for r in rows)\n    print("watchers", len(rows), "·", "  ".join(k + " " + str(c[k]) for k in ("GREEN", "AMBER", "RED", "UNKNOWN") if c[k]))\n    for r in rows:\n        if r.status != "GREEN" or r.name in ("alert_delivery", "snapshot_writers"):\n            print("  ", r.name, "|", r.status, "| ran", str(r.last_run_at)[:19], "|", str(r.detail or "")[:330])\n    ch = W.operator_channel()\n    print("admins with a bot of their own:", len(W.recipients(db)), "of", len(W.admins(db)), "· the server channel:", "NONE in the environment" if ch is None else "from " + ch.source, "· told now:", len(W.audience(db)), "recipient(s)")\n    s = db.query(SystemSetting).filter_by(key=W.STATE_KEY).first()\n    print("the alert step reports:", "NO ROW YET" if s is None else str(s.value)[:300])\n    print("table watcher_alerts", db.query(WatcherAlert).count(), "rows · table alert_messages", db.query(AlertMessage).count(), "rows")\n    for a in db.query(WatcherAlert).order_by(WatcherAlert.id.desc()).limit(8).all():\n        print("   alert", a.id, a.watcher, a.state, "| RED since", str(a.opened_at)[:16], "| incident", a.incident_public_id or "none", "| reminders", a.reminders or 0, "| acknowledged", "yes" if a.acked_at else "no")\n    for m in db.query(AlertMessage).order_by(AlertMessage.id.desc()).limit(8).all():\n        print("   message", m.id, m.kind, m.state, "| to", "the server channel" if m.user_id == W.CHANNEL_ID else "admin " + str(m.user_id), "| tries", m.attempts or 0, "|", str(m.created_at)[:16], "|", str(m.last_error or "")[:120])\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-470 | tail -n 44 ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF Traceback)   alert step failed: $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF 'alert step failed')" ; echo "== U7 done ==" ; }
 ```
 
