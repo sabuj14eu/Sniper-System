@@ -215,7 +215,7 @@ Read back against "Correct output":
 - NOT SEEN: the block's first lines (the clock, "running app … head before"), the pull and the build; a real
   Telegram message; anything after the fourth minute.
 
-## BLOCK D2 — READ-ONLY (filed 2026-12-23 22:14 UTC after his words "you can take telegram env and can read automatic" and "MT5 online 2/3 why?"; paste-back: NOT YET)
+## BLOCK D2 — READ-ONLY (filed 2026-12-23 22:14 UTC after his words "you can take telegram env and can read automatic" and "MT5 online 2/3 why?"; pasted back, box clock 23 Dec 22:37:13 UTC, every line ran)
 
 Prints, for the app and the sweeper, whether five Telegram names are SET or EMPTY (never a value), and every row
 of `mt5_accounts` with its status, ONLINE or OFFLINE and the age of its last heartbeat. It writes nothing and
@@ -232,7 +232,42 @@ old twin row (id 4 in the record of 3 Dec), and nothing is down.
 cd /srv/brotherbot && echo "== D2: the Telegram names in the environment, and the MT5 account rows (READ-ONLY) ==" ; date -u "+box clock %Y-%m-%d %H:%M:%S UTC" ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)" ; echo "-- 0 the same names in the sweeper (it is the sweeper that sends) --" ; docker compose exec -T sweeper python -c $'import os\nfor n in ("BB_ALERT_TELEGRAM_BOT_TOKEN", "BB_ALERT_TELEGRAM_CHAT_ID", "BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN", "BB_STOCKHUNTER_TELEGRAM_CHAT_ID"):\n    print("  ", n, "SET" if (os.environ.get(n) or "").strip() else "EMPTY")' < /dev/null 2>&1 | cut -c1-200 ; docker compose exec -T app python -c $'import os\nfrom datetime import datetime, timezone\nprint("-- 1 the Telegram names in this container (SET or EMPTY; the values are never printed) --")\nfor n in ("BB_ALERT_TELEGRAM_BOT_TOKEN", "BB_ALERT_TELEGRAM_CHAT_ID", "BB_ALERT_TELEGRAM_INHERIT", "BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN", "BB_STOCKHUNTER_TELEGRAM_CHAT_ID"):\n    print("  ", n, "SET" if (os.environ.get(n) or "").strip() else "EMPTY")\nfrom app.database import SessionLocal\nfrom app.models.trading import MT5Account\ndb = SessionLocal()\ntry:\n    now = datetime.now(timezone.utc)\n    rows = db.query(MT5Account).order_by(MT5Account.id).all()\n    print("-- 2 the MT5 account rows (online = a heartbeat under 5 minutes old; status is a switch somebody set) --")\n    print("rows", len(rows), "· online", sum(1 for a in rows if a.is_online), "of", len(rows))\n    for a in rows:\n        login = str(a.login or "")\n        shown = login if login in ("52834417", "52901228") else "****" + login[-3:]\n        hb = a.last_heartbeat_at\n        if hb is not None and hb.tzinfo is None:\n            hb = hb.replace(tzinfo=timezone.utc)\n        age = "NEVER" if hb is None else str(int((now - hb).total_seconds())) + " s ago (" + str(hb)[:19] + " UTC)"\n        print("   row", a.id, "| user", a.user_id, "| login", shown, "|", str(a.account_name or "")[:24], "| status", a.status, "|", "ONLINE" if a.is_online else "OFFLINE", "| last heartbeat", age)\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-240 | tail -n 30 ; echo "== D2 done =="
 ```
 
-## BLOCK U7 — WRITES (filed 2026-12-23 22:14 UTC; given: NOT YET — after his D2 paste and his word "merge"; paste-back: NOT YET)
+### D2 — his paste, word for word (read 2026-12-23 22:38 UTC; his words with it: "if done then merge and give update command thanks")
+
+```text
+== D2: the Telegram names in the environment, and the MT5 account rows (READ-ONLY) ==
+box clock 2026-12-23 22:37:13 UTC
+branch claude/quirky-davinci-8wvfxd  head c86dea7  app 5.294  sweeper 5.294
+-- 0 the same names in the sweeper (it is the sweeper that sends) --
+   BB_ALERT_TELEGRAM_BOT_TOKEN EMPTY
+   BB_ALERT_TELEGRAM_CHAT_ID EMPTY
+   BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN SET
+   BB_STOCKHUNTER_TELEGRAM_CHAT_ID SET
+-- 1 the Telegram names in this container (SET or EMPTY; the values are never printed) --
+   BB_ALERT_TELEGRAM_BOT_TOKEN EMPTY
+   BB_ALERT_TELEGRAM_CHAT_ID EMPTY
+   BB_ALERT_TELEGRAM_INHERIT EMPTY
+   BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN SET
+   BB_STOCKHUNTER_TELEGRAM_CHAT_ID SET
+-- 2 the MT5 account rows (online = a heartbeat under 5 minutes old; status is a switch somebody set) --
+rows 3 · online 2 of 3
+   row 3 | user 4 | login 52834417 | V7-6 Agent | status active | ONLINE | last heartbeat 7 s ago (2026-12-23 22:37:12 UTC)
+   row 4 | user 4 | login 52901228 | V18-AI | status inactive | OFFLINE | last heartbeat 8556875 s ago (2026-09-15 21:42:44 UTC)
+   row 5 | user 14 | login 52901228 | copy | status active | ONLINE | last heartbeat 7 s ago (2026-12-23 22:37:12 UTC)
+== D2 done ==
+```
+
+Read back:
+- The box: branch `claude/quirky-davinci-8wvfxd`, head `c86dea7`, app and sweeper 5.294. What U7 expects.
+- Stock Hunter's pair is SET in the sweeper and in the app; the alert's own pair is EMPTY; the inherit switch is
+  EMPTY, which is its default (true). So 5.295 will send the RED alerts to Stock Hunter's chat.
+- "MT5 online 2/3": three rows. Row 3 (52834417) and row 5 (52901228, named `copy`, user 14) are ONLINE, 7 s.
+  Row 4 (52901228, named `V18-AI`, user 4) is the old twin: `inactive`, last heartbeat 15 Sep. The page's
+  "V18-AI … inactive" is row 4. Nothing is down. Row 4 was left as it is: whether it should exist is his word.
+- NOT SEEN here: who reads Stock Hunter's chat; the balance shown beside row 4 (a stored number, as old as its
+  last report; not read by this block).
+
+## BLOCK U7 — WRITES (filed 2026-12-23 22:14 UTC; given 2026-12-23 22:38 UTC after his D2 paste and his words "if done then merge and give update command"; paste-back: NOT YET)
 
 Updates the box from 5.294 to 5.295 (the RED alert takes the server's own Telegram channel while no admin has a
 bot). It RESTARTS `app` AND `sweeper` together and nothing else. It reads the branch and the running version

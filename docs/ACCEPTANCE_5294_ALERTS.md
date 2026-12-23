@@ -69,7 +69,7 @@ His words, 23 Dec, under the panel that read NOBODY TOLD: "you can take telegram
 | Half a pair, or inherit switched off: no channel, `alert_delivery` RED | PASS | — |
 | A channel that refuses: 5 tries, FAILED, one e-mail to the admins | PASS (simulated) | NOT SEEN |
 | The token and the chat id are printed nowhere (detail, log, error, page, state row) | PASS | U7 prints the source name only |
-| Whether the box's `.env` holds a channel at all | cannot be known here | NOT SEEN — block D2 |
+| Whether the box's `.env` holds a channel at all | cannot be known here | SEEN — D2, 23 Dec 22:37 UTC: Stock Hunter's pair SET in app and sweeper; the alert's own pair EMPTY |
 
 New tests: `tests/test_alert_channel_5295.py`, 23. Mutations, each caught: the channel added beside an admin's
 bot (2 fail) · half a pair completed from the other pair (2) · the inherit switch ignored (2) · the notice written

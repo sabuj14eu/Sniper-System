@@ -25,8 +25,9 @@ can take telegram env and can read automatic".
   presses it has no bot. The token and the chat id are printed nowhere (held by test).
 - **Tests.** `tests/test_alert_channel_5295.py`, 23 tests; six ways of breaking the new code each fail it. The
   68 tests of 5.294 are unchanged and pass. Full suite: see `docs/ACCEPTANCE_5294_ALERTS.md`, section 5.295.
-- **NOT SEEN / NOT KNOWN.** Whether the box's `.env` holds either pair (block D2 prints SET or EMPTY, never a
-  value). Who else reads Stock Hunter's chat. A real Telegram message: only his phone shows it.
+- **SEEN on the box before the update** (his D2 paste, 23 Dec 22:37 UTC): Stock Hunter's pair is SET in the app
+  and the sweeper; the alert's own pair is EMPTY. **NOT KNOWN:** who else reads Stock Hunter's chat. **NOT SEEN:**
+  a real Telegram message — only his phone shows it.
 
 ## 5.294 — A RED WATCHER IS TOLD ON TELEGRAM, followed until it recovers, and the alert layer watches itself
 
