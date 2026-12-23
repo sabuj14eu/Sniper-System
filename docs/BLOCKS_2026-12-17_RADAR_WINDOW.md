@@ -335,7 +335,7 @@ the pass sends anything. And every alert arrives under a bot named after v7, whi
 
 NOT SEEN: a reminder, a recovery message, the **Send test** press, `sweep_cadence` after its first sweep.
 
-## BLOCK W3 — READ-ONLY, WINDOWS VPS, PowerShell (filed 2026-12-23 23:22 UTC after his words "so can you make it green ? if red alert come then how to solve this?"; paste-back: NOT YET)
+## BLOCK W3 — READ-ONLY, WINDOWS VPS, PowerShell (filed 2026-12-23 23:22 UTC after his words "so can you make it green ? if red alert come then how to solve this?"; pasted back, box clock 23 Dec 23:28:16 UTC, every line ran — the PowerShell line worked as written)
 
 Prints, from the newest daily comparison's own file, its summary lines and then the series that differ with
 their bars (MT5's values and the platform's). It reads one file and writes nothing. The filter was tried on
@@ -350,5 +350,71 @@ seven-day window moved past the 15 Dec contract rename, so the row may turn GREE
 
 ```powershell
 $f='C:\brotherbot\compare_daily.txt'; "== W3: which series and which bars differ in the newest daily comparison (READ-ONLY) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC now'; 'file written '+(Get-Item $f).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss')+' UTC'; $b=Get-Content -Encoding UTF8 $f; $b | Select-String '^mt5_compare|WINDOW:|^series |^bars compared|CLOCK:|OVERALL VERDICT|^report:' | ForEach-Object { $_.Line.Substring(0,[Math]::Min(230,$_.Line.Length)) }; "-- the series that differ, and their bars (the tool prints 5 bars of a series, then how many more) --"; $b | Select-String '(MISSING|EXTRA|DIFFERENT|SHIFTED) +[1-9]|^ +(MT5|platform) +[O-]|and \d+ more' | Where-Object { $_.Line -notmatch '^bars compared' } | Select-Object -First 45 | ForEach-Object { $_.Line.Substring(0,[Math]::Min(230,$_.Line.Length)) }; "shown from "+$b.Count+" lines"; "== W3 done =="
+```
+
+### W3 — his paste, word for word (read 2026-12-23 23:39 UTC; his words with it: "Automatic, no risk because again i see then check then ask you that too much")
+
+```text
+== W3: which series and which bars differ in the newest daily comparison (READ-ONLY) ==
+2026-12-23 23:28:16 UTC now
+file written 2026-12-23 02:20:09 UTC
+mt5_compare 1.1.3 · sha256 e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781 · C:\brotherbot\mt5_compare.py
+  CLOCK: AGREE  (24/7 BTCUSD AGREE; FX XTIUSD AGREE; reporter detection AGREE)
+== WINDOW: past 7 days 2026-12-16..2026-12-22  (2026-12-16 00:00:00 to 2026-12-22 23:59:59 UTC) ==
+series 310 · MATCH 309 · DIFFERENCES 1 · NOT COMPARED 0
+bars compared 304088 · identical 304080 · MISSING 0 · EXTRA 0 · DIFFERENT 8 · SHIFTED 0
+OVERALL VERDICT: DIFFERENCES FOUND: 1 of 310 series differ
+report: STORED by the platform as #22 · verdict DIFFERENCES FOUND · this tool's file is the one the platform serves
+-- the series that differ, and their bars (the tool prints 5 bars of a series, then how many more) --
+VIX_F7>VIX 1h · compared 228 · identical 220 · MISSING 0 · EXTRA 0 · DIFFERENT 8 (max 39.0 points = 0.39) · SHIFTED 0 · DIFFERENCES  [server-UTC +2h]
+    DIFFERENT 2026-12-09 05:00:00 UTC (25.0 points on l)
+              MT5      O 21.73 H 21.73 L 21.73 C 21.73 V 1   [server 2026-12-09 07:00:00]
+              platform O 21.61 H 21.63 L 21.48 C 21.53 V 468
+    DIFFERENT 2026-12-09 06:00:00 UTC (22.0 points on o)
+              MT5      O 21.74 H 21.8 L 21.7 C 21.73 V 331   [server 2026-12-09 08:00:00]
+              platform O 21.52 H 21.63 L 21.48 C 21.53 V 481
+    DIFFERENT 2026-12-09 07:00:00 UTC (28.0 points on l)
+              MT5      O 21.74 H 21.75 L 21.56 C 21.62 V 363   [server 2026-12-09 09:00:00]
+              platform O 21.54 H 21.56 L 21.28 C 21.38 V 634
+    DIFFERENT 2026-12-09 08:00:00 UTC (25.0 points on o)
+              MT5      O 21.63 H 21.71 L 21.58 C 21.59 V 454   [server 2026-12-09 10:00:00]
+              platform O 21.38 H 21.54 L 21.34 C 21.37 V 706
+    DIFFERENT 2026-12-09 09:00:00 UTC (24.0 points on l)
+              MT5      O 21.59 H 21.78 L 21.58 C 21.73 V 441   [server 2026-12-09 11:00:00]
+              platform O 21.38 H 21.62 L 21.34 C 21.52 V 714
+    DIFFERENT ... and 3 more (use --csv for all)
+shown from 389 lines
+== W3 done ==
+```
+
+Read back:
+- FACT: one series, VIX 1h (MT5 symbol `VIX_F7`), `compared 228`, 8 bars DIFFERENT, the first at 9 Dec 05:00 UTC;
+  the 5 shown are 05:00 to 09:00, 3 more are not shown. The platform's values are 0.2 to 0.25 BELOW MT5's.
+  MT5's 05:00 bar is flat with volume 1. Clock AGREE, MISSING 0, SHIFTED 0. The file is the run of 23 Dec 02:20.
+- MY READING, not proven: MT5's history of this contract begins at that flat bar; for those hours the platform
+  holds the bars of the contract before the rename (a steady gap, far more ticks). A roll seam, not a feed fault.
+- MY ARITHMETIC, not seen: `compared 228` is every hourly bar MT5 holds of the contract, under the 300 the tool
+  asks for, so these 8 do not leave tonight; they leave when MT5 holds more than 300, about 30 Dec.
+- A FAULT OF MINE the same hour: before this paste I wrote that the row "may turn GREEN by itself at the next
+  run (about 02:14 UTC)". The paste says otherwise.
+- Nothing was written. Leaving the bars or overwriting them from MT5 is his decision (OPEN TODAY 3.4).
+
+## BLOCK U8 — WRITES (filed 2026-12-23 23:39 UTC; given: NOT YET — after his word "merge"; paste-back: NOT YET)
+
+Updates the box from 5.295 to 5.296 (the alert says where a RED is going; words only). It RESTARTS `app` AND
+`sweeper` together and nothing else. It reads the branch and the running version itself and stops when one is
+not what it expects; after the pull it stops unless `app/version.py` says 5.296. No schema change. Tried on the
+stand-in: the good path, a box on 5.294, a wrong branch, a build that fails, a pull that did not bring 5.296.
+NOT tried there: Postgres, a real restart, a real Telegram send. It hides: lines cut at 470 characters, at most
+46 lines of part 2, Traceback as a count.
+
+Correct output: `app 5.296  sweeper 5.296`; `watchers 20`; the channel line with `told now: 1 recipient(s)`; a
+line `outlook of mt5_outside_witness | …` (MAY CLEAR BY ITSELF while the stored counts read 43 → 27 → 7 → 1; NOT
+KNOWN once a report repeats 1); `sweep_cadence` may read UNKNOWN; Traceback 0 and 0; `alert step failed: 0`;
+the last line `== U8 done ==`. After the first sweep ends: one `message … UPDATE SENT | to the server channel`,
+and on his Telegram "STILL RED, GETTING BETTER" or "STILL RED, NEW EVIDENCE" with the lines Outlook and Evidence.
+
+```bash
+cd /srv/brotherbot && echo "== U8: update the box to 5.296 (RESTARTS app AND sweeper together; nothing else) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.295" ] || [ "$v" = "5.296" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.296"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the watchers, the channel and the RED alerts --" ; docker compose exec -T app python -c $'import json,time\nfrom collections import Counter\nfrom app.database import SessionLocal\nfrom app.models.platform import AlertMessage, EngineeringCheck, SystemSetting, WatcherAlert\nfrom app.services import watcher_alerts as W\ndb = SessionLocal()\ntry:\n    rows = db.query(EngineeringCheck).order_by(EngineeringCheck.name).all()\n    c = Counter(r.status for r in rows)\n    print("watchers", len(rows), "·", "  ".join(k + " " + str(c[k]) for k in ("GREEN", "AMBER", "RED", "UNKNOWN") if c[k]))\n    for r in rows:\n        if r.status != "GREEN" or r.name in ("alert_delivery", "snapshot_writers"):\n            print("  ", r.name, "|", r.status, "| ran", str(r.last_run_at)[:19], "|", str(r.detail or "")[:330])\n    ch = W.operator_channel()\n    print("admins with a bot of their own:", len(W.recipients(db)), "of", len(W.admins(db)), "· the server channel:", "NONE in the environment" if ch is None else "from " + ch.source, "· told now:", len(W.audience(db)), "recipient(s)")\n    s = db.query(SystemSetting).filter_by(key=W.STATE_KEY).first()\n    print("the alert step reports:", "NO ROW YET" if s is None else str(s.value)[:300])\n    print("table watcher_alerts", db.query(WatcherAlert).count(), "rows · table alert_messages", db.query(AlertMessage).count(), "rows")\n    for name in sorted(W.DIAGNOSERS):\n        o = W.outlook(db, name, W.utcnow())\n        print("outlook of", name, "|", "NO READING (not RED in its newest report, or nothing stored)" if o is None else o["text"][:300] + " | " + o["evidence"])\n    for a in db.query(WatcherAlert).order_by(WatcherAlert.id.desc()).limit(8).all():\n        print("   alert", a.id, a.watcher, a.state, "| RED since", str(a.opened_at)[:16], "| incident", a.incident_public_id or "none", "| reminders", a.reminders or 0, "| acknowledged", "yes" if a.acked_at else "no")\n    for m in db.query(AlertMessage).order_by(AlertMessage.id.desc()).limit(8).all():\n        print("   message", m.id, m.kind, m.state, "| to", "the server channel" if m.user_id == W.CHANNEL_ID else "admin " + str(m.user_id), "| tries", m.attempts or 0, "|", str(m.created_at)[:16], "|", str(m.last_error or "")[:120])\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-470 | tail -n 46 ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF Traceback)   alert step failed: $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF 'alert step failed')" ; echo "== U8 done ==" ; }
 ```
 

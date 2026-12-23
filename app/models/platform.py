@@ -335,7 +335,7 @@ class AlertMessage(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     alert_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
-    kind: Mapped[str] = mapped_column(String(12), default="OPEN")    # OPEN|REMINDER|CHANGE|RECOVERED|STORM|DAILY|TEST
+    kind: Mapped[str] = mapped_column(String(12), default="OPEN")    # OPEN|REMINDER|UPDATE|CHANGE|RECOVERED|STORM|DAILY|TEST
     user_id: Mapped[int] = mapped_column(Integer, index=True)        # the recipient
     text: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

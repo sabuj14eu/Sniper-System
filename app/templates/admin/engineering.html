@@ -144,7 +144,8 @@
     <tr><th>watcher</th><th>now</th><th>RED since</th><th>incident</th><th>told</th><th>reminders</th><th>last message</th><th>acknowledged</th><th></th></tr>
     {% for r in alerts.open %}
     <tr data-alert-row="{{ r.a.id }}">
-      <td class="font-mono text-white">{{ r.a.watcher }}</td>
+      <td class="font-mono text-white">{{ r.a.watcher }}{% if r.outlook %}
+        <div class="font-sans text-[11px] mt-1 {{ {'MAY CLEAR BY ITSELF':'text-amber-300','NEEDS A PERSON':'text-rose-300'}.get(r.outlook.kind, 'text-slate-400') }}" data-alert-outlook="{{ r.outlook.kind }}">Outlook: {{ r.outlook.text }}</div>{% endif %}</td>
       <td class="{{ 'text-rose-300' if r.a.last_status == 'RED' else 'text-slate-300' }}">{{ r.a.last_status }}{% if r.a.clear_streak %} <span class="text-slate-500">({{ r.a.clear_streak }} of {{ alerts.clear_streak }} to close)</span>{% endif %}</td>
       <td class="text-slate-300">{{ r.a.opened_at.strftime('%Y-%m-%d %H:%M') }} UTC <span class="text-slate-500">({{ r.red_for }})</span></td>
       <td class="font-mono">{% if r.a.incident_public_id %}<a class="text-sky-300" href="/admin/engineering?inc={{ r.a.incident_public_id }}">{{ r.a.incident_public_id }}</a>{% else %}<span class="text-slate-600">none</span>{% endif %}</td>

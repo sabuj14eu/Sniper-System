@@ -54,8 +54,8 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models.platform import (AlertMessage, EngineeringCheck, Incident, Notification, NotificationPrefs,
-                                 SystemSetting, TelegramSettings, WatcherAlert)
+from app.models.platform import (AlertMessage, CompareReport, EngineeringCheck, Incident, Notification,
+                                 NotificationPrefs, SystemSetting, TelegramSettings, WatcherAlert)
 from app.models.user import User, utcnow
 from app.security import decrypt_secret
 from app.services import notify
@@ -423,11 +423,118 @@ def _ordinal(n: int) -> str:
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
+# ── the outlook (5.296): what the platform's OWN stored rows say about where a RED is going ──────────────────────
+# Shyam, 23 Dec 2026, choosing "automatic, no risk": "again i see then check then ask you that too much". So the
+# message carries the reading a person would otherwise have to ask for. WORDS ONLY: an outlook never changes a
+# watcher's verdict, never acknowledges, never closes, never writes outside this layer's own outbox. A watcher
+# with no entry in DIAGNOSERS gets no outlook line at all: silence is not "it will clear".
+
+MAY_CLEAR, NEEDS_PERSON, NOT_KNOWN = "MAY CLEAR BY ITSELF", "NEEDS A PERSON", "NOT KNOWN"
+WITNESS_DIFF = "DIFFERENCES FOUND"           # `compare_reports.verdict`, the word the tool sends
+OUTLOOK_RUNS = 5                             # the newest reports of one MT5 login that are read
+OUTLOOK_FALLS = 3                            # strictly lower this many reports in a row before "may clear" is said
+
+
+def _witness_outlook(db: Session, now: datetime) -> dict | None:
+    """`mt5_outside_witness`: the counts of the newest stored comparison reports, per MT5 login. The platform holds
+    COUNTS only; which bars differ is in the tool's own file on the Windows box, and this says so."""
+    by: dict[str, list] = {}
+    for r in (db.query(CompareReport).filter(CompareReport.by_admin.is_(True))
+              .order_by(CompareReport.received_at.desc(), CompareReport.id.desc()).limit(200)):
+        runs = by.setdefault(r.mt5_login or "", [])
+        if len(runs) < OUTLOOK_RUNS:
+            runs.append(r)
+    red = {login: runs for login, runs in by.items() if runs[0].verdict == WITNESS_DIFF}
+    if not red:
+        return None
+    kinds, said, keys = [], [], []
+    for login, runs in sorted(red.items()):
+        r = runs[0]
+        seq = [x.n_differences or 0 for x in reversed(runs)]            # oldest first
+        trail = " → ".join(str(n) for n in seq)
+        nxt = _aw(r.received_at) + timedelta(hours=24)
+        when = f"The next daily report is expected about {nxt.strftime('%H:%M UTC on %d %b')}"
+        hard = [f"{k} {v}" for k, v in (("MISSING", r.missing), ("EXTRA", r.extra), ("SHIFTED", r.shifted)) if v]
+        if (r.clock_status or "") != "AGREE":
+            hard.append(f"clock {r.clock_status or 'not stated'}")
+        streak = 0
+        for older, newer in zip(seq[::-1][1:], seq[::-1]):                # newest pair first
+            if newer < older:
+                streak += 1
+            else:
+                break
+        if hard:
+            kind = NEEDS_PERSON
+            why = (f"the newest report holds {', '.join(hard)}. Bars that are missing, extra or shifted, or a clock "
+                   f"that does not agree, do not go away as the compared range moves")
+        elif len(seq) >= 2 and seq[-1] > seq[-2]:
+            kind = NEEDS_PERSON
+            why = f"series that differ are RISING over the last {len(seq)} reports ({trail})"
+        elif streak >= OUTLOOK_FALLS:
+            kind = MAY_CLEAR
+            why = (f"series that differ fell {streak} reports in a row ({trail}); only DIFFERENT bars "
+                   f"({r.different or 0}), none missing, extra or shifted, clock AGREE. That is the pattern of old "
+                   f"bars leaving the compared range. Nothing to do now. {when}; if it is not lower, the next "
+                   f"message says so")
+        else:
+            kind = NOT_KNOWN
+            why = (f"series that differ over the last {len(seq)} report(s): {trail}. Too few reports, or no steady "
+                   f"fall, to expect anything. {when}")
+        kinds.append(kind)
+        said.append((f"MT5 {login}: " if len(red) > 1 else "") + why)
+        keys.append(f"#{r.id} ({r.n_differences or 0} of {r.series or 0} series, DIFFERENT {r.different or 0}, "
+                    f"MISSING {r.missing or 0}, EXTRA {r.extra or 0}, SHIFTED {r.shifted or 0})")
+    kind = NEEDS_PERSON if NEEDS_PERSON in kinds else NOT_KNOWN if NOT_KNOWN in kinds else MAY_CLEAR
+    return {"kind": kind, "evidence": "comparison report " + "; ".join(keys),
+            "text": f"{kind} — " + " | ".join(said) + ". Read from the stored counts, not from the bars: which bars "
+                    "differ is only in the tool's own file on the Windows box"}
+
+
+DIAGNOSERS = {"mt5_outside_witness": _witness_outlook}
+
+
+def outlook(db: Session, watcher: str, now: datetime) -> dict | None:
+    """{kind, text, evidence} for a watcher that has a diagnoser and something to read; else None. Never raises:
+    a reading that fails is no reading, and the alert is told without it."""
+    fn = DIAGNOSERS.get(watcher)
+    if fn is None:
+        return None
+    try:
+        return fn(db, now)
+    except Exception:                            # noqa: BLE001
+        log.exception("outlook of %s could not be read", watcher)
+        return None
+
+
+def _counts_of(evidence: str) -> str:
+    """An evidence line without its report numbers: two reports with the same counts say the same thing."""
+    return re.sub(r"#\d+", "#", evidence or "")
+
+
+def _told_evidence(db: Session, a: WatcherAlert) -> tuple[str, str]:
+    """What this episode's newest message with a reading carried: its `Evidence:` line and its outlook's kind."""
+    evidence, kind = "", ""
+    for (text,) in db.query(AlertMessage.text).filter(AlertMessage.alert_id == a.id).order_by(AlertMessage.id).all():
+        for line in (text or "").split("\n"):
+            if line.startswith("Evidence: "):
+                evidence = line[len("Evidence: "):]
+            elif line.startswith("Outlook: "):
+                kind = line[len("Outlook: "):].split(" — ", 1)[0]
+    return evidence, kind
+
+
 def _body(db: Session, a: WatcherAlert, now: datetime, reason: str) -> dict:
     what, probe, action = component(a.watcher)
+    o = outlook(db, a.watcher, now)
     return {"watcher": _e(a.watcher), "component": _e(what), "reason": _cut(reason),
             "incident": _e(_incident_line(db, a, now)), "still": _e(still_running(db, probe, now)),
-            "action": _e(action), "page": _e(page_url())}
+            "action": _e(action), "page": _e(page_url()),
+            "outlook": _e(o["text"]) if o else "", "evidence": _e(o["evidence"]) if o else "",
+            "outlook_kind": o["kind"] if o else ""}
+
+
+def _outlook_lines(f: dict) -> list[str]:
+    return [f"Outlook: {f['outlook']}", f"Evidence: {f['evidence']}"] if f.get("outlook") else []
 
 
 # ── the messages (HTML parse mode; every dynamic text is escaped) ────────────────────────────────────────────
@@ -442,6 +549,7 @@ def text_open(f: dict, a: WatcherAlert, zone: str, occurrence: int, note: str = 
               f"Incident: {f['incident']}",
               f"Still running: {f['still']}",
               f"What to do: {f['action']}",
+              *_outlook_lines(f),
               f"Occurrence: {_ordinal(max(1, occurrence))} RED episode of this watcher in {OCCURRENCE_D} days",
               f"Page: {f['page']}"]
     return "\n".join(lines)
@@ -456,7 +564,24 @@ def text_reminder(f: dict, a: WatcherAlert, zone: str, now: datetime, n: int, ev
         f"Incident: {f['incident']}",
         f"Still running: {f['still']}",
         f"What to do: {f['action']}",
+        *_outlook_lines(f),
         f"Reminder {n}. The next one in {every_h:g} h unless it recovers or is acknowledged on the page.",
+        f"Page: {f['page']}"])
+
+
+def text_update(f: dict, a: WatcherAlert, zone: str, now: datetime) -> str:
+    """New evidence arrived while the watcher is still RED: the reading of it, so nobody has to go and ask."""
+    head = {MAY_CLEAR: "🟠 <b>STILL RED, GETTING BETTER", NEEDS_PERSON: "🔴 <b>STILL RED, NEEDS YOU"}.get(
+        f.get("outlook_kind"), "🔴 <b>STILL RED, NEW EVIDENCE")
+    return "\n".join([
+        f"{head} — {f['watcher']} ({dur(_age(a.opened_at, now))})</b>",
+        *_outlook_lines(f),
+        f"Reason now: {f['reason']}",
+        f"RED since: {_e(stamp(a.opened_at, zone))}",
+        f"Seen: {_e(stamp(now, zone))}",
+        f"Incident: {f['incident']}",
+        f"What to do: {f['action']}",
+        "This message came because new evidence arrived, not because time passed. The next reminder counts from now.",
         f"Page: {f['page']}"])
 
 
@@ -776,8 +901,25 @@ def evaluate(db: Session, now: datetime, people: list[User], first_run: bool = F
             if not a.incident_public_id:
                 inc = _open_incident(db, name)
                 a.incident_public_id = inc.public_id if inc is not None else ""
+            fresh = None
+            if a.id in told and people and a.watcher in DIAGNOSERS:
+                o = outlook(db, a.watcher, now)
+                if o is not None:
+                    # NEW means the reading changed: another outlook, or other counts. A daily report that
+                    # repeats yesterday's counts is not news (the reminder covers a RED that only stays RED)
+                    last_evidence, last_kind = _told_evidence(db, a)
+                    worse = o["kind"] == NEEDS_PERSON and last_kind != NEEDS_PERSON
+                    changed = o["kind"] != last_kind or _counts_of(_e(o["evidence"])) != _counts_of(last_evidence)
+                    if changed and (a.acked_at is None or worse):
+                        fresh = o
             if a.id not in told:
                 untold.append((a, detail, False))          # opened while nobody could be told
+            elif fresh is not None:                        # new evidence: told once, in place of the reminder
+                a.last_reminder_at = now
+                f = _body(db, a, now, detail)
+                out["queued"] += _queue(db, "UPDATE", a.id, people,
+                                        lambda z, f=f, a=a: text_update(f, a, z, now), now)
+                out["updated"] += 1
             elif a.acked_at is None and remind_s > 0 and people and \
                     _age(max(_aw(a.opened_at), _aw(a.last_reminder_at) or _aw(a.opened_at)), now) >= remind_s:
                 a.reminders = (a.reminders or 0) + 1
@@ -855,8 +997,12 @@ def text_daily(db: Session, zone: str, now: datetime) -> str:
              "Watchers: " + " · ".join(f"{by.get(k, 0)} {k}" for k in ("GREEN", "AMBER", "RED", "UNKNOWN")) + f" ({_e(ran)})",
              f"Open RED alerts: {len(opened)}"]
     for a in opened[:10]:
+        o = outlook(db, a.watcher, now) if a.last_status == "RED" else None
         lines.append(f"• {_e(a.watcher)} — {_e(a.last_status)} now, opened {dur(_age(a.opened_at, now))} ago"
-                     + (" (acknowledged)" if a.acked_at else ""))
+                     + (" (acknowledged)" if a.acked_at else "")
+                     + (" — no longer RED: closes at the next check if it stays so"
+                        if a.last_status in ("GREEN", "AMBER") else "")
+                     + (f" — outlook: {_e(o['kind'])}" if o else ""))
     if len(opened) > 10:
         lines.append(f"• and {len(opened) - 10} more on the page")
     lines += [f"Alert messages in 24 h: {t['sent']} sent · {t['failed'] + t['failed_own']} failed · {t['pending']} waiting",
@@ -932,7 +1078,7 @@ def process(db: Session, now: datetime | None = None) -> dict:
 def summary(res: dict) -> str:
     """What the sweep's own log line carries: only when something was queued or went wrong."""
     d = res.get("delivery") or {}
-    bits = [f"{k} {res[k]}" for k in ("opened", "recovered", "queued", "storm", "daily") if res.get(k)]
+    bits = [f"{k} {res[k]}" for k in ("opened", "recovered", "updated", "queued", "storm", "daily") if res.get(k)]
     bits += [f"{k.lower()} {d[k]}" for k in ("SENT", "UNCERTAIN", "FAILED", "PENDING", "fault") if d.get(k)]
     if res.get("fault"):
         bits.append(f"FAULT {res['fault']}")
@@ -1031,6 +1177,7 @@ def panel(db: Session, now: datetime | None = None) -> dict:
         first = next((m for m in msgs if m.kind in ("OPEN", "STORM")), None)
         last = msgs[-1] if msgs else None
         rows.append({"a": a, "red_for": dur(_age(a.opened_at, now)),
+                     "outlook": outlook(db, a.watcher, now) if a.last_status == "RED" else None,
                      "told": first, "last": last,
                      "acked_by": names.get(a.acked_by, f"user {a.acked_by}") if a.acked_by else ""})
     recent = db.query(AlertMessage).order_by(AlertMessage.id.desc()).limit(10).all()

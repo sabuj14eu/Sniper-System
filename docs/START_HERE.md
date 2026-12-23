@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
-Repo version when this page was last checked: 5.295
-Last checked: 2026-12-23 23:22 UTC, by the radar window: his U7 paste and his first real Telegram alert read.
+Repo version when this page was last checked: 5.296
+Last checked: 2026-12-23 23:39 UTC, by the radar window: his W3 paste read; 5.296 built (the outlook).
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -59,7 +59,7 @@ and you correct this page in the same commit.
 7. **A secret in chat or in the repo.** Never: `.env`, tokens, passwords, API keys, the Windows box's address, the
    account registry. The only logins that may be written are 52834417 and 52901228.
 8. **A subset of the tests before a commit.** `rm -f .env test_brotherbot.db`, then the FULL `pytest -q`, one
-   process at a time, about 19 minutes here. Last count: 3291 passed, 50 skipped (TA-Lib, not installed), 0 failed (Wed 23 Dec 22:27 UTC, 12 min). On a Saturday 2 FAIL
+   process at a time, about 19 minutes here. Last count: 3316 passed, 50 skipped (TA-Lib, not installed), 0 failed (Wed 23 Dec 23:51 UTC, 11 min). On a Saturday 2 FAIL
    ("OPEN TODAY" 2.4); in the first 90 minutes of a UTC day one fewer passes and one more is skipped. A lower
    count is a finding.
 9. **Half a release.** A release moves FIVE lines together: `app/version.py`, the heading in `docs/CHANGELOG.md`,
@@ -84,9 +84,9 @@ and you correct this page in the same commit.
 - Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.295, head
   `46270d9`, 20 watchers, `snapshot_writers` GREEN, Traceback 0 and 0 · his U7 paste, 23 Dec about 23:19 UTC.
   cryptohunter and stockhunter images: NOT READ since 17 Dec (then 5.289).
-- The RED alert DELIVERS: no admin has a bot, so it goes to Stock Hunter's Telegram channel from `.env` (5.295,
-  his word). He pasted the real message for `mt5_outside_witness` and the daily one, 23 Dec 23:18 UTC.
-  `alert_delivery` GREEN. NOT SEEN: a reminder, a recovery, the **Send test** press.
+- The RED alert DELIVERS: no admin has a bot, so it goes to Stock Hunter's Telegram channel from `.env` (5.295).
+  He pasted the real message, 23 Dec 23:18 UTC. `alert_delivery` GREEN. Repo 5.296 (his choice "Automatic, no
+  risk"): the message says where a RED is going (words only). On the box: NOT SEEN. No reminder or recovery seen.
 - **app and sweeper are restarted TOGETHER on every update, also when no sweeper code changed.** U3 of 19 Dec
   restarted `app` only: three days on two versions. `tests/test_update_blocks_5293.py` refuses such a block.
 - Watchers · A1 paste, 22 Dec 22:44 UTC: 16 GREEN; RED `mt5_outside_witness` (1 of 310 series, 8 bars differ,
@@ -111,8 +111,9 @@ and you correct this page in the same commit.
 ## 5. Open, in this order (all of it, with evidence lines: "OPEN TODAY" in `docs/OPEN_ITEMS.md`)
 
 1. His ruling: `C:\MT5_real` trades real money while the acceptance text says "DEMO ONLY". Nothing was touched.
-2. `mt5_outside_witness` RED (8 bars, 1 of 310 series; INC-0073): his W3 paste (read-only, Windows) says which.
-   His question "we need something automatic solve": a proposal was given, his answer NOT YET; nothing built.
+2. 5.296 on the box: his word "merge", then U8. `mt5_outside_witness` RED is VIX 1h, 8 bars of 9 Dec (his W3
+   paste): a roll seam by my reading; it leaves the compared range about 30 Dec. No candle is written without
+   his word.
 3. A read-only block for the off-server backup copy (the receipt and the Windows task). Owed by this window.
 4. Disk, each on his word: build cache, the hand-made dumps, keeping rules for `sh_candidates`, `ch_candidates`,
    `webhook_logs`. Then pinned dependencies (nothing is pinned).
