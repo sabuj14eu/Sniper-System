@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.294
-Last checked: 2026-12-23 01:04 UTC, by the radar window: EVERY line, against the whole record (not a box).
+Last checked: 2026-12-23 10:13 UTC, by the radar window: section 4's first two lines and section 5 item 2, from his U6 paste.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -81,12 +81,12 @@ and you correct this page in the same commit.
 
 ## 4. The state when this page was last checked (fact · who saw it, when)
 
-- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.293, head
-  `d8378bf`, watcher `snapshot_writers` GREEN, Traceback 0 and 0 · his U5 paste, 22 Dec about 23:14 UTC.
+- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.294, head
+  `c86dea7`, 20 watchers, `snapshot_writers` GREEN, Traceback 0 and 0 · his U6 paste, 23 Dec about 10:07 UTC.
   cryptohunter and stockhunter images: NOT READ since 17 Dec (then 5.289).
-- Repo 5.294 (a Telegram message when a watcher turns RED, followed on `/admin/engineering` until it recovers;
-  watcher `alert_delivery`): built 23 Dec on his order. On the box: NOT SEEN. No message reaches him until a
-  Telegram bot is saved under an ADMIN account (24 Nov: none; not read since); until then `alert_delivery` is RED.
+- The RED alert (5.294) runs on the box and has told NOBODY: 0 of 1 admin has a verified Telegram bot, so
+  `alert_delivery` is RED with the words NO RECIPIENT. Two alerts are open and untold: `mt5_outside_witness`
+  (INC-0073) and `alert_delivery`. A real Telegram message: NOT SEEN · the same paste.
 - **app and sweeper are restarted TOGETHER on every update, also when no sweeper code changed.** U3 of 19 Dec
   restarted `app` only: three days on two versions. `tests/test_update_blocks_5293.py` refuses such a block.
 - Watchers · A1 paste, 22 Dec 22:44 UTC: 16 GREEN; RED `mt5_outside_witness` (1 of 310 series, 8 bars differ,
@@ -111,9 +111,9 @@ and you correct this page in the same commit.
 ## 5. Open, in this order (all of it, with evidence lines: "OPEN TODAY" in `docs/OPEN_ITEMS.md`)
 
 1. His ruling: `C:\MT5_real` trades real money while the acceptance text says "DEMO ONLY". Nothing was touched.
-2. 5.294 on the box: block U6 (app AND sweeper), then the button **Send test message to my Telegram** on
-   `/admin/engineering`; what was tested here and what is NOT SEEN: `docs/ACCEPTANCE_5294_ALERTS.md`. He saves a
-   Telegram bot under his ADMIN account first, on the platform's own page, never in chat.
+2. He saves and tests a Telegram bot under his ADMIN account (page `/telegram`, never in chat), then presses
+   **Send test message to my Telegram** on `/admin/engineering`. Until then no RED is told to anybody. What was
+   tested and what is NOT SEEN: `docs/ACCEPTANCE_5294_ALERTS.md`.
 3. A read-only block for the off-server backup copy (the receipt and the Windows task). Owed by this window.
 4. Disk, each on his word: build cache, the hand-made dumps, keeping rules for `sh_candidates`, `ch_candidates`,
    `webhook_logs`. Then pinned dependencies (nothing is pinned).

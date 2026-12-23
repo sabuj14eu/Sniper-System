@@ -3,7 +3,9 @@
 His order, 23 Dec: "APPROVED: Build Telegram RED-alert notifications … DEMO ONLY. No live trading changes." and
 "i like auto engineering update problem … not only send massage and sleep."
 
-**Verdict: BUILT AND TESTED HERE. ON THE BOX: NOT SEEN.** No real Telegram message was sent from this workshop
+**Verdict: BUILT AND TESTED HERE. ON THE BOX: RUNNING (his U6 paste, 23 Dec about 10:07 UTC: app and sweeper
+5.294, 20 watchers, two alerts open, Traceback 0 and 0), AND IT HAS TOLD NOBODY: 0 of 1 admin has a verified
+Telegram bot. A REAL TELEGRAM MESSAGE: NOT SEEN.** No real Telegram message was sent from this workshop
 (it cannot reach Telegram). Every "delivery" below is the platform's own send function answering as Telegram
 would. The real delivery is seen on the box with block U6 and one button; that part is his.
 
@@ -32,12 +34,12 @@ what happened to each message, an **Acknowledge** button and a **Send test messa
 
 | His test | Here | On the box |
 |---|---|---|
-| Simulate a RED watcher and verify Telegram delivery | PASS (simulated answer) | NOT SEEN — U6, then **Send test**; `mt5_outside_witness` is RED there, so the first sweep sends a real one |
+| Simulate a RED watcher and verify Telegram delivery | PASS (simulated answer) | NOT SEEN — the RED was found and its alert opened (alert 2, INC-0073), and nobody could be told: no recipient. He saves a bot on `/telegram`, then **Send test** |
 | Verify duplicate suppression | PASS | NOT SEEN |
 | Verify recovery notification | PASS | NOT SEEN (needs a RED that ends) |
 | Simulate Telegram delivery failure | PASS (refusal, no connection, no answer) | not to be simulated on the box |
 | Verify timestamps and incident details | PASS (UTC + CET in winter, CEST in summer; incident id and age) | NOT SEEN |
-| Confirm existing monitoring remains operational | PASS (full suite; watchers identical on / off) | U6 prints the 20 watchers |
+| Confirm existing monitoring remains operational | PASS (full suite; watchers identical on / off) | SEEN in the U6 paste: 20 watchers ran (16 GREEN, 1 AMBER, 2 RED, 1 UNKNOWN); the standing rows are unchanged |
 
 Mutations (the code broken on purpose; a test must catch it): no dedupe 29 failed · UNKNOWN counted as recovery
 2 · the self-alert's failures counted 1 · a timeout retried like a refusal 7 · no escaping 3 · recovery on the

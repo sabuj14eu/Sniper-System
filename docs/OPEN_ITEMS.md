@@ -1,4 +1,4 @@
-## OPEN TODAY — the only list that counts · checked 2026-12-23 01:04 UTC at repo 5.294 · rewritten in place at every release, never appended to
+## OPEN TODAY — the only list that counts · checked 2026-12-23 10:13 UTC at repo 5.294 · rewritten in place at every release, never appended to
 
 **How to read this file.** This first section is the state. It was made on 23 Dec 2026 by reading the WHOLE file
 below it (10,397 lines) and deciding every item by the NEWEST entry that speaks of it; an item nobody mentioned
@@ -10,7 +10,7 @@ commit `cb040b4`: `git show cb040b4:docs/OPEN_ITEMS.md | sed -n '123p'`. Those n
 ACC = `docs/ACCEPTANCE_5293.md` · GL = `docs/GO_LIVE_STATUS_2026-12-16.md` · BRAIN-OI = the brain repo's
 `docs/OPEN_ITEMS.md`. No box was read for this section: every "on the box" fact is a paste of Shyam's, the newest
 of 22 Dec 23:50 UTC. No secret, address or chat id is written here.
-**5.294 on the box:** NOT SEEN (built and tested in the repo on 23 Dec; the box runs 5.293 until his update paste).
+**5.294 on the box:** YES — app 5.294, sweeper 5.294, head `c86dea7`, 20 watchers, Traceback 0 and 0, `alert step failed: 0` · his U6 paste, 23 Dec about 10:07 UTC (word for word in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`). NO Telegram message has been sent: 0 of 1 admin has a verified bot, `alert_delivery` is RED with the words NO RECIPIENT, `alert_messages` holds 0 rows.
 **Counts:** 1 waits for his decision 88 · 2 this window owes 47 · 3 not seen / not known 41 · 4 another window 20 ·
 5 closed with proof 60 (+1.62 today). Several lines hold more than one item.
 
@@ -199,7 +199,7 @@ Newest first. "Decision" = the file says the next step is Shyam's word, yes/no, 
 3.38 539 dead processes under cryptohunter, 10 under stockhunter (1 Dec) — H:3484-3487; cryptohunter recreated 17 Dec (H:201-203); count since not read.
 3.39 `digits` for SOLUSD — H:10378-10381.
 3.40 Whether the note for the Terminal of 16 Dec was sent — H:563-564.
-3.41 5.294 on the box, all NOT SEEN until his U6 paste and his **Send test** press: a real Telegram delivery · the first-sweep message "Already RED when alerts were switched on" for `mt5_outside_witness` · a reminder · a recovery · the daily message · the two new tables on Postgres · the e-mail fallback. What was tested here: `docs/ACCEPTANCE_5294_ALERTS.md`.
+3.41 5.294 on the box, still NOT SEEN after his U6 paste of 23 Dec: a real Telegram delivery (no admin has a verified bot; he saves one on `/telegram`, then presses **Send test**) · the late message "RED since …: nobody could be told then" for the two open alerts · a reminder · a recovery · the daily message · the e-mail fallback · `sweep_cadence` after its first sweep (the paste caught it UNKNOWN, 27 s after the sweeper's first sweep began). SEEN in that paste: the two new tables on Postgres (2 rows, 0 rows), alert 2 bound to INC-0073. The first-sweep message "Already RED when alerts were switched on" will never be sent: the first sweep had no recipient. What was tested here: `docs/ACCEPTANCE_5294_ALERTS.md`.
 
 ### 4. STILL OPEN — BELONGS TO ANOTHER WINDOW (bot / brain / Terminal / Windows box)
 
