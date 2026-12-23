@@ -267,7 +267,7 @@ Read back:
 - NOT SEEN here: who reads Stock Hunter's chat; the balance shown beside row 4 (a stored number, as old as its
   last report; not read by this block).
 
-## BLOCK U7 — WRITES (filed 2026-12-23 22:14 UTC; given 2026-12-23 22:38 UTC after his D2 paste and his words "if done then merge and give update command"; paste-back: NOT YET)
+## BLOCK U7 — WRITES (filed 2026-12-23 22:14 UTC; given 2026-12-23 22:38 UTC after his D2 paste and his words "if done then merge and give update command"; pasted back 23 Dec about 23:19 UTC: app 5.295, sweeper 5.295, head `46270d9`, `== U7 done ==`)
 
 Updates the box from 5.294 to 5.295 (the RED alert takes the server's own Telegram channel while no admin has a
 bot). It RESTARTS `app` AND `sweeper` together and nothing else. It reads the branch and the running version
@@ -286,5 +286,69 @@ Telegram**: only his phone can witness the delivery.
 
 ```bash
 cd /srv/brotherbot && echo "== U7: update the box to 5.295 (RESTARTS app AND sweeper together; nothing else) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.294" ] || [ "$v" = "5.295" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.295"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the watchers, the channel and the RED alerts --" ; docker compose exec -T app python -c $'import json,time\nfrom collections import Counter\nfrom app.database import SessionLocal\nfrom app.models.platform import AlertMessage, EngineeringCheck, SystemSetting, WatcherAlert\nfrom app.services import watcher_alerts as W\ndb = SessionLocal()\ntry:\n    rows = db.query(EngineeringCheck).order_by(EngineeringCheck.name).all()\n    c = Counter(r.status for r in rows)\n    print("watchers", len(rows), "·", "  ".join(k + " " + str(c[k]) for k in ("GREEN", "AMBER", "RED", "UNKNOWN") if c[k]))\n    for r in rows:\n        if r.status != "GREEN" or r.name in ("alert_delivery", "snapshot_writers"):\n            print("  ", r.name, "|", r.status, "| ran", str(r.last_run_at)[:19], "|", str(r.detail or "")[:330])\n    ch = W.operator_channel()\n    print("admins with a bot of their own:", len(W.recipients(db)), "of", len(W.admins(db)), "· the server channel:", "NONE in the environment" if ch is None else "from " + ch.source, "· told now:", len(W.audience(db)), "recipient(s)")\n    s = db.query(SystemSetting).filter_by(key=W.STATE_KEY).first()\n    print("the alert step reports:", "NO ROW YET" if s is None else str(s.value)[:300])\n    print("table watcher_alerts", db.query(WatcherAlert).count(), "rows · table alert_messages", db.query(AlertMessage).count(), "rows")\n    for a in db.query(WatcherAlert).order_by(WatcherAlert.id.desc()).limit(8).all():\n        print("   alert", a.id, a.watcher, a.state, "| RED since", str(a.opened_at)[:16], "| incident", a.incident_public_id or "none", "| reminders", a.reminders or 0, "| acknowledged", "yes" if a.acked_at else "no")\n    for m in db.query(AlertMessage).order_by(AlertMessage.id.desc()).limit(8).all():\n        print("   message", m.id, m.kind, m.state, "| to", "the server channel" if m.user_id == W.CHANNEL_ID else "admin " + str(m.user_id), "| tries", m.attempts or 0, "|", str(m.created_at)[:16], "|", str(m.last_error or "")[:120])\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-470 | tail -n 44 ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF Traceback)   alert step failed: $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF 'alert step failed')" ; echo "== U7 done ==" ; }
+```
+
+### U7 — his paste, word for word (read 2026-12-23 23:22 UTC; it began at the line after the build), and the first real Telegram message
+
+```text
+app 5.295  sweeper 5.295  head 46270d9
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 6 days
+db  Up 7 days (healthy)
+redis  Up 7 days
+stockhunter  Up 7 days
+sweeper  Up 4 minutes
+-- 2 the watchers, the channel and the RED alerts --
+watchers 20 · GREEN 17  AMBER 1  RED 1  UNKNOWN 1
+   alert_delivery | GREEN | ran 2026-12-23 23:18:50 | 1 recipient(s): the server's own Telegram channel, from BB_STOCKHUNTER_TELEGRAM_* (the same chat as Stock Hunter) — no admin has a bot of their own · alert step ran 4 min ago · 24 h: 0 sent, 0 failed, 0 pending · open alerts 2
+   mt5_outside_witness | RED | ran 2026-12-23 23:18:30 | DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 1 of 310 series differ · 310 series (309 MATCH, 1 DIFFERENCES, 0 NOT COMPARED), 304088 bars compared, 304080 identical, MISSING 0, EXTRA 0, DIFFERENT 8, SHIFTED 0, clock AGREE · windows newest, past 7 days 2026-12-16..2026-12-22 · tool 1.1.3 (the file this
+   shared_signal_ids | AMBER | ran 2026-12-23 23:18:48 | last 7 days: 7 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. SS-SELL-20261218133000, SS-SELL-20261218171500, SS-SELL-20261221150000 · BEFORE 5.257: 43 row(s) print a symbol they were not born with (mt5 15, v18 27, v7 1) — overwritten in place and NOT rebuil
+   snapshot_writers | GREEN | ran 2026-12-23 23:18:50 | sweeper 5.295 · every sweep-warmed row was written by version 5.295 or is being replaced, and is inside its promise: early-move still the row of 5.294 from before the restart (6 min old), being replaced · this process has been computing it for 40 s, evidence-lab still the row of 5.294 from before the restart (13 min old), being
+   sweep_cadence | UNKNOWN | ran 2026-12-23 23:18:11 | no sweep has been timed in this process yet (the first sweep after a start is the one running now)
+admins with a bot of their own: 0 of 1 · the server channel: from BB_STOCKHUNTER_TELEGRAM_* (the same chat as Stock Hunter) · told now: 1 recipient(s)
+the alert step reports: {"at": "2026-12-23T23:18:50+00:00", "version": "5.295", "evaluated": 20, "open": 2, "pending": 0, "failed_24h": 0, "sent_24h": 2, "recipients": 1, "interval_s": 281.7, "fault": ""}
+table watcher_alerts 2 rows · table alert_messages 2 rows
+   alert 2 mt5_outside_witness OPEN | RED since 2026-12-23 10:06 | incident INC-0073 | reminders 0 | acknowledged no
+   alert 1 alert_delivery OPEN | RED since 2026-12-23 10:06 | incident none | reminders 0 | acknowledged no
+   message 2 DAILY SENT | to the server channel | tries 1 | 2026-12-23 23:18 |
+   message 1 OPEN SENT | to the server channel | tries 1 | 2026-12-23 23:18 |
+Traceback lines since the restart: app 0  sweeper 0   alert step failed: 0
+== U7 done ==
+```
+
+Read back against "Correct output": as written — both versions, the head `46270d9`, 20 watchers, the channel line
+with `1 recipient(s)`, the two standing rows, `sweep_cadence` UNKNOWN (named beforehand this time), Traceback 0
+and 0, `alert step failed: 0`, `message 1 OPEN SENT | to the server channel`.
+
+**A REAL TELEGRAM MESSAGE: SEEN.** He pasted two messages from his Telegram, stamped 24/12/2026 00:18 (his
+clock, CET = 23:18 UTC), sent by the bot his chat names "v7 Sniper Bot" (the bot of Stock Hunter's pair; the
+name is Telegram's, not this platform's): (1) "🔴 RED — mt5_outside_witness", with "RED since 2026-12-23 10:06
+UTC: nobody could be told then (no recipient).", component, reason, "Detected: 2026-12-23 10:06 UTC · 11:06
+CET", "Incident: INC-0073, open 14 d 21 h", still running, what to do, occurrence, page; (2) the daily message.
+`alert_delivery` turned GREEN: 5.295 did what it was built for.
+
+Faults of the DAILY message's wording, seen in his paste, mine (5.294), NOT fixed: it begins with 🔴 though it
+reports that the layer is alive; under "Open RED alerts: 2" it lists `alert_delivery — GREEN now` (an episode
+waiting for its second non-RED read); it says "0 sent · 0 failed · 1 waiting" because its text is written before
+the pass sends anything. And every alert arrives under a bot named after v7, which it has nothing to do with.
+
+NOT SEEN: a reminder, a recovery message, the **Send test** press, `sweep_cadence` after its first sweep.
+
+## BLOCK W3 — READ-ONLY, WINDOWS VPS, PowerShell (filed 2026-12-23 23:22 UTC after his words "so can you make it green ? if red alert come then how to solve this?"; paste-back: NOT YET)
+
+Prints, from the newest daily comparison's own file, its summary lines and then the series that differ with
+their bars (MT5's values and the platform's). It reads one file and writes nothing. The filter was tried on
+lines made the way `mt5_compare.py` makes them (Python, here). NOT tried: PowerShell itself — there is none in
+this workshop. It hides: every MATCH series, lines cut at 230 characters, at most 45 lines; the tool itself
+prints 5 bars of a series and then "... and N more".
+
+Why it is asked: the platform holds the COUNTS only (1 of 310 series, 8 bars DIFFERENT); which series and
+which bars has been NOT SEEN since 9 Dec (OPEN TODAY 3.4). The count fell 43 → 27 → 7 → 1 over four runs as the
+seven-day window moved past the 15 Dec contract rename, so the row may turn GREEN by itself at the next run
+(about 02:14 UTC). No limit is moved and no candle is written to make it GREEN.
+
+```powershell
+$f='C:\brotherbot\compare_daily.txt'; "== W3: which series and which bars differ in the newest daily comparison (READ-ONLY) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC now'; 'file written '+(Get-Item $f).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss')+' UTC'; $b=Get-Content -Encoding UTF8 $f; $b | Select-String '^mt5_compare|WINDOW:|^series |^bars compared|CLOCK:|OVERALL VERDICT|^report:' | ForEach-Object { $_.Line.Substring(0,[Math]::Min(230,$_.Line.Length)) }; "-- the series that differ, and their bars (the tool prints 5 bars of a series, then how many more) --"; $b | Select-String '(MISSING|EXTRA|DIFFERENT|SHIFTED) +[1-9]|^ +(MT5|platform) +[O-]|and \d+ more' | Where-Object { $_.Line -notmatch '^bars compared' } | Select-Object -First 45 | ForEach-Object { $_.Line.Substring(0,[Math]::Min(230,$_.Line.Length)) }; "shown from "+$b.Count+" lines"; "== W3 done =="
 ```
 

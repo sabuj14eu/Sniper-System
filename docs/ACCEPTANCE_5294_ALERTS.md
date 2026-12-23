@@ -63,8 +63,8 @@ His words, 23 Dec, under the panel that read NOBODY TOLD: "you can take telegram
 
 | What | Here | On the box |
 |---|---|---|
-| No admin bot, a channel in the environment: a RED watcher, its reminder and its recovery reach that chat | PASS (simulated answer) | NOT SEEN — U7, then **Send test** |
-| The two alerts already open are told once when the channel is found | PASS | NOT SEEN |
+| No admin bot, a channel in the environment: a RED watcher, its reminder and its recovery reach that chat | PASS (simulated answer) | The RED message: SEEN on his Telegram, 23 Dec 23:18 UTC (his paste). Reminder, recovery: NOT SEEN |
+| The two alerts already open are told once when the channel is found | PASS | SEEN for `mt5_outside_witness` ("RED since … nobody could be told then"). `alert_delivery` had turned GREEN first, so it was not told: as built |
 | An admin's own bot comes first; the same alert never arrives twice | PASS | — |
 | Half a pair, or inherit switched off: no channel, `alert_delivery` RED | PASS | — |
 | A channel that refuses: 5 tries, FAILED, one e-mail to the admins | PASS (simulated) | NOT SEEN |
