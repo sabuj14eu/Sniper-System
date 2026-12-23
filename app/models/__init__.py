@@ -39,6 +39,7 @@ from app.models.billing import (  # noqa: F401
     WalletTransaction,
 )
 from app.models.platform import (  # noqa: F401
+    AlertMessage,
     ApiKey,
     Broker,
     CMSPost,
@@ -55,6 +56,7 @@ from app.models.platform import (  # noqa: F401
     TelegramSettings,
     Ticket,
     TicketMessage,
+    WatcherAlert,
     WebhookLog,
 )
 # v5.162 — STOCK HUNTER tables (sh_*). Imported here so create_all and the

@@ -1051,6 +1051,11 @@ CHECKS.update(_CONTROL_CHECKS)
 from app.services.version_split import CHECKS as _VERSION_CHECKS  # noqa: E402
 
 CHECKS.update(_VERSION_CHECKS)
+# v5.294 — `alert_delivery` (services/watcher_alerts.py): can a RED watcher's Telegram alert reach an admin, and did
+# the last ones. Report-only. The alert layer READS this board after `run_checks`; nothing above is changed by it.
+from app.services.watcher_alerts import CHECKS as _ALERT_CHECKS  # noqa: E402
+
+CHECKS.update(_ALERT_CHECKS)
 
 
 # ── incident lifecycle ────────────────────────────────────────────────

@@ -247,3 +247,32 @@ of the merge; three points of sections 4, 5 and 7 change.
 **What changes in section 7:** P1-3 backup night SEEN (off-site still open) · P1-2 disk is urgent to READ, 13 GB a
 week · P0-2 witnessed on both boxes · new P1-13: the Windows box restarts by itself and its normal load is not read.
 
+## 10. DEPLOYMENT VERIFIED (his U5 paste, 22 Dec about 23:14 UTC) — P0-1 IS CLOSED
+
+Merged on his word at 23:01 UTC (merge commit `d8378bf`); block U5 run by him; its print, read back:
+- `app 5.293  sweeper 5.293  head d8378bf`; app healthy, both up 4 minutes; Traceback lines since the restart: app 0, sweeper 0.
+- **The new guard works on the box:** `snapshot_writers` GREEN, ran 23:14:11 UTC, "sweeper 5.293 · every sweep-warmed row
+  was written by version 5.293 or is being replaced" (two rows of 5.292, `evidence-lab` and `hits-14`, named as being
+  replaced). Server status line: "version 5.293, the same as this app".
+- **The Source cards are refreshed by the sweeper:** `snapshot:source-cards written by 5.293 · 215 s old`.
+- Radar LIVE, watching 14, measured 21, market closed 0, **not measured 9** (it was 1 at 21:05 UTC). At 23:14 UTC several
+  markets are in their daily break, which the radar does not know (P2-1); whether that is the whole reason: NOT KNOWN.
+- NOT MEASURED still: the Source cards' compute seconds and the sweeper's memory after some hours on the box (P1-7).
+
+**So 5.293 as a release is DONE: built, tested, merged, on the box, its guard seen GREEN there.** What section 8 says
+about the system stands unchanged: P0-2 (real money on `C:\MT5_real`, his ruling) and the P1 list, with the disk now first.
+
+## 11. THE DISK, READ (his D1 paste, 22 Dec 23:50:37 UTC) — the 13 GB of one week is Docker BUILD CACHE, not data
+
+112 G of 193 G used. Docker: images 27.14 GB (5.5 reclaimable), volumes 22.17 GB, **build cache 23.45 GB (20.92
+reclaimable)**. On 15 Dec the same reading was images 27 G, volumes 21 G, build cache 12 G. So of the 13 GB that the
+week added, about 11.5 GB is build cache from this week's six updates (about 2 GB an update), about 1 GB is the
+database, about 2 GB is backups. Backups 30 G: the 14 nightly dumps plus **33 hand-made files, 11.6 GB**, which the
+script never removes by design. `/var/log` 3.0 G, system journal 418 MB.
+- **So section 9's alarm is answered:** data grows about 1 GB a week on this one week's evidence (two readings: a weak
+  basis). 82 GB are free. The build cache is the part that grows with every update and nothing cleans it.
+- **NOT done, his word needed (they delete):** clearing the build cache (frees about 21 GB; the next build is slower,
+  nothing else changes) and deciding which of the 33 hand-made dumps may go.
+- NOT READ by D1 (it did not run as root): the size of each container's log, `/var/lib/docker` as a folder.
+- The four largest images (9.2, 7.2, 3.6 and 2.0 GB) belong to his other applications on this box, not to SignalMesh.
+

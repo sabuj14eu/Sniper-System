@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -39,6 +40,17 @@ class Settings(BaseSettings):
     # ahead of its migration is DOWN, not degraded. "warn": log only. An
     # explicit choice written in the environment, never the default.
     schema_guard: str = "down"
+    # v5.294 — RED ALERTS (services/watcher_alerts.py): a watcher that turns RED is told to every admin with a
+    # verified Telegram bot, followed until it recovers. BB_ALERTS_ENABLED=false switches the layer off, and the
+    # watcher `alert_delivery` then reads RED and says so: a switched-off alarm is never GREEN.
+    alerts_enabled: bool = True
+    # BB_ALERT_REMIND_H: a RED that stays RED is told again this often (hours), until acknowledged on the page.
+    alert_remind_hours: float = Field(24.0, validation_alias=AliasChoices("BB_ALERT_REMIND_H", "BB_ALERT_REMIND_HOURS"))
+    # BB_ALERT_TZ: the local time printed beside UTC when the admin's own profile zone is UTC or empty. The box's
+    # own clock is CET/CEST. An IANA name; the message prints the zone's abbreviation, never the city.
+    alert_timezone: str = Field("Europe/Berlin", validation_alias=AliasChoices("BB_ALERT_TZ", "BB_ALERT_TIMEZONE"))
+    alert_daily: bool = True           # BB_ALERT_DAILY: one "still alive" message per UTC day — silence must mean something
+    alert_daily_utc_hour: int = 6      # BB_ALERT_DAILY_UTC_HOUR: at or after this UTC hour
     sentry_dsn: str = ""
     # v5.277 — TRADING ACADEMY (admin menu). The built book is NOT in the
     # image: it is placed on the box and mounted read-only (docker-compose).
