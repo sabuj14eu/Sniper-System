@@ -56,3 +56,28 @@ first GREEN 5. Each restored.
    arriving is the only sign; a monitor outside the box is not built. An episode whose watcher went UNKNOWN stays
    open and silent (no close-by-hand button). A message that ended FAILED is told again only by the reminder.
 4. The schema: two NEW tables (`watcher_alerts`, `alert_messages`), made at start. No ALTER.
+
+## 5.295 — the server's own channel (added 2026-12-23 22:14 UTC)
+
+His words, 23 Dec, under the panel that read NOBODY TOLD: "you can take telegram env and can read automatic".
+
+| What | Here | On the box |
+|---|---|---|
+| No admin bot, a channel in the environment: a RED watcher, its reminder and its recovery reach that chat | PASS (simulated answer) | NOT SEEN — U7, then **Send test** |
+| The two alerts already open are told once when the channel is found | PASS | NOT SEEN |
+| An admin's own bot comes first; the same alert never arrives twice | PASS | — |
+| Half a pair, or inherit switched off: no channel, `alert_delivery` RED | PASS | — |
+| A channel that refuses: 5 tries, FAILED, one e-mail to the admins | PASS (simulated) | NOT SEEN |
+| The token and the chat id are printed nowhere (detail, log, error, page, state row) | PASS | U7 prints the source name only |
+| Whether the box's `.env` holds a channel at all | cannot be known here | NOT SEEN — block D2 |
+
+New tests: `tests/test_alert_channel_5295.py`, 23. Mutations, each caught: the channel added beside an admin's
+bot (2 fail) · half a pair completed from the other pair (2) · the inherit switch ignored (2) · the notice written
+to account 0 (1) · the source carrying the chat id (5) · no e-mail for a failed channel message (1).
+Full suite on 5.295, one process, 23 Dec 22:15:55 → 22:27:45 UTC: **3291 passed, 50 skipped (TA-Lib), 0 failed**,
+704 s (5.294: 3267 passed, 51 skipped; 23 new tests, and the test that is skipped by the hour ran this time).
+During the run the proxy refused 11 connections to `api.telegram.org`: the EXISTING tests of OPEN TODAY 2.47.
+Every test of the new file that sends has the recorder in Telegram's place; the spy run of 5.294 was NOT repeated.
+Blocks D2 and U7 were tried on a stand-in only (fake `docker` and `git`, SQLite): NOT on Postgres, no real
+restart, no real Telegram.
+

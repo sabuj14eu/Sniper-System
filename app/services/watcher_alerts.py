@@ -286,6 +286,49 @@ def recipients(db: Session) -> list[User]:
     return [u for u in admins(db) if _telegram_of(db, u.id) is not None]
 
 
+# ── the server's own channel (5.295) ─────────────────────────────────────────────────
+
+CHANNEL_ID = 0                 # `AlertMessage.user_id` of a message for the server's channel: no account has id 0
+CHANNEL_OWN = "BB_ALERT_TELEGRAM_*"
+CHANNEL_INHERITED = "BB_STOCKHUNTER_TELEGRAM_* (the same chat as Stock Hunter)"
+
+
+class Channel:
+    """Stands where a User stands in `people`: the server's own Telegram channel, taken from its environment.
+    `repr` never carries the token or the chat id."""
+
+    id, timezone, email, display_name = CHANNEL_ID, "", "", "the server's Telegram channel"
+
+    def __init__(self, token: str, chat: str, source: str):
+        self.token, self.chat, self.source = token, chat, source
+
+    def __repr__(self) -> str:
+        return f"<Channel {self.source}>"
+
+
+def operator_channel() -> Channel | None:
+    """The channel in the server's environment, or None. Its own names first; Stock Hunter's when those are empty
+    and inheriting is not switched off. Half a pair (a token without a chat id) is no channel, never a guess."""
+    cfg = get_settings()
+    token, chat = (cfg.alert_telegram_bot_token or "").strip(), (cfg.alert_telegram_chat_id or "").strip()
+    if token and chat:
+        return Channel(token, chat, CHANNEL_OWN)
+    if not cfg.alert_telegram_inherit:
+        return None
+    token, chat = (cfg.stockhunter_telegram_bot_token or "").strip(), (cfg.stockhunter_telegram_chat_id or "").strip()
+    return Channel(token, chat, CHANNEL_INHERITED) if token and chat else None
+
+
+def audience(db: Session) -> list:
+    """Who is told. The admins with a bot of their own; ONLY when there is none, the server's channel — so the
+    same alert never arrives twice in one chat."""
+    own = recipients(db)
+    if own:
+        return own
+    ch = operator_channel()
+    return [ch] if ch is not None else []
+
+
 # ── "still running": reported heartbeats and stored rows, with their age ─────────────────────────────────────
 
 def _age(at: datetime | None, now: datetime) -> float | None:
@@ -490,8 +533,8 @@ def _queue(db: Session, kind: str, alert_id: int | None, users: list[User], buil
     for u, text in written:
         db.add(AlertMessage(alert_id=alert_id, kind=kind, user_id=u.id, text=text, created_at=now,
                             state="PENDING", attempts=0, next_try_at=now))
-        if notice:
-            db.add(Notification(user_id=u.id, type="system", title=notice[0][:255], body=notice[1]))
+        for reader in ((admins(db) if u.id == CHANNEL_ID else [u]) if notice else []):
+            db.add(Notification(user_id=reader.id, type="system", title=notice[0][:255], body=notice[1]))
     return len(users)
 
 
@@ -508,6 +551,9 @@ def _told_ids(db: Session, alerts: list[WatcherAlert]) -> set[int]:
 
 def _credentials(db: Session, user_id: int) -> tuple[str, str] | str:
     """(token, chat id) of the recipient, or the reason there is none — a few words, never a secret."""
+    if user_id == CHANNEL_ID:
+        ch = operator_channel()
+        return (ch.token, ch.chat) if ch is not None else "the server's Telegram channel is no longer set in its .env"
     user = db.get(User, user_id)
     if user is None or not user.is_admin or not user.has_access:
         return "recipient is no longer an admin with access"
@@ -529,17 +575,19 @@ def _email_fallback(db: Session, m: AlertMessage) -> str:
     try:
         from app.services import mailer
 
-        user = db.get(User, m.user_id)
-        if user is None or not user.email or not user.has_access:
+        readers = admins(db) if m.user_id == CHANNEL_ID else [db.get(User, m.user_id)]
+        to = [u.email for u in readers if u is not None and u.email and u.has_access]
+        if not to:
             return "e-mail fallback: not configured (no address on this account)"
         if mailer.active_route().get("provider") in ("none", "console"):
             return "e-mail fallback: not configured"
         plain = _plain(m.text)
-        ok = mailer.send_email(
-            user.email, "SignalMesh alert NOT delivered by Telegram — " + plain.split("\n", 1)[0][:120],
+        ok = [mailer.send_email(
+            addr, "SignalMesh alert NOT delivered by Telegram — " + plain.split("\n", 1)[0][:120],
             plain + "\n\n(This e-mail was sent because the Telegram message could not be delivered after "
                     f"{m.attempts} tries. Open the page above and read the panel \"RED alerts (Telegram)\".)")
-        return "e-mail fallback: sent" if ok else "e-mail fallback: failed"
+              for addr in to]
+        return "e-mail fallback: sent" if all(ok) else "e-mail fallback: failed"
     except Exception as exc:                     # noqa: BLE001
         return f"e-mail fallback: failed ({type(exc).__name__})"
 
@@ -847,7 +895,7 @@ def process(db: Session, now: datetime | None = None) -> dict:
     faults, people = [], []
     try:
         first_run = state(db) is None and db.query(WatcherAlert.id).first() is None
-        people = recipients(db)
+        people = audience(db)
         out.update(evaluate(db, now, people, first_run=first_run))
         db.commit()
     except Exception as exc:                     # noqa: BLE001
@@ -908,7 +956,8 @@ def check_alert_delivery(db: Session, now: datetime | None = None, started_at: f
         return "RED", ("RED alerts are SWITCHED OFF by config (BB_ALERTS_ENABLED=false): no Telegram message is sent "
                        "for any RED watcher, no recovery is told, and nothing here is followed. A switched-off alarm "
                        "is not a healthy one."), []
-    people, every = recipients(db), admins(db)
+    people, every = audience(db), admins(db)
+    via = people[0].source if people and people[0].id == CHANNEL_ID else ""
     t = tally(db, now)
     st = state(db)
     n_open = db.query(func.count(WatcherAlert.id)).filter(WatcherAlert.state == "OPEN").scalar() or 0
@@ -917,7 +966,8 @@ def check_alert_delivery(db: Session, now: datetime | None = None, started_at: f
     if not people:
         red.append(f"NO RECIPIENT: {len(every)} admin(s) may open the platform and none has a verified Telegram bot "
                    f"with a chat id and Telegram switched on. An admin saves and tests a bot on /telegram. Until "
-                   f"then a RED watcher is told to nobody")
+                   f"then a RED watcher is told to nobody (the server's .env holds no channel either: "
+                   f"BB_ALERT_TELEGRAM_BOT_TOKEN with _CHAT_ID, or Stock Hunter's pair)")
     if t["failed"]:
         named = []
         for m in t["failed_rows"][:3]:
@@ -944,7 +994,9 @@ def check_alert_delivery(db: Session, now: datetime | None = None, started_at: f
     if t["uncertain"]:
         amber.append(f"{t['uncertain']} send(s) of the last 24 h got no answer from Telegram: each may have arrived "
                      f"twice, once, or not at all")
-    counts = (f"{len(people)} recipient(s) · "
+    counts = (f"{len(people)} recipient(s)"
+              + (f": the server's own Telegram channel, from {via} — no admin has a bot of their own" if via else "")
+              + " · "
               + (f"alert step ran {dur(age)} ago" if age is not None else "alert step: no report")
               + f" · 24 h: {t['sent']} sent, {t['failed']} failed, {t['pending']} pending · open alerts {n_open}")
     own = (f" · {t['failed_own']} failed message(s) about this watcher itself are not counted" if t["failed_own"] else "")
@@ -984,7 +1036,9 @@ def panel(db: Session, now: datetime | None = None) -> dict:
     recent = db.query(AlertMessage).order_by(AlertMessage.id.desc()).limit(10).all()
     watcher_of = {a.id: a for a in db.query(WatcherAlert).filter(
         WatcherAlert.id.in_({m.alert_id for m in recent if m.alert_id} or {0})).all()}
+    ch = operator_channel()
     return {"verdict": verdict, "recipients": len(recipients(db)), "admins": len(admins(db)),
+            "channel": ch.source if ch is not None else "",
             "enabled": bool(cfg.alerts_enabled), "remind_h": float(cfg.alert_remind_hours),
             "daily": bool(cfg.alert_daily), "daily_hour": int(cfg.alert_daily_utc_hour),
             "open": rows, "state": state(db),
@@ -997,16 +1051,17 @@ def send_test(db: Session, user: User, now: datetime | None = None) -> dict:
     """Queue ONE test message to the admin who asked and try it at once. {state, why}: SENT, or the failure class
     and what happens next. The sweeper leaves the row alone for a minute, so the two cannot both send it."""
     now = (_aw(now) or utcnow()).astimezone(timezone.utc)
-    if _telegram_of(db, user.id) is None:
+    to = user.id if _telegram_of(db, user.id) is not None else CHANNEL_ID if operator_channel() is not None else None
+    if to is None:
         return {"state": "NOT SENT", "why": "this admin account has no verified Telegram bot with a chat id (or "
                                             "Telegram is switched off for it): save and test one on /telegram"}
-    m = AlertMessage(alert_id=None, kind="TEST", user_id=user.id, text=text_test(zone_for(user), now),
+    m = AlertMessage(alert_id=None, kind="TEST", user_id=to, text=text_test(zone_for(user), now),
                      created_at=now, state="PENDING", attempts=0, next_try_at=now + timedelta(minutes=BACKOFF_MIN[0]))
     db.add(m)
     db.commit()
     result = _send_one(db, m, now)
     left = MAX_TRIES - (m.attempts or 0)
-    return {"state": result, "id": m.id,
+    return {"state": result, "id": m.id, "channel": to == CHANNEL_ID,
             "why": "" if result == "SENT" else
                    f"{m.last_error} — the one repeat follows within about a minute" if result == "UNCERTAIN" else
                    f"{m.last_error}" if result == "FAILED" else

@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
-Repo version when this page was last checked: 5.294
-Last checked: 2026-12-23 10:13 UTC, by the radar window: section 4's first two lines and section 5 item 2, from his U6 paste.
+Repo version when this page was last checked: 5.295
+Last checked: 2026-12-23 22:14 UTC, by the radar window: 5.295 built; section 4 line 2 and section 5 item 2.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -59,7 +59,7 @@ and you correct this page in the same commit.
 7. **A secret in chat or in the repo.** Never: `.env`, tokens, passwords, API keys, the Windows box's address, the
    account registry. The only logins that may be written are 52834417 and 52901228.
 8. **A subset of the tests before a commit.** `rm -f .env test_brotherbot.db`, then the FULL `pytest -q`, one
-   process at a time, about 19 minutes here. Last count: 3267 passed, 51 skipped (50 TA-Lib, not installed; 1 by the hour), 0 failed (Wed 23 Dec, 17 min). On a Saturday 2 FAIL
+   process at a time, about 19 minutes here. Last count: 3291 passed, 50 skipped (TA-Lib, not installed), 0 failed (Wed 23 Dec 22:27 UTC, 12 min). On a Saturday 2 FAIL
    ("OPEN TODAY" 2.4); in the first 90 minutes of a UTC day one fewer passes and one more is skipped. A lower
    count is a finding.
 9. **Half a release.** A release moves FIVE lines together: `app/version.py`, the heading in `docs/CHANGELOG.md`,
@@ -84,9 +84,9 @@ and you correct this page in the same commit.
 - Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.294, head
   `c86dea7`, 20 watchers, `snapshot_writers` GREEN, Traceback 0 and 0 · his U6 paste, 23 Dec about 10:07 UTC.
   cryptohunter and stockhunter images: NOT READ since 17 Dec (then 5.289).
-- The RED alert (5.294) runs on the box and has told NOBODY: 0 of 1 admin has a verified Telegram bot, so
-  `alert_delivery` is RED with the words NO RECIPIENT. Two alerts are open and untold: `mt5_outside_witness`
-  (INC-0073) and `alert_delivery`. A real Telegram message: NOT SEEN · the same paste.
+- The RED alert (5.294) runs on the box and has told NOBODY: 0 of 1 admin has a verified Telegram bot · the
+  same paste. Repo 5.295 (his word: "you can take telegram env and can read automatic") sends to the channel
+  already in the server's `.env` while no admin has a bot. On the box: NOT SEEN. A real message: NOT SEEN.
 - **app and sweeper are restarted TOGETHER on every update, also when no sweeper code changed.** U3 of 19 Dec
   restarted `app` only: three days on two versions. `tests/test_update_blocks_5293.py` refuses such a block.
 - Watchers · A1 paste, 22 Dec 22:44 UTC: 16 GREEN; RED `mt5_outside_witness` (1 of 310 series, 8 bars differ,
@@ -111,9 +111,9 @@ and you correct this page in the same commit.
 ## 5. Open, in this order (all of it, with evidence lines: "OPEN TODAY" in `docs/OPEN_ITEMS.md`)
 
 1. His ruling: `C:\MT5_real` trades real money while the acceptance text says "DEMO ONLY". Nothing was touched.
-2. He saves and tests a Telegram bot under his ADMIN account (page `/telegram`, never in chat), then presses
-   **Send test message to my Telegram** on `/admin/engineering`. Until then no RED is told to anybody. What was
-   tested and what is NOT SEEN: `docs/ACCEPTANCE_5294_ALERTS.md`.
+2. 5.295 on the box: block D2 (read-only: are the Telegram names SET in `.env`; the MT5 rows behind "2/3"),
+   then U7 (app AND sweeper), then **Send test message to my Telegram** on `/admin/engineering`. What was tested
+   and what is NOT SEEN: `docs/ACCEPTANCE_5294_ALERTS.md`.
 3. A read-only block for the off-server backup copy (the receipt and the Windows task). Owed by this window.
 4. Disk, each on his word: build cache, the hand-made dumps, keeping rules for `sh_candidates`, `ch_candidates`,
    `webhook_logs`. Then pinned dependencies (nothing is pinned).

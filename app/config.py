@@ -51,6 +51,17 @@ class Settings(BaseSettings):
     alert_timezone: str = Field("Europe/Berlin", validation_alias=AliasChoices("BB_ALERT_TZ", "BB_ALERT_TIMEZONE"))
     alert_daily: bool = True           # BB_ALERT_DAILY: one "still alive" message per UTC day — silence must mean something
     alert_daily_utc_hour: int = 6      # BB_ALERT_DAILY_UTC_HOUR: at or after this UTC hour
+    # v5.295 — THE SERVER'S OWN CHANNEL (Shyam, 23 Dec 2026: "you can take telegram env and can read automatic").
+    # Used ONLY while no admin has a verified bot of their own. BB_ALERT_TELEGRAM_BOT_TOKEN and _CHAT_ID name a
+    # channel for the RED alerts alone; while they are empty the channel the box already holds for Stock Hunter
+    # (BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN / _CHAT_ID) is taken, so nothing is typed twice.
+    # BB_ALERT_TELEGRAM_INHERIT=false keeps the two apart. The values are never printed, logged or shown.
+    alert_telegram_bot_token: str = ""
+    alert_telegram_chat_id: str = ""
+    alert_telegram_inherit: bool = True
+    # the two NAMES Stock Hunter's own settings read (stockhunter/settings.py); read here, never written
+    stockhunter_telegram_bot_token: str = ""
+    stockhunter_telegram_chat_id: str = ""
     sentry_dsn: str = ""
     # v5.277 — TRADING ACADEMY (admin menu). The built book is NOT in the
     # image: it is placed on the box and mounted read-only (docker-compose).
