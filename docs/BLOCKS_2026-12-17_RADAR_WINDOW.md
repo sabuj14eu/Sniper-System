@@ -731,7 +731,7 @@ Read back: every line as the block said; the first real call of this system to T
 With it, his words: the sign-in page said the code is on its way, "Code - never come maybe that api expired".
 So the system's first real e-mail did NOT arrive. Cause: NOT KNOWN — K6 reads it.
 
-## BLOCK K6 — READ-ONLY, sends nothing (filed 2026-12-24 12:33 UTC; given the same hour; paste-back: NOT YET)
+## BLOCK K6 — READ-ONLY, sends nothing (filed 2026-12-24 12:33 UTC; given the same hour; pasted back, box clock 24 Dec 12:35:02 UTC)
 
 Prints: the sender address; the Brevo key's length and prefix and whether it equals the platform's (never the
 key); which provider the platform itself mails through; Brevo's own answer to the key (`/v3/account`: status
@@ -741,5 +741,41 @@ NOT tried: Brevo itself (my network does not reach it).
 
 ```bash
 echo "== K6: why the sign-in code did not come (READ-ONLY; sends nothing) =="; date -u +"%F %T UTC"; if ! cd /srv/care/app 2>/dev/null; then echo "STOP: /srv/care/app is not there"; else B=$(grep -E '^BREVO_API_KEY=' .env | cut -d= -f2-); PB=$(grep -E '^BB_BREVO_API_KEY=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r '); echo "-- settings (no secret is printed) --"; echo "Care sends from: $(grep -E '^MAIL_FROM=' .env | cut -d= -f2-)"; echo "Care's Brevo key: length ${#B}, starts with xkeysib-: $(case "$B" in xkeysib-*) echo yes;; *) echo NO;; esac), same as the platform's: $([ -n "$B" ] && [ "$B" = "$PB" ] && echo yes || echo NO)"; echo "the platform mails through: $(grep -E '^BB_EMAIL_PROVIDER=' /srv/brotherbot/.env 2>/dev/null | cut -d= -f2- | tr -d '"\r' || true)"; echo "the platform sends from: $(grep -E '^BB_EMAIL_FROM=' /srv/brotherbot/.env 2>/dev/null | cut -d= -f2- | tr -d '"\r')"; Q() { printf 'url = "https://api.brevo.com/v3/%s"\nheader = "api-key: %s"\nheader = "accept: application/json"\n' "$1" "$B" | curl -s -m 20 -K - -w '\nHTTP %{http_code}\n'; }; echo "-- does Brevo accept the key --"; Q account | grep -oE '^HTTP [0-9]+|"(code|message)":"[^"]*"' | cut -c1-200; echo "-- the senders Brevo allows --"; Q senders | grep -oE '^HTTP [0-9]+|"email":"[^"]*"|"active":(true|false)|"(code|message)":"[^"]*"' | paste -sd' ' | cut -c1-400; echo "-- what Care logged about mail and sign-in since its last restart --"; docker compose logs --no-log-prefix web 2>&1 | grep -iE "OTP mail failed|care.email|brevo|/login|Traceback" | tail -n 8 | cut -c1-260; echo "(lines above: $(docker compose logs web 2>&1 | grep -ciE 'OTP mail failed'))  <- count of 'OTP mail failed'"; unset -f Q; unset B PB; fi; echo "== K6 done =="
+```
+
+### K6 — his paste (read 2026-12-24 12:39 UTC; his address and the caller's address left out)
+
+```text
+Care sends from: (his own address)
+Care's Brevo key: length 467, starts with xkeysib-: yes, same as the platform's: yes
+the platform mails through: brevo
+the platform sends from: Brother Bot <(his own address)>
+-- does Brevo accept the key --
+"message":"Key not found" · "code":"unauthorized" · HTTP 401
+-- what Care logged about mail and sign-in since its last restart --
+2026-12-24 12:31:33,734 ERROR care.auth OTP mail failed: brevo HTTP 401: {"message":"Key not found","code":"unauthorized"}
+```
+
+And from Brevo's own key page (his paste): key "brotherbot" — Full access, Active, no expiry, last used
+24 November 2026, ends `3Slb14`; key "brother" — Deactivated, last used 30 August 2026.
+
+Read back:
+- FACT: Brevo refuses what Care holds, and what Care holds is 467 characters long. A Brevo key is about 89.
+- MY READING, not proven until K7: the platform's line carries more than the key (a comment or other text
+  after it), and my K2 copied the whole line and deleted its spaces. **A fault of K2**: "everything after `=`"
+  is not "the value". The platform itself may read its line correctly; whether ITS mail works is NOT SEEN
+  (Brevo: last used 24 Nov).
+- NOT "the api expired" by Brevo's page: an active key exists.
+
+## BLOCK K7 — WRITES one line of Care's settings file and restarts Care, only when Brevo accepts the key (filed 2026-12-24 12:39 UTC; given the same hour; paste-back: NOT YET)
+
+Reads the platform's line, prints its SHAPE (length, spaces, a `#`), takes the first word, says whether it ends
+like the active key on Brevo's page, and asks Brevo. Only on HTTP 200 it writes that word as Care's key, lists
+the allowed senders and restarts Care. On anything else it writes nothing. The platform's file is only read.
+Tried on a stand-in: a line with a comment, a quoted line, a dead key; no secret in the output. NOT tried:
+Brevo itself.
+
+```bash
+echo "== K7: give Care the clean Brevo key (WRITES one line of /srv/care/app/.env and restarts Care, only if Brevo accepts the key) =="; date -u +"%F %T UTC"; if ! cd /srv/care/app 2>/dev/null; then echo "STOP: /srv/care/app is not there"; else R=$(grep -E '^BB_BREVO_API_KEY=' /srv/brotherbot/.env | head -1 | cut -d= -f2- | tr -d '\r'); C=$(printf '%s' "$R" | sed -E 's/^[[:space:]]*"?//; s/[[:space:]"].*$//'); echo "-- the platform's line (shape only, no secret) --"; echo "whole value: ${#R} characters, spaces in it: $(printf '%s' "$R" | tr -cd ' ' | wc -c), a # in it: $(case "$R" in *'#'*) echo yes;; *) echo no;; esac)"; echo "first word of it: ${#C} characters, starts with xkeysib-: $(case "$C" in xkeysib-*) echo yes;; *) echo NO;; esac), ends like the ACTIVE key on Brevo's page (3Slb14): $(case "$C" in *3Slb14) echo yes;; *) echo NO;; esac)"; H=$(printf 'url = "https://api.brevo.com/v3/account"\nheader = "api-key: %s"\nheader = "accept: application/json"\n' "$C" | curl -s -m 20 -K - -o /dev/null -w '%{http_code}'); echo "Brevo's answer to that first word: HTTP $H"; if [ "$H" != "200" ]; then echo "STOP: Brevo does not accept it either. Nothing written. A new key is needed in Brevo"; else sed -i "s|^BREVO_API_KEY=.*|BREVO_API_KEY=$C|" .env; echo "Care's key now: length $(grep -E '^BREVO_API_KEY=' .env | cut -d= -f2- | tr -d '\n' | wc -c)"; echo "-- the senders Brevo allows (Care sends from $(grep -E '^MAIL_FROM=' .env | cut -d= -f2-)) --"; printf 'url = "https://api.brevo.com/v3/senders"\nheader = "api-key: %s"\nheader = "accept: application/json"\n' "$C" | curl -s -m 20 -K - | grep -oE '"email":"[^"]*"|"active":(true|false)' | paste -sd' ' | cut -c1-300; echo "-- restart Care --"; docker compose up -d 2>&1 | tail -n 3 | cut -c1-120; for i in $(seq 1 24); do sleep 5; curl -s -m 5 http://127.0.0.1:5300/healthz | grep -q '"worker_ok":true' && break; done; docker compose ps -a --format '{{.Service}}  {{.Status}}'; curl -s -m 10 https://care.signalmesh.dev/healthz; echo; fi; unset R C; fi; echo "== K7 done =="
 ```
 
