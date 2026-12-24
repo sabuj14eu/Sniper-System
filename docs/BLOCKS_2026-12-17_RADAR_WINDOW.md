@@ -548,3 +548,17 @@ the stand-in as before. NOT tried: the SSH flags themselves (no `ssh` in my cont
 echo "== K2 (second form): clone Care and write its settings file (WRITES only under /srv/care; starts nothing) =="; date -u +"%F %T UTC"; WANT=17ab94a; K='ssh -F /dev/null -i /srv/care/.ssh/care_deploy -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes'; if [ -e /srv/care/app ]; then echo "STOP: /srv/care/app already exists, nothing done"; elif ! GIT_SSH_COMMAND="$K" timeout 40 git ls-remote git@github.com:sabuj14eu/care.git claude/nifty-ptolemy-tzxhw0 >/dev/null 2>&1; then echo "STOP: with the Care key alone GitHub did not open the Care repository. It says:"; $K -T git@github.com 2>&1 | tail -2 | cut -c1-160; else read -r -p "Your e-mail for signing in to Care: " ADMIN; case "$ADMIN" in *@*.*) GIT_SSH_COMMAND="$K" git clone -q git@github.com:sabuj14eu/care.git /srv/care/app && cd /srv/care/app && git config core.sshCommand "$K" && cp .env.example .env && chmod 600 .env && B=$(grep -E '^BB_BREVO_API_KEY=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r ') ; F=$(grep -E '^BB_EMAIL_FROM=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r' | sed -E 's/.*<([^>]+)>.*/\1/' | tr -d ' '); sed -i "s|^SECRET_KEY=.*|SECRET_KEY=$(openssl rand -hex 32)|; s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|; s|^TELEGRAM_WEBHOOK_SECRET=.*|TELEGRAM_WEBHOOK_SECRET=$(openssl rand -hex 24)|; s|^ADMIN_EMAIL=.*|ADMIN_EMAIL=$ADMIN|; s|^BREVO_API_KEY=.*|BREVO_API_KEY=$B|" .env; case "$F" in *@*) sed -i "s|^MAIL_FROM=.*|MAIL_FROM=$F|" .env;; esac; echo "-- the checkout --"; git status -sb | head -1; H=$(git rev-parse --short HEAD); [ "$H" = "$WANT" ] && echo "head $H = the version that was checked" || echo "ATTENTION: head $H is NOT the checked version $WANT"; echo "-- the settings file (SET or EMPTY, never a value) --"; ls -l .env | cut -d' ' -f1,3,4; for n in SECRET_KEY POSTGRES_PASSWORD ADMIN_EMAIL BREVO_API_KEY MAIL_FROM TELEGRAM_BOT_TOKEN TELEGRAM_BOT_USERNAME TELEGRAM_WEBHOOK_SECRET TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_FROM_NUMBER WHATSAPP_TOKEN; do grep -qE "^$n=.+" .env && echo "$n SET" || echo "$n EMPTY"; done; docker compose config -q && echo "compose file reads OK";; *) echo "STOP: that is not an e-mail address, nothing done";; esac; fi; echo "== K2 done =="
 ```
 
+### K2, second form — his paste (box clock 24 Dec 11:32:57 UTC; read 2026-12-24 11:34 UTC; his words: "crazy sir")
+
+```text
+STOP: with the Care key alone GitHub did not open the Care repository. It says:
+Hi sabuj14eu/Sniper-System! You've successfully authenticated, but GitHub does not provide shell access.
+```
+
+FACT: with no SSH settings file, no agent and only the Care key offered, GitHub still greets "Sniper-System".
+MY SECOND WRONG DIAGNOSIS in a row: "the box's SSH offered the platform's key first" (the section above) is NOT
+shown by this paste and is most likely false. READING NOW, not proven until he looks: GitHub names the
+repository a deploy key belongs to, and a deploy key belongs to exactly one — so the Care key sits on the
+`Sniper-System` repository's deploy-key page, not on `care`'s (he had been in that repository's settings the
+same night to make it private). Asked of him: look at both pages; move the key. Nothing was written on the box.
+
