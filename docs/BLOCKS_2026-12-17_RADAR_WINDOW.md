@@ -519,3 +519,32 @@ reads OK`; `== K2 done ==`.
 echo "== K2: clone Care and write its settings file (WRITES only under /srv/care; starts nothing) =="; date -u +"%F %T UTC"; WANT=17ab94a; K='ssh -i /srv/care/.ssh/care_deploy -o IdentitiesOnly=yes -o BatchMode=yes'; if [ -e /srv/care/app ]; then echo "STOP: /srv/care/app already exists, nothing done"; elif ! GIT_SSH_COMMAND="$K" timeout 40 git ls-remote git@github.com:sabuj14eu/care.git claude/nifty-ptolemy-tzxhw0 >/dev/null 2>&1; then echo "STOP: GitHub refused the key. Add the public key under sabuj14eu/care - Settings - Deploy keys, then run this again"; else read -r -p "Your e-mail for signing in to Care: " ADMIN; case "$ADMIN" in *@*.*) GIT_SSH_COMMAND="$K" git clone -q git@github.com:sabuj14eu/care.git /srv/care/app && cd /srv/care/app && git config core.sshCommand "$K" && cp .env.example .env && chmod 600 .env && B=$(grep -E '^BB_BREVO_API_KEY=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r ') ; F=$(grep -E '^BB_EMAIL_FROM=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r' | sed -E 's/.*<([^>]+)>.*/\1/' | tr -d ' '); sed -i "s|^SECRET_KEY=.*|SECRET_KEY=$(openssl rand -hex 32)|; s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|; s|^TELEGRAM_WEBHOOK_SECRET=.*|TELEGRAM_WEBHOOK_SECRET=$(openssl rand -hex 24)|; s|^ADMIN_EMAIL=.*|ADMIN_EMAIL=$ADMIN|; s|^BREVO_API_KEY=.*|BREVO_API_KEY=$B|" .env; case "$F" in *@*) sed -i "s|^MAIL_FROM=.*|MAIL_FROM=$F|" .env;; esac; echo "-- the checkout --"; git status -sb | head -1; H=$(git rev-parse --short HEAD); [ "$H" = "$WANT" ] && echo "head $H = the version that was checked" || echo "ATTENTION: head $H is NOT the checked version $WANT"; echo "-- the settings file (SET or EMPTY, never a value) --"; ls -l .env | cut -d' ' -f1,3,4; for n in SECRET_KEY POSTGRES_PASSWORD ADMIN_EMAIL BREVO_API_KEY MAIL_FROM TELEGRAM_BOT_TOKEN TELEGRAM_BOT_USERNAME TELEGRAM_WEBHOOK_SECRET TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_FROM_NUMBER WHATSAPP_TOKEN; do grep -qE "^$n=.+" .env && echo "$n SET" || echo "$n EMPTY"; done; docker compose config -q && echo "compose file reads OK";; *) echo "STOP: that is not an e-mail address, nothing done";; esac; fi; echo "== K2 done =="
 ```
 
+### K2 — what happened (read 2026-12-24 11:32 UTC): A FAULT IN MY BLOCK, found by his paste
+
+He ran K2 twice (box clock 11:27:12 and 11:31:11 UTC); both times: `STOP: GitHub refused the key. …`. Between
+the runs he added the deploy key in GitHub (his paste: "care-deploy · SHA256:Skd8QwUlb2EvZy5VLlP4cxIMxjqeMmqYmMKHVtmohCQ ·
+Never used — Read-only"; I computed the same fingerprint from the K1 public key). Then the read-only K2a
+(`ssh -i /srv/care/.ssh/care_deploy -o IdentitiesOnly=yes -o BatchMode=yes -T git@github.com`), 11:31:39 UTC:
+
+```text
+-rw------- 1 shyam shyam 399 Dec 24 12:21 care_deploy
+-rw-r--r-- 1 shyam shyam  93 Dec 24 12:21 care_deploy.pub
+Hi sabuj14eu/Sniper-System! You've successfully authenticated, but GitHub does not provide shell access.
+```
+
+FACT: with the Care key named on the command line, GitHub greeted the PLATFORM's key. So the box's own SSH
+settings (its config file or its agent: NOT SEEN which) offer the platform's key first, and that key cannot read
+the Care repository. My K2 said "GitHub refused the key" — WRONG WORDS: GitHub was never shown the Care key.
+`-i` adds a key; it does not make it the only one. Nothing was written by either run.
+
+## BLOCK K2, second form (filed 2026-12-24 11:32 UTC; given the same hour; paste-back: NOT YET)
+
+The same block with SSH told to read no settings file and no agent (`-F /dev/null`, `IdentityAgent=none`), so
+only the Care key is offered; the same command is stored as the checkout's `core.sshCommand` for later pulls.
+When GitHub still does not open the repository it prints SSH's own two last lines instead of a guess. Tried on
+the stand-in as before. NOT tried: the SSH flags themselves (no `ssh` in my container).
+
+```bash
+echo "== K2 (second form): clone Care and write its settings file (WRITES only under /srv/care; starts nothing) =="; date -u +"%F %T UTC"; WANT=17ab94a; K='ssh -F /dev/null -i /srv/care/.ssh/care_deploy -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes'; if [ -e /srv/care/app ]; then echo "STOP: /srv/care/app already exists, nothing done"; elif ! GIT_SSH_COMMAND="$K" timeout 40 git ls-remote git@github.com:sabuj14eu/care.git claude/nifty-ptolemy-tzxhw0 >/dev/null 2>&1; then echo "STOP: with the Care key alone GitHub did not open the Care repository. It says:"; $K -T git@github.com 2>&1 | tail -2 | cut -c1-160; else read -r -p "Your e-mail for signing in to Care: " ADMIN; case "$ADMIN" in *@*.*) GIT_SSH_COMMAND="$K" git clone -q git@github.com:sabuj14eu/care.git /srv/care/app && cd /srv/care/app && git config core.sshCommand "$K" && cp .env.example .env && chmod 600 .env && B=$(grep -E '^BB_BREVO_API_KEY=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r ') ; F=$(grep -E '^BB_EMAIL_FROM=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r' | sed -E 's/.*<([^>]+)>.*/\1/' | tr -d ' '); sed -i "s|^SECRET_KEY=.*|SECRET_KEY=$(openssl rand -hex 32)|; s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|; s|^TELEGRAM_WEBHOOK_SECRET=.*|TELEGRAM_WEBHOOK_SECRET=$(openssl rand -hex 24)|; s|^ADMIN_EMAIL=.*|ADMIN_EMAIL=$ADMIN|; s|^BREVO_API_KEY=.*|BREVO_API_KEY=$B|" .env; case "$F" in *@*) sed -i "s|^MAIL_FROM=.*|MAIL_FROM=$F|" .env;; esac; echo "-- the checkout --"; git status -sb | head -1; H=$(git rev-parse --short HEAD); [ "$H" = "$WANT" ] && echo "head $H = the version that was checked" || echo "ATTENTION: head $H is NOT the checked version $WANT"; echo "-- the settings file (SET or EMPTY, never a value) --"; ls -l .env | cut -d' ' -f1,3,4; for n in SECRET_KEY POSTGRES_PASSWORD ADMIN_EMAIL BREVO_API_KEY MAIL_FROM TELEGRAM_BOT_TOKEN TELEGRAM_BOT_USERNAME TELEGRAM_WEBHOOK_SECRET TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_FROM_NUMBER WHATSAPP_TOKEN; do grep -qE "^$n=.+" .env && echo "$n SET" || echo "$n EMPTY"; done; docker compose config -q && echo "compose file reads OK";; *) echo "STOP: that is not an e-mail address, nothing done";; esac; fi; echo "== K2 done =="
+```
+
