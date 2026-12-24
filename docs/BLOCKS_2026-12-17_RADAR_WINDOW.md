@@ -653,7 +653,7 @@ Read back: every line as the block said. Care RUNS on the box (port 5300, loopba
 Care key no longer opens this repository; the five other projects read the same before and after; memory
 available 6469 MB (7132 before). Not reachable from outside yet: no nginx file, no certificate.
 
-## BLOCK K4 — WRITES one nginx file and asks for a certificate (filed 2026-12-24 11:52 UTC; given the same hour; paste-back: NOT YET)
+## BLOCK K4 — WRITES one nginx file and asks for a certificate (filed 2026-12-24 11:52 UTC; given the same hour; pasted back, box clock 24 Dec 11:56:56 UTC)
 
 It stops, having done nothing, when: a Care nginx file exists · certbot is missing · the name has no DNS answer
 on the box or points elsewhere · Care does not answer on 5300. Then it copies the repository's HTTP-only nginx
@@ -664,5 +664,52 @@ good path, a second run. NOT tried: real nginx, real certbot, `sudo` on the box.
 
 ```bash
 echo "== K4: web address and certificate for Care (WRITES one nginx file; reloads nginx only after nginx -t passes) =="; date -u +"%F %T UTC"; N=care.signalmesh.dev; A=$(getent hosts $N | awk '{print $1}' | head -1); if [ -e /etc/nginx/sites-enabled/$N ] || [ -e /etc/nginx/sites-available/$N ]; then echo "STOP: an nginx file for $N already exists, nothing done"; elif ! command -v certbot >/dev/null; then echo "STOP: certbot is not installed, nothing done"; elif [ -z "$A" ]; then echo "STOP: $N has no DNS answer on this box yet, nothing done"; elif ! ip -4 -o addr show scope global | grep -q " $A/"; then echo "STOP: $N does not point to this box's own address, nothing done"; elif ! curl -s -m 10 http://127.0.0.1:5300/healthz | grep -q '"worker_ok":true'; then echo "STOP: Care does not answer on port 5300, nothing done"; else P() { for h in status.signalmesh.dev brain.signalmesh.dev; do printf '%s=%s ' $h "$(curl -s -m 10 -o /dev/null -w '%{http_code}' https://$h/)"; done; echo; }; echo "-- two existing sites BEFORE --"; P; sudo cp /srv/care/app/deploy/nginx/$N.conf /etc/nginx/sites-available/$N && sudo ln -s /etc/nginx/sites-available/$N /etc/nginx/sites-enabled/$N; if ! sudo nginx -t 2>&1 | tail -n 2 | tee /dev/stderr | grep -q "test is successful"; then sudo rm -f /etc/nginx/sites-enabled/$N /etc/nginx/sites-available/$N; echo "STOP: nginx -t failed; the Care file was taken out again and nginx was NOT reloaded. nginx -t now:"; sudo nginx -t 2>&1 | tail -n 1; else sudo systemctl reload nginx; echo "-- plain http through nginx (expect 200) --"; curl -s -m 10 -o /dev/null -w 'http login=%{http_code}\n' http://$N/login; echo "-- certificate --"; sudo certbot --nginx -d $N --redirect -n 2>&1 | tail -n 6 | cut -c1-160; sudo nginx -t 2>&1 | tail -n 1; systemctl is-active nginx; echo "-- https (expect 200 and worker_ok true) --"; curl -s -m 15 -o /dev/null -w 'https login=%{http_code}\n' https://$N/login; curl -s -m 15 https://$N/healthz; echo; curl -s -m 10 -o /dev/null -w 'http now=%{http_code} (expect 301)\n' http://$N/login; echo "-- two existing sites AFTER (must equal BEFORE) --"; P; fi; unset -f P; fi; echo "== K4 done =="
+```
+
+### K4 — his paste (read 2026-12-24 12:01 UTC; his words: "so all work done sir")
+
+```text
+-- two existing sites BEFORE --
+status.signalmesh.dev=200 brain.signalmesh.dev=404
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+-- plain http through nginx (expect 200) --
+http login=404
+-- certificate --
+(the last six lines of certbot: its donation notice only)
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+active
+-- https (expect 200 and worker_ok true) --
+https login=200
+{"worker_ok":true,"worker_age_s":5}
+http now=301 (expect 301)
+-- two existing sites AFTER (must equal BEFORE) --
+status.signalmesh.dev=200 brain.signalmesh.dev=404
+```
+
+Read back: `care.signalmesh.dev` answers over HTTPS with a certificate `curl` accepts (it was not told to skip
+the check), `/healthz` says the worker ticks, plain HTTP redirects, nginx tests clean and is active, and the two
+other sites read the same before and after.
+- ONE LINE NOT AS EXPECTED: `http login=404` right after the reload, where the block said 200. Cause NOT KNOWN;
+  my reading: the request was sent in the same second as the reload and an old nginx worker answered it from
+  another site. A fault of the block (no pause after the reload). Seconds later the same address answered 301
+  and 200 over HTTPS.
+- A FAULT OF THE BLOCK: six lines of certbot were too few; they show its notice, not its success line. The
+  certificate is shown by the HTTPS answer instead.
+- NOT "all work done": nobody has signed in yet (the first real e-mail of this system: NOT SEEN), no Telegram
+  bot, no family profile, nothing live.
+
+## BLOCK K5 — WRITES two lines of Care's settings file and restarts Care only (filed 2026-12-24 12:01 UTC; given the same hour; paste-back: NOT YET)
+
+He pastes the token of a NEW bot at a hidden prompt, so it is in no chat and no document. The block stops,
+having done nothing, when: a token is already set · the text is not a token · the token is found in a trading
+project's settings file · Telegram does not accept it · the bot already has a webhook elsewhere (so another
+program uses it). Then it writes the token and the username Telegram reports, restarts Care, registers the
+webhook and prints what Telegram says. The token is passed to `curl` on standard input, never on a command line.
+Tried on a stand-in: every stop, the good path, a second run, and that the token is in no output line.
+NOT tried: the real Telegram API, a real restart.
+
+```bash
+echo "== K5: connect a NEW Telegram bot to Care (WRITES two lines of /srv/care/app/.env; restarts Care only) =="; date -u +"%F %T UTC"; if ! cd /srv/care/app 2>/dev/null; then echo "STOP: /srv/care/app is not there"; elif grep -qE '^TELEGRAM_BOT_TOKEN=.+' .env; then echo "STOP: a bot token is already set, nothing done"; else read -r -s -p "Paste the token of the NEW bot (it stays hidden), then Enter: " T; echo; if ! [[ "$T" =~ ^[0-9]{6,}:[A-Za-z0-9_-]{30,}$ ]]; then echo "STOP: that does not look like a bot token, nothing done"; elif cat /srv/brotherbot/.env /home/shyam/brain-v2/.env /home/shyam/brain-v2/brain/.env /home/shyam/brother_sniper_v7/.env 2>/dev/null | grep -qF -f <(printf '%s\n' "$T"); then echo "STOP: this token is already used by a trading project. Care needs a bot of its own, nothing done"; else M=$(curl -s -m 15 -K - <<< "url = https://api.telegram.org/bot$T/getMe"); U=$(echo "$M" | grep -o '"username":"[^"]*"' | cut -d'"' -f4); W=$(curl -s -m 15 -K - <<< "url = https://api.telegram.org/bot$T/getWebhookInfo" | grep -o '"url":"[^"]*"' | cut -d'"' -f4); if ! echo "$M" | grep -q '"ok":true' || [ -z "$U" ]; then echo "STOP: Telegram does not accept this token, nothing done"; elif [ -n "$W" ]; then echo "STOP: bot @$U already has a webhook somewhere else, so another program uses it. Nothing done"; else echo "Telegram knows this bot as @$U"; sed -i "s|^TELEGRAM_BOT_TOKEN=.*|TELEGRAM_BOT_TOKEN=$T|; s|^TELEGRAM_BOT_USERNAME=.*|TELEGRAM_BOT_USERNAME=$U|" .env; for n in TELEGRAM_BOT_TOKEN TELEGRAM_BOT_USERNAME TELEGRAM_WEBHOOK_SECRET; do grep -qE "^$n=.+" .env && echo "$n SET" || echo "$n EMPTY"; done; echo "-- restart Care with the new settings --"; docker compose up -d 2>&1 | tail -n 4 | cut -c1-120; for i in $(seq 1 24); do sleep 5; curl -s -m 5 http://127.0.0.1:5300/healthz | grep -q '"worker_ok":true' && break; done; docker compose ps -a --format '{{.Service}}  {{.Status}}'; echo "-- register the webhook --"; docker compose exec -T web python -m app.cli telegram-webhook 2>&1 | tail -n 2 | cut -c1-160; echo "-- what Telegram says now --"; curl -s -m 15 -K - <<< "url = https://api.telegram.org/bot$T/getWebhookInfo" | grep -oE '"(url|pending_update_count|last_error_message)":("[^"]*"|[0-9]+)'; echo "-- Care --"; curl -s -m 10 https://care.signalmesh.dev/healthz; echo; echo "Traceback lines: web $(docker compose logs web 2>&1 | grep -c Traceback)  worker $(docker compose logs worker 2>&1 | grep -c Traceback)"; fi; fi; unset T M; fi; echo "== K5 done =="
 ```
 
