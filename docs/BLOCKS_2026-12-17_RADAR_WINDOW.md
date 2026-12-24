@@ -470,7 +470,7 @@ Read back (2026-12-24 01:12 UTC):
 - Seen for the first time in a paste of this window: a compose project `signalmesh-terminal` and `taksunuspa`
   on this same box. Nothing was changed.
 
-## BLOCK K1 — WRITES only under /srv/care (filed 2026-12-24 01:12 UTC; given the same hour; paste-back: NOT YET)
+## BLOCK K1 — WRITES only under /srv/care (filed 2026-12-24 01:12 UTC; given the same hour; pasted back, box clock 24 Dec 11:21:49 UTC)
 
 Makes the three folders and a read-only deploy key for the private Care repository and prints the PUBLIC half
 (a public key is not a secret). It stops when `/srv/care` exists. It touches no container, no nginx file, no
@@ -479,5 +479,43 @@ other project. Tried in my container: the folder part and the stop on a second r
 
 ```bash
 echo "== K1: folders and a read-only key for Care (WRITES only under /srv/care) =="; date -u +"%F %T UTC"; if [ -e /srv/care ]; then echo "STOP: /srv/care already exists, nothing done"; else sudo mkdir -p /srv/care/media /srv/care/backups /srv/care/.ssh && sudo chown -R "$(id -un):$(id -gn)" /srv/care && sudo chown 10001:10001 /srv/care/media && chmod 700 /srv/care/backups /srv/care/.ssh && ssh-keygen -q -t ed25519 -N '' -C care-deploy -f /srv/care/.ssh/care_deploy && ls -ld /srv/care /srv/care/media /srv/care/backups && echo "-- the PUBLIC key: this one line goes into GitHub --" && cat /srv/care/.ssh/care_deploy.pub; fi; echo "== K1 done =="
+```
+
+### K1 — his paste (read 2026-12-24 11:23 UTC)
+
+```text
+== K1: folders and a read-only key for Care (WRITES only under /srv/care) ==
+2026-12-24 11:21:49 UTC
+[sudo] password for shyam:
+drwxr-xr-x 5 shyam shyam 4096 Dec 24 12:21 /srv/care
+drwx------ 2 shyam shyam 4096 Dec 24 12:21 /srv/care/backups
+drwxr-xr-x 2 10001 10001 4096 Dec 24 12:21 /srv/care/media
+-- the PUBLIC key: this one line goes into GitHub --
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPfsbW1wSpWv4qwkJBJnefIRtVD30PZamStwVPRdjcBW care-deploy
+== K1 done ==
+```
+
+Read back: every line as expected (the key line, not tried here, worked). With it he pasted the Cloudflare row:
+`care.signalmesh.dev`, type A, DNS only, TTL Auto — the record exists by his paste; resolving it from the box is
+NOT SEEN. Whether the public key was added in GitHub as a deploy key: NOT SAID; K2 asks GitHub itself and stops
+if it is refused.
+
+## BLOCK K2 — WRITES only under /srv/care, starts nothing (filed 2026-12-24 11:23 UTC; given the same hour; paste-back: NOT YET)
+
+Asks GitHub whether the deploy key is accepted and stops if not; asks him for the sign-in e-mail on the terminal
+(so the address is in no chat and no document); clones the Care branch; writes `.env` (mode 600) with three
+generated secrets, and copies the platform's own Brevo key and sender address from `/srv/brotherbot/.env`
+without printing them. It prints SET or EMPTY for each name, never a value, and says whether the head is
+`17ab94a`, the version checked here. It starts no container and touches no other project. Tried on a stand-in:
+key refused, a bad e-mail, the good path, a second run (stops), no secret in the output. NOT tried: a real SSH
+clone from GitHub, the box's real `.env`.
+
+Correct output: `head 17ab94a = the version that was checked`; SECRET_KEY, POSTGRES_PASSWORD, ADMIN_EMAIL,
+TELEGRAM_WEBHOOK_SECRET `SET`; BREVO_API_KEY `SET` if the platform mails through Brevo (EMPTY = nobody can sign
+in to Care until a key is put there); the Telegram, Twilio and WhatsApp names `EMPTY` for now; `compose file
+reads OK`; `== K2 done ==`.
+
+```bash
+echo "== K2: clone Care and write its settings file (WRITES only under /srv/care; starts nothing) =="; date -u +"%F %T UTC"; WANT=17ab94a; K='ssh -i /srv/care/.ssh/care_deploy -o IdentitiesOnly=yes -o BatchMode=yes'; if [ -e /srv/care/app ]; then echo "STOP: /srv/care/app already exists, nothing done"; elif ! GIT_SSH_COMMAND="$K" timeout 40 git ls-remote git@github.com:sabuj14eu/care.git claude/nifty-ptolemy-tzxhw0 >/dev/null 2>&1; then echo "STOP: GitHub refused the key. Add the public key under sabuj14eu/care - Settings - Deploy keys, then run this again"; else read -r -p "Your e-mail for signing in to Care: " ADMIN; case "$ADMIN" in *@*.*) GIT_SSH_COMMAND="$K" git clone -q git@github.com:sabuj14eu/care.git /srv/care/app && cd /srv/care/app && git config core.sshCommand "$K" && cp .env.example .env && chmod 600 .env && B=$(grep -E '^BB_BREVO_API_KEY=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r ') ; F=$(grep -E '^BB_EMAIL_FROM=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r' | sed -E 's/.*<([^>]+)>.*/\1/' | tr -d ' '); sed -i "s|^SECRET_KEY=.*|SECRET_KEY=$(openssl rand -hex 32)|; s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|; s|^TELEGRAM_WEBHOOK_SECRET=.*|TELEGRAM_WEBHOOK_SECRET=$(openssl rand -hex 24)|; s|^ADMIN_EMAIL=.*|ADMIN_EMAIL=$ADMIN|; s|^BREVO_API_KEY=.*|BREVO_API_KEY=$B|" .env; case "$F" in *@*) sed -i "s|^MAIL_FROM=.*|MAIL_FROM=$F|" .env;; esac; echo "-- the checkout --"; git status -sb | head -1; H=$(git rev-parse --short HEAD); [ "$H" = "$WANT" ] && echo "head $H = the version that was checked" || echo "ATTENTION: head $H is NOT the checked version $WANT"; echo "-- the settings file (SET or EMPTY, never a value) --"; ls -l .env | cut -d' ' -f1,3,4; for n in SECRET_KEY POSTGRES_PASSWORD ADMIN_EMAIL BREVO_API_KEY MAIL_FROM TELEGRAM_BOT_TOKEN TELEGRAM_BOT_USERNAME TELEGRAM_WEBHOOK_SECRET TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_FROM_NUMBER WHATSAPP_TOKEN; do grep -qE "^$n=.+" .env && echo "$n SET" || echo "$n EMPTY"; done; docker compose config -q && echo "compose file reads OK";; *) echo "STOP: that is not an e-mail address, nothing done";; esac; fi; echo "== K2 done =="
 ```
 
