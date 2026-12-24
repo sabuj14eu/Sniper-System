@@ -399,7 +399,7 @@ Read back:
   run (about 02:14 UTC)". The paste says otherwise.
 - Nothing was written. Leaving the bars or overwriting them from MT5 is his decision (OPEN TODAY 3.4).
 
-## BLOCK U8 — WRITES (filed 2026-12-23 23:39 UTC; given: NOT YET — after his word "merge"; paste-back: NOT YET)
+## BLOCK U8 — WRITES (filed 2026-12-23 23:39 UTC; given 2026-12-24 12:55 UTC, after his word "merge" of 24 Dec and the merge; paste-back: NOT YET)
 
 Updates the box from 5.295 to 5.296 (the alert says where a RED is going; words only). It RESTARTS `app` AND
 `sweeper` together and nothing else. It reads the branch and the running version itself and stops when one is
