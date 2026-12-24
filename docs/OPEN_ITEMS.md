@@ -1,4 +1,4 @@
-## OPEN TODAY — the only list that counts · checked 2026-12-24 12:55 UTC at repo 5.296 · rewritten in place at every release, never appended to
+## OPEN TODAY — the only list that counts · checked 2026-12-24 13:43 UTC at repo 5.296 · rewritten in place at every release, never appended to
 
 **How to read this file.** This first section is the state. It was made on 23 Dec 2026 by reading the WHOLE file
 below it (10,397 lines) and deciding every item by the NEWEST entry that speaks of it; an item nobody mentioned
@@ -10,7 +10,7 @@ commit `cb040b4`: `git show cb040b4:docs/OPEN_ITEMS.md | sed -n '123p'`. Those n
 ACC = `docs/ACCEPTANCE_5293.md` · GL = `docs/GO_LIVE_STATUS_2026-12-16.md` · BRAIN-OI = the brain repo's
 `docs/OPEN_ITEMS.md`. No box was read for this section: every "on the box" fact is a paste of Shyam's, the newest
 of 22 Dec 23:50 UTC. No secret, address or chat id is written here.
-**5.296 on the box:** NOT SEEN (built and tested 23 Dec; MERGED 24 Dec on his word "Now finish this and give update command then merge and handsoff sir" — pull request 222; GitHub's checks do not start, so the evidence is the full local run on the merged tree; block U8 given 2026-12-24 12:55 UTC, paste-back: NOT YET). The box runs 5.295: app 5.295, sweeper 5.295, head `46270d9`, 20 watchers (17 GREEN, 1 AMBER, 1 RED, 1 UNKNOWN), Traceback 0 and 0 · his U7 paste, 23 Dec about 23:19 UTC. A REAL Telegram message: SEEN — he pasted the RED message for `mt5_outside_witness` and the daily message from his own Telegram (23:18 UTC), sent through Stock Hunter's channel; `alert_delivery` GREEN. The pastes word for word: `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`.
+**5.296 on the box:** SEEN — app 5.296, sweeper 5.296, head `d014c3b`, 20 watchers (16 GREEN, 1 AMBER, 2 RED, 1 UNKNOWN = `sweep_cadence`, first sweep), Traceback 0 and 0, `alert step failed: 0`, message 5 UPDATE SENT · his U8 paste, 24 Dec about 13:27 UTC. Merged that day on his word ("Now finish this and give update command then merge and handsoff sir"; pull request 222; GitHub's checks did not start, the evidence is the full local run: 3316 passed, 0 failed, 13:06 UTC). The outlook of `mt5_outside_witness` reads NOT KNOWN (3 → 3 → 1 → 1 → 1; I had predicted MAY CLEAR — wrong, see the blocks file). **A SECOND RED since 24 Dec 02:48 UTC: `candle_freshness`, GER40 without 15m candles, INC-0107** — cause NOT KNOWN; my reading: the exchange's holiday and no holiday calendar here (1.4); a real fault if still RED after GER40 trades on 28 Dec. The text of the UPDATE message on his phone, a reminder, a recovery, Send test, Acknowledge: NOT SEEN. The pastes word for word: `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`.
 **Counts:** 1 waits for his decision 88 · 2 this window owes 47 · 3 not seen / not known 41 · 4 another window 20 ·
 5 closed with proof 60 (+1.62 today). Several lines hold more than one item.
 
@@ -21,7 +21,7 @@ Newest first. "Decision" = the file says the next step is Shyam's word, yes/no, 
 1.1 Ruling: `C:\MT5_real` trades REAL money, the acceptance text says "DEMO ONLY · no automatic live trading" — H:5, 19-20, 32-34; ACC P0-2.
 1.2 Clear the Docker build cache (23.45 GB) and DELETE the old hand-made dumps (33 files, 11.6 GB): "his word needed, NOT done" — H:6-8. Older order still on file: "Keep every file under backups/ written on 21 and 22 Nov" — H:5001.
 1.3 Planner lets news UNKNOWN reach READY (`planner.py:61`), "a gate, his decision" — H:38; ACC P1-10.
-1.4 Holiday calendar for the radar (25 Dec, 1 Jan will read "not measured"): "its own piece of work and his decision" — H:78-80.
+1.4 Holiday calendar — NOW ALSO THE FEED CLOCK: `candle_freshness` went RED on 24 Dec for GER40 (my reading: its exchange does not trade that day; expect more symbols on 25 Dec and 1 Jan, each with Telegram messages) · for the radar (25 Dec, 1 Jan will read "not measured"): "its own piece of work and his decision" — H:78-80.
 1.5 Public `/status` still shows five seed rows STALE: three plain rows or nothing — H:117-118; first asked 1 Dec H:3257.
 1.6 The five seed rows in `server_nodes`: removing is a move of real rows, "his word and a live witness first" — H:119-120.
 1.7 `terminal_v18._gap_ok` excuses a real candle hole that begins before Friday's close ("audit-area code, his word item by item") — H:129-134; ACC P1-8.
