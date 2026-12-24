@@ -562,3 +562,27 @@ repository a deploy key belongs to, and a deploy key belongs to exactly one — 
 `Sniper-System` repository's deploy-key page, not on `care`'s (he had been in that repository's settings the
 same night to make it private). Asked of him: look at both pages; move the key. Nothing was written on the box.
 
+## BLOCK K2c — READ-ONLY (given 24 Dec about 11:38 UTC after a fourth identical stop at 11:37:40; pasted back, box clock 11:39:37 UTC)
+
+```bash
+echo "== K2c: which key SSH offers and which key GitHub accepts (READ-ONLY) =="; date -u +"%F %T UTC"; echo "-- the Care key on the box (public half, then private half: the two must be equal) --"; ssh-keygen -lf /srv/care/.ssh/care_deploy.pub; ssh-keygen -lf /srv/care/.ssh/care_deploy; echo "-- what SSH does with the Care key alone --"; timeout 40 ssh -v -F /dev/null -i /srv/care/.ssh/care_deploy -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -T git@github.com 2>&1 | grep -E "identity file|Offering public key|Server accepts key|Authenticated to|^Hi |Permission denied" | cut -c1-170; echo "-- does that key open each repository --"; for r in care Sniper-System; do GIT_SSH_COMMAND='ssh -F /dev/null -i /srv/care/.ssh/care_deploy -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes' timeout 40 git ls-remote git@github.com:sabuj14eu/$r.git HEAD >/dev/null 2>&1 && echo "$r: OPENS" || echo "$r: refused"; done; echo "== K2c done =="
+```
+
+```text
+256 SHA256:Skd8QwUlb2EvZy5VLlP4cxIMxjqeMmqYmMKHVtmohCQ care-deploy (ED25519)
+256 SHA256:Skd8QwUlb2EvZy5VLlP4cxIMxjqeMmqYmMKHVtmohCQ care-deploy (ED25519)
+debug1: Offering public key: /srv/care/.ssh/care_deploy ED25519 SHA256:Skd8QwUlb2EvZy5VLlP4cxIMxjqeMmqYmMKHVtmohCQ explicit
+debug1: Server accepts key: /srv/care/.ssh/care_deploy ED25519 SHA256:Skd8QwUlb2EvZy5VLlP4cxIMxjqeMmqYmMKHVtmohCQ explicit
+Hi sabuj14eu/Sniper-System! You've successfully authenticated, but GitHub does not provide shell access.
+care: refused
+Sniper-System: OPENS
+```
+
+SEEN (2026-12-24 11:40 UTC): the Care key itself is offered and accepted, it OPENS `Sniper-System` and is refused by
+`care`. So the key is saved as a deploy key of THIS repository, not of `care`. His words with it: "only one ssh
+key i set and allow mark" — read as: one key added, and "Allow write access" ticked (his earlier paste of the
+page said "Read-only": which is true now is NOT SEEN). If it is ticked, a key that lives on the Care folder can
+write to the trading platform's repository until it is deleted there. Asked: delete it on this repository's
+page, add it on `care`'s page without write access, run K2 (second form) again. The platform's own pull does
+not use this key (it worked at 00:45 UTC, eleven hours before the key existed).
+
