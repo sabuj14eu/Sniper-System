@@ -63,8 +63,8 @@ His words, 23 Dec, under the panel that read NOBODY TOLD: "you can take telegram
 
 | What | Here | On the box |
 |---|---|---|
-| No admin bot, a channel in the environment: a RED watcher, its reminder and its recovery reach that chat | PASS (simulated answer) | NOT SEEN — U7, then **Send test** |
-| The two alerts already open are told once when the channel is found | PASS | NOT SEEN |
+| No admin bot, a channel in the environment: a RED watcher, its reminder and its recovery reach that chat | PASS (simulated answer) | The RED message: SEEN on his Telegram, 23 Dec 23:18 UTC (his paste). Reminder, recovery: NOT SEEN |
+| The two alerts already open are told once when the channel is found | PASS | SEEN for `mt5_outside_witness` ("RED since … nobody could be told then"). `alert_delivery` had turned GREEN first, so it was not told: as built |
 | An admin's own bot comes first; the same alert never arrives twice | PASS | — |
 | Half a pair, or inherit switched off: no channel, `alert_delivery` RED | PASS | — |
 | A channel that refuses: 5 tries, FAILED, one e-mail to the admins | PASS (simulated) | NOT SEEN |
@@ -80,4 +80,27 @@ During the run the proxy refused 11 connections to `api.telegram.org`: the EXIST
 Every test of the new file that sends has the recorder in Telegram's place; the spy run of 5.294 was NOT repeated.
 Blocks D2 and U7 were tried on a stand-in only (fake `docker` and `git`, SQLite): NOT on Postgres, no real
 restart, no real Telegram.
+
+## 5.296 — the outlook (added 2026-12-23 23:39 UTC)
+
+His words, 23 Dec, choosing among three kinds of "automatic solve": "Automatic, no risk because again i see then
+check then ask you that too much".
+
+| What | Here | On the box |
+|---|---|---|
+| A RED `mt5_outside_witness` says MAY CLEAR BY ITSELF / NEEDS A PERSON / NOT KNOWN from the stored reports | PASS | NOT SEEN — U8 |
+| A watcher with no diagnoser gets no outlook line | PASS | — |
+| New evidence is told once, in place of the reminder; the same counts are not told again | PASS | NOT SEEN |
+| An acknowledged alert is told only when it now needs a person | PASS | NOT SEEN |
+| An outlook changes no verdict, no alert state, no report row | PASS | — |
+
+New tests: `tests/test_alert_outlook_5296.py`, 25. Mutations, each caught (13): missing bars ignored · two falls
+enough · a rising count not noticed · the same evidence told every sweep (two forms) · acknowledged alerts told
+every report (two forms) · the update not resetting the reminder · a non-admin key's reports read · the outlook
+acknowledging the alert · a failing diagnoser raising · every new report number being news · a change of outlook
+alone not being news.
+Full suite on 5.296, one process, 23 Dec 23:40:34 → 23:51:43 UTC: **3316 passed, 50 skipped (TA-Lib), 0 failed**,
+662 s (5.295: 3291 passed; 25 new tests). During the run the proxy refused 11 connections to `api.telegram.org`
+and 2 to `api.brevo.com`: the EXISTING tests of OPEN TODAY 2.47; the new file's tests all have the recorder in
+Telegram's place. Block U8 was tried on a stand-in only: NOT on Postgres, no real restart, no real Telegram.
 

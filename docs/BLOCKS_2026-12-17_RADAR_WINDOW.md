@@ -267,7 +267,7 @@ Read back:
 - NOT SEEN here: who reads Stock Hunter's chat; the balance shown beside row 4 (a stored number, as old as its
   last report; not read by this block).
 
-## BLOCK U7 — WRITES (filed 2026-12-23 22:14 UTC; given 2026-12-23 22:38 UTC after his D2 paste and his words "if done then merge and give update command"; paste-back: NOT YET)
+## BLOCK U7 — WRITES (filed 2026-12-23 22:14 UTC; given 2026-12-23 22:38 UTC after his D2 paste and his words "if done then merge and give update command"; pasted back 23 Dec about 23:19 UTC: app 5.295, sweeper 5.295, head `46270d9`, `== U7 done ==`)
 
 Updates the box from 5.294 to 5.295 (the RED alert takes the server's own Telegram channel while no admin has a
 bot). It RESTARTS `app` AND `sweeper` together and nothing else. It reads the branch and the running version
@@ -287,4 +287,548 @@ Telegram**: only his phone can witness the delivery.
 ```bash
 cd /srv/brotherbot && echo "== U7: update the box to 5.295 (RESTARTS app AND sweeper together; nothing else) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.294" ] || [ "$v" = "5.295" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.295"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the watchers, the channel and the RED alerts --" ; docker compose exec -T app python -c $'import json,time\nfrom collections import Counter\nfrom app.database import SessionLocal\nfrom app.models.platform import AlertMessage, EngineeringCheck, SystemSetting, WatcherAlert\nfrom app.services import watcher_alerts as W\ndb = SessionLocal()\ntry:\n    rows = db.query(EngineeringCheck).order_by(EngineeringCheck.name).all()\n    c = Counter(r.status for r in rows)\n    print("watchers", len(rows), "·", "  ".join(k + " " + str(c[k]) for k in ("GREEN", "AMBER", "RED", "UNKNOWN") if c[k]))\n    for r in rows:\n        if r.status != "GREEN" or r.name in ("alert_delivery", "snapshot_writers"):\n            print("  ", r.name, "|", r.status, "| ran", str(r.last_run_at)[:19], "|", str(r.detail or "")[:330])\n    ch = W.operator_channel()\n    print("admins with a bot of their own:", len(W.recipients(db)), "of", len(W.admins(db)), "· the server channel:", "NONE in the environment" if ch is None else "from " + ch.source, "· told now:", len(W.audience(db)), "recipient(s)")\n    s = db.query(SystemSetting).filter_by(key=W.STATE_KEY).first()\n    print("the alert step reports:", "NO ROW YET" if s is None else str(s.value)[:300])\n    print("table watcher_alerts", db.query(WatcherAlert).count(), "rows · table alert_messages", db.query(AlertMessage).count(), "rows")\n    for a in db.query(WatcherAlert).order_by(WatcherAlert.id.desc()).limit(8).all():\n        print("   alert", a.id, a.watcher, a.state, "| RED since", str(a.opened_at)[:16], "| incident", a.incident_public_id or "none", "| reminders", a.reminders or 0, "| acknowledged", "yes" if a.acked_at else "no")\n    for m in db.query(AlertMessage).order_by(AlertMessage.id.desc()).limit(8).all():\n        print("   message", m.id, m.kind, m.state, "| to", "the server channel" if m.user_id == W.CHANNEL_ID else "admin " + str(m.user_id), "| tries", m.attempts or 0, "|", str(m.created_at)[:16], "|", str(m.last_error or "")[:120])\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-470 | tail -n 44 ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF Traceback)   alert step failed: $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF 'alert step failed')" ; echo "== U7 done ==" ; }
 ```
+
+### U7 — his paste, word for word (read 2026-12-23 23:22 UTC; it began at the line after the build), and the first real Telegram message
+
+```text
+app 5.295  sweeper 5.295  head 46270d9
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 6 days
+db  Up 7 days (healthy)
+redis  Up 7 days
+stockhunter  Up 7 days
+sweeper  Up 4 minutes
+-- 2 the watchers, the channel and the RED alerts --
+watchers 20 · GREEN 17  AMBER 1  RED 1  UNKNOWN 1
+   alert_delivery | GREEN | ran 2026-12-23 23:18:50 | 1 recipient(s): the server's own Telegram channel, from BB_STOCKHUNTER_TELEGRAM_* (the same chat as Stock Hunter) — no admin has a bot of their own · alert step ran 4 min ago · 24 h: 0 sent, 0 failed, 0 pending · open alerts 2
+   mt5_outside_witness | RED | ran 2026-12-23 23:18:30 | DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 1 of 310 series differ · 310 series (309 MATCH, 1 DIFFERENCES, 0 NOT COMPARED), 304088 bars compared, 304080 identical, MISSING 0, EXTRA 0, DIFFERENT 8, SHIFTED 0, clock AGREE · windows newest, past 7 days 2026-12-16..2026-12-22 · tool 1.1.3 (the file this
+   shared_signal_ids | AMBER | ran 2026-12-23 23:18:48 | last 7 days: 7 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. SS-SELL-20261218133000, SS-SELL-20261218171500, SS-SELL-20261221150000 · BEFORE 5.257: 43 row(s) print a symbol they were not born with (mt5 15, v18 27, v7 1) — overwritten in place and NOT rebuil
+   snapshot_writers | GREEN | ran 2026-12-23 23:18:50 | sweeper 5.295 · every sweep-warmed row was written by version 5.295 or is being replaced, and is inside its promise: early-move still the row of 5.294 from before the restart (6 min old), being replaced · this process has been computing it for 40 s, evidence-lab still the row of 5.294 from before the restart (13 min old), being
+   sweep_cadence | UNKNOWN | ran 2026-12-23 23:18:11 | no sweep has been timed in this process yet (the first sweep after a start is the one running now)
+admins with a bot of their own: 0 of 1 · the server channel: from BB_STOCKHUNTER_TELEGRAM_* (the same chat as Stock Hunter) · told now: 1 recipient(s)
+the alert step reports: {"at": "2026-12-23T23:18:50+00:00", "version": "5.295", "evaluated": 20, "open": 2, "pending": 0, "failed_24h": 0, "sent_24h": 2, "recipients": 1, "interval_s": 281.7, "fault": ""}
+table watcher_alerts 2 rows · table alert_messages 2 rows
+   alert 2 mt5_outside_witness OPEN | RED since 2026-12-23 10:06 | incident INC-0073 | reminders 0 | acknowledged no
+   alert 1 alert_delivery OPEN | RED since 2026-12-23 10:06 | incident none | reminders 0 | acknowledged no
+   message 2 DAILY SENT | to the server channel | tries 1 | 2026-12-23 23:18 |
+   message 1 OPEN SENT | to the server channel | tries 1 | 2026-12-23 23:18 |
+Traceback lines since the restart: app 0  sweeper 0   alert step failed: 0
+== U7 done ==
+```
+
+Read back against "Correct output": as written — both versions, the head `46270d9`, 20 watchers, the channel line
+with `1 recipient(s)`, the two standing rows, `sweep_cadence` UNKNOWN (named beforehand this time), Traceback 0
+and 0, `alert step failed: 0`, `message 1 OPEN SENT | to the server channel`.
+
+**A REAL TELEGRAM MESSAGE: SEEN.** He pasted two messages from his Telegram, stamped 24/12/2026 00:18 (his
+clock, CET = 23:18 UTC), sent by the bot his chat names "v7 Sniper Bot" (the bot of Stock Hunter's pair; the
+name is Telegram's, not this platform's): (1) "🔴 RED — mt5_outside_witness", with "RED since 2026-12-23 10:06
+UTC: nobody could be told then (no recipient).", component, reason, "Detected: 2026-12-23 10:06 UTC · 11:06
+CET", "Incident: INC-0073, open 14 d 21 h", still running, what to do, occurrence, page; (2) the daily message.
+`alert_delivery` turned GREEN: 5.295 did what it was built for.
+
+Faults of the DAILY message's wording, seen in his paste, mine (5.294), NOT fixed: it begins with 🔴 though it
+reports that the layer is alive; under "Open RED alerts: 2" it lists `alert_delivery — GREEN now` (an episode
+waiting for its second non-RED read); it says "0 sent · 0 failed · 1 waiting" because its text is written before
+the pass sends anything. And every alert arrives under a bot named after v7, which it has nothing to do with.
+
+NOT SEEN: a reminder, a recovery message, the **Send test** press, `sweep_cadence` after its first sweep.
+
+## BLOCK W3 — READ-ONLY, WINDOWS VPS, PowerShell (filed 2026-12-23 23:22 UTC after his words "so can you make it green ? if red alert come then how to solve this?"; pasted back, box clock 23 Dec 23:28:16 UTC, every line ran — the PowerShell line worked as written)
+
+Prints, from the newest daily comparison's own file, its summary lines and then the series that differ with
+their bars (MT5's values and the platform's). It reads one file and writes nothing. The filter was tried on
+lines made the way `mt5_compare.py` makes them (Python, here). NOT tried: PowerShell itself — there is none in
+this workshop. It hides: every MATCH series, lines cut at 230 characters, at most 45 lines; the tool itself
+prints 5 bars of a series and then "... and N more".
+
+Why it is asked: the platform holds the COUNTS only (1 of 310 series, 8 bars DIFFERENT); which series and
+which bars has been NOT SEEN since 9 Dec (OPEN TODAY 3.4). The count fell 43 → 27 → 7 → 1 over four runs as the
+seven-day window moved past the 15 Dec contract rename, so the row may turn GREEN by itself at the next run
+(about 02:14 UTC). No limit is moved and no candle is written to make it GREEN.
+
+```powershell
+$f='C:\brotherbot\compare_daily.txt'; "== W3: which series and which bars differ in the newest daily comparison (READ-ONLY) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC now'; 'file written '+(Get-Item $f).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss')+' UTC'; $b=Get-Content -Encoding UTF8 $f; $b | Select-String '^mt5_compare|WINDOW:|^series |^bars compared|CLOCK:|OVERALL VERDICT|^report:' | ForEach-Object { $_.Line.Substring(0,[Math]::Min(230,$_.Line.Length)) }; "-- the series that differ, and their bars (the tool prints 5 bars of a series, then how many more) --"; $b | Select-String '(MISSING|EXTRA|DIFFERENT|SHIFTED) +[1-9]|^ +(MT5|platform) +[O-]|and \d+ more' | Where-Object { $_.Line -notmatch '^bars compared' } | Select-Object -First 45 | ForEach-Object { $_.Line.Substring(0,[Math]::Min(230,$_.Line.Length)) }; "shown from "+$b.Count+" lines"; "== W3 done =="
+```
+
+### W3 — his paste, word for word (read 2026-12-23 23:39 UTC; his words with it: "Automatic, no risk because again i see then check then ask you that too much")
+
+```text
+== W3: which series and which bars differ in the newest daily comparison (READ-ONLY) ==
+2026-12-23 23:28:16 UTC now
+file written 2026-12-23 02:20:09 UTC
+mt5_compare 1.1.3 · sha256 e75195d9685d10c1243382fc2df1da9e39f1b50a08237389dc32005e63ee9781 · C:\brotherbot\mt5_compare.py
+  CLOCK: AGREE  (24/7 BTCUSD AGREE; FX XTIUSD AGREE; reporter detection AGREE)
+== WINDOW: past 7 days 2026-12-16..2026-12-22  (2026-12-16 00:00:00 to 2026-12-22 23:59:59 UTC) ==
+series 310 · MATCH 309 · DIFFERENCES 1 · NOT COMPARED 0
+bars compared 304088 · identical 304080 · MISSING 0 · EXTRA 0 · DIFFERENT 8 · SHIFTED 0
+OVERALL VERDICT: DIFFERENCES FOUND: 1 of 310 series differ
+report: STORED by the platform as #22 · verdict DIFFERENCES FOUND · this tool's file is the one the platform serves
+-- the series that differ, and their bars (the tool prints 5 bars of a series, then how many more) --
+VIX_F7>VIX 1h · compared 228 · identical 220 · MISSING 0 · EXTRA 0 · DIFFERENT 8 (max 39.0 points = 0.39) · SHIFTED 0 · DIFFERENCES  [server-UTC +2h]
+    DIFFERENT 2026-12-09 05:00:00 UTC (25.0 points on l)
+              MT5      O 21.73 H 21.73 L 21.73 C 21.73 V 1   [server 2026-12-09 07:00:00]
+              platform O 21.61 H 21.63 L 21.48 C 21.53 V 468
+    DIFFERENT 2026-12-09 06:00:00 UTC (22.0 points on o)
+              MT5      O 21.74 H 21.8 L 21.7 C 21.73 V 331   [server 2026-12-09 08:00:00]
+              platform O 21.52 H 21.63 L 21.48 C 21.53 V 481
+    DIFFERENT 2026-12-09 07:00:00 UTC (28.0 points on l)
+              MT5      O 21.74 H 21.75 L 21.56 C 21.62 V 363   [server 2026-12-09 09:00:00]
+              platform O 21.54 H 21.56 L 21.28 C 21.38 V 634
+    DIFFERENT 2026-12-09 08:00:00 UTC (25.0 points on o)
+              MT5      O 21.63 H 21.71 L 21.58 C 21.59 V 454   [server 2026-12-09 10:00:00]
+              platform O 21.38 H 21.54 L 21.34 C 21.37 V 706
+    DIFFERENT 2026-12-09 09:00:00 UTC (24.0 points on l)
+              MT5      O 21.59 H 21.78 L 21.58 C 21.73 V 441   [server 2026-12-09 11:00:00]
+              platform O 21.38 H 21.62 L 21.34 C 21.52 V 714
+    DIFFERENT ... and 3 more (use --csv for all)
+shown from 389 lines
+== W3 done ==
+```
+
+Read back:
+- FACT: one series, VIX 1h (MT5 symbol `VIX_F7`), `compared 228`, 8 bars DIFFERENT, the first at 9 Dec 05:00 UTC;
+  the 5 shown are 05:00 to 09:00, 3 more are not shown. The platform's values are 0.2 to 0.25 BELOW MT5's.
+  MT5's 05:00 bar is flat with volume 1. Clock AGREE, MISSING 0, SHIFTED 0. The file is the run of 23 Dec 02:20.
+- MY READING, not proven: MT5's history of this contract begins at that flat bar; for those hours the platform
+  holds the bars of the contract before the rename (a steady gap, far more ticks). A roll seam, not a feed fault.
+- MY ARITHMETIC, not seen: `compared 228` is every hourly bar MT5 holds of the contract, under the 300 the tool
+  asks for, so these 8 do not leave tonight; they leave when MT5 holds more than 300, about 30 Dec.
+- A FAULT OF MINE the same hour: before this paste I wrote that the row "may turn GREEN by itself at the next
+  run (about 02:14 UTC)". The paste says otherwise.
+- Nothing was written. Leaving the bars or overwriting them from MT5 is his decision (OPEN TODAY 3.4).
+
+## BLOCK U8 — WRITES (filed 2026-12-23 23:39 UTC; given 2026-12-24 12:55 UTC, after his word "merge" of 24 Dec and the merge; paste-back: NOT YET)
+
+Updates the box from 5.295 to 5.296 (the alert says where a RED is going; words only). It RESTARTS `app` AND
+`sweeper` together and nothing else. It reads the branch and the running version itself and stops when one is
+not what it expects; after the pull it stops unless `app/version.py` says 5.296. No schema change. Tried on the
+stand-in: the good path, a box on 5.294, a wrong branch, a build that fails, a pull that did not bring 5.296.
+NOT tried there: Postgres, a real restart, a real Telegram send. It hides: lines cut at 470 characters, at most
+46 lines of part 2, Traceback as a count.
+
+Correct output: `app 5.296  sweeper 5.296`; `watchers 20`; the channel line with `told now: 1 recipient(s)`; a
+line `outlook of mt5_outside_witness | …` (MAY CLEAR BY ITSELF while the stored counts read 43 → 27 → 7 → 1; NOT
+KNOWN once a report repeats 1); `sweep_cadence` may read UNKNOWN; Traceback 0 and 0; `alert step failed: 0`;
+the last line `== U8 done ==`. After the first sweep ends: one `message … UPDATE SENT | to the server channel`,
+and on his Telegram "STILL RED, GETTING BETTER" or "STILL RED, NEW EVIDENCE" with the lines Outlook and Evidence.
+
+```bash
+cd /srv/brotherbot && echo "== U8: update the box to 5.296 (RESTARTS app AND sweeper together; nothing else) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.295" ] || [ "$v" = "5.296" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.296"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the watchers, the channel and the RED alerts --" ; docker compose exec -T app python -c $'import json,time\nfrom collections import Counter\nfrom app.database import SessionLocal\nfrom app.models.platform import AlertMessage, EngineeringCheck, SystemSetting, WatcherAlert\nfrom app.services import watcher_alerts as W\ndb = SessionLocal()\ntry:\n    rows = db.query(EngineeringCheck).order_by(EngineeringCheck.name).all()\n    c = Counter(r.status for r in rows)\n    print("watchers", len(rows), "·", "  ".join(k + " " + str(c[k]) for k in ("GREEN", "AMBER", "RED", "UNKNOWN") if c[k]))\n    for r in rows:\n        if r.status != "GREEN" or r.name in ("alert_delivery", "snapshot_writers"):\n            print("  ", r.name, "|", r.status, "| ran", str(r.last_run_at)[:19], "|", str(r.detail or "")[:330])\n    ch = W.operator_channel()\n    print("admins with a bot of their own:", len(W.recipients(db)), "of", len(W.admins(db)), "· the server channel:", "NONE in the environment" if ch is None else "from " + ch.source, "· told now:", len(W.audience(db)), "recipient(s)")\n    s = db.query(SystemSetting).filter_by(key=W.STATE_KEY).first()\n    print("the alert step reports:", "NO ROW YET" if s is None else str(s.value)[:300])\n    print("table watcher_alerts", db.query(WatcherAlert).count(), "rows · table alert_messages", db.query(AlertMessage).count(), "rows")\n    for name in sorted(W.DIAGNOSERS):\n        o = W.outlook(db, name, W.utcnow())\n        print("outlook of", name, "|", "NO READING (not RED in its newest report, or nothing stored)" if o is None else o["text"][:300] + " | " + o["evidence"])\n    for a in db.query(WatcherAlert).order_by(WatcherAlert.id.desc()).limit(8).all():\n        print("   alert", a.id, a.watcher, a.state, "| RED since", str(a.opened_at)[:16], "| incident", a.incident_public_id or "none", "| reminders", a.reminders or 0, "| acknowledged", "yes" if a.acked_at else "no")\n    for m in db.query(AlertMessage).order_by(AlertMessage.id.desc()).limit(8).all():\n        print("   message", m.id, m.kind, m.state, "| to", "the server channel" if m.user_id == W.CHANNEL_ID else "admin " + str(m.user_id), "| tries", m.attempts or 0, "|", str(m.created_at)[:16], "|", str(m.last_error or "")[:120])\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-470 | tail -n 46 ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF Traceback)   alert step failed: $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF 'alert step failed')" ; echo "== U8 done ==" ; }
+```
+
+## BLOCK C0 — READ-ONLY (Care, another window's build in its own repository; given 24 Dec about 00:36 UTC, extended 00:41; pasted back, box clock 24 Dec 00:45:25 UTC)
+
+His words with the paste: "care system did not finish yet but you can make live. what i need to add
+https://dash.cloudflare.com/ tell me step by step also my sisgnalmash should not have any problem."
+
+```bash
+echo "== C0: is the box free for Care (READ-ONLY) =="; date -u +"%F %T UTC"; echo "-- port 5300 (expect: free) --"; if command -v ss >/dev/null; then ss -ltn | grep -E ':5300\b' || echo free; else echo "NOT KNOWN: ss is not installed"; fi; echo "-- who serves 80 and 443 --"; systemctl is-active nginx 2>&1; docker ps --format '{{.Names}} {{.Ports}}' | grep -E ':(80|443)->' || echo "no container publishes 80 or 443"; echo "-- compose projects (expect: no care) --"; docker compose ls; echo "-- nginx sites (expect: no care file) --"; ls /etc/nginx/sites-enabled/ 2>&1; echo "-- /srv/care (expect: No such file) --"; ls -ld /srv/care 2>&1; echo "-- DNS --"; getent hosts care.signalmesh.dev >/dev/null && echo "DNS record exists" || echo "no DNS record yet"; echo "-- can the platform checkout still pull, now its repository is private --"; git -C /srv/brotherbot remote get-url origin | sed -E 's#(://)[^@/]*@#\1***@#; s#(github\.com[:/]).*#\1...#'; GIT_TERMINAL_PROMPT=0 timeout 25 git -C /srv/brotherbot ls-remote --heads origin claude/quirky-davinci-8wvfxd >/dev/null 2>&1 && echo "PULL WORKS" || echo "PULL REFUSED"; echo "-- disk, memory --"; df -h /srv | tail -1; free -m | sed -n 2p; echo "== C0 done =="
+```
+
+```text
+== C0: is the box free for Care (READ-ONLY) ==
+2026-12-24 00:45:25 UTC
+-- port 5300 (expect: free) --
+free
+-- who serves 80 and 443 --
+active
+no container publishes 80 or 443
+-- compose projects (expect: no care) --
+NAME                  STATUS              CONFIG FILES
+balispa               running(1)          /home/shyam/balispa/docker-compose.yml
+brotherbot            running(6)          /srv/brotherbot/docker-compose.yml,/srv/brotherbot/docker-compose.override.yml
+lokaldowoz            running(3)          /home/shyam/LokalnyDowoz-project/lokaldowoz/docker-compose.yml
+signalmesh-terminal   running(1)          /srv/signalmesh-terminal/docker-compose.yml
+taksunuspa            running(2)          /home/shyam/taksunuspa/docker-compose.yml
+-- nginx sites (expect: no care file) --
+00-lokalnydowoz.pl      balispa               chat.signalmesh.dev  sniper
+account.signalmesh.dev  brain.signalmesh.dev  default              status.signalmesh.dev
+ai.signalmesh.dev       brotherbot            shop.signalmesh.dev
+-- /srv/care (expect: No such file) --
+ls: cannot access '/srv/care': No such file or directory
+-- DNS --
+no DNS record yet
+-- can the platform checkout still pull, now its repository is private --
+git@github.com:...
+PULL WORKS
+-- disk, memory --
+/dev/sda1       193G  113G   81G  59% /
+Mem:           11960        4827        3023         233        4665        7132
+== C0 done ==
+```
+
+Read back (2026-12-24 01:12 UTC):
+- Port 5300 free; nginx on the host serves 80 and 443 and no container publishes them (so this box's override
+  leaves Caddy out, as the Care runbook assumed); no compose project `care`, no nginx file for it, no `/srv/care`,
+  no DNS record.
+- **This repository went private on 24 Dec and the box still pulls:** the checkout's address is the SSH form and
+  `ls-remote` answered — `PULL WORKS`. U8 is not blocked by the change.
+- Memory available 7132 MB of 11960; disk 81 G free. The Care containers used about 210 MB together at rest in
+  my container (web 79, db 67, worker 58, redis 7, backup 1): MEASURED THERE, not on the box.
+- Seen for the first time in a paste of this window: a compose project `signalmesh-terminal` and `taksunuspa`
+  on this same box. Nothing was changed.
+
+## BLOCK K1 — WRITES only under /srv/care (filed 2026-12-24 01:12 UTC; given the same hour; pasted back, box clock 24 Dec 11:21:49 UTC)
+
+Makes the three folders and a read-only deploy key for the private Care repository and prints the PUBLIC half
+(a public key is not a secret). It stops when `/srv/care` exists. It touches no container, no nginx file, no
+other project. Tried in my container: the folder part and the stop on a second run. NOT tried: the key line
+(`ssh-keygen` is not installed there) and `sudo` asking for a password.
+
+```bash
+echo "== K1: folders and a read-only key for Care (WRITES only under /srv/care) =="; date -u +"%F %T UTC"; if [ -e /srv/care ]; then echo "STOP: /srv/care already exists, nothing done"; else sudo mkdir -p /srv/care/media /srv/care/backups /srv/care/.ssh && sudo chown -R "$(id -un):$(id -gn)" /srv/care && sudo chown 10001:10001 /srv/care/media && chmod 700 /srv/care/backups /srv/care/.ssh && ssh-keygen -q -t ed25519 -N '' -C care-deploy -f /srv/care/.ssh/care_deploy && ls -ld /srv/care /srv/care/media /srv/care/backups && echo "-- the PUBLIC key: this one line goes into GitHub --" && cat /srv/care/.ssh/care_deploy.pub; fi; echo "== K1 done =="
+```
+
+### K1 — his paste (read 2026-12-24 11:23 UTC)
+
+```text
+== K1: folders and a read-only key for Care (WRITES only under /srv/care) ==
+2026-12-24 11:21:49 UTC
+[sudo] password for shyam:
+drwxr-xr-x 5 shyam shyam 4096 Dec 24 12:21 /srv/care
+drwx------ 2 shyam shyam 4096 Dec 24 12:21 /srv/care/backups
+drwxr-xr-x 2 10001 10001 4096 Dec 24 12:21 /srv/care/media
+-- the PUBLIC key: this one line goes into GitHub --
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPfsbW1wSpWv4qwkJBJnefIRtVD30PZamStwVPRdjcBW care-deploy
+== K1 done ==
+```
+
+Read back: every line as expected (the key line, not tried here, worked). With it he pasted the Cloudflare row:
+`care.signalmesh.dev`, type A, DNS only, TTL Auto — the record exists by his paste; resolving it from the box is
+NOT SEEN. Whether the public key was added in GitHub as a deploy key: NOT SAID; K2 asks GitHub itself and stops
+if it is refused.
+
+## BLOCK K2 — WRITES only under /srv/care, starts nothing (filed 2026-12-24 11:23 UTC; given the same hour; paste-back: NOT YET)
+
+Asks GitHub whether the deploy key is accepted and stops if not; asks him for the sign-in e-mail on the terminal
+(so the address is in no chat and no document); clones the Care branch; writes `.env` (mode 600) with three
+generated secrets, and copies the platform's own Brevo key and sender address from `/srv/brotherbot/.env`
+without printing them. It prints SET or EMPTY for each name, never a value, and says whether the head is
+`17ab94a`, the version checked here. It starts no container and touches no other project. Tried on a stand-in:
+key refused, a bad e-mail, the good path, a second run (stops), no secret in the output. NOT tried: a real SSH
+clone from GitHub, the box's real `.env`.
+
+Correct output: `head 17ab94a = the version that was checked`; SECRET_KEY, POSTGRES_PASSWORD, ADMIN_EMAIL,
+TELEGRAM_WEBHOOK_SECRET `SET`; BREVO_API_KEY `SET` if the platform mails through Brevo (EMPTY = nobody can sign
+in to Care until a key is put there); the Telegram, Twilio and WhatsApp names `EMPTY` for now; `compose file
+reads OK`; `== K2 done ==`.
+
+```bash
+echo "== K2: clone Care and write its settings file (WRITES only under /srv/care; starts nothing) =="; date -u +"%F %T UTC"; WANT=17ab94a; K='ssh -i /srv/care/.ssh/care_deploy -o IdentitiesOnly=yes -o BatchMode=yes'; if [ -e /srv/care/app ]; then echo "STOP: /srv/care/app already exists, nothing done"; elif ! GIT_SSH_COMMAND="$K" timeout 40 git ls-remote git@github.com:sabuj14eu/care.git claude/nifty-ptolemy-tzxhw0 >/dev/null 2>&1; then echo "STOP: GitHub refused the key. Add the public key under sabuj14eu/care - Settings - Deploy keys, then run this again"; else read -r -p "Your e-mail for signing in to Care: " ADMIN; case "$ADMIN" in *@*.*) GIT_SSH_COMMAND="$K" git clone -q git@github.com:sabuj14eu/care.git /srv/care/app && cd /srv/care/app && git config core.sshCommand "$K" && cp .env.example .env && chmod 600 .env && B=$(grep -E '^BB_BREVO_API_KEY=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r ') ; F=$(grep -E '^BB_EMAIL_FROM=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r' | sed -E 's/.*<([^>]+)>.*/\1/' | tr -d ' '); sed -i "s|^SECRET_KEY=.*|SECRET_KEY=$(openssl rand -hex 32)|; s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|; s|^TELEGRAM_WEBHOOK_SECRET=.*|TELEGRAM_WEBHOOK_SECRET=$(openssl rand -hex 24)|; s|^ADMIN_EMAIL=.*|ADMIN_EMAIL=$ADMIN|; s|^BREVO_API_KEY=.*|BREVO_API_KEY=$B|" .env; case "$F" in *@*) sed -i "s|^MAIL_FROM=.*|MAIL_FROM=$F|" .env;; esac; echo "-- the checkout --"; git status -sb | head -1; H=$(git rev-parse --short HEAD); [ "$H" = "$WANT" ] && echo "head $H = the version that was checked" || echo "ATTENTION: head $H is NOT the checked version $WANT"; echo "-- the settings file (SET or EMPTY, never a value) --"; ls -l .env | cut -d' ' -f1,3,4; for n in SECRET_KEY POSTGRES_PASSWORD ADMIN_EMAIL BREVO_API_KEY MAIL_FROM TELEGRAM_BOT_TOKEN TELEGRAM_BOT_USERNAME TELEGRAM_WEBHOOK_SECRET TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_FROM_NUMBER WHATSAPP_TOKEN; do grep -qE "^$n=.+" .env && echo "$n SET" || echo "$n EMPTY"; done; docker compose config -q && echo "compose file reads OK";; *) echo "STOP: that is not an e-mail address, nothing done";; esac; fi; echo "== K2 done =="
+```
+
+### K2 — what happened (read 2026-12-24 11:32 UTC): A FAULT IN MY BLOCK, found by his paste
+
+He ran K2 twice (box clock 11:27:12 and 11:31:11 UTC); both times: `STOP: GitHub refused the key. …`. Between
+the runs he added the deploy key in GitHub (his paste: "care-deploy · SHA256:Skd8QwUlb2EvZy5VLlP4cxIMxjqeMmqYmMKHVtmohCQ ·
+Never used — Read-only"; I computed the same fingerprint from the K1 public key). Then the read-only K2a
+(`ssh -i /srv/care/.ssh/care_deploy -o IdentitiesOnly=yes -o BatchMode=yes -T git@github.com`), 11:31:39 UTC:
+
+```text
+-rw------- 1 shyam shyam 399 Dec 24 12:21 care_deploy
+-rw-r--r-- 1 shyam shyam  93 Dec 24 12:21 care_deploy.pub
+Hi sabuj14eu/Sniper-System! You've successfully authenticated, but GitHub does not provide shell access.
+```
+
+FACT: with the Care key named on the command line, GitHub greeted the PLATFORM's key. So the box's own SSH
+settings (its config file or its agent: NOT SEEN which) offer the platform's key first, and that key cannot read
+the Care repository. My K2 said "GitHub refused the key" — WRONG WORDS: GitHub was never shown the Care key.
+`-i` adds a key; it does not make it the only one. Nothing was written by either run.
+
+## BLOCK K2, second form (filed 2026-12-24 11:32 UTC; given the same hour; paste-back: NOT YET)
+
+The same block with SSH told to read no settings file and no agent (`-F /dev/null`, `IdentityAgent=none`), so
+only the Care key is offered; the same command is stored as the checkout's `core.sshCommand` for later pulls.
+When GitHub still does not open the repository it prints SSH's own two last lines instead of a guess. Tried on
+the stand-in as before. NOT tried: the SSH flags themselves (no `ssh` in my container).
+
+```bash
+echo "== K2 (second form): clone Care and write its settings file (WRITES only under /srv/care; starts nothing) =="; date -u +"%F %T UTC"; WANT=17ab94a; K='ssh -F /dev/null -i /srv/care/.ssh/care_deploy -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes'; if [ -e /srv/care/app ]; then echo "STOP: /srv/care/app already exists, nothing done"; elif ! GIT_SSH_COMMAND="$K" timeout 40 git ls-remote git@github.com:sabuj14eu/care.git claude/nifty-ptolemy-tzxhw0 >/dev/null 2>&1; then echo "STOP: with the Care key alone GitHub did not open the Care repository. It says:"; $K -T git@github.com 2>&1 | tail -2 | cut -c1-160; else read -r -p "Your e-mail for signing in to Care: " ADMIN; case "$ADMIN" in *@*.*) GIT_SSH_COMMAND="$K" git clone -q git@github.com:sabuj14eu/care.git /srv/care/app && cd /srv/care/app && git config core.sshCommand "$K" && cp .env.example .env && chmod 600 .env && B=$(grep -E '^BB_BREVO_API_KEY=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r ') ; F=$(grep -E '^BB_EMAIL_FROM=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r' | sed -E 's/.*<([^>]+)>.*/\1/' | tr -d ' '); sed -i "s|^SECRET_KEY=.*|SECRET_KEY=$(openssl rand -hex 32)|; s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|; s|^TELEGRAM_WEBHOOK_SECRET=.*|TELEGRAM_WEBHOOK_SECRET=$(openssl rand -hex 24)|; s|^ADMIN_EMAIL=.*|ADMIN_EMAIL=$ADMIN|; s|^BREVO_API_KEY=.*|BREVO_API_KEY=$B|" .env; case "$F" in *@*) sed -i "s|^MAIL_FROM=.*|MAIL_FROM=$F|" .env;; esac; echo "-- the checkout --"; git status -sb | head -1; H=$(git rev-parse --short HEAD); [ "$H" = "$WANT" ] && echo "head $H = the version that was checked" || echo "ATTENTION: head $H is NOT the checked version $WANT"; echo "-- the settings file (SET or EMPTY, never a value) --"; ls -l .env | cut -d' ' -f1,3,4; for n in SECRET_KEY POSTGRES_PASSWORD ADMIN_EMAIL BREVO_API_KEY MAIL_FROM TELEGRAM_BOT_TOKEN TELEGRAM_BOT_USERNAME TELEGRAM_WEBHOOK_SECRET TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_FROM_NUMBER WHATSAPP_TOKEN; do grep -qE "^$n=.+" .env && echo "$n SET" || echo "$n EMPTY"; done; docker compose config -q && echo "compose file reads OK";; *) echo "STOP: that is not an e-mail address, nothing done";; esac; fi; echo "== K2 done =="
+```
+
+### K2, second form — his paste (box clock 24 Dec 11:32:57 UTC; read 2026-12-24 11:34 UTC; his words: "crazy sir")
+
+```text
+STOP: with the Care key alone GitHub did not open the Care repository. It says:
+Hi sabuj14eu/Sniper-System! You've successfully authenticated, but GitHub does not provide shell access.
+```
+
+FACT: with no SSH settings file, no agent and only the Care key offered, GitHub still greets "Sniper-System".
+MY SECOND WRONG DIAGNOSIS in a row: "the box's SSH offered the platform's key first" (the section above) is NOT
+shown by this paste and is most likely false. READING NOW, not proven until he looks: GitHub names the
+repository a deploy key belongs to, and a deploy key belongs to exactly one — so the Care key sits on the
+`Sniper-System` repository's deploy-key page, not on `care`'s (he had been in that repository's settings the
+same night to make it private). Asked of him: look at both pages; move the key. Nothing was written on the box.
+
+## BLOCK K2c — READ-ONLY (given 24 Dec about 11:38 UTC after a fourth identical stop at 11:37:40; pasted back, box clock 11:39:37 UTC)
+
+```bash
+echo "== K2c: which key SSH offers and which key GitHub accepts (READ-ONLY) =="; date -u +"%F %T UTC"; echo "-- the Care key on the box (public half, then private half: the two must be equal) --"; ssh-keygen -lf /srv/care/.ssh/care_deploy.pub; ssh-keygen -lf /srv/care/.ssh/care_deploy; echo "-- what SSH does with the Care key alone --"; timeout 40 ssh -v -F /dev/null -i /srv/care/.ssh/care_deploy -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -T git@github.com 2>&1 | grep -E "identity file|Offering public key|Server accepts key|Authenticated to|^Hi |Permission denied" | cut -c1-170; echo "-- does that key open each repository --"; for r in care Sniper-System; do GIT_SSH_COMMAND='ssh -F /dev/null -i /srv/care/.ssh/care_deploy -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes' timeout 40 git ls-remote git@github.com:sabuj14eu/$r.git HEAD >/dev/null 2>&1 && echo "$r: OPENS" || echo "$r: refused"; done; echo "== K2c done =="
+```
+
+```text
+256 SHA256:Skd8QwUlb2EvZy5VLlP4cxIMxjqeMmqYmMKHVtmohCQ care-deploy (ED25519)
+256 SHA256:Skd8QwUlb2EvZy5VLlP4cxIMxjqeMmqYmMKHVtmohCQ care-deploy (ED25519)
+debug1: Offering public key: /srv/care/.ssh/care_deploy ED25519 SHA256:Skd8QwUlb2EvZy5VLlP4cxIMxjqeMmqYmMKHVtmohCQ explicit
+debug1: Server accepts key: /srv/care/.ssh/care_deploy ED25519 SHA256:Skd8QwUlb2EvZy5VLlP4cxIMxjqeMmqYmMKHVtmohCQ explicit
+Hi sabuj14eu/Sniper-System! You've successfully authenticated, but GitHub does not provide shell access.
+care: refused
+Sniper-System: OPENS
+```
+
+SEEN (2026-12-24 11:40 UTC): the Care key itself is offered and accepted, it OPENS `Sniper-System` and is refused by
+`care`. So the key is saved as a deploy key of THIS repository, not of `care`. His words with it: "only one ssh
+key i set and allow mark" — read as: one key added, and "Allow write access" ticked (his earlier paste of the
+page said "Read-only": which is true now is NOT SEEN). If it is ticked, a key that lives on the Care folder can
+write to the trading platform's repository until it is deleted there. Asked: delete it on this repository's
+page, add it on `care`'s page without write access, run K2 (second form) again. The platform's own pull does
+not use this key (it worked at 00:45 UTC, eleven hours before the key existed).
+
+### K2, second form — fifth run, his paste (box clock 24 Dec 11:44:29 UTC; read 2026-12-24 11:47 UTC)
+
+```text
+-- the checkout --
+## claude/nifty-ptolemy-tzxhw0...origin/claude/nifty-ptolemy-tzxhw0
+head 17ab94a = the version that was checked
+-- the settings file (SET or EMPTY, never a value) --
+-rw------- shyam shyam
+SECRET_KEY SET
+POSTGRES_PASSWORD SET
+ADMIN_EMAIL SET
+BREVO_API_KEY SET
+MAIL_FROM SET
+TELEGRAM_BOT_TOKEN EMPTY
+TELEGRAM_BOT_USERNAME EMPTY
+TELEGRAM_WEBHOOK_SECRET SET
+TWILIO_ACCOUNT_SID EMPTY
+TWILIO_AUTH_TOKEN EMPTY
+TWILIO_FROM_NUMBER EMPTY
+WHATSAPP_TOKEN EMPTY
+compose file reads OK
+== K2 done ==
+```
+
+Read back: every line as the block said. So the key now opens `care` (he moved it). Care is cloned at
+`17ab94a` in `/srv/care/app`; its settings file exists, mode 600; the Brevo key was copied from the platform's
+file (so the platform mails through Brevo: SEEN by this). Nothing is running. Whether the key was DELETED from
+this repository: NOT SEEN — K3 asks GitHub and says so. (The prompt line with his address is left out here.)
+
+## BLOCK K3 — WRITES: builds and starts the compose project `care` (filed 2026-12-24 11:47 UTC; given the same hour; pasted back, box clock 24 Dec 11:48:28 UTC)
+
+It stops unless the checkout is at `17ab94a` and port 5300 is free. It asks GitHub whether the Care key still
+opens this repository. It lists the other compose projects before and after. Then `docker compose up -d --build`
+in `/srv/care/app` only, waits up to two minutes for the worker's first tick, and prints the six services, the
+migrations, the login page's code on the box itself, `/healthz`, Traceback counts and memory. No nginx file, no
+certificate, no other project. Every profile starts in DEMO, and there is none yet: nothing can be sent to anybody.
+Tried in my container on the scratch copy (cached image): all lines. NOT tried: a cold build on the box, the
+key line over real SSH (its three answers were tried with a stand-in `git`).
+
+```bash
+echo "== K3: build and start Care (compose project care only; no other project is touched) =="; date -u +"%F %T UTC"; if ! cd /srv/care/app 2>/dev/null; then echo "STOP: /srv/care/app is not there"; elif [ "$(git rev-parse --short HEAD)" != "17ab94a" ]; then echo "STOP: head is $(git rev-parse --short HEAD), not the checked 17ab94a"; elif ss -ltn | grep -qE ':5300\b' && ! docker compose ls | grep -q '^care '; then echo "STOP: port 5300 is taken by something else"; else echo "-- the Care key and the trading repository (expect: refused) --"; E=$(GIT_SSH_COMMAND="$(git config core.sshCommand)" timeout 40 git ls-remote git@github.com:sabuj14eu/Sniper-System.git HEAD 2>&1 >/dev/null) && echo "STILL OPENS Sniper-System: delete care-deploy on that repository" || { echo "$E" | grep -qiE "not found|access rights|denied" && echo "refused, as it should be" || echo "NOT KNOWN: $(echo "$E" | tail -1 | cut -c1-120)"; }; echo "-- the other projects BEFORE --"; docker compose ls | grep -v '^care ' | awk '{print $1, $2}'; echo "-- build and start (a few minutes) --"; docker compose up -d --build --quiet-pull 2>&1 | tail -n 12 | cut -c1-150; echo "-- waiting for the worker's first tick --"; for i in $(seq 1 24); do curl -s -m 5 http://127.0.0.1:5300/healthz | grep -q '"worker_ok":true' && break; sleep 5; done; docker compose ps -a --format '{{.Service}}  {{.Status}}'; echo "-- migrate --"; docker compose logs --no-log-prefix --tail 4 migrate 2>&1 | sed -E 's/(admin: ).*/\1(set)/' | cut -c1-150; echo "-- worker --"; docker compose logs --no-log-prefix --tail 3 worker 2>&1 | cut -c1-150; echo "-- answers on the box itself --"; curl -s -m 10 -o /dev/null -w 'login=%{http_code}\n' http://127.0.0.1:5300/login; curl -s -m 10 http://127.0.0.1:5300/healthz; echo; echo "Traceback lines: web $(docker compose logs web 2>&1 | grep -c Traceback)  worker $(docker compose logs worker 2>&1 | grep -c Traceback)"; echo "-- the other projects AFTER (must equal BEFORE) --"; docker compose ls | grep -v '^care ' | awk '{print $1, $2}'; free -m | sed -n 2p; fi; echo "== K3 done =="
+```
+
+### K3 — his paste, the lines that carry facts (read 2026-12-24 11:52 UTC)
+
+```text
+-- the Care key and the trading repository (expect: refused) --
+refused, as it should be
+-- the other projects BEFORE --
+balispa running(1) · brotherbot running(6) · lokaldowoz running(3) · signalmesh-terminal running(1) · taksunuspa running(2)
+backup  Up 16 seconds · db  Up 27 seconds (healthy) · migrate  Exited (0) 9 seconds ago · redis  Up 27 seconds (healthy) · web  Up 8 seconds · worker  Up 8 seconds
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, Family profiles: …
+policies ok; admin: (set)
+2026-12-24 11:49:59,489 INFO care.worker worker started
+login=200
+{"worker_ok":true,"worker_age_s":7}
+Traceback lines: web 0  worker 0
+-- the other projects AFTER (must equal BEFORE) --
+balispa running(1) · brotherbot running(6) · lokaldowoz running(3) · signalmesh-terminal running(1) · taksunuspa running(2)
+Mem:           11960        5490        1614         254        5432        6469
+```
+
+Read back: every line as the block said. Care RUNS on the box (port 5300, loopback only) at `17ab94a`; the
+Care key no longer opens this repository; the five other projects read the same before and after; memory
+available 6469 MB (7132 before). Not reachable from outside yet: no nginx file, no certificate.
+
+## BLOCK K4 — WRITES one nginx file and asks for a certificate (filed 2026-12-24 11:52 UTC; given the same hour; pasted back, box clock 24 Dec 11:56:56 UTC)
+
+It stops, having done nothing, when: a Care nginx file exists · certbot is missing · the name has no DNS answer
+on the box or points elsewhere · Care does not answer on 5300. Then it copies the repository's HTTP-only nginx
+file, runs `nginx -t`, and **when that fails takes the file out again and does not reload**; when it passes:
+reload, certbot for this one name, `nginx -t` again. It asks two existing sites for their status code before
+and after. Tried on a stand-in: no DNS, a foreign address, `nginx -t` failing (file removed, no reload), the
+good path, a second run. NOT tried: real nginx, real certbot, `sudo` on the box.
+
+```bash
+echo "== K4: web address and certificate for Care (WRITES one nginx file; reloads nginx only after nginx -t passes) =="; date -u +"%F %T UTC"; N=care.signalmesh.dev; A=$(getent hosts $N | awk '{print $1}' | head -1); if [ -e /etc/nginx/sites-enabled/$N ] || [ -e /etc/nginx/sites-available/$N ]; then echo "STOP: an nginx file for $N already exists, nothing done"; elif ! command -v certbot >/dev/null; then echo "STOP: certbot is not installed, nothing done"; elif [ -z "$A" ]; then echo "STOP: $N has no DNS answer on this box yet, nothing done"; elif ! ip -4 -o addr show scope global | grep -q " $A/"; then echo "STOP: $N does not point to this box's own address, nothing done"; elif ! curl -s -m 10 http://127.0.0.1:5300/healthz | grep -q '"worker_ok":true'; then echo "STOP: Care does not answer on port 5300, nothing done"; else P() { for h in status.signalmesh.dev brain.signalmesh.dev; do printf '%s=%s ' $h "$(curl -s -m 10 -o /dev/null -w '%{http_code}' https://$h/)"; done; echo; }; echo "-- two existing sites BEFORE --"; P; sudo cp /srv/care/app/deploy/nginx/$N.conf /etc/nginx/sites-available/$N && sudo ln -s /etc/nginx/sites-available/$N /etc/nginx/sites-enabled/$N; if ! sudo nginx -t 2>&1 | tail -n 2 | tee /dev/stderr | grep -q "test is successful"; then sudo rm -f /etc/nginx/sites-enabled/$N /etc/nginx/sites-available/$N; echo "STOP: nginx -t failed; the Care file was taken out again and nginx was NOT reloaded. nginx -t now:"; sudo nginx -t 2>&1 | tail -n 1; else sudo systemctl reload nginx; echo "-- plain http through nginx (expect 200) --"; curl -s -m 10 -o /dev/null -w 'http login=%{http_code}\n' http://$N/login; echo "-- certificate --"; sudo certbot --nginx -d $N --redirect -n 2>&1 | tail -n 6 | cut -c1-160; sudo nginx -t 2>&1 | tail -n 1; systemctl is-active nginx; echo "-- https (expect 200 and worker_ok true) --"; curl -s -m 15 -o /dev/null -w 'https login=%{http_code}\n' https://$N/login; curl -s -m 15 https://$N/healthz; echo; curl -s -m 10 -o /dev/null -w 'http now=%{http_code} (expect 301)\n' http://$N/login; echo "-- two existing sites AFTER (must equal BEFORE) --"; P; fi; unset -f P; fi; echo "== K4 done =="
+```
+
+### K4 — his paste (read 2026-12-24 12:01 UTC; his words: "so all work done sir")
+
+```text
+-- two existing sites BEFORE --
+status.signalmesh.dev=200 brain.signalmesh.dev=404
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+-- plain http through nginx (expect 200) --
+http login=404
+-- certificate --
+(the last six lines of certbot: its donation notice only)
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+active
+-- https (expect 200 and worker_ok true) --
+https login=200
+{"worker_ok":true,"worker_age_s":5}
+http now=301 (expect 301)
+-- two existing sites AFTER (must equal BEFORE) --
+status.signalmesh.dev=200 brain.signalmesh.dev=404
+```
+
+Read back: `care.signalmesh.dev` answers over HTTPS with a certificate `curl` accepts (it was not told to skip
+the check), `/healthz` says the worker ticks, plain HTTP redirects, nginx tests clean and is active, and the two
+other sites read the same before and after.
+- ONE LINE NOT AS EXPECTED: `http login=404` right after the reload, where the block said 200. Cause NOT KNOWN;
+  my reading: the request was sent in the same second as the reload and an old nginx worker answered it from
+  another site. A fault of the block (no pause after the reload). Seconds later the same address answered 301
+  and 200 over HTTPS.
+- A FAULT OF THE BLOCK: six lines of certbot were too few; they show its notice, not its success line. The
+  certificate is shown by the HTTPS answer instead.
+- NOT "all work done": nobody has signed in yet (the first real e-mail of this system: NOT SEEN), no Telegram
+  bot, no family profile, nothing live.
+
+## BLOCK K5 — WRITES two lines of Care's settings file and restarts Care only (filed 2026-12-24 12:01 UTC; given the same hour; pasted back 24 Dec about 12:31 UTC)
+
+He pastes the token of a NEW bot at a hidden prompt, so it is in no chat and no document. The block stops,
+having done nothing, when: a token is already set · the text is not a token · the token is found in a trading
+project's settings file · Telegram does not accept it · the bot already has a webhook elsewhere (so another
+program uses it). Then it writes the token and the username Telegram reports, restarts Care, registers the
+webhook and prints what Telegram says. The token is passed to `curl` on standard input, never on a command line.
+Tried on a stand-in: every stop, the good path, a second run, and that the token is in no output line.
+NOT tried: the real Telegram API, a real restart.
+
+```bash
+echo "== K5: connect a NEW Telegram bot to Care (WRITES two lines of /srv/care/app/.env; restarts Care only) =="; date -u +"%F %T UTC"; if ! cd /srv/care/app 2>/dev/null; then echo "STOP: /srv/care/app is not there"; elif grep -qE '^TELEGRAM_BOT_TOKEN=.+' .env; then echo "STOP: a bot token is already set, nothing done"; else read -r -s -p "Paste the token of the NEW bot (it stays hidden), then Enter: " T; echo; if ! [[ "$T" =~ ^[0-9]{6,}:[A-Za-z0-9_-]{30,}$ ]]; then echo "STOP: that does not look like a bot token, nothing done"; elif cat /srv/brotherbot/.env /home/shyam/brain-v2/.env /home/shyam/brain-v2/brain/.env /home/shyam/brother_sniper_v7/.env 2>/dev/null | grep -qF -f <(printf '%s\n' "$T"); then echo "STOP: this token is already used by a trading project. Care needs a bot of its own, nothing done"; else M=$(curl -s -m 15 -K - <<< "url = https://api.telegram.org/bot$T/getMe"); U=$(echo "$M" | grep -o '"username":"[^"]*"' | cut -d'"' -f4); W=$(curl -s -m 15 -K - <<< "url = https://api.telegram.org/bot$T/getWebhookInfo" | grep -o '"url":"[^"]*"' | cut -d'"' -f4); if ! echo "$M" | grep -q '"ok":true' || [ -z "$U" ]; then echo "STOP: Telegram does not accept this token, nothing done"; elif [ -n "$W" ]; then echo "STOP: bot @$U already has a webhook somewhere else, so another program uses it. Nothing done"; else echo "Telegram knows this bot as @$U"; sed -i "s|^TELEGRAM_BOT_TOKEN=.*|TELEGRAM_BOT_TOKEN=$T|; s|^TELEGRAM_BOT_USERNAME=.*|TELEGRAM_BOT_USERNAME=$U|" .env; for n in TELEGRAM_BOT_TOKEN TELEGRAM_BOT_USERNAME TELEGRAM_WEBHOOK_SECRET; do grep -qE "^$n=.+" .env && echo "$n SET" || echo "$n EMPTY"; done; echo "-- restart Care with the new settings --"; docker compose up -d 2>&1 | tail -n 4 | cut -c1-120; for i in $(seq 1 24); do sleep 5; curl -s -m 5 http://127.0.0.1:5300/healthz | grep -q '"worker_ok":true' && break; done; docker compose ps -a --format '{{.Service}}  {{.Status}}'; echo "-- register the webhook --"; docker compose exec -T web python -m app.cli telegram-webhook 2>&1 | tail -n 2 | cut -c1-160; echo "-- what Telegram says now --"; curl -s -m 15 -K - <<< "url = https://api.telegram.org/bot$T/getWebhookInfo" | grep -oE '"(url|pending_update_count|last_error_message)":("[^"]*"|[0-9]+)'; echo "-- Care --"; curl -s -m 10 https://care.signalmesh.dev/healthz; echo; echo "Traceback lines: web $(docker compose logs web 2>&1 | grep -c Traceback)  worker $(docker compose logs worker 2>&1 | grep -c Traceback)"; fi; fi; unset T M; fi; echo "== K5 done =="
+```
+
+### K5 — his paste (read 2026-12-24 12:33 UTC)
+
+```text
+Telegram knows this bot as @DattaFamilycarebot
+TELEGRAM_BOT_TOKEN SET · TELEGRAM_BOT_USERNAME SET · TELEGRAM_WEBHOOK_SECRET SET
+backup  Up 41 minutes · db  Up 41 minutes (healthy) · migrate  Exited (0) 6 seconds ago · redis  Up 41 minutes (healthy) · web  Up 6 seconds · worker  Up 6 seconds
+webhook set for @DattaFamilycarebot -> https://care.signalmesh.dev/webhooks/telegram
+"url":"https://care.signalmesh.dev/webhooks/telegram"
+"pending_update_count":0
+{"worker_ok":true,"worker_age_s":3}
+Traceback lines: web 0  worker 0
+```
+
+Read back: every line as the block said; the first real call of this system to Telegram's service worked
+(getMe, setWebhook, getWebhookInfo). A message TO a person: NOT SEEN (no phone is paired).
+With it, his words: the sign-in page said the code is on its way, "Code - never come maybe that api expired".
+So the system's first real e-mail did NOT arrive. Cause: NOT KNOWN — K6 reads it.
+
+## BLOCK K6 — READ-ONLY, sends nothing (filed 2026-12-24 12:33 UTC; given the same hour; pasted back, box clock 24 Dec 12:35:02 UTC)
+
+Prints: the sender address; the Brevo key's length and prefix and whether it equals the platform's (never the
+key); which provider the platform itself mails through; Brevo's own answer to the key (`/v3/account`: status
+code and error words only) and its list of allowed senders; Care's log lines about mail and sign-in. The key
+goes to `curl` on standard input. Tried on a stand-in (a refused key, a sender list, no secret in the output).
+NOT tried: Brevo itself (my network does not reach it).
+
+```bash
+echo "== K6: why the sign-in code did not come (READ-ONLY; sends nothing) =="; date -u +"%F %T UTC"; if ! cd /srv/care/app 2>/dev/null; then echo "STOP: /srv/care/app is not there"; else B=$(grep -E '^BREVO_API_KEY=' .env | cut -d= -f2-); PB=$(grep -E '^BB_BREVO_API_KEY=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r '); echo "-- settings (no secret is printed) --"; echo "Care sends from: $(grep -E '^MAIL_FROM=' .env | cut -d= -f2-)"; echo "Care's Brevo key: length ${#B}, starts with xkeysib-: $(case "$B" in xkeysib-*) echo yes;; *) echo NO;; esac), same as the platform's: $([ -n "$B" ] && [ "$B" = "$PB" ] && echo yes || echo NO)"; echo "the platform mails through: $(grep -E '^BB_EMAIL_PROVIDER=' /srv/brotherbot/.env 2>/dev/null | cut -d= -f2- | tr -d '"\r' || true)"; echo "the platform sends from: $(grep -E '^BB_EMAIL_FROM=' /srv/brotherbot/.env 2>/dev/null | cut -d= -f2- | tr -d '"\r')"; Q() { printf 'url = "https://api.brevo.com/v3/%s"\nheader = "api-key: %s"\nheader = "accept: application/json"\n' "$1" "$B" | curl -s -m 20 -K - -w '\nHTTP %{http_code}\n'; }; echo "-- does Brevo accept the key --"; Q account | grep -oE '^HTTP [0-9]+|"(code|message)":"[^"]*"' | cut -c1-200; echo "-- the senders Brevo allows --"; Q senders | grep -oE '^HTTP [0-9]+|"email":"[^"]*"|"active":(true|false)|"(code|message)":"[^"]*"' | paste -sd' ' | cut -c1-400; echo "-- what Care logged about mail and sign-in since its last restart --"; docker compose logs --no-log-prefix web 2>&1 | grep -iE "OTP mail failed|care.email|brevo|/login|Traceback" | tail -n 8 | cut -c1-260; echo "(lines above: $(docker compose logs web 2>&1 | grep -ciE 'OTP mail failed'))  <- count of 'OTP mail failed'"; unset -f Q; unset B PB; fi; echo "== K6 done =="
+```
+
+### K6 — his paste (read 2026-12-24 12:39 UTC; his address and the caller's address left out)
+
+```text
+Care sends from: (his own address)
+Care's Brevo key: length 467, starts with xkeysib-: yes, same as the platform's: yes
+the platform mails through: brevo
+the platform sends from: Brother Bot <(his own address)>
+-- does Brevo accept the key --
+"message":"Key not found" · "code":"unauthorized" · HTTP 401
+-- what Care logged about mail and sign-in since its last restart --
+2026-12-24 12:31:33,734 ERROR care.auth OTP mail failed: brevo HTTP 401: {"message":"Key not found","code":"unauthorized"}
+```
+
+And from Brevo's own key page (his paste): key "brotherbot" — Full access, Active, no expiry, last used
+24 November 2026, ends `3Slb14`; key "brother" — Deactivated, last used 30 August 2026.
+
+Read back:
+- FACT: Brevo refuses what Care holds, and what Care holds is 467 characters long. A Brevo key is about 89.
+- MY READING, not proven until K7: the platform's line carries more than the key (a comment or other text
+  after it), and my K2 copied the whole line and deleted its spaces. **A fault of K2**: "everything after `=`"
+  is not "the value". The platform itself may read its line correctly; whether ITS mail works is NOT SEEN
+  (Brevo: last used 24 Nov).
+- NOT "the api expired" by Brevo's page: an active key exists.
+
+## BLOCK K7 — WRITES one line of Care's settings file and restarts Care, only when Brevo accepts the key (filed 2026-12-24 12:39 UTC; given the same hour; pasted back, box clock 24 Dec 12:40:16 UTC)
+
+Reads the platform's line, prints its SHAPE (length, spaces, a `#`), takes the first word, says whether it ends
+like the active key on Brevo's page, and asks Brevo. Only on HTTP 200 it writes that word as Care's key, lists
+the allowed senders and restarts Care. On anything else it writes nothing. The platform's file is only read.
+Tried on a stand-in: a line with a comment, a quoted line, a dead key; no secret in the output. NOT tried:
+Brevo itself.
+
+```bash
+echo "== K7: give Care the clean Brevo key (WRITES one line of /srv/care/app/.env and restarts Care, only if Brevo accepts the key) =="; date -u +"%F %T UTC"; if ! cd /srv/care/app 2>/dev/null; then echo "STOP: /srv/care/app is not there"; else R=$(grep -E '^BB_BREVO_API_KEY=' /srv/brotherbot/.env | head -1 | cut -d= -f2- | tr -d '\r'); C=$(printf '%s' "$R" | sed -E 's/^[[:space:]]*"?//; s/[[:space:]"].*$//'); echo "-- the platform's line (shape only, no secret) --"; echo "whole value: ${#R} characters, spaces in it: $(printf '%s' "$R" | tr -cd ' ' | wc -c), a # in it: $(case "$R" in *'#'*) echo yes;; *) echo no;; esac)"; echo "first word of it: ${#C} characters, starts with xkeysib-: $(case "$C" in xkeysib-*) echo yes;; *) echo NO;; esac), ends like the ACTIVE key on Brevo's page (3Slb14): $(case "$C" in *3Slb14) echo yes;; *) echo NO;; esac)"; H=$(printf 'url = "https://api.brevo.com/v3/account"\nheader = "api-key: %s"\nheader = "accept: application/json"\n' "$C" | curl -s -m 20 -K - -o /dev/null -w '%{http_code}'); echo "Brevo's answer to that first word: HTTP $H"; if [ "$H" != "200" ]; then echo "STOP: Brevo does not accept it either. Nothing written. A new key is needed in Brevo"; else sed -i "s|^BREVO_API_KEY=.*|BREVO_API_KEY=$C|" .env; echo "Care's key now: length $(grep -E '^BREVO_API_KEY=' .env | cut -d= -f2- | tr -d '\n' | wc -c)"; echo "-- the senders Brevo allows (Care sends from $(grep -E '^MAIL_FROM=' .env | cut -d= -f2-)) --"; printf 'url = "https://api.brevo.com/v3/senders"\nheader = "api-key: %s"\nheader = "accept: application/json"\n' "$C" | curl -s -m 20 -K - | grep -oE '"email":"[^"]*"|"active":(true|false)' | paste -sd' ' | cut -c1-300; echo "-- restart Care --"; docker compose up -d 2>&1 | tail -n 3 | cut -c1-120; for i in $(seq 1 24); do sleep 5; curl -s -m 5 http://127.0.0.1:5300/healthz | grep -q '"worker_ok":true' && break; done; docker compose ps -a --format '{{.Service}}  {{.Status}}'; curl -s -m 10 https://care.signalmesh.dev/healthz; echo; fi; unset R C; fi; echo "== K7 done =="
+```
+
+### K7 — his paste (read 2026-12-24 12:42 UTC)
+
+```text
+whole value: 467 characters, spaces in it: 0, a # in it: no
+first word of it: 467 characters, starts with xkeysib-: yes, ends like the ACTIVE key on Brevo's page (3Slb14): yes
+Brevo's answer to that first word: HTTP 401
+STOP: Brevo does not accept it either. Nothing written. A new key is needed in Brevo
+```
+
+Read back: **MY READING WAS WRONG AGAIN.** K2 copied the platform's value faithfully: the value in
+`/srv/brotherbot/.env` itself is 467 characters with no space and no `#`, begins `xkeysib-`, ends like the
+active key, and Brevo answers 401 to it. What the 378 extra characters are: NOT KNOWN (not looked at: it is a
+secret's line). K7's own last sentence ("A new key is needed") was a guess too: found in the code only
+afterwards — `mailer.active_route()` takes the admin form's DATABASE row before `.env`, so the key the platform
+really mails with may not be this line at all.
+
+## BLOCK K8 — reads the platform, WRITES Care's settings file only when Brevo accepts the key (filed 2026-12-24 12:42 UTC; given the same hour; pasted back 24 Dec, read 2026-12-24 12:50 UTC)
+
+Asks the platform's own code which mail route it uses (`mailer.active_route()`, never the key) and for its
+record of the last mail (`mailer.last_send()`, recipient masked by the platform); takes the key that route
+really uses (`mailer.active_brevo_key()`, into a shell variable, never printed) and asks Brevo. On HTTP 200 it
+writes that key and the route's sender address into Care's file and restarts Care. Otherwise it asks him for a
+NEW key at a hidden prompt, asks Brevo again, and writes only on 200. The platform is only read. Tried on a
+stand-in that runs this repository's real `mailer` code: key accepted · refused then a good key pasted ·
+refused and a bad key pasted (nothing written) · no secret in the output. NOT tried: Brevo itself, the box's
+database row.
+
+```bash
+echo "== K8: the Brevo key the platform REALLY uses, for Care (reads the platform; WRITES Care's .env only if Brevo accepts the key) =="; date -u +"%F %T UTC"; if ! cd /srv/care/app 2>/dev/null; then echo "STOP: /srv/care/app is not there"; else echo "-- how the platform itself mails (no key is printed) --"; (cd /srv/brotherbot && docker compose exec -T app python -c $'import json\nfrom app.services import mailer\nprint("route:", json.dumps(mailer.active_route()))\nprint("its last mail:", json.dumps(mailer.last_send())[:300])' < /dev/null 2>&1 | tail -n 2 | cut -c1-360); C=$(cd /srv/brotherbot && docker compose exec -T app python -c $'from app.services import mailer\nprint(mailer.active_brevo_key(), end="")' < /dev/null 2>/dev/null | tr -d '\r\n '); F=$(cd /srv/brotherbot && docker compose exec -T app python -c $'from app.services import mailer\nprint(mailer.active_route().get("from", ""), end="")' < /dev/null 2>/dev/null | tr -d '\r' | sed -E 's/.*<([^>]+)>.*/\1/' | tr -d ' '); A() { printf 'url = "https://api.brevo.com/v3/account"\nheader = "api-key: %s"\nheader = "accept: application/json"\n' "$1" | curl -s -m 20 -K - -o /dev/null -w '%{http_code}'; }; H=000; [ -n "$C" ] && H=$(A "$C"); echo "the key the platform uses: ${#C} characters · Brevo's answer to it: HTTP $H"; if [ "$H" != "200" ]; then echo "The platform has no key Brevo accepts. Make a NEW key in Brevo (SMTP & API - API keys - Generate), then:"; read -r -s -p "Paste the new Brevo key (it stays hidden), then Enter: " C; echo; C=$(printf '%s' "$C" | tr -d '\r\n '); H=000; [ -n "$C" ] && H=$(A "$C"); echo "the pasted key: ${#C} characters · Brevo's answer to it: HTTP $H"; fi; if [ "$H" != "200" ]; then echo "STOP: Brevo does not accept that key. Nothing written"; else sed -i "s|^BREVO_API_KEY=.*|BREVO_API_KEY=$C|" .env; case "$F" in *@*) sed -i "s|^MAIL_FROM=.*|MAIL_FROM=$F|" .env;; esac; echo "Care's key now: length $(grep -E '^BREVO_API_KEY=' .env | cut -d= -f2- | tr -d '\n' | wc -c) · Care sends from: $(grep -E '^MAIL_FROM=' .env | cut -d= -f2-)"; echo "-- the senders Brevo allows --"; printf 'url = "https://api.brevo.com/v3/senders"\nheader = "api-key: %s"\nheader = "accept: application/json"\n' "$C" | curl -s -m 20 -K - | grep -oE '"email":"[^"]*"|"active":(true|false)' | paste -sd' ' | cut -c1-300; echo "-- restart Care --"; docker compose up -d 2>&1 | tail -n 3 | cut -c1-120; for i in $(seq 1 24); do sleep 5; curl -s -m 5 http://127.0.0.1:5300/healthz | grep -q '"worker_ok":true' && break; done; docker compose ps -a --format '{{.Service}}  {{.Status}}'; curl -s -m 10 https://care.signalmesh.dev/healthz; echo; fi; unset C F; unset -f A; fi; echo "== K8 done =="
+```
+
+### K8 — his paste (read 2026-12-24 12:50 UTC; his words: "Now working. so all work done? … so Trading platform email also work and platform work done")
+
+```text
+its last mail: {"at": "2026-11-24T13:29:38+00:00", "ok": true, "via": "brevo · admin form (database)", "to": "sa…@gmail.com", "subject": "SignalMesh verification email", "detail": "Brevo accepted the mail (HTTP 201)"}
+the key the platform uses: 89 characters · Brevo's answer to it: HTTP 200
+Care's key now: length 89 · Care sends from: (his own address)
+-- the senders Brevo allows --
+(his own address) "active":true (twice)
+backup  Up 56 minutes · db  Up 56 minutes (healthy) · migrate  Exited (0) 7 seconds ago · redis  Up 56 minutes (healthy) · web  Up 7 seconds · worker  Up 7 seconds
+{"worker_ok":true,"worker_age_s":4}
+```
+
+(The `route:` line was not in his paste; the `via` of the last mail says the same: the admin form's database row.)
+
+Read back:
+- THE PLATFORM mails through the key in its DATABASE (admin form), 89 characters, and Brevo accepts that key
+  today (HTTP 200). Its last recorded mail: 24 Nov 13:29 UTC, accepted. A mail since then: none recorded, so a
+  delivered mail of December is NOT SEEN — but the route and the key are sound.
+- The 467-character `BB_BREVO_API_KEY` line in the box's `.env` is NOT USED while the database row exists. It
+  is a dead value that misled K2. Left as it is: nothing of the platform was changed.
+- CARE now holds the working key; his words "Now working": the sign-in code arrived (his word, not a paste).
 

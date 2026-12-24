@@ -1,3 +1,33 @@
+## 5.296 — THE ALERT SAYS WHERE A RED IS GOING: an outlook read from the platform's own stored rows
+
+**MIGRATION NOTE: none. No table, no column, no row moved or deleted; `alert_messages.kind` gains the word
+UPDATE (a value, not a column). WORDS ONLY: an outlook never changes a watcher's verdict, never acknowledges or
+closes an alert, never writes a candle, never restarts anything, and reaches no executor.** Built on Shyam's
+choice of 23 Dec 2026 between three kinds of "automatic solve": "Automatic, no risk because again i see then
+check then ask you that too much".
+
+- **The outlook** (`watcher_alerts.outlook`, `DIAGNOSERS`). For a RED watcher that has a diagnoser, the message
+  carries two more lines, `Outlook:` and `Evidence:`. Three words and no other: **MAY CLEAR BY ITSELF**, **NEEDS A
+  PERSON**, **NOT KNOWN**. A watcher with no diagnoser gets no such line: silence is never "it will clear".
+- **The first diagnoser: `mt5_outside_witness`**, from the newest 5 stored comparison reports of each MT5 login
+  (admin keys only, as the board judges). NEEDS A PERSON when the newest report holds MISSING, EXTRA or SHIFTED
+  bars or a clock that does not AGREE, or when the series that differ are rising. MAY CLEAR BY ITSELF only when
+  they fell 3 reports in a row with DIFFERENT bars alone. Anything else is NOT KNOWN. It says that it reads the
+  stored COUNTS, not the bars.
+- **New evidence is told once** (kind UPDATE: "STILL RED, GETTING BETTER / NEEDS YOU / NEW EVIDENCE"), in place of
+  the reminder, whose interval then counts from it. NEW means the reading changed — another outlook or other
+  counts; a daily report repeating yesterday's counts is not told. An acknowledged alert is told only when the
+  outlook turns to NEEDS A PERSON.
+- **The daily message** names the outlook beside an open RED and says of an episode that is no longer RED that it
+  closes at the next check. **The panel** shows the outlook under the watcher.
+- **KNOWN LIMIT, seen the same day** (his W3 paste): the one series still RED is VIX 1h, 8 bars of 9 Dec, the
+  oldest bars MT5 holds of that contract. The counts fell 43 → 27 → 7 → 1, so the outlook reads MAY CLEAR, but
+  these 8 leave only when MT5 holds more than 300 hourly bars (my arithmetic: about 30 Dec). Counts cannot see
+  that; the outlook then says NOT KNOWN at the next report, as built. "MAY" is not a promise.
+- **Tests.** `tests/test_alert_outlook_5296.py`, 25 tests; thirteen ways of breaking the new code each fail it.
+  The 91 alert tests of 5.294 and 5.295 are unchanged and pass. Full suite: `docs/ACCEPTANCE_5294_ALERTS.md`.
+- **NOT built, by his choice of "no risk":** nothing repairs, fills, restarts or acknowledges by itself.
+
 ## 5.295 — THE RED ALERT TAKES THE SERVER'S OWN TELEGRAM CHANNEL when no admin has a bot of their own
 
 **MIGRATION NOTE: none. No table, no column, no row moved or deleted. `alert_messages.user_id` 0 now means "the
