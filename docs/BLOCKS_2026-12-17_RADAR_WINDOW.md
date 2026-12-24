@@ -615,7 +615,7 @@ Read back: every line as the block said. So the key now opens `care` (he moved i
 file (so the platform mails through Brevo: SEEN by this). Nothing is running. Whether the key was DELETED from
 this repository: NOT SEEN — K3 asks GitHub and says so. (The prompt line with his address is left out here.)
 
-## BLOCK K3 — WRITES: builds and starts the compose project `care` (filed 2026-12-24 11:47 UTC; given the same hour; paste-back: NOT YET)
+## BLOCK K3 — WRITES: builds and starts the compose project `care` (filed 2026-12-24 11:47 UTC; given the same hour; pasted back, box clock 24 Dec 11:48:28 UTC)
 
 It stops unless the checkout is at `17ab94a` and port 5300 is free. It asks GitHub whether the Care key still
 opens this repository. It lists the other compose projects before and after. Then `docker compose up -d --build`
@@ -627,5 +627,42 @@ key line over real SSH (its three answers were tried with a stand-in `git`).
 
 ```bash
 echo "== K3: build and start Care (compose project care only; no other project is touched) =="; date -u +"%F %T UTC"; if ! cd /srv/care/app 2>/dev/null; then echo "STOP: /srv/care/app is not there"; elif [ "$(git rev-parse --short HEAD)" != "17ab94a" ]; then echo "STOP: head is $(git rev-parse --short HEAD), not the checked 17ab94a"; elif ss -ltn | grep -qE ':5300\b' && ! docker compose ls | grep -q '^care '; then echo "STOP: port 5300 is taken by something else"; else echo "-- the Care key and the trading repository (expect: refused) --"; E=$(GIT_SSH_COMMAND="$(git config core.sshCommand)" timeout 40 git ls-remote git@github.com:sabuj14eu/Sniper-System.git HEAD 2>&1 >/dev/null) && echo "STILL OPENS Sniper-System: delete care-deploy on that repository" || { echo "$E" | grep -qiE "not found|access rights|denied" && echo "refused, as it should be" || echo "NOT KNOWN: $(echo "$E" | tail -1 | cut -c1-120)"; }; echo "-- the other projects BEFORE --"; docker compose ls | grep -v '^care ' | awk '{print $1, $2}'; echo "-- build and start (a few minutes) --"; docker compose up -d --build --quiet-pull 2>&1 | tail -n 12 | cut -c1-150; echo "-- waiting for the worker's first tick --"; for i in $(seq 1 24); do curl -s -m 5 http://127.0.0.1:5300/healthz | grep -q '"worker_ok":true' && break; sleep 5; done; docker compose ps -a --format '{{.Service}}  {{.Status}}'; echo "-- migrate --"; docker compose logs --no-log-prefix --tail 4 migrate 2>&1 | sed -E 's/(admin: ).*/\1(set)/' | cut -c1-150; echo "-- worker --"; docker compose logs --no-log-prefix --tail 3 worker 2>&1 | cut -c1-150; echo "-- answers on the box itself --"; curl -s -m 10 -o /dev/null -w 'login=%{http_code}\n' http://127.0.0.1:5300/login; curl -s -m 10 http://127.0.0.1:5300/healthz; echo; echo "Traceback lines: web $(docker compose logs web 2>&1 | grep -c Traceback)  worker $(docker compose logs worker 2>&1 | grep -c Traceback)"; echo "-- the other projects AFTER (must equal BEFORE) --"; docker compose ls | grep -v '^care ' | awk '{print $1, $2}'; free -m | sed -n 2p; fi; echo "== K3 done =="
+```
+
+### K3 — his paste, the lines that carry facts (read 2026-12-24 11:52 UTC)
+
+```text
+-- the Care key and the trading repository (expect: refused) --
+refused, as it should be
+-- the other projects BEFORE --
+balispa running(1) · brotherbot running(6) · lokaldowoz running(3) · signalmesh-terminal running(1) · taksunuspa running(2)
+backup  Up 16 seconds · db  Up 27 seconds (healthy) · migrate  Exited (0) 9 seconds ago · redis  Up 27 seconds (healthy) · web  Up 8 seconds · worker  Up 8 seconds
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, Family profiles: …
+policies ok; admin: (set)
+2026-12-24 11:49:59,489 INFO care.worker worker started
+login=200
+{"worker_ok":true,"worker_age_s":7}
+Traceback lines: web 0  worker 0
+-- the other projects AFTER (must equal BEFORE) --
+balispa running(1) · brotherbot running(6) · lokaldowoz running(3) · signalmesh-terminal running(1) · taksunuspa running(2)
+Mem:           11960        5490        1614         254        5432        6469
+```
+
+Read back: every line as the block said. Care RUNS on the box (port 5300, loopback only) at `17ab94a`; the
+Care key no longer opens this repository; the five other projects read the same before and after; memory
+available 6469 MB (7132 before). Not reachable from outside yet: no nginx file, no certificate.
+
+## BLOCK K4 — WRITES one nginx file and asks for a certificate (filed 2026-12-24 11:52 UTC; given the same hour; paste-back: NOT YET)
+
+It stops, having done nothing, when: a Care nginx file exists · certbot is missing · the name has no DNS answer
+on the box or points elsewhere · Care does not answer on 5300. Then it copies the repository's HTTP-only nginx
+file, runs `nginx -t`, and **when that fails takes the file out again and does not reload**; when it passes:
+reload, certbot for this one name, `nginx -t` again. It asks two existing sites for their status code before
+and after. Tried on a stand-in: no DNS, a foreign address, `nginx -t` failing (file removed, no reload), the
+good path, a second run. NOT tried: real nginx, real certbot, `sudo` on the box.
+
+```bash
+echo "== K4: web address and certificate for Care (WRITES one nginx file; reloads nginx only after nginx -t passes) =="; date -u +"%F %T UTC"; N=care.signalmesh.dev; A=$(getent hosts $N | awk '{print $1}' | head -1); if [ -e /etc/nginx/sites-enabled/$N ] || [ -e /etc/nginx/sites-available/$N ]; then echo "STOP: an nginx file for $N already exists, nothing done"; elif ! command -v certbot >/dev/null; then echo "STOP: certbot is not installed, nothing done"; elif [ -z "$A" ]; then echo "STOP: $N has no DNS answer on this box yet, nothing done"; elif ! ip -4 -o addr show scope global | grep -q " $A/"; then echo "STOP: $N does not point to this box's own address, nothing done"; elif ! curl -s -m 10 http://127.0.0.1:5300/healthz | grep -q '"worker_ok":true'; then echo "STOP: Care does not answer on port 5300, nothing done"; else P() { for h in status.signalmesh.dev brain.signalmesh.dev; do printf '%s=%s ' $h "$(curl -s -m 10 -o /dev/null -w '%{http_code}' https://$h/)"; done; echo; }; echo "-- two existing sites BEFORE --"; P; sudo cp /srv/care/app/deploy/nginx/$N.conf /etc/nginx/sites-available/$N && sudo ln -s /etc/nginx/sites-available/$N /etc/nginx/sites-enabled/$N; if ! sudo nginx -t 2>&1 | tail -n 2 | tee /dev/stderr | grep -q "test is successful"; then sudo rm -f /etc/nginx/sites-enabled/$N /etc/nginx/sites-available/$N; echo "STOP: nginx -t failed; the Care file was taken out again and nginx was NOT reloaded. nginx -t now:"; sudo nginx -t 2>&1 | tail -n 1; else sudo systemctl reload nginx; echo "-- plain http through nginx (expect 200) --"; curl -s -m 10 -o /dev/null -w 'http login=%{http_code}\n' http://$N/login; echo "-- certificate --"; sudo certbot --nginx -d $N --redirect -n 2>&1 | tail -n 6 | cut -c1-160; sudo nginx -t 2>&1 | tail -n 1; systemctl is-active nginx; echo "-- https (expect 200 and worker_ok true) --"; curl -s -m 15 -o /dev/null -w 'https login=%{http_code}\n' https://$N/login; curl -s -m 15 https://$N/healthz; echo; curl -s -m 10 -o /dev/null -w 'http now=%{http_code} (expect 301)\n' http://$N/login; echo "-- two existing sites AFTER (must equal BEFORE) --"; P; fi; unset -f P; fi; echo "== K4 done =="
 ```
 
