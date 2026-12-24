@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.296
-Last checked: 2026-12-24 12:55 UTC, by the radar window: 5.296 merged on his word, U8 given; Care deployed on the box.
+Last checked: 2026-12-24 13:43 UTC, by the radar window: his U8 paste read (5.296 on the box); handed off.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -81,12 +81,12 @@ and you correct this page in the same commit.
 
 ## 4. The state when this page was last checked (fact · who saw it, when)
 
-- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.295, head
-  `46270d9`, 20 watchers, `snapshot_writers` GREEN, Traceback 0 and 0 · his U7 paste, 23 Dec about 23:19 UTC.
+- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.296, head
+  `d014c3b`, 20 watchers, `snapshot_writers` GREEN, Traceback 0 and 0 · his U8 paste, 24 Dec about 13:27 UTC.
   cryptohunter and stockhunter images: NOT READ since 17 Dec (then 5.289).
 - The RED alert DELIVERS: no admin has a bot, so it goes to Stock Hunter's Telegram channel from `.env` (5.295).
   He pasted the real message, 23 Dec 23:18 UTC. `alert_delivery` GREEN. 5.296 (the message says where a RED is going,
-  words only) is MERGED: his word of 24 Dec; U8 was given. On the box: NOT SEEN. No reminder or recovery seen.
+  words only) runs on the box (U8): `UPDATE SENT`; the outlook of the witness reads NOT KNOWN. No reminder or recovery seen.
 - 24 Dec: the box also runs Care (`/srv/care/app`, compose project `care`, 127.0.0.1:5300, nginx site
   `care.signalmesh.dev`): its own private repository and window; deployed from here by blocks K1 to K8; the
   platform was only read. Platform mail goes by the admin form's DATABASE key (Brevo accepts it, K8); the
@@ -96,7 +96,9 @@ and you correct this page in the same commit.
 - **app and sweeper are restarted TOGETHER on every update, also when no sweeper code changed.** U3 of 19 Dec
   restarted `app` only: three days on two versions. `tests/test_update_blocks_5293.py` refuses such a block.
 - Watchers · A1 paste, 22 Dec 22:44 UTC: 16 GREEN; RED `mt5_outside_witness` (1 of 310 series, 8 bars differ,
-  INC-0073 open since 9 Dec); AMBER `shared_signal_ids`. Both are standing rows. Same paste: 6 containers,
+  INC-0073 open since 9 Dec); AMBER `shared_signal_ids`. Both are standing rows. U8 paste: a SECOND RED,
+  `candle_freshness` (GER40 without 15m bars since 24 Dec 02:48 UTC, INC-0107); cause NOT KNOWN, my reading the
+  exchange's holiday (no holiday calendar here); a fault if still RED after GER40 trades on 28 Dec. A1 paste: 6 containers,
   0 restarts; database 11 GB; certificate ends 21 Feb 2027.
 - Disk 112 of 193 GB · D1 paste, 22 Dec 23:50 UTC: 21 GB is reclaimable Docker build cache and 11.6 GB is 33
   hand-made dumps. Deleting either needs his word. NOT done.
@@ -117,7 +119,7 @@ and you correct this page in the same commit.
 ## 5. Open, in this order (all of it, with evidence lines: "OPEN TODAY" in `docs/OPEN_ITEMS.md`)
 
 1. His ruling: `C:\MT5_real` trades real money while the acceptance text says "DEMO ONLY". Nothing was touched.
-2. 5.296 on the box: U8 was given 24 Dec; read his paste back. `mt5_outside_witness` RED is VIX 1h, 8 bars of 9 Dec (his W3
+2. `candle_freshness` RED (GER40, above): read it again on 28 Dec. `mt5_outside_witness` RED is VIX 1h, 8 bars of 9 Dec (his W3
    paste): a roll seam by my reading; it leaves the compared range about 30 Dec. No candle is written without
    his word.
 3. A read-only block for the off-server backup copy (the receipt and the Windows task). Owed by this window.

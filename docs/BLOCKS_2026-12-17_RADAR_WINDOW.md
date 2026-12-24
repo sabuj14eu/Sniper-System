@@ -399,7 +399,7 @@ Read back:
   run (about 02:14 UTC)". The paste says otherwise.
 - Nothing was written. Leaving the bars or overwriting them from MT5 is his decision (OPEN TODAY 3.4).
 
-## BLOCK U8 — WRITES (filed 2026-12-23 23:39 UTC; given 2026-12-24 12:55 UTC, after his word "merge" of 24 Dec and the merge; paste-back: NOT YET)
+## BLOCK U8 — WRITES (filed 2026-12-23 23:39 UTC; given 2026-12-24 12:55 UTC, after his word "merge" of 24 Dec and the merge; pasted back 24 Dec, about 13:27 UTC)
 
 Updates the box from 5.295 to 5.296 (the alert says where a RED is going; words only). It RESTARTS `app` AND
 `sweeper` together and nothing else. It reads the branch and the running version itself and stops when one is
@@ -831,4 +831,58 @@ Read back:
 - The 467-character `BB_BREVO_API_KEY` line in the box's `.env` is NOT USED while the database row exists. It
   is a dead value that misled K2. Left as it is: nothing of the platform was changed.
 - CARE now holds the working key; his words "Now working": the sign-in code arrived (his word, not a paste).
+
+### U8 — his paste (read 2026-12-24 13:43 UTC; it begins at the line after the wait: the first lines, the pull and the build were not pasted)
+
+```text
+app 5.296  sweeper 5.296  head d014c3b
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 6 days
+db  Up 7 days (healthy)
+redis  Up 7 days
+stockhunter  Up 7 days
+sweeper  Up 4 minutes
+-- 2 the watchers, the channel and the RED alerts --
+watchers 20 · GREEN 16  AMBER 1  RED 2  UNKNOWN 1
+   alert_delivery | GREEN | ran 2026-12-24 13:24:32 | 1 recipient(s): the server's own Telegram channel, from BB_STOCKHUNTER_TELEGRAM_* (the same chat as Stock Hunter) — no admin has a bot of their own · alert step ran 2 min ago · 24 h: 4 sent, 0 failed, 0 pending · open alerts 2
+   candle_freshness | RED | ran 2026-12-24 13:24:12 | no 15m candles: GER40 5h · retired: US10Y (retired 2026-08-27 20:58 UTC)
+   mt5_outside_witness | RED | ran 2026-12-24 13:24:15 | DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 1 of 310 series differ · 310 series (309 MATCH, 1 DIFFERENCES, 0 NOT COMPARED), 303789 bars compared, 303781 identical, MISSING 0, EXTRA 0, DIFFERENT 8, SHIFTED 0, clock AGREE · windows newest, past 7 days 2026-12-17..2026-12-23 · tool 1.1.3 (the file this
+   shared_signal_ids | AMBER | ran 2026-12-24 13:24:31 | last 7 days: 7 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. SS-SELL-20261218133000, SS-SELL-20261218171500, SS-SELL-20261221150000 · BEFORE 5.257: 43 row(s) print a symbol they were not born with (mt5 15, v18 27, v7 1) — overwritten in place and NOT rebuil
+   snapshot_writers | GREEN | ran 2026-12-24 13:24:32 | sweeper 5.296 · every sweep-warmed row was written by version 5.296 or is being replaced, and is inside its promise: early-move 73 s, evidence-lab still the row of 5.295 from before the restart (3 min old), being replaced · this process has been computing it for 25 s, hits-14 still the row of 5.295 from before the restart (7 min
+   sweep_cadence | UNKNOWN | ran 2026-12-24 13:24:07 | no sweep has been timed in this process yet (the first sweep after a start is the one running now)
+admins with a bot of their own: 0 of 1 · the server channel: from BB_STOCKHUNTER_TELEGRAM_* (the same chat as Stock Hunter) · told now: 1 recipient(s)
+the alert step reports: {"at": "2026-12-24T13:24:33+00:00", "version": "5.296", "evaluated": 20, "open": 2, "pending": 0, "failed_24h": 0, "sent_24h": 5, "recipients": 1, "interval_s": 136.4, "fault": ""}
+table watcher_alerts 3 rows · table alert_messages 5 rows
+outlook of mt5_outside_witness | NOT KNOWN — series that differ over the last 5 report(s): 3 → 3 → 1 → 1 → 1. Too few reports, or no steady fall, to expect anything. The next daily report is expected about 02:19 UTC on 25 Dec. Read from the stored counts, not from the bars: which bars differ is only in the tool's own file on the Wi | comparison report #23 (1 of 310 series, DIFFERENT 8, MISSING 0, EXTRA 0, SHIFTED 0)
+   alert 3 candle_freshness OPEN | RED since 2026-12-24 02:48 | incident INC-0107 | reminders 0 | acknowledged no
+   alert 2 mt5_outside_witness OPEN | RED since 2026-12-23 10:06 | incident INC-0073 | reminders 0 | acknowledged no
+   alert 1 alert_delivery RECOVERED | RED since 2026-12-23 10:06 | incident none | reminders 0 | acknowledged no
+   message 5 UPDATE SENT | to the server channel | tries 1 | 2026-12-24 13:24 |
+   message 4 DAILY SENT | to the server channel | tries 1 | 2026-12-24 06:01 |
+   message 3 OPEN SENT | to the server channel | tries 1 | 2026-12-24 02:48 |
+   message 2 DAILY SENT | to the server channel | tries 1 | 2026-12-23 23:18 |
+   message 1 OPEN SENT | to the server channel | tries 1 | 2026-12-23 23:18 |
+Traceback lines since the restart: app 0  sweeper 0   alert step failed: 0
+== U8 done ==
+```
+
+Read back against what was written before the run:
+- AS WRITTEN: app and sweeper 5.296, head `d014c3b` (the merge of pull request 222); 20 watchers; the channel
+  line, 1 recipient; `sweep_cadence` UNKNOWN (first sweep); `snapshot_writers` GREEN; Traceback 0 and 0;
+  `alert step failed: 0`; one `message 5 UPDATE SENT` — the first message of 5.296 left for his Telegram (its
+  text on his phone: NOT SEEN, not pasted). The hunters were not recreated (known, "OPEN TODAY" 1.53).
+- DIFFERENT FROM MY PREDICTION: I wrote the counts would read 43 → 27 → 7 → 1 and the outlook MAY CLEAR BY
+  ITSELF. The box says 3 → 3 → 1 → 1 → 1 and NOT KNOWN. The verdict is the honest one (a repeated 1 is no
+  fall). Why the five stored reports of this login are not the four I named: NOT KNOWN — I took 43, 27, 7 from
+  earlier pastes without reading which login and which rows (`by_admin`) they were; the function reads the
+  newest five rows of ONE login.
+- **A FINDING, not in any earlier paste: a SECOND RED.** `candle_freshness`: "no 15m candles: GER40 5h", alert 3
+  OPEN since 24 Dec 02:48 UTC, incident INC-0107; the OPEN message was sent at 02:48. From the code: the age is
+  counted in OPEN minutes of the feed clock and capped at 300, so "5h" means "five open hours or more", not
+  "since 08:24". Cause: NOT KNOWN from this paste. My reading, not proven: 24 Dec, the German exchange does not
+  trade, the broker sends no GER40 bars, and the platform has no holiday calendar (`feed_clock` holds none;
+  "OPEN TODAY" 1.4, his decision). If so: more symbols join on 25 Dec and it clears when they trade again
+  (GER40: Monday 28 Dec). If it is still RED after GER40 has traded on 28 Dec, it is a real fault.
+  The newest GER40 bar itself was NOT READ.
 
