@@ -699,7 +699,7 @@ other sites read the same before and after.
 - NOT "all work done": nobody has signed in yet (the first real e-mail of this system: NOT SEEN), no Telegram
   bot, no family profile, nothing live.
 
-## BLOCK K5 — WRITES two lines of Care's settings file and restarts Care only (filed 2026-12-24 12:01 UTC; given the same hour; paste-back: NOT YET)
+## BLOCK K5 — WRITES two lines of Care's settings file and restarts Care only (filed 2026-12-24 12:01 UTC; given the same hour; pasted back 24 Dec about 12:31 UTC)
 
 He pastes the token of a NEW bot at a hidden prompt, so it is in no chat and no document. The block stops,
 having done nothing, when: a token is already set · the text is not a token · the token is found in a trading
@@ -711,5 +711,35 @@ NOT tried: the real Telegram API, a real restart.
 
 ```bash
 echo "== K5: connect a NEW Telegram bot to Care (WRITES two lines of /srv/care/app/.env; restarts Care only) =="; date -u +"%F %T UTC"; if ! cd /srv/care/app 2>/dev/null; then echo "STOP: /srv/care/app is not there"; elif grep -qE '^TELEGRAM_BOT_TOKEN=.+' .env; then echo "STOP: a bot token is already set, nothing done"; else read -r -s -p "Paste the token of the NEW bot (it stays hidden), then Enter: " T; echo; if ! [[ "$T" =~ ^[0-9]{6,}:[A-Za-z0-9_-]{30,}$ ]]; then echo "STOP: that does not look like a bot token, nothing done"; elif cat /srv/brotherbot/.env /home/shyam/brain-v2/.env /home/shyam/brain-v2/brain/.env /home/shyam/brother_sniper_v7/.env 2>/dev/null | grep -qF -f <(printf '%s\n' "$T"); then echo "STOP: this token is already used by a trading project. Care needs a bot of its own, nothing done"; else M=$(curl -s -m 15 -K - <<< "url = https://api.telegram.org/bot$T/getMe"); U=$(echo "$M" | grep -o '"username":"[^"]*"' | cut -d'"' -f4); W=$(curl -s -m 15 -K - <<< "url = https://api.telegram.org/bot$T/getWebhookInfo" | grep -o '"url":"[^"]*"' | cut -d'"' -f4); if ! echo "$M" | grep -q '"ok":true' || [ -z "$U" ]; then echo "STOP: Telegram does not accept this token, nothing done"; elif [ -n "$W" ]; then echo "STOP: bot @$U already has a webhook somewhere else, so another program uses it. Nothing done"; else echo "Telegram knows this bot as @$U"; sed -i "s|^TELEGRAM_BOT_TOKEN=.*|TELEGRAM_BOT_TOKEN=$T|; s|^TELEGRAM_BOT_USERNAME=.*|TELEGRAM_BOT_USERNAME=$U|" .env; for n in TELEGRAM_BOT_TOKEN TELEGRAM_BOT_USERNAME TELEGRAM_WEBHOOK_SECRET; do grep -qE "^$n=.+" .env && echo "$n SET" || echo "$n EMPTY"; done; echo "-- restart Care with the new settings --"; docker compose up -d 2>&1 | tail -n 4 | cut -c1-120; for i in $(seq 1 24); do sleep 5; curl -s -m 5 http://127.0.0.1:5300/healthz | grep -q '"worker_ok":true' && break; done; docker compose ps -a --format '{{.Service}}  {{.Status}}'; echo "-- register the webhook --"; docker compose exec -T web python -m app.cli telegram-webhook 2>&1 | tail -n 2 | cut -c1-160; echo "-- what Telegram says now --"; curl -s -m 15 -K - <<< "url = https://api.telegram.org/bot$T/getWebhookInfo" | grep -oE '"(url|pending_update_count|last_error_message)":("[^"]*"|[0-9]+)'; echo "-- Care --"; curl -s -m 10 https://care.signalmesh.dev/healthz; echo; echo "Traceback lines: web $(docker compose logs web 2>&1 | grep -c Traceback)  worker $(docker compose logs worker 2>&1 | grep -c Traceback)"; fi; fi; unset T M; fi; echo "== K5 done =="
+```
+
+### K5 — his paste (read 2026-12-24 12:33 UTC)
+
+```text
+Telegram knows this bot as @DattaFamilycarebot
+TELEGRAM_BOT_TOKEN SET · TELEGRAM_BOT_USERNAME SET · TELEGRAM_WEBHOOK_SECRET SET
+backup  Up 41 minutes · db  Up 41 minutes (healthy) · migrate  Exited (0) 6 seconds ago · redis  Up 41 minutes (healthy) · web  Up 6 seconds · worker  Up 6 seconds
+webhook set for @DattaFamilycarebot -> https://care.signalmesh.dev/webhooks/telegram
+"url":"https://care.signalmesh.dev/webhooks/telegram"
+"pending_update_count":0
+{"worker_ok":true,"worker_age_s":3}
+Traceback lines: web 0  worker 0
+```
+
+Read back: every line as the block said; the first real call of this system to Telegram's service worked
+(getMe, setWebhook, getWebhookInfo). A message TO a person: NOT SEEN (no phone is paired).
+With it, his words: the sign-in page said the code is on its way, "Code - never come maybe that api expired".
+So the system's first real e-mail did NOT arrive. Cause: NOT KNOWN — K6 reads it.
+
+## BLOCK K6 — READ-ONLY, sends nothing (filed 2026-12-24 12:33 UTC; given the same hour; paste-back: NOT YET)
+
+Prints: the sender address; the Brevo key's length and prefix and whether it equals the platform's (never the
+key); which provider the platform itself mails through; Brevo's own answer to the key (`/v3/account`: status
+code and error words only) and its list of allowed senders; Care's log lines about mail and sign-in. The key
+goes to `curl` on standard input. Tried on a stand-in (a refused key, a sender list, no secret in the output).
+NOT tried: Brevo itself (my network does not reach it).
+
+```bash
+echo "== K6: why the sign-in code did not come (READ-ONLY; sends nothing) =="; date -u +"%F %T UTC"; if ! cd /srv/care/app 2>/dev/null; then echo "STOP: /srv/care/app is not there"; else B=$(grep -E '^BREVO_API_KEY=' .env | cut -d= -f2-); PB=$(grep -E '^BB_BREVO_API_KEY=' /srv/brotherbot/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r '); echo "-- settings (no secret is printed) --"; echo "Care sends from: $(grep -E '^MAIL_FROM=' .env | cut -d= -f2-)"; echo "Care's Brevo key: length ${#B}, starts with xkeysib-: $(case "$B" in xkeysib-*) echo yes;; *) echo NO;; esac), same as the platform's: $([ -n "$B" ] && [ "$B" = "$PB" ] && echo yes || echo NO)"; echo "the platform mails through: $(grep -E '^BB_EMAIL_PROVIDER=' /srv/brotherbot/.env 2>/dev/null | cut -d= -f2- | tr -d '"\r' || true)"; echo "the platform sends from: $(grep -E '^BB_EMAIL_FROM=' /srv/brotherbot/.env 2>/dev/null | cut -d= -f2- | tr -d '"\r')"; Q() { printf 'url = "https://api.brevo.com/v3/%s"\nheader = "api-key: %s"\nheader = "accept: application/json"\n' "$1" "$B" | curl -s -m 20 -K - -w '\nHTTP %{http_code}\n'; }; echo "-- does Brevo accept the key --"; Q account | grep -oE '^HTTP [0-9]+|"(code|message)":"[^"]*"' | cut -c1-200; echo "-- the senders Brevo allows --"; Q senders | grep -oE '^HTTP [0-9]+|"email":"[^"]*"|"active":(true|false)|"(code|message)":"[^"]*"' | paste -sd' ' | cut -c1-400; echo "-- what Care logged about mail and sign-in since its last restart --"; docker compose logs --no-log-prefix web 2>&1 | grep -iE "OTP mail failed|care.email|brevo|/login|Traceback" | tail -n 8 | cut -c1-260; echo "(lines above: $(docker compose logs web 2>&1 | grep -ciE 'OTP mail failed'))  <- count of 'OTP mail failed'"; unset -f Q; unset B PB; fi; echo "== K6 done =="
 ```
 
