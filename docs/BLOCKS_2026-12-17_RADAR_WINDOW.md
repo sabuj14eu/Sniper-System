@@ -586,3 +586,46 @@ write to the trading platform's repository until it is deleted there. Asked: del
 page, add it on `care`'s page without write access, run K2 (second form) again. The platform's own pull does
 not use this key (it worked at 00:45 UTC, eleven hours before the key existed).
 
+### K2, second form — fifth run, his paste (box clock 24 Dec 11:44:29 UTC; read 2026-12-24 11:47 UTC)
+
+```text
+-- the checkout --
+## claude/nifty-ptolemy-tzxhw0...origin/claude/nifty-ptolemy-tzxhw0
+head 17ab94a = the version that was checked
+-- the settings file (SET or EMPTY, never a value) --
+-rw------- shyam shyam
+SECRET_KEY SET
+POSTGRES_PASSWORD SET
+ADMIN_EMAIL SET
+BREVO_API_KEY SET
+MAIL_FROM SET
+TELEGRAM_BOT_TOKEN EMPTY
+TELEGRAM_BOT_USERNAME EMPTY
+TELEGRAM_WEBHOOK_SECRET SET
+TWILIO_ACCOUNT_SID EMPTY
+TWILIO_AUTH_TOKEN EMPTY
+TWILIO_FROM_NUMBER EMPTY
+WHATSAPP_TOKEN EMPTY
+compose file reads OK
+== K2 done ==
+```
+
+Read back: every line as the block said. So the key now opens `care` (he moved it). Care is cloned at
+`17ab94a` in `/srv/care/app`; its settings file exists, mode 600; the Brevo key was copied from the platform's
+file (so the platform mails through Brevo: SEEN by this). Nothing is running. Whether the key was DELETED from
+this repository: NOT SEEN — K3 asks GitHub and says so. (The prompt line with his address is left out here.)
+
+## BLOCK K3 — WRITES: builds and starts the compose project `care` (filed 2026-12-24 11:47 UTC; given the same hour; paste-back: NOT YET)
+
+It stops unless the checkout is at `17ab94a` and port 5300 is free. It asks GitHub whether the Care key still
+opens this repository. It lists the other compose projects before and after. Then `docker compose up -d --build`
+in `/srv/care/app` only, waits up to two minutes for the worker's first tick, and prints the six services, the
+migrations, the login page's code on the box itself, `/healthz`, Traceback counts and memory. No nginx file, no
+certificate, no other project. Every profile starts in DEMO, and there is none yet: nothing can be sent to anybody.
+Tried in my container on the scratch copy (cached image): all lines. NOT tried: a cold build on the box, the
+key line over real SSH (its three answers were tried with a stand-in `git`).
+
+```bash
+echo "== K3: build and start Care (compose project care only; no other project is touched) =="; date -u +"%F %T UTC"; if ! cd /srv/care/app 2>/dev/null; then echo "STOP: /srv/care/app is not there"; elif [ "$(git rev-parse --short HEAD)" != "17ab94a" ]; then echo "STOP: head is $(git rev-parse --short HEAD), not the checked 17ab94a"; elif ss -ltn | grep -qE ':5300\b' && ! docker compose ls | grep -q '^care '; then echo "STOP: port 5300 is taken by something else"; else echo "-- the Care key and the trading repository (expect: refused) --"; E=$(GIT_SSH_COMMAND="$(git config core.sshCommand)" timeout 40 git ls-remote git@github.com:sabuj14eu/Sniper-System.git HEAD 2>&1 >/dev/null) && echo "STILL OPENS Sniper-System: delete care-deploy on that repository" || { echo "$E" | grep -qiE "not found|access rights|denied" && echo "refused, as it should be" || echo "NOT KNOWN: $(echo "$E" | tail -1 | cut -c1-120)"; }; echo "-- the other projects BEFORE --"; docker compose ls | grep -v '^care ' | awk '{print $1, $2}'; echo "-- build and start (a few minutes) --"; docker compose up -d --build --quiet-pull 2>&1 | tail -n 12 | cut -c1-150; echo "-- waiting for the worker's first tick --"; for i in $(seq 1 24); do curl -s -m 5 http://127.0.0.1:5300/healthz | grep -q '"worker_ok":true' && break; sleep 5; done; docker compose ps -a --format '{{.Service}}  {{.Status}}'; echo "-- migrate --"; docker compose logs --no-log-prefix --tail 4 migrate 2>&1 | sed -E 's/(admin: ).*/\1(set)/' | cut -c1-150; echo "-- worker --"; docker compose logs --no-log-prefix --tail 3 worker 2>&1 | cut -c1-150; echo "-- answers on the box itself --"; curl -s -m 10 -o /dev/null -w 'login=%{http_code}\n' http://127.0.0.1:5300/login; curl -s -m 10 http://127.0.0.1:5300/healthz; echo; echo "Traceback lines: web $(docker compose logs web 2>&1 | grep -c Traceback)  worker $(docker compose logs worker 2>&1 | grep -c Traceback)"; echo "-- the other projects AFTER (must equal BEFORE) --"; docker compose ls | grep -v '^care ' | awk '{print $1, $2}'; free -m | sed -n 2p; fi; echo "== K3 done =="
+```
+
