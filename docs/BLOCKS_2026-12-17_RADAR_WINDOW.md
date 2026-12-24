@@ -418,3 +418,66 @@ and on his Telegram "STILL RED, GETTING BETTER" or "STILL RED, NEW EVIDENCE" wit
 cd /srv/brotherbot && echo "== U8: update the box to 5.296 (RESTARTS app AND sweeper together; nothing else) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.295" ] || [ "$v" = "5.296" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.296"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the watchers, the channel and the RED alerts --" ; docker compose exec -T app python -c $'import json,time\nfrom collections import Counter\nfrom app.database import SessionLocal\nfrom app.models.platform import AlertMessage, EngineeringCheck, SystemSetting, WatcherAlert\nfrom app.services import watcher_alerts as W\ndb = SessionLocal()\ntry:\n    rows = db.query(EngineeringCheck).order_by(EngineeringCheck.name).all()\n    c = Counter(r.status for r in rows)\n    print("watchers", len(rows), "·", "  ".join(k + " " + str(c[k]) for k in ("GREEN", "AMBER", "RED", "UNKNOWN") if c[k]))\n    for r in rows:\n        if r.status != "GREEN" or r.name in ("alert_delivery", "snapshot_writers"):\n            print("  ", r.name, "|", r.status, "| ran", str(r.last_run_at)[:19], "|", str(r.detail or "")[:330])\n    ch = W.operator_channel()\n    print("admins with a bot of their own:", len(W.recipients(db)), "of", len(W.admins(db)), "· the server channel:", "NONE in the environment" if ch is None else "from " + ch.source, "· told now:", len(W.audience(db)), "recipient(s)")\n    s = db.query(SystemSetting).filter_by(key=W.STATE_KEY).first()\n    print("the alert step reports:", "NO ROW YET" if s is None else str(s.value)[:300])\n    print("table watcher_alerts", db.query(WatcherAlert).count(), "rows · table alert_messages", db.query(AlertMessage).count(), "rows")\n    for name in sorted(W.DIAGNOSERS):\n        o = W.outlook(db, name, W.utcnow())\n        print("outlook of", name, "|", "NO READING (not RED in its newest report, or nothing stored)" if o is None else o["text"][:300] + " | " + o["evidence"])\n    for a in db.query(WatcherAlert).order_by(WatcherAlert.id.desc()).limit(8).all():\n        print("   alert", a.id, a.watcher, a.state, "| RED since", str(a.opened_at)[:16], "| incident", a.incident_public_id or "none", "| reminders", a.reminders or 0, "| acknowledged", "yes" if a.acked_at else "no")\n    for m in db.query(AlertMessage).order_by(AlertMessage.id.desc()).limit(8).all():\n        print("   message", m.id, m.kind, m.state, "| to", "the server channel" if m.user_id == W.CHANNEL_ID else "admin " + str(m.user_id), "| tries", m.attempts or 0, "|", str(m.created_at)[:16], "|", str(m.last_error or "")[:120])\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-470 | tail -n 46 ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF Traceback)   alert step failed: $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF 'alert step failed')" ; echo "== U8 done ==" ; }
 ```
 
+## BLOCK C0 — READ-ONLY (Care, another window's build in its own repository; given 24 Dec about 00:36 UTC, extended 00:41; pasted back, box clock 24 Dec 00:45:25 UTC)
+
+His words with the paste: "care system did not finish yet but you can make live. what i need to add
+https://dash.cloudflare.com/ tell me step by step also my sisgnalmash should not have any problem."
+
+```bash
+echo "== C0: is the box free for Care (READ-ONLY) =="; date -u +"%F %T UTC"; echo "-- port 5300 (expect: free) --"; if command -v ss >/dev/null; then ss -ltn | grep -E ':5300\b' || echo free; else echo "NOT KNOWN: ss is not installed"; fi; echo "-- who serves 80 and 443 --"; systemctl is-active nginx 2>&1; docker ps --format '{{.Names}} {{.Ports}}' | grep -E ':(80|443)->' || echo "no container publishes 80 or 443"; echo "-- compose projects (expect: no care) --"; docker compose ls; echo "-- nginx sites (expect: no care file) --"; ls /etc/nginx/sites-enabled/ 2>&1; echo "-- /srv/care (expect: No such file) --"; ls -ld /srv/care 2>&1; echo "-- DNS --"; getent hosts care.signalmesh.dev >/dev/null && echo "DNS record exists" || echo "no DNS record yet"; echo "-- can the platform checkout still pull, now its repository is private --"; git -C /srv/brotherbot remote get-url origin | sed -E 's#(://)[^@/]*@#\1***@#; s#(github\.com[:/]).*#\1...#'; GIT_TERMINAL_PROMPT=0 timeout 25 git -C /srv/brotherbot ls-remote --heads origin claude/quirky-davinci-8wvfxd >/dev/null 2>&1 && echo "PULL WORKS" || echo "PULL REFUSED"; echo "-- disk, memory --"; df -h /srv | tail -1; free -m | sed -n 2p; echo "== C0 done =="
+```
+
+```text
+== C0: is the box free for Care (READ-ONLY) ==
+2026-12-24 00:45:25 UTC
+-- port 5300 (expect: free) --
+free
+-- who serves 80 and 443 --
+active
+no container publishes 80 or 443
+-- compose projects (expect: no care) --
+NAME                  STATUS              CONFIG FILES
+balispa               running(1)          /home/shyam/balispa/docker-compose.yml
+brotherbot            running(6)          /srv/brotherbot/docker-compose.yml,/srv/brotherbot/docker-compose.override.yml
+lokaldowoz            running(3)          /home/shyam/LokalnyDowoz-project/lokaldowoz/docker-compose.yml
+signalmesh-terminal   running(1)          /srv/signalmesh-terminal/docker-compose.yml
+taksunuspa            running(2)          /home/shyam/taksunuspa/docker-compose.yml
+-- nginx sites (expect: no care file) --
+00-lokalnydowoz.pl      balispa               chat.signalmesh.dev  sniper
+account.signalmesh.dev  brain.signalmesh.dev  default              status.signalmesh.dev
+ai.signalmesh.dev       brotherbot            shop.signalmesh.dev
+-- /srv/care (expect: No such file) --
+ls: cannot access '/srv/care': No such file or directory
+-- DNS --
+no DNS record yet
+-- can the platform checkout still pull, now its repository is private --
+git@github.com:...
+PULL WORKS
+-- disk, memory --
+/dev/sda1       193G  113G   81G  59% /
+Mem:           11960        4827        3023         233        4665        7132
+== C0 done ==
+```
+
+Read back (2026-12-24 01:12 UTC):
+- Port 5300 free; nginx on the host serves 80 and 443 and no container publishes them (so this box's override
+  leaves Caddy out, as the Care runbook assumed); no compose project `care`, no nginx file for it, no `/srv/care`,
+  no DNS record.
+- **This repository went private on 24 Dec and the box still pulls:** the checkout's address is the SSH form and
+  `ls-remote` answered — `PULL WORKS`. U8 is not blocked by the change.
+- Memory available 7132 MB of 11960; disk 81 G free. The Care containers used about 210 MB together at rest in
+  my container (web 79, db 67, worker 58, redis 7, backup 1): MEASURED THERE, not on the box.
+- Seen for the first time in a paste of this window: a compose project `signalmesh-terminal` and `taksunuspa`
+  on this same box. Nothing was changed.
+
+## BLOCK K1 — WRITES only under /srv/care (filed 2026-12-24 01:12 UTC; given the same hour; paste-back: NOT YET)
+
+Makes the three folders and a read-only deploy key for the private Care repository and prints the PUBLIC half
+(a public key is not a secret). It stops when `/srv/care` exists. It touches no container, no nginx file, no
+other project. Tried in my container: the folder part and the stop on a second run. NOT tried: the key line
+(`ssh-keygen` is not installed there) and `sudo` asking for a password.
+
+```bash
+echo "== K1: folders and a read-only key for Care (WRITES only under /srv/care) =="; date -u +"%F %T UTC"; if [ -e /srv/care ]; then echo "STOP: /srv/care already exists, nothing done"; else sudo mkdir -p /srv/care/media /srv/care/backups /srv/care/.ssh && sudo chown -R "$(id -un):$(id -gn)" /srv/care && sudo chown 10001:10001 /srv/care/media && chmod 700 /srv/care/backups /srv/care/.ssh && ssh-keygen -q -t ed25519 -N '' -C care-deploy -f /srv/care/.ssh/care_deploy && ls -ld /srv/care /srv/care/media /srv/care/backups && echo "-- the PUBLIC key: this one line goes into GitHub --" && cat /srv/care/.ssh/care_deploy.pub; fi; echo "== K1 done =="
+```
+
