@@ -795,7 +795,7 @@ secret's line). K7's own last sentence ("A new key is needed") was a guess too: 
 afterwards — `mailer.active_route()` takes the admin form's DATABASE row before `.env`, so the key the platform
 really mails with may not be this line at all.
 
-## BLOCK K8 — reads the platform, WRITES Care's settings file only when Brevo accepts the key (filed 2026-12-24 12:42 UTC; given the same hour; paste-back: NOT YET)
+## BLOCK K8 — reads the platform, WRITES Care's settings file only when Brevo accepts the key (filed 2026-12-24 12:42 UTC; given the same hour; pasted back 24 Dec, read 2026-12-24 12:50 UTC)
 
 Asks the platform's own code which mail route it uses (`mailer.active_route()`, never the key) and for its
 record of the last mail (`mailer.last_send()`, recipient masked by the platform); takes the key that route
@@ -809,4 +809,26 @@ database row.
 ```bash
 echo "== K8: the Brevo key the platform REALLY uses, for Care (reads the platform; WRITES Care's .env only if Brevo accepts the key) =="; date -u +"%F %T UTC"; if ! cd /srv/care/app 2>/dev/null; then echo "STOP: /srv/care/app is not there"; else echo "-- how the platform itself mails (no key is printed) --"; (cd /srv/brotherbot && docker compose exec -T app python -c $'import json\nfrom app.services import mailer\nprint("route:", json.dumps(mailer.active_route()))\nprint("its last mail:", json.dumps(mailer.last_send())[:300])' < /dev/null 2>&1 | tail -n 2 | cut -c1-360); C=$(cd /srv/brotherbot && docker compose exec -T app python -c $'from app.services import mailer\nprint(mailer.active_brevo_key(), end="")' < /dev/null 2>/dev/null | tr -d '\r\n '); F=$(cd /srv/brotherbot && docker compose exec -T app python -c $'from app.services import mailer\nprint(mailer.active_route().get("from", ""), end="")' < /dev/null 2>/dev/null | tr -d '\r' | sed -E 's/.*<([^>]+)>.*/\1/' | tr -d ' '); A() { printf 'url = "https://api.brevo.com/v3/account"\nheader = "api-key: %s"\nheader = "accept: application/json"\n' "$1" | curl -s -m 20 -K - -o /dev/null -w '%{http_code}'; }; H=000; [ -n "$C" ] && H=$(A "$C"); echo "the key the platform uses: ${#C} characters · Brevo's answer to it: HTTP $H"; if [ "$H" != "200" ]; then echo "The platform has no key Brevo accepts. Make a NEW key in Brevo (SMTP & API - API keys - Generate), then:"; read -r -s -p "Paste the new Brevo key (it stays hidden), then Enter: " C; echo; C=$(printf '%s' "$C" | tr -d '\r\n '); H=000; [ -n "$C" ] && H=$(A "$C"); echo "the pasted key: ${#C} characters · Brevo's answer to it: HTTP $H"; fi; if [ "$H" != "200" ]; then echo "STOP: Brevo does not accept that key. Nothing written"; else sed -i "s|^BREVO_API_KEY=.*|BREVO_API_KEY=$C|" .env; case "$F" in *@*) sed -i "s|^MAIL_FROM=.*|MAIL_FROM=$F|" .env;; esac; echo "Care's key now: length $(grep -E '^BREVO_API_KEY=' .env | cut -d= -f2- | tr -d '\n' | wc -c) · Care sends from: $(grep -E '^MAIL_FROM=' .env | cut -d= -f2-)"; echo "-- the senders Brevo allows --"; printf 'url = "https://api.brevo.com/v3/senders"\nheader = "api-key: %s"\nheader = "accept: application/json"\n' "$C" | curl -s -m 20 -K - | grep -oE '"email":"[^"]*"|"active":(true|false)' | paste -sd' ' | cut -c1-300; echo "-- restart Care --"; docker compose up -d 2>&1 | tail -n 3 | cut -c1-120; for i in $(seq 1 24); do sleep 5; curl -s -m 5 http://127.0.0.1:5300/healthz | grep -q '"worker_ok":true' && break; done; docker compose ps -a --format '{{.Service}}  {{.Status}}'; curl -s -m 10 https://care.signalmesh.dev/healthz; echo; fi; unset C F; unset -f A; fi; echo "== K8 done =="
 ```
+
+### K8 — his paste (read 2026-12-24 12:50 UTC; his words: "Now working. so all work done? … so Trading platform email also work and platform work done")
+
+```text
+its last mail: {"at": "2026-11-24T13:29:38+00:00", "ok": true, "via": "brevo · admin form (database)", "to": "sa…@gmail.com", "subject": "SignalMesh verification email", "detail": "Brevo accepted the mail (HTTP 201)"}
+the key the platform uses: 89 characters · Brevo's answer to it: HTTP 200
+Care's key now: length 89 · Care sends from: (his own address)
+-- the senders Brevo allows --
+(his own address) "active":true (twice)
+backup  Up 56 minutes · db  Up 56 minutes (healthy) · migrate  Exited (0) 7 seconds ago · redis  Up 56 minutes (healthy) · web  Up 7 seconds · worker  Up 7 seconds
+{"worker_ok":true,"worker_age_s":4}
+```
+
+(The `route:` line was not in his paste; the `via` of the last mail says the same: the admin form's database row.)
+
+Read back:
+- THE PLATFORM mails through the key in its DATABASE (admin form), 89 characters, and Brevo accepts that key
+  today (HTTP 200). Its last recorded mail: 24 Nov 13:29 UTC, accepted. A mail since then: none recorded, so a
+  delivered mail of December is NOT SEEN — but the route and the key are sound.
+- The 467-character `BB_BREVO_API_KEY` line in the box's `.env` is NOT USED while the database row exists. It
+  is a dead value that misled K2. Left as it is: nothing of the platform was changed.
+- CARE now holds the working key; his words "Now working": the sign-in code arrived (his word, not a paste).
 
