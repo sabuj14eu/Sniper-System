@@ -59,7 +59,7 @@ and you correct this page in the same commit.
 7. **A secret in chat or in the repo.** Never: `.env`, tokens, passwords, API keys, the Windows box's address, the
    account registry. The only logins that may be written are 52834417 and 52901228.
 8. **A subset of the tests before a commit.** `rm -f .env test_brotherbot.db`, then the FULL `pytest -q`, one
-   process at a time, about 19 minutes here. Last count: 3316 passed, 50 skipped (TA-Lib, not installed), 0 failed (Wed 23 Dec 23:51 UTC, 11 min). On a Saturday 2 FAIL
+   process at a time, about 19 minutes here. Last count: 3316 passed, 50 skipped (TA-Lib, not installed), 0 failed (Thu 24 Dec 13:06 UTC, 10 min, the merged tree). On a Saturday 2 FAIL
    ("OPEN TODAY" 2.4); in the first 90 minutes of a UTC day one fewer passes and one more is skipped. A lower
    count is a finding.
 9. **Half a release.** A release moves FIVE lines together: `app/version.py`, the heading in `docs/CHANGELOG.md`,
