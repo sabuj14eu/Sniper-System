@@ -1,3 +1,104 @@
+## 5.297 — CRYPTO HUNTER TERMINAL: one screen over what Crypto Hunter already holds (a view; nothing decided, nothing written)
+
+**MIGRATION NOTE: none. No table, no column, no row written, moved or deleted; no `.env` key; the `cryptohunter`
+container is not touched (the page lives in the app). A VIEW ONLY: no threshold, gate, score, status, alert or
+engine changes, and nothing here reaches an exchange or an executor.** Built on Shyam's order of 25 Dec 2026, a
+build ordered by name inside the freeze: "ok sir build cryptohunter terminal view. but that terminal should all
+data , card, performance what have in cryptohunter already." Not linked to the SignalMesh Terminal
+(`DESKTOPINTERFACE`): no import, no shared row, no link.
+
+- **The page** `/crypto-hunter/terminal` (menu: CRYPTO HUNTER → Crypto Terminal; closed to a standard account like
+  every other Crypto Hunter page). **Its OWN screen** (his word of 25 Dec: "it should look like indipendent
+  terminal … Not half work", "Similer tradingview"): a full window with a top bar, Market Watch, the chart, the
+  plans and a Toolbox; the dashboard's menu is not on it. Candle chart of the **stored CLOSED candles** of one pair
+  (`ch_candles`, the rows the scanner reads): one chart on 5m / 15m / 1h / 4h / 1d, or the scanner's four
+  timeframes side by side; times are UTC.
+- **The live price** (his word: "Instant drow read only"). The bar that is still FORMING and the price in the top
+  bar come from Binance's public market-data stream (trades, best bid / ask, the candle of each open timeframe),
+  **read by the BROWSER, not by this server**: no key, nothing stored, nothing sent, no cookie of this site. The
+  two addresses are the scanner's own settings (`binance_ws_url`, `binance_base_url`). It is DISPLAY ONLY and says
+  so; the scanner decides on closed bars and nothing reads the stream. Rules the page keeps: the stream opens only
+  when every drawn series is Binance's own (never beside the synthetic test market, never for a pair with no stored
+  candles); a trade moves the forming bar it falls in and never invents a bar or an open; a closed bar the scanner
+  has not stored yet is drawn and labelled NOT STORED YET (read once from Binance's public candle address), and when
+  that reading fails the page says how many bars are NOT DRAWN; a quiet stream reads STALE with its seconds, a
+  closed one RECONNECTING; with the stream off the top bar says "this is the LAST STORED CLOSE, not a live price".
+  No stream is held open behind a hidden tab. One switch ("live bar") turns it off.
+- **Chart tools:** scroll, zoom, fit all, latest, auto / log price scale, magnet crosshair, 300 / 500 / 1000 bars,
+  full screen (Esc leaves it), panels on and off, reset layout. The choice is kept in the browser.
+- **Said on every chart:** source, the newest closed candle's close time, its age, and LIVE / STALE / UNKNOWN by
+  the engine's own rule (age <= timeframe + the YAML's candle grace), the number of bars and the number of GAPS.
+  A gap is counted and left empty. A pair with no stored candles reads "NO STORED CANDLES — nothing is drawn".
+  A synthetic market is labelled TEST DATA. When a reading fails the screen says NOT READ and the chips say so.
+- **The scanner's plans, drawn:** the pair's rows in the newest COMPLETE scan and its newest signals, as stored;
+  a click draws entry, stop, TP1, TP2 as lines, and for a signal marks where it qualified, where the entry was
+  reached and how it ended. Nothing is recomputed.
+- **Lines (display only):** the SignalMesh Terminal's "Indicators" list, copied on his word of 25 Dec ("Take
+  indicator from signalmash all of them sir"): SMA 20, EMA 20, EMA 50, EMA 100, EMA 200; plus volume and the ATR 14
+  value. EMA 20 and EMA 50 are on at first (the scanner's own two), the rest off. Every EMA and the ATR use the
+  arithmetic of `cryptohunter.indicators` kept at every bar (a test holds every bar equal to the engine's
+  function); the Terminal starts its EMA from the first close, so the two screens can differ in the early bars.
+  No gate, score or status reads a line. A line is drawn from the bar where its period exists, never earlier.
+- **Smart Money studies, copied from the Terminal:** S/R, FVG, BOS, CHoCH, Order Blocks, Liquidity (with previous
+  day / week / session highs and lows), Inducement. `cryptohunter/terminal_smc.py` IS the Terminal's `smc.py`
+  (DESKTOPINTERFACE commit `ae89d33`) with the calculation left line for line; only the header and the words that
+  say whose study it is are changed. Nothing is imported from the Terminal: a later change there does not arrive
+  here by itself. The Terminal's own tests of these functions are copied with it (9). Read by one more GET route,
+  `/terminal/smc`, from exactly the stored closed bars the chart draws; computed when asked, kept nowhere. ALL OFF
+  until a person switches one on; "history" also draws what has been used up. A failed reading leaves nothing
+  drawn and says NOT READ. Drawn on the chart's own timeframe only (the Terminal lets each study take another
+  timeframe: NOT copied). No scanner module reads them (a test walks the package).
+- **His crypto package (25 Dec: "EMA 20/50/200, VWAP, RSI 14, ATR 14, Volume confirmation, Open Interest, Funding
+  Rate, Liquidation monitoring, existing BOS, CHoCH, FVG and liquidity"):** the part that SPOT candles can give is
+  built and on at first: EMA 20 / 50 / 200; VWAP of the UTC day (sum of quote volume / sum of base volume, both the
+  exchange's own figures; not drawn before a day's 00:00 bar is in the series, after a missing bar of that day, or
+  on the 1d chart); Wilder's RSI 14 in its own band (a flat series has none); ATR 14; volume with the median of the
+  prior 96 bars, the scanner's own baseline, and RVOL per bar, which on the newest 15m bar is the number the
+  scanner's gate reads. Each band says in words that its scale is not the price axis. Display only: no gate, no
+  score and no plan reads any of it. **NOT BUILT, his decision first: Open Interest, Funding Rate, Liquidations.**
+  They do not exist on SPOT; they are figures of the perpetual-futures market, another data source this package
+  has never read (no line of `cryptohunter/` names one), and not every pair here has a perpetual. Liquidations
+  come only as a live stream of at most one order a second per pair, with no public history: a monitor of it is
+  never the whole of what was liquidated. To be used by the performance engine they must be STORED (new tables, a
+  collector, a schema change); shown from the browser alone they teach the engine nothing.
+- **Plan for the twelve remaining studies on BTC / ETH / SOL (his task of 25 Dec): `docs/CRYPTO_STUDIES_PLAN.md`.**
+  A document only: what each study is in the Terminal's code, what real Binance history says, the test fixed
+  before any result, the phases, and five decisions that are his. Nothing of it is built.
+- **NOT COPIED YET from the Terminal (his "all of them" stands; each is its own verified step):** the pattern
+  studies (Fibonacci extension, anchored VWAP, Wolfe wave, Elliott wave, volume profile, swing setups, ZigZag),
+  gaps, chart read, the daily forecast and ranking, strategies 1 to 5, and the Brother Sniper recalculation.
+  The Terminal RECORDS some of these as forecasts in its own journal; here that would be a new table, his decision. Strategies 6 and 7 and ONH / ONL are written for US indices and the New York
+  cash session; whether they have a meaning on a 24-hour crypto pair is his decision.
+- **All existing data, cards and performance:** nine tabs (Screener, Cards, Signals, Performance, Alerts, Universe,
+  Investment, Runs, Settings). Each tab reads the existing page FROM ITS OWN ROUTE and shows it under the chart, so
+  a number in the terminal is the number on its page. A link to a candidate or a signal opens it in the tab and
+  moves the chart to that pair with its plan drawn. A POST form (settings, a thesis) goes to its own page, as before.
+- **Code:** `cryptohunter/terminal.py` (read model, no write), `cryptohunter/terminal_smc.py` (the copied studies),
+  four GET routes in `app/routers/crypto_hunter.py` (`/terminal`, `/terminal/data`, `/terminal/smc`,
+  `/terminal/watchlist`), `app/templates/dash/cryptohunter/terminal.html` (a
+  whole document: it does not extend the dashboard base). The only edits to existing files: one menu line in
+  `dash/_base.html` and one attribute (`data-ch-strip`) on the strip.
+- **Chart drawing library:** TradingView Lightweight Charts 4.2.3 (open source, Apache-2.0), ONE file served from
+  this server (`app/static/vendor/`, pinned by sha256 in a test, licence beside it); the licence asks for a credit
+  link, which is on the page. The page loads no new script from outside. What a browser on this page reaches
+  outside this server: the dashboard's own style script, and Binance's two public market-data addresses above.
+- **Cost on the box:** one request per minute per open terminal while its tab is looked at (indexed reads of at
+  most 1,400 candle rows per timeframe, 700 as the page asks), and one page read when a tab is opened.
+- **Full run, 25 Dec 22:18 to 22:27 UTC, one process (the tree that was merged):** 3345 passed, 1 failed, 50 skipped (earlier steps of this
+  release: 3327 and 3342 passed, the same one failed). The one failure,
+  `tests/test_platform_5128.py::test_every_page_is_measured_where_the_data_is`, is NOT of this build: it fails the
+  same way on the untouched head `a4bb596` in this window's environment (fastapi 0.168.5, starlette 1.11.2;
+  nothing is pinned) — `scripts/page_timing.pages` finds one route there. Not fixed here. Which fastapi the box
+  runs: NOT SEEN.
+- **Tests:** `tests/test_crypto_hunter_5297_terminal.py` (18) and `tests/test_crypto_hunter_5297_terminal_smc.py` (12). **NOT TESTED by a machine:** the page's JavaScript.
+  It was exercised in a headless browser against a synthetic market (both layouts, the tabs, the tools, the seven
+  studies, a pair with no candles) and, for the live part, against a STAND-IN stream made in the test browser (no browser error).
+  **NOT SEEN, and it cannot be seen from this window (Binance is not reachable from it):** the page on the box with
+  real Binance candles; a real message of the stream; whether Binance's public candle address answers a browser on
+  another site (if it does not, the page says "NOT DRAWN" for those bars and the rest works).
+- **State when written (2026-12-25 20:28 UTC):** a DRAFT pull request against `claude/quirky-davinci-8wvfxd`. Not merged, not on
+  the box, no update block given (LIVE BEFORE COMMAND: S0 is read first).
+
 ## 5.296 — THE ALERT SAYS WHERE A RED IS GOING: an outlook read from the platform's own stored rows
 
 **MIGRATION NOTE: none. No table, no column, no row moved or deleted; `alert_messages.kind` gains the word

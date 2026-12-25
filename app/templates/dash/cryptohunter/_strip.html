@@ -2,7 +2,7 @@
 {# The header strip every Crypto Hunter page carries. Seven things kept APART: service health · last scan status ·
    market-data freshness · latest signal time · last completed candle · order-book freshness · configuration version. #}
 {% set h = health %}
-<div class="bg-slate-900 border border-amber-900/40 rounded-xl px-4 py-3 mb-5 text-xs text-slate-400 flex flex-wrap items-center gap-x-5 gap-y-2">
+<div data-ch-strip="1" class="bg-slate-900 border border-amber-900/40 rounded-xl px-4 py-3 mb-5 text-xs text-slate-400 flex flex-wrap items-center gap-x-5 gap-y-2">
   <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30" title="Crypto Hunter is a research scanner over Binance SPOT public data. No code path here can place, modify, cancel or transmit an order.">🪙 CRYPTO HUNTER · RESEARCH — NON-EXECUTABLE</span>
   <span title="SERVICE HEALTH: aged from the service's own heartbeats; never asked of the service"><span class="text-slate-500">Service</span> {{ chip(h.service.state) }}
     {% if h.service.detail %}<span class="text-slate-500">{{ h.service.detail }}</span>{% endif %}
