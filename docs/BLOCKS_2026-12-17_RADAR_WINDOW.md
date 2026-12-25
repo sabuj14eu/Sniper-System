@@ -886,3 +886,33 @@ Read back against what was written before the run:
   (GER40: Monday 28 Dec). If it is still RED after GER40 has traded on 28 Dec, it is a real fault.
   The newest GER40 bar itself was NOT READ.
 
+## BLOCK U9 — WRITES (filed 2026-12-25 22:18 UTC, after his S0 paste of 25 Dec, box clock 22:14:16 UTC, and his word "So if done then Merge")
+
+What his S0 paste showed: branch `claude/quirky-davinci-8wvfxd`, head `d014c3b`, app 5.296 sweeper 5.296, six
+containers Up, 20 watchers with 17 GREEN (`shared_signal_ids` AMBER and `mt5_outside_witness` RED are the standing
+rows; `candle_freshness` RED "no 15m candles: AAPL 5h, ANT 5h, AUDUSD 5h, DXY 6h, EURGBP 5h, EURJPY 5h, EURUSD 5h,
+GBPJPY 5h": 25 December, the day the note above expected more symbols), the newest comparison `missing 0`, the
+off-server receipt naming the backup of 24 Dec 22:22 with the same sha256, Traceback 0 and 0, 80G free.
+
+Updates the box from 5.296 to 5.297 (the Crypto Hunter terminal: one page, four GET routes, one vendored chart
+library; no schema change, no new table, no new column). It RESTARTS `app` AND `sweeper` together and nothing else;
+the `cryptohunter` container is NOT rebuilt (no scanner module changed; the two new files are read by `app` only).
+It reads the branch and the running version itself and stops when one is not what it expects; after the pull it
+stops unless `app/version.py` says 5.297. Part 2 only reads. Tried on the stand-in (fake `docker`, `git` and
+`sleep`; part 2 run for real against this tree on a local port with the synthetic scratch database): the good
+path, a box already on 5.297, a wrong branch, a box on 5.295, a pull that did not bring 5.297, a build that
+fails; in the four wrong cases nothing was built or started. NOT tried there: Postgres, a real build, a real
+restart, real Binance candles. It hides: lines cut at 330 characters, at most 40 lines of part 2, Traceback as
+a count.
+
+Correct output: `app 5.297  sweeper 5.297`; the four terminal routes `-> 302 to /login?next=…` (a 404 means the
+running image is not 5.297); the chart library `-> 200  163684 bytes sha256 c7dda807…f23540`; `watchers 20` with
+the same rows that are not GREEN as in his S0 paste; the two `binance.vision` addresses; for BTCUSDT, ETHUSDT and
+SOLUSDT a line whose `source` is `binance`, `test data False`, `LIVE` (a pair the scanner does not store reads
+`drawn 0 | source NONE | … UNKNOWN`: that is an answer, not a fault); Traceback 0 and 0; the last line
+`== U9 done ==`. What the block cannot show: the page in his browser, and the live price, which his browser
+reads from Binance by itself.
+
+```bash
+cd /srv/brotherbot && echo "== U9: update the box to 5.297 (RESTARTS app AND sweeper together; nothing else) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.296" ] || [ "$v" = "5.297" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.297"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the terminal's routes asked WITHOUT a login, the watchers, and what the terminal reads (READ-ONLY) --" ; docker compose exec -T app python -c $'import hashlib, urllib.error, urllib.request\nfrom collections import Counter\nfrom datetime import datetime, timezone\nfrom app.database import SessionLocal\nfrom app.models.platform import EngineeringCheck\nfrom cryptohunter.models import ChCandle\nfrom cryptohunter.terminal import chart, live_addresses, smc\nclass NoRedirect(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\nop = urllib.request.build_opener(NoRedirect)\nfor path in ("/crypto-hunter/terminal", "/crypto-hunter/terminal/data?symbol=BTCUSDT", "/crypto-hunter/terminal/smc?symbol=BTCUSDT&tf=15m", "/crypto-hunter/terminal/watchlist", "/static/vendor/lightweight-charts-4.2.3.standalone.production.js"):\n    try:\n        r = op.open("http://127.0.0.1:8000" + path, timeout=30)\n        code, body, loc = r.status, r.read(), ""\n    except urllib.error.HTTPError as e:\n        code, body, loc = e.code, b"", str(e.headers.get("location") or "")\n    except Exception as e:\n        code, body, loc = "NOT READ " + type(e).__name__, b"", str(e)[:80]\n    print("  GET", path, "->", code, ("to " + loc) if loc else "", (str(len(body)) + " bytes sha256 " + hashlib.sha256(body).hexdigest()) if path.endswith(".js") else "")\ndb = SessionLocal()\ntry:\n    rows = db.query(EngineeringCheck).order_by(EngineeringCheck.name).all()\n    c = Counter(r.status for r in rows)\n    print("watchers", len(rows), "·", "  ".join(k + " " + str(c[k]) for k in ("GREEN", "AMBER", "RED", "UNKNOWN") if c[k]))\n    for r in rows:\n        if r.status != "GREEN":\n            print("  ", r.name, "|", r.status, "| ran", str(r.last_run_at)[:19], "|", str(r.detail or "")[:200])\n    now = datetime.now(timezone.utc)\n    ws, rest = live_addresses()\n    print("addresses the page hands to the browser for the live price: stream", ws or "NONE", "· candles", rest or "NONE")\n    for sym in ("BTCUSDT", "ETHUSDT", "SOLUSDT"):\n        ch = chart(db, sym, "15m", now, 300)\n        s = smc(db, sym, "15m", now, 300)\n        f = ch.get("freshness") or {}\n        print("  ", sym, "15m | stored rows", db.query(ChCandle).filter_by(symbol=sym, tf="15m").count(), "| drawn", ch["n"], "| source", ch["source"] or "NONE", "| test data", ch["test_data"], "| last close", str(ch.get("last_close"))[:16], "|", f.get("state"), "age", f.get("age_min"), "min | gaps", ch["gaps"], "| RSI points", len(ch["rsi"]), "| VWAP points", len(ch["lines"]["vwap"]), "| smart money", s.get("state"), "on", s.get("bars_used"), "bars")\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-330 | tail -n 40 ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "== U9 done ==" ; }
+```

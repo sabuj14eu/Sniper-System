@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.297
-Last checked: 2026-12-25 22:10 UTC, terminal window: 5.297 (Crypto Hunter terminal) is NOT on the box; the box ran 5.296 (U8).
+Last checked: 2026-12-25 22:18 UTC, terminal window: 5.297 (Crypto Hunter terminal), his "Merge" 25 Dec, U9 filed, NOT on the box (S0: 5.296).
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
