@@ -61,6 +61,9 @@ data , card, performance what have in cryptohunter already." Not linked to the S
   come only as a live stream of at most one order a second per pair, with no public history: a monitor of it is
   never the whole of what was liquidated. To be used by the performance engine they must be STORED (new tables, a
   collector, a schema change); shown from the browser alone they teach the engine nothing.
+- **Plan for the twelve remaining studies on BTC / ETH / SOL (his task of 25 Dec): `docs/CRYPTO_STUDIES_PLAN.md`.**
+  A document only: what each study is in the Terminal's code, what real Binance history says, the test fixed
+  before any result, the phases, and five decisions that are his. Nothing of it is built.
 - **NOT COPIED YET from the Terminal (his "all of them" stands; each is its own verified step):** the pattern
   studies (Fibonacci extension, anchored VWAP, Wolfe wave, Elliott wave, volume profile, swing setups, ZigZag),
   gaps, chart read, the daily forecast and ranking, strategies 1 to 5, and the Brother Sniper recalculation.
@@ -81,7 +84,7 @@ data , card, performance what have in cryptohunter already." Not linked to the S
   outside this server: the dashboard's own style script, and Binance's two public market-data addresses above.
 - **Cost on the box:** one request per minute per open terminal while its tab is looked at (indexed reads of at
   most 1,400 candle rows per timeframe, 700 as the page asks), and one page read when a tab is opened.
-- **Full run, 25 Dec 21:28 to 21:37 UTC, one process:** 3345 passed, 1 failed, 50 skipped (earlier steps of this
+- **Full run, 25 Dec 21:59 to 22:09 UTC, one process:** 3345 passed, 1 failed, 50 skipped (earlier steps of this
   release: 3327 and 3342 passed, the same one failed). The one failure,
   `tests/test_platform_5128.py::test_every_page_is_measured_where_the_data_is`, is NOT of this build: it fails the
   same way on the untouched head `a4bb596` in this window's environment (fastapi 0.168.5, starlette 1.11.2;
