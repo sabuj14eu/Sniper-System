@@ -302,7 +302,7 @@ TERMINAL_TABS = (("screener", "Screener", ""), ("cards", "Cards", "/cards"), ("s
 @router.get(PREFIX + "/terminal", response_class=HTMLResponse)
 def terminal_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     from cryptohunter import WITNESSES
-    from cryptohunter.terminal import ATR_PERIOD, INDICATORS, SMC_STUDIES, TIMEFRAMES, clean_symbol, symbol_of_signal, watchlist
+    from cryptohunter.terminal import ATR_PERIOD, INDICATORS, RSI_PERIOD, RVOL_BASE, SMC_STUDIES, TIMEFRAMES, clean_symbol, symbol_of_signal, watchlist
 
     p = request.query_params
     wl = watchlist(db, _now())
@@ -313,7 +313,7 @@ def terminal_page(request: Request, db: Session = Depends(get_db), user: User = 
 
     ws_url, rest_url = live_addresses()
     return _page(request, db, user, "terminal", "ch_terminal", wl=wl, symbol=symbol, tf=tf, signal_id=signal_id, timeframes=TIMEFRAMES, tabs=TERMINAL_TABS,
-                 indicators=INDICATORS, atr_period=ATR_PERIOD, ws_url=ws_url, rest_url=rest_url, smc_studies=SMC_STUDIES)
+                 indicators=INDICATORS, atr_period=ATR_PERIOD, ws_url=ws_url, rest_url=rest_url, smc_studies=SMC_STUDIES, rsi_period=RSI_PERIOD, rvol_base=RVOL_BASE)
 
 
 @router.get(PREFIX + "/terminal/data")

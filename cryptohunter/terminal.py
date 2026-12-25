@@ -33,15 +33,19 @@ from sqlalchemy.orm import Session
 
 from cryptohunter import MARKET, SYSTEM
 from cryptohunter.clock import TF_MINUTES, aware, candle_close
-from cryptohunter.indicators import true_range
+from cryptohunter.indicators import median_quote_volume, true_range
 from cryptohunter.models import ChCandidate, ChCandle, ChSignal, ChSignalEvent
 
 RULE = "crypto_hunter-terminal-v1"
 TIMEFRAMES = ("5m", "15m", "1h", "4h", "1d")        # what ch_candles stores
 ATR_PERIOD = 14
-# id, label, kind, period, colour, on by default. The Terminal's five, in its order; the engine's two are on.
+RSI_PERIOD = 14
+RVOL_BASE = 96                                      # the scanner's own baseline: the median of the prior 96 bars (its rule reads the 15m)
+# id, label, kind, period, colour, on by default. The Terminal's five in its order, then VWAP. On at first: Shyam's
+# crypto package of 25 Dec 2026 (EMA 20 / 50 / 200, VWAP; RSI 14, ATR 14 and volume are beside them, not in this list).
 INDICATORS = (("sma20", "SMA 20", "sma", 20, "#eab308", False), ("ema20", "EMA 20", "ema", 20, "#38bdf8", True), ("ema50", "EMA 50", "ema", 50, "#f472b6", True),
-              ("ema100", "EMA 100", "ema", 100, "#a78bfa", False), ("ema200", "EMA 200", "ema", 200, "#fb923c", False))
+              ("ema100", "EMA 100", "ema", 100, "#a78bfa", False), ("ema200", "EMA 200", "ema", 200, "#fb923c", True),
+              ("vwap", "VWAP", "vwap", 0, "#e2e8f0", True))
 DEFAULT_BARS, MAX_BARS = 300, 1000
 WARMUP = 400                                        # extra bars read before the window, so a long average has bars to start from
 DEFAULT_GRACE_MIN = 3.0                             # families.compute_metrics' default; the tracked YAML overrides it
@@ -153,6 +157,60 @@ def sma_series(values: list[float], n: int) -> list[float | None]:
     return out
 
 
+def _rsi(gain: float, loss: float) -> float | None:
+    if gain == 0 and loss == 0:
+        return None                                 # a flat series has no RSI: not 50, not 100
+    return 100.0 if loss == 0 else 100.0 - 100.0 / (1.0 + gain / loss)
+
+
+def rsi_series(values: list[float], n: int = RSI_PERIOD) -> list[float | None]:
+    """Wilder's RSI at every bar: the first average gain and loss are the plain means of the first n changes, then
+    each is smoothed by (previous * (n - 1) + this) / n. None until n changes exist."""
+    out: list[float | None] = [None] * len(values)
+    if n <= 0 or len(values) <= n:
+        return out
+    gain = sum(max(values[i] - values[i - 1], 0.0) for i in range(1, n + 1)) / n
+    loss = sum(max(values[i - 1] - values[i], 0.0) for i in range(1, n + 1)) / n
+    out[n] = _rsi(gain, loss)
+    for i in range(n + 1, len(values)):
+        d = values[i] - values[i - 1]
+        gain, loss = (gain * (n - 1) + max(d, 0.0)) / n, (loss * (n - 1) + max(-d, 0.0)) / n
+        out[i] = _rsi(gain, loss)
+    return out
+
+
+def vwap_series(candles: list, tf: str) -> list[float | None]:
+    """The UTC-day VWAP at every bar: sum of quote volume / sum of base volume since 00:00 UTC. Both volumes are the
+    exchange's own, so this is the traded average itself, not a typical-price estimate. It is not drawn where it would
+    be false: None until a day's first bar (00:00 UTC) is in the series, None for the rest of a day once a bar of that
+    day is missing or has no volume, and None on the 1d chart (one bar is the whole day)."""
+    out: list[float | None] = [None] * len(candles)
+    if tf == "1d" or tf not in TF_MINUTES:
+        return out
+    step, quote, base, whole, prev = TF_MINUTES[tf] * 60, 0.0, 0.0, False, None
+    for i, c in enumerate(candles):
+        t = _epoch(c.open_time)
+        if t % 86400 == 0:
+            quote, base, whole = 0.0, 0.0, True
+        elif prev is None or t - prev != step:
+            whole = False
+        prev = t
+        if whole and (c.quote_volume is None or c.volume is None or c.volume < 0 or c.quote_volume < 0):
+            whole = False
+        if not whole:
+            continue
+        quote, base = quote + c.quote_volume, base + c.volume
+        if base > 0:
+            out[i] = quote / base
+    return out
+
+
+def volume_median_series(candles: list, n: int = RVOL_BASE) -> list[float | None]:
+    """At every bar, the median quote volume of the PRIOR n bars by the scanner's own function (`median_quote_volume`:
+    the baseline of its relative-volume gate). The bar itself is not in its own baseline."""
+    return [median_quote_volume(candles[:i], n) for i in range(len(candles))]
+
+
 def atr_series(candles: list, n: int = ATR_PERIOD) -> list[float | None]:
     """`indicators.atr` (Wilder) kept at every bar. None until n+1 candles exist."""
     out: list[float | None] = [None] * len(candles)
@@ -182,7 +240,7 @@ def chart(db: Session, symbol: str, tf: str, now: datetime, bars: int = DEFAULT_
     now = aware(now)
     bars = max(1, min(int(bars or DEFAULT_BARS), MAX_BARS))
     base = {"rule": RULE, "system": SYSTEM, "market": MARKET, "executable": False, "symbol": symbol, "tf": tf, "as_of": now.isoformat(), "note": NOTE,
-            "candles": [], "lines": {i[0]: [] for i in INDICATORS}, "atr": [], "atr_last": None, "n": 0, "gaps": 0, "source": "", "sources": [],
+            "candles": [], "lines": {i[0]: [] for i in INDICATORS}, "rsi": [], "vol_median": [], "atr": [], "atr_last": None, "n": 0, "gaps": 0, "source": "", "sources": [],
             "last_close": None, "test_data": False}
     if tf not in TIMEFRAMES or not symbol:
         return {**base, "freshness": {"state": "UNKNOWN", "age_min": None, "limit_min": None},
@@ -195,7 +253,8 @@ def chart(db: Session, symbol: str, tf: str, now: datetime, bars: int = DEFAULT_
     if not rows:
         return {**base, "freshness": freshness(None, tf, now, grace_min(cfg))}
     closes = [r.close for r in rows]
-    l_all = {i[0]: (sma_series if i[2] == "sma" else ema_series)(closes, i[3]) for i in INDICATORS}
+    l_all = {i[0]: vwap_series(rows, tf) if i[2] == "vwap" else (sma_series if i[2] == "sma" else ema_series)(closes, i[3]) for i in INDICATORS}
+    rsi_all, med_all = rsi_series(closes, RSI_PERIOD), volume_median_series(rows, RVOL_BASE)
     a_all = atr_series(rows, ATR_PERIOD)
     cut = max(0, len(rows) - bars)
     shown = rows[cut:]
@@ -204,9 +263,12 @@ def chart(db: Session, symbol: str, tf: str, now: datetime, bars: int = DEFAULT_
     last_close = candle_close(shown[-1].open_time, tf)
     return {**base,
             "candles": [{"time": _epoch(r.open_time), "open": r.open, "high": r.high, "low": r.low, "close": r.close,
-                         "volume": r.quote_volume if r.quote_volume is not None else None} for r in shown],
+                         "volume": r.quote_volume if r.quote_volume is not None else None,
+                         "rvol": round(r.quote_volume / m, 3) if m and r.quote_volume is not None else None} for r, m in zip(shown, med_all[cut:])],
             "lines": {k: [{"time": _epoch(r.open_time), "value": v} for r, v in zip(shown, line[cut:]) if v is not None] for k, line in l_all.items()},
             "atr": [{"time": _epoch(r.open_time), "value": v} for r, v in zip(shown, a_all[cut:]) if v is not None],
+            "rsi": [{"time": _epoch(r.open_time), "value": v} for r, v in zip(shown, rsi_all[cut:]) if v is not None],
+            "vol_median": [{"time": _epoch(r.open_time), "value": v} for r, v in zip(shown, med_all[cut:]) if v is not None],
             "atr_last": a_all[-1], "n": len(shown), "gaps": gaps, "source": shown[-1].source or "", "sources": sources,
             "test_data": "synthetic" in sources, "last_close": last_close.isoformat(), "first_open": _iso(shown[0].open_time),
             "freshness": freshness(last_close, tf, now, grace_min(cfg))}

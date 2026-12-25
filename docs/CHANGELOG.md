@@ -48,6 +48,19 @@ data , card, performance what have in cryptohunter already." Not linked to the S
   until a person switches one on; "history" also draws what has been used up. A failed reading leaves nothing
   drawn and says NOT READ. Drawn on the chart's own timeframe only (the Terminal lets each study take another
   timeframe: NOT copied). No scanner module reads them (a test walks the package).
+- **His crypto package (25 Dec: "EMA 20/50/200, VWAP, RSI 14, ATR 14, Volume confirmation, Open Interest, Funding
+  Rate, Liquidation monitoring, existing BOS, CHoCH, FVG and liquidity"):** the part that SPOT candles can give is
+  built and on at first: EMA 20 / 50 / 200; VWAP of the UTC day (sum of quote volume / sum of base volume, both the
+  exchange's own figures; not drawn before a day's 00:00 bar is in the series, after a missing bar of that day, or
+  on the 1d chart); Wilder's RSI 14 in its own band (a flat series has none); ATR 14; volume with the median of the
+  prior 96 bars, the scanner's own baseline, and RVOL per bar, which on the newest 15m bar is the number the
+  scanner's gate reads. Each band says in words that its scale is not the price axis. Display only: no gate, no
+  score and no plan reads any of it. **NOT BUILT, his decision first: Open Interest, Funding Rate, Liquidations.**
+  They do not exist on SPOT; they are figures of the perpetual-futures market, another data source this package
+  has never read (no line of `cryptohunter/` names one), and not every pair here has a perpetual. Liquidations
+  come only as a live stream of at most one order a second per pair, with no public history: a monitor of it is
+  never the whole of what was liquidated. To be used by the performance engine they must be STORED (new tables, a
+  collector, a schema change); shown from the browser alone they teach the engine nothing.
 - **NOT COPIED YET from the Terminal (his "all of them" stands; each is its own verified step):** the pattern
   studies (Fibonacci extension, anchored VWAP, Wolfe wave, Elliott wave, volume profile, swing setups, ZigZag),
   gaps, chart read, the daily forecast and ranking, strategies 1 to 5, and the Brother Sniper recalculation.
@@ -68,13 +81,13 @@ data , card, performance what have in cryptohunter already." Not linked to the S
   outside this server: the dashboard's own style script, and Binance's two public market-data addresses above.
 - **Cost on the box:** one request per minute per open terminal while its tab is looked at (indexed reads of at
   most 1,400 candle rows per timeframe, 700 as the page asks), and one page read when a tab is opened.
-- **Full run, 25 Dec 21:11 to 21:21 UTC, one process:** 3342 passed, 1 failed, 50 skipped (the first part alone, 20:44
-  UTC: 3327 passed, 1 failed). The one failure,
+- **Full run, 25 Dec 21:28 to 21:37 UTC, one process:** 3345 passed, 1 failed, 50 skipped (earlier steps of this
+  release: 3327 and 3342 passed, the same one failed). The one failure,
   `tests/test_platform_5128.py::test_every_page_is_measured_where_the_data_is`, is NOT of this build: it fails the
   same way on the untouched head `a4bb596` in this window's environment (fastapi 0.168.5, starlette 1.11.2;
   nothing is pinned) — `scripts/page_timing.pages` finds one route there. Not fixed here. Which fastapi the box
   runs: NOT SEEN.
-- **Tests:** `tests/test_crypto_hunter_5297_terminal.py` (15) and `tests/test_crypto_hunter_5297_terminal_smc.py` (12). **NOT TESTED by a machine:** the page's JavaScript.
+- **Tests:** `tests/test_crypto_hunter_5297_terminal.py` (18) and `tests/test_crypto_hunter_5297_terminal_smc.py` (12). **NOT TESTED by a machine:** the page's JavaScript.
   It was exercised in a headless browser against a synthetic market (both layouts, the tabs, the tools, the seven
   studies, a pair with no candles) and, for the live part, against a STAND-IN stream made in the test browser (no browser error).
   **NOT SEEN, and it cannot be seen from this window (Binance is not reachable from it):** the page on the box with

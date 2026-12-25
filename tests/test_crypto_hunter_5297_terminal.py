@@ -76,8 +76,8 @@ def test_the_ema_and_atr_lines_equal_the_engines_own_functions_at_every_bar():
     closes = [100 + ((i * 37) % 23) * 0.7 - (i % 5) * 1.3 for i in range(140)]
     candles = [SimpleNamespace(high=c + 1 + (i % 3) * 0.4, low=c - 1 - (i % 4) * 0.3, close=c) for i, c in enumerate(closes)]
     assert [(i[0], i[2], i[3]) for i in INDICATORS] == [("sma20", "sma", 20), ("ema20", "ema", 20), ("ema50", "ema", 50), ("ema100", "ema", 100),
-                                                        ("ema200", "ema", 200)]                 # the Terminal's five, in its order
-    assert [i[0] for i in INDICATORS if i[5]] == ["ema20", "ema50"]                               # on by default: the scanner's own two
+                                                        ("ema200", "ema", 200), ("vwap", "vwap", 0)]   # the Terminal's five in its order, then VWAP
+    assert [i[0] for i in INDICATORS if i[5]] == ["ema20", "ema50", "ema200", "vwap"]             # on at first: his crypto package of 25 Dec
     sma = sma_series(closes, 20)
     assert sma[:19] == [None] * 19 and all(sma[i] == pytest.approx(sum(closes[i - 19:i + 1]) / 20, rel=1e-12) for i in range(19, len(closes)))
     for n in (20, 50, 100):
@@ -118,7 +118,7 @@ def test_the_chart_draws_stored_closed_candles_only_and_says_their_freshness(sca
         assert datetime.fromisoformat(c["last_close"]).timestamp() == times[-1] + TF_MINUTES[tf] * 60
     live = chart(db, "BTCUSDT", "5m", NOW)
     assert live["freshness"]["state"] == "LIVE" and live["gaps"] == 0
-    assert set(live["lines"]) == {"sma20", "ema20", "ema50", "ema100", "ema200"}
+    assert set(live["lines"]) == {"sma20", "ema20", "ema50", "ema100", "ema200", "vwap"}
     bar_times = {b["time"] for b in live["candles"]}
     assert live["lines"]["ema20"] and all(pt["time"] in bar_times for line in live["lines"].values() for pt in line)     # a line never has a point without a bar
     from cryptohunter.indicators import ema
@@ -398,3 +398,80 @@ def test_the_smart_money_route_reads_and_changes_nothing(scanned, user_client, c
     for path in (ROOT / "cryptohunter").glob("*.py"):
         if path.name not in ("terminal.py", "terminal_smc.py"):
             assert "terminal_smc" not in path.read_text() and "from cryptohunter.terminal" not in path.read_text() and "from .terminal" not in path.read_text(), path.name
+
+
+# ── his crypto package: VWAP, RSI 14, volume confirmation — each from the stored closed bars alone ─────────────
+
+def _bars(n, tf_min=15, start=datetime(2026, 10, 20, 0, 0, tzinfo=timezone.utc), price=lambda i: 100.0 + i, vol=lambda i: 10.0 + i % 7):
+    return [SimpleNamespace(open_time=start + timedelta(minutes=tf_min * i), open=price(i), high=price(i) + 1, low=price(i) - 1, close=price(i),
+                            volume=vol(i), quote_volume=vol(i) * price(i), source="t") for i in range(n)]
+
+
+def test_rsi_is_wilders_at_every_bar_and_a_flat_series_has_none():
+    from cryptohunter.terminal import rsi_series
+
+    import random
+    rnd = random.Random(5)
+    closes = [100.0]
+    for _ in range(400):
+        closes.append(closes[-1] * (1 + rnd.uniform(-0.01, 0.01)))
+    out = rsi_series(closes, 14)
+    assert out[:14] == [None] * 14 and all(v is not None and 0.0 <= v <= 100.0 for v in out[14:])
+    # an independent writing of the same definition: seed = plain means of the first 14 changes, then alpha = 1/14
+    ch = [closes[i] - closes[i - 1] for i in range(1, len(closes))]
+    up, dn = [max(c, 0.0) for c in ch], [max(-c, 0.0) for c in ch]
+    au, ad = sum(up[:14]) / 14, sum(dn[:14]) / 14
+    want = {14: 100 - 100 / (1 + au / ad)}
+    for k in range(14, len(ch)):
+        au, ad = au + (up[k] - au) / 14, ad + (dn[k] - ad) / 14
+        want[k + 1] = 100 - 100 / (1 + au / ad)
+    assert all(out[i] == pytest.approx(w, rel=1e-9) for i, w in want.items())
+    assert rsi_series([float(i) for i in range(40)], 14)[14:] == [100.0] * 26          # only gains
+    assert rsi_series([float(-i) for i in range(40)], 14)[14:] == [0.0] * 26           # only losses
+    assert rsi_series([7.0] * 40, 14) == [None] * 40                                    # flat: no RSI, not 50 and not 100
+    assert rsi_series([1.0] * 14, 14) == [None] * 14 and rsi_series([], 14) == []
+
+
+def test_vwap_is_the_days_traded_average_and_is_not_drawn_where_it_would_be_false():
+    from cryptohunter.terminal import vwap_series
+
+    bars = _bars(96 * 2 + 10)                                       # two whole UTC days of 15m bars and ten bars of a third
+    v = vwap_series(bars, "15m")
+    for i in (0, 1, 57, 95, 96, 150, 191, 192, 201):
+        day0 = i - i % 96
+        want = sum(b.quote_volume for b in bars[day0:i + 1]) / sum(b.volume for b in bars[day0:i + 1])
+        assert v[i] == pytest.approx(want, rel=1e-12), i
+    assert v[96] == pytest.approx(bars[96].close, rel=1e-12)                             # it starts again at 00:00 UTC
+    # a series that begins in the middle of a day: nothing until the next 00:00 UTC, because the day's start was not read
+    late = vwap_series(bars[40:], "15m")
+    assert late[:56] == [None] * 56 and late[56] is not None
+    # a missing bar: the rest of that day is not drawn, the next day is
+    holed = bars[:120] + bars[121:]
+    h = vwap_series(holed, "15m")
+    assert h[119] is not None and all(x is None for x in h[120:191]) and h[191] is not None and holed[191].open_time.hour == 0
+    # a bar with no volume figure: the same
+    bars[10].quote_volume = None
+    assert vwap_series(bars, "15m")[9] is not None and all(x is None for x in vwap_series(bars, "15m")[10:96]) and vwap_series(bars, "15m")[96] is not None
+    assert vwap_series(_bars(30, tf_min=1440), "1d") == [None] * 30 and vwap_series(bars, "3m") == [None] * len(bars)
+
+
+def test_volume_confirmation_is_the_scanners_own_baseline(scanned):
+    from cryptohunter.indicators import median_quote_volume
+    from cryptohunter.models import ChCandle
+    from cryptohunter.terminal import RVOL_BASE, chart, volume_median_series
+
+    db, _ = scanned
+    assert RVOL_BASE == 96                                                               # config/crypto_hunter.yaml: rvol_baseline_candles_15m
+    c = chart(db, "BTCUSDT", "15m", NOW, 300)
+    rows = db.query(ChCandle).filter_by(symbol="BTCUSDT", tf="15m").filter(ChCandle.open_time <= NOW - timedelta(minutes=15)).order_by(ChCandle.open_time).all()
+    med = median_quote_volume(rows[:-1], 96)                                             # exactly what families.metrics divides by
+    assert c["vol_median"][-1]["value"] == pytest.approx(med, rel=1e-12) and c["vol_median"][-1]["time"] == c["candles"][-1]["time"]
+    assert c["candles"][-1]["rvol"] == round(rows[-1].quote_volume / med, 3)
+    m = volume_median_series(rows, 96)
+    assert m[0] is None and m[47] is None and m[48] is not None                          # the scanner's floor: half the baseline, never fewer
+    assert all(b["rvol"] is None or b["rvol"] >= 0 for b in c["candles"])
+    assert c["rsi"] and c["rsi"][-1]["time"] == c["candles"][-1]["time"] and 0 <= c["rsi"][-1]["value"] <= 100
+    times = {b["time"] for b in c["candles"]}
+    assert all(pt["time"] in times for k in ("rsi", "vol_median", "atr") for pt in c[k])
+    src = TEMPLATE.read_text()
+    assert "on stored closed bars only" in src and 'data-show="rsi"' in src and "volume + median" in src

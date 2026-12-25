@@ -46,6 +46,7 @@
   .t-pane-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 4px 8px; font-size: 11px; color: #8b93a5; border-bottom: 1px solid #1c2230; }
   .t-box { position: relative; flex: 1 1 auto; min-height: 0; } .t-abs { position: absolute; inset: 0; }
   .t-legend { position: absolute; left: 8px; top: 6px; z-index: 4; pointer-events: none; font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-shadow: 0 0 3px #131722, 0 0 3px #131722; }
+  .t-band { position: absolute; left: 8px; z-index: 4; pointer-events: none; font: 10px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #7d8597; text-shadow: 0 0 3px #131722, 0 0 3px #131722; }
   .t-legend .t-sym { color: #fff; font-weight: 600; margin-right: 8px; }
   .t-veil { position: absolute; inset: 0; z-index: 5; pointer-events: none; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 24px; color: #9aa0ae; }
   .t-side { width: 292px; flex: none; border-left: 1px solid #262c3a; background: #131722; overflow: auto; padding: 8px 10px; font-size: 12px; }
@@ -104,11 +105,12 @@
     <span class="t-grp" title="how many stored closed bars are read"><select id="cht-bars" class="t-sel" aria-label="Bars loaded"><option value="300">300 bars</option><option value="500">500 bars</option><option value="1000">1000 bars</option></select></span>
     <label title="draw the bar that is still forming, from Binance's public market-data stream, in this browser (display only — the scanner decides on closed bars, and nothing of it is stored)"><input type="checkbox" data-show="live"> live bar</label>
     <label title="the scanner's stored entry, stop and targets of the plan chosen on the right, and where a signal qualified, was reached and ended"><input type="checkbox" data-show="plan"> plan lines</label>
-    <label title="quote volume (USDT) per bar"><input type="checkbox" data-show="volume"> volume</label>
+    <label title="quote volume (USDT) per bar, with the median of the prior {{ rvol_base }} bars as a line: the scanner's own baseline for relative volume (its gate reads the 15m). RVOL of a bar = its volume / that median."><input type="checkbox" data-show="volume"> volume + median</label>
+    <label title="Wilder's RSI {{ rsi_period }} of the stored closed bars, in its own band under the chart, with lines at 70 and 30. Display only."><input type="checkbox" data-show="rsi"> RSI {{ rsi_period }}</label>
     <span class="t-grp"><button type="button" class="t-btn" id="cht-ind-btn" title="indicators — all display only">ƒ indicators (<span id="cht-ind-n">0</span>)</button>
       <div id="cht-ind-menu" class="t-menu hide">
-        <div class="t-menu-title">Moving averages</div>
-        {% for id, label, kind, period, color, on in indicators %}<label title="{{ 'simple' if kind == 'sma' else 'exponential' }} moving average of the last {{ period }} stored closed bars; drawn from the bar where {{ period }} bars exist"><input type="checkbox" data-show="{{ id }}"> <span style="color: {{ color }}">━</span> {{ label }}</label>
+        <div class="t-menu-title">Moving averages and VWAP</div>
+        {% for id, label, kind, period, color, on in indicators %}<label title="{% if kind == 'vwap' %}UTC-day VWAP: sum of quote volume / sum of base volume since 00:00 UTC (the exchange's own volumes, not an estimate). Not drawn before a day's first bar is loaded, after a missing bar of that day, or on the 1d chart{% else %}{{ 'simple' if kind == 'sma' else 'exponential' }} moving average of the last {{ period }} stored closed bars; drawn from the bar where {{ period }} bars exist{% endif %}"><input type="checkbox" data-show="{{ id }}"> <span style="color: {{ color }}">━</span> {{ label }}</label>
         {% endfor %}
         <div class="t-small t-dim" style="margin-top:6px;max-width:260px">Display only, on the stored closed bars. The list is the SignalMesh Terminal's, copied here, not linked. No gate, score or status reads a line.</div>
       </div></span>
@@ -153,7 +155,7 @@
   </section>
 
   <footer class="t-foot">Times are UTC. Candles are the STORED CLOSED bars the scanner reads; the forming bar and the live price come to this browser from Binance's public market-data stream and are display only, never stored.
-    Moving averages and ATR {{ atr_period }} are computed on the stored closed bars, every EMA and the ATR by the scanner's own arithmetic. A gap in the stored series stays a gap and is counted.
+    Moving averages, VWAP (UTC day), RSI {{ rsi_period }}, ATR {{ atr_period }} and the volume median are computed on the stored closed bars; every EMA, the ATR and the volume median by the scanner's own arithmetic. A gap in the stored series stays a gap and is counted.
     Chart drawing: <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a> (open-source library, Apache-2.0, served from this server).</footer>
 </div>
 
@@ -172,7 +174,8 @@
   var saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
   var explicit = root.dataset.explicit === '1';
-  var SHOW0 = LINES.reduce(function (m, d) { m[d[0]] = !!d[5]; return m; }, {volume: true, plan: true, live: true});
+  var RSI_PERIOD = {{ rsi_period }}, RVOL_BASE = {{ rvol_base }};
+  var SHOW0 = LINES.reduce(function (m, d) { m[d[0]] = !!d[5]; return m; }, {volume: true, plan: true, live: true, rsi: true});
   var PANELS0 = {status: true, watch: true, side: true, toolbox: true}, SCALE0 = {auto: true, log: false, magnet: false};
   var state = {
     symbol: (explicit ? root.dataset.symbol : (saved.symbol || root.dataset.symbol)) || '',
@@ -232,7 +235,7 @@
     clear(host);
     host.className = state.layout === '4' ? 'g4' : '';
     paneTfs().forEach(function (tf) {
-      var card = el('div', 't-pane'), head = el('div', 't-pane-head'), wrap = el('div', 't-box'), box = el('div', 't-abs'), legend = el('div', 't-legend'), veil = el('div', 't-veil hide');
+      var card = el('div', 't-pane'), head = el('div', 't-pane-head'), wrap = el('div', 't-box'), box = el('div', 't-abs'), legend = el('div', 't-legend'), veil = el('div', 't-veil hide'), bandV = el('div', 't-band hide', 'VOLUME (USDT) · yellow line = median of the prior ' + RVOL_BASE + ' bars · own scale, not the price axis'), bandR = el('div', 't-band hide', 'RSI ' + RSI_PERIOD + ' · dotted lines 70 and 30 · own scale 0–100, not the price axis');
       wrap.appendChild(box); wrap.appendChild(legend); wrap.appendChild(veil); card.appendChild(head); card.appendChild(wrap); host.appendChild(card);
       var chart = LightweightCharts.createChart(box, {
         autoSize: true, layout: {background: {color: '#131722'}, textColor: '#9aa0ae', fontSize: 11, attributionLogo: true},
@@ -244,7 +247,11 @@
         candle: chart.addCandlestickSeries({upColor: UP, downColor: DOWN, borderVisible: false, wickUpColor: UP, wickDownColor: DOWN}),
         volume: chart.addHistogramSeries({priceFormat: {type: 'volume'}, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false})};
       LINES.forEach(function (d) { p.ma[d[0]] = chart.addLineSeries({color: d[4], lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false}); });
-      chart.priceScale('vol').applyOptions({scaleMargins: {top: 0.82, bottom: 0}});
+      p.volmed = chart.addLineSeries({priceScaleId: 'vol', color: '#eab308', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false});
+      p.rsi = chart.addLineSeries({priceScaleId: 'rsi', color: '#c084fc', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+        autoscaleInfoProvider: function () { return {priceRange: {minValue: 0, maxValue: 100}}; }});
+      [70, 30].forEach(function (v) { p.rsi.createPriceLine({price: v, color: 'rgba(192,132,252,0.45)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: ''}); });
+      p.at = {}; p.bandV = bandV; p.bandR = bandR; wrap.appendChild(bandV); wrap.appendChild(bandR);
       p.smc = null; p.smcErr = ''; p.candle.attachPrimitive(smcPrimitive(p));
       chart.subscribeCrosshairMove(function (param) { p.hover = (param && param.time !== undefined) ? param.time : null; drawLegend(p); });
       panes.push(p);
@@ -267,10 +274,29 @@
     else kind = (hovered ? 'stored closed bar · opened ' : 'last stored closed bar · opened ');
     p.legend.appendChild(l1);
     p.legend.appendChild(el('div', 't-dim', kind + new Date(b.time * 1000).toISOString().slice(0, 16).replace('T', ' ') + 'Z · Vol ' + vol(b.volume) + ' USDT'));
+    var m = p.at[b.time], l3 = el('div');
+    if (b.live) l3.appendChild(el('span', 't-dim', 'RSI · ATR · VWAP · RVOL: on stored closed bars only'));
+    else {
+      l3.appendChild(el('span', null, 'RSI 14 ' + (m && m.rsi !== undefined ? m.rsi.toFixed(1) : '—') + '  '));
+      l3.lastChild.style.color = m && m.rsi !== undefined ? (m.rsi >= 70 ? DOWN : m.rsi <= 30 ? UP : '#c084fc') : '#7d8597';
+      l3.appendChild(el('span', 't-dim', 'ATR 14 ' + (m && m.atr !== undefined ? fmt(m.atr, Math.min(8, d + 1)) : '—') + '  VWAP ' + (m && m.vwap !== undefined ? fmt(m.vwap, d) : '—') + '  '));
+      l3.appendChild(el('span', b.rvol === null || b.rvol === undefined ? 't-dim' : b.rvol >= 1.5 ? 't-up' : 't-dim', 'RVOL ' + (b.rvol === null || b.rvol === undefined ? '—' : b.rvol.toFixed(2) + '×')));
+    }
+    p.legend.appendChild(l3);
   }
   function applyShow() {
     panes.forEach(function (p) {
       LINES.forEach(function (d) { p.ma[d[0]].applyOptions({visible: !!state.show[d[0]]}); }); p.volume.applyOptions({visible: !!state.show.volume});
+      p.volmed.applyOptions({visible: !!state.show.volume}); p.rsi.applyOptions({visible: !!state.show.rsi});
+      // bands under the candles: volume, then RSI, each only when shown
+      var v = !!state.show.volume, r = !!state.show.rsi;
+      p.chart.priceScale('right').applyOptions({scaleMargins: {top: 0.08, bottom: v && r ? 0.40 : v || r ? 0.22 : 0.05}});
+      p.chart.priceScale('vol').applyOptions({scaleMargins: r ? {top: 0.63, bottom: 0.20} : {top: 0.82, bottom: 0}});
+      p.chart.priceScale('rsi').applyOptions({scaleMargins: {top: 0.83, bottom: 0.01}});
+      // the price axis runs the whole height (this library has one pane): each band says in words that its scale is its own
+      p.bandV.classList.toggle('hide', !v); p.bandR.classList.toggle('hide', !r);
+      p.bandV.style.top = 'calc((100% - 28px) * ' + (r ? 0.63 : 0.82) + ' - 14px)'; p.bandR.style.top = 'calc((100% - 28px) * 0.83 - 14px)';
+      drawLegend(p);
     });
     document.querySelectorAll('#cht [data-show]').forEach(function (c) { c.checked = !!state.show[c.dataset.show]; });
     $('cht-ind-n').textContent = LINES.filter(function (d) { return state.show[d[0]]; }).length;
@@ -314,6 +340,11 @@
     p.candle.applyOptions({priceFormat: {type: 'price', precision: p.digits, minMove: Math.pow(10, -p.digits)}});
     setAll(p);
     LINES.forEach(function (d) { p.ma[d[0]].setData((c.lines || {})[d[0]] || []); });
+    p.rsi.setData(c.rsi || []); p.volmed.setData(c.vol_median || []);
+    p.at = {};                                          // what each stored closed bar measured, for the legend
+    (c.rsi || []).forEach(function (x) { (p.at[x.time] = p.at[x.time] || {}).rsi = x.value; });
+    (c.atr || []).forEach(function (x) { (p.at[x.time] = p.at[x.time] || {}).atr = x.value; });
+    ((c.lines || {}).vwap || []).forEach(function (x) { (p.at[x.time] = p.at[x.time] || {}).vwap = x.value; });
     if (!p.bars.length) {
       p.veil.textContent = c.error ? ('NOT DRAWN — ' + c.error) : ('NO STORED CANDLES for ' + (sym || '—') + ' on ' + p.tf + ' — nothing is drawn. The scanner stores candles only for the pairs it follows.');
       p.veil.classList.remove('hide');
