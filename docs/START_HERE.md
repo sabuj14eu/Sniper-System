@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.298
-Last checked: 2026-12-25 23:32 UTC, terminal window: 5.297 IS on the box (his U9 paste, 25 Dec); 5.298 built, NOT merged, NOT on the box; P1 research running.
+Last checked: 2026-12-25 23:48 UTC, terminal window: 5.298 merged on his word ("all done then merge sir", S0 of 23:46), U10 filed, NOT on the box (S0: 5.297).
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
