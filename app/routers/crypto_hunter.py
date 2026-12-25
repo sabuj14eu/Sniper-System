@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -287,6 +287,55 @@ def runs_page(request: Request, db: Session = Depends(get_db), user: User = Depe
     from cryptohunter.readmodel import runs
 
     return _page(request, db, user, "runs", "ch", runs=runs(db, int(request.query_params.get("limit", 100) or 100)))
+
+
+# ── terminal (v5.297) ───────────────────────────────────────────────────
+# A VIEW over what the pages above already show: one screen with a candle chart of the stored CLOSED candles, the
+# scanner's own plans drawn on it, and every existing Crypto Hunter page opened as a tab (the SAME route, so a number
+# in the terminal is the number on its page). Three GETs, no POST, no write, no second price source.
+
+TERMINAL_TABS = (("screener", "Screener", ""), ("cards", "Cards", "/cards"), ("signals", "Signals", "/signals"),
+                 ("performance", "Performance", "/performance"), ("alerts", "Alerts", "/alerts"), ("universe", "Universe", "/universe"),
+                 ("investment", "Investment", "/investment"), ("runs", "Runs", "/runs"), ("settings", "Settings", "/settings"))
+
+
+@router.get(PREFIX + "/terminal", response_class=HTMLResponse)
+def terminal_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    from cryptohunter import WITNESSES
+    from cryptohunter.terminal import ATR_PERIOD, INDICATORS, TIMEFRAMES, clean_symbol, symbol_of_signal, watchlist
+
+    p = request.query_params
+    wl = watchlist(db, _now())
+    signal_id = (p.get("signal") or "")[:96]
+    symbol = clean_symbol(p.get("symbol", "")) or (symbol_of_signal(db, signal_id) if signal_id else "") or (wl["rows"][0]["symbol"] if wl["rows"] else WITNESSES[0])
+    tf = p.get("tf") if p.get("tf") in TIMEFRAMES else "15m"
+    return _page(request, db, user, "terminal", "ch_terminal", wl=wl, symbol=symbol, tf=tf, signal_id=signal_id, timeframes=TIMEFRAMES, tabs=TERMINAL_TABS,
+                 indicators=INDICATORS, atr_period=ATR_PERIOD)
+
+
+@router.get(PREFIX + "/terminal/data")
+def terminal_data(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """The stored closed candles of ONE pair on up to five timeframes, with the scanner's plans for it. Read-only."""
+    from cryptohunter.terminal import DEFAULT_BARS, TIMEFRAMES, chart, clean_symbol, grace_min, plans, symbol_of_signal
+
+    p = request.query_params
+    now = _now()
+    symbol = clean_symbol(p.get("symbol", "")) or (symbol_of_signal(db, p["signal"][:96]) if p.get("signal") else "")
+    tfs = [t for t in dict.fromkeys((p.get("tfs") or "15m").split(",")) if t in TIMEFRAMES][:len(TIMEFRAMES)]
+    try:
+        bars = int(p.get("bars") or DEFAULT_BARS)
+    except ValueError:
+        bars = DEFAULT_BARS
+    cfg = {"freshness": {"candle_grace_min": grace_min()}}          # the YAML is read once per request, not once per pane
+    return JSONResponse({"symbol": symbol, "as_of": now.isoformat(), "executable": False, "charts": {t: chart(db, symbol, t, now, bars, cfg) for t in tfs},
+                         "plans": plans(db, symbol, now)}, headers={"Cache-Control": "no-store"})
+
+
+@router.get(PREFIX + "/terminal/watchlist")
+def terminal_watchlist(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    from cryptohunter.terminal import watchlist
+
+    return JSONResponse({"as_of": _now().isoformat(), "executable": False, **watchlist(db, _now())}, headers={"Cache-Control": "no-store"})
 
 
 # ── admin ───────────────────────────────────────────────────────────────

@@ -1,0 +1,437 @@
+{% extends "dash/_base.html" %}
+{% from "dash/cryptohunter/_m.html" import chip %}
+{# CRYPTO HUNTER TERMINAL (v5.297) — a VIEW. One screen: the stored CLOSED candles as a candle chart, the scanner's own
+   plans drawn on it, the pairs of the newest complete scan, and every existing Crypto Hunter page as a tab (fetched from
+   its own route, so a number here IS the number on its page). Nothing on this page writes, and no line is a gate. #}
+{% block content %}
+<div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-white">🖥 Crypto Hunter — Terminal</h1>
+  <div class="text-xs flex gap-3"><a href="{{ prefix }}" class="text-brand">screener →</a><a href="{{ prefix }}/cards" class="text-brand">cards →</a><a href="{{ prefix }}/performance" class="text-brand">performance →</a></div>
+</div>
+<p class="text-sm text-slate-500 mb-4">One screen over what Crypto Hunter already holds. The chart draws the <strong class="text-slate-400">stored CLOSED candles</strong> the scanner itself reads
+  (Binance SPOT, UTC); it is not a live price and is never newer than the last closed candle. <strong class="text-slate-400">Research only: nothing here places, routes or transmits an order,</strong>
+  and no line on the chart is a gate.</p>
+{% include "dash/cryptohunter/_strip.html" %}
+
+<div id="cht" data-prefix="{{ prefix }}" data-symbol="{{ symbol }}" data-tf="{{ tf }}" data-signal="{{ signal_id }}" data-explicit="{{ '1' if request.query_params.get('symbol') or request.query_params.get('signal') else '' }}">
+  {# ── toolbar ── #}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+    <label class="flex items-center gap-2"><span class="text-slate-500">Pair</span>
+      <input id="cht-symbol" list="cht-symbols" autocomplete="off" spellcheck="false" maxlength="24" class="w-32 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 uppercase" value="{{ symbol }}">
+      <datalist id="cht-symbols">{% for r in wl.rows %}<option value="{{ r.symbol }}">{% endfor %}</datalist></label>
+    <span class="flex items-center gap-1" id="cht-tfs"><span class="text-slate-500 mr-1">Timeframe</span>{% for t in timeframes %}<button type="button" data-tf="{{ t }}" class="cht-tf px-2 py-1 rounded border border-slate-700 text-slate-300">{{ t }}</button>{% endfor %}</span>
+    <span class="flex items-center gap-1"><span class="text-slate-500 mr-1">Layout</span>
+      <button type="button" data-layout="1" class="cht-layout px-2 py-1 rounded border border-slate-700 text-slate-300" title="one chart, the timeframe chosen on the left">1 chart</button>
+      <button type="button" data-layout="4" class="cht-layout px-2 py-1 rounded border border-slate-700 text-slate-300" title="the four timeframes the scanner reads: 4h · 1h · 15m · 5m">4 timeframes</button></span>
+    <span class="flex items-center gap-3"><span class="text-slate-500">Show</span>
+      {% for id, label, kind, period, color, on in indicators %}<label class="flex items-center gap-1" style="color: {{ color }}" title="{{ 'simple' if kind == 'sma' else 'exponential' }} moving average of the last {{ period }} closed bars; drawn from the bar where {{ period }} bars exist; display only"><input type="checkbox" data-show="{{ id }}"{% if on %} checked{% endif %}> {{ label }}</label>
+      {% endfor %}      <label class="flex items-center gap-1 text-slate-300"><input type="checkbox" data-show="volume" checked> Volume</label>
+      <label class="flex items-center gap-1 text-slate-300"><input type="checkbox" data-show="plan" checked> Plan lines</label></span>
+    <span class="ml-auto flex items-center gap-2"><span id="cht-read" class="text-slate-500">not read yet</span>
+      <button type="button" id="cht-refresh" class="px-2 py-1 rounded border border-slate-700 text-slate-300">Read again</button></span>
+  </div>
+
+  <div class="grid gap-3 lg:grid-cols-[240px_minmax(0,1fr)_300px]">
+    {# ── watchlist: the pairs of the newest COMPLETE scan ── #}
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs min-w-0">
+      <div class="font-semibold text-white">Pairs of the last complete scan</div>
+      <div id="cht-wl-head" class="text-[11px] text-slate-500 mb-2">—</div>
+      <input id="cht-wl-filter" placeholder="filter" autocomplete="off" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 mb-2 text-slate-100 uppercase">
+      <div id="cht-wl" class="space-y-0.5 max-h-[560px] overflow-y-auto pr-1"></div>
+    </div>
+
+    {# ── the chart panes ── #}
+    <div class="min-w-0"><div id="cht-panes" class="grid gap-3"></div>
+      <div class="text-[11px] text-slate-600 mt-2">Times are UTC. The moving averages ({% for i in indicators %}{{ i[1] }}{% if not loop.last %}, {% endif %}{% endfor %}) are the SignalMesh Terminal's indicator list, copied here, not linked. They and ATR {{ atr_period }} are computed from the same closed candles, every EMA and the ATR by the scanner's own arithmetic; they are shown, never used as a gate from here.
+        A gap in the stored series stays a gap and is counted in the pane's header. Chart drawing: <a class="underline" href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a>
+        (open-source library, Apache-2.0, served from this server; the page sends no data to anyone).</div></div>
+
+    {# ── the scanner's plans for the pair ── #}
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs min-w-0">
+      <div class="font-semibold text-white">Plans on <span id="cht-plan-symbol">{{ symbol }}</span></div>
+      <div class="text-[11px] text-slate-500 mb-2">As the scanner wrote them. Click one to draw its entry, stop and targets.</div>
+      <div id="cht-plans" class="space-y-3 max-h-[560px] overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
+  {# ── every existing Crypto Hunter page, as a tab ── #}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl mt-4">
+    <div class="flex flex-wrap items-center gap-1 px-3 pt-3 text-xs" id="cht-tabs">
+      {% for key, label, path in tabs %}<button type="button" data-url="{{ prefix }}{{ path }}" data-key="{{ key }}" class="cht-tab px-3 py-1.5 rounded-t border border-b-0 border-slate-700 text-slate-300">{{ label }}</button>{% endfor %}
+      <span class="ml-auto flex items-center gap-3 pb-1"><button type="button" id="cht-back" class="text-brand hidden">← back</button>
+        <a id="cht-full" href="{{ prefix }}" class="text-brand">open as full page ↗</a></span>
+    </div>
+    <div class="border-t border-slate-700 px-4 py-4">
+      <div id="cht-panel-title" class="text-sm font-semibold text-white mb-3"></div>
+      <div id="cht-panel" class="min-w-0 overflow-x-auto"><div class="text-xs text-slate-500">Choose a tab: each one is the Crypto Hunter page of that name, read from its own address.</div></div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/vendor/lightweight-charts-4.2.3.standalone.production.js"></script>
+<script>
+(function () {
+  'use strict';
+  var root = document.getElementById('cht');
+  var PREFIX = root.dataset.prefix;
+  var TFSEC = {'5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400};
+  var GRID4 = ['4h', '1h', '15m', '5m'];
+  var WL = {{ wl|tojson }};
+  var LINES = {{ indicators|list|tojson }};      // [id, label, kind, period, colour, on by default]
+  var KEY = 'bb-ch-terminal';
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  var explicit = root.dataset.explicit === '1';
+  var state = {
+    symbol: (explicit ? root.dataset.symbol : (saved.symbol || root.dataset.symbol)) || '',
+    tf: (explicit ? root.dataset.tf : (saved.tf || root.dataset.tf)) || '15m',
+    layout: saved.layout === '4' ? '4' : '1',
+    show: Object.assign(LINES.reduce(function (m, d) { m[d[0]] = !!d[5]; return m; }, {volume: true, plan: true}), saved.show || {}),
+    pick: root.dataset.signal ? {kind: 'signal', id: root.dataset.signal} : null,   // which plan is drawn; null = the first drawable one
+    tab: saved.tab || ''
+  };
+  if (!TFSEC[state.tf]) state.tf = '15m';
+  var panes = [], data = null, lastOk = null, seq = 0;
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({symbol: state.symbol, tf: state.tf, layout: state.layout, show: state.show, tab: state.tab})); } catch (e) {} }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function hhmm(iso) { return iso ? iso.slice(0, 16).replace('T', ' ') + 'Z' : '—'; }
+  function rawDecimals(x) {                    // how many digits follow the point in the stored number itself
+    if (x === null || x === undefined || !isFinite(x)) return 0;
+    var s = String(x), m = /e-(\d+)$/.exec(s);
+    return m ? parseInt(m[1], 10) + ((s.split('e')[0].split('.')[1] || '').length) : (s.split('.')[1] || '').length;
+  }
+  function byMagnitude(x) { x = Math.abs(x); return x >= 1000 ? 2 : x >= 1 ? 4 : x >= 0.01 ? 6 : 8; }
+  // An exchange price carries its tick's digits and those are shown, all of them (never fewer, at least 2, at most 8).
+  // A number with more than 8 is not a tick price (the synthetic test market writes such floats): shown by size instead.
+  function decimals(x) { var r = rawDecimals(x); return r > 8 ? byMagnitude(x) : Math.max(2, r); }
+  function seriesDigits(bars) {
+    var m = 2, noisy = false;
+    bars.forEach(function (b) { [b.open, b.close].forEach(function (v) { var r = rawDecimals(v); if (r > 8) noisy = true; else if (r > m) m = r; }); });
+    return noisy ? byMagnitude(bars[bars.length - 1].close) : m;
+  }
+  function fmt(x, d) { return (x === null || x === undefined) ? '—' : Number(x).toFixed(d === undefined ? decimals(x) : d); }
+  function vol(x) { if (x === null || x === undefined) return '—'; return x >= 1e9 ? (x / 1e9).toFixed(2) + 'B' : x >= 1e6 ? (x / 1e6).toFixed(1) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(0) + 'K' : x.toFixed(0); }
+  var TONE = {LIVE: 'bg-emerald-500/15 text-emerald-400', STALE: 'bg-amber-500/15 text-amber-400', UNKNOWN: 'bg-slate-500/15 text-slate-400',
+              QUALIFIED: 'bg-emerald-500/15 text-emerald-400', NEW: 'bg-emerald-500/15 text-emerald-400', ACTIVE: 'bg-emerald-500/15 text-emerald-400', COMPLETED: 'bg-emerald-500/15 text-emerald-400',
+              TRIGGERED: 'bg-sky-500/15 text-sky-400', WAIT_ENTRY: 'bg-sky-500/15 text-sky-400', WAITING_CONFIRMATION: 'bg-sky-500/15 text-sky-400', CONFLICT_REVIEW: 'bg-sky-500/15 text-sky-400',
+              MISSED: 'bg-amber-500/15 text-amber-400', DAY_LIMIT: 'bg-amber-500/15 text-amber-400', GATE_FAIL: 'bg-rose-500/15 text-rose-400', INVALIDATED: 'bg-rose-500/15 text-rose-400',
+              BLOCKED_DATA: 'bg-rose-500/15 text-rose-400', 'NOT READ': 'bg-rose-500/15 text-rose-400'};
+  function chip(text) { return el('span', 'px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ' + (TONE[text] || 'bg-slate-500/15 text-slate-400'), text || '—'); }
+  function dirSpan(d) { return el('span', 'font-bold ' + (d === 'BUY' ? 'text-emerald-400' : d === 'SELL' ? 'text-rose-400' : 'text-slate-500'), d || '—'); }
+
+  // ── panes ──────────────────────────────────────────────────────────────
+  function paneTfs() { return state.layout === '4' ? GRID4 : [state.tf]; }
+  function buildPanes() {
+    panes.forEach(function (p) { try { p.chart.remove(); } catch (e) {} });
+    panes = [];
+    var host = document.getElementById('cht-panes');
+    clear(host);
+    host.className = 'grid gap-3 ' + (state.layout === '4' ? 'md:grid-cols-2' : '');
+    paneTfs().forEach(function (tf) {
+      var card = el('div', 'bg-slate-900 border border-slate-800 rounded-xl p-2 min-w-0');
+      var head = el('div', 'flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400 px-1 pb-1');
+      var legend = el('div', 'text-[11px] text-slate-400 px-1 pb-1 font-mono');
+      var wrap = el('div', 'relative');
+      var box = el('div'); box.style.height = (state.layout === '4' ? 300 : 520) + 'px';
+      var veil = el('div', 'absolute inset-0 hidden items-center justify-center text-center text-sm text-slate-400 px-6');
+      veil.style.zIndex = '5'; veil.style.pointerEvents = 'none';
+      wrap.appendChild(box); wrap.appendChild(veil);
+      card.appendChild(head); card.appendChild(legend); card.appendChild(wrap); host.appendChild(card);
+      var chart = LightweightCharts.createChart(box, {
+        autoSize: true, layout: {background: {color: '#0f172a'}, textColor: '#94a3b8', fontSize: 11, attributionLogo: true},
+        grid: {vertLines: {color: '#1e293b'}, horzLines: {color: '#1e293b'}}, crosshair: {mode: 0},
+        rightPriceScale: {borderColor: '#334155'}, timeScale: {borderColor: '#334155', timeVisible: true, secondsVisible: false}});
+      var p = {tf: tf, card: card, head: head, legend: legend, veil: veil, chart: chart, lines: [], bars: [], digits: 2, ma: {},
+        candle: chart.addCandlestickSeries({upColor: '#22c55e', downColor: '#ef4444', borderVisible: false, wickUpColor: '#22c55e', wickDownColor: '#ef4444'}),
+        volume: chart.addHistogramSeries({priceFormat: {type: 'volume'}, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false})};
+      LINES.forEach(function (d) { p.ma[d[0]] = chart.addLineSeries({color: d[4], lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false}); });
+      chart.priceScale('vol').applyOptions({scaleMargins: {top: 0.82, bottom: 0}});
+      chart.subscribeCrosshairMove(function (param) {
+        var b = null;
+        if (param && param.time !== undefined) { for (var i = p.bars.length - 1; i >= 0; i--) { if (p.bars[i].time === param.time) { b = p.bars[i]; break; } } }
+        drawLegend(p, b || p.bars[p.bars.length - 1], !!b);
+      });
+      panes.push(p);
+    });
+    applyShow();
+  }
+  function drawLegend(p, b, hovered) {
+    clear(p.legend);
+    if (!b) { p.legend.textContent = '\u00a0'; return; }
+    var d = p.digits, t = new Date(b.time * 1000).toISOString().slice(0, 16).replace('T', ' ') + 'Z';
+    p.legend.appendChild(el('span', 'text-slate-500', (hovered ? 'bar opened ' : 'last closed bar, opened ') + t + '  '));
+    p.legend.appendChild(el('span', b.close >= b.open ? 'text-emerald-400' : 'text-rose-400',
+      'O ' + fmt(b.open, d) + '  H ' + fmt(b.high, d) + '  L ' + fmt(b.low, d) + '  C ' + fmt(b.close, d)));
+    p.legend.appendChild(el('span', 'text-slate-500', '  Vol ' + vol(b.volume) + ' USDT'));
+  }
+  function applyShow() {
+    panes.forEach(function (p) {
+      LINES.forEach(function (d) { p.ma[d[0]].applyOptions({visible: !!state.show[d[0]]}); }); p.volume.applyOptions({visible: !!state.show.volume});
+    });
+    document.querySelectorAll('#cht [data-show]').forEach(function (c) { c.checked = !!state.show[c.dataset.show]; });
+    drawPlan();
+  }
+  function fillPane(p, c, fit) {
+    clear(p.head);
+    p.head.appendChild(el('span', 'font-semibold text-white', (c.symbol || state.symbol || '—') + ' · ' + p.tf));
+    var f = c.freshness || {state: 'UNKNOWN'};
+    var ch = chip(f.state); ch.title = 'LIVE = the newest closed candle is younger than its timeframe + grace (' + (f.limit_min === null || f.limit_min === undefined ? '?' : f.limit_min) + ' min); STALE = older; UNKNOWN = no stored candle';
+    if (f.age_min !== null && f.age_min !== undefined) ch.textContent = f.state + ' · ' + Math.round(f.age_min) + 'm';
+    p.head.appendChild(ch);
+    if (c.test_data) p.head.appendChild(el('span', 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40', 'TEST DATA — SYNTHETIC MARKET'));
+    p.head.appendChild(el('span', null, 'source ' + (c.source || '—')));
+    p.head.appendChild(el('span', null, 'last closed ' + hhmm(c.last_close)));
+    p.head.appendChild(el('span', null, c.n + ' bars'));
+    p.head.appendChild(el('span', c.gaps ? 'text-amber-400' : null, c.gaps + (c.gaps === 1 ? ' gap' : ' gaps')));
+    p.head.appendChild(el('span', null, 'ATR 14 ' + (c.atr_last === null || c.atr_last === undefined ? '—' : fmt(c.atr_last, Math.min(8, (c.candles.length ? seriesDigits(c.candles) : 2) + 1)))));
+    p.card.classList.toggle('border-amber-700', f.state === 'STALE');
+    p.bars = c.candles || [];
+    p.digits = p.bars.length ? seriesDigits(p.bars) : 2;
+    p.candle.applyOptions({priceFormat: {type: 'price', precision: p.digits, minMove: Math.pow(10, -p.digits)}});
+    p.candle.setData(p.bars.map(function (b) { return {time: b.time, open: b.open, high: b.high, low: b.low, close: b.close}; }));
+    p.volume.setData(p.bars.filter(function (b) { return b.volume !== null && b.volume !== undefined; }).map(function (b) {
+      return {time: b.time, value: b.volume, color: b.close >= b.open ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)'}; }));
+    LINES.forEach(function (d) { p.ma[d[0]].setData((c.lines || {})[d[0]] || []); });
+    if (!p.bars.length) {
+      p.veil.textContent = c.error ? ('NOT DRAWN — ' + c.error) : ('NO STORED CANDLES for ' + (c.symbol || '—') + ' on ' + p.tf + ' — nothing is drawn. The scanner stores candles only for the pairs it follows.');
+      p.veil.classList.remove('hidden'); p.veil.classList.add('flex');
+    } else { p.veil.classList.add('hidden'); p.veil.classList.remove('flex'); }
+    drawLegend(p, p.bars[p.bars.length - 1], false);
+    if (fit) p.chart.timeScale().fitContent();
+  }
+
+  // ── plans ──────────────────────────────────────────────────────────────
+  function drawable(x) { return x && x.levels && x.levels.entry !== null && x.levels.entry !== undefined; }
+  function picked() {
+    if (!data || !data.plans) return null;
+    var pl = data.plans, i;
+    if (state.pick && state.pick.kind === 'signal') { for (i = 0; i < pl.signals.length; i++) if (pl.signals[i].signal_id === state.pick.id) return {kind: 'signal', row: pl.signals[i]}; }
+    if (state.pick && state.pick.kind === 'candidate') { for (i = 0; i < pl.candidates.length; i++) if (pl.candidates[i].family === state.pick.family && drawable(pl.candidates[i])) return {kind: 'candidate', row: pl.candidates[i]}; }
+    if (state.pick && state.pick.kind === 'none') return null;
+    for (i = 0; i < pl.candidates.length; i++) if (drawable(pl.candidates[i])) return {kind: 'candidate', row: pl.candidates[i]};
+    for (i = 0; i < pl.signals.length; i++) if (drawable(pl.signals[i])) return {kind: 'signal', row: pl.signals[i]};
+    return null;
+  }
+  function snap(p, t) {                         // the newest bar at or before t; null outside what is drawn
+    if (t === null || t === undefined || !p.bars.length || t < p.bars[0].time || t >= p.bars[p.bars.length - 1].time + TFSEC[p.tf]) return null;
+    var lo = 0, hi = p.bars.length - 1;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (p.bars[mid].time <= t) lo = mid; else hi = mid - 1; }
+    return p.bars[lo].time;
+  }
+  function drawPlan() {
+    var pk = state.show.plan ? picked() : null;
+    panes.forEach(function (p) {
+      p.lines.forEach(function (l) { try { p.candle.removePriceLine(l); } catch (e) {} });
+      p.lines = [];
+      var marks = [];
+      if (pk && p.bars.length) {
+        var lv = pk.row.levels;
+        [['entry', 'ENTRY', '#e2e8f0'], ['sl', 'SL', '#fb7185'], ['tp1', 'TP1', '#34d399'], ['tp2', 'TP2', '#34d399']].forEach(function (k) {
+          if (lv[k[0]] === null || lv[k[0]] === undefined) return;
+          p.lines.push(p.candle.createPriceLine({price: lv[k[0]], color: k[2], lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: k[1]}));
+        });
+        if (pk.kind === 'signal') {
+          var s = pk.row, buy = s.direction === 'BUY', seen = {};
+          var add = function (t, text, color) {
+            var bt = snap(p, t); if (bt === null) return;
+            var key = bt + text; if (seen[key]) return; seen[key] = 1;
+            marks.push({time: bt, position: buy ? 'belowBar' : 'aboveBar', color: color, shape: buy ? 'arrowUp' : 'arrowDown', text: text});
+          };
+          add(s.qualified_time, 'QUALIFIED', '#94a3b8');
+          add(s.triggered_time, 'ENTRY REACHED', '#38bdf8');
+          (s.events || []).forEach(function (e) {
+            if (e.kind === 'NEW' || e.kind === 'ACTIVE' || e.kind === 'TRIGGERED' || e.kind === 'REVISION') return;
+            add(e.time, e.kind, e.kind === 'INVALIDATED' ? '#fb7185' : e.kind === 'TP1' || e.kind === 'COMPLETED' ? '#34d399' : '#94a3b8');
+          });
+          marks.sort(function (a, b) { return a.time - b.time; });
+        }
+      }
+      p.candle.setMarkers(marks);
+    });
+    renderPlans(pk);
+  }
+  function levelsLine(lv) {
+    var d = decimals(lv.entry);
+    return 'entry ' + fmt(lv.entry, d) + ' · SL ' + fmt(lv.sl, d) + ' · TP1 ' + fmt(lv.tp1, d) + ' · TP2 ' + fmt(lv.tp2, d);
+  }
+  function renderPlans(pk) {
+    var host = document.getElementById('cht-plans');
+    clear(host);
+    document.getElementById('cht-plan-symbol').textContent = state.symbol || '—';
+    if (!data || !data.plans) { host.appendChild(el('div', 'text-slate-500', 'NOT READ')); return; }
+    var pl = data.plans;
+    var sec = el('div'); sec.appendChild(el('div', 'text-slate-400 font-semibold mb-1', 'In the last complete scan' + (pl.run_id ? ' (' + pl.run_id + ')' : '')));
+    if (!pl.candidates.length) sec.appendChild(el('div', 'text-slate-500', pl.run_id ? 'The scan wrote no row for this pair.' : 'No complete scan yet.'));
+    pl.candidates.forEach(function (c) {
+      var on = pk && pk.kind === 'candidate' && pk.row === c;
+      var b = el('button', 'block w-full text-left rounded border px-2 py-1.5 mb-1 ' + (on ? 'border-brand bg-slate-800' : 'border-slate-800 hover:border-slate-600')); b.type = 'button';
+      var top = el('div', 'flex flex-wrap items-center gap-2'); top.appendChild(el('span', 'text-slate-200', c.family)); top.appendChild(dirSpan(c.direction)); top.appendChild(chip(c.status));
+      if (c.test_data) top.appendChild(el('span', 'text-amber-300 text-[10px] font-bold', 'TEST DATA'));
+      b.appendChild(top);
+      b.appendChild(el('div', 'text-[11px] text-slate-400 mt-1', drawable(c) ? levelsLine(c.levels) + ' · RR net ' + fmt(c.rr_net, 2) : (c.reject_reason || 'no levels were computed for this row')));
+      if (drawable(c)) b.addEventListener('click', function () { state.pick = on ? {kind: 'none'} : {kind: 'candidate', family: c.family}; drawPlan(); }); else { b.disabled = true; b.classList.add('opacity-70'); }
+      sec.appendChild(b);
+      var a = el('a', 'text-[11px] text-brand', 'evidence →'); a.href = PREFIX + '/candidate/' + encodeURIComponent(c.run_id) + '/' + encodeURIComponent(pl.symbol) + '/' + encodeURIComponent(c.family); a.dataset.chtPanel = '1';
+      var w = el('div', 'mb-2 -mt-0.5'); w.appendChild(a); sec.appendChild(w);
+    });
+    host.appendChild(sec);
+    var sg = el('div'); sg.appendChild(el('div', 'text-slate-400 font-semibold mb-1', 'Signals written for this pair (newest first)'));
+    if (!pl.signals.length) sg.appendChild(el('div', 'text-slate-500', 'None.'));
+    pl.signals.forEach(function (s) {
+      var on = pk && pk.kind === 'signal' && pk.row === s;
+      var b = el('button', 'block w-full text-left rounded border px-2 py-1.5 mb-1 ' + (on ? 'border-brand bg-slate-800' : 'border-slate-800 hover:border-slate-600')); b.type = 'button';
+      var top = el('div', 'flex flex-wrap items-center gap-2'); top.appendChild(el('span', 'text-slate-200', s.family)); top.appendChild(dirSpan(s.direction)); top.appendChild(chip(s.status));
+      if (s.test_data) top.appendChild(el('span', 'text-amber-300 text-[10px] font-bold', 'TEST DATA'));
+      b.appendChild(top);
+      b.appendChild(el('div', 'text-[11px] text-slate-400 mt-1', levelsLine(s.levels)));
+      b.appendChild(el('div', 'text-[11px] text-slate-500', 'qualified ' + hhmm(s.qualified_at) + (s.result_r === null || s.result_r === undefined ? '' : ' · result ' + (s.result_r > 0 ? '+' : '') + fmt(s.result_r, 2) + ' R (paper)')));
+      b.addEventListener('click', function () { state.pick = on ? {kind: 'none'} : {kind: 'signal', id: s.signal_id}; drawPlan(); });
+      sg.appendChild(b);
+      var a = el('a', 'text-[11px] text-brand', 'life and outcome →'); a.href = PREFIX + '/signal/' + encodeURIComponent(s.signal_id); a.dataset.chtPanel = '1';
+      var w = el('div', 'mb-2 -mt-0.5'); w.appendChild(a); sg.appendChild(w);
+    });
+    host.appendChild(sg);
+  }
+
+  // ── reading ────────────────────────────────────────────────────────────
+  function setRead(ok, text) { var n = document.getElementById('cht-read'); n.textContent = text; n.className = ok ? 'text-slate-500' : 'text-rose-400 font-semibold'; }
+  function load(fit) {
+    var my = ++seq, sym = state.symbol, tfs = paneTfs();
+    var q = 'tfs=' + encodeURIComponent(tfs.join(',')) + (sym ? '&symbol=' + encodeURIComponent(sym) : '') + (state.pick && state.pick.kind === 'signal' ? '&signal=' + encodeURIComponent(state.pick.id) : '');
+    return fetch(PREFIX + '/terminal/data?' + q, {credentials: 'same-origin', headers: {'Accept': 'application/json'}, cache: 'no-store'})
+      .then(function (r) {
+        if (r.redirected || !r.ok || (r.headers.get('content-type') || '').indexOf('application/json') < 0) throw new Error(r.redirected ? 'signed out' : 'HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        if (my !== seq) return;
+        data = d; lastOk = d.as_of;
+        if (d.symbol && d.symbol !== state.symbol) { state.symbol = d.symbol; document.getElementById('cht-symbol').value = d.symbol; }
+        panes.forEach(function (p) { fillPane(p, d.charts[p.tf] || {symbol: d.symbol, candles: [], n: 0, gaps: 0, freshness: {state: 'UNKNOWN'}, error: 'no answer for ' + p.tf}, fit); });
+        drawPlan(); markWl(); save();
+        setRead(true, 'read ' + hhmm(d.as_of).slice(11) + ' (server clock)');
+        try { history.replaceState(null, '', PREFIX + '/terminal?symbol=' + encodeURIComponent(state.symbol) + '&tf=' + encodeURIComponent(state.tf)); } catch (e) {}
+      })
+      .catch(function (e) {
+        if (my !== seq) return;
+        // What is on the screen is what was read EARLIER; its LIVE chips are no longer a statement about now.
+        setRead(false, 'NOT READ (' + (e && e.message ? e.message : e) + ')' + (lastOk ? ' — the charts show the reading of ' + hhmm(lastOk) : ''));
+        panes.forEach(function (p) { var c = p.head.querySelector('span:nth-child(2)'); if (c) { c.textContent = 'NOT READ'; c.className = chip('NOT READ').className; } });
+      });
+  }
+
+  // ── watchlist ──────────────────────────────────────────────────────────
+  function renderWl() {
+    var host = document.getElementById('cht-wl'), head = document.getElementById('cht-wl-head');
+    var f = (document.getElementById('cht-wl-filter').value || '').toUpperCase();
+    clear(host);
+    head.textContent = WL.run ? (WL.run.run_id + ' · data to ' + hhmm(WL.run.data_ts) + ' · ' + WL.total + ' pairs') : 'no complete scan yet';
+    if (!WL.rows.length) { host.appendChild(el('div', 'text-slate-500', 'Nothing is listed. Type a pair above to chart its stored candles.')); return; }
+    WL.rows.forEach(function (r) {
+      if (f && r.symbol.indexOf(f) < 0) return;
+      var b = el('button', 'cht-wl-row flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded px-1.5 py-1 text-left hover:bg-slate-800'); b.type = 'button'; b.dataset.symbol = r.symbol;
+      b.appendChild(el('span', 'text-slate-200 font-medium', r.symbol));
+      b.appendChild(dirSpan(r.direction)); var c = chip(r.status); c.classList.add('ml-auto'); c.style.fontSize = '10px'; c.style.padding = '1px 6px'; b.appendChild(c);
+      b.title = r.family + ' · score ' + (r.score === null || r.score === undefined ? '—' : r.score.toFixed(1)) + ' (ordering only) · 5m candle ' + (r.freshness || 'UNKNOWN') + (r.age_min === null || r.age_min === undefined ? '' : ' ' + Math.round(r.age_min) + 'm at the scan');
+      b.addEventListener('click', function () { pickSymbol(r.symbol); });
+      host.appendChild(b);
+    });
+    markWl();
+  }
+  function markWl() { document.querySelectorAll('#cht-wl .cht-wl-row').forEach(function (b) { b.classList.toggle('bg-slate-800', b.dataset.symbol === state.symbol); }); }
+  function loadWl() {
+    return fetch(PREFIX + '/terminal/watchlist', {credentials: 'same-origin', cache: 'no-store'}).then(function (r) { if (r.redirected || !r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { WL = d; renderWl(); }).catch(function () { document.getElementById('cht-wl-head').textContent = 'NOT READ — the list is the earlier reading'; });
+  }
+  function pickSymbol(s) {
+    s = (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 24);
+    if (!s) return;
+    state.symbol = s; state.pick = null; document.getElementById('cht-symbol').value = s;
+    load(true);
+  }
+
+  // ── the tabs: each existing page, read from its own route ───────────────
+  var trail = [];
+  function inPrefix(path) { return path === PREFIX || path.indexOf(PREFIX + '/') === 0; }
+  function openPanel(url, push) {
+    var panel = document.getElementById('cht-panel'), title = document.getElementById('cht-panel-title');
+    if (push !== false) trail.push(url);
+    document.getElementById('cht-back').classList.toggle('hidden', trail.length < 2);
+    document.getElementById('cht-full').href = url;
+    var path = url.split('?')[0];
+    document.querySelectorAll('#cht-tabs .cht-tab').forEach(function (b) { var on = b.dataset.url === path; b.classList.toggle('bg-slate-800', on); b.classList.toggle('text-white', on); if (on) { state.tab = b.dataset.key; save(); } });
+    title.textContent = 'reading…';
+    fetch(url, {credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { if (r.redirected && r.url.indexOf(PREFIX) < 0) throw new Error('signed out'); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html'), main = doc.querySelector('main'), h1 = main && main.querySelector('h1');
+        if (!main || !h1 || !doc.querySelector('[data-ch-strip]')) throw new Error('the page did not have the expected shape');
+        var top = h1; while (top.parentElement && top.parentElement !== main) top = top.parentElement;
+        title.textContent = h1.textContent.trim();
+        clear(panel);
+        for (var n = top.nextElementSibling; n; n = n.nextElementSibling) {
+          if (n.hasAttribute('data-ch-strip') || n.tagName === 'SCRIPT') continue;       // the strip is already at the top of this screen
+          var copy = document.importNode(n, true);
+          copy.querySelectorAll('script').forEach(function (s) { s.remove(); });
+          copy.querySelectorAll('canvas').forEach(function (cv) { var note = el('div', 'text-[11px] text-slate-500', 'The line chart of this page is not repeated here: the candles are on the chart above.'); (cv.parentElement && cv.parentElement !== copy ? cv.parentElement : cv).replaceWith(note); });
+          if (copy.tagName !== 'CANVAS') panel.appendChild(copy);
+        }
+        if (!panel.firstChild) panel.appendChild(el('div', 'text-xs text-slate-500', 'The page has no content under its heading.'));
+      })
+      .catch(function (e) { title.textContent = 'NOT READ'; clear(panel); var d = el('div', 'text-xs text-rose-400', 'NOT READ (' + (e && e.message ? e.message : e) + '). '); var a = el('a', 'text-brand underline', 'Open the page itself'); a.href = url; d.appendChild(a); panel.appendChild(d); });
+  }
+  function follow(href, ev) {
+    var u; try { u = new URL(href, location.href); } catch (e) { return false; }
+    if (u.origin !== location.origin || !inPrefix(u.pathname) || u.pathname.indexOf(PREFIX + '/terminal') === 0) return false;
+    ev.preventDefault();
+    var m = /\/candidate\/([^/]+)\/([^/]+)\/([^/]+)$/.exec(u.pathname), s = /\/signal\/([^/]+)(\/card)?$/.exec(u.pathname);
+    if (m) { state.symbol = decodeURIComponent(m[2]).toUpperCase(); state.pick = {kind: 'candidate', family: decodeURIComponent(m[3])}; document.getElementById('cht-symbol').value = state.symbol; load(true); }
+    else if (s) { state.symbol = ''; state.pick = {kind: 'signal', id: decodeURIComponent(s[1])}; load(true); }
+    openPanel(u.pathname + u.search);
+    return true;
+  }
+  root.addEventListener('click', function (ev) {
+    if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    var a = ev.target.closest ? ev.target.closest('a[href]') : null;
+    if (!a || a.target === '_blank' || a.id === 'cht-full') return;
+    if (!a.closest('#cht-panel') && !a.dataset.chtPanel) return;
+    follow(a.getAttribute('href'), ev);
+  });
+  root.addEventListener('submit', function (ev) {
+    var f = ev.target;
+    if (!f.closest || !f.closest('#cht-panel') || (f.getAttribute('method') || 'get').toLowerCase() !== 'get') return;   // a POST form goes to its own page, as before
+    var u = new URL(f.getAttribute('action') || document.getElementById('cht-full').getAttribute('href').split('?')[0], location.href);
+    if (!inPrefix(u.pathname)) return;
+    ev.preventDefault();
+    var qs = new URLSearchParams(new FormData(f)).toString();
+    openPanel(u.pathname + (qs ? '?' + qs : ''));
+  });
+  document.getElementById('cht-back').addEventListener('click', function () { if (trail.length > 1) { trail.pop(); openPanel(trail[trail.length - 1], false); } });
+  document.querySelectorAll('#cht-tabs .cht-tab').forEach(function (b) { b.addEventListener('click', function () { trail = []; openPanel(b.dataset.url); }); });
+
+  // ── controls ───────────────────────────────────────────────────────────
+  function markControls() {
+    document.querySelectorAll('#cht .cht-tf').forEach(function (b) { var on = state.layout === '1' && b.dataset.tf === state.tf; b.classList.toggle('bg-brand', on); b.classList.toggle('text-slate-950', on); b.disabled = state.layout === '4'; b.classList.toggle('opacity-40', state.layout === '4'); });
+    document.querySelectorAll('#cht .cht-layout').forEach(function (b) { var on = b.dataset.layout === state.layout; b.classList.toggle('bg-brand', on); b.classList.toggle('text-slate-950', on); });
+  }
+  document.querySelectorAll('#cht .cht-tf').forEach(function (b) { b.addEventListener('click', function () { state.tf = b.dataset.tf; markControls(); buildPanes(); load(true); }); });
+  document.querySelectorAll('#cht .cht-layout').forEach(function (b) { b.addEventListener('click', function () { state.layout = b.dataset.layout; markControls(); buildPanes(); load(true); }); });
+  document.querySelectorAll('#cht [data-show]').forEach(function (c) { c.addEventListener('change', function () { state.show[c.dataset.show] = c.checked; applyShow(); save(); }); });
+  var symInput = document.getElementById('cht-symbol');
+  symInput.addEventListener('change', function () { pickSymbol(symInput.value); });
+  symInput.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); pickSymbol(symInput.value); } });
+  document.getElementById('cht-wl-filter').addEventListener('input', renderWl);
+  document.getElementById('cht-refresh').addEventListener('click', function () { load(false); loadWl(); });
+
+  markControls(); buildPanes(); renderWl(); load(true);
+  var start = null;
+  document.querySelectorAll('#cht-tabs .cht-tab').forEach(function (b) { if (b.dataset.key === (state.tab || 'cards')) start = b; });
+  if (start) openPanel(start.dataset.url);
+  // A closed candle changes at most once per five minutes; one reading a minute while the tab is looked at.
+  setInterval(function () { if (!document.hidden) { load(false); loadWl(); } }, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { load(false); loadWl(); } });
+})();
+</script>
+{% endblock %}

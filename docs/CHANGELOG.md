@@ -1,3 +1,57 @@
+## 5.297 — CRYPTO HUNTER TERMINAL: one screen over what Crypto Hunter already holds (a view; nothing decided, nothing written)
+
+**MIGRATION NOTE: none. No table, no column, no row written, moved or deleted; no `.env` key; the `cryptohunter`
+container is not touched (the page lives in the app). A VIEW ONLY: no threshold, gate, score, status, alert or
+engine changes, and nothing here reaches an exchange or an executor.** Built on Shyam's order of 25 Dec 2026, a
+build ordered by name inside the freeze: "ok sir build cryptohunter terminal view. but that terminal should all
+data , card, performance what have in cryptohunter already." Not linked to the SignalMesh Terminal
+(`DESKTOPINTERFACE`): no import, no shared row, no link.
+
+- **The page** `/crypto-hunter/terminal` (menu: CRYPTO HUNTER → Crypto Terminal; closed to a standard account like
+  every other Crypto Hunter page). Candle chart of the **stored CLOSED candles** of one pair (`ch_candles`, the rows
+  the scanner reads): one chart on 5m / 15m / 1h / 4h / 1d, or the scanner's four timeframes side by side. It is
+  not a live price and is never newer than the last closed candle; times are UTC.
+- **Said on every chart:** source, the newest closed candle's close time, its age, and LIVE / STALE / UNKNOWN by
+  the engine's own rule (age <= timeframe + the YAML's candle grace), the number of bars and the number of GAPS.
+  A gap is counted and left empty. A pair with no stored candles reads "NO STORED CANDLES — nothing is drawn".
+  A synthetic market is labelled TEST DATA. When a reading fails the screen says NOT READ and the chips say so.
+- **The scanner's plans, drawn:** the pair's rows in the newest COMPLETE scan and its newest signals, as stored;
+  a click draws entry, stop, TP1, TP2 as lines, and for a signal marks where it qualified, where the entry was
+  reached and how it ended. Nothing is recomputed.
+- **Lines (display only):** the SignalMesh Terminal's "Indicators" list, copied on his word of 25 Dec ("Take
+  indicator from signalmash all of them sir"): SMA 20, EMA 20, EMA 50, EMA 100, EMA 200; plus volume and the ATR 14
+  value. EMA 20 and EMA 50 are on at first (the scanner's own two), the rest off. Every EMA and the ATR use the
+  arithmetic of `cryptohunter.indicators` kept at every bar (a test holds every bar equal to the engine's
+  function); the Terminal starts its EMA from the first close, so the two screens can differ in the early bars.
+  No gate, score or status reads a line. A line is drawn from the bar where its period exists, never earlier.
+- **NOT COPIED YET from the Terminal (his "all of them" stands; each is its own verified step):** the pattern
+  studies (Fibonacci extension, anchored VWAP, Wolfe wave, Elliott wave, volume profile, swing setups, ZigZag),
+  Smart Money (seven studies), gaps, chart read, the daily forecast and ranking, strategies 1 to 5, and the
+  Brother Sniper recalculation. Strategies 6 and 7 and ONH / ONL are written for US indices and the New York
+  cash session; whether they have a meaning on a 24-hour crypto pair is his decision.
+- **All existing data, cards and performance:** nine tabs (Screener, Cards, Signals, Performance, Alerts, Universe,
+  Investment, Runs, Settings). Each tab reads the existing page FROM ITS OWN ROUTE and shows it under the chart, so
+  a number in the terminal is the number on its page. A link to a candidate or a signal opens it in the tab and
+  moves the chart to that pair with its plan drawn. A POST form (settings, a thesis) goes to its own page, as before.
+- **Code:** `cryptohunter/terminal.py` (read model, no write), three GET routes in `app/routers/crypto_hunter.py`
+  (`/terminal`, `/terminal/data`, `/terminal/watchlist`), `app/templates/dash/cryptohunter/terminal.html`. The only
+  edits to existing files: one menu line in `dash/_base.html` and one attribute (`data-ch-strip`) on the strip.
+- **Chart drawing library:** TradingView Lightweight Charts 4.2.3 (open source, Apache-2.0), ONE file served from
+  this server (`app/static/vendor/`, pinned by sha256 in a test, licence beside it). The page loads nothing new
+  from outside and sends no data anywhere; the licence asks for a credit link, which is on the page.
+- **Cost on the box:** one request per minute per open terminal while its tab is looked at (indexed reads of at
+  most 1,400 candle rows per timeframe, 700 as the page asks), and one page read when a tab is opened.
+- **Full run, 25 Dec 20:33 to 20:44 UTC, one process:** 3327 passed, 1 failed, 50 skipped. The one failure,
+  `tests/test_platform_5128.py::test_every_page_is_measured_where_the_data_is`, is NOT of this build: it fails the
+  same way on the untouched head `a4bb596` in this window's environment (fastapi 0.168.5, starlette 1.11.2;
+  nothing is pinned) — `scripts/page_timing.pages` finds one route there. Not fixed here. Which fastapi the box
+  runs: NOT SEEN.
+- **Tests:** `tests/test_crypto_hunter_5297_terminal.py` (12). **NOT TESTED by a machine:** the page's JavaScript.
+  It was exercised by hand in a headless browser against a synthetic market (both layouts, the tabs, a pair with
+  no candles; no browser error). **NOT SEEN:** the page on the box with real Binance candles.
+- **State when written (2026-12-25 20:28 UTC):** a DRAFT pull request against `claude/quirky-davinci-8wvfxd`. Not merged, not on
+  the box, no update block given (LIVE BEFORE COMMAND: S0 is read first).
+
 ## 5.296 — THE ALERT SAYS WHERE A RED IS GOING: an outlook read from the platform's own stored rows
 
 **MIGRATION NOTE: none. No table, no column, no row moved or deleted; `alert_messages.kind` gains the word

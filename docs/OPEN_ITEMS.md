@@ -1,4 +1,4 @@
-## OPEN TODAY — the only list that counts · checked 2026-12-24 13:43 UTC at repo 5.296 · rewritten in place at every release, never appended to
+## OPEN TODAY — the only list that counts · checked 2026-12-25 20:28 UTC at repo 5.297 · rewritten in place at every release, never appended to
 
 **How to read this file.** This first section is the state. It was made on 23 Dec 2026 by reading the WHOLE file
 below it (10,397 lines) and deciding every item by the NEWEST entry that speaks of it; an item nobody mentioned
@@ -10,14 +10,16 @@ commit `cb040b4`: `git show cb040b4:docs/OPEN_ITEMS.md | sed -n '123p'`. Those n
 ACC = `docs/ACCEPTANCE_5293.md` · GL = `docs/GO_LIVE_STATUS_2026-12-16.md` · BRAIN-OI = the brain repo's
 `docs/OPEN_ITEMS.md`. No box was read for this section: every "on the box" fact is a paste of Shyam's, the newest
 of 22 Dec 23:50 UTC. No secret, address or chat id is written here.
+**5.297 on the box:** NO. Built 25 Dec on his order ("ok sir build cryptohunter terminal view"): the page `/crypto-hunter/terminal`, a view, no table or column, `docs/CHANGELOG.md`. A DRAFT pull request against `claude/quirky-davinci-8wvfxd`; not merged; no update block given. For this release the heading, this line, item 1.0 and the freeze line (g) were re-checked (2026-12-25 20:28 UTC); no box was read and no other item was decided again.
 **5.296 on the box:** SEEN — app 5.296, sweeper 5.296, head `d014c3b`, 20 watchers (16 GREEN, 1 AMBER, 2 RED, 1 UNKNOWN = `sweep_cadence`, first sweep), Traceback 0 and 0, `alert step failed: 0`, message 5 UPDATE SENT · his U8 paste, 24 Dec about 13:27 UTC. Merged that day on his word ("Now finish this and give update command then merge and handsoff sir"; pull request 222; GitHub's checks did not start, the evidence is the full local run: 3316 passed, 0 failed, 13:06 UTC). The outlook of `mt5_outside_witness` reads NOT KNOWN (3 → 3 → 1 → 1 → 1; I had predicted MAY CLEAR — wrong, see the blocks file). **A SECOND RED since 24 Dec 02:48 UTC: `candle_freshness`, GER40 without 15m candles, INC-0107** — cause NOT KNOWN; my reading: the exchange's holiday and no holiday calendar here (1.4); a real fault if still RED after GER40 trades on 28 Dec. The text of the UPDATE message on his phone, a reminder, a recovery, Send test, Acknowledge: NOT SEEN. The pastes word for word: `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`.
-**Counts:** 1 waits for his decision 88 · 2 this window owes 47 · 3 not seen / not known 41 · 4 another window 20 ·
+**Counts:** 1 waits for his decision 89 · 2 this window owes 47 · 3 not seen / not known 41 · 4 another window 20 ·
 5 closed with proof 60 (+1.62 today). Several lines hold more than one item.
 
 ### 1. STILL OPEN — WAITS FOR SHYAM'S DECISION
 
 Newest first. "Decision" = the file says the next step is Shyam's word, yes/no, or choice.
 
+1.0 5.297 (Crypto Hunter terminal view) waits for his word "merge"; after it, block S0 is read before any update block (app and sweeper together). On the box the page is NOT SEEN with real candles; its JavaScript has no machine test The other Terminal studies he asked for ("all of them") are NOT copied yet; `scripts/page_timing.pages` finds one route under fastapi 0.168.5 (one test fails in this window, also on `a4bb596`; the box's fastapi is NOT SEEN) — CHANGELOG 5.297.
 1.1 Ruling: `C:\MT5_real` trades REAL money, the acceptance text says "DEMO ONLY · no automatic live trading" — H:5, 19-20, 32-34; ACC P0-2.
 1.2 Clear the Docker build cache (23.45 GB) and DELETE the old hand-made dumps (33 files, 11.6 GB): "his word needed, NOT done" — H:6-8. Older order still on file: "Keep every file under backups/ written on 21 and 22 Nov" — H:5001.
 1.3 Planner lets news UNKNOWN reach READY (`planner.py:61`), "a gate, his decision" — H:38; ACC P1-10.
@@ -326,7 +328,7 @@ Newest first. "Decision" = the file says the next step is Shyam's word, yes/no, 
 
 (d) FREEZES AND "NO UPDATE UNTIL".
   9 Dec 12:36 UTC: "MERGE 5.270, FINAL UPDATE, THEN NO UPDATE FOR FOUR WEEKS (UNTIL 6 JAN 2027)" — H:1321; "wait 4 weeks" (Shyam, 13:11 UTC) — 1277; "THE FREEZE RUNS UNTIL 6 JAN 2027" — 1288; "until 6 Jan 2027: no platform update is proposed. Allowed on his word only: read-only blocks, the candle repair (data, not code), a fix for a fault that stops the system." — 1326-1327.
-  Exceptions on record, each "on his word": 5.271 (9 Dec, "and fix please", 1227) · 5.272 ("the freeze stands for everything else until 6 Jan 2027", 1113) · 5.273 ("the word that lifts the freeze for THIS build only", 1050-1051) · 5.275 ("This lifts the freeze for THIS build", 916-918) · 5.276–5.279 on the box by 15 Dec (846, 872) · 15 Dec "we do not want more develop now. we want system performance and stability" 873-876 · 5.280–5.288 (15–17 Dec) · 5.289 "a build ordered by name (the 9 Dec freeze allows that)" 272-275 · 5.290–5.293 (17–22 Dec: 179, 101, 69, 45) · 5.294 (today). START_HERE(22 Dec):44-45 adds "or a build he orders by name" to the three allowed kinds.
+  Exceptions on record, each "on his word": 5.271 (9 Dec, "and fix please", 1227) · 5.272 ("the freeze stands for everything else until 6 Jan 2027", 1113) · 5.273 ("the word that lifts the freeze for THIS build only", 1050-1051) · 5.275 ("This lifts the freeze for THIS build", 916-918) · 5.276–5.279 on the box by 15 Dec (846, 872) · 15 Dec "we do not want more develop now. we want system performance and stability" 873-876 · 5.280–5.288 (15–17 Dec) · 5.289 "a build ordered by name (the 9 Dec freeze allows that)" 272-275 · 5.290–5.293 (17–22 Dec: 179, 101, 69, 45) · 5.294 (23 Dec) · 5.297 (25 Dec: "ok sir build cryptohunter terminal view", a build ordered by name; DRAFT, not merged). START_HERE(22 Dec):44-45 adds "or a build he orders by name" to the three allowed kinds.
   Held behind it: 359-360, 414-417 ("The freeze stands"), 1297-1301 (COMEX, "first update after 6 Jan 2027"), 782-785, 1196-1198.
   Other dated waits: TradingView runs to 10 January — 1176, 1194 · bot window sleeps until about 23 Dec — 1188 · weekend witness 26–27 Dec — 66, 77 · certificate ends 21 Feb 2027 — ACC:231 · VIX roll in January — 706.
   Older stops, all over: "DEVELOPMENT IS STOPPED by Shyam's order" (soak, 5 Sep) 8829-8833, complete 17 Sep 8826 · Stock Hunter freeze 22–28 Oct 6940-6943 · seven-day observations 6957-6960, 6925-6926.
