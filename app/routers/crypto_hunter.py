@@ -302,7 +302,7 @@ TERMINAL_TABS = (("screener", "Screener", ""), ("cards", "Cards", "/cards"), ("s
 @router.get(PREFIX + "/terminal", response_class=HTMLResponse)
 def terminal_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     from cryptohunter import WITNESSES
-    from cryptohunter.terminal import ATR_PERIOD, INDICATORS, RSI_PERIOD, RVOL_BASE, SMC_STUDIES, TIMEFRAMES, clean_symbol, symbol_of_signal, watchlist
+    from cryptohunter.terminal import ATR_PERIOD, INDICATORS, RSI_PERIOD, RVOL_BASE, SMC_STUDIES, STUDIES, TIMEFRAMES, clean_symbol, perp_address, symbol_of_signal, watchlist
 
     p = request.query_params
     wl = watchlist(db, _now())
@@ -313,13 +313,21 @@ def terminal_page(request: Request, db: Session = Depends(get_db), user: User = 
 
     ws_url, rest_url = live_addresses()
     return _page(request, db, user, "terminal", "ch_terminal", wl=wl, symbol=symbol, tf=tf, signal_id=signal_id, timeframes=TIMEFRAMES, tabs=TERMINAL_TABS,
-                 indicators=INDICATORS, atr_period=ATR_PERIOD, ws_url=ws_url, rest_url=rest_url, smc_studies=SMC_STUDIES, rsi_period=RSI_PERIOD, rvol_base=RVOL_BASE)
+                 indicators=INDICATORS, atr_period=ATR_PERIOD, ws_url=ws_url, rest_url=rest_url, smc_studies=SMC_STUDIES, rsi_period=RSI_PERIOD, rvol_base=RVOL_BASE,
+                 studies=STUDIES, perp_url=perp_address())
+
+
+@router.get(PREFIX + "/terminal/strip", response_class=HTMLResponse)
+def terminal_strip(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """The status strip alone (service · scan · market data · book · config), so the terminal can read it AGAIN while it
+    stays open: a status read once at page load is not a statement about now (v5.298). Read-only."""
+    return templates.TemplateResponse(request, "dash/cryptohunter/_strip.html", {"user": user, **_strip(db, _now())}, headers={"Cache-Control": "no-store"})
 
 
 @router.get(PREFIX + "/terminal/data")
 def terminal_data(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     """The stored closed candles of ONE pair on up to five timeframes, with the scanner's plans for it. Read-only."""
-    from cryptohunter.terminal import DEFAULT_BARS, TIMEFRAMES, chart, clean_symbol, grace_min, plans, symbol_of_signal
+    from cryptohunter.terminal import DEFAULT_BARS, TIMEFRAMES, chart, clean_symbol, grace_min, pending_states, plans, symbol_of_signal
 
     p = request.query_params
     now = _now()
@@ -331,7 +339,7 @@ def terminal_data(request: Request, db: Session = Depends(get_db), user: User = 
         bars = DEFAULT_BARS
     cfg = {"freshness": {"candle_grace_min": grace_min()}}          # the YAML is read once per request, not once per pane
     return JSONResponse({"symbol": symbol, "as_of": now.isoformat(), "executable": False, "charts": {t: chart(db, symbol, t, now, bars, cfg) for t in tfs},
-                         "plans": plans(db, symbol, now)}, headers={"Cache-Control": "no-store"})
+                         "plans": plans(db, symbol, now), "pending": pending_states(db, symbol, now)}, headers={"Cache-Control": "no-store"})
 
 
 @router.get(PREFIX + "/terminal/smc")

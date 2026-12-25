@@ -2,8 +2,9 @@
 
 Written 2026-12-25 for Shyam's task of that day ("Investigate how each feature should work for BTC, ETH and SOL …
 First deliver the investigation and implementation plan. Wait for approval before changing production.").
-**STATUS: A PLAN. Nothing in it is built, nothing is on the box, no strategy is active.** It waits for his answers
-to the five decisions in section 8.
+**STATUS (25 Dec 2026, evening): his five decisions are all YES and he approved P1 ONLY (section 8). P1 — the offline
+research — is RUNNING away from the box and is NOT complete (three of twelve studies have a first, provisional run; the holdout is not read). Nothing of P2, P3 or P4 is
+approved or built, nothing of this plan is on the box, no strategy is active.**
 
 What was read for it: the SignalMesh Terminal's source at `sabuj14eu/DESKTOPINTERFACE` commit `ae89d33` (v2.42.0),
 Crypto Hunter in this repo, and real Binance SPOT history from Binance's own public archive
@@ -288,6 +289,23 @@ His stability freeze to 6 January 2027 stands: P1 needs nothing from the box. P2
 - **D4.** New tables for study plans and their outcomes (P3)?
 - **D5.** Store 1m candles for the pairs studied (1,440 rows a day per pair), needed for M1 and Volume Profile?
 - And his word to start P1.
+
+**HIS ANSWERS, 25 Dec 2026 (his words):** "D1: YES. Build crypto studies exclusively in the separate Crypto Hunter
+terminal. Do not modify the existing SignalMesh Terminal. D2: YES. Eight setup types can have Entry, SL, TP1 and TP2
+cards. Four measurement studies show levels only. D3: YES. Include Binance USD-M perpetual data as a separate market,
+with independent price, volume, funding and open-interest records. Do not mix it with SPOT. D4: YES. Create the
+separate evidence tables needed to record study plans and their outcomes. D5: YES. Store Binance SPOT 1-minute
+candles for BTC, ETH and SOL, with source, timestamps and integrity checks. APPROVAL: Start P1 only." With P1 he
+asked for: configurable maker / taker fees; the Volume Profile approximation error measured against trade-level data
+on a sample; actual perpetual funding timestamps; "No production changes. No database migrations on the live
+application. No automatic trading. No executor changes. Do not activate any strategy. P1 approval does not approve
+P2, P3 or P4. Return the research results for review before requesting further approval."
+
+**How P1 is run (added to section 6, declared before any result):** inside the search period two segments, TRAIN
+2020-09 to 2023-08 and VALIDATE 2023-09 to 2025-08. A variant is chosen on TRAIN only, by the t-statistic of its
+net result against the matched random baseline (never by raw return). The verdict printed in a P1 report is
+PROVISIONAL and comes from VALIDATE only. The final holdout (2025-09 to 2026-11) is read once per study, after the
+code has been reviewed, and only then does a verdict stop being provisional.
 
 ## 9. NOT SEEN, NOT KNOWN
 

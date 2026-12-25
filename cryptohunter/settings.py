@@ -36,6 +36,9 @@ class CryptoHunterSettings(BaseSettings):
     binance_base_url: str = "https://data-api.binance.vision"
     binance_fallback_url: str = "https://api.binance.com"
     binance_ws_url: str = "wss://data-stream.binance.vision"
+    # USD-M PERPETUAL public data (funding rate, open interest), read by the terminal page's BROWSER only (v5.298):
+    # this service never calls it and stores nothing of it. Empty = the terminal shows no perpetual pane.
+    binance_perp_url: str = "https://fapi.binance.com"
     # Soft budget of REQUEST_WEIGHT per minute this process allows itself (Binance's hard limit is 6000 per IP
     # per minute as published in exchangeInfo; a 429 is backed off, a 418 is a ban and the loop sleeps).
     weight_budget_per_min: int = 3000
