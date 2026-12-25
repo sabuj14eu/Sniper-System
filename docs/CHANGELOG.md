@@ -1,3 +1,69 @@
+## 5.298 — CRYPTO HUNTER TERMINAL: a pane for each study, crypto studies, Market Watch as a table, a phone layout, and four faults he reported
+
+**MIGRATION NOTE: none. No table, no column, no row written, moved or deleted; the `cryptohunter` container is not
+touched. One new settings key WITH a default (`BB_CRYPTOHUNTER_BINANCE_PERP_URL`, default `https://fapi.binance.com`;
+nothing to add to `.env`). Still a VIEW: no threshold, gate, score, status, alert or engine changes, and nothing here
+reaches an exchange or an executor.** Built on Shyam's order of 25 Dec 2026, a build ordered by name inside the
+freeze: "Need more better indicator ... this hunter special for crypto sir. then update mobile friendly and Market
+watch should show as like tradingview ... if any error that also need to fix", and his four reports of the same
+evening, each quoted below.
+
+**What his screenshot of 5.297 on the box showed (25 Dec, ETHUSDT 15m, ● LIVE):** the live price works with real
+Binance data. And the fault: volume and RSI were drawn INSIDE the price pane (that chart library version had one
+pane), so Smart Money boxes ran through them and their labels could not be read.
+
+- **A pane for each study.** The chart library goes from 4.2.3 to 5.4.0 (same project, same Apache-2.0 licence, one
+  vendored file `app/static/vendor/lightweight-charts-5.4.0.standalone.production.js`, sha256 `c46c8cf0…f48cbd`; the
+  4.2.3 file is removed). Volume, RSI, MACD, delta, funding and open interest each get a pane with ITS OWN axis under
+  the candles; a border can be dragged; each pane has its own line of values at the crosshair.
+- **Studies added, all on the stored closed bars, all off until switched on:** Bollinger Bands 20 / 2 (population
+  deviation), MACD 12 / 26 / 9 (the scanner's own EMA arithmetic), and **buy / sell delta with its running sum (CVD)**
+  from the exchange's own taker-buy volume, which a broker's tick volume cannot give. The sum starts again after a
+  hole or a bar without taker volume and says how often. Each bar's trade count is shown.
+- **Binance USD-M perpetual, as ANOTHER MARKET (his D3 = yes):** funding rate (last settled, a step line) and open
+  interest in USDT, in panes of their own, read by the BROWSER from one configured public address, only beside real
+  Binance candles, drawn on the chart's own bars only. Not sent to this server, not stored, read by no rule. When
+  Binance does not answer the pane says NOT READ and stays empty. **NOT SEEN against the real address** (this
+  window cannot reach it): tried against a stand-in with the documented shape. Liquidations are NOT built (the
+  public feed is one order a second with no history).
+- **Market Watch as a table:** Symbol · Last · Chg % · Vol, sortable (third click = the scan's own order), a dot for
+  the scan's verdict, the picked pair's detail under it. Last / change / volume are LIVE from Binance's public
+  mini-ticker stream in the browser when it runs, otherwise the scan's own numbers, and a chip says which
+  (`● LIVE` / `SCAN PRICES` / `STALE`). Test-data rows never get a live number.
+- **Phone layout (under 1024 px):** one view at a time — Chart, Watch, Plans, Tools — chosen at the bottom; tool
+  rows scroll sideways; the indicator menu is a sheet from the bottom; no sideways page scroll (390 px wide: 390).
+- **Plans:** entry, SL, TP1, TP2 as four cells, each with WAITING / HIT / NOT REACHED read from the signal's own
+  stored life. And his word "All indicator entry should refresh because this is not auto trading so anytime i see
+  this then can trade mean set pending order": every plan now carries the CARDS page's own verdict at each reading
+  (`readmodel.session_cards`, no rule added here): `PENDING CARD NOW — every check passed at this reading`, or
+  `not a pending card now: <the card's own reason>`, and a banner when the last scan is too old. The panel is read
+  again every minute.
+- **Trend ribbon with BUY / SELL, UNTESTED** (his word after a picture of another app: "yes sir add ribbon and buy sell
+  label this is just test"): the band between EMA 20 and EMA 50 of the stored closed bars, green while the fast one is
+  above, pink below; `BUY` / `SELL` on the closed bar where it turns. A later candle never moves a label (tested by
+  cutting the series short); a turn with fewer than 200 bars read before it, or at a hole, gets no label. Off until
+  switched on (`ƒ indicators`), and the screen says UNTESTED and "not the scanner's plan": no test of this rule has
+  been run, nothing reads it, nothing is stored.
+- **Faults fixed.** (1) His report "eth 1580 but zecusdt 819 so when click eth to zecusdt it is not show in desk.
+  show very down": a price axis moved by hand kept its window when the pair changed; a new pair now fits its own
+  prices and the `auto` button follows the chart (reproduced and seen fixed in a browser: axis dragged on ETH, then
+  ADA 0.39 drawn in view). (2) His report "click full-screen then can not have button to old screen": Full screen
+  hid the bar that held its own button and a phone has no Esc; an `Exit full screen` button now stays on the chart.
+  (3) The status strip was read once at page load and stayed for hours; it is read again every minute
+  (`GET /crypto-hunter/terminal/strip`) and says so when a re-read fails. (4) A Smart Money label on a thin box was
+  crossed by the box's own border; it now sits above the box. (5) Beside a forming bar the legend printed no study
+  value; it now shows the last stored closed bar's values and names them.
+- **His word "Most weekend MT5 close for maintenance but binance not so crypto hunter should be similer all
+  indicator with crypto realted work" and his ZigZag roadmap (P1 research → P2 live ZigZag → P3 structure → P4
+  trading intelligence):** recorded in `docs/OPEN_ITEMS.md`. NOT built in this release. P1 (offline research,
+  his approval of 25 Dec) is RUNNING, not complete.
+
+**Tests:** `tests/test_crypto_hunter_5298_terminal.py` (15) and the two 5.297 files brought to the new page (the
+library's name and sha256, five GET routes, two streams and two outside readings, each counted). What a browser
+does cannot be run by pytest: it was run in a headless browser against a stand-in stream (desktop 1680 px and a
+390 px phone: panes, every study, the ribbon, sort, live watch, perpetual answered / refused, four charts, the pair change, full screen and back) with
+no browser error except the request refused on purpose. **Full run (one process, 25 Dec 23:32 to 23:42 UTC): 3359 passed, 50 skipped, 2 failed.** The two: `tests/test_platform_5128.py::test_every_page_is_measured_where_the_data_is` (fails the same way on the untouched head; not this release's, not fixed), and one line of this release's own test file that still listed three studies after the ribbon made four. That line was corrected and the three terminal test files were run again alone (all pass); no application file changed after the full run. A second full run was NOT made.
+
 ## 5.297 — CRYPTO HUNTER TERMINAL: one screen over what Crypto Hunter already holds (a view; nothing decided, nothing written)
 
 **MIGRATION NOTE: none. No table, no column, no row written, moved or deleted; no `.env` key; the `cryptohunter`

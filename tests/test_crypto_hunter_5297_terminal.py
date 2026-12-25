@@ -23,8 +23,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 10, 21, 12, 0, tzinfo=timezone.utc)
-VENDOR = ROOT / "app" / "static" / "vendor" / "lightweight-charts-4.2.3.standalone.production.js"
-VENDOR_SHA256 = "c7dda807d662a95b3d257119ed315cec669e3bdf5aaece75c480a39307f23540"
+VENDOR = ROOT / "app" / "static" / "vendor" / "lightweight-charts-5.4.0.standalone.production.js"
+VENDOR_SHA256 = "c46c8cf0ece6dbb2c827220ac3c4f530b839766b3f87ec604c6e4a4587f48cbd"
 TEMPLATE = ROOT / "app" / "templates" / "dash" / "cryptohunter" / "terminal.html"
 TABS = ("", "/cards", "/signals", "/performance", "/alerts", "/universe", "/investment", "/runs", "/settings")
 
@@ -199,7 +199,7 @@ def test_the_terminal_module_reads_and_never_writes():
         assert word not in (ROOT / "cryptohunter" / "terminal_smc.py").read_text(), word
     router = (ROOT / "app" / "routers" / "crypto_hunter.py").read_text()
     block = router.split("# ── terminal (v5.297)")[1].split("# ── admin")[0]
-    assert block.count("@router.get(") == 4 and "@router.post(" not in block and "audit(" not in block and ".commit(" not in block
+    assert block.count("@router.get(") == 5 and "@router.post(" not in block and "audit(" not in block and ".commit(" not in block
 
 
 # ── the routes ──────────────────────────────────────────────────────────
@@ -210,7 +210,7 @@ def test_the_terminal_page_and_its_two_readings_answer_a_signed_in_user(scanned,
     assert page.status_code == 200
     html = page.text
     assert "CRYPTO HUNTER TERMINAL" in html and "RESEARCH — NON-EXECUTABLE · READ ONLY" in html and html.count('data-ch-strip="1"') == 1
-    assert '/static/vendor/lightweight-charts-4.2.3.standalone.production.js' in html
+    assert '/static/vendor/lightweight-charts-5.4.0.standalone.production.js' in html
     # its OWN screen: the dashboard's menu is not on it, and the dashboard's menu leads to it
     assert "bb-nav-group" not in html and 'href="/dashboard"' in html and 'href="/terminal/' not in html      # and no link to the SignalMesh Terminal
     assert 'href="/crypto-hunter/terminal"' in user_client.get("/crypto-hunter/runs").text
@@ -252,7 +252,7 @@ def test_the_terminal_is_get_only_signed_in_only_and_closed_to_a_standard_accoun
     from app.services.access import standard_allows
 
     anon = TestClient(app)
-    for path in ("/crypto-hunter/terminal", "/crypto-hunter/terminal/data?symbol=BTCUSDT", "/crypto-hunter/terminal/watchlist"):
+    for path in ("/crypto-hunter/terminal", "/crypto-hunter/terminal/data?symbol=BTCUSDT", "/crypto-hunter/terminal/watchlist", "/crypto-hunter/terminal/strip"):
         r = anon.get(path, follow_redirects=False)
         assert r.status_code in (302, 303, 307) and "/login" in r.headers["location"], path
         assert anon.post(path.split("?")[0], follow_redirects=False).status_code == 405
@@ -291,10 +291,10 @@ def test_the_chart_library_is_one_pinned_local_file_with_its_licence_and_credit(
     src = TEMPLATE.read_text()
     base = Path("app/templates/dash/_base.html").read_text()
     scripts = re.findall(r'<script src="([^"]+)"', src)
-    assert scripts == ["https://cdn.tailwindcss.com", "/static/vendor/lightweight-charts-4.2.3.standalone.production.js"]
+    assert scripts == ["https://cdn.tailwindcss.com", "/static/vendor/lightweight-charts-5.4.0.standalone.production.js"]
     assert f'<script src="{scripts[0]}"></script>' in base                                        # the style script is the dashboard's own, nothing new
     assert 'href="https://www.tradingview.com/"' in src and "attributionLogo: true" in src        # the credit its licence asks for
-    served = client.get("/static/vendor/lightweight-charts-4.2.3.standalone.production.js")
+    served = client.get("/static/vendor/lightweight-charts-5.4.0.standalone.production.js")
     assert served.status_code == 200 and hashlib.sha256(served.content).hexdigest() == VENDOR_SHA256
 
 
@@ -323,10 +323,13 @@ def test_the_live_price_is_the_browsers_alone_and_only_beside_real_stored_candle
 
     src = TEMPLATE.read_text()
     assert "binance.vision" not in src and "binance.com" not in src                    # no address is written into the page: both come from the settings
-    assert src.count("new WebSocket(") == 1 and "new WebSocket(WS" in src
+    # two streams since 5.298, both to the ONE configured public address: the chart's pair, and the Market Watch mini-tickers
+    assert src.count("new WebSocket(") == 2 and src.count("new WebSocket(WS.replace(") == 2
     outside = [m for m in re.findall(r"fetch\(([^,]+),", src) if not m.startswith("PREFIX") and m != "url"]
-    assert len(outside) == 1 and outside[0].startswith("REST") and "fetch(REST.replace(/\\/+$/, '') + '/api/v3/klines?symbol='" in src     # one outside reading: public candles
-    assert "{credentials: 'omit', cache: 'no-store'}" in src                           # and no cookie of this site goes with it
+    # two outside readings: public candles (REST) and, since 5.298, the perpetual's public funding / open interest (PERP)
+    assert len(outside) == 2 and sorted(o.split(".")[0] for o in outside) == ["REST", "perpAddress"] and "fetch(REST.replace(/\\/+$/, '') + '/api/v3/klines?symbol='" in src
+    assert re.findall(r"getJson\((\w+) ", src) == ["PERP", "PERP"]
+    assert src.count("{credentials: 'omit', cache: 'no-store'}") == 2                  # and no cookie of this site goes with either
     assert ".send(" not in src                                                         # nothing is ever sent up the stream
     gate = src.split("function liveWhyNot()")[1].split("\n  }")[0]
     assert "p.c.test_data" in gate and "p.c.source !== 'binance'" in gate and "no stored candles for this pair" in gate and "!state.show.live" in gate
@@ -474,4 +477,4 @@ def test_volume_confirmation_is_the_scanners_own_baseline(scanned):
     times = {b["time"] for b in c["candles"]}
     assert all(pt["time"] in times for k in ("rsi", "vol_median", "atr") for pt in c[k])
     src = TEMPLATE.read_text()
-    assert "on stored closed bars only" in src and 'data-show="rsi"' in src and "volume + median" in src
+    assert "last stored closed bar:" in src and 'data-show="rsi"' in src and "Volume (USDT) + median of" in src
