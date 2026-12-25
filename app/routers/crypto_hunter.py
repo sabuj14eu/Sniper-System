@@ -302,15 +302,18 @@ TERMINAL_TABS = (("screener", "Screener", ""), ("cards", "Cards", "/cards"), ("s
 @router.get(PREFIX + "/terminal", response_class=HTMLResponse)
 def terminal_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     from cryptohunter import WITNESSES
-    from cryptohunter.terminal import ATR_PERIOD, INDICATORS, TIMEFRAMES, clean_symbol, symbol_of_signal, watchlist
+    from cryptohunter.terminal import ATR_PERIOD, INDICATORS, SMC_STUDIES, TIMEFRAMES, clean_symbol, symbol_of_signal, watchlist
 
     p = request.query_params
     wl = watchlist(db, _now())
     signal_id = (p.get("signal") or "")[:96]
     symbol = clean_symbol(p.get("symbol", "")) or (symbol_of_signal(db, signal_id) if signal_id else "") or (wl["rows"][0]["symbol"] if wl["rows"] else WITNESSES[0])
     tf = p.get("tf") if p.get("tf") in TIMEFRAMES else "15m"
+    from cryptohunter.terminal import live_addresses
+
+    ws_url, rest_url = live_addresses()
     return _page(request, db, user, "terminal", "ch_terminal", wl=wl, symbol=symbol, tf=tf, signal_id=signal_id, timeframes=TIMEFRAMES, tabs=TERMINAL_TABS,
-                 indicators=INDICATORS, atr_period=ATR_PERIOD)
+                 indicators=INDICATORS, atr_period=ATR_PERIOD, ws_url=ws_url, rest_url=rest_url, smc_studies=SMC_STUDIES)
 
 
 @router.get(PREFIX + "/terminal/data")
@@ -329,6 +332,20 @@ def terminal_data(request: Request, db: Session = Depends(get_db), user: User = 
     cfg = {"freshness": {"candle_grace_min": grace_min()}}          # the YAML is read once per request, not once per pane
     return JSONResponse({"symbol": symbol, "as_of": now.isoformat(), "executable": False, "charts": {t: chart(db, symbol, t, now, bars, cfg) for t in tfs},
                          "plans": plans(db, symbol, now)}, headers={"Cache-Control": "no-store"})
+
+
+@router.get(PREFIX + "/terminal/smc")
+def terminal_smc(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """The Smart Money studies (smc-v1, copied from the SignalMesh Terminal) of ONE pair on ONE timeframe, computed from
+    the stored closed bars when asked. Read-only, display only: nothing is stored and no rule reads the answer."""
+    from cryptohunter.terminal import DEFAULT_BARS, clean_symbol, smc
+
+    p = request.query_params
+    try:
+        bars = int(p.get("bars") or DEFAULT_BARS)
+    except ValueError:
+        bars = DEFAULT_BARS
+    return JSONResponse(smc(db, clean_symbol(p.get("symbol", "")), p.get("tf") or "15m", _now(), bars), headers={"Cache-Control": "no-store"})
 
 
 @router.get(PREFIX + "/terminal/watchlist")

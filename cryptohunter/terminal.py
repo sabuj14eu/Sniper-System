@@ -58,6 +58,56 @@ def _iso(dt: datetime | None) -> str | None:
     return aware(dt).isoformat() if dt else None
 
 
+def live_addresses(settings=None) -> tuple[str, str]:
+    """Where the BROWSER reads the forming bar from: Binance's public market-data stream and REST address, as the
+    scanner's own settings name them. Public, no key. An address that is not wss:// / https:// is not handed to a
+    page (the page then says it has no stream). This server opens no connection for it and stores nothing of it."""
+    if settings is None:
+        from .settings import CryptoHunterSettings
+        settings = CryptoHunterSettings()
+    ws = (getattr(settings, "binance_ws_url", "") or "").strip().rstrip("/")
+    rest = (getattr(settings, "binance_base_url", "") or "").strip().rstrip("/")
+    ok = lambda u, scheme: u.startswith(scheme) and not any(ch in u for ch in ' "\'<>')        # noqa: E731
+    return (ws if ok(ws, "wss://") else "", rest if ok(rest, "https://") else "")
+
+
+# The Smart Money studies of the SignalMesh Terminal, copied (terminal_smc.py). id, label. All off until switched on.
+SMC_STUDIES = (("sr", "S/R"), ("fvg", "FVG"), ("bos", "BOS"), ("choch", "CHoCH"), ("ob", "Order Blocks"), ("liq", "Liquidity"), ("idm", "Inducement"))
+
+
+def _closed_bars(db: Session, symbol: str, tf: str, now: datetime, limit: int) -> list:
+    """The newest `limit` candles of one series that are CLOSED at `now`, oldest first (the reader `chart` uses)."""
+    step = timedelta(minutes=TF_MINUTES[tf])
+    rows = (db.query(ChCandle).filter(ChCandle.symbol == symbol, ChCandle.tf == tf, ChCandle.open_time <= now - step)
+            .order_by(ChCandle.open_time.desc()).limit(limit).all())
+    rows.reverse()
+    return [r for r in rows if candle_close(r.open_time, tf) <= now]
+
+
+def smc(db: Session, symbol: str, tf: str, now: datetime, bars: int = DEFAULT_BARS) -> dict:
+    """The smc-v1 structures of one pair on one timeframe, from exactly the stored CLOSED bars the chart draws (no
+    warm-up bars: a structure is on the screen or it does not exist). Plus the previous day / week / session extremes
+    from the stored closed 1d and 1h bars. Display only; computed when asked and kept nowhere."""
+    from . import terminal_smc as S
+
+    symbol = clean_symbol(symbol)
+    now = aware(now)
+    bars = max(1, min(int(bars or DEFAULT_BARS), MAX_BARS))
+    if tf not in TIMEFRAMES or not symbol:
+        return {"symbol": symbol, "tf": tf, "state": "NOT_AVAILABLE", "note": "unknown timeframe" if symbol else "no such pair", "rule": S.RULE,
+                "executable": False, "key_levels": [], "test_data": False, "as_of": now.isoformat()}
+    rows = _closed_bars(db, symbol, tf, now, bars)
+    as_bars = lambda rs: [{"t": _epoch(r.open_time), "o": r.open, "h": r.high, "l": r.low, "c": r.close} for r in rs]       # noqa: E731
+    out = S.analyse(symbol, tf, as_bars(rows), source=rows[-1].source or "" if rows else "")
+    out["calculated_at"] = now.isoformat()                      # the platform's clock, as every other reading here
+    daily, hourly = _closed_bars(db, symbol, "1d", now, 30), _closed_bars(db, symbol, "1h", now, 24 * 9)
+    out["key_levels"] = S.key_levels(as_bars(daily), as_bars(hourly), now) if rows and daily and hourly else []
+    out["test_data"] = any((r.source or "") == "synthetic" for r in rows)
+    out["executable"] = False
+    out["as_of"] = now.isoformat()
+    return out
+
+
 def clean_symbol(symbol: str) -> str:
     """Upper-case letters and digits only, at most 24 (the column's width). Anything else is no symbol."""
     s = (symbol or "").strip().upper()

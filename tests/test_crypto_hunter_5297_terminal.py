@@ -5,7 +5,9 @@ What these tests hold:
 - freshness is said by the engine's own rule (LIVE / STALE / UNKNOWN), and an unknown pair is UNKNOWN, not an error page;
 - the EMA and ATR lines are the engine's arithmetic at every bar, not a second formula;
 - the plans drawn are the scanner's stored levels, unchanged, with no order field;
-- the three routes are GET-only, signed-in only, closed to a standard account, and write nothing;
+- the four routes are GET-only, signed-in only, closed to a standard account, and write nothing;
+- the live price is the browser's alone (this server opens no stream) and only beside real stored candles;
+- the Smart Money studies are the Terminal's file copied, computed on the stored closed bars the chart draws;
 - every existing Crypto Hunter page keeps the shape the terminal's tabs read (heading, then the strip marker);
 - the chart library is ONE pinned file served from this server, with its licence and its credit link.
 """
@@ -194,9 +196,10 @@ def test_the_terminal_module_reads_and_never_writes():
     src = (ROOT / "cryptohunter" / "terminal.py").read_text()
     for word in ("db.add(", ".commit(", ".delete(", ".flush(", ".merge(", "requests.", "httpx", "urlopen"):
         assert word not in src, word
+        assert word not in (ROOT / "cryptohunter" / "terminal_smc.py").read_text(), word
     router = (ROOT / "app" / "routers" / "crypto_hunter.py").read_text()
     block = router.split("# ── terminal (v5.297)")[1].split("# ── admin")[0]
-    assert block.count("@router.get(") == 3 and "@router.post(" not in block and "audit(" not in block and ".commit(" not in block
+    assert block.count("@router.get(") == 4 and "@router.post(" not in block and "audit(" not in block and ".commit(" not in block
 
 
 # ── the routes ──────────────────────────────────────────────────────────
@@ -206,9 +209,13 @@ def test_the_terminal_page_and_its_two_readings_answer_a_signed_in_user(scanned,
     page = user_client.get("/crypto-hunter/terminal")
     assert page.status_code == 200
     html = page.text
-    assert "Crypto Hunter — Terminal" in html and "RESEARCH — NON-EXECUTABLE" in html and 'data-ch-strip="1"' in html
+    assert "CRYPTO HUNTER TERMINAL" in html and "RESEARCH — NON-EXECUTABLE · READ ONLY" in html and html.count('data-ch-strip="1"') == 1
     assert '/static/vendor/lightweight-charts-4.2.3.standalone.production.js' in html
-    assert re.search(r'<details class="bb-nav-group" data-group="CRYPTO HUNTER" data-active="1" open', html)
+    # its OWN screen: the dashboard's menu is not on it, and the dashboard's menu leads to it
+    assert "bb-nav-group" not in html and 'href="/dashboard"' in html and 'href="/terminal/' not in html      # and no link to the SignalMesh Terminal
+    assert 'href="/crypto-hunter/terminal"' in user_client.get("/crypto-hunter/runs").text
+    # the two public market-data addresses the BROWSER may read the forming bar from are the scanner's own settings
+    assert 'data-ws="wss://data-stream.binance.vision"' in html and 'data-rest="https://data-api.binance.vision"' in html
     for path in TABS:
         assert f'data-url="/crypto-hunter{path}"' in html
     assert "<form" not in html.split('id="cht"')[1].split("<script")[0]                     # the terminal itself has no form: it posts nothing
@@ -282,9 +289,11 @@ def test_the_chart_library_is_one_pinned_local_file_with_its_licence_and_credit(
     assert "Apache License" in (VENDOR.parent / "lightweight-charts-LICENSE.txt").read_text()[:200]
     assert b"Licensed under Apache License 2.0" in VENDOR.read_bytes()[:400]
     src = TEMPLATE.read_text()
-    assert re.findall(r'<script src="([^"]+)"', src) == ["/static/vendor/lightweight-charts-4.2.3.standalone.production.js"]     # no new outside script
+    base = Path("app/templates/dash/_base.html").read_text()
+    scripts = re.findall(r'<script src="([^"]+)"', src)
+    assert scripts == ["https://cdn.tailwindcss.com", "/static/vendor/lightweight-charts-4.2.3.standalone.production.js"]
+    assert f'<script src="{scripts[0]}"></script>' in base                                        # the style script is the dashboard's own, nothing new
     assert 'href="https://www.tradingview.com/"' in src and "attributionLogo: true" in src        # the credit its licence asks for
-    assert "fetch(" in src and all("http" not in m for m in re.findall(r"fetch\(([^,)]+)", src))   # the page reads this server only
     served = client.get("/static/vendor/lightweight-charts-4.2.3.standalone.production.js")
     assert served.status_code == 200 and hashlib.sha256(served.content).hexdigest() == VENDOR_SHA256
 
@@ -292,3 +301,100 @@ def test_the_chart_library_is_one_pinned_local_file_with_its_licence_and_credit(
 def test_the_page_never_writes_untrusted_text_as_html():
     src = TEMPLATE.read_text()
     assert "innerHTML" not in src and "document.write" not in src and "eval(" not in src
+
+
+def test_the_live_price_is_the_browsers_alone_and_only_beside_real_stored_candles():
+    """The forming bar comes from Binance's public market-data stream IN THE BROWSER. This server opens no connection
+    for it, stores nothing of it, and hands a page only an address that is wss:// or https://. The page opens the stream
+    only when every drawn series is Binance's own: never beside the synthetic test market, never for an unknown pair."""
+    from cryptohunter import terminal
+    from cryptohunter.terminal import live_addresses
+
+    class S:
+        binance_ws_url = "wss://data-stream.binance.vision/"
+        binance_base_url = "https://data-api.binance.vision"
+
+    assert live_addresses(S()) == ("wss://data-stream.binance.vision", "https://data-api.binance.vision")
+    for bad_ws, bad_rest in (("ws://plain.example", "http://plain.example"), ("", ""), ('wss://a"b', "https://a b"), ("javascript:alert(1)", "//x")):
+        S.binance_ws_url, S.binance_base_url = bad_ws, bad_rest
+        assert live_addresses(S()) == ("", "")
+    code = Path(terminal.__file__).read_text()
+    assert "websocket" not in code.lower().replace("public market-data stream", "") and "requests" not in code and "httpx" not in code and "urllib" not in code
+
+    src = TEMPLATE.read_text()
+    assert "binance.vision" not in src and "binance.com" not in src                    # no address is written into the page: both come from the settings
+    assert src.count("new WebSocket(") == 1 and "new WebSocket(WS" in src
+    outside = [m for m in re.findall(r"fetch\(([^,]+),", src) if not m.startswith("PREFIX") and m != "url"]
+    assert len(outside) == 1 and outside[0].startswith("REST") and "fetch(REST.replace(/\\/+$/, '') + '/api/v3/klines?symbol='" in src     # one outside reading: public candles
+    assert "{credentials: 'omit', cache: 'no-store'}" in src                           # and no cookie of this site goes with it
+    assert ".send(" not in src                                                         # nothing is ever sent up the stream
+    gate = src.split("function liveWhyNot()")[1].split("\n  }")[0]
+    assert "p.c.test_data" in gate and "p.c.source !== 'binance'" in gate and "no stored candles for this pair" in gate and "!state.show.live" in gate
+    for words in ("display only", "NOT STORED YET", "this is the LAST STORED CLOSE, not a live price", "STALE · no message for", "CLOSED BARS ONLY"):
+        assert words in src, words
+
+
+# ── the Smart Money studies: the Terminal's, copied, on the bars the chart draws ─────────────────
+
+def test_the_smart_money_studies_read_the_same_closed_bars_the_chart_draws(scanned):
+    from cryptohunter import terminal_smc as S
+    from cryptohunter.models import ChCandle
+    from cryptohunter.terminal import SMC_STUDIES, chart, smc
+
+    db, _ = scanned
+    assert [k for k, _ in SMC_STUDIES] == ["sr", "fvg", "bos", "choch", "ob", "liq", "idm"]             # the Terminal's seven, in its order
+    c, d = chart(db, "BTCUSDT", "15m", NOW, 300), smc(db, "BTCUSDT", "15m", NOW, 300)
+    assert d["state"] == "OK" and d["executable"] is False and d["test_data"] is True and "display-only" in d["rule"]
+    assert d["bars_used"] == c["n"] > 200 and d["through_bar"] == c["candles"][-1]["time"]             # exactly the drawn bars: no warm-up, no other bar
+    assert d["through_close"] == int(NOW.timestamp()) and d["as_of"] == d["calculated_at"] == NOW.isoformat()
+    # it is the copied function on those bars and nothing else
+    bars = [{"t": b["time"], "o": b["open"], "h": b["high"], "l": b["low"], "c": b["close"]} for b in c["candles"]]
+    direct = S.analyse("BTCUSDT", "15m", bars, source="synthetic")
+    for k in ("swings", "structure", "pending", "fvg", "order_blocks", "liquidity", "inducement", "sr", "trend", "atr", "last_close"):
+        assert d[k] == direct[k], k
+    first, last = c["candles"][0]["time"], int(NOW.timestamp())
+    for k in ("structure", "fvg", "order_blocks", "liquidity", "inducement", "sr"):
+        assert all(first <= r["time"] <= last and r["confirmed_at"] <= last for r in d[k]), k           # nothing dated outside what is drawn, nothing from the future
+    assert sum(len(d[k]) for k in ("structure", "fvg", "order_blocks", "liquidity", "sr")) > 0
+    assert {r["kind"] for r in d["key_levels"]} >= {"PDH", "PDL"} and all(r["confirmed_at"] <= last for r in d["key_levels"])
+
+    # a bar that is still forming is not a bar: the answer does not move when one is written
+    step = timedelta(minutes=15)
+    newest = db.query(ChCandle).filter_by(symbol="BTCUSDT", tf="15m").order_by(ChCandle.open_time.desc()).first()
+    db.add(ChCandle(symbol="BTCUSDT", tf="15m", open_time=NOW, close_time=NOW + step, open=newest.close, high=newest.close * 3, low=newest.close / 3,
+                    close=newest.close * 2, volume=1.0, quote_volume=1.5, source="synthetic"))
+    db.commit()
+    again = smc(db, "BTCUSDT", "15m", NOW, 300)
+    assert all(again[k] == d[k] for k in ("structure", "fvg", "order_blocks", "liquidity", "inducement", "sr", "through_bar"))
+
+    # too few bars, an unknown pair, a bad timeframe: a stated state and nothing drawn
+    assert smc(db, "BTCUSDT", "15m", NOW, 10)["state"] == "TOO_FEW_BARS" and smc(db, "BTCUSDT", "15m", NOW, 10)["fvg"] == []
+    nope = smc(db, "NOPEUSDT", "15m", NOW)
+    assert nope["state"] == "NO_CANDLES" and nope["key_levels"] == [] and nope["sr"] == []
+    assert smc(db, "BTCUSDT", "3m", NOW)["state"] == "NOT_AVAILABLE" and smc(db, "", "15m", NOW)["state"] == "NOT_AVAILABLE"
+
+
+def test_the_smart_money_route_reads_and_changes_nothing(scanned, user_client, client, monkeypatch):
+    _at(monkeypatch)
+    db, _ = scanned
+    count = lambda: [db.execute(__import__("sqlalchemy").text(f"select count(*) from {t}")).scalar() for t in ("ch_candles", "ch_candidates", "ch_signals", "ch_scan_runs")]
+    before, plans_before = count(), user_client.get("/crypto-hunter/terminal/data?symbol=SOLUSDT&tfs=15m").json()["plans"]
+    r = user_client.get("/crypto-hunter/terminal/smc?symbol=solusdt&tf=15m&bars=abc")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    d = r.json()
+    assert d["symbol"] == "SOLUSDT" and d["tf"] == "15m" and d["state"] == "OK" and d["executable"] is False and 200 < d["bars_used"] <= 300
+    assert user_client.get("/crypto-hunter/terminal/smc?symbol=SOLUSDT&tf=1w").json()["state"] == "NOT_AVAILABLE"
+    assert user_client.post("/crypto-hunter/terminal/smc", follow_redirects=False).status_code == 405
+    db.expire_all()
+    assert count() == before and user_client.get("/crypto-hunter/terminal/data?symbol=SOLUSDT&tfs=15m").json()["plans"] == plans_before
+    assert client.get("/crypto-hunter/terminal/smc?symbol=SOLUSDT", follow_redirects=False).status_code in (302, 303, 307, 401)       # signed in only
+
+    src = TEMPLATE.read_text()
+    assert 'data-smc="{{ id }}"' in src and "state.smc = {}" in src and "smc: Object.assign({}, saved.smc || {})" in src     # all off until a person switches one on
+    assert "attachPrimitive(smcPrimitive(p))" in src and "p.smc = null; p.smcErr" in src                # a failed reading leaves no old drawing
+    for words in ("copied from the SignalMesh Terminal, not linked", "Display only", "display only, no rule reads it"):
+        assert words in src, words
+    # no Crypto Hunter engine module reads the studies
+    for path in (ROOT / "cryptohunter").glob("*.py"):
+        if path.name not in ("terminal.py", "terminal_smc.py"):
+            assert "terminal_smc" not in path.read_text() and "from cryptohunter.terminal" not in path.read_text() and "from .terminal" not in path.read_text(), path.name
