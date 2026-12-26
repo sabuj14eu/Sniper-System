@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.303
-Last checked: 2026-12-26 22:40 UTC. Box runs 5.302 (his U13 paste, 26 Dec); 5.303 (keeping rules: Crypto Hunter, webhook log) is a DRAFT. P1, P1c: 0 ROBUST; P1d NEGATIVE; holdout NOT read.
+Last checked: 2026-12-26 22:56 UTC. Box runs 5.302 (his U13 paste, 26 Dec); 5.303 (keeping rules: Crypto Hunter, webhook log) is a DRAFT. P1, P1c: 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.

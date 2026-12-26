@@ -1297,7 +1297,12 @@ the good path (one line changed, 4 lines before and after), a second run (NOT CH
 CHANGED), an install that is refused (old crontab still there), and a crontab holding secret words (none printed).
 **My first version piped `crontab -l` into `crontab -` and my stand-in emptied the crontab: rewritten before it was
 given** (a real crontab reads its input first, but the block no longer depends on that). NOT tried: the box. Correct
-output ends `== K7 done ==` with `CHANGED:` and `with BACKUP_KEEP=7: 1`. His paste: OWED.
+output ends `== K7 done ==` with `CHANGED:` and `with BACKUP_KEEP=7: 1`.
+
+**HIS K7 PASTE (box clock 2026-12-26 22:42:19 UTC): DONE.** One line with `BACKUP_KEEP=14` before, 3 lines; `CHANGED:
+one line differs, the same number of lines`; the old crontab kept in his home folder; now 3 lines, `BACKUP_KEEP=7`
+on one, `=14` on none, 3 scheduled lines (`22 23 * * * BACKUP_KEEP=7`). 14 dumps on the disk (the run of 27 Dec 22:22
+UTC removes 7: NOT SEEN yet). Disk 101G free of 193G, 49 % used.
 
 ```bash
 cd /srv/brotherbot && echo "== K7: keep 7 nightly dumps instead of 14 (CHANGES ONE WORD in this user's crontab; deletes no file itself) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; n="$(crontab -l 2>/dev/null | grep -c 'BACKUP_KEEP=14')" ; echo "crontab lines with BACKUP_KEEP=14 before: $n   all lines before: $(crontab -l 2>/dev/null | wc -l)" ; if [ "$n" = "1" ] ; then f="$HOME/crontab-before-keep7-$(date -u +%Y%m%d-%H%M%S).txt" ; ( umask 077 ; crontab -l > "$f" && sed 's/BACKUP_KEEP=14/BACKUP_KEEP=7/' "$f" > "$f.new" ) && [ -s "$f" ] && [ "$(wc -l < "$f")" = "$(wc -l < "$f.new")" ] && [ "$(grep -c 'BACKUP_KEEP=7' "$f.new")" = "1" ] && [ "$(diff "$f" "$f.new" | grep -c '^[<>]')" = "2" ] && crontab "$f.new" && echo "CHANGED: one line differs, the same number of lines. The crontab as it was is kept in $f (not printed)" || echo "NOT CHANGED: the new crontab did not pass its check; the old one is still installed" ; else echo "NOT CHANGED: this block changes it only when exactly one line has BACKUP_KEEP=14" ; fi ; echo "now: all lines: $(crontab -l 2>/dev/null | wc -l)   with BACKUP_KEEP=7: $(crontab -l 2>/dev/null | grep -c 'BACKUP_KEEP=7')   with BACKUP_KEEP=14: $(crontab -l 2>/dev/null | grep -c 'BACKUP_KEEP=14')   scheduled lines: $(crontab -l 2>/dev/null | grep -c -E '^[0-9*@]')" ; crontab -l 2>/dev/null | grep -E '^[0-9*@]' | awk '{ if (substr($1,1,1) == "@") print "  " $1, $2 ; else print "  " $1, $2, $3, $4, $5, $6 }' ; echo "dumps on the disk now: $(ls backups/nightly/brotherbot-*.dump 2>/dev/null | wc -l) (the next nightly run, 22:22 UTC, removes the oldest down to 7 after its own dump is verified)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== K7 done =="
@@ -1309,7 +1314,7 @@ Updates the box from 5.302 to 5.303: pull, build, restart of app, sweeper AND cr
 then a read-only part. `stockhunter`, `db`, `redis` are not touched. It stops before anything is started when the
 checkout is not on `claude/quirky-davinci-8wvfxd`, when the running app is not 5.302 or 5.303, or when the pull does
 not bring 5.303. **After it the two new rules run at once:** Crypto Hunter's at its first loop turn (any hour from
-02:00 UTC on), the webhook log's at the first sweep, 100,000 rows every ten minutes until done. Tried on a stand-in
+02:00 UTC on), the webhook log's at the first sweep, 20,000 rows every ten minutes until done (about half a day). Tried on a stand-in
 (fake docker / git; the read-only part for real against this tree, sqlite, made-up rows): the good path, a wrong
 branch, a box on 5.301, a pull that did not bring 5.303, a build that fails — in the four wrong cases nothing was
 started. NOT tried: Postgres for the read-only part, a real build, a real restart. Correct output ends `== U14 done

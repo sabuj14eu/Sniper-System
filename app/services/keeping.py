@@ -15,8 +15,8 @@ readers ask for them by signal id over all of history (`trade_link_repair`, `ea_
 row of a telemetry endpoint, whatever its age: "when did this door last hear anything" must stay answerable.
 
 HOW: at most `MAX_ROWS_PER_RUN` rows a run, in steps of `STEP` ids, each its own transaction; a run that stopped at
-its limit is followed ten minutes later, a finished one a day later (the 1.4 million rows of the first clean-up
-take a few hours and never one long lock). 0 days = keep everything. A DELETE stops the table growing; it does not
+its limit is followed ten minutes later, a finished one a day later (the first clean-up of about a million rows
+takes about half a day and never one long lock). 0 days = keep everything. A DELETE stops the table growing; it does not
 shrink the file on disk.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ from app.models.platform import WebhookLog
 RULE = "webhook-telemetry-receipts-v1"
 TELEMETRY_ENDPOINTS = ("/webhooks/metal/telemetry", "/webhooks/crypto/telemetry", "/webhooks/forex/telemetry")
 STEP = 5_000
-MAX_ROWS_PER_RUN = 100_000
+MAX_ROWS_PER_RUN = 20_000           # a run sits inside a sweep: kept to seconds (the sweep's own alarm is at 180 s)
 AGAIN_AFTER_MORE = timedelta(minutes=10)
 AGAIN_AFTER_DONE = timedelta(hours=24)
 

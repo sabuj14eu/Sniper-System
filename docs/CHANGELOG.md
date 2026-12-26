@@ -30,7 +30,8 @@ its first loop turn after a start at any later hour):**
 - Never: every other endpoint — the signal door, the decision door, news, incidents, the pull receipts, a user's own
   webhooks. They are the record of what the brain and the bots sent (`trade_link_repair` and `ea_performance` read
   them over all of history). And never the last-written row of a telemetry endpoint.
-- At most 100,000 rows a run in steps of 5,000; a run that stopped at its limit is followed ten minutes later, a
+- At most 20,000 rows a run in steps of 5,000 (a run sits inside a sweep and is kept to seconds; the first
+  clean-up of about a million rows takes about half a day); a run that stopped at its limit is followed ten minutes later, a
   finished one a day later. **The share of telemetry receipts in the 1.45 million rows is NOT SEEN** (by the row
   counts of the two tables it is most of them): block U14 prints the table by endpoint.
 
@@ -48,8 +49,9 @@ loop runs the rule every evening. The words were corrected; no behaviour changed
 (4): what goes, what stays, the limit, a fault in one rule, the due clock, the module's reach. Run by hand against a
 local Postgres 16 with made-up rows: `ch_candidates` 6,000 → 2,599 over two runs (the first stopped at its limit),
 300 signal rows kept, 0 old rows without a signal left; `webhook_logs` 12,600 → 3,484, the 600 signal-door rows all
-there, 3 telemetry rows older than 30 days left (each endpoint's last-written row). Full suite in one process: see
-the commit. **NOT SEEN:** the box's tables; how long the first clean-up of the webhook log takes there.
+there, 3 telemetry rows older than 30 days left (each endpoint's last-written row). Full suite in one process: 3455 passed, 50 skipped, 3 failed (the three that
+fail on the untouched tree); after it the per-run limit was lowered from 100,000 to 20,000 and the tests that hold
+the rule were run again. **NOT SEEN:** the box's tables; how long the first clean-up of the webhook log takes there.
 
 ## 5.302 — STOCK HUNTER: keeping rules — old candidate rows that never became a signal, and old heartbeats, are deleted by the service itself
 
