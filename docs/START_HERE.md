@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.298
-Last checked: 2026-12-25 23:48 UTC, terminal window: 5.298 merged on his word ("all done then merge sir", S0 of 23:46), U10 filed, NOT on the box (S0: 5.297).
+Last checked: 2026-12-26 00:02 UTC, terminal window HANDED OFF: 5.298 IS on the box (his U10 paste). P1: `research/crypto_p1/README.md`.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.

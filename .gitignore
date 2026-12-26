@@ -27,3 +27,7 @@ tools/brother_developer/ledger/
 test_brotherbot.db
 test_brotherbot.db-journal
 config/feed_state.yaml
+
+# offline research: market files and per-trade arrays are rebuilt from the public archive, never committed
+research/crypto_p1/data/
+research/crypto_p1/results/

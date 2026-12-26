@@ -1,0 +1,27 @@
+# RUNLOG (UTC)
+- 2026-12-25T22:58:13Z start; venv /home/user/.venv-p1 (numpy 2.5.5, pytest); spot download started
+- 2026-12-25T22:59:03Z spot download finished: spot: 180 ok / 0 not ok of 180 in 50s
+- 2026-12-25T23:01:37Z um download started
+- 2026-12-25T23:02:37Z um download finished: um: 180 ok / 0 not ok of 180 in 60s 
+- 2026-12-25T23:02:37Z funding download started
+- 2026-12-25T23:03:07Z funding download finished: funding: 180 ok / 0 not ok of 180 in 30s 
+- 2026-12-25T23:16:58Z spot grid built (20 s): BTC 2628017 bars / 1423 missing, ETH 2628016 / 1424, SOL 2628015 / 1425; pytest: 103 passed in 5.72s
+- 2026-12-25T23:17:04Z zigzag study run started (all 5 timeframes, 4 procs)
+- 2026-12-25T23:17:04Z zigzag study run finished: 
+- 2026-12-25T23:17:19Z FAILED: the 23:17:04 zigzag launch did not run (/usr/bin/time does not exist on this machine; nothing was computed). Relaunched without it.
+- 2026-12-25T23:17:19Z um grid built (15 s): BTC 2629440 bars / 0 missing, ETH 2629440 / 0, SOL 2603100 bars, first bar later than 2020-09-01, 7200 missing in 2 holes
+- 2026-12-25T23:17:19Z zigzag study run started (all 5 timeframes, 4 procs)
+- 2026-12-25T23:18:31Z zigzag study run finished: zigzag: 15 combos, 0 failed, 71.8s
+- 2026-12-25T23:20:11Z zigzag run 1 finished in 71.8 s, 15/15 combos. Seen in it: on M1 'real − baseline' net R has t up to +25 while net R is about −1.2 — suspected cost term (ATR at the random bar), not direction. Added a DIAGNOSTIC (baseline gross R, gross difference, mean cost in R) to evaluate(); selection and verdict rules unchanged. Rerunning zigzag; run 1 JSON kept at scratchpad/zigzag_run1.json for a determinism comparison.
+- 2026-12-25T23:21:29Z zigzag study run 2 finished: zigzag: 15 combos, 0 failed, 78.1s
+- 2026-12-25T23:21:41Z determinism: zigzag run 2 equals run 1 on every common field (compared JSONs). zigzag report written: 15/15 NOT ROBUST. fib study run started
+- 2026-12-25T23:22:21Z fib study run finished: fib: 15 combos, 0 failed, 40.7s
+- 2026-12-25T23:24:52Z fib run finished in 40.7 s, 15/15 combos. Seen: stop-entry plans show POSITIVE gross R on M1 for real AND random twins alike (BTC M1 VALIDATE +0.129 vs +0.146). Checked on a synthetic driftless tick-path random walk (30 ticks/min, 500k minutes): fib M1 gross +0.044 real / +0.038 twins, zigzag (limit) −0.033 / −0.026, swing (market) +0.016 / +0.016; on M5 all about 0. => a fill-model property (order filled at exactly its trigger price), not a pattern edge. Fixed a crash in regime.daily_bars for a grid that is not a whole number of days (does not occur on the real grid; real results unchanged). swing study run started
+- 2026-12-25T23:25:38Z swing study run finished: swing: 15 combos, 0 failed, 46.1s
+- 2026-12-25T23:26:24Z swing run finished in 46.1 s, 15/15 combos. fill-engine null check written (reports/fill_engine_null_check.*)
+- 2026-12-25T23:30:55Z cell label text fixed (cells with n >= 100 were printed as 'n >= 20'); all three studies re-run for a clean, reproducible set (earlier JSONs kept in the scratchpad for comparison)
+- 2026-12-25T23:32:08Z zigzag final run: zigzag: 15 combos, 0 failed, 72.2s
+- 2026-12-25T23:32:58Z fib final run: fib: 15 combos, 0 failed, 49.8s
+- 2026-12-25T23:33:46Z swing final run: swing: 15 combos, 0 failed, 48.6s
+- 2026-12-25T23:34:02Z final pytest: 106 passed in 5.56s. holdout runner p1/holdout.py written and NOT RUN; holdout_ledger.jsonl does not exist; no file of 2025-09 or later on disk.
+- 2026-12-25T23:35:34Z fill-engine null check final run (p1/null_check.py, synthetic data only): 40.8 s, three parts, written to reports/fill_engine_null_check.{json,md}. Three study reports re-written from the final JSONs; verdict numbers identical to the earlier runs (compared field by field). END of P1 work in this window.
