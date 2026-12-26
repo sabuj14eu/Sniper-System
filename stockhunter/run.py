@@ -91,6 +91,26 @@ def job_deliver(db, now, s) -> dict:
         return {"fault": str(exc)}
 
 
+def job_retention(db, now, s) -> dict:
+    """v5.302 — the keeping rules (stockhunter/retention.py): old candidate rows that never became a signal, old
+    heartbeats. Once per trading evening, after the 5m bars. Its heartbeat says what was deleted."""
+    from stockhunter.health import heartbeat_finish, heartbeat_start
+    from stockhunter.retention import run_retention
+
+    hb = heartbeat_start(db, "retention", now)
+    try:
+        out = run_retention(db, now, s)
+        bad = [k for k, v in out.items() if "fault" in v]
+        heartbeat_finish(db, hb, now, "FAILED" if bad else "COMPLETE", out, ("fault in: " + ", ".join(bad)) if bad else "")
+        log.info("retention: %s", out)
+        return out
+    except Exception as exc:  # noqa: BLE001
+        log.exception("retention fault")
+        db.rollback()
+        heartbeat_finish(db, hb, now, "FAILED", {}, f"{type(exc).__name__}: {str(exc)[:160]}")
+        return {"fault": str(exc)}
+
+
 def job_outcomes(db, provider, now, s) -> dict:
     from stockhunter.health import heartbeat_finish, heartbeat_start
     from stockhunter.outcomes import compute_outcomes, ensure_bars_for_outcomes
@@ -166,8 +186,9 @@ def loop(provider, s) -> None:
                 job_outcomes(db, provider, now, s)
                 last_outcomes = now
             if last_prune_day != local.date() and local.hour >= 21:
+                last_prune_day = local.date()          # set first: a fault below is said once and tried again tomorrow, not every 30 seconds
                 prune_5m(db, s.bars_5m_retention_days, now)
-                last_prune_day = local.date()
+                job_retention(db, now, s)
         except Exception:  # noqa: BLE001 — never let the loop die
             log.exception("stockhunter loop fault")
         finally:

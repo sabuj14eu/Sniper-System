@@ -67,6 +67,11 @@ class StockHunterSettings(BaseSettings):
     # approval (2026-11-05, decision 2: "preserve the original data and its provenance"): the pruner would have
     # deleted October's bars from 2027-01-18. Raising never deletes; the verify script reports the table's size.
     bars_5m_retention_days: int = 400
+    # 5.302 — Shyam, 26 Dec 2026: "auto delete only for stockhunter other wise server will full". Candidate rows that
+    # never became a signal are deleted after 60 days (sh_candidates had no keeping rule: 2.3 GB, 15 GB a year); a
+    # row with a signal_id is kept for good. Heartbeats: 30 days, never a job's newest row. 0 = keep everything.
+    candidates_retention_days: int = 60
+    heartbeats_retention_days: int = 30
     # Cadences (minutes). RTH scans on closed 5m bars; extended every 15.
     scan_every_min_regular: int = 5
     scan_every_min_extended: int = 15
