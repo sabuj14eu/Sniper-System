@@ -15,7 +15,7 @@ deleted at 400 days, his decision of 5 Nov: NOT changed). Stock Hunter held 4.5 
 2,634 MB, 794,484 rows, of them 76,118 older than 60 days that never became a signal (5,922 rows carry a signal and
 stay); `sh_heartbeats` 180,070 rows, 98,172 older than 30 days; `sh_bars` 2,455 MB; disk 80 GB free of 193.
 
-**What is deleted** (`stockhunter/retention.py`, once per trading evening after 21:00 New York, after the 5m bars):
+**What is deleted** (`stockhunter/retention.py`, once a day at the first loop turn after 21:00 New York — every day, not only trading days — after the 5m bars):
 - `sh_candidates`: every row of a scan run that started more than `candidates_retention_days` (60) ago and that
   NEVER BECAME A SIGNAL. These are the per-cycle evaluations of every symbol × family (most of them REJECTED). The
   screener reads the newest run; the seven-day report reads its own days; nothing reads a row older than that.
@@ -38,6 +38,18 @@ Getting the 2.3 GB back needs a one-time `VACUUM FULL`, which locks the table: N
 **What it costs in evidence, said plainly:** after 60 days the record of WHY a symbol was rejected on a given cycle
 is gone (counts of rejections by gate older than 60 days can no longer be re-made). What a signal was made from, and
 every result, stays.
+
+**Also in this release, research only (no product code): P1d, the answer to "does the box's one positive group hold
+over five years".** The scanner's own frozen engine (`cryptohunter.replay.replay`, not edited, not copied) was run on
+BTC / ETH / SOL, 2020-09..2025-08, every second 5-day block, protocol written before the first real result. 1,698
+resolved plans: gross +0.053 R, cost 0.240 R, **net −0.187 R [−0.265 .. −0.113]: NEGATIVE.** Of 149 declared cells:
+POSITIVE 0, NEGATIVE 40, CANNOT SEPARATE 52, under 20 and not read 57. PULLBACK × SELL × BTC+ETH (the box's +0.243 at
+n 144): n 272, net −0.315 [−0.528 .. −0.109]. 500M and more: n 1,160, net −0.222. BUY pullbacks in TRENDING_UP: n 256,
+net −0.028 [−0.232 .. +0.166], CANNOT SEPARATE. So the 22 days on the box are not confirmed by five years; no gate
+was changed on either. Assumed, not measured: spread 5 bps, fees 10 bps a side. Live gates the replay cannot apply:
+order book, depth, the 5m confirmation candle, the score. The FINAL HOLDOUT was not read. The headline rows were
+recomputed by this window from the raw plans with its own code: the same numbers. Report:
+`research/crypto_p1/reports/p1d_summary.md`.
 
 **Verified.** `tests/test_stock_hunter_5302_retention.py` (6 tests: what goes, what stays, the daily limit, the
 newest heartbeat by time, a fault in one rule, the module's reach). Run by hand against a local Postgres 16 with

@@ -1,0 +1,3565 @@
+{
+ "study": "p1d",
+ "written": "2026-12-26 21:43 UTC",
+ "protocol_written": "2026-12-26 20:34 UTC",
+ "protocol_sha256": "6957fe9866d36fc7878b1f7dbe9dd1f6b2145bcb10cf629f89b261f729a1dc79",
+ "run": {
+  "started": "2026-12-26T20:34:15.617591+00:00",
+  "pieces": 362,
+  "engine_files_sha256": {
+   "cryptohunter/replay.py": "21048457b97e55cc7cc41f381da536c6e3b342e07d98cbf45d55e506855b2b41",
+   "cryptohunter/families.py": "b02837973f6710f6c5392b7f2b2e16bb89b52e9b8e7f946dcab9c1cfb1cd3465",
+   "cryptohunter/indicators.py": "3995c53fc0e991be648b810c6f9c48083621836a1ffe68f9dc25c73c6e5e1d23",
+   "cryptohunter/levels.py": "172fd52f4a20e3e12895c6e9cd39810fb2ecededc8712c2710b5339b3090b8c7",
+   "cryptohunter/costs.py": "e9c208995b5d7c756cfa839b00090ab357f491cd96908d6a2e0062a22e89da10",
+   "cryptohunter/market.py": "9a696fc1fd84606f3da250115ecf9a3583097b3ca213e0d329d045959b3d1cc4",
+   "cryptohunter/candles.py": "bd6f1f5afe94a4a6f452b71ba3cb8d51c9dbff58c6f5b18adf9a234687d09443",
+   "cryptohunter/clock.py": "2ace76a28c324e601cdce686291d0ebff5f7d0b1c0ead256a70bb4df42cdcf41",
+   "cryptohunter/config.py": "5c0763270a2d731a142bf02fd625b1887c9f07e2c45db270eac8a5a0a3c651e2",
+   "cryptohunter/models.py": "24de2790ced6ba1fec991c33fed83cb2bdb949cf3ca10ce5d906900b0e402821",
+   "cryptohunter/__init__.py": "a9c8e6c8350550fc8afb0e79bbede41d0f83e44e47925f4ad7c47d643612842a",
+   "config/crypto_hunter.yaml": "bbdc7fd681c687ca67d7837fcc407d58faaabb2852ed52c7bd37f26149463a0f",
+   "config/crypto_universe.yaml": "4851051efb45b78d6b4534f893bfb2b21dadab894219f5a206a93901b186cdaa"
+  },
+  "config_version": "d832372a4fed",
+  "universe_rule_version": "5a06249d61e3",
+  "min_quote_volume_24h": 20000000,
+  "own_days": 5,
+  "lead_days": 1,
+  "runout_days": 1,
+  "warmup_days": 10,
+  "symbols": [
+   "BTCUSDT",
+   "ETHUSDT",
+   "SOLUSDT"
+  ],
+  "first_own": "2020-09-12T00:00:00+00:00",
+  "last_own_to": "2025-08-27T00:00:00+00:00",
+  "procs": 3,
+  "finished": "2026-12-26T21:41:38.639175+00:00",
+  "seconds": 4043,
+  "engine_files_unchanged_during_run": false,
+  "engine_files_changed": [
+   "cryptohunter/models.py"
+  ]
+ },
+ "sample": "even-numbered pieces of 362 (every second 5-day block)",
+ "bootstrap_resamples": 2000,
+ "base_seed": 20261226,
+ "accounting": {
+  "pieces": 181,
+  "calls": 207,
+  "complete_calls": 163,
+  "watch_agrees_in_every_complete_call": true,
+  "holdout_flag_spent_in_any_call": false,
+  "walk_is_80_percent_of_range_in_every_call": true,
+  "per_pair": {
+   "BTCUSDT": {
+    "complete_pieces": 163,
+    "owned_days": 815,
+    "not_runnable_pieces": 18,
+    "not_runnable": [
+     {
+      "own_from": "2020-12-01",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2020-11-19\u21922020-12-08; BTCUSDT:15m GAPPED 2020-11-19\u21922020-12-08; BTCUSDT:5m GAPPED 2020-11-19\u21922020-12-08; ETHUSDT:1h GAPPED 2020-11-19\u21922020-12-08; ETHUSDT:15m GAPPED 2020-11-19\u21922020-12-08; ETHUSD"
+     },
+     {
+      "own_from": "2020-12-11",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2020-11-29\u21922020-12-18; BTCUSDT:15m GAPPED 2020-11-29\u21922020-12-18; BTCUSDT:5m GAPPED 2020-11-29\u21922020-12-18; ETHUSDT:1h GAPPED 2020-11-29\u21922020-12-18; ETHUSDT:15m GAPPED 2020-11-29\u21922020-12-18; ETHUSD"
+     },
+     {
+      "own_from": "2020-12-21",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2020-12-09\u21922020-12-28; BTCUSDT:15m GAPPED 2020-12-09\u21922020-12-28; BTCUSDT:5m GAPPED 2020-12-09\u21922020-12-28; ETHUSDT:1h GAPPED 2020-12-09\u21922020-12-28; ETHUSDT:15m GAPPED 2020-12-09\u21922020-12-28; ETHUSD"
+     },
+     {
+      "own_from": "2020-12-31",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2020-12-19\u21922021-01-07; BTCUSDT:15m GAPPED 2020-12-19\u21922021-01-07; BTCUSDT:5m GAPPED 2020-12-19\u21922021-01-07; ETHUSDT:1h GAPPED 2020-12-19\u21922021-01-07; ETHUSDT:15m GAPPED 2020-12-19\u21922021-01-07; ETHUSD"
+     },
+     {
+      "own_from": "2021-01-10",
+      "reason": "coverage not VALIDATED for BTCUSDT:5m GAPPED 2020-12-29\u21922021-01-17; ETHUSDT:5m GAPPED 2020-12-29\u21922021-01-17; BTCUSDT:5m GAPPED 2020-12-29\u21922021-01-17; ETHUSDT:5m GAPPED 2020-12-29\u21922021-01-17"
+     },
+     {
+      "own_from": "2021-01-20",
+      "reason": "coverage not VALIDATED for BTCUSDT:5m GAPPED 2021-01-08\u21922021-01-27; ETHUSDT:5m GAPPED 2021-01-08\u21922021-01-27; BTCUSDT:5m GAPPED 2021-01-08\u21922021-01-27; ETHUSDT:5m GAPPED 2021-01-08\u21922021-01-27"
+     },
+     {
+      "own_from": "2021-02-09",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-01-28\u21922021-02-16; BTCUSDT:15m GAPPED 2021-01-28\u21922021-02-16; BTCUSDT:5m GAPPED 2021-01-28\u21922021-02-16; ETHUSDT:1h GAPPED 2021-01-28\u21922021-02-16; ETHUSDT:15m GAPPED 2021-01-28\u21922021-02-16; ETHUSD"
+     },
+     {
+      "own_from": "2021-02-19",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-02-07\u21922021-02-26; BTCUSDT:15m GAPPED 2021-02-07\u21922021-02-26; BTCUSDT:5m GAPPED 2021-02-07\u21922021-02-26; ETHUSDT:1h GAPPED 2021-02-07\u21922021-02-26; ETHUSDT:15m GAPPED 2021-02-07\u21922021-02-26; ETHUSD"
+     },
+     {
+      "own_from": "2021-03-01",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-02-17\u21922021-03-08; BTCUSDT:15m GAPPED 2021-02-17\u21922021-03-08; BTCUSDT:5m GAPPED 2021-02-17\u21922021-03-08; ETHUSDT:1h GAPPED 2021-02-17\u21922021-03-08; ETHUSDT:15m GAPPED 2021-02-17\u21922021-03-08; ETHUSD"
+     },
+     {
+      "own_from": "2021-03-11",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-02-27\u21922021-03-18; BTCUSDT:15m GAPPED 2021-02-27\u21922021-03-18; BTCUSDT:5m GAPPED 2021-02-27\u21922021-03-18; ETHUSDT:1h GAPPED 2021-02-27\u21922021-03-18; ETHUSDT:15m GAPPED 2021-02-27\u21922021-03-18; ETHUSD"
+     },
+     {
+      "own_from": "2021-04-20",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-04-08\u21922021-04-27; BTCUSDT:15m GAPPED 2021-04-08\u21922021-04-27; BTCUSDT:5m GAPPED 2021-04-08\u21922021-04-27; ETHUSDT:1h GAPPED 2021-04-08\u21922021-04-27; ETHUSDT:15m GAPPED 2021-04-08\u21922021-04-27; ETHUSD"
+     },
+     {
+      "own_from": "2021-04-30",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-04-18\u21922021-05-07; BTCUSDT:15m GAPPED 2021-04-18\u21922021-05-07; BTCUSDT:5m GAPPED 2021-04-18\u21922021-05-07; ETHUSDT:1h GAPPED 2021-04-18\u21922021-05-07; ETHUSDT:15m GAPPED 2021-04-18\u21922021-05-07; ETHUSD"
+     },
+     {
+      "own_from": "2021-08-08",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-07-27\u21922021-08-15; BTCUSDT:15m GAPPED 2021-07-27\u21922021-08-15; BTCUSDT:5m GAPPED 2021-07-27\u21922021-08-15; ETHUSDT:1h GAPPED 2021-07-27\u21922021-08-15; ETHUSDT:15m GAPPED 2021-07-27\u21922021-08-15; ETHUSD"
+     },
+     {
+      "own_from": "2021-08-18",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-08-06\u21922021-08-25; BTCUSDT:15m GAPPED 2021-08-06\u21922021-08-25; BTCUSDT:5m GAPPED 2021-08-06\u21922021-08-25; ETHUSDT:1h GAPPED 2021-08-06\u21922021-08-25; ETHUSDT:15m GAPPED 2021-08-06\u21922021-08-25; ETHUSD"
+     },
+     {
+      "own_from": "2021-09-27",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-09-15\u21922021-10-04; BTCUSDT:15m GAPPED 2021-09-15\u21922021-10-04; BTCUSDT:5m GAPPED 2021-09-15\u21922021-10-04; ETHUSDT:1h GAPPED 2021-09-15\u21922021-10-04; ETHUSDT:15m GAPPED 2021-09-15\u21922021-10-04; ETHUSD"
+     },
+     {
+      "own_from": "2021-10-07",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-09-25\u21922021-10-14; BTCUSDT:15m GAPPED 2021-09-25\u21922021-10-14; BTCUSDT:5m GAPPED 2021-09-25\u21922021-10-14; ETHUSDT:1h GAPPED 2021-09-25\u21922021-10-14; ETHUSDT:15m GAPPED 2021-09-25\u21922021-10-14; ETHUSD"
+     },
+     {
+      "own_from": "2023-03-21",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2023-03-09\u21922023-03-28; BTCUSDT:15m GAPPED 2023-03-09\u21922023-03-28; BTCUSDT:5m GAPPED 2023-03-09\u21922023-03-28; ETHUSDT:1h GAPPED 2023-03-09\u21922023-03-28; ETHUSDT:15m GAPPED 2023-03-09\u21922023-03-28; ETHUSD"
+     },
+     {
+      "own_from": "2023-03-31",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2023-03-19\u21922023-04-07; BTCUSDT:15m GAPPED 2023-03-19\u21922023-04-07; BTCUSDT:5m GAPPED 2023-03-19\u21922023-04-07; ETHUSDT:1h GAPPED 2023-03-19\u21922023-04-07; ETHUSDT:15m GAPPED 2023-03-19\u21922023-04-07; ETHUSD"
+     }
+    ]
+   },
+   "ETHUSDT": {
+    "complete_pieces": 163,
+    "owned_days": 815,
+    "not_runnable_pieces": 18,
+    "not_runnable": [
+     {
+      "own_from": "2020-12-01",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2020-11-19\u21922020-12-08; BTCUSDT:15m GAPPED 2020-11-19\u21922020-12-08; BTCUSDT:5m GAPPED 2020-11-19\u21922020-12-08; ETHUSDT:1h GAPPED 2020-11-19\u21922020-12-08; ETHUSDT:15m GAPPED 2020-11-19\u21922020-12-08; ETHUSD"
+     },
+     {
+      "own_from": "2020-12-11",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2020-11-29\u21922020-12-18; BTCUSDT:15m GAPPED 2020-11-29\u21922020-12-18; BTCUSDT:5m GAPPED 2020-11-29\u21922020-12-18; ETHUSDT:1h GAPPED 2020-11-29\u21922020-12-18; ETHUSDT:15m GAPPED 2020-11-29\u21922020-12-18; ETHUSD"
+     },
+     {
+      "own_from": "2020-12-21",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2020-12-09\u21922020-12-28; BTCUSDT:15m GAPPED 2020-12-09\u21922020-12-28; BTCUSDT:5m GAPPED 2020-12-09\u21922020-12-28; ETHUSDT:1h GAPPED 2020-12-09\u21922020-12-28; ETHUSDT:15m GAPPED 2020-12-09\u21922020-12-28; ETHUSD"
+     },
+     {
+      "own_from": "2020-12-31",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2020-12-19\u21922021-01-07; BTCUSDT:15m GAPPED 2020-12-19\u21922021-01-07; BTCUSDT:5m GAPPED 2020-12-19\u21922021-01-07; ETHUSDT:1h GAPPED 2020-12-19\u21922021-01-07; ETHUSDT:15m GAPPED 2020-12-19\u21922021-01-07; ETHUSD"
+     },
+     {
+      "own_from": "2021-01-10",
+      "reason": "coverage not VALIDATED for BTCUSDT:5m GAPPED 2020-12-29\u21922021-01-17; ETHUSDT:5m GAPPED 2020-12-29\u21922021-01-17; BTCUSDT:5m GAPPED 2020-12-29\u21922021-01-17; ETHUSDT:5m GAPPED 2020-12-29\u21922021-01-17"
+     },
+     {
+      "own_from": "2021-01-20",
+      "reason": "coverage not VALIDATED for BTCUSDT:5m GAPPED 2021-01-08\u21922021-01-27; ETHUSDT:5m GAPPED 2021-01-08\u21922021-01-27; BTCUSDT:5m GAPPED 2021-01-08\u21922021-01-27; ETHUSDT:5m GAPPED 2021-01-08\u21922021-01-27"
+     },
+     {
+      "own_from": "2021-02-09",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-01-28\u21922021-02-16; BTCUSDT:15m GAPPED 2021-01-28\u21922021-02-16; BTCUSDT:5m GAPPED 2021-01-28\u21922021-02-16; ETHUSDT:1h GAPPED 2021-01-28\u21922021-02-16; ETHUSDT:15m GAPPED 2021-01-28\u21922021-02-16; ETHUSD"
+     },
+     {
+      "own_from": "2021-02-19",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-02-07\u21922021-02-26; BTCUSDT:15m GAPPED 2021-02-07\u21922021-02-26; BTCUSDT:5m GAPPED 2021-02-07\u21922021-02-26; ETHUSDT:1h GAPPED 2021-02-07\u21922021-02-26; ETHUSDT:15m GAPPED 2021-02-07\u21922021-02-26; ETHUSD"
+     },
+     {
+      "own_from": "2021-03-01",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-02-17\u21922021-03-08; BTCUSDT:15m GAPPED 2021-02-17\u21922021-03-08; BTCUSDT:5m GAPPED 2021-02-17\u21922021-03-08; ETHUSDT:1h GAPPED 2021-02-17\u21922021-03-08; ETHUSDT:15m GAPPED 2021-02-17\u21922021-03-08; ETHUSD"
+     },
+     {
+      "own_from": "2021-03-11",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-02-27\u21922021-03-18; BTCUSDT:15m GAPPED 2021-02-27\u21922021-03-18; BTCUSDT:5m GAPPED 2021-02-27\u21922021-03-18; ETHUSDT:1h GAPPED 2021-02-27\u21922021-03-18; ETHUSDT:15m GAPPED 2021-02-27\u21922021-03-18; ETHUSD"
+     },
+     {
+      "own_from": "2021-04-20",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-04-08\u21922021-04-27; BTCUSDT:15m GAPPED 2021-04-08\u21922021-04-27; BTCUSDT:5m GAPPED 2021-04-08\u21922021-04-27; ETHUSDT:1h GAPPED 2021-04-08\u21922021-04-27; ETHUSDT:15m GAPPED 2021-04-08\u21922021-04-27; ETHUSD"
+     },
+     {
+      "own_from": "2021-04-30",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-04-18\u21922021-05-07; BTCUSDT:15m GAPPED 2021-04-18\u21922021-05-07; BTCUSDT:5m GAPPED 2021-04-18\u21922021-05-07; ETHUSDT:1h GAPPED 2021-04-18\u21922021-05-07; ETHUSDT:15m GAPPED 2021-04-18\u21922021-05-07; ETHUSD"
+     },
+     {
+      "own_from": "2021-08-08",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-07-27\u21922021-08-15; BTCUSDT:15m GAPPED 2021-07-27\u21922021-08-15; BTCUSDT:5m GAPPED 2021-07-27\u21922021-08-15; ETHUSDT:1h GAPPED 2021-07-27\u21922021-08-15; ETHUSDT:15m GAPPED 2021-07-27\u21922021-08-15; ETHUSD"
+     },
+     {
+      "own_from": "2021-08-18",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-08-06\u21922021-08-25; BTCUSDT:15m GAPPED 2021-08-06\u21922021-08-25; BTCUSDT:5m GAPPED 2021-08-06\u21922021-08-25; ETHUSDT:1h GAPPED 2021-08-06\u21922021-08-25; ETHUSDT:15m GAPPED 2021-08-06\u21922021-08-25; ETHUSD"
+     },
+     {
+      "own_from": "2021-09-27",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-09-15\u21922021-10-04; BTCUSDT:15m GAPPED 2021-09-15\u21922021-10-04; BTCUSDT:5m GAPPED 2021-09-15\u21922021-10-04; ETHUSDT:1h GAPPED 2021-09-15\u21922021-10-04; ETHUSDT:15m GAPPED 2021-09-15\u21922021-10-04; ETHUSD"
+     },
+     {
+      "own_from": "2021-10-07",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2021-09-25\u21922021-10-14; BTCUSDT:15m GAPPED 2021-09-25\u21922021-10-14; BTCUSDT:5m GAPPED 2021-09-25\u21922021-10-14; ETHUSDT:1h GAPPED 2021-09-25\u21922021-10-14; ETHUSDT:15m GAPPED 2021-09-25\u21922021-10-14; ETHUSD"
+     },
+     {
+      "own_from": "2023-03-21",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2023-03-09\u21922023-03-28; BTCUSDT:15m GAPPED 2023-03-09\u21922023-03-28; BTCUSDT:5m GAPPED 2023-03-09\u21922023-03-28; ETHUSDT:1h GAPPED 2023-03-09\u21922023-03-28; ETHUSDT:15m GAPPED 2023-03-09\u21922023-03-28; ETHUSD"
+     },
+     {
+      "own_from": "2023-03-31",
+      "reason": "coverage not VALIDATED for BTCUSDT:1h GAPPED 2023-03-19\u21922023-04-07; BTCUSDT:15m GAPPED 2023-03-19\u21922023-04-07; BTCUSDT:5m GAPPED 2023-03-19\u21922023-04-07; ETHUSDT:1h GAPPED 2023-03-19\u21922023-04-07; ETHUSDT:15m GAPPED 2023-03-19\u21922023-04-07; ETHUSD"
+     }
+    ]
+   },
+   "SOLUSDT": {
+    "complete_pieces": 155,
+    "owned_days": 775,
+    "not_runnable_pieces": 26,
+    "not_runnable": [
+     {
+      "own_from": "2020-09-12",
+      "reason": "coverage not VALIDATED for SOLUSDT:5m GAPPED 2020-09-01\u21922020-09-19"
+     },
+     {
+      "own_from": "2020-09-22",
+      "reason": "coverage not VALIDATED for SOLUSDT:5m GAPPED 2020-09-10\u21922020-09-29"
+     },
+     {
+      "own_from": "2020-10-02",
+      "reason": "coverage not VALIDATED for SOLUSDT:5m GAPPED 2020-09-20\u21922020-10-09"
+     },
+     {
+      "own_from": "2020-10-12",
+      "reason": "coverage not VALIDATED for SOLUSDT:5m GAPPED 2020-09-30\u21922020-10-19"
+     },
+     {
+      "own_from": "2020-10-22",
+      "reason": "coverage not VALIDATED for SOLUSDT:5m GAPPED 2020-10-10\u21922020-10-29"
+     },
+     {
+      "own_from": "2020-11-01",
+      "reason": "coverage not VALIDATED for SOLUSDT:5m GAPPED 2020-10-20\u21922020-11-08"
+     },
+     {
+      "own_from": "2020-11-11",
+      "reason": "coverage not VALIDATED for SOLUSDT:5m GAPPED 2020-10-30\u21922020-11-18"
+     },
+     {
+      "own_from": "2020-11-21",
+      "reason": "coverage not VALIDATED for SOLUSDT:5m GAPPED 2020-11-09\u21922020-11-28"
+     },
+     {
+      "own_from": "2020-12-01",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2020-11-19\u21922020-12-08; SOLUSDT:15m GAPPED 2020-11-19\u21922020-12-08; SOLUSDT:5m GAPPED 2020-11-19\u21922020-12-08; BTCUSDT:1h GAPPED 2020-11-19\u21922020-12-08; BTCUSDT:15m GAPPED 2020-11-19\u21922020-12-08; BTCUSD"
+     },
+     {
+      "own_from": "2020-12-11",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2020-11-29\u21922020-12-18; SOLUSDT:15m GAPPED 2020-11-29\u21922020-12-18; SOLUSDT:5m GAPPED 2020-11-29\u21922020-12-18; BTCUSDT:1h GAPPED 2020-11-29\u21922020-12-18; BTCUSDT:15m GAPPED 2020-11-29\u21922020-12-18; BTCUSD"
+     },
+     {
+      "own_from": "2020-12-21",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2020-12-09\u21922020-12-28; SOLUSDT:15m GAPPED 2020-12-09\u21922020-12-28; SOLUSDT:5m GAPPED 2020-12-09\u21922020-12-28; BTCUSDT:1h GAPPED 2020-12-09\u21922020-12-28; BTCUSDT:15m GAPPED 2020-12-09\u21922020-12-28; BTCUSD"
+     },
+     {
+      "own_from": "2020-12-31",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2020-12-19\u21922021-01-07; SOLUSDT:15m GAPPED 2020-12-19\u21922021-01-07; SOLUSDT:5m GAPPED 2020-12-19\u21922021-01-07; BTCUSDT:1h GAPPED 2020-12-19\u21922021-01-07; BTCUSDT:15m GAPPED 2020-12-19\u21922021-01-07; BTCUSD"
+     },
+     {
+      "own_from": "2021-01-10",
+      "reason": "coverage not VALIDATED for BTCUSDT:5m GAPPED 2020-12-29\u21922021-01-17; ETHUSDT:5m GAPPED 2020-12-29\u21922021-01-17"
+     },
+     {
+      "own_from": "2021-01-20",
+      "reason": "coverage not VALIDATED for BTCUSDT:5m GAPPED 2021-01-08\u21922021-01-27; ETHUSDT:5m GAPPED 2021-01-08\u21922021-01-27"
+     },
+     {
+      "own_from": "2021-02-09",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2021-01-28\u21922021-02-16; SOLUSDT:15m GAPPED 2021-01-28\u21922021-02-16; SOLUSDT:5m GAPPED 2021-01-28\u21922021-02-16; BTCUSDT:1h GAPPED 2021-01-28\u21922021-02-16; BTCUSDT:15m GAPPED 2021-01-28\u21922021-02-16; BTCUSD"
+     },
+     {
+      "own_from": "2021-02-19",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2021-02-07\u21922021-02-26; SOLUSDT:15m GAPPED 2021-02-07\u21922021-02-26; SOLUSDT:5m GAPPED 2021-02-07\u21922021-02-26; BTCUSDT:1h GAPPED 2021-02-07\u21922021-02-26; BTCUSDT:15m GAPPED 2021-02-07\u21922021-02-26; BTCUSD"
+     },
+     {
+      "own_from": "2021-03-01",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2021-02-17\u21922021-03-08; SOLUSDT:15m GAPPED 2021-02-17\u21922021-03-08; SOLUSDT:5m GAPPED 2021-02-17\u21922021-03-08; BTCUSDT:1h GAPPED 2021-02-17\u21922021-03-08; BTCUSDT:15m GAPPED 2021-02-17\u21922021-03-08; BTCUSD"
+     },
+     {
+      "own_from": "2021-03-11",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2021-02-27\u21922021-03-18; SOLUSDT:15m GAPPED 2021-02-27\u21922021-03-18; SOLUSDT:5m GAPPED 2021-02-27\u21922021-03-18; BTCUSDT:1h GAPPED 2021-02-27\u21922021-03-18; BTCUSDT:15m GAPPED 2021-02-27\u21922021-03-18; BTCUSD"
+     },
+     {
+      "own_from": "2021-04-20",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2021-04-08\u21922021-04-27; SOLUSDT:15m GAPPED 2021-04-08\u21922021-04-27; SOLUSDT:5m GAPPED 2021-04-08\u21922021-04-27; BTCUSDT:1h GAPPED 2021-04-08\u21922021-04-27; BTCUSDT:15m GAPPED 2021-04-08\u21922021-04-27; BTCUSD"
+     },
+     {
+      "own_from": "2021-04-30",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2021-04-18\u21922021-05-07; SOLUSDT:15m GAPPED 2021-04-18\u21922021-05-07; SOLUSDT:5m GAPPED 2021-04-18\u21922021-05-07; BTCUSDT:1h GAPPED 2021-04-18\u21922021-05-07; BTCUSDT:15m GAPPED 2021-04-18\u21922021-05-07; BTCUSD"
+     },
+     {
+      "own_from": "2021-08-08",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2021-07-27\u21922021-08-15; SOLUSDT:15m GAPPED 2021-07-27\u21922021-08-15; SOLUSDT:5m GAPPED 2021-07-27\u21922021-08-15; BTCUSDT:1h GAPPED 2021-07-27\u21922021-08-15; BTCUSDT:15m GAPPED 2021-07-27\u21922021-08-15; BTCUSD"
+     },
+     {
+      "own_from": "2021-08-18",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2021-08-06\u21922021-08-25; SOLUSDT:15m GAPPED 2021-08-06\u21922021-08-25; SOLUSDT:5m GAPPED 2021-08-06\u21922021-08-25; BTCUSDT:1h GAPPED 2021-08-06\u21922021-08-25; BTCUSDT:15m GAPPED 2021-08-06\u21922021-08-25; BTCUSD"
+     },
+     {
+      "own_from": "2021-09-27",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2021-09-15\u21922021-10-04; SOLUSDT:15m GAPPED 2021-09-15\u21922021-10-04; SOLUSDT:5m GAPPED 2021-09-15\u21922021-10-04; BTCUSDT:1h GAPPED 2021-09-15\u21922021-10-04; BTCUSDT:15m GAPPED 2021-09-15\u21922021-10-04; BTCUSD"
+     },
+     {
+      "own_from": "2021-10-07",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2021-09-25\u21922021-10-14; SOLUSDT:15m GAPPED 2021-09-25\u21922021-10-14; SOLUSDT:5m GAPPED 2021-09-25\u21922021-10-14; BTCUSDT:1h GAPPED 2021-09-25\u21922021-10-14; BTCUSDT:15m GAPPED 2021-09-25\u21922021-10-14; BTCUSD"
+     },
+     {
+      "own_from": "2023-03-21",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2023-03-09\u21922023-03-28; SOLUSDT:15m GAPPED 2023-03-09\u21922023-03-28; SOLUSDT:5m GAPPED 2023-03-09\u21922023-03-28; BTCUSDT:1h GAPPED 2023-03-09\u21922023-03-28; BTCUSDT:15m GAPPED 2023-03-09\u21922023-03-28; BTCUSD"
+     },
+     {
+      "own_from": "2023-03-31",
+      "reason": "coverage not VALIDATED for SOLUSDT:1h GAPPED 2023-03-19\u21922023-04-07; SOLUSDT:15m GAPPED 2023-03-19\u21922023-04-07; SOLUSDT:5m GAPPED 2023-03-19\u21922023-04-07; BTCUSDT:1h GAPPED 2023-03-19\u21922023-04-07; BTCUSDT:15m GAPPED 2023-03-19\u21922023-04-07; BTCUSD"
+     }
+    ]
+   }
+  },
+  "candles_refused_by_the_engine": {
+   "SOLUSDT:5m": 355,
+   "BTCUSDT:15m": 26,
+   "BTCUSDT:5m": 84,
+   "ETHUSDT:15m": 26,
+   "ETHUSDT:5m": 84,
+   "SOLUSDT:15m": 26
+  },
+  "assumptions_written_by_the_function": {
+   "spread_bps": 5.0,
+   "fees": {
+    "maker_fee_bps": 10,
+    "taker_fee_bps": 10,
+    "slippage_bps": 5
+   },
+   "order_book": "UNAVAILABLE in history \u2014 depth gates skipped; spread assumed",
+   "fills": "OHLCV-only; see signals.py docstring",
+   "universe": "derived per UTC day from the stored previous day's 1d quote volume",
+   "step_min": 15,
+   "no_future_data": true
+  },
+  "context_and_metrics_were_of_the_plan_step": true,
+  "as_of_4h_candles_at_owned_plans": [
+   66,
+   95
+  ],
+  "seconds_total": 12072
+ },
+ "results": {
+  "tables": {
+   "T1": [
+    {
+     "cell": "BTCUSDT | PULLBACK_LIMIT | BUY",
+     "n": 61,
+     "mean_gross": -0.19863934426229507,
+     "mean_cost": 0.2848967213114754,
+     "mean_net": -0.4835360655737705,
+     "net_lo": -0.7583527540834847,
+     "net_hi": -0.18651678743315514,
+     "median_net": -1.2408,
+     "win_share": 0.29508196721311475,
+     "total_net": -29.4957,
+     "max_drawdown_net": -29.7319,
+     "weeks": 39,
+     "train_n": 42,
+     "train_net": -0.3530761904761905,
+     "validate_n": 19,
+     "validate_net": -0.771921052631579,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1232561617
+     ]
+    },
+    {
+     "cell": "ETHUSDT | PULLBACK_LIMIT | BUY",
+     "n": 138,
+     "mean_gross": 0.0010507246376811692,
+     "mean_cost": 0.27282028985507245,
+     "mean_net": -0.27176956521739126,
+     "net_lo": -0.5295953035498183,
+     "net_hi": -0.031249562842263563,
+     "median_net": -1.23315,
+     "win_share": 0.30434782608695654,
+     "total_net": -37.5042,
+     "max_drawdown_net": -37.904,
+     "weeks": 60,
+     "train_n": 95,
+     "train_net": -0.21753052631578942,
+     "validate_n": 43,
+     "validate_net": -0.3916,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      4079231782
+     ]
+    },
+    {
+     "cell": "SOLUSDT | PULLBACK_LIMIT | BUY",
+     "n": 258,
+     "mean_gross": 0.2226589147286822,
+     "mean_cost": 0.23416627906976745,
+     "mean_net": -0.011507364341085277,
+     "net_lo": -0.20513610784313724,
+     "net_hi": 0.17305092867418784,
+     "median_net": -1.1618499999999998,
+     "win_share": 0.3682170542635659,
+     "total_net": -2.9689000000000014,
+     "max_drawdown_net": -21.904200000000003,
+     "weeks": 105,
+     "train_n": 131,
+     "train_net": -0.053542748091603067,
+     "validate_n": 127,
+     "validate_net": 0.03185196850393703,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      2168554155
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | BUY",
+     "n": 457,
+     "mean_gross": 0.09950547045951859,
+     "mean_cost": 0.25261006564551425,
+     "mean_net": -0.1531045951859956,
+     "net_lo": -0.3018854439252337,
+     "net_hi": -0.0038647225612175895,
+     "median_net": -1.1902,
+     "win_share": 0.33916849015317285,
+     "total_net": -69.96879999999999,
+     "max_drawdown_net": -70.83629999999994,
+     "weeks": 127,
+     "train_n": 268,
+     "train_net": -0.15861455223880597,
+     "validate_n": 189,
+     "validate_net": -0.1452915343915344,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      3955661868
+     ]
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | BUY",
+     "n": 199,
+     "mean_gross": -0.06016080402010051,
+     "mean_cost": 0.2765221105527638,
+     "mean_net": -0.3366829145728643,
+     "net_lo": -0.5206696904229623,
+     "net_hi": -0.147081057923973,
+     "median_net": -1.2363,
+     "win_share": 0.3015075376884422,
+     "total_net": -66.9999,
+     "max_drawdown_net": -66.99989999999997,
+     "weeks": 72,
+     "train_n": 137,
+     "train_net": -0.2590846715328467,
+     "validate_n": 62,
+     "validate_net": -0.50815,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      2120860685
+     ]
+    },
+    {
+     "cell": "BTCUSDT | PULLBACK_LIMIT | SELL",
+     "n": 104,
+     "mean_gross": 0.21968269230769233,
+     "mean_cost": 0.26884711538461536,
+     "mean_net": -0.0491644230769231,
+     "net_lo": -0.3915125455936353,
+     "net_hi": 0.265085749196376,
+     "median_net": -1.13945,
+     "win_share": 0.41346153846153844,
+     "total_net": -5.113100000000002,
+     "max_drawdown_net": -11.304400000000001,
+     "weeks": 59,
+     "train_n": 72,
+     "train_net": 0.013633333333333338,
+     "validate_n": 32,
+     "validate_net": -0.190459375,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      2680357519
+     ]
+    },
+    {
+     "cell": "ETHUSDT | PULLBACK_LIMIT | SELL",
+     "n": 168,
+     "mean_gross": -0.23714285714285716,
+     "mean_cost": 0.2431803571428571,
+     "mean_net": -0.4803232142857143,
+     "net_lo": -0.6777289437371836,
+     "net_hi": -0.27865970386784855,
+     "median_net": -1.21225,
+     "win_share": 0.2619047619047619,
+     "total_net": -80.6943,
+     "max_drawdown_net": -80.69430000000001,
+     "weeks": 76,
+     "train_n": 117,
+     "train_net": -0.46651196581196575,
+     "validate_n": 51,
+     "validate_net": -0.5120078431372549,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      3164616310
+     ]
+    },
+    {
+     "cell": "SOLUSDT | PULLBACK_LIMIT | SELL",
+     "n": 233,
+     "mean_gross": 0.09498283261802576,
+     "mean_cost": 0.2141274678111588,
+     "mean_net": -0.11914463519313306,
+     "net_lo": -0.31701075258620687,
+     "net_hi": 0.06401445696219235,
+     "median_net": -1.1280999999999999,
+     "win_share": 0.3562231759656652,
+     "total_net": -27.760700000000003,
+     "max_drawdown_net": -55.2049,
+     "weeks": 98,
+     "train_n": 135,
+     "train_net": -0.09097703703703705,
+     "validate_n": 98,
+     "validate_net": -0.15794693877551025,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      802925642
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | SELL",
+     "n": 505,
+     "mean_gross": 0.010174257425742564,
+     "mean_cost": 0.23506158415841583,
+     "mean_net": -0.22488732673267328,
+     "net_lo": -0.3859323233318143,
+     "net_hi": -0.0750620711370078,
+     "median_net": -1.1726,
+     "win_share": 0.33663366336633666,
+     "total_net": -113.5681,
+     "max_drawdown_net": -118.9292000000001,
+     "weeks": 118,
+     "train_n": 324,
+     "train_net": -0.20334012345679017,
+     "validate_n": 181,
+     "validate_net": -0.2634580110497237,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      1550663127
+     ]
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | SELL",
+     "n": 272,
+     "mean_gross": -0.06247426470588235,
+     "mean_cost": 0.25299411764705887,
+     "mean_net": -0.31546838235294117,
+     "net_lo": -0.5281557517116774,
+     "net_hi": -0.10898894145397461,
+     "median_net": -1.2025000000000001,
+     "win_share": 0.31985294117647056,
+     "total_net": -85.8074,
+     "max_drawdown_net": -85.80740000000003,
+     "weeks": 88,
+     "train_n": 189,
+     "train_net": -0.2835994708994709,
+     "validate_n": 83,
+     "validate_net": -0.3880373493975903,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      277971665
+     ]
+    },
+    {
+     "cell": "BTCUSDT | BREAKOUT_STOP | BUY",
+     "n": 78,
+     "mean_gross": 0.19437179487179485,
+     "mean_cost": 0.273576923076923,
+     "mean_net": -0.07920512820512823,
+     "net_lo": -0.3619292744565218,
+     "net_hi": 0.1788842594936708,
+     "median_net": -0.47530000000000006,
+     "win_share": 0.46153846153846156,
+     "total_net": -6.178000000000002,
+     "max_drawdown_net": -10.7253,
+     "weeks": 56,
+     "train_n": 54,
+     "train_net": -0.04646481481481479,
+     "validate_n": 24,
+     "validate_net": -0.15287083333333332,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      3092250416
+     ]
+    },
+    {
+     "cell": "ETHUSDT | BREAKOUT_STOP | BUY",
+     "n": 134,
+     "mean_gross": 0.25551492537313436,
+     "mean_cost": 0.24903134328358212,
+     "mean_net": 0.0064835820895522275,
+     "net_lo": -0.21370157275132273,
+     "net_hi": 0.22208807958284507,
+     "median_net": -0.2754,
+     "win_share": 0.48507462686567165,
+     "total_net": 0.8687999999999985,
+     "max_drawdown_net": -17.5395,
+     "weeks": 97,
+     "train_n": 88,
+     "train_net": 0.04350568181818182,
+     "validate_n": 46,
+     "validate_net": -0.06434130434782614,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      993988036
+     ]
+    },
+    {
+     "cell": "SOLUSDT | BREAKOUT_STOP | BUY",
+     "n": 141,
+     "mean_gross": 0.0977872340425532,
+     "mean_cost": 0.21350070921985817,
+     "mean_net": -0.11571347517730496,
+     "net_lo": -0.3190736908413672,
+     "net_hi": 0.09842051607769972,
+     "median_net": -0.7143999999999999,
+     "win_share": 0.41843971631205673,
+     "total_net": -16.3156,
+     "max_drawdown_net": -23.8839,
+     "weeks": 90,
+     "train_n": 60,
+     "train_net": -0.12257333333333335,
+     "validate_n": 81,
+     "validate_net": -0.11063209876543208,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      1509491970
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | BUY",
+     "n": 353,
+     "mean_gross": 0.17900283286118981,
+     "mean_cost": 0.24026288951841362,
+     "mean_net": -0.061260056657223796,
+     "net_lo": -0.19262293045098947,
+     "net_hi": 0.07213362459917536,
+     "median_net": -0.4451,
+     "win_share": 0.45325779036827196,
+     "total_net": -21.6248,
+     "max_drawdown_net": -37.7656,
+     "weeks": 145,
+     "train_n": 202,
+     "train_net": -0.029876237623762385,
+     "validate_n": 151,
+     "validate_net": -0.10324370860927148,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      1858564115
+     ]
+    },
+    {
+     "cell": "BTC+ETH | BREAKOUT_STOP | BUY",
+     "n": 212,
+     "mean_gross": 0.23301886792452833,
+     "mean_cost": 0.2580622641509434,
+     "mean_net": -0.025043396226415084,
+     "net_lo": -0.19316697404970765,
+     "net_hi": 0.13370755116959065,
+     "median_net": -0.3729,
+     "win_share": 0.47641509433962265,
+     "total_net": -5.309199999999998,
+     "max_drawdown_net": -22.2751,
+     "weeks": 114,
+     "train_n": 142,
+     "train_net": 0.00929154929577464,
+     "validate_n": 70,
+     "validate_net": -0.09469428571428573,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      2127942619
+     ]
+    },
+    {
+     "cell": "BTCUSDT | BREAKOUT_STOP | SELL",
+     "n": 102,
+     "mean_gross": -0.16161764705882353,
+     "mean_cost": 0.2529686274509804,
+     "mean_net": -0.41458627450980384,
+     "net_lo": -0.6290786273448774,
+     "net_hi": -0.17987509803921573,
+     "median_net": -1.15405,
+     "win_share": 0.3333333333333333,
+     "total_net": -42.28779999999999,
+     "max_drawdown_net": -44.503500000000024,
+     "weeks": 73,
+     "train_n": 73,
+     "train_net": -0.4212178082191781,
+     "validate_n": 29,
+     "validate_net": -0.3978931034482759,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      1212147963
+     ]
+    },
+    {
+     "cell": "ETHUSDT | BREAKOUT_STOP | SELL",
+     "n": 131,
+     "mean_gross": -0.013717557251908402,
+     "mean_cost": 0.23146641221374045,
+     "mean_net": -0.24518396946564883,
+     "net_lo": -0.48769789093501986,
+     "net_hi": -0.01132591031149304,
+     "median_net": -1.0877,
+     "win_share": 0.3893129770992366,
+     "total_net": -32.119099999999996,
+     "max_drawdown_net": -42.0796,
+     "weeks": 85,
+     "train_n": 78,
+     "train_net": -0.06091538461538463,
+     "validate_n": 53,
+     "validate_net": -0.5163716981132076,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      4067208716
+     ]
+    },
+    {
+     "cell": "SOLUSDT | BREAKOUT_STOP | SELL",
+     "n": 110,
+     "mean_gross": 0.0035545454545454565,
+     "mean_cost": 0.20168272727272732,
+     "mean_net": -0.19812818181818176,
+     "net_lo": -0.4166348090523338,
+     "net_hi": 0.04864887980085347,
+     "median_net": -1.091,
+     "win_share": 0.39090909090909093,
+     "total_net": -21.794099999999993,
+     "max_drawdown_net": -30.714,
+     "weeks": 83,
+     "train_n": 58,
+     "train_net": -0.27320689655172414,
+     "validate_n": 52,
+     "validate_net": -0.11438653846153843,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      2148077441
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | SELL",
+     "n": 343,
+     "mean_gross": -0.05216034985422739,
+     "mean_cost": 0.22830903790087465,
+     "mean_net": -0.2804693877551021,
+     "net_lo": -0.4364842843558283,
+     "net_hi": -0.12855914418457653,
+     "median_net": -1.0998,
+     "win_share": 0.37317784256559766,
+     "total_net": -96.20100000000002,
+     "max_drawdown_net": -100.97730000000007,
+     "weeks": 132,
+     "train_n": 209,
+     "train_net": -0.2456760765550239,
+     "validate_n": 134,
+     "validate_net": -0.33473656716417904,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      3935179014
+     ]
+    },
+    {
+     "cell": "BTC+ETH | BREAKOUT_STOP | SELL",
+     "n": 233,
+     "mean_gross": -0.07846351931330474,
+     "mean_cost": 0.2408793991416309,
+     "mean_net": -0.3193429184549357,
+     "net_lo": -0.5007447489323369,
+     "net_hi": -0.13298042107628363,
+     "median_net": -1.1021,
+     "win_share": 0.3648068669527897,
+     "total_net": -74.40690000000001,
+     "max_drawdown_net": -76.57760000000005,
+     "weeks": 108,
+     "train_n": 151,
+     "train_net": -0.23510132450331123,
+     "validate_n": 82,
+     "validate_net": -0.474470731707317,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      2132887847
+     ]
+    },
+    {
+     "cell": "BTCUSDT | RANGE_EDGE_LIMIT | BUY",
+     "n": 2,
+     "mean_gross": -1.0,
+     "mean_cost": 0.2964,
+     "mean_net": -1.2964,
+     "net_lo": -1.3092,
+     "net_hi": -1.2836,
+     "median_net": -1.2964,
+     "win_share": 0.0,
+     "total_net": -2.5928,
+     "max_drawdown_net": -2.5928,
+     "weeks": 2,
+     "train_n": 2,
+     "train_net": -1.2964,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      128717878
+     ]
+    },
+    {
+     "cell": "ETHUSDT | RANGE_EDGE_LIMIT | BUY",
+     "n": 7,
+     "mean_gross": 1.0,
+     "mean_cost": 0.2911714285714285,
+     "mean_net": 0.7088285714285715,
+     "net_lo": -0.41042500000000004,
+     "net_hi": 1.7047285714285714,
+     "median_net": 2.1507,
+     "win_share": 0.5714285714285714,
+     "total_net": 4.9618,
+     "max_drawdown_net": -2.5259,
+     "weeks": 6,
+     "train_n": 5,
+     "train_net": 0.79972,
+     "validate_n": 2,
+     "validate_net": 0.4815999999999999,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      3287170490
+     ]
+    },
+    {
+     "cell": "SOLUSDT | RANGE_EDGE_LIMIT | BUY",
+     "n": 13,
+     "mean_gross": 0.16546153846153844,
+     "mean_cost": 0.2602461538461538,
+     "mean_net": -0.09478461538461538,
+     "net_lo": -1.0845473197115385,
+     "net_hi": 1.1628726249999992,
+     "median_net": -1.2723,
+     "win_share": 0.38461538461538464,
+     "total_net": -1.2322,
+     "max_drawdown_net": -6.962899999999999,
+     "weeks": 9,
+     "train_n": 10,
+     "train_net": 0.27318000000000003,
+     "validate_n": 3,
+     "validate_net": -1.3213333333333332,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      3960617639
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | BUY",
+     "n": 22,
+     "mean_gross": 0.3250454545454545,
+     "mean_cost": 0.27337272727272727,
+     "mean_net": 0.05167272727272731,
+     "net_lo": -0.6426911483253588,
+     "net_hi": 0.7129494246031743,
+     "median_net": -1.26845,
+     "win_share": 0.4090909090909091,
+     "total_net": 1.1368000000000007,
+     "max_drawdown_net": -5.2619,
+     "weeks": 14,
+     "train_n": 17,
+     "train_net": 0.24338823529411768,
+     "validate_n": 5,
+     "validate_net": -0.60016,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1658807247
+     ]
+    },
+    {
+     "cell": "BTC+ETH | RANGE_EDGE_LIMIT | BUY",
+     "n": 9,
+     "mean_gross": 0.5555555555555556,
+     "mean_cost": 0.29233333333333333,
+     "mean_net": 0.2632222222222222,
+     "net_lo": -0.8450125,
+     "net_hi": 1.344525,
+     "median_net": -1.2351,
+     "win_share": 0.4444444444444444,
+     "total_net": 2.3689999999999998,
+     "max_drawdown_net": -5.1187000000000005,
+     "weeks": 8,
+     "train_n": 7,
+     "train_net": 0.20082857142857138,
+     "validate_n": 2,
+     "validate_net": 0.4815999999999999,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      2347776581
+     ]
+    },
+    {
+     "cell": "BTCUSDT | RANGE_EDGE_LIMIT | SELL",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "ETHUSDT | RANGE_EDGE_LIMIT | SELL",
+     "n": 9,
+     "mean_gross": -0.4034444444444445,
+     "mean_cost": 0.31750000000000006,
+     "mean_net": -0.7209444444444445,
+     "net_lo": -1.32081,
+     "net_hi": 0.8211400000000001,
+     "median_net": -1.3158,
+     "win_share": 0.2222222222222222,
+     "total_net": -6.4885,
+     "max_drawdown_net": -7.8734,
+     "weeks": 5,
+     "train_n": 8,
+     "train_net": -0.644075,
+     "validate_n": 1,
+     "validate_net": -1.3359,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      1160323847
+     ]
+    },
+    {
+     "cell": "SOLUSDT | RANGE_EDGE_LIMIT | SELL",
+     "n": 9,
+     "mean_gross": -1.0,
+     "mean_cost": 0.22354444444444443,
+     "mean_net": -1.2235444444444445,
+     "net_lo": -1.2692426339285714,
+     "net_hi": -1.1927299999999998,
+     "median_net": -1.2063,
+     "win_share": 0.0,
+     "total_net": -11.0119,
+     "max_drawdown_net": -11.011899999999999,
+     "weeks": 7,
+     "train_n": 8,
+     "train_net": -1.2084000000000001,
+     "validate_n": 1,
+     "validate_net": -1.3447,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      637580249
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | SELL",
+     "n": 18,
+     "mean_gross": -0.7017222222222222,
+     "mean_cost": 0.2705222222222222,
+     "mean_net": -0.9722444444444444,
+     "net_lo": -1.2814359523809522,
+     "net_hi": -0.4025457142857145,
+     "median_net": -1.25895,
+     "win_share": 0.1111111111111111,
+     "total_net": -17.5004,
+     "max_drawdown_net": -17.500399999999996,
+     "weeks": 10,
+     "train_n": 16,
+     "train_net": -0.9262374999999999,
+     "validate_n": 2,
+     "validate_net": -1.3403,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      1709676522
+     ]
+    },
+    {
+     "cell": "BTC+ETH | RANGE_EDGE_LIMIT | SELL",
+     "n": 9,
+     "mean_gross": -0.4034444444444445,
+     "mean_cost": 0.31750000000000006,
+     "mean_net": -0.7209444444444445,
+     "net_lo": -1.32081,
+     "net_hi": 0.8211400000000001,
+     "median_net": -1.3158,
+     "win_share": 0.2222222222222222,
+     "total_net": -6.4885,
+     "max_drawdown_net": -7.8734,
+     "weeks": 5,
+     "train_n": 8,
+     "train_net": -0.644075,
+     "validate_n": 1,
+     "validate_net": -1.3359,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      1751372429
+     ]
+    }
+   ],
+   "T2": [
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | BUY | TRENDING_UP",
+     "n": 256,
+     "mean_gross": 0.23059765624999998,
+     "mean_cost": 0.259003125,
+     "mean_net": -0.028405468750000017,
+     "net_lo": -0.2315238873327109,
+     "net_hi": 0.16621188629751488,
+     "median_net": -1.1925,
+     "win_share": 0.37890625,
+     "total_net": -7.271800000000004,
+     "max_drawdown_net": -22.010699999999996,
+     "weeks": 84,
+     "train_n": 163,
+     "train_net": 0.0020785276073619794,
+     "validate_n": 93,
+     "validate_net": -0.08183440860215054,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      2578179590
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | BUY | RANGE",
+     "n": 201,
+     "mean_gross": -0.06745771144278608,
+     "mean_cost": 0.24446766169154233,
+     "mean_net": -0.3119253731343284,
+     "net_lo": -0.514472961174488,
+     "net_hi": -0.0895976721790398,
+     "median_net": -1.1863,
+     "win_share": 0.2885572139303483,
+     "total_net": -62.69700000000001,
+     "max_drawdown_net": -66.06620000000002,
+     "weeks": 92,
+     "train_n": 105,
+     "train_net": -0.4080714285714286,
+     "validate_n": 96,
+     "validate_net": -0.20676562499999998,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      214240644
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | BUY | TRENDING_DOWN",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | SELL | TRENDING_UP",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | SELL | RANGE",
+     "n": 182,
+     "mean_gross": 0.05184615384615385,
+     "mean_cost": 0.25054065934065933,
+     "mean_net": -0.1986945054945055,
+     "net_lo": -0.4183967571428571,
+     "net_hi": 0.020150625791321305,
+     "median_net": -1.1818,
+     "win_share": 0.3626373626373626,
+     "total_net": -36.162400000000005,
+     "max_drawdown_net": -44.18069999999999,
+     "weeks": 85,
+     "train_n": 103,
+     "train_net": -0.2865019417475729,
+     "validate_n": 79,
+     "validate_net": -0.08421139240506333,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      2653218923
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | SELL | TRENDING_DOWN",
+     "n": 323,
+     "mean_gross": -0.01330650154798761,
+     "mean_cost": 0.22633962848297212,
+     "mean_net": -0.23964613003095975,
+     "net_lo": -0.44719748562282374,
+     "net_hi": -0.048572075300558314,
+     "median_net": -1.1636,
+     "win_share": 0.3219814241486068,
+     "total_net": -77.4057,
+     "max_drawdown_net": -82.62400000000004,
+     "weeks": 83,
+     "train_n": 221,
+     "train_net": -0.16458144796380092,
+     "validate_n": 102,
+     "validate_net": -0.402286274509804,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      3088914950
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | BUY | TRENDING_UP",
+     "n": 146,
+     "mean_gross": 0.18569863013698626,
+     "mean_cost": 0.24564931506849316,
+     "mean_net": -0.05995068493150683,
+     "net_lo": -0.3020663942307692,
+     "net_hi": 0.18118685094585762,
+     "median_net": -0.6708,
+     "win_share": 0.4178082191780822,
+     "total_net": -8.752799999999997,
+     "max_drawdown_net": -19.3649,
+     "weeks": 72,
+     "train_n": 85,
+     "train_net": -0.12613176470588236,
+     "validate_n": 61,
+     "validate_net": 0.03226885245901638,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      3453584708
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | BUY | RANGE",
+     "n": 207,
+     "mean_gross": 0.17428019323671498,
+     "mean_cost": 0.23646376811594202,
+     "mean_net": -0.06218357487922704,
+     "net_lo": -0.23203889838192213,
+     "net_hi": 0.11148298341313251,
+     "median_net": -0.3257,
+     "win_share": 0.4782608695652174,
+     "total_net": -12.871999999999996,
+     "max_drawdown_net": -26.128400000000006,
+     "weeks": 107,
+     "train_n": 117,
+     "train_net": 0.04005299145299144,
+     "validate_n": 90,
+     "validate_net": -0.1950911111111111,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      645033073
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | BUY | TRENDING_DOWN",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | SELL | TRENDING_UP",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | SELL | RANGE",
+     "n": 186,
+     "mean_gross": -0.08544623655913981,
+     "mean_cost": 0.2379978494623656,
+     "mean_net": -0.3234440860215054,
+     "net_lo": -0.5291634563547485,
+     "net_hi": -0.1269340412297066,
+     "median_net": -1.1192000000000002,
+     "win_share": 0.3709677419354839,
+     "total_net": -60.160599999999995,
+     "max_drawdown_net": -65.3249,
+     "weeks": 100,
+     "train_n": 109,
+     "train_net": -0.3186293577981651,
+     "validate_n": 77,
+     "validate_net": -0.33025974025974025,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      1406753177
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | SELL | TRENDING_DOWN",
+     "n": 157,
+     "mean_gross": -0.012726114649681519,
+     "mean_cost": 0.21683057324840765,
+     "mean_net": -0.22955668789808925,
+     "net_lo": -0.45617779395973157,
+     "net_hi": -0.013450836601439501,
+     "median_net": -1.0885,
+     "win_share": 0.37579617834394907,
+     "total_net": -36.04040000000001,
+     "max_drawdown_net": -41.18630000000002,
+     "weeks": 66,
+     "train_n": 100,
+     "train_net": -0.16615700000000008,
+     "validate_n": 57,
+     "validate_net": -0.3407842105263158,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      1004039048
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | BUY | TRENDING_UP",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | BUY | RANGE",
+     "n": 22,
+     "mean_gross": 0.3250454545454545,
+     "mean_cost": 0.27337272727272727,
+     "mean_net": 0.05167272727272731,
+     "net_lo": -0.6156678618421052,
+     "net_hi": 0.6993427556818181,
+     "median_net": -1.26845,
+     "win_share": 0.4090909090909091,
+     "total_net": 1.1368000000000007,
+     "max_drawdown_net": -5.2619,
+     "weeks": 14,
+     "train_n": 17,
+     "train_net": 0.24338823529411768,
+     "validate_n": 5,
+     "validate_net": -0.60016,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      193193094
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | BUY | TRENDING_DOWN",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | SELL | TRENDING_UP",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | SELL | RANGE",
+     "n": 18,
+     "mean_gross": -0.7017222222222222,
+     "mean_cost": 0.2705222222222222,
+     "mean_net": -0.9722444444444444,
+     "net_lo": -1.281723354037267,
+     "net_hi": -0.38105598958333436,
+     "median_net": -1.25895,
+     "win_share": 0.1111111111111111,
+     "total_net": -17.5004,
+     "max_drawdown_net": -17.500399999999996,
+     "weeks": 10,
+     "train_n": 16,
+     "train_net": -0.9262374999999999,
+     "validate_n": 2,
+     "validate_net": -1.3403,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      1882050478
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | SELL | TRENDING_DOWN",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | BUY | TRENDING_UP",
+     "n": 125,
+     "mean_gross": 0.151368,
+     "mean_cost": 0.2807752,
+     "mean_net": -0.12940720000000003,
+     "net_lo": -0.37469376241405644,
+     "net_hi": 0.1173526186991869,
+     "median_net": -1.2346,
+     "win_share": 0.368,
+     "total_net": -16.175900000000002,
+     "max_drawdown_net": -20.292499999999993,
+     "weeks": 50,
+     "train_n": 85,
+     "train_net": -0.11414823529411765,
+     "validate_n": 40,
+     "validate_net": -0.1618325,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      946597323
+     ]
+    },
+    {
+     "cell": "BTCUSDT | PULLBACK_LIMIT | BUY | TRENDING_UP",
+     "n": 37,
+     "mean_gross": -0.06924324324324323,
+     "mean_cost": 0.2958783783783783,
+     "mean_net": -0.36512162162162154,
+     "net_lo": -0.7757861666666667,
+     "net_hi": 0.07098277204836397,
+     "median_net": -1.2503,
+     "win_share": 0.35135135135135137,
+     "total_net": -13.509499999999997,
+     "max_drawdown_net": -16.335400000000003,
+     "weeks": 28,
+     "train_n": 27,
+     "train_net": -0.3095037037037037,
+     "validate_n": 10,
+     "validate_net": -0.51529,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      2619117443
+     ]
+    },
+    {
+     "cell": "ETHUSDT | PULLBACK_LIMIT | BUY | TRENDING_UP",
+     "n": 88,
+     "mean_gross": 0.244125,
+     "mean_cost": 0.274425,
+     "mean_net": -0.030300000000000014,
+     "net_lo": -0.3368070769348894,
+     "net_hi": 0.24739157398452605,
+     "median_net": -1.2303,
+     "win_share": 0.375,
+     "total_net": -2.666400000000001,
+     "max_drawdown_net": -9.2527,
+     "weeks": 45,
+     "train_n": 58,
+     "train_net": -0.02320689655172413,
+     "validate_n": 30,
+     "validate_net": -0.04401333333333336,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      2070190441
+     ]
+    },
+    {
+     "cell": "SOLUSDT | PULLBACK_LIMIT | BUY | TRENDING_UP",
+     "n": 131,
+     "mean_gross": 0.30619847328244276,
+     "mean_cost": 0.23822824427480913,
+     "mean_net": 0.06797022900763358,
+     "net_lo": -0.2234559608585858,
+     "net_hi": 0.3433322346306942,
+     "median_net": -1.1647,
+     "win_share": 0.3893129770992366,
+     "total_net": 8.9041,
+     "max_drawdown_net": -11.793700000000001,
+     "weeks": 68,
+     "train_n": 78,
+     "train_net": 0.12873589743589745,
+     "validate_n": 53,
+     "validate_net": -0.021458490566037703,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      2547007901
+     ]
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | BUY | RANGE",
+     "n": 74,
+     "mean_gross": -0.417472972972973,
+     "mean_cost": 0.2693378378378378,
+     "mean_net": -0.6868108108108109,
+     "net_lo": -0.9527190359477125,
+     "net_hi": -0.37813590909090905,
+     "median_net": -1.2406,
+     "win_share": 0.1891891891891892,
+     "total_net": -50.824000000000005,
+     "max_drawdown_net": -51.728600000000014,
+     "weeks": 45,
+     "train_n": 52,
+     "train_net": -0.49600000000000005,
+     "validate_n": 22,
+     "validate_net": -1.1378181818181816,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      3633300423
+     ]
+    },
+    {
+     "cell": "BTCUSDT | PULLBACK_LIMIT | BUY | RANGE",
+     "n": 24,
+     "mean_gross": -0.398125,
+     "mean_cost": 0.2679666666666667,
+     "mean_net": -0.6660916666666666,
+     "net_lo": -1.0469173913043477,
+     "net_hi": -0.15734471804511296,
+     "median_net": -1.2401,
+     "win_share": 0.20833333333333334,
+     "total_net": -15.9862,
+     "max_drawdown_net": -16.8908,
+     "weeks": 16,
+     "train_n": 15,
+     "train_net": -0.43150666666666665,
+     "validate_n": 9,
+     "validate_net": -1.0570666666666666,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1111260979
+     ]
+    },
+    {
+     "cell": "ETHUSDT | PULLBACK_LIMIT | BUY | RANGE",
+     "n": 50,
+     "mean_gross": -0.42676,
+     "mean_cost": 0.26999599999999996,
+     "mean_net": -0.6967560000000002,
+     "net_lo": -1.0534762194148937,
+     "net_hi": -0.30623623571428576,
+     "median_net": -1.25925,
+     "win_share": 0.18,
+     "total_net": -34.83780000000001,
+     "max_drawdown_net": -34.8378,
+     "weeks": 32,
+     "train_n": 37,
+     "train_net": -0.5221459459459459,
+     "validate_n": 13,
+     "validate_net": -1.1937230769230767,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1076119759
+     ]
+    },
+    {
+     "cell": "SOLUSDT | PULLBACK_LIMIT | BUY | RANGE",
+     "n": 127,
+     "mean_gross": 0.13648818897637796,
+     "mean_cost": 0.22997637795275586,
+     "mean_net": -0.09348818897637794,
+     "net_lo": -0.3547579293699188,
+     "net_hi": 0.17444733410605603,
+     "median_net": -1.1567,
+     "win_share": 0.3464566929133858,
+     "total_net": -11.872999999999998,
+     "max_drawdown_net": -28.349700000000013,
+     "weeks": 70,
+     "train_n": 53,
+     "train_net": -0.32180188679245286,
+     "validate_n": 74,
+     "validate_net": 0.0700337837837838,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      3001888088
+     ]
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | BUY | TRENDING_DOWN",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTCUSDT | PULLBACK_LIMIT | BUY | TRENDING_DOWN",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "ETHUSDT | PULLBACK_LIMIT | BUY | TRENDING_DOWN",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "SOLUSDT | PULLBACK_LIMIT | BUY | TRENDING_DOWN",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | SELL | TRENDING_UP",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTCUSDT | PULLBACK_LIMIT | SELL | TRENDING_UP",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "ETHUSDT | PULLBACK_LIMIT | SELL | TRENDING_UP",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "SOLUSDT | PULLBACK_LIMIT | SELL | TRENDING_UP",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | SELL | RANGE",
+     "n": 81,
+     "mean_gross": -0.2524567901234568,
+     "mean_cost": 0.2711851851851852,
+     "mean_net": -0.523641975308642,
+     "net_lo": -0.7770212774941085,
+     "net_hi": -0.25652158500175626,
+     "median_net": -1.2454,
+     "win_share": 0.2839506172839506,
+     "total_net": -42.415,
+     "max_drawdown_net": -42.415,
+     "weeks": 50,
+     "train_n": 54,
+     "train_net": -0.57725,
+     "validate_n": 27,
+     "validate_net": -0.4164259259259259,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1898295951
+     ]
+    },
+    {
+     "cell": "BTCUSDT | PULLBACK_LIMIT | SELL | RANGE",
+     "n": 30,
+     "mean_gross": 0.036599999999999994,
+     "mean_cost": 0.28659,
+     "mean_net": -0.24998999999999996,
+     "net_lo": -0.7884623737980769,
+     "net_hi": 0.25581165196078426,
+     "median_net": -1.154,
+     "win_share": 0.4,
+     "total_net": -7.499699999999999,
+     "max_drawdown_net": -10.2149,
+     "weeks": 24,
+     "train_n": 18,
+     "train_net": -0.1685333333333333,
+     "validate_n": 12,
+     "validate_net": -0.3721750000000001,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      3413063478
+     ]
+    },
+    {
+     "cell": "ETHUSDT | PULLBACK_LIMIT | SELL | RANGE",
+     "n": 51,
+     "mean_gross": -0.42249019607843136,
+     "mean_cost": 0.2621235294117647,
+     "mean_net": -0.6846137254901962,
+     "net_lo": -0.9540344125,
+     "net_hi": -0.36572977906976756,
+     "median_net": -1.25,
+     "win_share": 0.21568627450980393,
+     "total_net": -34.9153,
+     "max_drawdown_net": -34.9153,
+     "weeks": 35,
+     "train_n": 36,
+     "train_net": -0.7816083333333332,
+     "validate_n": 15,
+     "validate_net": -0.45182666666666665,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      2137428278
+     ]
+    },
+    {
+     "cell": "SOLUSDT | PULLBACK_LIMIT | SELL | RANGE",
+     "n": 101,
+     "mean_gross": 0.29589108910891093,
+     "mean_cost": 0.23398415841584164,
+     "mean_net": 0.061906930693069316,
+     "net_lo": -0.23686429149484542,
+     "net_hi": 0.3535625410555669,
+     "median_net": -1.1231,
+     "win_share": 0.42574257425742573,
+     "total_net": 6.252600000000001,
+     "max_drawdown_net": -14.856399999999999,
+     "weeks": 57,
+     "train_n": 49,
+     "train_net": 0.03391428571428573,
+     "validate_n": 52,
+     "validate_net": 0.08828461538461539,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      301948596
+     ]
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | SELL | TRENDING_DOWN",
+     "n": 191,
+     "mean_gross": 0.018094240837696347,
+     "mean_cost": 0.24527958115183246,
+     "mean_net": -0.2271853403141361,
+     "net_lo": -0.4745613143063584,
+     "net_hi": 0.009583390593306191,
+     "median_net": -1.1852,
+     "win_share": 0.33507853403141363,
+     "total_net": -43.392399999999995,
+     "max_drawdown_net": -43.39239999999998,
+     "weeks": 69,
+     "train_n": 135,
+     "train_net": -0.16613925925925926,
+     "validate_n": 56,
+     "validate_net": -0.3743499999999999,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      1509557455
+     ]
+    },
+    {
+     "cell": "BTCUSDT | PULLBACK_LIMIT | SELL | TRENDING_DOWN",
+     "n": 74,
+     "mean_gross": 0.29390540540540544,
+     "mean_cost": 0.261654054054054,
+     "mean_net": 0.032251351351351355,
+     "net_lo": -0.41694371380090506,
+     "net_hi": 0.4481943475609754,
+     "median_net": -1.13945,
+     "win_share": 0.4189189189189189,
+     "total_net": 2.3866000000000005,
+     "max_drawdown_net": -10.1838,
+     "weeks": 45,
+     "train_n": 54,
+     "train_net": 0.07435555555555552,
+     "validate_n": 20,
+     "validate_net": -0.08143000000000002,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      3201906089
+     ]
+    },
+    {
+     "cell": "ETHUSDT | PULLBACK_LIMIT | SELL | TRENDING_DOWN",
+     "n": 117,
+     "mean_gross": -0.15635042735042734,
+     "mean_cost": 0.23492307692307696,
+     "mean_net": -0.39127350427350427,
+     "net_lo": -0.6437532777777777,
+     "net_hi": -0.13635448412698428,
+     "median_net": -1.1892,
+     "win_share": 0.28205128205128205,
+     "total_net": -45.778999999999996,
+     "max_drawdown_net": -45.77899999999998,
+     "weeks": 62,
+     "train_n": 81,
+     "train_net": -0.3264691358024691,
+     "validate_n": 36,
+     "validate_net": -0.5370833333333334,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      1491741921
+     ]
+    },
+    {
+     "cell": "SOLUSDT | PULLBACK_LIMIT | SELL | TRENDING_DOWN",
+     "n": 132,
+     "mean_gross": -0.058742424242424256,
+     "mean_cost": 0.1989340909090909,
+     "mean_net": -0.25767651515151513,
+     "net_lo": -0.4959726488435633,
+     "net_hi": -0.009973428853755299,
+     "median_net": -1.12935,
+     "win_share": 0.30303030303030304,
+     "total_net": -34.013299999999994,
+     "max_drawdown_net": -51.8643,
+     "weeks": 68,
+     "train_n": 86,
+     "train_net": -0.1621360465116279,
+     "validate_n": 46,
+     "validate_net": -0.4362956521739131,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      1875562371
+     ]
+    }
+   ],
+   "T3": [
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | BUY | 2020",
+     "n": 21,
+     "mean_gross": -0.25876190476190475,
+     "mean_cost": 0.2784571428571429,
+     "mean_net": -0.5372190476190477,
+     "net_lo": -0.8531363636363636,
+     "net_hi": -0.4142895460829492,
+     "median_net": -1.2764,
+     "win_share": 0.23809523809523808,
+     "total_net": -11.281600000000001,
+     "max_drawdown_net": -11.281599999999997,
+     "weeks": 6,
+     "train_n": 21,
+     "train_net": -0.5372190476190477,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1602415529
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | BUY | 2021",
+     "n": 112,
+     "mean_gross": 0.06283035714285713,
+     "mean_cost": 0.23425000000000004,
+     "mean_net": -0.17141964285714284,
+     "net_lo": -0.5088961333896159,
+     "net_hi": 0.10570702071948976,
+     "median_net": -1.17545,
+     "win_share": 0.32142857142857145,
+     "total_net": -19.198999999999998,
+     "max_drawdown_net": -24.0287,
+     "weeks": 25,
+     "train_n": 112,
+     "train_net": -0.17141964285714284,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      679861055
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | BUY | 2022",
+     "n": 83,
+     "mean_gross": 0.08889156626506024,
+     "mean_cost": 0.25556987951807236,
+     "mean_net": -0.16667831325301197,
+     "net_lo": -0.48502911183519015,
+     "net_hi": 0.17773272848537006,
+     "median_net": -1.2013,
+     "win_share": 0.30120481927710846,
+     "total_net": -13.834299999999994,
+     "max_drawdown_net": -20.076900000000006,
+     "weeks": 23,
+     "train_n": 83,
+     "train_net": -0.16667831325301197,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      2978777733
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | BUY | 2023",
+     "n": 89,
+     "mean_gross": 0.2529101123595506,
+     "mean_cost": 0.245076404494382,
+     "mean_net": 0.00783370786516856,
+     "net_lo": -0.3789182566706491,
+     "net_hi": 0.3647234778911564,
+     "median_net": -1.1429,
+     "win_share": 0.38202247191011235,
+     "total_net": 0.6972000000000018,
+     "max_drawdown_net": -12.654,
+     "weeks": 29,
+     "train_n": 52,
+     "train_net": 0.03473461538461542,
+     "validate_n": 37,
+     "validate_net": -0.02997297297297295,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      3331045907
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | BUY | 2024",
+     "n": 99,
+     "mean_gross": 0.09546464646464647,
+     "mean_cost": 0.26317373737373734,
+     "mean_net": -0.1677090909090909,
+     "net_lo": -0.46132492492492494,
+     "net_hi": 0.15350141295447095,
+     "median_net": -1.1985000000000001,
+     "win_share": 0.36363636363636365,
+     "total_net": -16.603199999999998,
+     "max_drawdown_net": -20.892000000000007,
+     "weeks": 27,
+     "train_n": 0,
+     "train_net": null,
+     "validate_n": 99,
+     "validate_net": -0.1677090909090909,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1492070320
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | BUY | 2025",
+     "n": 53,
+     "mean_gross": 0.08552830188679245,
+     "mean_cost": 0.26945094339622644,
+     "mean_net": -0.18392264150943397,
+     "net_lo": -0.6748205352748154,
+     "net_hi": 0.24083976785714223,
+     "median_net": -1.2238,
+     "win_share": 0.3584905660377358,
+     "total_net": -9.7479,
+     "max_drawdown_net": -15.072499999999998,
+     "weeks": 18,
+     "train_n": 0,
+     "train_net": null,
+     "validate_n": 53,
+     "validate_net": -0.18392264150943397,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      803741478
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | SELL | 2020",
+     "n": 3,
+     "mean_gross": -1.0,
+     "mean_cost": 0.32626666666666665,
+     "mean_net": -1.3262666666666667,
+     "net_lo": null,
+     "net_hi": null,
+     "median_net": -1.3275000000000001,
+     "win_share": 0.0,
+     "total_net": -3.9788,
+     "max_drawdown_net": -3.9788,
+     "weeks": 1,
+     "train_n": 3,
+     "train_net": -1.3262666666666667,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      1827250021
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | SELL | 2021",
+     "n": 125,
+     "mean_gross": 0.09107199999999999,
+     "mean_cost": 0.2110528,
+     "mean_net": -0.11998080000000004,
+     "net_lo": -0.4481012851681957,
+     "net_hi": 0.21274124653665788,
+     "median_net": -1.1194,
+     "win_share": 0.36,
+     "total_net": -14.997600000000006,
+     "max_drawdown_net": -26.291199999999993,
+     "weeks": 23,
+     "train_n": 125,
+     "train_net": -0.11998080000000004,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      468627443
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | SELL | 2022",
+     "n": 164,
+     "mean_gross": 0.043963414634146346,
+     "mean_cost": 0.22668353658536583,
+     "mean_net": -0.18272012195121953,
+     "net_lo": -0.4432960596012679,
+     "net_hi": 0.08790194444444417,
+     "median_net": -1.1593499999999999,
+     "win_share": 0.35365853658536583,
+     "total_net": -29.966100000000004,
+     "max_drawdown_net": -36.522000000000006,
+     "weeks": 31,
+     "train_n": 164,
+     "train_net": -0.18272012195121953,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      2196241993
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | SELL | 2023",
+     "n": 36,
+     "mean_gross": -0.24483333333333338,
+     "mean_cost": 0.26836666666666675,
+     "mean_net": -0.5131999999999999,
+     "net_lo": -0.8147944642857141,
+     "net_hi": -0.21948871969696973,
+     "median_net": -1.1988,
+     "win_share": 0.3055555555555556,
+     "total_net": -18.475199999999997,
+     "max_drawdown_net": -19.4566,
+     "weeks": 16,
+     "train_n": 32,
+     "train_net": -0.529365625,
+     "validate_n": 4,
+     "validate_net": -0.383875,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      4125150943
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | SELL | 2024",
+     "n": 100,
+     "mean_gross": 0.15356000000000003,
+     "mean_cost": 0.253419,
+     "mean_net": -0.09985899999999999,
+     "net_lo": -0.430244870414673,
+     "net_hi": 0.1917246301020407,
+     "median_net": -1.1586500000000002,
+     "win_share": 0.37,
+     "total_net": -9.985899999999999,
+     "max_drawdown_net": -17.8213,
+     "weeks": 28,
+     "train_n": 0,
+     "train_net": null,
+     "validate_n": 100,
+     "validate_net": -0.09985899999999999,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      1803836284
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | SELL | 2025",
+     "n": 77,
+     "mean_gross": -0.22075324675324676,
+     "mean_cost": 0.24891558441558445,
+     "mean_net": -0.4696688311688311,
+     "net_lo": -0.8696168704710145,
+     "net_hi": -0.06515198249385755,
+     "median_net": -1.2183,
+     "win_share": 0.24675324675324675,
+     "total_net": -36.1645,
+     "max_drawdown_net": -45.9958,
+     "weeks": 19,
+     "train_n": 0,
+     "train_net": null,
+     "validate_n": 77,
+     "validate_net": -0.4696688311688311,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      478374890
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | BUY | 2020",
+     "n": 18,
+     "mean_gross": 0.3239444444444445,
+     "mean_cost": 0.26015555555555564,
+     "mean_net": 0.06378888888888887,
+     "net_lo": -0.3696928863636364,
+     "net_hi": 0.6819923076923077,
+     "median_net": -0.0291,
+     "win_share": 0.6111111111111112,
+     "total_net": 1.1481999999999997,
+     "max_drawdown_net": -4.748600000000001,
+     "weeks": 8,
+     "train_n": 18,
+     "train_net": 0.06378888888888887,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      2278066770
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | BUY | 2021",
+     "n": 61,
+     "mean_gross": 0.20640983606557378,
+     "mean_cost": 0.20475245901639344,
+     "mean_net": 0.001657377049180331,
+     "net_lo": -0.3535581917029107,
+     "net_hi": 0.3193251896766169,
+     "median_net": -0.4384,
+     "win_share": 0.4426229508196721,
+     "total_net": 0.10110000000000019,
+     "max_drawdown_net": -10.383699999999997,
+     "weeks": 22,
+     "train_n": 61,
+     "train_net": 0.001657377049180331,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      4040145604
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | BUY | 2022",
+     "n": 84,
+     "mean_gross": 0.1851309523809524,
+     "mean_cost": 0.2293559523809524,
+     "mean_net": -0.044225000000000014,
+     "net_lo": -0.31864044602272734,
+     "net_hi": 0.2620223449535849,
+     "median_net": -0.44694999999999996,
+     "win_share": 0.4523809523809524,
+     "total_net": -3.714900000000001,
+     "max_drawdown_net": -19.4842,
+     "weeks": 33,
+     "train_n": 84,
+     "train_net": -0.044225000000000014,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1774644094
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | BUY | 2023",
+     "n": 63,
+     "mean_gross": 0.2510952380952381,
+     "mean_cost": 0.23063492063492064,
+     "mean_net": 0.02046031746031746,
+     "net_lo": -0.31105740080779287,
+     "net_hi": 0.3598880726600984,
+     "median_net": -0.2818,
+     "win_share": 0.4444444444444444,
+     "total_net": 1.289,
+     "max_drawdown_net": -12.1724,
+     "weeks": 26,
+     "train_n": 39,
+     "train_net": -0.09152307692307693,
+     "validate_n": 24,
+     "validate_net": 0.20243333333333335,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      516021224
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | BUY | 2024",
+     "n": 72,
+     "mean_gross": 0.09740277777777778,
+     "mean_cost": 0.26006111111111113,
+     "mean_net": -0.1626583333333333,
+     "net_lo": -0.4385593902439025,
+     "net_hi": 0.1559203485497687,
+     "median_net": -0.78095,
+     "win_share": 0.4444444444444444,
+     "total_net": -11.711399999999998,
+     "max_drawdown_net": -16.0706,
+     "weeks": 32,
+     "train_n": 0,
+     "train_net": null,
+     "validate_n": 72,
+     "validate_net": -0.1626583333333333,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      2158317131
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | BUY | 2025",
+     "n": 55,
+     "mean_gross": 0.1160545454545455,
+     "mean_cost": 0.27490545454545456,
+     "mean_net": -0.1588509090909091,
+     "net_lo": -0.4763868484848485,
+     "net_hi": 0.15164557013574656,
+     "median_net": -0.5914999999999999,
+     "win_share": 0.43636363636363634,
+     "total_net": -8.7368,
+     "max_drawdown_net": -13.389,
+     "weeks": 24,
+     "train_n": 0,
+     "train_net": null,
+     "validate_n": 55,
+     "validate_net": -0.1588509090909091,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      4154621661
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | SELL | 2020",
+     "n": 10,
+     "mean_gross": -0.11179999999999998,
+     "mean_cost": 0.24589,
+     "mean_net": -0.35769,
+     "net_lo": -1.0759615384615384,
+     "net_hi": 0.8324428571428574,
+     "median_net": -1.0018500000000001,
+     "win_share": 0.2,
+     "total_net": -3.5769,
+     "max_drawdown_net": -4.537700000000001,
+     "weeks": 7,
+     "train_n": 10,
+     "train_net": -0.35769,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      1180630672
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | SELL | 2021",
+     "n": 66,
+     "mean_gross": -0.05451515151515151,
+     "mean_cost": 0.19490000000000002,
+     "mean_net": -0.24941515151515148,
+     "net_lo": -0.6505931540459267,
+     "net_hi": 0.15980263851421433,
+     "median_net": -1.10385,
+     "win_share": 0.3939393939393939,
+     "total_net": -16.461399999999998,
+     "max_drawdown_net": -22.7768,
+     "weeks": 25,
+     "train_n": 66,
+     "train_net": -0.24941515151515148,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      827969030
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | SELL | 2022",
+     "n": 104,
+     "mean_gross": 0.1107980769230769,
+     "mean_cost": 0.22461057692307693,
+     "mean_net": -0.11381249999999997,
+     "net_lo": -0.36132752403846147,
+     "net_hi": 0.11844587499999999,
+     "median_net": -0.51905,
+     "win_share": 0.4519230769230769,
+     "total_net": -11.836499999999997,
+     "max_drawdown_net": -17.180000000000007,
+     "weeks": 33,
+     "train_n": 104,
+     "train_net": -0.11381249999999997,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      2823856060
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | SELL | 2023",
+     "n": 35,
+     "mean_gross": -0.3800857142857143,
+     "mean_cost": 0.26002571428571425,
+     "mean_net": -0.6401114285714286,
+     "net_lo": -0.9060678863636363,
+     "net_hi": -0.2856308282019708,
+     "median_net": -1.1774,
+     "win_share": 0.2571428571428571,
+     "total_net": -22.4039,
+     "max_drawdown_net": -22.4039,
+     "weeks": 17,
+     "train_n": 29,
+     "train_net": -0.6714310344827585,
+     "validate_n": 6,
+     "validate_net": -0.4887333333333334,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      3747065642
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | SELL | 2024",
+     "n": 79,
+     "mean_gross": -0.22482278481012657,
+     "mean_cost": 0.2441291139240506,
+     "mean_net": -0.46895189873417725,
+     "net_lo": -0.7349725349443259,
+     "net_hi": -0.17908205042016845,
+     "median_net": -1.1623,
+     "win_share": 0.31645569620253167,
+     "total_net": -37.047200000000004,
+     "max_drawdown_net": -38.2638,
+     "weeks": 32,
+     "train_n": 0,
+     "train_net": null,
+     "validate_n": 79,
+     "validate_net": -0.46895189873417725,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1093876361
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | BREAKOUT_STOP | SELL | 2025",
+     "n": 49,
+     "mean_gross": 0.12991836734693876,
+     "mean_cost": 0.22941020408163265,
+     "mean_net": -0.09949183673469393,
+     "net_lo": -0.5101719659863946,
+     "net_hi": 0.3253672727272726,
+     "median_net": -0.5082,
+     "win_share": 0.3877551020408163,
+     "total_net": -4.875100000000002,
+     "max_drawdown_net": -7.8348,
+     "weeks": 18,
+     "train_n": 0,
+     "train_net": null,
+     "validate_n": 49,
+     "validate_net": -0.09949183673469393,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      909380127
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | BUY | 2020",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | BUY | 2021",
+     "n": 6,
+     "mean_gross": 0.16666666666666666,
+     "mean_cost": 0.23161666666666667,
+     "mean_net": -0.0649500000000001,
+     "net_lo": -1.30415,
+     "net_hi": 0.9061999999999999,
+     "median_net": -1.25935,
+     "win_share": 0.3333333333333333,
+     "total_net": -0.3897000000000006,
+     "max_drawdown_net": -3.8434,
+     "weeks": 4,
+     "train_n": 6,
+     "train_net": -0.0649500000000001,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      61390907
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | BUY | 2022",
+     "n": 10,
+     "mean_gross": 0.6732,
+     "mean_cost": 0.28885,
+     "mean_net": 0.3843500000000001,
+     "net_lo": -0.5310249999999999,
+     "net_hi": 1.5075714285714288,
+     "median_net": 0.11955000000000005,
+     "win_share": 0.5,
+     "total_net": 3.8435000000000006,
+     "max_drawdown_net": -3.0092,
+     "weeks": 5,
+     "train_n": 10,
+     "train_net": 0.3843500000000001,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      2594279809
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | BUY | 2023",
+     "n": 1,
+     "mean_gross": 0.919,
+     "mean_cost": 0.2352,
+     "mean_net": 0.6838000000000001,
+     "net_lo": null,
+     "net_hi": null,
+     "median_net": 0.6838000000000001,
+     "win_share": 1.0,
+     "total_net": 0.6838000000000001,
+     "max_drawdown_net": 0.0,
+     "weeks": 1,
+     "train_n": 1,
+     "train_net": 0.6838000000000001,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      3987120407
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | BUY | 2024",
+     "n": 5,
+     "mean_gross": -0.3,
+     "mean_cost": 0.30016000000000004,
+     "mean_net": -0.60016,
+     "net_lo": -1.3228428571428572,
+     "net_hi": 1.368325,
+     "median_net": -1.31,
+     "win_share": 0.2,
+     "total_net": -3.0008000000000004,
+     "max_drawdown_net": -5.261900000000001,
+     "weeks": 4,
+     "train_n": 0,
+     "train_net": null,
+     "validate_n": 5,
+     "validate_net": -0.60016,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      1942107316
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | BUY | 2025",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | SELL | 2020",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | SELL | 2021",
+     "n": 5,
+     "mean_gross": -1.0,
+     "mean_cost": 0.26483999999999996,
+     "mean_net": -1.26484,
+     "net_lo": -1.3159333333333332,
+     "net_hi": -1.1857,
+     "median_net": -1.2849,
+     "win_share": 0.0,
+     "total_net": -6.324199999999999,
+     "max_drawdown_net": -6.324199999999999,
+     "weeks": 3,
+     "train_n": 5,
+     "train_net": -1.26484,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      480790257
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | SELL | 2022",
+     "n": 7,
+     "mean_gross": -0.5,
+     "mean_cost": 0.2747857142857143,
+     "mean_net": -0.7747857142857144,
+     "net_lo": -1.302625,
+     "net_hi": 2.1896,
+     "median_net": -1.2739,
+     "win_share": 0.14285714285714285,
+     "total_net": -5.423500000000001,
+     "max_drawdown_net": -7.6131,
+     "weeks": 3,
+     "train_n": 7,
+     "train_net": -0.7747857142857144,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      2241926987
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | SELL | 2023",
+     "n": 4,
+     "mean_gross": -0.5327500000000001,
+     "mean_cost": 0.23527499999999998,
+     "mean_net": -0.768025,
+     "net_lo": -1.17965,
+     "net_hi": -0.3564,
+     "median_net": -1.17965,
+     "win_share": 0.25,
+     "total_net": -3.0721,
+     "max_drawdown_net": -3.6033,
+     "weeks": 2,
+     "train_n": 4,
+     "train_net": -0.768025,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      4070975453
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | SELL | 2024",
+     "n": 2,
+     "mean_gross": -1.0,
+     "mean_cost": 0.3403,
+     "mean_net": -1.3403,
+     "net_lo": -1.3447,
+     "net_hi": -1.3359,
+     "median_net": -1.3403,
+     "win_share": 0.0,
+     "total_net": -2.6806,
+     "max_drawdown_net": -2.6806,
+     "weeks": 2,
+     "train_n": 0,
+     "train_net": null,
+     "validate_n": 2,
+     "validate_net": -1.3403,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      1824699006
+     ]
+    },
+    {
+     "cell": "BTC+ETH+SOL | RANGE_EDGE_LIMIT | SELL | 2025",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    }
+   ],
+   "T4": [
+    {
+     "cell": "under 50M | all",
+     "n": 18,
+     "mean_gross": 0.36988888888888893,
+     "mean_cost": 0.2517611111111111,
+     "mean_net": 0.1181277777777778,
+     "net_lo": -0.7677814062499999,
+     "net_hi": 0.9416283959899748,
+     "median_net": -1.14555,
+     "win_share": 0.3888888888888889,
+     "total_net": 2.1263000000000005,
+     "max_drawdown_net": -7.087399999999999,
+     "weeks": 12,
+     "train_n": 16,
+     "train_net": -0.09681874999999997,
+     "validate_n": 2,
+     "validate_net": 1.8377000000000001,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      2847159051
+     ]
+    },
+    {
+     "cell": "50M-100M | all",
+     "n": 83,
+     "mean_gross": -0.022204819277108424,
+     "mean_cost": 0.2344759036144579,
+     "mean_net": -0.2566807228915663,
+     "net_lo": -0.5173753120915032,
+     "net_hi": 0.02771498140822774,
+     "median_net": -1.1637,
+     "win_share": 0.37349397590361444,
+     "total_net": -21.304500000000004,
+     "max_drawdown_net": -23.4576,
+     "weeks": 44,
+     "train_n": 78,
+     "train_net": -0.2957846153846154,
+     "validate_n": 5,
+     "validate_net": 0.35334000000000004,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1283959782
+     ]
+    },
+    {
+     "cell": "100M-500M | all",
+     "n": 437,
+     "mean_gross": 0.13116018306636157,
+     "mean_cost": 0.22554370709382152,
+     "mean_net": -0.09438352402745995,
+     "net_lo": -0.23450283878103506,
+     "net_hi": 0.04062472977892006,
+     "median_net": -1.1265,
+     "win_share": 0.37528604118993136,
+     "total_net": -41.245599999999996,
+     "max_drawdown_net": -53.8104,
+     "weeks": 150,
+     "train_n": 301,
+     "train_net": -0.13201960132890367,
+     "validate_n": 136,
+     "validate_net": -0.011086029411764672,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      3002820072
+     ]
+    },
+    {
+     "cell": "500M and more | all",
+     "n": 1160,
+     "mean_gross": 0.02439396551724138,
+     "mean_cost": 0.2462064655172414,
+     "mean_net": -0.2218125,
+     "net_lo": -0.30859864711105744,
+     "net_hi": -0.1295664163376472,
+     "median_net": -1.15525,
+     "win_share": 0.36379310344827587,
+     "total_net": -257.3025,
+     "max_drawdown_net": -259.2786999999997,
+     "weeks": 190,
+     "train_n": 641,
+     "train_net": -0.17487706708268333,
+     "validate_n": 519,
+     "validate_net": -0.27978092485549133,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      3010500443
+     ]
+    },
+    {
+     "cell": "under 50M | PULLBACK_LIMIT | BUY",
+     "n": 4,
+     "mean_gross": 0.75,
+     "mean_cost": 0.24577500000000002,
+     "mean_net": 0.504225,
+     "net_lo": -1.2213,
+     "net_hi": 2.22975,
+     "median_net": 0.50695,
+     "win_share": 0.5,
+     "total_net": 2.0169,
+     "max_drawdown_net": -1.2441,
+     "weeks": 4,
+     "train_n": 4,
+     "train_net": 0.504225,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      326389489
+     ]
+    },
+    {
+     "cell": "under 50M | PULLBACK_LIMIT | SELL",
+     "n": 4,
+     "mean_gross": 0.75,
+     "mean_cost": 0.25695,
+     "mean_net": 0.49305,
+     "net_lo": -1.2885,
+     "net_hi": 2.2746,
+     "median_net": 0.48344999999999994,
+     "win_share": 0.5,
+     "total_net": 1.9722,
+     "max_drawdown_net": -1.3432,
+     "weeks": 4,
+     "train_n": 4,
+     "train_net": 0.49305,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      2767659372
+     ]
+    },
+    {
+     "cell": "under 50M | BREAKOUT_STOP | BUY",
+     "n": 6,
+     "mean_gross": 0.6383333333333333,
+     "mean_cost": 0.26233333333333336,
+     "mean_net": 0.37600000000000006,
+     "net_lo": -1.26768,
+     "net_hi": 1.5890833333333336,
+     "median_net": 0.12605,
+     "win_share": 0.5,
+     "total_net": 2.2560000000000002,
+     "max_drawdown_net": -3.7961,
+     "weeks": 5,
+     "train_n": 4,
+     "train_net": -0.35485,
+     "validate_n": 2,
+     "validate_net": 1.8377000000000001,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      3199976654
+     ]
+    },
+    {
+     "cell": "under 50M | BREAKOUT_STOP | SELL",
+     "n": 4,
+     "mean_gross": -0.793,
+     "mean_cost": 0.2367,
+     "mean_net": -1.0297,
+     "net_lo": -1.2803499999999999,
+     "net_hi": -0.6427750000000001,
+     "median_net": -1.14555,
+     "win_share": 0.0,
+     "total_net": -4.1188,
+     "max_drawdown_net": -4.1188,
+     "weeks": 4,
+     "train_n": 4,
+     "train_net": -1.0297,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      305972187
+     ]
+    },
+    {
+     "cell": "under 50M | RANGE_EDGE_LIMIT | BUY",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "under 50M | RANGE_EDGE_LIMIT | SELL",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "50M-100M | PULLBACK_LIMIT | BUY",
+     "n": 19,
+     "mean_gross": -0.17347368421052634,
+     "mean_cost": 0.25956842105263156,
+     "mean_net": -0.4330421052631579,
+     "net_lo": -0.9603509305555555,
+     "net_hi": 0.15737735294117636,
+     "median_net": -1.2124,
+     "win_share": 0.2631578947368421,
+     "total_net": -8.2278,
+     "max_drawdown_net": -9.075399999999998,
+     "weeks": 12,
+     "train_n": 17,
+     "train_net": -0.5338470588235295,
+     "validate_n": 2,
+     "validate_net": 0.42380000000000007,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      1472067630
+     ]
+    },
+    {
+     "cell": "50M-100M | PULLBACK_LIMIT | SELL",
+     "n": 27,
+     "mean_gross": -0.4387777777777778,
+     "mean_cost": 0.24796666666666667,
+     "mean_net": -0.6867444444444445,
+     "net_lo": -1.062603895888594,
+     "net_hi": -0.3215597321428571,
+     "median_net": -1.1985000000000001,
+     "win_share": 0.2222222222222222,
+     "total_net": -18.5421,
+     "max_drawdown_net": -20.997799999999998,
+     "weeks": 17,
+     "train_n": 26,
+     "train_net": -0.7196346153846154,
+     "validate_n": 1,
+     "validate_net": 0.1684,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      3000969119
+     ]
+    },
+    {
+     "cell": "50M-100M | BREAKOUT_STOP | BUY",
+     "n": 19,
+     "mean_gross": 0.5061052631578946,
+     "mean_cost": 0.20636315789473686,
+     "mean_net": 0.2997421052631579,
+     "net_lo": -0.29089920833333327,
+     "net_hi": 0.9772379166666663,
+     "median_net": 0.38639999999999997,
+     "win_share": 0.5789473684210527,
+     "total_net": 5.6951,
+     "max_drawdown_net": -2.8342,
+     "weeks": 18,
+     "train_n": 19,
+     "train_net": 0.2997421052631579,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      1931503778
+     ]
+    },
+    {
+     "cell": "50M-100M | BREAKOUT_STOP | SELL",
+     "n": 17,
+     "mean_gross": 0.2755294117647059,
+     "mean_cost": 0.21262352941176468,
+     "mean_net": 0.06290588235294116,
+     "net_lo": -0.5236117708333332,
+     "net_hi": 0.6009107352941174,
+     "median_net": -0.1567,
+     "win_share": 0.5294117647058824,
+     "total_net": 1.0693999999999997,
+     "max_drawdown_net": -2.9217999999999997,
+     "weeks": 13,
+     "train_n": 15,
+     "train_net": 0.021246666666666615,
+     "validate_n": 2,
+     "validate_net": 0.37534999999999996,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      1458926852
+     ]
+    },
+    {
+     "cell": "50M-100M | RANGE_EDGE_LIMIT | BUY",
+     "n": 1,
+     "mean_gross": -1.0,
+     "mean_cost": 0.2991,
+     "mean_net": -1.2991,
+     "net_lo": null,
+     "net_hi": null,
+     "median_net": -1.2991,
+     "win_share": 0.0,
+     "total_net": -1.2991,
+     "max_drawdown_net": -1.2991,
+     "weeks": 1,
+     "train_n": 1,
+     "train_net": -1.2991,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      439752823
+     ]
+    },
+    {
+     "cell": "50M-100M | RANGE_EDGE_LIMIT | SELL",
+     "n": 0,
+     "label": "LUCK \u2014 not read",
+     "mean_net": null
+    },
+    {
+     "cell": "100M-500M | PULLBACK_LIMIT | BUY",
+     "n": 135,
+     "mean_gross": 0.22793333333333335,
+     "mean_cost": 0.23519555555555552,
+     "mean_net": -0.0072622222222222445,
+     "net_lo": -0.26419837288135595,
+     "net_hi": 0.21464161301528453,
+     "median_net": -1.1684,
+     "win_share": 0.362962962962963,
+     "total_net": -0.980400000000003,
+     "max_drawdown_net": -11.0545,
+     "weeks": 66,
+     "train_n": 98,
+     "train_net": -0.044455102040816326,
+     "validate_n": 37,
+     "validate_net": 0.09124864864864862,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      2780206962
+     ]
+    },
+    {
+     "cell": "100M-500M | PULLBACK_LIMIT | SELL",
+     "n": 124,
+     "mean_gross": 0.1796451612903226,
+     "mean_cost": 0.2188024193548387,
+     "mean_net": -0.03915725806451615,
+     "net_lo": -0.30172886562134654,
+     "net_hi": 0.23892493869679002,
+     "median_net": -1.1214,
+     "win_share": 0.3709677419354839,
+     "total_net": -4.855500000000003,
+     "max_drawdown_net": -22.3791,
+     "weeks": 58,
+     "train_n": 96,
+     "train_net": -0.02240208333333336,
+     "validate_n": 28,
+     "validate_net": -0.09660357142857133,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      3505402159
+     ]
+    },
+    {
+     "cell": "100M-500M | BREAKOUT_STOP | BUY",
+     "n": 88,
+     "mean_gross": 0.11202272727272727,
+     "mean_cost": 0.22833636363636367,
+     "mean_net": -0.11631363636363636,
+     "net_lo": -0.35258319914953934,
+     "net_hi": 0.1464316470588235,
+     "median_net": -0.3224,
+     "win_share": 0.4431818181818182,
+     "total_net": -10.2356,
+     "max_drawdown_net": -16.873699999999996,
+     "weeks": 61,
+     "train_n": 42,
+     "train_net": -0.22625714285714288,
+     "validate_n": 46,
+     "validate_net": -0.015930434782608683,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      441416433
+     ]
+    },
+    {
+     "cell": "100M-500M | BREAKOUT_STOP | SELL",
+     "n": 74,
+     "mean_gross": -0.01674324324324323,
+     "mean_cost": 0.21630135135135134,
+     "mean_net": -0.2330445945945945,
+     "net_lo": -0.5217096547945206,
+     "net_hi": 0.10182694782330322,
+     "median_net": -1.1184,
+     "win_share": 0.35135135135135137,
+     "total_net": -17.245299999999993,
+     "max_drawdown_net": -21.736000000000008,
+     "weeks": 57,
+     "train_n": 49,
+     "train_net": -0.32243061224489794,
+     "validate_n": 25,
+     "validate_net": -0.057847999999999955,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      2768116312
+     ]
+    },
+    {
+     "cell": "100M-500M | RANGE_EDGE_LIMIT | BUY",
+     "n": 8,
+     "mean_gross": 0.456375,
+     "mean_cost": 0.23907499999999998,
+     "mean_net": 0.21729999999999994,
+     "net_lo": -1.0765555555555555,
+     "net_hi": 1.8808285714285713,
+     "median_net": -0.29039999999999994,
+     "win_share": 0.5,
+     "total_net": 1.7383999999999995,
+     "max_drawdown_net": -5.1864,
+     "weeks": 5,
+     "train_n": 8,
+     "train_net": 0.21729999999999994,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      3509945581
+     ]
+    },
+    {
+     "cell": "100M-500M | RANGE_EDGE_LIMIT | SELL",
+     "n": 8,
+     "mean_gross": -1.0,
+     "mean_cost": 0.20839999999999997,
+     "mean_net": -1.2084000000000001,
+     "net_lo": -1.2410025,
+     "net_hi": -1.1870333333333332,
+     "median_net": -1.2012999999999998,
+     "win_share": 0.0,
+     "total_net": -9.667200000000001,
+     "max_drawdown_net": -9.6672,
+     "weeks": 6,
+     "train_n": 8,
+     "train_net": -1.2084000000000001,
+     "validate_n": 0,
+     "validate_net": null,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      2956213481
+     ]
+    },
+    {
+     "cell": "500M and more | PULLBACK_LIMIT | BUY",
+     "n": 299,
+     "mean_gross": 0.050163879598662205,
+     "mean_cost": 0.2601220735785953,
+     "mean_net": -0.2099581939799331,
+     "net_lo": -0.38534113322368424,
+     "net_hi": -0.05209944200680284,
+     "median_net": -1.2006999999999999,
+     "win_share": 0.3311036789297659,
+     "total_net": -62.777499999999996,
+     "max_drawdown_net": -63.88119999999999,
+     "weeks": 95,
+     "train_n": 149,
+     "train_net": -0.20868187919463088,
+     "validate_n": 150,
+     "validate_net": -0.21122599999999997,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      2081775652
+     ]
+    },
+    {
+     "cell": "500M and more | PULLBACK_LIMIT | SELL",
+     "n": 350,
+     "mean_gross": -0.023688571428571434,
+     "mean_cost": 0.23957628571428569,
+     "mean_net": -0.26326485714285713,
+     "net_lo": -0.44448563717207656,
+     "net_hi": -0.07568035746637335,
+     "median_net": -1.17985,
+     "win_share": 0.3314285714285714,
+     "total_net": -92.1427,
+     "max_drawdown_net": -94.00440000000005,
+     "weeks": 95,
+     "train_n": 198,
+     "train_net": -0.23733989898989902,
+     "validate_n": 152,
+     "validate_net": -0.2970355263157895,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      1377920537
+     ]
+    },
+    {
+     "cell": "500M and more | BREAKOUT_STOP | BUY",
+     "n": 240,
+     "mean_gross": 0.16618333333333332,
+     "mean_cost": 0.24676791666666667,
+     "mean_net": -0.08058458333333333,
+     "net_lo": -0.2427028133608815,
+     "net_hi": 0.09530154117187488,
+     "median_net": -0.46015,
+     "win_share": 0.44583333333333336,
+     "total_net": -19.3403,
+     "max_drawdown_net": -27.240900000000007,
+     "weeks": 116,
+     "train_n": 137,
+     "train_net": -0.005897080291970797,
+     "validate_n": 103,
+     "validate_net": -0.17992621359223301,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      1877143576
+     ]
+    },
+    {
+     "cell": "500M and more | BREAKOUT_STOP | SELL",
+     "n": 248,
+     "mean_gross": -0.07324193548387098,
+     "mean_cost": 0.2328318548387097,
+     "mean_net": -0.3060737903225806,
+     "net_lo": -0.47640548063318006,
+     "net_hi": -0.12682392979551316,
+     "median_net": -1.0963,
+     "win_share": 0.375,
+     "total_net": -75.90629999999999,
+     "max_drawdown_net": -79.6701,
+     "weeks": 106,
+     "train_n": 141,
+     "train_net": -0.22515673758865248,
+     "validate_n": 107,
+     "validate_net": -0.41270280373831775,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      2103307534
+     ]
+    },
+    {
+     "cell": "500M and more | RANGE_EDGE_LIMIT | BUY",
+     "n": 13,
+     "mean_gross": 0.34615384615384615,
+     "mean_cost": 0.2925,
+     "mean_net": 0.05365384615384612,
+     "net_lo": -0.9838577272727272,
+     "net_hi": 0.970449464285714,
+     "median_net": -1.2836,
+     "win_share": 0.38461538461538464,
+     "total_net": 0.6974999999999996,
+     "max_drawdown_net": -5.2619,
+     "weeks": 10,
+     "train_n": 8,
+     "train_net": 0.46228749999999996,
+     "validate_n": 5,
+     "validate_net": -0.60016,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      504217635
+     ]
+    },
+    {
+     "cell": "500M and more | RANGE_EDGE_LIMIT | SELL",
+     "n": 10,
+     "mean_gross": -0.4631,
+     "mean_cost": 0.32022000000000006,
+     "mean_net": -0.78332,
+     "net_lo": -1.32332025,
+     "net_hi": 0.46016666666666667,
+     "median_net": -1.3164500000000001,
+     "win_share": 0.2,
+     "total_net": -7.8332,
+     "max_drawdown_net": -7.8734,
+     "weeks": 6,
+     "train_n": 8,
+     "train_net": -0.644075,
+     "validate_n": 2,
+     "validate_net": -1.3403,
+     "label": "LUCK \u2014 not read",
+     "seed": [
+      20261226,
+      3425168154
+     ]
+    }
+   ],
+   "T5": [
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | BUY | ASIA",
+     "n": 38,
+     "mean_gross": -0.03997368421052632,
+     "mean_cost": 0.285478947368421,
+     "mean_net": -0.3254526315789474,
+     "net_lo": -0.7950264695340501,
+     "net_hi": 0.18886020737327136,
+     "median_net": -1.27135,
+     "win_share": 0.2894736842105263,
+     "total_net": -12.3672,
+     "max_drawdown_net": -13.966999999999997,
+     "weeks": 27,
+     "train_n": 26,
+     "train_net": -0.3366576923076922,
+     "validate_n": 12,
+     "validate_net": -0.301175,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1991168342
+     ]
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | BUY | LONDON",
+     "n": 38,
+     "mean_gross": -0.3689210526315789,
+     "mean_cost": 0.28181052631578946,
+     "mean_net": -0.6507315789473683,
+     "net_lo": -0.9866285487804878,
+     "net_hi": -0.2736128735144314,
+     "median_net": -1.26615,
+     "win_share": 0.21052631578947367,
+     "total_net": -24.727799999999995,
+     "max_drawdown_net": -26.589999999999996,
+     "weeks": 24,
+     "train_n": 29,
+     "train_net": -0.5685275862068965,
+     "validate_n": 9,
+     "validate_net": -0.915611111111111,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      956027027
+     ]
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | BUY | NEW_YORK",
+     "n": 90,
+     "mean_gross": -0.06673333333333331,
+     "mean_cost": 0.27363000000000004,
+     "mean_net": -0.34036333333333335,
+     "net_lo": -0.6265211363636364,
+     "net_hi": -0.0424117754120879,
+     "median_net": -1.2121,
+     "win_share": 0.3,
+     "total_net": -30.632700000000003,
+     "max_drawdown_net": -30.6327,
+     "weeks": 51,
+     "train_n": 62,
+     "train_net": -0.1750967741935484,
+     "validate_n": 28,
+     "validate_net": -0.7063107142857142,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1441352000
+     ]
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | BUY | LATE",
+     "n": 33,
+     "mean_gross": 0.290060606060606,
+     "mean_cost": 0.2680060606060606,
+     "mean_net": 0.022054545454545476,
+     "net_lo": -0.5165419444444445,
+     "net_hi": 0.5948854285714279,
+     "median_net": -1.1871,
+     "win_share": 0.42424242424242425,
+     "total_net": 0.7278000000000007,
+     "max_drawdown_net": -7.7405,
+     "weeks": 26,
+     "train_n": 20,
+     "train_net": 0.030090000000000016,
+     "validate_n": 13,
+     "validate_net": 0.009692307692307684,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1667749520
+     ]
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | SELL | ASIA",
+     "n": 84,
+     "mean_gross": -0.3086904761904762,
+     "mean_cost": 0.25321190476190475,
+     "mean_net": -0.5619023809523809,
+     "net_lo": -0.8784398014705881,
+     "net_hi": -0.204843688857634,
+     "median_net": -1.23225,
+     "win_share": 0.2261904761904762,
+     "total_net": -47.199799999999996,
+     "max_drawdown_net": -47.199800000000025,
+     "weeks": 48,
+     "train_n": 62,
+     "train_net": -0.6136854838709678,
+     "validate_n": 22,
+     "validate_net": -0.4159681818181818,
+     "label": "NEGATIVE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1618070202
+     ]
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | SELL | LONDON",
+     "n": 36,
+     "mean_gross": -0.05847222222222223,
+     "mean_cost": 0.2700527777777778,
+     "mean_net": -0.328525,
+     "net_lo": -0.7849671509009009,
+     "net_hi": 0.19258323863636206,
+     "median_net": -1.2262,
+     "win_share": 0.2777777777777778,
+     "total_net": -11.8269,
+     "max_drawdown_net": -14.794299999999998,
+     "weeks": 27,
+     "train_n": 28,
+     "train_net": -0.4379928571428572,
+     "validate_n": 8,
+     "validate_net": 0.05461249999999998,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1079358272
+     ]
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | SELL | NEW_YORK",
+     "n": 112,
+     "mean_gross": 0.02066964285714287,
+     "mean_cost": 0.25223303571428574,
+     "mean_net": -0.23156339285714286,
+     "net_lo": -0.5322270998303168,
+     "net_hi": 0.055754745807127484,
+     "median_net": -1.1951,
+     "win_share": 0.35714285714285715,
+     "total_net": -25.935100000000002,
+     "max_drawdown_net": -33.316599999999994,
+     "weeks": 63,
+     "train_n": 74,
+     "train_net": -0.13285135135135132,
+     "validate_n": 38,
+     "validate_net": -0.42379210526315797,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      726112208
+     ]
+    },
+    {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | SELL | LATE",
+     "n": 40,
+     "mean_gross": 0.218175,
+     "mean_cost": 0.239315,
+     "mean_net": -0.021140000000000037,
+     "net_lo": -0.48512863636363646,
+     "net_hi": 0.4253937657784007,
+     "median_net": -0.565,
+     "win_share": 0.45,
+     "total_net": -0.8456000000000015,
+     "max_drawdown_net": -9.0314,
+     "weeks": 26,
+     "train_n": 25,
+     "train_net": 0.26172,
+     "validate_n": 15,
+     "validate_net": -0.49257333333333336,
+     "label": "CANNOT SEPARATE \u00b7 THIN",
+     "seed": [
+      20261226,
+      1975045500
+     ]
+    }
+   ],
+   "T6": [
+    {
+     "cell": "BTC+ETH+SOL | all",
+     "n": 1698,
+     "mean_gross": 0.05325618374558303,
+     "mean_cost": 0.2403741460541814,
+     "mean_net": -0.18711796230859837,
+     "net_lo": -0.2645145562474398,
+     "net_hi": -0.11299693478220543,
+     "median_net": -1.14635,
+     "win_share": 0.3674911660777385,
+     "total_net": -317.72630000000004,
+     "max_drawdown_net": -318.35049999999933,
+     "weeks": 224,
+     "train_n": 1036,
+     "train_net": -0.17032277992277994,
+     "validate_n": 662,
+     "validate_net": -0.2134016616314199,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      652356844
+     ]
+    },
+    {
+     "cell": "BTC+ETH | all",
+     "n": 934,
+     "mean_gross": 0.0037708779443254878,
+     "mean_cost": 0.25713586723768733,
+     "mean_net": -0.2533649892933619,
+     "net_lo": -0.35290830522968003,
+     "net_hi": -0.15663634756836908,
+     "median_net": -1.1724,
+     "win_share": 0.36295503211991437,
+     "total_net": -236.6429,
+     "max_drawdown_net": -237.18939999999978,
+     "weeks": 187,
+     "train_n": 634,
+     "train_net": -0.20035110410094636,
+     "validate_n": 300,
+     "validate_net": -0.365401,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      2024213435
+     ]
+    },
+    {
+     "cell": "BTCUSDT | all",
+     "n": 347,
+     "mean_gross": 0.021342939481268006,
+     "mean_cost": 0.26822305475504327,
+     "mean_net": -0.2468801152737752,
+     "net_lo": -0.38109560028248585,
+     "net_hi": -0.10770332386133011,
+     "median_net": -1.1542,
+     "win_share": 0.37752161383285304,
+     "total_net": -85.6674,
+     "max_drawdown_net": -85.74150000000002,
+     "weeks": 140,
+     "train_n": 243,
+     "train_net": -0.2045201646090535,
+     "validate_n": 104,
+     "validate_net": -0.34585576923076916,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      2469937914
+     ]
+    },
+    {
+     "cell": "ETHUSDT | all",
+     "n": 587,
+     "mean_gross": -0.006616695059625223,
+     "mean_cost": 0.2505817717206133,
+     "mean_net": -0.2571984667802385,
+     "net_lo": -0.37568425352370627,
+     "net_hi": -0.13811033550734814,
+     "median_net": -1.1732,
+     "win_share": 0.3543441226575809,
+     "total_net": -150.9755,
+     "max_drawdown_net": -151.52200000000002,
+     "weeks": 176,
+     "train_n": 391,
+     "train_net": -0.19776010230179028,
+     "validate_n": 196,
+     "validate_net": -0.37577193877551024,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      3446326246
+     ]
+    },
+    {
+     "cell": "SOLUSDT | all",
+     "n": 764,
+     "mean_gross": 0.11375261780104713,
+     "mean_cost": 0.219882722513089,
+     "mean_net": -0.1061301047120419,
+     "net_lo": -0.20407250395453305,
+     "net_hi": -0.005877152503267379,
+     "median_net": -1.1308,
+     "win_share": 0.3730366492146597,
+     "total_net": -81.08340000000001,
+     "max_drawdown_net": -104.39099999999999,
+     "weeks": 211,
+     "train_n": 402,
+     "train_net": -0.12296467661691542,
+     "validate_n": 362,
+     "validate_net": -0.08743535911602207,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      349929617
+     ]
+    }
+   ]
+  },
+  "answers": {
+   "A1": {
+    "cell": {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | SELL",
+     "n": 272,
+     "mean_gross": -0.06247426470588235,
+     "mean_cost": 0.25299411764705887,
+     "mean_net": -0.31546838235294117,
+     "net_lo": -0.5281557517116774,
+     "net_hi": -0.10898894145397461,
+     "median_net": -1.2025000000000001,
+     "win_share": 0.31985294117647056,
+     "total_net": -85.8074,
+     "max_drawdown_net": -85.80740000000003,
+     "weeks": 88,
+     "train_n": 189,
+     "train_net": -0.2835994708994709,
+     "validate_n": 83,
+     "validate_net": -0.3880373493975903,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      277971665
+     ]
+    },
+    "worst_case": {
+     "cell": "BTC+ETH | PULLBACK_LIMIT | SELL | AMBIGUOUS as full stops",
+     "n": 279,
+     "mean_gross": -0.08599641577060933,
+     "mean_cost": 0.25308637992831545,
+     "mean_net": -0.3390827956989247,
+     "net_lo": -0.5517900614235055,
+     "net_hi": -0.1396829508133036,
+     "median_net": -1.2059,
+     "win_share": 0.3118279569892473,
+     "total_net": -94.60409999999999,
+     "max_drawdown_net": -94.60410000000003,
+     "weeks": 88,
+     "train_n": 193,
+     "train_net": -0.30359637305699483,
+     "validate_n": 86,
+     "validate_net": -0.41872093023255813,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      715631385
+     ],
+     "ambiguous_added": 7
+    }
+   },
+   "A2": {
+    "cell": {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | BUY | TRENDING_UP",
+     "n": 256,
+     "mean_gross": 0.23059765624999998,
+     "mean_cost": 0.259003125,
+     "mean_net": -0.028405468750000017,
+     "net_lo": -0.2315238873327109,
+     "net_hi": 0.16621188629751488,
+     "median_net": -1.1925,
+     "win_share": 0.37890625,
+     "total_net": -7.271800000000004,
+     "max_drawdown_net": -22.010699999999996,
+     "weeks": 84,
+     "train_n": 163,
+     "train_net": 0.0020785276073619794,
+     "validate_n": 93,
+     "validate_net": -0.08183440860215054,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      2578179590
+     ]
+    },
+    "worst_case": {
+     "cell": "BTC+ETH+SOL | PULLBACK_LIMIT | BUY | TRENDING_UP | AMBIGUOUS as full stops",
+     "n": 265,
+     "mean_gross": 0.18880377358490566,
+     "mean_cost": 0.2589052830188679,
+     "mean_net": -0.07010150943396225,
+     "net_lo": -0.2729617911255411,
+     "net_hi": 0.11721368855941675,
+     "median_net": -1.1989,
+     "win_share": 0.3660377358490566,
+     "total_net": -18.576899999999995,
+     "max_drawdown_net": -25.905999999999995,
+     "weeks": 87,
+     "train_n": 166,
+     "train_net": -0.021424698795180677,
+     "validate_n": 99,
+     "validate_net": -0.15172121212121212,
+     "label": "CANNOT SEPARATE",
+     "seed": [
+      20261226,
+      608326105
+     ],
+     "ambiguous_added": 9
+    }
+   },
+   "A3": {
+    "cell": {
+     "cell": "BTC+ETH+SOL | all",
+     "n": 1698,
+     "mean_gross": 0.05325618374558303,
+     "mean_cost": 0.2403741460541814,
+     "mean_net": -0.18711796230859837,
+     "net_lo": -0.2645145562474398,
+     "net_hi": -0.11299693478220543,
+     "median_net": -1.14635,
+     "win_share": 0.3674911660777385,
+     "total_net": -317.72630000000004,
+     "max_drawdown_net": -318.35049999999933,
+     "weeks": 224,
+     "train_n": 1036,
+     "train_net": -0.17032277992277994,
+     "validate_n": 662,
+     "validate_net": -0.2134016616314199,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      652356844
+     ]
+    },
+    "worst_case": {
+     "cell": "BTC+ETH+SOL | all | AMBIGUOUS as full stops",
+     "n": 1723,
+     "mean_gross": 0.03797388276262333,
+     "mean_cost": 0.24027550783517118,
+     "mean_net": -0.20230162507254787,
+     "net_lo": -0.2784959472256498,
+     "net_hi": -0.1304812877344823,
+     "median_net": -1.1503,
+     "win_share": 0.3621590249564713,
+     "total_net": -348.5657,
+     "max_drawdown_net": -349.1898999999993,
+     "weeks": 224,
+     "train_n": 1050,
+     "train_net": -0.18445409523809525,
+     "validate_n": 673,
+     "validate_net": -0.23014695393759282,
+     "label": "NEGATIVE",
+     "seed": [
+      20261226,
+      3698784047
+     ],
+     "ambiguous_added": 25
+    }
+   }
+  },
+  "label_counts": {
+   "POSITIVE": 0,
+   "NEGATIVE": 40,
+   "CANNOT SEPARATE": 52,
+   "LUCK": 57,
+   "EMPTY": 24
+  },
+  "owned_plans": 2810,
+  "not_owned_plans": 1099,
+  "by_status": {
+   "RESOLVED": 1698,
+   "UNFILLED": 852,
+   "INVALIDATED": 235,
+   "AMBIGUOUS": 25
+  },
+  "resolved": 1698,
+  "group_unknown": 0,
+  "cells": 149
+ },
+ "not_run": [
+  "The ODD-numbered pieces (181 of 362): every second 5-day block. Cost only (about 68 s a piece); decided in the protocol before any real piece ran.",
+  "2020-09-01..09-11 and 2025-08-27..08-31: needed as the function's warm-up and as the unwalked end of the last range.",
+  "Pieces the engine itself called NOT RUNNABLE (a gap or a refused candle inside the loaded days) \u2014 listed above, not patched.",
+  "The FINAL HOLDOUT 2025-09 .. 2026-11: not read, no file of it on disk.",
+  "Pairs other than BTC / ETH / SOL; the perpetual market; any other spread, fee or threshold; any change to a family or gate.",
+  "The live gates the replay does not have (book, depth, the 5m confirmation candle, room to TP1, the score)."
+ ]
+}

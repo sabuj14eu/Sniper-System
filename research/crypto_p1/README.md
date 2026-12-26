@@ -137,6 +137,32 @@ cd research/crypto_p1 && ../../.venv-p1/bin/python -m p1.download spot --symbols
 cd research/crypto_p1 && ../../.venv-p1/bin/python -m p1.p1c build && ../../.venv-p1/bin/python -m p1.p1c run && ../../.venv-p1/bin/python -m p1.p1c pool && ../../.venv-p1/bin/python -m p1.manifest
 ```
 
+## P1d — the scanner's OWN engine on five years of BTC / ETH / SOL (2026-12-26 21:45 UTC)
+
+Asked after his R3 paste (the box's paper record, 22 Oct – 26 Dec 2026, one falling market: net positive only at 500M+ of 24h volume, i.e. BTC / ETH sell pullbacks; BUY negative everywhere but with about 70 signals in a rising market). The question, the pieces, the cells and the three answer rules were written first: `P1D_PROTOCOL.md` (20:34:10 UTC, sha256 `6957fe9866d36fc7…`; the first real piece started 20:34:15; no amendment).
+
+- **What ran:** `cryptohunter.replay.replay` itself — families, levels, cost estimate, market context and fill judge as the repository holds them, thresholds as committed (`d832372a4fed`). Nothing of the engine was edited, copied or re-implemented; `p1/p1d_replay.py` cuts the period into 5-day pieces (one call over five years is not possible: the function's cost grows with the square of the range), gives each its own throw-away in-memory database through the engine's own ingest and coverage check, and WATCHES the call. In every complete call the watched plans gave the function's own summary.
+- **Sample:** the EVEN-numbered pieces of 362 (every second 5-day block of 2020-09-12 .. 2025-08-27), decided on cost before any real piece ran. BTC and ETH: 163 pieces = 815 owned days each; SOL 155 = 775. The engine itself called 18 pieces NOT RUNNABLE for BTC / ETH and 26 for SOL (the exchange's halts of 2020-12 .. 2021-10 and 2023-03, and SOL's zero-volume 5m candles of 2020, which its ingest refuses). 2,810 owned plans, **1,698 resolved**, 25 AMBIGUOUS, 852 unfilled, 235 invalidated.
+- **A1 — "sell pullbacks on BTC / ETH pay after cost": NOT the same. NEGATIVE.** n 272, gross −0.062 R, cost 0.253 R, net **−0.315 R** [−0.528 .. −0.109]; TRAIN −0.284 (189), VALIDATE −0.388 (83). In TRENDING_DOWN alone: n 191, net −0.227 [−0.475 .. +0.010], CANNOT SEPARATE; BTC alone there n 74, +0.032 [−0.417 .. +0.448].
+- **A2 — "is BUY weak, or was it the market": CANNOT SEPARATE.** PULLBACK_LIMIT × BUY × TRENDING_UP, three pairs: n 256, gross +0.231 R, cost 0.259 R, net **−0.028 R** [−0.232 .. +0.166]. BUY pullbacks in a RANGE market: n 201, net −0.312 [−0.514 .. −0.090], NEGATIVE. So over five years BUY in a rising market is about break-even after cost, not the loser the box's two months showed, and not a winner.
+- **A3 — overall: NEGATIVE.** n 1,698, gross +0.053 R, cost 0.240 R, net **−0.187 R** [−0.265 .. −0.113] (the box's paper record: about −0.18). By 24h volume at the plan: 500M and more n 1,160, net **−0.222** [−0.309 .. −0.130], NEGATIVE — the box's one positive group is negative here; 100M–500M n 437, −0.094 [−0.235 .. +0.041]; 50M–100M n 83, −0.257; under 50M n 18, not read.
+- Of the 149 declared cells: POSITIVE 0, NEGATIVE 40, CANNOT SEPARATE 52, under 20 plans and not read 57. The best cell with n ≥ 100 is SOL × PULLBACK_LIMIT × BUY × TRENDING_UP, net +0.068 [−0.223 .. +0.343]. The picture is P1's again: the mean before cost is near zero (+0.05 R) and the cost of about 0.24 R a plan decides.
+- **What it is not:** a backtest with an ASSUMED spread of 5 bps, no order book, the function's own simplified gates and a 15-minute step (twelve differences from the live scanner, protocol section 8). By EVIDENCE AUTHORITY it is a hypothesis generator: it disagrees with the box's one positive cell, it justifies no gate and approves nothing. The box's result is one regime, two pairs, two months; this is the same engine over five years. NOT RUN: the odd pieces, the holdout, other pairs, any other threshold.
+
+Report: `reports/p1d_summary.md` / `.json`. The second command below needs an interpreter that has the application's requirements (SQLAlchemy, PyYAML) and no numpy is needed there; here it was `.venv-app`. Code: `p1/p1d_bars.py`, `p1/p1d_replay.py`, `p1/p1d_analyze.py`. Tests: `tests/test_p1d.py` (18) and, with the application's interpreter because they call the engine, `tests_engine/test_p1d_engine.py` (7).
+
+```bash
+cd research/crypto_p1 && ../../.venv-p1/bin/python -m p1.p1d_bars
+```
+
+```bash
+cd research/crypto_p1 && BB_DATABASE_URL=sqlite:// PYTHONDONTWRITEBYTECODE=1 ../../.venv-app/bin/python -m p1.p1d_replay --procs 3
+```
+
+```bash
+cd research/crypto_p1 && ../../.venv-p1/bin/python -m p1.p1d_analyze
+```
+
 ## What comes next, in order
 
 1. Shyam reads the result. It is the answer P1 was asked for: **no robust edge was found in anything tested**, which the Quant Lab Law names a first-class outcome. P1c (twelve more assets, H1 and H4, nothing re-tuned) gives the same answer with a sample large enough to judge.
