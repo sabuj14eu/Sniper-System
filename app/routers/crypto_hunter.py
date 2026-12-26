@@ -417,6 +417,17 @@ def terminal_volume(request: Request, db: Session = Depends(get_db), user: User 
                         headers={"Cache-Control": "no-store"})
 
 
+@router.get(PREFIX + "/terminal/research")
+def terminal_research(request: Request, user: User = Depends(current_user)):
+    """v5.301 — the "Tester" tab: what the FINISHED history test (P1, P1c) says about one pair and timeframe. It reads
+    one file made from the research reports; it runs nothing, has no parameter, and touches no database. Never ranked."""
+    from cryptohunter.terminal import clean_symbol
+    from cryptohunter.terminal_research import research
+
+    p = request.query_params
+    return JSONResponse(research(clean_symbol(p.get("symbol", "")), (p.get("tf") or "15m")[:8]), headers={"Cache-Control": "no-store"})
+
+
 # ── admin ───────────────────────────────────────────────────────────────
 
 @router.get("/admin/crypto-hunter", response_class=HTMLResponse)

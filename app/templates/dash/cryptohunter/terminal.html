@@ -71,6 +71,9 @@
   .t-legend { right: 70px; } .t-legend > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .t-veil { position: absolute; inset: 0; z-index: 5; pointer-events: none; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 24px; color: #9598a1; }
   .t-hint { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 6; pointer-events: none; background: rgba(28,43,77,.95); border: 1px solid #2c4687; color: #dbe6ff; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+  .t-alerts { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 700; display: flex; flex-direction: column; gap: 6px; width: min(760px, calc(100vw - 16px)); }
+  .t-alert { display: flex; gap: 10px; align-items: flex-start; background: #3a2a05; border: 1px solid #f59e0b; color: #fde68a; padding: 8px 10px; border-radius: 8px; font-size: 12.5px; line-height: 1.35; box-shadow: 0 10px 28px rgba(0,0,0,.55); }
+  .t-alert span:first-child { flex: 1; min-width: 0; } .t-alert button { background: transparent; border: 0; color: #fde68a; cursor: pointer; padding: 0 4px; }
   .t-ctx { position: fixed; z-index: 500; background: #1a1f2c; border: 1px solid var(--line2); border-radius: 8px; padding: 4px; min-width: 210px; box-shadow: 0 12px 32px rgba(0,0,0,.55); font-size: 12.5px; }
   .t-ctx button { display: block; width: 100%; text-align: left; background: transparent; border: 0; color: #d1d4dc; padding: 6px 10px; border-radius: 5px; } .t-ctx button:hover { background: #26304a; color: #fff; }
   .t-rightcol { flex: none; width: 372px; display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
@@ -290,6 +293,7 @@
       <button type="button" data-draw="text" title="a note at a point of the chart: one click, then the words"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5h10M10 5v10"/></svg></button>
       <hr>
       <button type="button" data-draw-act="hide" title="hide or show your drawings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5z"/><circle cx="10" cy="10" r="2.2"/></svg></button>
+      <button type="button" data-draw-act="alert" title="alert on the chosen line: rings when a CLOSED bar of this chart's timeframe crosses it. Only while this page is open in this browser; nothing is sent or stored on the server. Horizontal line, trend line or ray"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 14V9a4.5 4.5 0 019 0v5l1.5 1.5H4L5.5 14zM8.5 17.5h3"/></svg></button>
       <button type="button" data-draw-act="del" title="remove the chosen drawing (Del)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
       <button type="button" data-draw-act="clear" title="remove every drawing of this pair"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6"/></svg></button>
     </nav>
@@ -326,7 +330,7 @@
       <div class="t-split-h" id="cht-split-watch" title="drag to give the list or the panel under it more room"></div>
       {# ── the pair: the scanner's plans · readings on every timeframe · what happened to the scanner's signals ── #}
       <aside id="cht-side" class="t-side">
-        <div class="t-stabs" id="cht-stabs"><button type="button" data-stab="plans">Plans</button><button type="button" data-stab="details">Details</button><button type="button" data-stab="perf">Performance</button></div>
+        <div class="t-stabs" id="cht-stabs"><button type="button" data-stab="plans">Plans</button><button type="button" data-stab="details">Details</button><button type="button" data-stab="perf">Performance</button><button type="button" id="cht-tester-btn" title="the finished history test (2020-09 to 2025-08) for this pair and timeframe: research results, nothing is run on this chart">Tester</button></div>
         <div id="cht-stab-plans">
           <div style="font-weight:600;color:#fff">Plans on <span id="cht-plan-symbol">{{ symbol }}</span></div>
           <div class="t-small t-dim" style="margin-bottom:8px">As the scanner wrote them. Click one to draw its entry, stop and targets.</div>
@@ -334,6 +338,7 @@
         </div>
         <div id="cht-stab-details" class="hide"></div>
         <div id="cht-stab-perf" class="hide"></div>
+        <div id="cht-stab-tester" class="hide"></div>
       </aside>
     </div>
   </div>
@@ -670,6 +675,7 @@
     p.sym = sym; p.c = c; p.notRead = false;
     p.bars = c.candles || [];
     p.digits = p.bars.length ? seriesDigits(p.bars) : 2;
+    alertCheck(p);                                   // a line of the person's own that carries an alert is judged on these stored closed bars (v5.301)
     var lastStored = p.bars.length ? p.bars[p.bars.length - 1].time : null;
     p.stream = lastStored === null ? [] : p.stream.filter(function (b) { return b.time > lastStored; });     // a bar that is now stored is the stored bar
     if (p.stream.length && p.stream[0].time === lastStored + TFSEC[p.tf]) p.holeNote = '';
@@ -1208,7 +1214,7 @@
         data = d; lastOk = d.as_of; readAt = Date.now();
         if (d.symbol && d.symbol !== state.symbol) { state.symbol = d.symbol; $('cht-symbol').value = d.symbol; }
         panes.forEach(function (p) { fillPane(p, d.charts[p.tf] || {symbol: d.symbol, candles: [], n: 0, gaps: 0, freshness: {state: 'UNKNOWN'}, error: 'no answer for ' + p.tf}, fit); });
-        drawPlan(); markWl(); save(); liveSync(); loadSmc(); loadPerp(); loadUs(); loadVol(); loadSide(); drawNote(); panes.forEach(function (p) { p.drawDraw(); });
+        drawPlan(); markWl(); save(); liveSync(); loadSmc(); loadPerp(); loadUs(); loadVol(); loadSide(); loadResearch(); drawNote(); panes.forEach(function (p) { p.drawDraw(); });
         setRead(true, 'stored bars read ' + hhmm(d.as_of).slice(11) + ' (server clock)');
         document.title = state.symbol + ' · Crypto Hunter Terminal';
         try { history.replaceState(null, '', PREFIX + '/terminal?symbol=' + encodeURIComponent(state.symbol) + '&tf=' + encodeURIComponent(state.tf)); } catch (e) {}
@@ -1475,6 +1481,7 @@
     $('cht-type').value = state.type;
     document.querySelectorAll('#cht-stabs [data-stab]').forEach(function (b) { b.classList.toggle('on', b.dataset.stab === state.stab); });
     ['plans', 'details', 'perf'].forEach(function (k) { $('cht-stab-' + k).classList.toggle('hide', k !== state.stab); });
+    testerShow();
     sizeApply();
     document.querySelectorAll('#cht-mnav [data-mview]').forEach(function (b) { b.classList.toggle('on', b.dataset.mview === state.mview); });
     $('cht-bars').value = String(state.bars);
@@ -1563,6 +1570,7 @@
   {% include "dash/cryptohunter/_terminal_volume.js" %}
   {% include "dash/cryptohunter/_terminal_draw.js" %}
   {% include "dash/cryptohunter/_terminal_panels.js" %}
+  {% include "dash/cryptohunter/_terminal_research.js" %}
 
   markControls(); buildPanes(); renderWl(); wlSync(); renderTop(); smcBar(); usRender(); load(true);
   // The bottom panel reads its page when it is opened, not before (a closed panel asks the server for nothing).
@@ -1574,7 +1582,10 @@
   }
   if (state.panels.toolbox || mq.matches) dockOpen();
   // The stored bars change at most once per five minutes: one reading a minute while the screen is looked at.
-  setInterval(function () { if (!document.hidden) { load(false); loadWl(); loadStrip(); } }, 60000);
+  setInterval(function () {
+    if (!document.hidden) { load(false); loadWl(); loadStrip(); }
+    else if (aCount()) load(false);               // a line with an alert is still judged while the tab is in the background (the bars only)
+  }, 60000);
   // Once a second: the clock, the age of the last close, and whether the stream has gone quiet.
   setInterval(function () { $('cht-clock').textContent = new Date().toISOString().slice(11, 19) + ' UTC'; if (!document.hidden) { renderTop(); wlChip(); syncAuto(); } }, 1000);
   document.addEventListener('visibilitychange', function () {
