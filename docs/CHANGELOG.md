@@ -1,3 +1,62 @@
+## 5.302 — STOCK HUNTER: keeping rules — old candidate rows that never became a signal, and old heartbeats, are deleted by the service itself
+
+**MIGRATION NOTE: no table, no column, no new settings key that must be set. From its first evening run after the
+update the `stockhunter` container DELETES ROWS: `sh_candidates` rows of scan runs older than 60 days whose
+`signal_id` is empty, and `sh_heartbeats` rows older than 30 days (never a job's newest). The `stockhunter` container
+must be restarted to run it — his word at update time. To keep everything: `BB_STOCKHUNTER_CANDIDATES_RETENTION_DAYS=0`
+and `BB_STOCKHUNTER_HEARTBEATS_RETENTION_DAYS=0` in `.env`.** Shyam's order of 26 Dec 2026: "check data store and
+auto delete only for stockhunter other wise server will full." It closes the Stock Hunter part of open item 1.12 and
+changes the record's sentence of 7 Dec ("NO automatic deletion of evidence/ledger tables … a retention for any of
+them is its own decision, table by table"): this is that decision, for `sh_candidates` only.
+
+**What was measured before (his Y1 paste, 15 Dec 2026):** database 10 GB, disk 93 GB free of 193. `sh_candidates`
+2,292 MB with NO keeping rule, 88,432 rows in seven days (about 15 GB a year); `sh_bars` 2,272 MB (5m bars already
+deleted at 400 days, his decision of 5 Nov: NOT changed). Stock Hunter held 4.5 of the 10 GB. **His D1 paste of 26 Dec 21:28 UTC:** `sh_candidates`
+2,634 MB, 794,484 rows, of them 76,118 older than 60 days that never became a signal (5,922 rows carry a signal and
+stay); `sh_heartbeats` 180,070 rows, 98,172 older than 30 days; `sh_bars` 2,455 MB; disk 80 GB free of 193.
+
+**What is deleted** (`stockhunter/retention.py`, once a day at the first loop turn after 21:00 New York — every day, not only trading days — after the 5m bars):
+- `sh_candidates`: every row of a scan run that started more than `candidates_retention_days` (60) ago and that
+  NEVER BECAME A SIGNAL. These are the per-cycle evaluations of every symbol × family (most of them REJECTED). The
+  screener reads the newest run; the seven-day report reads its own days; nothing reads a row older than that.
+- `sh_heartbeats`: rows older than `heartbeats_retention_days` (30); the newest row of each job stays whatever its
+  age, because the health page ages exactly that row.
+
+**What is never deleted by it:** a candidate row that carries a `signal_id`; `sh_signals`, `sh_signal_events`,
+`sh_outcomes`, `sh_alerts`, `sh_scan_runs`, `sh_universe`, `sh_catalysts`, `sh_provider_events`, the research tables
+and manifests; and nothing outside Stock Hunter (the module imports three `sh_` models and no other; a test holds
+it). Crypto Hunter, the lanes, the candles, the webhook log and the metals rows have NO new rule: "only for
+stockhunter".
+
+**How, so that the first clean-up cannot hurt:** old runs are found through `sh_scan_runs` (small, indexed by time)
+and their rows deleted through the `run_id` index, 40 runs to a transaction, at most 250,000 rows an evening; the
+rest waits for the next evening and the heartbeat says `more`. The job writes a `retention` heartbeat with the counts;
+a fault in one rule is said there and does not stop the other, and it is tried again the next evening, not every
+30 seconds. **A DELETE gives the space back to the table (it stops growing); it does not shrink the file on disk.**
+Getting the 2.3 GB back needs a one-time `VACUUM FULL`, which locks the table: NOT done, his word.
+
+**What it costs in evidence, said plainly:** after 60 days the record of WHY a symbol was rejected on a given cycle
+is gone (counts of rejections by gate older than 60 days can no longer be re-made). What a signal was made from, and
+every result, stays.
+
+**Also in this release, research only (no product code): P1d, the answer to "does the box's one positive group hold
+over five years".** The scanner's own frozen engine (`cryptohunter.replay.replay`, not edited, not copied) was run on
+BTC / ETH / SOL, 2020-09..2025-08, every second 5-day block, protocol written before the first real result. 1,698
+resolved plans: gross +0.053 R, cost 0.240 R, **net −0.187 R [−0.265 .. −0.113]: NEGATIVE.** Of 149 declared cells:
+POSITIVE 0, NEGATIVE 40, CANNOT SEPARATE 52, under 20 and not read 57. PULLBACK × SELL × BTC+ETH (the box's +0.243 at
+n 144): n 272, net −0.315 [−0.528 .. −0.109]. 500M and more: n 1,160, net −0.222. BUY pullbacks in TRENDING_UP: n 256,
+net −0.028 [−0.232 .. +0.166], CANNOT SEPARATE. So the 22 days on the box are not confirmed by five years; no gate
+was changed on either. Assumed, not measured: spread 5 bps, fees 10 bps a side. Live gates the replay cannot apply:
+order book, depth, the 5m confirmation candle, the score. The FINAL HOLDOUT was not read. The headline rows were
+recomputed by this window from the raw plans with its own code: the same numbers. Report:
+`research/crypto_p1/reports/p1d_summary.md`.
+
+**Verified.** `tests/test_stock_hunter_5302_retention.py` (6 tests: what goes, what stays, the daily limit, the
+newest heartbeat by time, a fault in one rule, the module's reach). Run by hand against a local Postgres 16 with
+made-up rows: 9,000 rows, 4,410 deleted over two runs (the first stopped at its limit and said `more`), 180 signal
+rows and 4,410 young rows left, a third run deleted 0. Full suite in one process: 3445 passed, 50 skipped, 3 failed (the three that fail on the untouched tree). **NOT SEEN:** the
+box's tables, the time the first clean-up takes there.
+
 ## 5.301 — CRYPTO HUNTER TERMINAL: alerts on a drawing · the Tester tab · the ZigZag study recorded live (paper) · the market overview · four tokenized stocks excluded
 
 **MIGRATION NOTE: three NEW tables, created by `create_all` at start: `ch_study_state`, `ch_study_pivots`

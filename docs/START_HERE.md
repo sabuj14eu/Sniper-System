@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
-Repo version when this page was last checked: 5.301
-Last checked: 2026-12-26 20:53 UTC. Box runs 5.299 (his U11 paste, 26 Dec); 5.300 + 5.301 (new `studies` job, 3 tables) are a DRAFT, NOT merged, NOT on the box. P1 + P1c: 0 ROBUST, holdout NOT read.
+Repo version when this page was last checked: 5.302
+Last checked: 2026-12-26 22:00 UTC. Box runs 5.301 (his U12 paste, 26 Dec). 5.302 (Stock Hunter auto-delete) is MERGED, NOT on the box. P1, P1c: 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
