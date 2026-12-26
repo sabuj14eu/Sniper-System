@@ -1,0 +1,12 @@
+{% from "dash/cryptohunter/_m.html" import chip %}
+{# The terminal's one-line status (v5.299): the SAME four states as the full strip, each named, none added up into one
+   light. A state that is not LIVE / COMPLETE keeps its own colour here; the full strip opens with a click. #}
+{% set h = health %}
+<span data-ch-stripline="1" class="t-sline">
+  <span title="SERVICE HEALTH: aged from the service's own heartbeats; never asked of the service">Service {{ chip(h.service.state) }}{% if not h.service.enabled %} <b class="text-amber-400">loop OFF</b>{% endif %}</span>
+  <span title="LAST SCAN STATUS">Scan {% if h.last_scan %}{{ chip(h.last_scan.status) }}{% if h.last_scan.data_ts %} <span>data to {{ h.last_scan.data_ts[11:16] }}Z</span>{% endif %}{% else %}<b class="text-amber-400">none yet</b>{% endif %}</span>
+  <span title="MARKET-DATA FRESHNESS: the newest stored closed 5m candle of each witness, aged against now">Data {{ chip(h.market_data.state) }} <span>{{ h.market_data.provider }}</span>{% if h.market_data.provider == 'synthetic' %} <b class="text-amber-300">TEST DATA</b>{% endif %}</span>
+  <span title="ORDER-BOOK FRESHNESS: {{ h.order_book.note }}; limit {{ h.order_book.limit_s }}s">Book {{ chip(h.order_book.state) }}</span>
+  <span>{% if h.alerts_enabled %}alerts ON{% else %}<b class="text-amber-400">alerts PAUSED</b>{% endif %}</span>
+  <span>config <b class="{{ 'text-emerald-400' if cfg.validated else 'text-amber-400' }}">{{ 'VALIDATED' if cfg.validated else 'UNTESTED' }}</b></span>
+</span>

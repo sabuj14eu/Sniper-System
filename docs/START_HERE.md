@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
-Repo version when this page was last checked: 5.298
-Last checked: 2026-12-26 00:02 UTC, terminal window HANDED OFF: 5.298 IS on the box (his U10 paste). P1: `research/crypto_p1/README.md`.
+Repo version when this page was last checked: 5.299
+Last checked: 2026-12-26 18:15 UTC. Box runs 5.298 (his U10 paste); 5.299 (terminal screen) is a DRAFT, NOT merged, NOT on the box. P1: 0 ROBUST, holdout NOT read: `research/crypto_p1/README.md`.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.

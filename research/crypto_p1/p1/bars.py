@@ -16,6 +16,7 @@ class Bars:
         self.t, self.o, self.h, self.l, self.c, self.complete = t, o, h, l, c, complete
         self.n = len(t)
         self.m1_offset = m1_offset          # 1m index of the first minute of bar 0
+        self.v = self.qv = None             # base / quote exchange volume per bar (set by aggregate)
 
     def m1_index_of_close(self, j):
         """1m index of the first minute AFTER bar j closed (= the first minute a plan made at bar j may act on)."""
@@ -32,7 +33,10 @@ def aggregate(m1, tf: str) -> Bars:
     t = m1.t0 + 60 * (first + k * np.arange(nb, dtype=np.int64))
     if k == 1:
         comp = m1.present[sl].copy()
-        return Bars(tf, 1, t, m1.o[sl].copy(), m1.h[sl].copy(), m1.l[sl].copy(), m1.c[sl].copy(), comp, first)
+        out = Bars(tf, 1, t, m1.o[sl].copy(), m1.h[sl].copy(), m1.l[sl].copy(), m1.c[sl].copy(), comp, first)
+        out.v = m1.v[sl].copy() if getattr(m1, "v", None) is not None else None
+        out.qv = m1.qv[sl].copy() if getattr(m1, "qv", None) is not None else None
+        return out
     O = m1.o[sl].reshape(nb, k)
     H = m1.h[sl].reshape(nb, k)
     L = m1.l[sl].reshape(nb, k)
@@ -43,7 +47,12 @@ def aggregate(m1, tf: str) -> Bars:
     with np.errstate(invalid="ignore"):
         h = np.where(comp, H.max(axis=1), np.nan)       # max of a row with NaN is NaN anyway; the where makes it explicit
         l = np.where(comp, L.min(axis=1), np.nan)
-    return Bars(tf, k, t, o, h, l, c, comp, first)
+    out = Bars(tf, k, t, o, h, l, c, comp, first)
+    # exchange volume of the bar (base and quote), the sum of its minutes; NaN on an incomplete bar. None when the 1m store has none.
+    for name in ("v", "qv"):
+        src = getattr(m1, name, None)
+        setattr(out, name, None if src is None else np.where(comp, src[sl].reshape(nb, k).sum(axis=1), np.nan))
+    return out
 
 
 def segments(complete: np.ndarray, min_len: int = 1) -> list[tuple[int, int]]:

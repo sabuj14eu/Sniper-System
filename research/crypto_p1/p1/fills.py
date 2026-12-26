@@ -95,7 +95,11 @@ def simulate(m1, direction: int, entry_type: str, entry: float, sl: float, tp1: 
             fill = op if ((op > entry) if long else (op < entry)) else float(entry)
         hit_sl_e = (L[e] <= sl) if long else (H[e] >= sl)
         if hit_sl_e:
-            out.update(status=AMBIGUOUS, fill=fill, fill_idx=known_idx + e, exit_idx=known_idx + e, exit="ENTRY_BAR")
+            # amb (diagnostic, REVIEW 2026-12-26): a LIMIT that is traded through and reaches the stop in the same minute can
+            # only have been filled first (the limit lies between the price before and the stop) -> a CERTAIN loss. A STOP
+            # entry and its stop in one minute is truly unordered.
+            out.update(status=AMBIGUOUS, fill=fill, fill_idx=known_idx + e, exit_idx=known_idx + e, exit="ENTRY_BAR",
+                       amb="CERTAIN_LOSS" if entry_type == "LIMIT" else "UNORDERED")
             return out
         start = e + 1
     out["fill"], out["fill_idx"] = fill, known_idx + e
@@ -121,7 +125,9 @@ def simulate(m1, direction: int, entry_type: str, entry: float, sl: float, tp1: 
         return out
     if i_sl <= i_t1:
         if i_sl == i_t1:                                # stop and a not-yet-reached TP1 in one bar (covers stop+TP2 too)
-            out.update(status=AMBIGUOUS, exit="STOP_AND_TARGET", exit_idx=known_idx + start + i_sl)
+            # amb (diagnostic): TP1 ends nothing, so stop + TP1 without TP2 in that minute is a CERTAIN loss in R
+            out.update(status=AMBIGUOUS, exit="STOP_AND_TARGET", exit_idx=known_idx + start + i_sl,
+                       amb="UNORDERED" if i_t2 == i_sl else "CERTAIN_LOSS")
             return out
         out.update(status=SL, exit="SL", exit_idx=known_idx + start + i_sl, gross_r=-abs(fill - sl) / risk)
         return out
@@ -130,7 +136,7 @@ def simulate(m1, direction: int, entry_type: str, entry: float, sl: float, tp1: 
         out.update(status=TP2, exit="TP2", exit_idx=known_idx + start + i_t2, gross_r=abs(tp2 - fill) / risk)
         return out
     if i_t2 == i_sl:
-        out.update(status=AMBIGUOUS, exit="STOP_AND_TARGET", exit_idx=known_idx + start + i_sl)
+        out.update(status=AMBIGUOUS, exit="STOP_AND_TARGET", exit_idx=known_idx + start + i_sl, amb="UNORDERED")
         return out
     out.update(status=SL, exit="SL", exit_idx=known_idx + start + i_sl, gross_r=-abs(fill - sl) / risk)
     return out

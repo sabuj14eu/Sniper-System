@@ -4,109 +4,171 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Crypto Hunter Terminal — {{ app_name }}</title>
-{# CRYPTO HUNTER TERMINAL (v5.297; panes, crypto studies, market watch and the phone layout in v5.298) — its OWN screen: this page does not sit inside the dashboard and shares nothing with
-   the SignalMesh Terminal (no import, no row, no link). A VIEW: stored CLOSED candles from this server, the scanner's own
-   plans drawn on them, every existing Crypto Hunter page as a tab, and — in the browser only — Binance's public
-   market-data stream for the bar that is still forming (display only; it is never stored and no rule reads it).
-   Nothing on this page writes, and no line is a gate. The two scripts below are the dashboard's own style script and
-   the chart library served from this server. #}
+{# CRYPTO HUNTER TERMINAL (v5.297; panes, crypto studies, market watch and the phone layout in v5.298; the trading-screen
+   layout, drawing tools, studies with settings, the Details and Performance panels in v5.299) — its OWN screen: this page
+   does not sit inside the dashboard and shares nothing with the SignalMesh Terminal (no import, no row, no link). A VIEW:
+   stored CLOSED candles from this server, the scanner's own plans drawn on them, every existing Crypto Hunter page as a
+   tab, and — in the browser only — Binance's public market-data stream for the bar that is still forming (display only;
+   it is never stored and no rule reads it). Nothing on this page writes, and no line is a gate. A person's own drawings,
+   studies and layouts are kept in HIS BROWSER only (localStorage): they are never sent to this server. The two scripts
+   below are the dashboard's own style script and the chart library served from this server. #}
 <script src="https://cdn.tailwindcss.com"></script>
 <script>tailwind.config={darkMode:'class',theme:{extend:{colors:{brand:{DEFAULT:'#22c55e',dark:'#16a34a'}}}}}</script>
 <link rel="stylesheet" href="/static/app.css">
 <style>
   html, body { height: 100%; margin: 0; }
-  body { background: #0c0f16; color: #d5d9e2; font: 13px/1.35 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-  #cht { display: flex; flex-direction: column; height: 100vh; min-height: 600px; }
-  #cht button { cursor: pointer; }
-  .t-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 6px 12px; background: #131722; border-bottom: 1px solid #262c3a; }
-  .t-brand { font-weight: 700; letter-spacing: .06em; color: #fff; }
-  .t-tag { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(244,63,94,.35); background: rgba(244,63,94,.12); color: #fda4af; white-space: nowrap; }
-  .t-in { width: 128px; background: #0c0f16; border: 1px solid #343b4d; border-radius: 4px; padding: 4px 8px; color: #fff; text-transform: uppercase; font-weight: 600; }
-  .t-px { font: 700 22px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #fff; }
-  .t-px.up { color: #26a69a; } .t-px.down { color: #ef5350; } .t-px.dim { color: #8b93a5; }
-  .t-chip { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: rgba(120,128,145,.18); color: #9aa0ae; }
+  body { background: #0b0e14; color: #d1d4dc; font: 13px/1.35 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  #cht { display: flex; flex-direction: column; height: 100vh; min-height: 560px; --bg: #0b0e14; --panel: #131722; --panel2: #171b26; --line: #232936; --line2: #2f3646; --dim: #787b86; --text: #d1d4dc; --accent: #2962ff; --up: #26a69a; --down: #ef5350; }
+  #cht button { cursor: pointer; font-family: inherit; } #cht svg { display: block; }
+  #cht ::-webkit-scrollbar { width: 8px; height: 8px; } #cht ::-webkit-scrollbar-thumb { background: #2a3040; border-radius: 4px; } #cht ::-webkit-scrollbar-track { background: transparent; }
+  .t-num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  /* ── top bar: one row — what is charted, its price, and every chart control ── */
+  .t-top { flex: none; display: flex; align-items: center; gap: 4px 10px; min-height: 44px; padding: 0 10px; background: var(--panel); border-bottom: 1px solid var(--line); position: relative; z-index: 30; }
+  .t-home { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; color: #b2b5be; flex: none; } .t-home:hover { background: #1e2433; color: #fff; }
+  .t-brand { font-weight: 700; font-size: 11px; letter-spacing: .1em; color: #fff; white-space: nowrap; } .t-ver { font-size: 10px; color: var(--dim); }
+  .t-tag { font-size: 9.5px; font-weight: 700; letter-spacing: .03em; padding: 2px 7px; border-radius: 3px; border: 1px solid rgba(244,63,94,.35); background: rgba(244,63,94,.10); color: #fda4af; white-space: nowrap; }
+  .t-in { width: 118px; background: var(--bg); border: 1px solid var(--line2); border-radius: 6px; padding: 5px 8px; color: #fff; text-transform: uppercase; font-weight: 700; font-size: 13px; outline: none; } .t-in:focus { border-color: var(--accent); }
+  .t-px { font: 700 19px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #fff; font-variant-numeric: tabular-nums; }
+  .t-px.up { color: var(--up); } .t-px.down { color: var(--down); } .t-px.dim { color: #9598a1; }
+  .t-chip { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 3px; white-space: nowrap; background: rgba(120,123,134,.16); color: #9598a1; }
   .t-chip.live { background: rgba(38,166,154,.16); color: #4fd1c5; } .t-chip.warn { background: rgba(245,158,11,.16); color: #fbbf24; } .t-chip.bad { background: rgba(244,63,94,.16); color: #fb7185; }
-  .t-dim { color: #7d8597; } .t-small { font-size: 11px; } .t-up { color: #26a69a; } .t-down { color: #ef5350; }
-  .t-status { padding: 6px 12px 0; background: #0c0f16; } .t-status > div { margin-bottom: 6px !important; }
-  .t-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 4px 12px; background: #131722; border-bottom: 1px solid #262c3a; font-size: 12px; position: relative; }
-  .t-grp { display: flex; align-items: center; gap: 2px; }
-  .t-btn { background: transparent; border: 1px solid transparent; color: #b4bac8; border-radius: 4px; padding: 3px 8px; font-size: 12px; white-space: nowrap; }
-  .t-btn:hover { background: #1d2333; color: #fff; } .t-btn.on { background: #22304f; color: #fff; border-color: #2f4477; } .t-btn:disabled { opacity: .35; cursor: default; }
-  .t-tools label { display: flex; align-items: center; gap: 4px; color: #b4bac8; white-space: nowrap; }
-  .t-sel { background: #0c0f16; color: #d5d9e2; border: 1px solid #343b4d; border-radius: 4px; padding: 2px 4px; font-size: 12px; }
-  .t-menu { position: absolute; z-index: 300; top: 100%; margin-top: 2px; background: #1a2030; border: 1px solid #343b4d; border-radius: 6px; padding: 8px 12px; min-width: 250px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
-  .t-menu label { padding: 2px 0; } .t-menu-title { font-size: 10px; letter-spacing: .08em; color: #7d8597; text-transform: uppercase; margin: 2px 0 4px; }
+  .t-dim { color: var(--dim); } .t-small { font-size: 11px; } .t-up { color: var(--up); } .t-down, .t-dn { color: var(--down); }
+  .t-sep { flex: none; width: 1px; align-self: stretch; margin: 9px 2px; background: var(--line); }
+  .t-ctl { display: contents; }
+  .t-grp { display: flex; align-items: center; gap: 1px; }
+  .t-btn { display: inline-flex; align-items: center; gap: 5px; background: transparent; border: 1px solid transparent; color: #b2b5be; border-radius: 6px; padding: 5px 8px; font-size: 12.5px; line-height: 1.2; white-space: nowrap; text-decoration: none; }
+  .t-btn:hover { background: #1e2433; color: #fff; } .t-btn.on { background: #1c2b4d; color: #fff; border-color: #2c4687; } .t-btn:disabled { opacity: .35; cursor: default; }
+  .t-btn.ico { padding: 5px 6px; } .t-btn svg { width: 16px; height: 16px; }
+  .t-sel { background: var(--bg); color: var(--text); border: 1px solid var(--line2); border-radius: 6px; padding: 4px 6px; font-size: 12px; font-family: inherit; }
+  .t-menu { position: absolute; z-index: 300; top: 100%; margin-top: 4px; background: #1a1f2c; border: 1px solid var(--line2); border-radius: 8px; padding: 10px 14px; min-width: 260px; box-shadow: 0 12px 32px rgba(0,0,0,.55); font-size: 12px; }
+  .t-menu label { display: flex; align-items: center; gap: 6px; padding: 3px 0; color: #c7cad1; } .t-menu-title { font-size: 10px; letter-spacing: .08em; color: var(--dim); text-transform: uppercase; margin: 2px 0 5px; font-weight: 600; }
+  #cht-ind-menu { left: 0; width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 70px); overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 26px; }
+  #cht-ind-menu.hide { display: none; } #cht-more-menu { right: 0; min-width: 300px; }
+  /* ── the second row: what the big price is, and the service's own states in one line ── */
+  .t-info { flex: none; display: flex; align-items: center; gap: 14px; padding: 3px 10px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 11px; color: var(--dim); min-height: 24px; }
+  .t-info .t-trunc { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-sline { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; } .t-sline > span { display: inline-flex; align-items: center; gap: 4px; }
+  .t-status { flex: none; padding: 8px 10px 0; background: var(--bg); border-bottom: 1px solid var(--line); } .t-status > div { margin-bottom: 8px !important; } .t-status .t-sline { display: none; }
+  .t-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 3px 10px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12px; position: relative; }
+  .t-tools label { display: flex; align-items: center; gap: 4px; color: #b2b5be; white-space: nowrap; }
+  .t-chartfoot { border-bottom: 0; border-top: 1px solid var(--line); padding: 2px 8px; } .t-chartfoot .t-btn { padding: 3px 7px; font-size: 12px; }
+  /* ── the middle: drawing tools · chart · market watch over plans / details / performance ── */
   .t-main { flex: 1 1 auto; min-height: 0; display: flex; }
-  .t-watch { width: 316px; flex: none; border-right: 1px solid #262c3a; background: #131722; overflow: auto; padding: 8px; font-size: 12px; }
+  .t-draw { flex: none; width: 40px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0; overflow-y: auto; scrollbar-width: none; }
+  .t-draw::-webkit-scrollbar { display: none; }
+  .t-draw button { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: 6px; color: #b2b5be; flex: none; }
+  .t-draw button:hover { background: #1e2433; color: #fff; } .t-draw button.on { background: #1c2b4d; color: #6ea8ff; } .t-draw button svg { width: 18px; height: 18px; } .t-draw hr { width: 22px; border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
   .t-center { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-  #cht-panes { flex: 1 1 auto; min-height: 0; display: grid; gap: 1px; background: #262c3a; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  #cht-panes { flex: 1 1 auto; min-height: 0; display: grid; gap: 1px; background: var(--line); grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  #cht-panes.g2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   #cht-panes.g4 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
-  .t-pane { background: #131722; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .t-pane { background: var(--panel); display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .t-pane.stale { box-shadow: inset 0 0 0 1px #b45309; }
-  .t-pane-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 4px 8px; font-size: 11px; color: #8b93a5; border-bottom: 1px solid #1c2230; }
-  .t-box { position: relative; flex: 1 1 auto; min-height: 0; } .t-abs { position: absolute; inset: 0; }
+  .t-pane-head { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px 12px; padding: 3px 8px; font-size: 10.5px; color: var(--dim); border-bottom: 1px solid #1a1f2b; white-space: nowrap; overflow: hidden; }
+  .t-box { position: relative; flex: 1 1 auto; min-height: 0; } .t-abs { position: absolute; inset: 0; } .t-box.drawing .t-abs * { cursor: crosshair !important; } .t-box.over .t-abs * { cursor: move !important; }
   .t-legend { position: absolute; left: 8px; top: 6px; z-index: 4; pointer-events: none; font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-shadow: 0 0 3px #131722, 0 0 3px #131722; }
   .t-legend .t-sym { color: #fff; font-weight: 600; margin-right: 8px; }
-  .t-veil { position: absolute; inset: 0; z-index: 5; pointer-events: none; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 24px; color: #9aa0ae; }
-  .t-side { width: 292px; flex: none; border-left: 1px solid #262c3a; background: #131722; overflow: auto; padding: 8px 10px; font-size: 12px; }
-  .t-toolbox { flex: none; height: 34vh; min-height: 180px; border-top: 1px solid #262c3a; background: #0f131c; display: flex; flex-direction: column; }
-  .t-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 10px 0; background: #131722; border-bottom: 1px solid #262c3a; font-size: 12px; }
-  .t-tab { background: transparent; border: 0; border-bottom: 2px solid transparent; color: #9aa0ae; padding: 5px 10px; }
-  .t-tab:hover { color: #fff; } .t-tab.on { color: #fff; border-bottom-color: #2962ff; }
+  .t-legend { right: 70px; } .t-legend > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-veil { position: absolute; inset: 0; z-index: 5; pointer-events: none; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 24px; color: #9598a1; }
+  .t-hint { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 6; pointer-events: none; background: rgba(28,43,77,.95); border: 1px solid #2c4687; color: #dbe6ff; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+  .t-ctx { position: fixed; z-index: 500; background: #1a1f2c; border: 1px solid var(--line2); border-radius: 8px; padding: 4px; min-width: 210px; box-shadow: 0 12px 32px rgba(0,0,0,.55); font-size: 12.5px; }
+  .t-ctx button { display: block; width: 100%; text-align: left; background: transparent; border: 0; color: #d1d4dc; padding: 6px 10px; border-radius: 5px; } .t-ctx button:hover { background: #26304a; color: #fff; }
+  .t-rightcol { flex: none; width: 372px; display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+  .t-watch { flex: 1 1 46%; min-height: 90px; overflow: auto; padding: 8px 8px 4px; font-size: 12px; background: var(--panel); }
+  .t-side { flex: 1 1 54%; min-height: 90px; overflow: auto; padding: 0 10px 8px; font-size: 12px; background: var(--panel); }
+  .t-split-v { flex: none; width: 5px; cursor: col-resize; background: var(--line); } .t-split-h { flex: none; height: 5px; cursor: row-resize; background: var(--line); }
+  .t-split-v:hover, .t-split-h:hover, .t-split-v.drag, .t-split-h.drag { background: var(--accent); }
+  .t-stabs { position: sticky; top: 0; z-index: 3; display: flex; gap: 2px; background: var(--panel); border-bottom: 1px solid var(--line); margin: 0 -10px 8px; padding: 0 8px; }
+  .t-stabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; color: #9598a1; padding: 8px 10px 6px; font-size: 12.5px; font-weight: 600; } .t-stabs button:hover { color: #fff; } .t-stabs button.on { color: #fff; border-bottom-color: var(--accent); }
+  .t-toolbox { flex: none; height: 300px; min-height: 34px; border-top: 1px solid var(--line); background: #0f131c; display: flex; flex-direction: column; }
+  .t-toolbox.collapsed { height: auto !important; min-height: 0; } .t-toolbox.collapsed .t-toolbody { display: none; }
+  .t-tabs { flex: none; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; padding: 0 10px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12.5px; overflow-x: auto; scrollbar-width: none; } .t-tabs::-webkit-scrollbar { display: none; }
+  .t-tab { background: transparent; border: 0; border-bottom: 2px solid transparent; color: #9598a1; padding: 8px 10px 6px; white-space: nowrap; font-weight: 600; }
+  .t-tab:hover { color: #fff; } .t-tab.on { color: #fff; border-bottom-color: var(--accent); }
   .t-toolbody { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 16px; }
-  .t-foot { flex: none; padding: 3px 12px; font-size: 10.5px; color: #6b7386; background: #131722; border-top: 1px solid #262c3a; }
+  .t-foot { flex: none; padding: 2px 10px; font-size: 10px; color: #5d6373; background: var(--panel); border-top: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .t-foot a { text-decoration: underline; }
-  .t-onlyfull { display: none; } #cht.full .t-onlyfull { display: inline-block; background: #22304f; color: #fff; border-color: #2f4477; }
+  .t-onlyfull { display: none; } #cht.full .t-onlyfull { display: inline-flex; background: #1c2b4d; color: #fff; border-color: #2c4687; }
   .hide { display: none !important; }
-  #cht.full .t-top, #cht.full .t-status, #cht.full #cht-smcbar, #cht.full .t-watch, #cht.full .t-side, #cht.full .t-toolbox, #cht.full .t-foot { display: none !important; }
+  #cht.full .t-info, #cht.full .t-status, #cht.full #cht-smcbar, #cht.full .t-rightcol, #cht.full .t-split-v, #cht.full #cht-split-dock, #cht.full .t-toolbox, #cht.full .t-foot, #cht.full .t-nofull { display: none !important; }
   /* panes under the candles: each one's own line of values, at its top left */
-  .t-sub { position: absolute; left: 8px; z-index: 4; pointer-events: none; font: 10.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #9aa0ae; text-shadow: 0 0 3px #131722, 0 0 3px #131722; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 76px); }
-  .t-sub b { color: #d5d9e2; font-weight: 600; }
+  .t-sub { position: absolute; left: 8px; z-index: 4; pointer-events: none; font: 10.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #9598a1; text-shadow: 0 0 3px #131722, 0 0 3px #131722; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 76px); }
+  .t-sub b { color: #d1d4dc; font-weight: 600; }
   /* market watch: a table of pairs, as on a trading screen */
-  .t-wl-cols, .t-wl-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 54px 46px; align-items: center; gap: 0 6px; }
-  .t-wl-cols { position: sticky; top: 0; z-index: 2; background: #131722; border-bottom: 1px solid #262c3a; padding: 2px 4px; }
-  .t-wl-cols button { background: transparent; border: 0; color: #7d8597; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 4px 0; text-align: right; white-space: nowrap; }
-  .t-wl-cols button:first-child { text-align: left; } .t-wl-cols button.on { color: #fff; }
-  .t-wl-row { width: 100%; background: transparent; border: 0; border-bottom: 1px solid #1a2030; padding: 6px 4px; text-align: right; color: #d5d9e2; font: 12px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  .t-wl-row:hover { background: #1a2030; } .t-wl-row.sel { background: #22304f; }
+  .t-wl-cols, .t-wl-row { display: grid; grid-template-columns: 16px minmax(0, 1.5fr) minmax(0, 1fr) 54px 46px; align-items: center; gap: 0 6px; }
+  .t-wl-cols { position: sticky; top: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--line); padding: 2px 4px; }
+  .t-wl-cols button { background: transparent; border: 0; color: var(--dim); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 4px 0; text-align: right; white-space: nowrap; }
+  .t-wl-cols button[data-sort="symbol"] { text-align: left; } .t-wl-cols button.on { color: #fff; }
+  .t-wl-row { width: 100%; background: transparent; border: 0; border-bottom: 1px solid #1a1f2b; padding: 6px 4px; text-align: right; color: var(--text); font: 12px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .t-wl-row:hover { background: #1a2030; } .t-wl-row.sel { background: #1c2b4d; box-shadow: inset 2px 0 0 var(--accent); }
   .t-wl-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .t-wl-sym { text-align: left; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 6px; }
+  .t-star { color: #4a5163; font-size: 13px; line-height: 1; text-align: center; } .t-star.on { color: #f5b301; } .t-star:hover { color: #f5b301; }
   .t-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #5b6272; }
   .t-dot.ok { background: #26a69a; } .t-dot.wait { background: #38bdf8; } .t-dot.warn { background: #f59e0b; } .t-dot.bad { background: #ef5350; }
   .t-fl-up { animation: t-flu .35s ease-out; } .t-fl-dn { animation: t-fld .35s ease-out; }
   @keyframes t-flu { from { background: rgba(38,166,154,.32); } to { background: transparent; } }
   @keyframes t-fld { from { background: rgba(239,83,80,.32); } to { background: transparent; } }
-  .t-wl-detail { margin-top: 8px; padding: 8px; border: 1px solid #262c3a; border-radius: 6px; background: #0f131c; font-size: 12px; }
-  .t-wl-detail .t-kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin-top: 6px; color: #9aa0ae; } .t-wl-detail .t-kv b { color: #d5d9e2; font-weight: 500; text-align: right; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .t-wl-detail { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: #0f131c; font-size: 12px; }
+  .t-kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin-top: 6px; color: #9598a1; } .t-kv b { color: #d1d4dc; font-weight: 500; text-align: right; font-family: ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
   /* a plan's four levels, each with what has happened to it */
   .t-lv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 5px; }
-  .t-lv > div { background: #0f131c; border: 1px solid #262c3a; border-radius: 4px; padding: 3px 5px; min-width: 0; }
-  .t-lv i { display: block; font-style: normal; font-size: 9px; letter-spacing: .06em; color: #7d8597; }
+  .t-lv > div { background: #0f131c; border: 1px solid var(--line); border-radius: 4px; padding: 3px 5px; min-width: 0; }
+  .t-lv i { display: block; font-style: normal; font-size: 9px; letter-spacing: .06em; color: var(--dim); }
   .t-lv b { display: block; font: 600 11px/1.3 ui-monospace, Menlo, Consolas, monospace; color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; }
-  .t-lv u { display: block; text-decoration: none; font-size: 9.5px; font-weight: 700; color: #7d8597; }
+  .t-lv u { display: block; text-decoration: none; font-size: 9.5px; font-weight: 700; color: var(--dim); }
   .t-lv u.hit { color: #34d399; } .t-lv u.stop { color: #fb7185; } .t-lv u.wait { color: #38bdf8; }
-  .t-mnav { display: none; }
+  /* details and performance: small tables of readings */
+  .t-card { border: 1px solid var(--line); border-radius: 6px; background: #0f131c; padding: 8px 9px; margin-bottom: 8px; }
+  .t-h { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .t-tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; } .t-tbl th { font-size: 9.5px; letter-spacing: .03em; text-transform: uppercase; color: var(--dim); font-weight: 600; text-align: right; padding: 2px 3px; white-space: nowrap; }
+  .t-tbl td { text-align: right; padding: 4px 3px; border-top: 1px solid #1a1f2b; font-family: ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .t-tbl th:first-child, .t-tbl td:first-child { text-align: left; font-family: inherit; color: #fff; font-weight: 600; } .t-tbl tr.old td { opacity: .45; }
+  .t-range { position: relative; height: 4px; border-radius: 2px; background: linear-gradient(90deg, rgba(239,83,80,.55), rgba(120,123,134,.4), rgba(38,166,154,.55)); margin: 8px 2px 4px; }
+  .t-range i { position: absolute; top: -4px; width: 2px; height: 12px; background: #fff; border-radius: 1px; }
+  .t-stat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .t-stat > div { background: var(--panel2); border-radius: 5px; padding: 5px 7px; min-width: 0; }
+  .t-stat i { display: block; font-style: normal; font-size: 9.5px; color: var(--dim); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .t-stat b { display: block; font: 600 13px/1.4 ui-monospace, Menlo, Consolas, monospace; color: #fff; }
+  .t-curve { height: 130px; position: relative; margin-top: 6px; }
+  .t-note { font-size: 10.5px; color: var(--dim); line-height: 1.45; }
+  .t-us-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; } .t-us-row .t-us-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e2e8f0; }
+  .t-us-row button, .t-mini { white-space: nowrap; background: transparent; border: 1px solid var(--line2); color: #b2b5be; border-radius: 5px; padding: 2px 7px; font-size: 11px; } .t-us-row button:hover, .t-mini:hover { color: #fff; border-color: #4a5163; }
+  .t-us-params { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 6px 0; } .t-us-params label { padding: 0; font-size: 11px; color: var(--dim); } .t-us-params input, .t-us-params select { width: 62px; }
+  .t-field { background: var(--bg); color: #fff; border: 1px solid var(--line2); border-radius: 5px; padding: 3px 6px; font-size: 12px; font-family: inherit; }
+  /* the pair search: type anywhere */
+  .t-search { position: fixed; inset: 0; z-index: 600; background: rgba(5,7,12,.6); display: flex; align-items: flex-start; justify-content: center; padding-top: 9vh; }
+  .t-search > div { width: min(520px, calc(100vw - 20px)); max-height: 72vh; display: flex; flex-direction: column; background: #1a1f2c; border: 1px solid var(--line2); border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.6); overflow: hidden; }
+  .t-search input { background: transparent; border: 0; border-bottom: 1px solid var(--line2); color: #fff; font-size: 17px; font-weight: 600; padding: 14px 16px; outline: none; text-transform: uppercase; }
+  .t-search-list { overflow: auto; } .t-search-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 70px minmax(0, 1.2fr); gap: 0 10px; align-items: center; width: 100%; background: transparent; border: 0; border-bottom: 1px solid #222838; color: var(--text); padding: 9px 16px; text-align: right; font-size: 13px; }
+  .t-search-row.cur, .t-search-row:hover { background: #26304a; } .t-search-row span:first-child { text-align: left; font-weight: 700; color: #fff; }
+  .t-keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; color: #c7cad1; } .t-keys kbd { background: var(--bg); border: 1px solid var(--line2); border-radius: 4px; padding: 0 5px; font: 11px ui-monospace, Menlo, Consolas, monospace; color: #fff; }
+  .t-mnav { display: none; } .t-phone { display: none !important; }
+  @media (max-width: 1699px) { .t-brand, .t-ver { display: none; } }
+  @media (max-width: 1499px) { #cht-clock { display: none; } .t-top { gap: 4px 6px; } .t-in { width: 104px; } }
   /* phones and small tablets: one view at a time (chart, watch, plans, tools), chosen at the bottom of the screen */
   @media (max-width: 1023px) {
     html, body { overflow: hidden; }
     #cht { height: 100vh; height: 100dvh; min-height: 0; }
-    .t-desk { display: none !important; }
-    .t-mnav { display: flex; flex: none; background: #131722; border-top: 1px solid #262c3a; padding-bottom: env(safe-area-inset-bottom); }
+    .t-desk { display: none !important; } .t-phone { display: inline-block !important; }
+    .t-mnav { display: flex; flex: none; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
     .t-mnav button { flex: 1; padding: 10px 0 9px; background: transparent; border: 0; color: #8b93a5; font-size: 12px; font-weight: 600; }
-    .t-mnav button.on { color: #fff; box-shadow: inset 0 2px 0 #2962ff; }
-    .t-top { gap: 3px 10px; padding: 6px 8px; } .t-brand, .t-ver { display: none; } .t-tag { order: 9; font-size: 9px; padding: 1px 6px; } .t-right { order: 10; }
-    .t-in { width: 112px; font-size: 16px; } .t-px { font-size: 19px; }
-    #cht-px-sub, #cht-lastclose { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100vw - 16px); font-size: 10px; }
+    .t-mnav button.on { color: #fff; box-shadow: inset 0 2px 0 var(--accent); }
+    .t-top { flex-wrap: wrap; gap: 3px 8px; padding: 5px 8px 0; } .t-brand, .t-ver, .t-sep { display: none; } .t-tag { font-size: 8px; padding: 1px 4px; margin-left: 2px !important; letter-spacing: 0; }
+    .t-in { width: 116px; font-size: 16px; padding: 5px 6px; } .t-px { font-size: 18px; } .t-home { width: 24px; }
+    .t-top > .t-right { order: 1; } .t-top > .t-pxrow { order: 2; flex: 1 1 100%; } .t-top > .t-ctl { order: 3; }
+    .t-ctl { display: flex; align-items: center; gap: 2px 8px; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 3px; } .t-ctl::-webkit-scrollbar { display: none; } .t-ctl > * { flex: none; }
+    .t-info { display: none; } #cht[data-mview="tools"] .t-info { display: flex; overflow-x: auto; }
     .t-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px 10px; padding: 4px 8px; } .t-tools::-webkit-scrollbar { display: none; } .t-tools > * { flex: none; }
-    .t-btn { padding: 7px 10px; } .t-tools label { padding: 6px 0; }
-    .t-menu { position: fixed; left: 0; right: 0; bottom: 44px; top: auto; margin: 0; max-height: 64vh; overflow: auto; border-radius: 12px 12px 0 0; padding: 12px 16px; } .t-menu label { padding: 7px 0; font-size: 14px; white-space: normal; }
-    .t-main { flex-direction: column; } .t-watch, .t-side { width: auto; flex: 1 1 auto; border: 0; padding: 8px; } .t-toolbox { height: auto; flex: 1 1 auto; min-height: 0; border: 0; }
+    .t-btn { padding: 7px 9px; } .t-tools label { padding: 6px 0; }
+    .t-menu, #cht-ind-menu, #cht-more-menu { position: fixed; left: 0; right: 0; bottom: 44px; top: auto; width: auto; margin: 0; max-height: 68vh; overflow: auto; border-radius: 12px 12px 0 0; padding: 12px 16px; grid-template-columns: minmax(0, 1fr); } .t-menu label { padding: 7px 0; font-size: 14px; white-space: normal; }
+    .t-main { flex-direction: column; } .t-rightcol { display: contents; } .t-split-v, .t-split-h { display: none; }
+    .t-draw { flex-direction: row; width: auto; height: 38px; padding: 0 6px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; } .t-draw hr { width: 0; height: 20px; border-top: 0; border-left: 1px solid var(--line); margin: 0 4px; }
+    .t-watch, .t-side { width: auto; flex: 1 1 auto; border: 0; padding: 8px; } .t-side { padding-top: 0; } .t-stabs { margin: 0 -8px 8px; } .t-toolbox, .t-toolbox.collapsed { height: auto !important; flex: 1 1 auto; min-height: 0; border: 0; } .t-toolbox.collapsed .t-toolbody { display: block; }
     .t-status, .t-foot { display: none; } #cht[data-mview="tools"] .t-status, #cht[data-mview="tools"] .t-foot { display: block; } #cht[data-mview="tools"] .t-main { display: none; }
-    #cht:not([data-mview="chart"]) .t-center, #cht:not([data-mview="chart"]) .t-tools { display: none !important; }
+    #cht:not([data-mview="chart"]) .t-center, #cht:not([data-mview="chart"]) .t-tools, #cht:not([data-mview="chart"]) .t-draw, #cht:not([data-mview="chart"]) .t-ctl { display: none !important; }
     #cht:not([data-mview="watch"]) .t-watch { display: none !important; } #cht:not([data-mview="plans"]) .t-side { display: none !important; } #cht:not([data-mview="tools"]) .t-toolbox { display: none !important; }
-    .t-legend { font-size: 9.5px; left: 6px; right: 62px; } .t-legend > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .t-pane-head { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
-    #cht-panes.g4 { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: 72vh; overflow-y: auto; }
-    .t-wl-row { padding: 11px 4px; font-size: 14px; } .t-wl-cols, .t-wl-row { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 68px 60px; }
+    .t-legend { font-size: 9.5px; left: 6px; right: 62px; } .t-legend > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .t-pane-head { overflow-x: auto; scrollbar-width: none; }
+    #cht-panes.g2, #cht-panes.g4 { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: 72vh; overflow-y: auto; }
+    .t-wl-row { padding: 11px 4px; font-size: 14px; } .t-wl-cols, .t-wl-row { grid-template-columns: 22px minmax(0, 1.2fr) minmax(0, 1fr) 68px 60px; } .t-star { font-size: 17px; }
     .t-toolbody { padding: 10px; }
   }
 </style>
@@ -114,62 +176,86 @@
 <body>
 <div id="cht" data-mview="chart" data-perp="{{ perp_url }}" data-prefix="{{ prefix }}" data-symbol="{{ symbol }}" data-tf="{{ tf }}" data-signal="{{ signal_id }}" data-ws="{{ ws_url }}" data-rest="{{ rest_url }}" data-explicit="{{ '1' if request.query_params.get('symbol') or request.query_params.get('signal') else '' }}">
 
-  {# ── top bar: what is charted, the live price and the last closed bar, kept apart ── #}
+  {# ── top bar: what is charted, its price, and the chart's controls in one row ── #}
   <header class="t-top">
-    <span class="t-brand">CRYPTO HUNTER TERMINAL</span><span class="t-dim t-small t-ver">v{{ app_version }}</span>
-    <span class="t-tag" title="Crypto Hunter is a research scanner over Binance SPOT public data. Nothing on this screen places, routes or transmits an order.">RESEARCH — NON-EXECUTABLE · READ ONLY</span>
-    <input id="cht-symbol" class="t-in" list="cht-symbols" autocomplete="off" spellcheck="false" maxlength="24" value="{{ symbol }}" aria-label="Pair" title="pair (Binance SPOT, USDT)">
+    <a class="t-home" href="/dashboard" title="leave the terminal — back to the dashboard" aria-label="Dashboard"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l-6 6 6 6"/></svg></a>
+    <span class="t-brand">CRYPTO HUNTER TERMINAL</span><span class="t-ver">v{{ app_version }}</span>
+    <input id="cht-symbol" class="t-in" list="cht-symbols" autocomplete="off" spellcheck="false" maxlength="24" value="{{ symbol }}" aria-label="Pair" title="pair (Binance SPOT, USDT) — or press / and type to search the scanned pairs">
     <datalist id="cht-symbols">{% for r in wl.rows %}<option value="{{ r.symbol }}">{% endfor %}</datalist>
-    <span style="display:flex;align-items:baseline;gap:8px"><span id="cht-px" class="t-px dim">—</span><span id="cht-live" class="t-chip">NOT READ YET</span></span>
-    <span style="display:flex;flex-direction:column;min-width:0"><span id="cht-px-sub" class="t-small t-dim">&nbsp;</span><span id="cht-lastclose" class="t-small t-dim">&nbsp;</span></span>
-    <span class="t-right" style="margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:2px">
-      <span id="cht-clock" class="t-small t-dim t-desk" style="margin-right:8px" title="this browser's clock, shown in UTC">—</span>
-      <button type="button" class="t-btn t-desk" data-panel="status" title="service, last scan, market data, book, configuration">◫ Status</button>
-      <button type="button" class="t-btn t-desk" data-panel="watch" title="the pairs of the last complete scan">◧ Market Watch</button>
-      <button type="button" class="t-btn t-desk" data-panel="side" title="the scanner's plans for the pair">◨ Plans</button>
-      <button type="button" class="t-btn t-desk" data-panel="toolbox" title="screener, cards, signals, performance, alerts, universe, investment, runs, settings">⬓ Toolbox</button>
-      <button type="button" class="t-btn t-desk" id="cht-fullbtn" title="chart only (Esc leaves it)">⤢ Full screen</button>
-      <button type="button" class="t-btn t-desk" id="cht-reset" title="every panel back, one chart, the first settings">↺ Reset layout</button>
-      <a class="t-btn" href="/dashboard" title="leave the terminal">← Dashboard</a>
-    </span>
-  </header>
-
-  <div id="cht-status" class="t-status">{% include "dash/cryptohunter/_strip.html" %}</div>
-
-  {# ── chart tools ── #}
-  <div class="t-tools">
-    <span class="t-grp" title="timeframe">{% for t in timeframes %}<button type="button" data-tf="{{ t }}" class="t-btn cht-tf">{{ t }}</button>{% endfor %}</span>
-    <span class="t-grp"><button type="button" data-layout="1" class="t-btn cht-layout" title="one chart">▭ 1</button><button type="button" data-layout="4" class="t-btn cht-layout" title="the four timeframes the scanner reads: 4h · 1h · 15m · 5m">▦ 4</button></span>
-    <span class="t-grp" title="time scale (mouse: drag to scroll, wheel to zoom)">
-      <button type="button" class="t-btn" data-tool="back" title="scroll back in time">◀</button><button type="button" class="t-btn" data-tool="fwd" title="scroll forward in time">▶</button>
-      <button type="button" class="t-btn" data-tool="zin" title="zoom in">＋</button><button type="button" class="t-btn" data-tool="zout" title="zoom out">－</button>
-      <button type="button" class="t-btn" data-tool="fit" title="fit every loaded bar into the chart">fit all</button><button type="button" class="t-btn" data-tool="latest" title="jump to the newest bar">latest ⇥</button></span>
-    <span class="t-grp" title="price scale">
-      <button type="button" class="t-btn" data-scale="auto" title="auto-scale the price axis to the visible bars (drag the price axis to scale by hand)">auto</button>
-      <button type="button" class="t-btn" data-scale="log" title="logarithmic price scale">log</button>
-      <button type="button" class="t-btn" data-scale="magnet" title="the crosshair snaps to the bar's close">magnet</button></span>
-    <span class="t-grp" title="how many stored closed bars are read"><select id="cht-bars" class="t-sel" aria-label="Bars loaded"><option value="300">300 bars</option><option value="500">500 bars</option><option value="1000">1000 bars</option></select></span>
-    <label title="draw the bar that is still forming, from Binance's public market-data stream, in this browser (display only — the scanner decides on closed bars, and nothing of it is stored)"><input type="checkbox" data-show="live"> live bar</label>
-    <label title="the scanner's stored entry, stop and targets of the plan chosen on the right, and where a signal qualified, was reached and ended"><input type="checkbox" data-show="plan"> plan lines</label>
-    <span class="t-grp"><button type="button" class="t-btn" id="cht-ind-btn" title="indicators — all display only">ƒ indicators (<span id="cht-ind-n">0</span>)</button>
+    <span class="t-pxrow" style="display:flex;align-items:baseline;gap:8px;white-space:nowrap"><span id="cht-px" class="t-px dim">—</span><span id="cht-chg" class="t-num t-small t-dim" title="change over the last 24 hours: live from Binance's public stream when it runs, otherwise what the last scan stored">&nbsp;</span><span id="cht-live" class="t-chip">NOT READ YET</span></span>
+    <span class="t-sep"></span>
+    <div class="t-ctl">
+      <span class="t-grp" title="timeframe (keys 1 to 5)">{% for t in timeframes %}<button type="button" data-tf="{{ t }}" class="t-btn cht-tf">{{ t }}</button>{% endfor %}</span>
+      <select id="cht-type" class="t-sel" aria-label="Chart type" title="how the bars are drawn — the bars themselves are the same stored closed candles">
+        <option value="candles">Candles</option><option value="hollow">Hollow candles</option><option value="bars">Bars</option><option value="line">Line</option><option value="area">Area</option><option value="ha">Heikin Ashi</option></select>
+      <span class="t-grp" style="position:relative"><button type="button" class="t-btn" id="cht-ind-btn" title="indicators and studies — all display only">ƒ Indicators <span class="t-dim">(<span id="cht-ind-n">0</span>)</span></button>
       <div id="cht-ind-menu" class="t-menu hide">
-        <div class="t-menu-title">On the candles</div>
+        <div>
+        <div class="t-menu-title">The scanner's own lines — on the candles</div>
         {% for id, label, kind, period, color, on in indicators %}<label title="{% if kind == 'vwap' %}UTC-day VWAP: sum of quote volume / sum of base volume since 00:00 UTC (the exchange's own volumes, not an estimate). Not drawn before a day's first bar is loaded, after a missing bar of that day, or on the 1d chart{% else %}{{ 'simple' if kind == 'sma' else 'exponential' }} moving average of the last {{ period }} stored closed bars; drawn from the bar where {{ period }} bars exist{% endif %}"><input type="checkbox" data-show="{{ id }}"> <span style="color: {{ color }}">━</span> {{ label }}</label>
         {% endfor %}{% for id, label, where, on in studies %}{% if where == 'price' %}<label title="{% if id == 'ribbon' %}the band between the two EMAs of the close: green while the fast one is above, pink while it is below. BUY / SELL is printed on the closed bar where it turns, and a later candle never moves it. UNTESTED: no test of this rule has been run, no rule reads it, and it is not the scanner's plan{% else %}the SMA of 20 closes and 2 population standard deviations above and below it, on the stored closed bars{% endif %}"><input type="checkbox" data-show="{{ id }}"> <span style="color:{{ '#34d399' if id == 'ribbon' else '#94a3b8' }}">━</span> {{ label }}</label>
         {% endif %}{% endfor %}
-        <div class="t-menu-title" style="margin-top:8px">Panes under the candles — each has its own axis</div>
+        <div class="t-menu-title" style="margin-top:10px">Panes under the candles — each has its own axis</div>
         <label title="quote volume (USDT) per bar, with the median of the prior {{ rvol_base }} bars as a yellow line: the scanner's own baseline for relative volume (its gate reads the 15m). RVOL of a bar = its volume / that median."><input type="checkbox" data-show="volume"> Volume (USDT) + median of {{ rvol_base }}</label>
         <label title="Wilder's RSI {{ rsi_period }} of the stored closed bars, with lines at 70 and 30"><input type="checkbox" data-show="rsi"> RSI {{ rsi_period }}</label>
         {% for id, label, where, on in studies %}{% if where != 'price' %}<label title="{% if id == 'delta' %}per bar: what aggressive buyers paid minus what aggressive sellers received, in USDT, from the exchange's own taker-buy volume (a broker's tick volume cannot give this). White line: the running sum (CVD) over the bars on the screen; it starts again after a hole{% else %}EMA 12 minus EMA 26 of the close, its EMA 9 as the signal line, and the difference as bars; the scanner's own EMA arithmetic{% endif %}"><input type="checkbox" data-show="{{ id }}"> {{ label }}</label>
         {% endif %}{% endfor %}
-        <div class="t-menu-title" style="margin-top:8px">Binance USD-M perpetual — another market than these SPOT candles</div>
+        <div class="t-menu-title" style="margin-top:10px">Binance USD-M perpetual — another market than these SPOT candles</div>
         <label title="the funding rate last SETTLED on the perpetual of the same name, as a step line. Read by this browser from Binance's public address; not stored, and no rule reads it"><input type="checkbox" data-show="funding"> Funding rate (last settled)</label>
         <label title="open interest of the perpetual in USDT, at the times Binance publishes for the chart's timeframe (its public history covers about the last 30 days). Read by this browser; not stored"><input type="checkbox" data-show="oi"> Open interest (USDT)</label>
-        <div class="t-small t-dim" style="margin-top:6px;max-width:300px">Display only, on the stored closed bars. No gate, score, plan or status reads a line. The perpetual panes are read by this browser and say NOT READ when Binance does not answer.</div>
+        <div class="t-menu-title" style="margin-top:10px">On the chart</div>
+        <label title="draw the bar that is still forming, from Binance's public market-data stream, in this browser (display only — the scanner decides on closed bars, and nothing of it is stored)"><input type="checkbox" data-show="live"> Live bar and live price</label>
+        <label title="the scanner's stored entry, stop and targets of the plan chosen in the Plans panel, and where a signal qualified, was reached and ended"><input type="checkbox" data-show="plan"> Plan lines of the chosen plan</label>
+        <label title="an arrow on the bar where each of the newest stored signals of this pair QUALIFIED, with its paper result in R when it has one. As the scanner stored them; nothing recomputed"><input type="checkbox" data-show="hist"> Marks of this pair's stored signals</label>
+        </div>
+        <div>
+        <div class="t-menu-title">My studies — your own settings (at most {{ study_max }})</div>
+        <div id="cht-us-list"></div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><select id="cht-us-kind" class="t-field" aria-label="Study" style="flex:1 1 auto;min-width:0"></select><button type="button" id="cht-us-add" class="t-mini" style="padding:4px 10px;color:#fff;border-color:#2c4687;background:#1c2b4d">Add</button></div>
+        <div id="cht-us-params" class="t-us-params"></div>
+        <div id="cht-us-msg" class="t-note"></div>
+        <div class="t-note" style="margin-top:8px">Textbook formulas on the stored closed bars, computed by this server when asked. UNTESTED: no test of any of them was run on crypto history here. Kept in this browser only; nothing is stored on the server and no rule reads a line.</div>
+        <div class="t-menu-title" style="margin-top:12px">Smart Money (smc-v1)</div>
+        <label title="show the Smart Money row under the top bar: S/R, FVG, BOS, CHoCH, order blocks, liquidity, inducement"><input type="checkbox" id="cht-smc-row"> Show the Smart Money row</label>
+        <div class="t-note" style="margin-top:8px">Display only, on the stored closed bars. No gate, score, plan or status reads a line. The perpetual panes are read by this browser and say NOT READ when Binance does not answer.</div>
+        </div>
       </div></span>
-    <button type="button" class="t-btn t-onlyfull" id="cht-unfull" title="back to the whole terminal (Esc does the same on a keyboard)">✕ Exit full screen</button>
-    <span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span id="cht-read" class="t-dim t-small">not read yet</span><button type="button" id="cht-refresh" class="t-btn" title="read the stored candles, the plans and the list again">⟳ Read again</button></span>
+      <span class="t-grp" title="how many charts"><button type="button" data-layout="1" class="t-btn cht-layout" title="one chart">▭ 1</button><button type="button" data-layout="2" class="t-btn cht-layout" title="two charts side by side: the chosen timeframe and the next higher one">◫ 2</button><button type="button" data-layout="4" class="t-btn cht-layout" title="the four timeframes the scanner reads: 4h · 1h · 15m · 5m">▦ 4</button></span>
+    </div>
+    <span class="t-right" style="margin-left:auto;display:flex;align-items:center;gap:1px;position:relative">
+      <button type="button" class="t-btn t-onlyfull" id="cht-unfull" title="back to the whole terminal (Esc does the same on a keyboard)">✕ Exit full screen</button>
+      <span id="cht-clock" class="t-small t-dim t-desk t-num t-nofull" style="margin-right:6px" title="this browser's clock, shown in UTC">—</span>
+      <button type="button" id="cht-refresh" class="t-btn ico" title="read the stored candles, the plans, the list and the status again" aria-label="Read again"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 4v3h-3"/></svg></button>
+      <button type="button" id="cht-shot" class="t-btn ico t-desk" title="save the chart as a picture (made in this browser; nothing is sent anywhere)" aria-label="Picture of the chart"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="14" height="10" rx="2"/><circle cx="10" cy="11" r="2.6"/><path d="M7.5 6l1-2h3l1 2"/></svg></button>
+      <span class="t-sep t-desk"></span>
+      <button type="button" class="t-btn ico t-desk" data-panel="watch" title="Market Watch: the pairs of the last complete scan" aria-label="Market Watch"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5h12M4 10h12M4 15h12"/></svg></button>
+      <button type="button" class="t-btn ico t-desk" data-panel="side" title="Plans · Details · Performance for the pair" aria-label="Plans, Details, Performance"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12.5 4v12"/></svg></button>
+      <button type="button" class="t-btn ico t-desk" data-panel="toolbox" title="the bottom panel: screener, cards, signals, performance, alerts, universe, investment, runs, settings" aria-label="Bottom panel"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 11.5h14"/></svg></button>
+      <button type="button" class="t-btn ico t-desk" id="cht-fullbtn" title="chart only (Esc leaves it)" aria-label="Full screen"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4"/></svg></button>
+      <button type="button" class="t-btn ico" id="cht-more-btn" title="layouts, keyboard shortcuts, reset" aria-label="More"><svg viewBox="0 0 20 20" fill="currentColor"><circle cx="4.5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/></svg></button>
+      <div id="cht-more-menu" class="t-menu hide">
+        <div class="t-menu-title">Saved layouts — kept in this browser only</div>
+        <div id="cht-ws-list"></div>
+        <div style="display:flex;gap:6px;margin:6px 0 10px"><input id="cht-ws-name" class="t-field" maxlength="24" placeholder="name this layout" autocomplete="off" style="flex:1 1 auto;min-width:0"><button type="button" id="cht-ws-save" class="t-mini" style="padding:4px 10px">Save</button></div>
+        <button type="button" class="t-btn" id="cht-reset" title="every panel back, one chart, the first settings (your drawings and saved layouts stay)" style="margin-left:-8px">↺ Reset layout</button>
+        <div class="t-menu-title" style="margin-top:10px">Keyboard</div>
+        <div class="t-keys"><span><kbd>/</kbd> or a letter</span><span>search a pair</span><span><kbd>1</kbd> … <kbd>5</kbd></span><span>timeframe 5m · 15m · 1h · 4h · 1d</span>
+          <span><kbd>Alt</kbd> + <kbd>T</kbd> <kbd>H</kbd> <kbd>V</kbd> <kbd>R</kbd> <kbd>F</kbd> <kbd>M</kbd></span><span>trend line · horizontal · vertical · box · Fibonacci · measure</span>
+          <span><kbd>Del</kbd></span><span>remove the chosen drawing</span><span><kbd>Esc</kbd></span><span>leave a tool, a menu, full screen</span>
+          <span><kbd>←</kbd> <kbd>→</kbd> <kbd>+</kbd> <kbd>−</kbd></span><span>scroll and zoom the chart</span></div>
+      </div>
+      <span class="t-tag t-nofull t-phone" title="Crypto Hunter is a research scanner over Binance SPOT public data. Nothing on this screen places, routes or transmits an order." style="margin-left:6px">RESEARCH — NON-EXECUTABLE</span>
+    </span>
+  </header>
+
+  {# ── what the big price is, and the service's states in one line (the full strip opens under it) ── #}
+  <div class="t-info">
+    <span class="t-trunc" style="flex:1 1 0"><span id="cht-px-sub">&nbsp;</span> <span style="opacity:.5">│</span> <span id="cht-lastclose">&nbsp;</span></span>
+    <span id="cht-sline" style="flex:none">{% include "dash/cryptohunter/_strip_line.html" %}</span>
+    <button type="button" class="t-mini t-desk" data-panel="status" title="the full status strip: service, last scan, market data, last candle, latest signal, book, configuration">details ▾</button>
+    <span id="cht-read" class="t-dim t-small" style="flex:none">not read yet</span>
   </div>
+  <div id="cht-status" class="t-status">{% include "dash/cryptohunter/_strip.html" %}</div>
 
   <div class="t-tools" id="cht-smcbar" title="Smart Money studies (smc-v1), copied from the SignalMesh Terminal, not linked. Display only: computed from the stored closed bars of the chart's own timeframe; no gate, score, plan or signal reads them.">
     <span class="t-dim" style="font-size:10px;letter-spacing:.08em">SMART MONEY</span>
@@ -180,42 +266,94 @@
   </div>
 
   <div class="t-main">
-    {# ── market watch: the pairs of the newest COMPLETE scan ── #}
-    <aside id="cht-watch" class="t-watch">
-      <div style="display:flex;align-items:center;gap:8px"><span style="font-weight:600;color:#fff">Market Watch</span><span id="cht-wl-live" class="t-chip" style="margin-left:auto">—</span></div>
-      <div id="cht-wl-head" class="t-small t-dim" style="margin:2px 0 6px">—</div>
-      <input id="cht-wl-filter" placeholder="filter" autocomplete="off" class="t-in" style="width:100%;margin-bottom:6px;font-weight:400">
-      <div class="t-wl-cols" id="cht-wl-cols" title="click a heading to sort; a third click gives the scanner's own order back">
-        <button type="button" data-sort="symbol">Symbol</button><button type="button" data-sort="last">Last</button><button type="button" data-sort="chg" title="change over the last 24 hours">Chg %</button><button type="button" data-sort="vol" title="quote volume (USDT) of the last 24 hours">Vol</button></div>
-      <div id="cht-wl"></div>
-      <div id="cht-wl-detail" class="t-wl-detail hide"></div>
-    </aside>
+    {# ── drawing tools: a person's own lines, kept in his browser only ── #}
+    <nav class="t-draw" id="cht-draw" aria-label="drawing tools" title="your own drawings: display only, kept in this browser, never sent to the server; the scanner does not read them">
+      <button type="button" data-draw="cursor" title="pointer: choose, move or remove a drawing (Esc)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5 3l10 7-4.4 1.1L13 16l-1.9.9-2.4-4.8L5 15z"/></svg></button>
+      <hr>
+      <button type="button" data-draw="trend" title="trend line: two clicks (Alt+T)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 15L16 5"/><circle cx="4" cy="15" r="1.6" fill="#131722"/><circle cx="16" cy="5" r="1.6" fill="#131722"/></svg></button>
+      <button type="button" data-draw="ray" title="ray: from the first click through the second, onward to the right"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 14L18 6"/><circle cx="4" cy="14" r="1.6" fill="#131722"/><circle cx="10" cy="10.6" r="1.6" fill="#131722"/></svg></button>
+      <button type="button" data-draw="hline" title="horizontal line at a price: one click (Alt+H)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 10h16"/><circle cx="10" cy="10" r="1.6" fill="#131722"/></svg></button>
+      <button type="button" data-draw="vline" title="vertical line at a time: one click (Alt+V)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 2v16"/><circle cx="10" cy="10" r="1.6" fill="#131722"/></svg></button>
+      <button type="button" data-draw="rect" title="box: two corners (Alt+R)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="4" y="5.5" width="12" height="9" rx="1"/></svg></button>
+      <button type="button" data-draw="fib" title="Fibonacci retracement: from the start of a move to its end (Alt+F)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 4.5h14M3 8.5h14M3 11.5h14M3 15.5h14"/></svg></button>
+      <hr>
+      <button type="button" data-draw="long" title="long position: click the entry, then the stop, then the target — reward against risk, in your own drawing (not the scanner's plan)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="4" y="3.5" width="12" height="6.5" fill="rgba(38,166,154,.45)" stroke="#26a69a"/><rect x="4" y="10" width="12" height="6.5" fill="rgba(239,83,80,.3)" stroke="#ef5350"/></svg></button>
+      <button type="button" data-draw="short" title="short position: click the entry, then the stop, then the target — reward against risk, in your own drawing (not the scanner's plan)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="4" y="3.5" width="12" height="6.5" fill="rgba(239,83,80,.3)" stroke="#ef5350"/><rect x="4" y="10" width="12" height="6.5" fill="rgba(38,166,154,.45)" stroke="#26a69a"/></svg></button>
+      <button type="button" data-draw="measure" title="measure: price, percent, bars and time between two clicks (Alt+M); it is not kept"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="15" height="6" rx="1" transform="rotate(-35 10 10)"/><path d="M7.2 9.3l1 1.4M9.6 7.6l1 1.4M12 5.9l1 1.4" /></svg></button>
+      <button type="button" data-draw="text" title="a note at a point of the chart: one click, then the words"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5h10M10 5v10"/></svg></button>
+      <hr>
+      <button type="button" data-draw-act="hide" title="hide or show your drawings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5z"/><circle cx="10" cy="10" r="2.2"/></svg></button>
+      <button type="button" data-draw-act="del" title="remove the chosen drawing (Del)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+      <button type="button" data-draw-act="clear" title="remove every drawing of this pair"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6"/></svg></button>
+    </nav>
 
-    <section class="t-center"><div id="cht-panes"></div></section>
+    <section class="t-center">
+      <div id="cht-panes"></div>
+      <div class="t-tools t-chartfoot">
+        <span class="t-grp" title="time scale (mouse: drag to scroll, wheel to zoom)">
+          <button type="button" class="t-btn" data-tool="back" title="scroll back in time">◀</button><button type="button" class="t-btn" data-tool="fwd" title="scroll forward in time">▶</button>
+          <button type="button" class="t-btn" data-tool="zin" title="zoom in">＋</button><button type="button" class="t-btn" data-tool="zout" title="zoom out">－</button>
+          <button type="button" class="t-btn" data-tool="fit" title="fit every loaded bar into the chart">fit all</button><button type="button" class="t-btn" data-tool="latest" title="jump to the newest bar">latest ⇥</button></span>
+        <span class="t-grp" title="how many stored closed bars are read"><select id="cht-bars" class="t-sel" aria-label="Bars loaded"><option value="300">300 bars</option><option value="500">500 bars</option><option value="1000">1000 bars</option></select></span>
+        <span id="cht-draw-note" class="t-dim t-small" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+        <span class="t-grp" title="price scale" style="margin-left:auto">
+          <button type="button" class="t-btn" data-scale="auto" title="auto-scale the price axis to the visible bars (drag the price axis to scale by hand)">auto</button>
+          <button type="button" class="t-btn" data-scale="log" title="logarithmic price scale">log</button>
+          <button type="button" class="t-btn" data-scale="magnet" title="the crosshair and a new drawing's points snap to the bar's open, high, low or close">magnet</button></span>
+      </div>
+    </section>
 
-    {# ── the scanner's plans for the pair ── #}
-    <aside id="cht-side" class="t-side">
-      <div style="font-weight:600;color:#fff">Plans on <span id="cht-plan-symbol">{{ symbol }}</span></div>
-      <div class="t-small t-dim" style="margin-bottom:8px">As the scanner wrote them. Click one to draw its entry, stop and targets.</div>
-      <div id="cht-plans" class="space-y-3 text-xs"></div>
-    </aside>
+    <div class="t-split-v" id="cht-split-right" title="drag to make the panels wider or narrower"></div>
+    <div class="t-rightcol" id="cht-right">
+      {# ── market watch: the pairs of the newest COMPLETE scan ── #}
+      <aside id="cht-watch" class="t-watch">
+        <div style="display:flex;align-items:center;gap:8px"><span style="font-weight:600;color:#fff">Market Watch</span>
+          <button type="button" id="cht-wl-fav" class="t-mini" title="show only the pairs you starred (stars are kept in this browser)">★ only</button><span id="cht-wl-live" class="t-chip" style="margin-left:auto">—</span></div>
+        <div id="cht-wl-head" class="t-small t-dim" style="margin:2px 0 6px">—</div>
+        <input id="cht-wl-filter" placeholder="filter" autocomplete="off" class="t-in" style="width:100%;margin-bottom:6px;font-weight:400;font-size:12px;padding:4px 8px">
+        <div class="t-wl-cols" id="cht-wl-cols" title="click a heading to sort; a third click gives the scanner's own order back">
+          <span></span><button type="button" data-sort="symbol">Symbol</button><button type="button" data-sort="last">Last</button><button type="button" data-sort="chg" title="change over the last 24 hours">Chg %</button><button type="button" data-sort="vol" title="quote volume (USDT) of the last 24 hours">Vol</button></div>
+        <div id="cht-wl"></div>
+        <div id="cht-wl-detail" class="t-wl-detail hide"></div>
+      </aside>
+      <div class="t-split-h" id="cht-split-watch" title="drag to give the list or the panel under it more room"></div>
+      {# ── the pair: the scanner's plans · readings on every timeframe · what happened to the scanner's signals ── #}
+      <aside id="cht-side" class="t-side">
+        <div class="t-stabs" id="cht-stabs"><button type="button" data-stab="plans">Plans</button><button type="button" data-stab="details">Details</button><button type="button" data-stab="perf">Performance</button></div>
+        <div id="cht-stab-plans">
+          <div style="font-weight:600;color:#fff">Plans on <span id="cht-plan-symbol">{{ symbol }}</span></div>
+          <div class="t-small t-dim" style="margin-bottom:8px">As the scanner wrote them. Click one to draw its entry, stop and targets.</div>
+          <div id="cht-plans" class="space-y-3 text-xs"></div>
+        </div>
+        <div id="cht-stab-details" class="hide"></div>
+        <div id="cht-stab-perf" class="hide"></div>
+      </aside>
+    </div>
   </div>
 
-  {# ── toolbox: every existing Crypto Hunter page, read from its own route ── #}
+  {# ── bottom panel: every existing Crypto Hunter page, read from its own route ── #}
+  <div class="t-split-h" id="cht-split-dock" title="drag to make the bottom panel taller or lower"></div>
   <section id="cht-toolbox" class="t-toolbox">
     <div class="t-tabs" id="cht-tabs">
       {% for key, label, path in tabs %}<button type="button" data-url="{{ prefix }}{{ path }}" data-key="{{ key }}" class="t-tab cht-tab">{{ label }}</button>{% endfor %}
-      <span style="margin-left:auto;display:flex;align-items:center;gap:12px;padding-bottom:3px"><span id="cht-panel-title" class="t-small" style="color:#fff;font-weight:600"></span>
-        <button type="button" id="cht-back" class="text-brand hidden">← back</button><a id="cht-full" href="{{ prefix }}" class="text-brand">open as full page ↗</a></span>
+      <span style="margin-left:auto;display:flex;align-items:center;gap:12px;white-space:nowrap"><span id="cht-panel-title" class="t-small" style="color:#fff;font-weight:600"></span>
+        <button type="button" id="cht-back" class="text-brand hidden">← back</button><a id="cht-full" href="{{ prefix }}" class="text-brand t-small">open as full page ↗</a>
+        <button type="button" class="t-mini t-desk" id="cht-dock-toggle" title="open or close the bottom panel">▾</button></span>
     </div>
     <div class="t-toolbody"><div id="cht-panel" class="min-w-0"><div class="text-xs text-slate-500">Choose a tab: each one is the Crypto Hunter page of that name, read from its own address.</div></div></div>
   </section>
 
-  <footer class="t-foot" title="Candles are the STORED CLOSED bars the scanner reads. The forming bar, the live price, the Market Watch prices and the perpetual panes come to this browser from Binance's public addresses: display only, never stored, and no rule reads them. Averages, VWAP (UTC day), Bollinger, RSI {{ rsi_period }}, ATR {{ atr_period }}, MACD, delta and the volume median are computed on the stored closed bars. A gap in the stored series stays a gap and is counted.">Times UTC · stored closed bars decide; live prices are display only, never stored · chart drawing:
+  <footer class="t-foot" title="Candles are the STORED CLOSED bars the scanner reads. The forming bar, the live price, the Market Watch prices and the perpetual panes come to this browser from Binance's public addresses: display only, never stored, and no rule reads them. Averages, VWAP (UTC day), Bollinger, RSI {{ rsi_period }}, ATR {{ atr_period }}, MACD, delta and the volume median are computed on the stored closed bars. A gap in the stored series stays a gap and is counted. Your drawings, studies and layouts are kept in this browser only."><span class="t-tag" title="Crypto Hunter is a research scanner over Binance SPOT public data. Nothing on this screen places, routes or transmits an order." style="margin-right:8px">RESEARCH — NON-EXECUTABLE · READ ONLY</span>Times UTC · stored closed bars decide; live prices are display only, never stored · your drawings and layouts stay in this browser · chart drawing:
     <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a> (open-source library, Apache-2.0, served from this server).</footer>
 
   <nav class="t-mnav" id="cht-mnav" aria-label="views">
     <button type="button" data-mview="chart" class="on">Chart</button><button type="button" data-mview="watch">Watch</button><button type="button" data-mview="plans">Plans</button><button type="button" data-mview="tools">Tools</button></nav>
+
+  <div id="cht-search" class="t-search hide" role="dialog" aria-label="search a pair"><div>
+    <input id="cht-search-in" autocomplete="off" spellcheck="false" maxlength="24" placeholder="pair, for example BTC" aria-label="Pair">
+    <div id="cht-search-list" class="t-search-list"></div>
+    <div class="t-note" style="padding:8px 16px">The pairs of the last complete scan. Enter charts the first row; any other Binance SPOT pair the scanner stores candles for can be typed in full.</div>
+  </div></div>
 </div>
 
 <script src="/static/vendor/lightweight-charts-5.4.0.standalone.production.js"></script>
@@ -227,6 +365,10 @@
   var LW = LightweightCharts;
   var TFSEC = {'5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400};
   var GRID4 = ['4h', '1h', '15m', '5m'];
+  var TFS = {{ timeframes|list|tojson }};        // the stored timeframes, shortest first (keys 1 to 5)
+  var PAIR2 = {'5m': '15m', '15m': '1h', '1h': '4h', '4h': '1d', '1d': '4h'};      // two charts: the chosen timeframe and the next higher one
+  var KINDS = {{ study_kinds|tojson }}, US_MAX = {{ study_max }};      // the studies a person may add, with each number's range (terminal_studies.KINDS)
+  var TYPES = ['candles', 'hollow', 'bars', 'line', 'area', 'ha'];
   var WL = {{ wl|tojson }};
   var LINES = {{ indicators|list|tojson }};      // [id, label, kind, period, colour, on by default]
   var SMC = {{ smc_studies|list|tojson }};       // [id, label] — all off until switched on
@@ -239,12 +381,21 @@
   var explicit = root.dataset.explicit === '1';
   var RSI_PERIOD = {{ rsi_period }}, RVOL_BASE = {{ rvol_base }};
   var SHOW0 = LINES.reduce(function (m, d) { m[d[0]] = !!d[5]; return m; }, {volume: true, plan: true, live: true, rsi: true, funding: false, oi: false});
+  SHOW0.hist = false;
   STUDIES.forEach(function (d) { SHOW0[d[0]] = !!d[3]; });
-  var PANELS0 = {status: true, watch: true, side: true, toolbox: true}, SCALE0 = {auto: true, log: false, magnet: false};
+  // v5.299: the chart has the screen. The full status strip and the bottom panel start closed (their one-line forms stay).
+  var PANELS0 = {status: false, watch: true, side: true, toolbox: false, smc: false}, SCALE0 = {auto: true, log: false, magnet: false};
+  if (saved.v !== 2) { delete saved.panels; }      // a layout remembered from the older screen is not carried into this one
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   var state = {
     symbol: (explicit ? root.dataset.symbol : (saved.symbol || root.dataset.symbol)) || '',
     tf: (explicit ? root.dataset.tf : (saved.tf || root.dataset.tf)) || '15m',
-    layout: saved.layout === '4' ? '4' : '1',
+    layout: saved.layout === '4' ? '4' : saved.layout === '2' ? '2' : '1',
+    type: TYPES.indexOf(saved.type) >= 0 ? saved.type : 'candles',
+    sizes: Object.assign({}, saved.sizes || {}),
+    stab: ['plans', 'details', 'perf'].indexOf(saved.stab) >= 0 ? saved.stab : 'plans',
+    us: Array.isArray(saved.us) ? saved.us.filter(function (k) { return typeof k === 'string'; }).slice(0, US_MAX) : [],
+    favs: Object.assign({}, saved.favs || {}), favOnly: !!saved.favOnly, drawHide: !!saved.drawHide,
     show: Object.assign({}, SHOW0, saved.show || {}),
     pick: root.dataset.signal ? {kind: 'signal', id: root.dataset.signal} : null,   // which plan is drawn; null = the first drawable one
     tab: saved.tab || '',
@@ -259,7 +410,8 @@
   var panes = [], data = null, lastOk = null, readAt = 0, seq = 0;
   var mq = window.matchMedia('(max-width: 1023px)');        // phones and small tablets: one view at a time
   function $(id) { return document.getElementById(id); }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify({symbol: state.symbol, tf: state.tf, layout: state.layout, show: state.show, tab: state.tab, bars: state.bars, panels: state.panels, scale: state.scale, smc: state.smc, smcHist: state.smcHist})); } catch (e) {} }
+  function layoutOf() { return {tf: state.tf, layout: state.layout, type: state.type, show: state.show, bars: state.bars, panels: state.panels, scale: state.scale, smc: state.smc, smcHist: state.smcHist, sizes: state.sizes, stab: state.stab, us: state.us}; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({v: 2, symbol: state.symbol, tab: state.tab, favs: state.favs, favOnly: state.favOnly, drawHide: state.drawHide}, layoutOf()))); } catch (e) {} }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; }
   function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
   function hhmm(iso) { return iso ? iso.slice(0, 16).replace('T', ' ') + 'Z' : '—'; }
@@ -289,7 +441,32 @@
 
   // ── panes ──────────────────────────────────────────────────────────────
   var UP = '#26a69a', DOWN = '#ef5350';
-  function paneTfs() { return state.layout === '4' ? GRID4 : [state.tf]; }
+  function paneTfs() { return state.layout === '4' ? GRID4 : state.layout === '2' ? [state.tf, PAIR2[state.tf]] : [state.tf]; }
+  // HOW the bars are drawn (v5.299). The bars are the same stored closed candles in every form; the candle series stays under
+  // every form, because the plan lines, the marks and every study hang on it.
+  var CLEAR = 'rgba(0,0,0,0)';
+  function candleOpt() {
+    if (state.type === 'hollow') return {upColor: CLEAR, downColor: DOWN, borderVisible: true, borderUpColor: UP, borderDownColor: DOWN, wickUpColor: UP, wickDownColor: DOWN};
+    if (state.type === 'bars' || state.type === 'line' || state.type === 'area') return {upColor: CLEAR, downColor: CLEAR, borderVisible: false, wickUpColor: CLEAR, wickDownColor: CLEAR, lastValueVisible: false, priceLineVisible: false};
+    if (state.type === 'ha') return {upColor: UP, downColor: DOWN, borderVisible: false, wickUpColor: UP, wickDownColor: DOWN, lastValueVisible: false, priceLineVisible: false};
+    return {upColor: UP, downColor: DOWN, borderVisible: false, wickUpColor: UP, wickDownColor: DOWN};
+  }
+  function altSeries(chart) {                 // the second series a form needs: the bars or the line itself, or (Heikin Ashi) the REAL last close on the axis
+    if (state.type === 'bars') return chart.addSeries(LW.BarSeries, {upColor: UP, downColor: DOWN, thinBars: false}, 0);
+    if (state.type === 'line') return chart.addSeries(LW.LineSeries, {color: '#5b9cf6', lineWidth: 2, crosshairMarkerVisible: false}, 0);
+    if (state.type === 'area') return chart.addSeries(LW.AreaSeries, {lineColor: '#5b9cf6', topColor: 'rgba(91,156,246,0.30)', bottomColor: 'rgba(91,156,246,0.02)', lineWidth: 2, crosshairMarkerVisible: false}, 0);
+    if (state.type === 'ha') return chart.addSeries(LW.LineSeries, {color: '#d1d4dc', lineVisible: false, pointMarkersVisible: false, crosshairMarkerVisible: false, lastValueVisible: true, priceLineVisible: true, priceLineColor: '#9598a1', title: 'close'}, 0);
+    return null;
+  }
+  function haOf(all) {                        // Heikin Ashi: averaged bars. They are NOT traded prices, and the legend keeps printing the real ones.
+    var out = [], po = null, pc = null;
+    all.forEach(function (b) {
+      var c = (b.open + b.high + b.low + b.close) / 4, o = po === null ? (b.open + b.close) / 2 : (po + pc) / 2;
+      out.push({time: b.time, open: o, high: Math.max(b.high, o, c), low: Math.min(b.low, o, c), close: c}); po = o; pc = c;
+    });
+    return out;
+  }
+  function altPoint(b) { return state.type === 'bars' ? ohlc(b) : {time: b.time, value: b.close}; }
   function ohlc(b) { return {time: b.time, open: b.open, high: b.high, low: b.low, close: b.close}; }
   function volPoint(b) { return {time: b.time, value: b.volume || 0, color: b.close >= b.open ? 'rgba(38,166,154,0.35)' : 'rgba(239,83,80,0.35)'}; }
   function allBars(p) { return p.stream.length ? p.bars.concat(p.stream) : p.bars; }      // stored closed bars, then what the stream holds after them
@@ -301,7 +478,7 @@
     panes = []; state.scale.auto = true;          // a new chart starts fitted to its own prices
     var host = $('cht-panes');
     clear(host);
-    host.className = state.layout === '4' ? 'g4' : '';
+    host.className = state.layout === '4' ? 'g4' : state.layout === '2' ? 'g2' : '';
     paneTfs().forEach(function (tf) {
       var card = el('div', 't-pane'), head = el('div', 't-pane-head'), wrap = el('div', 't-box'), box = el('div', 't-abs'), legend = el('div', 't-legend'), veil = el('div', 't-veil hide');
       wrap.appendChild(box); wrap.appendChild(legend); wrap.appendChild(veil); card.appendChild(head); card.appendChild(wrap); host.appendChild(card);
@@ -312,8 +489,9 @@
         rightPriceScale: {borderColor: '#2a3040', mode: state.scale.log ? 1 : 0, autoScale: true},
         timeScale: {borderColor: '#2a3040', timeVisible: true, secondsVisible: false, rightOffset: 6}});
       var p = {tf: tf, card: card, head: head, legend: legend, veil: veil, chart: chart, box: box, lines: [], bars: [], stream: [], drawnLast: null, hover: null, digits: 2, ma: {}, c: null,
-        sym: '', notRead: false, holeKey: '', holeNote: '', sub: {}, at: {},
-        candle: chart.addSeries(LW.CandlestickSeries, {upColor: UP, downColor: DOWN, borderVisible: false, wickUpColor: UP, wickDownColor: DOWN}, 0)};
+        sym: '', notRead: false, holeKey: '', holeNote: '', sub: {}, at: {}, wrap: wrap, us: [], usData: null, usErr: '', usIdx: {},
+        candle: chart.addSeries(LW.CandlestickSeries, candleOpt(), 0)};
+      p.alt = altSeries(chart);
       LINES.forEach(function (d) { p.ma[d[0]] = chart.addSeries(LW.LineSeries, lineOpt(d[4]), 0); });
       p.bb = {upper: chart.addSeries(LW.LineSeries, lineOpt('#94a3b8'), 0), mid: chart.addSeries(LW.LineSeries, lineOpt('#94a3b8', {lineStyle: 2}), 0), lower: chart.addSeries(LW.LineSeries, lineOpt('#94a3b8'), 0)};
       // each study under the candles in its own pane, with its own axis
@@ -329,10 +507,14 @@
       p.funding = chart.addSeries(LW.LineSeries, lineOpt('#f472b6', {lineType: 1, lastValueVisible: true, priceFormat: {type: 'custom', minMove: 0.000001, formatter: function (v) { return (v * 100).toFixed(4) + '%'; }}}), 5);
       p.oi = chart.addSeries(LW.LineSeries, lineOpt('#34d399', {lastValueVisible: true, priceFormat: {type: 'volume'}}), 6);
       SUBS.forEach(function (d) { p.sub[d[0]] = el('div', 't-sub hide'); wrap.appendChild(p.sub[d[0]]); });
-      p.marks = LW.createSeriesMarkers(p.candle, []);
+      p.marks = LW.createSeriesMarkers(p.candle, []); p.histMarks = LW.createSeriesMarkers(p.candle, []);
       p.ribMarks = LW.createSeriesMarkers(p.candle, []); p.candle.attachPrimitive(ribbonPrimitive(p));
       p.smc = null; p.smcErr = ''; p.candle.attachPrimitive(smcPrimitive(p));
-      chart.subscribeCrosshairMove(function (param) { p.hover = (param && param.time !== undefined) ? param.time : null; drawLegend(p); });
+      p.candle.attachPrimitive(usPrimitive(p)); p.candle.attachPrimitive(drawPrimitive(p)); drawBind(p);
+      chart.subscribeCrosshairMove(function (param) {
+        p.hover = (param && param.time !== undefined) ? param.time : null; drawLegend(p);
+        if (panes.length > 1 && param && param.sourceEvent) crossSync(p, p.hover);          // the same moment on the other charts
+      });
       if (window.ResizeObserver) { p.ro = new ResizeObserver(function () { placeSubs(p); }); p.ro.observe(box); }
       box.addEventListener('pointerup', function () { setTimeout(function () { placeSubs(p); }, 0); });      // a pane border was perhaps dragged
       panes.push(p);
@@ -340,12 +522,23 @@
     applyShow();
   }
   function placeSubs(p) {                       // each pane's line of values sits at that pane's top left
-    var ps = p.chart.panes(), top = 0;
+    var ps = p.chart.panes(), top = 0, tops = [], hs = [];
     for (var i = 0; i < ps.length; i++) {
       var h = 0; try { h = p.chart.paneSize(i).height; } catch (e) {}
       if (i > 0 && SUBS[i - 1]) { var n = p.sub[SUBS[i - 1][0]]; n.classList.toggle('hide', !state.show[SUBS[i - 1][0]] || h < 16); n.style.top = (top + 3) + 'px'; }
+      tops.push(top); hs.push(h);
       if (h > 0) top += h + 1;
     }
+    usPlace(p, tops, hs);
+  }
+  function crossSync(from, t) {                 // one crosshair, every chart: the bar at or before the same moment
+    panes.forEach(function (q) {
+      if (q === from) return;
+      var bt = t === null ? null : snap(q, t), b = null;
+      if (bt !== null) { for (var i = q.bars.length - 1; i >= 0; i--) { if (q.bars[i].time === bt) { b = q.bars[i]; break; } } }
+      try { if (b) q.chart.setCrosshairPosition(b.close, b.time, q.candle); else q.chart.clearCrosshairPosition(); } catch (e) {}
+      q.hover = b ? b.time : null; drawLegend(q);
+    });
   }
   function perpNote(p, k) {                     // what a perpetual pane says when it has nothing to draw, in words
     if (perp.why) return 'NOT SHOWN — ' + perp.why;
@@ -407,6 +600,8 @@
       l4.title = 'The band between EMA ' + rb.fast + ' and EMA ' + rb.slow + ' of the stored closed bars. BUY / SELL is printed on the closed bar where it turns; a later candle never moves it. A turn with fewer than ' + rb.settle + ' bars read before it, or at a hole, gets no label. No test of this rule has been run; display only.';
       p.legend.appendChild(l4);
     }
+    if (state.type === 'ha') p.legend.appendChild(el('div', 't-dim', 'drawn as HEIKIN ASHI — averaged bars, not traded prices; the numbers above are the real bar'));
+    usLegend(p, sb);
     if (sb) drawSubs(p, b.live ? Object.assign({}, sb, {volume: b.volume}) : sb, m);
   }
   function applyShow() {
@@ -417,18 +612,20 @@
       ribbonMarks(p); p.ribDraw();
       var ps = p.chart.panes();
       SUBS.forEach(function (d) { if (ps[d[1]]) { ps[d[1]].setVisible(!!state.show[d[0]]); ps[d[1]].setStretchFactor(1.4); } });
-      if (ps[0]) ps[0].setStretchFactor(Math.max(5, 4 + nSub));          // the candles keep most of the height
+      for (var ui = SUBS.length + 1; ui < ps.length; ui++) ps[ui].setStretchFactor(1.4);       // a person's own panes
+      if (ps[0]) ps[0].setStretchFactor(Math.max(5, 4 + nSub + Math.max(0, ps.length - SUBS.length - 1)));          // the candles keep most of the height
       p.chart.priceScale('right').applyOptions({scaleMargins: {top: 0.08, bottom: 0.05}});
       placeSubs(p); drawLegend(p);
     });
     document.querySelectorAll('#cht [data-show]').forEach(function (c) { c.checked = !!state.show[c.dataset.show]; });
-    $('cht-ind-n').textContent = document.querySelectorAll('#cht-ind-menu [data-show]:checked').length;
+    $('cht-ind-n').textContent = document.querySelectorAll('#cht-ind-menu [data-show]:checked').length + state.us.length;
     drawPlan();
     setTimeout(function () { panes.forEach(placeSubs); }, 60);
   }
   function setAll(p) {
     var all = allBars(p);
-    p.candle.setData(all.map(ohlc));
+    p.candle.setData(state.type === 'ha' ? haOf(all) : all.map(ohlc));
+    if (p.alt) p.alt.setData(all.map(altPoint));
     p.volume.setData(all.filter(function (b) { return b.volume !== null && b.volume !== undefined; }).map(volPoint));
     p.drawnLast = all.length ? all[all.length - 1].time : null;
     p.stream.forEach(function (b) { b.dirty = false; });
@@ -671,7 +868,8 @@
       var dirty = p.stream.filter(function (b) { return b.dirty; });
       if (dirty.length) {
         if (p.drawnLast === null || dirty.some(function (b) { return b.time < p.drawnLast; })) setAll(p);
-        else dirty.forEach(function (b) { p.candle.update(ohlc(b)); p.volume.update(volPoint(b)); p.drawnLast = b.time; b.dirty = false; });
+        else if (state.type === 'ha') setAll(p);                       // an averaged bar depends on the bar before it: drawn again whole
+        else dirty.forEach(function (b) { p.candle.update(ohlc(b)); if (p.alt) p.alt.update(altPoint(b)); p.volume.update(volPoint(b)); p.drawnLast = b.time; b.dirty = false; });
         if (p.hover === null) drawLegend(p);
       }
       if (p.headDirty) { p.headDirty = false; paneHead(p); }
@@ -698,6 +896,11 @@
       px.textContent = has ? fmt(last.close, d) : '—'; px.className = 't-px dim';
       sub.textContent = (has ? 'this is the LAST STORED CLOSE, not a live price' : 'no price') + (live.why ? ' · no live price: ' + live.why : st === 'CONNECTING' || st === 'RECONNECTING' ? ' · the stream is not connected yet' : '');
     }
+    sub.parentNode.title = sub.textContent + '\n' + lc.textContent;      // the whole of both, when the row has no room for them
+    var cg = $('cht-chg'), wr = null; WL.rows.forEach(function (x) { if (x.symbol === state.symbol) wr = x; });
+    var wv = wr ? wlVal(wr) : null;
+    if (wv && wv.chg !== null && wv.chg !== undefined) { cg.textContent = (wv.chg >= 0 ? '+' : '') + wv.chg.toFixed(2) + '% 24h' + (wv.live ? '' : ' · scan'); cg.className = 't-num t-small ' + (wv.chg >= 0 ? 't-up' : 't-down'); }
+    else { cg.textContent = '\u00a0'; cg.className = 't-num t-small t-dim'; }
     if (lastOk === null && !data) { ch.textContent = 'NOT READ YET'; ch.className = 't-chip'; }
     else if (st === 'LIVE') { ch.textContent = '● LIVE'; ch.className = 't-chip live'; ch.title = 'messages are arriving from the stream; the newest came ' + Math.round((Date.now() - live.last) / 1000) + ' s ago (this browser\'s clock)'; }
     else if (st === 'STALE') { ch.textContent = 'STALE · no message for ' + Math.round((Date.now() - live.last) / 1000) + 's'; ch.className = 't-chip warn'; ch.title = 'the price shown is the last one received; it is not current'; }
@@ -752,6 +955,17 @@
         }
       }
       p.marks.setMarkers(marks);
+      // v5.299 — where each of this pair's newest stored signals QUALIFIED, with its paper result when it has one (as stored)
+      var hist = [];
+      if (state.show.hist && data && data.plans && p.bars.length && data.plans.symbol === p.sym) data.plans.signals.forEach(function (s) {
+        var bt = snap(p, s.qualified_time); if (bt === null) return;
+        var buy = s.direction === 'BUY', r = s.result_r;
+        hist.push({time: bt, position: buy ? 'belowBar' : 'aboveBar', shape: 'circle', size: 0.8,
+          color: r === null || r === undefined ? '#94a3b8' : r > 0.05 ? '#34d399' : r < -0.05 ? '#fb7185' : '#94a3b8',
+          text: (s.direction || '') + (r === null || r === undefined ? ' ' + (s.status || '') : ' ' + (r > 0 ? '+' : '') + r.toFixed(2) + 'R')});
+      });
+      hist.sort(function (a, b) { return a.time - b.time; });
+      p.histMarks.setMarkers(hist);
     });
     renderPlans(pk);
   }
@@ -984,7 +1198,7 @@
         data = d; lastOk = d.as_of; readAt = Date.now();
         if (d.symbol && d.symbol !== state.symbol) { state.symbol = d.symbol; $('cht-symbol').value = d.symbol; }
         panes.forEach(function (p) { fillPane(p, d.charts[p.tf] || {symbol: d.symbol, candles: [], n: 0, gaps: 0, freshness: {state: 'UNKNOWN'}, error: 'no answer for ' + p.tf}, fit); });
-        drawPlan(); markWl(); save(); liveSync(); loadSmc(); loadPerp();
+        drawPlan(); markWl(); save(); liveSync(); loadSmc(); loadPerp(); loadUs(); loadSide(); drawNote(); panes.forEach(function (p) { p.drawDraw(); });
         setRead(true, 'stored bars read ' + hhmm(d.as_of).slice(11) + ' (server clock)');
         document.title = state.symbol + ' · Crypto Hunter Terminal';
         try { history.replaceState(null, '', PREFIX + '/terminal?symbol=' + encodeURIComponent(state.symbol) + '&tf=' + encodeURIComponent(state.tf)); } catch (e) {}
@@ -1065,7 +1279,7 @@
   }
   function wlRows() {
     var f = ($('cht-wl-filter').value || '').toUpperCase(), k = state.wlSort.k, d = state.wlSort.d;
-    var rows = WL.rows.filter(function (r) { return !f || r.symbol.indexOf(f) >= 0; });
+    var rows = WL.rows.filter(function (r) { return (!f || r.symbol.indexOf(f) >= 0) && (!state.favOnly || state.favs[r.symbol]); });
     if (k === 'rank') return rows;
     var key = function (r) { var v = wlVal(r); return k === 'symbol' ? r.symbol : k === 'last' ? v.last : k === 'chg' ? v.chg : v.vol; };
     return rows.slice().sort(function (a, b) {
@@ -1083,9 +1297,15 @@
       var on = state.wlSort.k === b.dataset.sort; b.classList.toggle('on', on);
       b.textContent = b.textContent.replace(/ [▲▼]$/, '') + (on ? (state.wlSort.d > 0 ? ' ▲' : ' ▼') : '');
     });
+    $('cht-wl-fav').classList.toggle('on', state.favOnly); $('cht-wl-fav').style.color = state.favOnly ? '#f5b301' : '';
     if (!WL.rows.length) { host.appendChild(el('div', 'text-slate-500', 'Nothing is listed. Type a pair above to chart its stored candles.')); wlDetail(); wlChip(); return; }
-    wlRows().forEach(function (r) {
+    var shownRows = wlRows();
+    if (!shownRows.length) host.appendChild(el('div', 'text-slate-500', state.favOnly ? 'No starred pair matches. Click a ☆ in the list to star a pair, or switch “★ only” off.' : 'No pair matches the filter.'));
+    shownRows.forEach(function (r) {
       var b = el('button', 't-wl-row cht-wl-row'); b.type = 'button'; b.dataset.symbol = r.symbol;
+      var star = el('span', 't-star' + (state.favs[r.symbol] ? ' on' : ''), state.favs[r.symbol] ? '★' : '☆'); star.title = 'star this pair (kept in this browser)';
+      star.addEventListener('click', function (ev) { ev.stopPropagation(); if (state.favs[r.symbol]) delete state.favs[r.symbol]; else state.favs[r.symbol] = 1; save(); renderWl(); });
+      b.appendChild(star);
       var sym = el('span', 't-wl-sym'), dot = el('span', 't-dot ' + (DOT[r.status] || ''));
       sym.appendChild(dot); sym.appendChild(el('span', null, r.symbol));
       if (r.direction === 'BUY' || r.direction === 'SELL') { var dn = el('span', r.direction === 'BUY' ? 't-up' : 't-down', r.direction); dn.style.cssText = 'font-size:9px;font-weight:700;flex:none'; dn.title = 'the direction of the scan\'s plan, not the price change'; sym.appendChild(dn); }
@@ -1144,14 +1364,18 @@
   function loadStrip() {
     return fetch(PREFIX + '/terminal/strip', {credentials: 'same-origin', cache: 'no-store'}).then(function (r) { if (r.redirected || !r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(function (html) {
-        var n = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-ch-strip]');
-        if (!n) throw new Error('not the strip');
+        var doc = new DOMParser().parseFromString(html, 'text/html'), n = doc.querySelector('[data-ch-strip]'), ln = doc.querySelector('[data-ch-stripline]');
+        if (!n || !ln) throw new Error('not the strip');
         var host = $('cht-status'); clear(host); host.appendChild(document.importNode(n, true)); stripAt = Date.now();
+        var lh = $('cht-sline'); clear(lh); lh.appendChild(document.importNode(ln, true));      // the one-line status is the same reading, never an older one
       })
       .catch(function () {       // what is shown is the EARLIER reading, and it says so
         var host = $('cht-status'), n = host.querySelector('[data-strip-old]');
         if (!n) { n = el('div', 'text-[11px] font-semibold text-amber-400'); n.dataset.stripOld = '1'; n.style.marginBottom = '6px'; host.appendChild(n); }
         n.textContent = 'STATUS NOT READ AGAIN — the line above is the reading of ' + new Date(stripAt).toISOString().slice(11, 16) + 'Z';
+        var lh = $('cht-sline'), o = lh.querySelector('[data-strip-old]');
+        if (!o) { o = el('b', 'text-amber-400'); o.dataset.stripOld = '1'; o.style.marginLeft = '8px'; lh.appendChild(o); }
+        o.textContent = 'NOT READ AGAIN — reading of ' + new Date(stripAt).toISOString().slice(11, 16) + 'Z';
       });
   }
   function pickSymbol(s) {
@@ -1166,6 +1390,7 @@
   function inPrefix(path) { return path === PREFIX || path.indexOf(PREFIX + '/') === 0; }
   function openPanel(url, push) {
     var panel = document.getElementById('cht-panel'), title = document.getElementById('cht-panel-title');
+    if (!state.panels.toolbox) { state.panels.toolbox = true; markControls(); save(); }       // a page that is asked for is shown
     if (push !== false) trail.push(url);
     document.getElementById('cht-back').classList.toggle('hidden', trail.length < 2);
     document.getElementById('cht-full').href = url;
@@ -1222,13 +1447,25 @@
 
   // ── controls ───────────────────────────────────────────────────────────
   function markControls() {
-    document.querySelectorAll('#cht .cht-tf').forEach(function (b) { b.classList.toggle('on', state.layout === '1' && b.dataset.tf === state.tf); b.disabled = state.layout === '4'; });
+    document.querySelectorAll('#cht .cht-tf').forEach(function (b) { b.classList.toggle('on', state.layout !== '4' && b.dataset.tf === state.tf); b.disabled = state.layout === '4'; });
     document.querySelectorAll('#cht .cht-layout').forEach(function (b) { b.classList.toggle('on', b.dataset.layout === state.layout); });
     document.querySelectorAll('#cht [data-scale]').forEach(function (b) { b.classList.toggle('on', !!state.scale[b.dataset.scale]); });
     document.querySelectorAll('#cht [data-panel]').forEach(function (b) { b.classList.toggle('on', !!state.panels[b.dataset.panel]); });
-    var ids = {status: 'cht-status', watch: 'cht-watch', side: 'cht-side', toolbox: 'cht-toolbox'};
+    var ids = {status: 'cht-status', watch: 'cht-watch', side: 'cht-side'}, desk = !mq.matches;
     // On a phone the four views at the bottom of the screen decide what is shown; the desktop panel buttons do not apply there.
-    Object.keys(ids).forEach(function (k) { $(ids[k]).classList.toggle('hide', !mq.matches && !state.panels[k]); });
+    Object.keys(ids).forEach(function (k) { $(ids[k]).classList.toggle('hide', desk && !state.panels[k]); });
+    $('cht-smcbar').classList.toggle('hide', !state.panels.smc && !smcOn());                 // the row is on the screen whenever a study of it is drawn
+    $('cht-smc-row').checked = !!state.panels.smc || smcOn();
+    $('cht-toolbox').classList.toggle('collapsed', desk && !state.panels.toolbox);            // closed = its row of tabs only
+    $('cht-split-dock').classList.toggle('hide', !desk || !state.panels.toolbox);
+    $('cht-dock-toggle').textContent = state.panels.toolbox ? '▾' : '▴';
+    $('cht-right').classList.toggle('hide', desk && !state.panels.watch && !state.panels.side);
+    $('cht-split-right').classList.toggle('hide', !desk || (!state.panels.watch && !state.panels.side));
+    $('cht-split-watch').classList.toggle('hide', !desk || !state.panels.watch || !state.panels.side);
+    $('cht-type').value = state.type;
+    document.querySelectorAll('#cht-stabs [data-stab]').forEach(function (b) { b.classList.toggle('on', b.dataset.stab === state.stab); });
+    ['plans', 'details', 'perf'].forEach(function (k) { $('cht-stab-' + k).classList.toggle('hide', k !== state.stab); });
+    sizeApply();
     document.querySelectorAll('#cht-mnav [data-mview]').forEach(function (b) { b.classList.toggle('on', b.dataset.mview === state.mview); });
     $('cht-bars').value = String(state.bars);
     $('cht-fullbtn').classList.toggle('on', root.classList.contains('full'));
@@ -1265,7 +1502,12 @@
     state.scale[k] = k === 'auto' && panes.length ? !panes[0].chart.priceScale('right').options().autoScale : !state.scale[k];
     applyScale();
   }); });
-  document.querySelectorAll('#cht [data-panel]').forEach(function (b) { b.addEventListener('click', function () { state.panels[b.dataset.panel] = !state.panels[b.dataset.panel]; markControls(); save(); wlSync(); }); });
+  document.querySelectorAll('#cht [data-panel]').forEach(function (b) { b.addEventListener('click', function () {
+    var k = b.dataset.panel; state.panels[k] = !state.panels[k]; markControls(); save(); wlSync();
+    if (k === 'toolbox' && state.panels.toolbox) dockOpen();
+    if (k === 'side' && state.panels.side) loadSide();
+    setTimeout(function () { panes.forEach(placeSubs); }, 80);
+  }); });
   document.querySelectorAll('#cht-mnav [data-mview]').forEach(function (b) { b.addEventListener('click', function () { setMview(b.dataset.mview); }); });
   document.querySelectorAll('#cht-wl-cols [data-sort]').forEach(function (b) { b.addEventListener('click', function () {
     var k = b.dataset.sort, cur = state.wlSort;          // first click: the natural way for the column; second: the other way; third: the scan's own order
@@ -1279,18 +1521,26 @@
   $('cht-unfull').addEventListener('click', function () { root.classList.remove('full'); markControls(); });
   $('cht-reset').addEventListener('click', function () {
     state.panels = Object.assign({}, PANELS0); state.scale = Object.assign({}, SCALE0); state.show = Object.assign({}, SHOW0); state.layout = '1'; state.bars = 300; state.smc = {}; state.smcHist = false;
-    state.wlSort = {k: 'rank', d: 1}; root.classList.remove('full'); save(); rebuild(); renderWl(); wlSync();
+    state.type = 'candles'; state.sizes = {}; state.stab = 'plans'; state.us = []; state.favOnly = false; state.drawHide = false;      // drawings, stars and saved layouts are kept
+    state.wlSort = {k: 'rank', d: 1}; root.classList.remove('full'); save(); rebuild(); renderWl(); wlSync(); usRender(); moreMenu.classList.add('hide');
   });
-  document.querySelectorAll('#cht [data-smc]').forEach(function (b) { b.addEventListener('click', function () { state.smc[b.dataset.smc] = !state.smc[b.dataset.smc]; save(); loadSmc(); }); });
-  document.querySelectorAll('#cht [data-smc-all]').forEach(function (b) { b.addEventListener('click', function () { SMC.forEach(function (d) { state.smc[d[0]] = b.dataset.smcAll === '1'; }); save(); loadSmc(); }); });
+  document.querySelectorAll('#cht [data-smc]').forEach(function (b) { b.addEventListener('click', function () { state.smc[b.dataset.smc] = !state.smc[b.dataset.smc]; save(); loadSmc(); markControls(); }); });
+  document.querySelectorAll('#cht [data-smc-all]').forEach(function (b) { b.addEventListener('click', function () { SMC.forEach(function (d) { state.smc[d[0]] = b.dataset.smcAll === '1'; }); save(); loadSmc(); markControls(); }); });
+  $('cht-smc-row').addEventListener('change', function () { state.panels.smc = $('cht-smc-row').checked; if (!state.panels.smc) { state.smc = {}; loadSmc(); } markControls(); save(); });
   $('cht-smc-hist').addEventListener('change', function () { state.smcHist = $('cht-smc-hist').checked; save(); panes.forEach(function (p) { p.smcDraw(); }); smcBar(); });
   var indBtn = $('cht-ind-btn'), indMenu = $('cht-ind-menu');
   indBtn.addEventListener('click', function (ev) { ev.stopPropagation(); indMenu.classList.toggle('hide'); });
   indMenu.addEventListener('click', function (ev) { ev.stopPropagation(); });
-  document.addEventListener('click', function () { indMenu.classList.add('hide'); });
+  var moreBtn = $('cht-more-btn'), moreMenu = $('cht-more-menu');
+  moreBtn.addEventListener('click', function (ev) { ev.stopPropagation(); indMenu.classList.add('hide'); moreMenu.classList.toggle('hide'); wsRender(); });
+  moreMenu.addEventListener('click', function (ev) { ev.stopPropagation(); });
+  indBtn.addEventListener('click', function () { moreMenu.classList.add('hide'); usRender(); });
+  document.addEventListener('click', function () { indMenu.classList.add('hide'); moreMenu.classList.add('hide'); ctxClose(); });
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape') return;
-    if (!indMenu.classList.contains('hide')) indMenu.classList.add('hide');
+    if (!$('cht-search').classList.contains('hide')) searchClose();
+    else if (!indMenu.classList.contains('hide') || !moreMenu.classList.contains('hide')) { indMenu.classList.add('hide'); moreMenu.classList.add('hide'); }
+    else if (drawEscape()) { /* a tool or a choice was left */ }
     else if (root.classList.contains('full')) { root.classList.remove('full'); markControls(); }
   });
   var symInput = $('cht-symbol');
@@ -1299,10 +1549,19 @@
   $('cht-wl-filter').addEventListener('input', renderWl);
   $('cht-refresh').addEventListener('click', function () { load(false); loadWl(); loadStrip(); });
 
-  markControls(); buildPanes(); renderWl(); wlSync(); renderTop(); smcBar(); load(true);
-  var start = null;
-  document.querySelectorAll('#cht-tabs .cht-tab').forEach(function (b) { if (b.dataset.key === (state.tab || 'cards')) start = b; });
-  if (start) openPanel(start.dataset.url);
+  {% include "dash/cryptohunter/_terminal_studies.js" %}
+  {% include "dash/cryptohunter/_terminal_draw.js" %}
+  {% include "dash/cryptohunter/_terminal_panels.js" %}
+
+  markControls(); buildPanes(); renderWl(); wlSync(); renderTop(); smcBar(); usRender(); load(true);
+  // The bottom panel reads its page when it is opened, not before (a closed panel asks the server for nothing).
+  function dockOpen() {
+    if (trail.length) return;
+    var start = null;
+    document.querySelectorAll('#cht-tabs .cht-tab').forEach(function (b) { if (b.dataset.key === (state.tab || 'cards')) start = b; });
+    if (start) openPanel(start.dataset.url);
+  }
+  if (state.panels.toolbox || mq.matches) dockOpen();
   // The stored bars change at most once per five minutes: one reading a minute while the screen is looked at.
   setInterval(function () { if (!document.hidden) { load(false); loadWl(); loadStrip(); } }, 60000);
   // Once a second: the clock, the age of the last close, and whether the stream has gone quiet.
@@ -1312,7 +1571,7 @@
     else { load(false); loadWl(); loadStrip(); }
     wlSync();
   });
-  if (mq.addEventListener) mq.addEventListener('change', function () { markControls(); wlSync(); setTimeout(function () { panes.forEach(placeSubs); }, 80); });
+  if (mq.addEventListener) mq.addEventListener('change', function () { markControls(); wlSync(); if (mq.matches) dockOpen(); setTimeout(function () { panes.forEach(placeSubs); }, 80); });
 })();
 </script>
 </body>

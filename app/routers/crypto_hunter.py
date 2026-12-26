@@ -310,18 +310,19 @@ def terminal_page(request: Request, db: Session = Depends(get_db), user: User = 
     symbol = clean_symbol(p.get("symbol", "")) or (symbol_of_signal(db, signal_id) if signal_id else "") or (wl["rows"][0]["symbol"] if wl["rows"] else WITNESSES[0])
     tf = p.get("tf") if p.get("tf") in TIMEFRAMES else "15m"
     from cryptohunter.terminal import live_addresses
+    from cryptohunter.terminal_studies import MAX_ITEMS, catalogue
 
     ws_url, rest_url = live_addresses()
     return _page(request, db, user, "terminal", "ch_terminal", wl=wl, symbol=symbol, tf=tf, signal_id=signal_id, timeframes=TIMEFRAMES, tabs=TERMINAL_TABS,
                  indicators=INDICATORS, atr_period=ATR_PERIOD, ws_url=ws_url, rest_url=rest_url, smc_studies=SMC_STUDIES, rsi_period=RSI_PERIOD, rvol_base=RVOL_BASE,
-                 studies=STUDIES, perp_url=perp_address())
+                 studies=STUDIES, perp_url=perp_address(), study_kinds=catalogue(), study_max=MAX_ITEMS)
 
 
 @router.get(PREFIX + "/terminal/strip", response_class=HTMLResponse)
 def terminal_strip(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     """The status strip alone (service · scan · market data · book · config), so the terminal can read it AGAIN while it
     stays open: a status read once at page load is not a statement about now (v5.298). Read-only."""
-    return templates.TemplateResponse(request, "dash/cryptohunter/_strip.html", {"user": user, **_strip(db, _now())}, headers={"Cache-Control": "no-store"})
+    return templates.TemplateResponse(request, "dash/cryptohunter/_terminal_strip.html", {"user": user, **_strip(db, _now())}, headers={"Cache-Control": "no-store"})
 
 
 @router.get(PREFIX + "/terminal/data")
@@ -361,6 +362,43 @@ def terminal_watchlist(request: Request, db: Session = Depends(get_db), user: Us
     from cryptohunter.terminal import watchlist
 
     return JSONResponse({"as_of": _now().isoformat(), "executable": False, **watchlist(db, _now())}, headers={"Cache-Control": "no-store"})
+
+
+# v5.299 — three more readings for the terminal. GET only, read-only, display only: nothing is stored and no rule reads an answer.
+
+@router.get(PREFIX + "/terminal/studies")
+def terminal_studies(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """The studies a person added himself (a moving average of his own length, Supertrend, Ichimoku, ADX ...), computed
+    on the stored closed bars the chart draws. The request is bounded and an item that cannot be read answers with its
+    own error (`terminal_studies.parse_spec`)."""
+    from cryptohunter.terminal import DEFAULT_BARS, clean_symbol
+    from cryptohunter.terminal_studies import studies
+
+    p = request.query_params
+    try:
+        bars = int(p.get("bars") or DEFAULT_BARS)
+    except ValueError:
+        bars = DEFAULT_BARS
+    return JSONResponse(studies(db, clean_symbol(p.get("symbol", "")), p.get("tf") or "15m", _now(), bars, (p.get("spec") or "")[:800]),
+                        headers={"Cache-Control": "no-store"})
+
+
+@router.get(PREFIX + "/terminal/overview")
+def terminal_overview(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """One pair on every stored timeframe at once, and its moves over fixed spans of stored closed bars. No total, no verdict."""
+    from cryptohunter.terminal import clean_symbol
+    from cryptohunter.terminal_panels import overview
+
+    return JSONResponse(overview(db, clean_symbol(request.query_params.get("symbol", "")), _now()), headers={"Cache-Control": "no-store"})
+
+
+@router.get(PREFIX + "/terminal/performance")
+def terminal_performance(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """The Performance page's own numbers and the running sum of R of the resolved paper signals. Evidence, not a ranking."""
+    from cryptohunter.terminal import clean_symbol
+    from cryptohunter.terminal_panels import performance_panel
+
+    return JSONResponse(performance_panel(db, _now(), clean_symbol(request.query_params.get("symbol", ""))), headers={"Cache-Control": "no-store"})
 
 
 # ── admin ───────────────────────────────────────────────────────────────

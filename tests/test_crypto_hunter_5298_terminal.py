@@ -245,11 +245,12 @@ def test_full_screen_always_has_a_way_back_on_the_screen():
     """His report of 25 Dec: "click full-screen then can not have button to old screen". Full screen hides the top bar,
     which held the only button; a phone has no Esc key. The way out is a button in the row full screen KEEPS. (SOURCE.)"""
     src = TEMPLATE.read_text()
-    hidden = src.split("#cht.full .t-top,")[1].split("{")[0]
-    assert ".t-tools" not in hidden                                                       # the tool row stays in full screen
-    row = src.split('<div class="t-tools">')[1].split('<div class="t-tools" id="cht-smcbar"')[0]
-    assert 'id="cht-unfull"' in row and "Exit full screen" in row
-    assert "#cht.full .t-onlyfull { display: inline-block;" in src
+    # v5.299: the tool row moved under the chart and the TOP BAR is the row full screen keeps; the button lives there.
+    hidden = src.split("#cht.full .t-info,")[1].split("{")[0]
+    assert ".t-top" not in hidden and "#cht-unfull" not in hidden                         # the top bar stays in full screen
+    bar = src.split('<header class="t-top">')[1].split("</header>")[0]
+    assert 'id="cht-unfull"' in bar and "Exit full screen" in bar
+    assert "#cht.full .t-onlyfull { display: inline-flex;" in src and ".t-onlyfull { display: none; }" in src
     assert "$('cht-unfull').addEventListener('click', function () { root.classList.remove('full'); markControls(); });" in src
 
 

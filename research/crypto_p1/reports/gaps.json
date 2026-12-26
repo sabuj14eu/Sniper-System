@@ -1,0 +1,1035 @@
+{
+ "study": "gaps",
+ "version": "p1-gaps-v1",
+ "generated_utc": "2026-12-26T17:27:35Z",
+ "search_period": "2020-09-01 00:00 UTC .. 2025-08-31 23:59 UTC",
+ "holdout": "FINAL HOLDOUT 2025-09..2026-11 NOT READ",
+ "markets": {
+  "SPOT": {
+   "market": "spot",
+   "pairs": {
+    "BTCUSDT": {
+     "not_listed_yet_minutes": 0,
+     "first_bar_utc": "2020-09-01 00:00",
+     "holes": [
+      {
+       "start_utc": "2020-11-30 06:00",
+       "minutes": 60,
+       "minutes_missing_on_all_pairs": 60,
+       "class": "EXCHANGE HALT",
+       "close_before": 18520.47,
+       "open_after": 18520.27,
+       "step_pct": -0.0010798862015960048,
+       "step_in_median_ranges": 0.011148272017877476
+      },
+      {
+       "start_utc": "2020-12-21 14:10",
+       "minutes": 230,
+       "minutes_missing_on_all_pairs": 230,
+       "class": "EXCHANGE HALT",
+       "close_before": 22646.53,
+       "open_after": 22693.65,
+       "step_pct": 0.2080671961664883,
+       "step_in_median_ranges": 1.5143821308052612
+      },
+      {
+       "start_utc": "2020-12-25 02:00",
+       "minutes": 60,
+       "minutes_missing_on_all_pairs": 60,
+       "class": "EXCHANGE HALT",
+       "close_before": 23597.21,
+       "open_after": 23597.2,
+       "step_pct": -4.237789127782178e-05,
+       "step_in_median_ranges": 0.0003667705849403571
+      },
+      {
+       "start_utc": "2021-02-11 03:41",
+       "minutes": 79,
+       "minutes_missing_on_all_pairs": 79,
+       "class": "EXCHANGE HALT",
+       "close_before": 44582.07,
+       "open_after": 44583.71,
+       "step_pct": 0.003678608911608227,
+       "step_in_median_ranges": 0.020914365873868516
+      },
+      {
+       "start_utc": "2021-03-06 02:00",
+       "minutes": 90,
+       "minutes_missing_on_all_pairs": 90,
+       "class": "EXCHANGE HALT",
+       "close_before": 48647.38,
+       "open_after": 48647.37,
+       "step_pct": -2.0556091601975914e-05,
+       "step_in_median_ranges": 0.00012302392808957776
+      },
+      {
+       "start_utc": "2021-04-20 02:00",
+       "minutes": 150,
+       "minutes_missing_on_all_pairs": 150,
+       "class": "EXCHANGE HALT",
+       "close_before": 54764.12,
+       "open_after": 54764.13,
+       "step_pct": 1.8260130893660502e-05,
+       "step_in_median_ranges": 0.0001208605268885801
+      },
+      {
+       "start_utc": "2021-04-25 04:01",
+       "minutes": 284,
+       "minutes_missing_on_all_pairs": 284,
+       "class": "EXCHANGE HALT",
+       "close_before": 49683.94,
+       "open_after": 49683.95,
+       "step_pct": 2.012722822457581e-05,
+       "step_in_median_ranges": 0.00014719952888439124
+      },
+      {
+       "start_utc": "2021-08-13 02:00",
+       "minutes": 270,
+       "minutes_missing_on_all_pairs": 270,
+       "class": "EXCHANGE HALT",
+       "close_before": 44847.26,
+       "open_after": 44847.27,
+       "step_pct": 2.2297906259515765e-05,
+       "step_in_median_ranges": 0.00020100502502032785
+      },
+      {
+       "start_utc": "2021-09-29 07:00",
+       "minutes": 120,
+       "minutes_missing_on_all_pairs": 120,
+       "class": "EXCHANGE HALT",
+       "close_before": 42450.25,
+       "open_after": 42442.0,
+       "step_pct": -0.019434514519938044,
+       "step_in_median_ranges": 0.16592920353981913
+      },
+      {
+       "start_utc": "2023-03-24 12:40",
+       "minutes": 80,
+       "minutes_missing_on_all_pairs": 80,
+       "class": "EXCHANGE HALT",
+       "close_before": 28080.0,
+       "open_after": 28079.99,
+       "step_pct": -3.561253560683508e-05,
+       "step_in_median_ranges": 0.0005745475437172601
+      }
+     ],
+     "by_class": {
+      "EXCHANGE HALT": {
+       "holes": 10,
+       "minutes": 1423
+      }
+     },
+     "missing_minutes": 1423,
+     "gap_population": {
+      "pairs_compared": 2626567,
+      "above_1x": 166,
+      "above_3x": 25,
+      "above_10x": 6,
+      "largest_in_median_ranges": 66.99999998653948,
+      "share_above_1x": 6.320036762816254e-05,
+      "by_year": {
+       "2020": {
+        "pairs_compared": 172977,
+        "above_1x": 27,
+        "above_3x": 1,
+        "median_range_pct_of_price": 0.07624428287010167
+       },
+       "2021": {
+        "pairs_compared": 524950,
+        "above_1x": 62,
+        "above_3x": 4,
+        "median_range_pct_of_price": 0.1155018492237237
+       },
+       "2022": {
+        "pairs_compared": 525949,
+        "above_1x": 17,
+        "above_3x": 1,
+        "median_range_pct_of_price": 0.07857090714833462
+       },
+       "2023": {
+        "pairs_compared": 525868,
+        "above_1x": 38,
+        "above_3x": 16,
+        "median_range_pct_of_price": 0.03594514379062872
+       },
+       "2024": {
+        "pairs_compared": 525949,
+        "above_1x": 15,
+        "above_3x": 0,
+        "median_range_pct_of_price": 0.055418553469352365
+       },
+       "2025": {
+        "pairs_compared": 350874,
+        "above_1x": 7,
+        "above_3x": 3,
+        "median_range_pct_of_price": 0.04210372498419362
+       }
+      }
+     }
+    },
+    "ETHUSDT": {
+     "not_listed_yet_minutes": 0,
+     "first_bar_utc": "2020-09-01 00:00",
+     "holes": [
+      {
+       "start_utc": "2020-11-30 06:00",
+       "minutes": 60,
+       "minutes_missing_on_all_pairs": 60,
+       "class": "EXCHANGE HALT",
+       "close_before": 582.77,
+       "open_after": 582.8,
+       "step_pct": 0.005147828474350553,
+       "step_in_median_ranges": 0.04477611940293949
+      },
+      {
+       "start_utc": "2020-12-21 14:09",
+       "minutes": 231,
+       "minutes_missing_on_all_pairs": 230,
+       "class": "EXCHANGE HALT + PAIR HOLE",
+       "close_before": 608.31,
+       "open_after": 609.84,
+       "step_pct": 0.25151649652316854,
+       "step_in_median_ranges": 1.8888888888891229
+      },
+      {
+       "start_utc": "2020-12-25 02:00",
+       "minutes": 60,
+       "minutes_missing_on_all_pairs": 60,
+       "class": "EXCHANGE HALT",
+       "close_before": 611.8,
+       "open_after": 611.64,
+       "step_pct": -0.02615233736514681,
+       "step_in_median_ranges": 0.1777777777777469
+      },
+      {
+       "start_utc": "2021-02-11 03:41",
+       "minutes": 79,
+       "minutes_missing_on_all_pairs": 79,
+       "class": "EXCHANGE HALT",
+       "close_before": 1721.86,
+       "open_after": 1721.7,
+       "step_pct": -0.009292276956306232,
+       "step_in_median_ranges": 0.047477744807080016
+      },
+      {
+       "start_utc": "2021-03-06 02:00",
+       "minutes": 90,
+       "minutes_missing_on_all_pairs": 90,
+       "class": "EXCHANGE HALT",
+       "close_before": 1534.7,
+       "open_after": 1534.62,
+       "step_pct": -0.005212745161930971,
+       "step_in_median_ranges": 0.027397260274027002
+      },
+      {
+       "start_utc": "2021-04-20 02:00",
+       "minutes": 150,
+       "minutes_missing_on_all_pairs": 150,
+       "class": "EXCHANGE HALT",
+       "close_before": 2096.73,
+       "open_after": 2097.56,
+       "step_pct": 0.03958544972409071,
+       "step_in_median_ranges": 0.1957547169811145
+      },
+      {
+       "start_utc": "2021-04-25 04:01",
+       "minutes": 284,
+       "minutes_missing_on_all_pairs": 284,
+       "class": "EXCHANGE HALT",
+       "close_before": 2193.43,
+       "open_after": 2193.33,
+       "step_pct": -0.004559069585074931,
+       "step_in_median_ranges": 0.01996007984030215
+      },
+      {
+       "start_utc": "2021-08-13 02:00",
+       "minutes": 270,
+       "minutes_missing_on_all_pairs": 270,
+       "class": "EXCHANGE HALT",
+       "close_before": 3088.22,
+       "open_after": 3088.23,
+       "step_pct": 0.00032381112745265164,
+       "step_in_median_ranges": 0.002132196162093425
+      },
+      {
+       "start_utc": "2021-09-29 07:00",
+       "minutes": 120,
+       "minutes_missing_on_all_pairs": 120,
+       "class": "EXCHANGE HALT",
+       "close_before": 2928.33,
+       "open_after": 2927.06,
+       "step_pct": -0.043369428991950426,
+       "step_in_median_ranges": 0.2565656565656623
+      },
+      {
+       "start_utc": "2023-03-24 12:40",
+       "minutes": 80,
+       "minutes_missing_on_all_pairs": 80,
+       "class": "EXCHANGE HALT",
+       "close_before": 1789.52,
+       "open_after": 1789.51,
+       "step_pct": -0.0005588090661177805,
+       "step_in_median_ranges": 0.007812499999993061
+      }
+     ],
+     "by_class": {
+      "EXCHANGE HALT": {
+       "holes": 9,
+       "minutes": 1193
+      },
+      "EXCHANGE HALT + PAIR HOLE": {
+       "holes": 1,
+       "minutes": 231
+      }
+     },
+     "missing_minutes": 1424,
+     "gap_population": {
+      "pairs_compared": 2626566,
+      "above_1x": 175,
+      "above_3x": 17,
+      "above_10x": 0,
+      "largest_in_median_ranges": 8.0,
+      "share_above_1x": 6.662691895044709e-05,
+      "by_year": {
+       "2020": {
+        "pairs_compared": 172976,
+        "above_1x": 9,
+        "above_3x": 0,
+        "median_range_pct_of_price": 0.10493179433368102
+       },
+       "2021": {
+        "pairs_compared": 524950,
+        "above_1x": 48,
+        "above_3x": 4,
+        "median_range_pct_of_price": 0.14358834030023443
+       },
+       "2022": {
+        "pairs_compared": 525949,
+        "above_1x": 16,
+        "above_3x": 2,
+        "median_range_pct_of_price": 0.0998402555910543
+       },
+       "2023": {
+        "pairs_compared": 525868,
+        "above_1x": 84,
+        "above_3x": 10,
+        "median_range_pct_of_price": 0.039306734030753604
+       },
+       "2024": {
+        "pairs_compared": 525949,
+        "above_1x": 12,
+        "above_3x": 1,
+        "median_range_pct_of_price": 0.07107124102230955
+       },
+       "2025": {
+        "pairs_compared": 350874,
+        "above_1x": 6,
+        "above_3x": 0,
+        "median_range_pct_of_price": 0.08879421353255577
+       }
+      }
+     }
+    },
+    "SOLUSDT": {
+     "not_listed_yet_minutes": 0,
+     "first_bar_utc": "2020-09-01 00:00",
+     "holes": [
+      {
+       "start_utc": "2020-11-30 06:00",
+       "minutes": 60,
+       "minutes_missing_on_all_pairs": 60,
+       "class": "EXCHANGE HALT",
+       "close_before": 1.9486,
+       "open_after": 1.9501,
+       "step_pct": 0.07697834342604098,
+       "step_in_median_ranges": 5.0
+      },
+      {
+       "start_utc": "2020-12-21 14:09",
+       "minutes": 231,
+       "minutes_missing_on_all_pairs": 230,
+       "class": "EXCHANGE HALT + PAIR HOLE",
+       "close_before": 1.5186,
+       "open_after": 1.5189,
+       "step_pct": 0.019755037534569142,
+       "step_in_median_ranges": 0.1578947368420868
+      },
+      {
+       "start_utc": "2020-12-25 02:00",
+       "minutes": 60,
+       "minutes_missing_on_all_pairs": 60,
+       "class": "EXCHANGE HALT",
+       "close_before": 1.3808,
+       "open_after": 1.3838,
+       "step_pct": 0.2172653534183004,
+       "step_in_median_ranges": 1.4285714285713833
+      },
+      {
+       "start_utc": "2021-02-11 03:41",
+       "minutes": 79,
+       "minutes_missing_on_all_pairs": 79,
+       "class": "EXCHANGE HALT",
+       "close_before": 8.9489,
+       "open_after": 8.9554,
+       "step_pct": 0.07263462548468597,
+       "step_in_median_ranges": 0.2642276422763708
+      },
+      {
+       "start_utc": "2021-03-06 02:00",
+       "minutes": 90,
+       "minutes_missing_on_all_pairs": 90,
+       "class": "EXCHANGE HALT",
+       "close_before": 12.4959,
+       "open_after": 12.4959,
+       "step_pct": 0.0,
+       "step_in_median_ranges": 0.0
+      },
+      {
+       "start_utc": "2021-04-20 02:00",
+       "minutes": 150,
+       "minutes_missing_on_all_pairs": 150,
+       "class": "EXCHANGE HALT",
+       "close_before": 30.4787,
+       "open_after": 30.443,
+       "step_pct": -0.11713097999586108,
+       "step_in_median_ranges": 0.20743753631608192
+      },
+      {
+       "start_utc": "2021-04-25 04:01",
+       "minutes": 284,
+       "minutes_missing_on_all_pairs": 284,
+       "class": "EXCHANGE HALT",
+       "close_before": 41.2849,
+       "open_after": 41.3079,
+       "step_pct": 0.055710441347795764,
+       "step_in_median_ranges": 0.12483039348708981
+      },
+      {
+       "start_utc": "2021-08-13 02:00",
+       "minutes": 270,
+       "minutes_missing_on_all_pairs": 270,
+       "class": "EXCHANGE HALT",
+       "close_before": 42.253,
+       "open_after": 42.253,
+       "step_pct": 0.0,
+       "step_in_median_ranges": 0.0
+      },
+      {
+       "start_utc": "2021-09-29 07:00",
+       "minutes": 120,
+       "minutes_missing_on_all_pairs": 120,
+       "class": "EXCHANGE HALT",
+       "close_before": 139.34,
+       "open_after": 139.3,
+       "step_pct": -0.0287067604420784,
+       "step_in_median_ranges": 0.12121212121210294
+      },
+      {
+       "start_utc": "2023-02-14 16:39",
+       "minutes": 1,
+       "minutes_missing_on_all_pairs": 0,
+       "class": "PAIR HOLE \u2014 cause NOT KNOWN",
+       "close_before": 21.74,
+       "open_after": 21.74,
+       "step_pct": 0.0,
+       "step_in_median_ranges": 0.0
+      },
+      {
+       "start_utc": "2023-03-24 12:40",
+       "minutes": 80,
+       "minutes_missing_on_all_pairs": 80,
+       "class": "EXCHANGE HALT",
+       "close_before": 21.73,
+       "open_after": 21.73,
+       "step_pct": 0.0,
+       "step_in_median_ranges": 0.0
+      }
+     ],
+     "by_class": {
+      "EXCHANGE HALT": {
+       "holes": 9,
+       "minutes": 1193
+      },
+      "EXCHANGE HALT + PAIR HOLE": {
+       "holes": 1,
+       "minutes": 231
+      },
+      "PAIR HOLE \u2014 cause NOT KNOWN": {
+       "holes": 1,
+       "minutes": 1
+      }
+     },
+     "missing_minutes": 1425,
+     "gap_population": {
+      "pairs_compared": 2617924,
+      "above_1x": 40824,
+      "above_3x": 8902,
+      "above_10x": 3715,
+      "largest_in_median_ranges": 145.99999999969359,
+      "share_above_1x": 0.01559403557933691,
+      "by_year": {
+       "2020": {
+        "pairs_compared": 164336,
+        "above_1x": 37222,
+        "above_3x": 8892,
+        "median_range_pct_of_price": 0.1561169457848568
+       },
+       "2021": {
+        "pairs_compared": 524950,
+        "above_1x": 1989,
+        "above_3x": 9,
+        "median_range_pct_of_price": 0.22108030592734074
+       },
+       "2022": {
+        "pairs_compared": 525949,
+        "above_1x": 1194,
+        "above_3x": 1,
+        "median_range_pct_of_price": 0.14577259475218346
+       },
+       "2023": {
+        "pairs_compared": 525866,
+        "above_1x": 410,
+        "above_3x": 0,
+        "median_range_pct_of_price": 0.11980830670926973
+       },
+       "2024": {
+        "pairs_compared": 525949,
+        "above_1x": 8,
+        "above_3x": 0,
+        "median_range_pct_of_price": 0.12006937341574324
+       },
+       "2025": {
+        "pairs_compared": 350874,
+        "above_1x": 1,
+        "above_3x": 0,
+        "median_range_pct_of_price": 0.11036035414721534
+       }
+      }
+     }
+    }
+   },
+   "halts": [
+    {
+     "start_utc": "2020-11-30 06:00",
+     "minutes": 60,
+     "step": {
+      "BTCUSDT": {
+       "close_before": 18520.47,
+       "open_after": 18520.27,
+       "step_pct": -0.0010798862015960048,
+       "step_in_median_ranges": 0.011148272017877476
+      },
+      "ETHUSDT": {
+       "close_before": 582.77,
+       "open_after": 582.8,
+       "step_pct": 0.005147828474350553,
+       "step_in_median_ranges": 0.04477611940293949
+      },
+      "SOLUSDT": {
+       "close_before": 1.9486,
+       "open_after": 1.9501,
+       "step_pct": 0.07697834342604098,
+       "step_in_median_ranges": 5.0
+      }
+     }
+    },
+    {
+     "start_utc": "2020-12-21 14:10",
+     "minutes": 230,
+     "step": {
+      "BTCUSDT": {
+       "close_before": 22646.53,
+       "open_after": 22693.65,
+       "step_pct": 0.2080671961664883,
+       "step_in_median_ranges": 1.5143821308052612
+      },
+      "ETHUSDT": {
+       "step_pct": null,
+       "step_in_median_ranges": null
+      },
+      "SOLUSDT": {
+       "step_pct": null,
+       "step_in_median_ranges": null
+      }
+     }
+    },
+    {
+     "start_utc": "2020-12-25 02:00",
+     "minutes": 60,
+     "step": {
+      "BTCUSDT": {
+       "close_before": 23597.21,
+       "open_after": 23597.2,
+       "step_pct": -4.237789127782178e-05,
+       "step_in_median_ranges": 0.0003667705849403571
+      },
+      "ETHUSDT": {
+       "close_before": 611.8,
+       "open_after": 611.64,
+       "step_pct": -0.02615233736514681,
+       "step_in_median_ranges": 0.1777777777777469
+      },
+      "SOLUSDT": {
+       "close_before": 1.3808,
+       "open_after": 1.3838,
+       "step_pct": 0.2172653534183004,
+       "step_in_median_ranges": 1.4285714285713833
+      }
+     }
+    },
+    {
+     "start_utc": "2021-02-11 03:41",
+     "minutes": 79,
+     "step": {
+      "BTCUSDT": {
+       "close_before": 44582.07,
+       "open_after": 44583.71,
+       "step_pct": 0.003678608911608227,
+       "step_in_median_ranges": 0.020914365873868516
+      },
+      "ETHUSDT": {
+       "close_before": 1721.86,
+       "open_after": 1721.7,
+       "step_pct": -0.009292276956306232,
+       "step_in_median_ranges": 0.047477744807080016
+      },
+      "SOLUSDT": {
+       "close_before": 8.9489,
+       "open_after": 8.9554,
+       "step_pct": 0.07263462548468597,
+       "step_in_median_ranges": 0.2642276422763708
+      }
+     }
+    },
+    {
+     "start_utc": "2021-03-06 02:00",
+     "minutes": 90,
+     "step": {
+      "BTCUSDT": {
+       "close_before": 48647.38,
+       "open_after": 48647.37,
+       "step_pct": -2.0556091601975914e-05,
+       "step_in_median_ranges": 0.00012302392808957776
+      },
+      "ETHUSDT": {
+       "close_before": 1534.7,
+       "open_after": 1534.62,
+       "step_pct": -0.005212745161930971,
+       "step_in_median_ranges": 0.027397260274027002
+      },
+      "SOLUSDT": {
+       "close_before": 12.4959,
+       "open_after": 12.4959,
+       "step_pct": 0.0,
+       "step_in_median_ranges": 0.0
+      }
+     }
+    },
+    {
+     "start_utc": "2021-04-20 02:00",
+     "minutes": 150,
+     "step": {
+      "BTCUSDT": {
+       "close_before": 54764.12,
+       "open_after": 54764.13,
+       "step_pct": 1.8260130893660502e-05,
+       "step_in_median_ranges": 0.0001208605268885801
+      },
+      "ETHUSDT": {
+       "close_before": 2096.73,
+       "open_after": 2097.56,
+       "step_pct": 0.03958544972409071,
+       "step_in_median_ranges": 0.1957547169811145
+      },
+      "SOLUSDT": {
+       "close_before": 30.4787,
+       "open_after": 30.443,
+       "step_pct": -0.11713097999586108,
+       "step_in_median_ranges": 0.20743753631608192
+      }
+     }
+    },
+    {
+     "start_utc": "2021-04-25 04:01",
+     "minutes": 284,
+     "step": {
+      "BTCUSDT": {
+       "close_before": 49683.94,
+       "open_after": 49683.95,
+       "step_pct": 2.012722822457581e-05,
+       "step_in_median_ranges": 0.00014719952888439124
+      },
+      "ETHUSDT": {
+       "close_before": 2193.43,
+       "open_after": 2193.33,
+       "step_pct": -0.004559069585074931,
+       "step_in_median_ranges": 0.01996007984030215
+      },
+      "SOLUSDT": {
+       "close_before": 41.2849,
+       "open_after": 41.3079,
+       "step_pct": 0.055710441347795764,
+       "step_in_median_ranges": 0.12483039348708981
+      }
+     }
+    },
+    {
+     "start_utc": "2021-08-13 02:00",
+     "minutes": 270,
+     "step": {
+      "BTCUSDT": {
+       "close_before": 44847.26,
+       "open_after": 44847.27,
+       "step_pct": 2.2297906259515765e-05,
+       "step_in_median_ranges": 0.00020100502502032785
+      },
+      "ETHUSDT": {
+       "close_before": 3088.22,
+       "open_after": 3088.23,
+       "step_pct": 0.00032381112745265164,
+       "step_in_median_ranges": 0.002132196162093425
+      },
+      "SOLUSDT": {
+       "close_before": 42.253,
+       "open_after": 42.253,
+       "step_pct": 0.0,
+       "step_in_median_ranges": 0.0
+      }
+     }
+    },
+    {
+     "start_utc": "2021-09-29 07:00",
+     "minutes": 120,
+     "step": {
+      "BTCUSDT": {
+       "close_before": 42450.25,
+       "open_after": 42442.0,
+       "step_pct": -0.019434514519938044,
+       "step_in_median_ranges": 0.16592920353981913
+      },
+      "ETHUSDT": {
+       "close_before": 2928.33,
+       "open_after": 2927.06,
+       "step_pct": -0.043369428991950426,
+       "step_in_median_ranges": 0.2565656565656623
+      },
+      "SOLUSDT": {
+       "close_before": 139.34,
+       "open_after": 139.3,
+       "step_pct": -0.0287067604420784,
+       "step_in_median_ranges": 0.12121212121210294
+      }
+     }
+    },
+    {
+     "start_utc": "2023-03-24 12:40",
+     "minutes": 80,
+     "step": {
+      "BTCUSDT": {
+       "close_before": 28080.0,
+       "open_after": 28079.99,
+       "step_pct": -3.561253560683508e-05,
+       "step_in_median_ranges": 0.0005745475437172601
+      },
+      "ETHUSDT": {
+       "close_before": 1789.52,
+       "open_after": 1789.51,
+       "step_pct": -0.0005588090661177805,
+       "step_in_median_ranges": 0.007812499999993061
+      },
+      "SOLUSDT": {
+       "close_before": 21.73,
+       "open_after": 21.73,
+       "step_pct": 0.0,
+       "step_in_median_ranges": 0.0
+      }
+     }
+    }
+   ]
+  },
+  "PERP": {
+   "market": "um",
+   "pairs": {
+    "BTCUSDT": {
+     "not_listed_yet_minutes": 0,
+     "first_bar_utc": "2020-09-01 00:00",
+     "holes": [],
+     "by_class": {},
+     "missing_minutes": 0,
+     "gap_population": {
+      "pairs_compared": 2628000,
+      "above_1x": 62,
+      "above_3x": 10,
+      "above_10x": 1,
+      "largest_in_median_ranges": 14.642857142857142,
+      "share_above_1x": 2.359208523592085e-05,
+      "by_year": {
+       "2020": {
+        "pairs_compared": 173330,
+        "above_1x": 8,
+        "above_3x": 0,
+        "median_range_pct_of_price": 0.07701239590122841
+       },
+       "2021": {
+        "pairs_compared": 525949,
+        "above_1x": 17,
+        "above_3x": 1,
+        "median_range_pct_of_price": 0.1173225489777595
+       },
+       "2022": {
+        "pairs_compared": 525949,
+        "above_1x": 19,
+        "above_3x": 5,
+        "median_range_pct_of_price": 0.07682225638147872
+       },
+       "2023": {
+        "pairs_compared": 525949,
+        "above_1x": 12,
+        "above_3x": 2,
+        "median_range_pct_of_price": 0.04299177922412923
+       },
+       "2024": {
+        "pairs_compared": 525949,
+        "above_1x": 2,
+        "above_3x": 1,
+        "median_range_pct_of_price": 0.06456582633053018
+       },
+       "2025": {
+        "pairs_compared": 350874,
+        "above_1x": 4,
+        "above_3x": 1,
+        "median_range_pct_of_price": 0.04823028945954343
+       }
+      }
+     }
+    },
+    "ETHUSDT": {
+     "not_listed_yet_minutes": 0,
+     "first_bar_utc": "2020-09-01 00:00",
+     "holes": [],
+     "by_class": {},
+     "missing_minutes": 0,
+     "gap_population": {
+      "pairs_compared": 2628000,
+      "above_1x": 55,
+      "above_3x": 8,
+      "above_10x": 2,
+      "largest_in_median_ranges": 31.424242424249712,
+      "share_above_1x": 2.0928462709284628e-05,
+      "by_year": {
+       "2020": {
+        "pairs_compared": 173330,
+        "above_1x": 4,
+        "above_3x": 0,
+        "median_range_pct_of_price": 0.10910804176609136
+       },
+       "2021": {
+        "pairs_compared": 525949,
+        "above_1x": 12,
+        "above_3x": 2,
+        "median_range_pct_of_price": 0.14827296821253966
+       },
+       "2022": {
+        "pairs_compared": 525949,
+        "above_1x": 12,
+        "above_3x": 3,
+        "median_range_pct_of_price": 0.10639406386934668
+       },
+       "2023": {
+        "pairs_compared": 525949,
+        "above_1x": 15,
+        "above_3x": 1,
+        "median_range_pct_of_price": 0.049090917279538585
+       },
+       "2024": {
+        "pairs_compared": 525949,
+        "above_1x": 6,
+        "above_3x": 1,
+        "median_range_pct_of_price": 0.07956532767298165
+       },
+       "2025": {
+        "pairs_compared": 350874,
+        "above_1x": 6,
+        "above_3x": 1,
+        "median_range_pct_of_price": 0.09670136173980837
+       }
+      }
+     }
+    },
+    "SOLUSDT": {
+     "not_listed_yet_minutes": 19140,
+     "first_bar_utc": "2020-09-14 07:00",
+     "holes": [
+      {
+       "start_utc": "2022-02-26 00:00",
+       "minutes": 4320,
+       "minutes_missing_on_all_pairs": 0,
+       "class": "PAIR HOLE \u2014 cause NOT KNOWN",
+       "close_before": 92.69,
+       "open_after": 99.62,
+       "step_pct": 7.47653468551085,
+       "step_in_median_ranges": 31.500000000000195
+      },
+      {
+       "start_utc": "2022-04-01 00:00",
+       "minutes": 2880,
+       "minutes_missing_on_all_pairs": 0,
+       "class": "PAIR HOLE \u2014 cause NOT KNOWN",
+       "close_before": 122.85,
+       "open_after": 132.47,
+       "step_pct": 7.830687830687835,
+       "step_in_median_ranges": 37.000000000001315
+      }
+     ],
+     "by_class": {
+      "PAIR HOLE \u2014 cause NOT KNOWN": {
+       "holes": 2,
+       "minutes": 7200
+      }
+     },
+     "missing_minutes": 7200,
+     "gap_population": {
+      "pairs_compared": 2599200,
+      "above_1x": 1010,
+      "above_3x": 4,
+      "above_10x": 0,
+      "largest_in_median_ranges": 4.441860465116331,
+      "share_above_1x": 0.0003885811018775008,
+      "by_year": {
+       "2020": {
+        "pairs_compared": 154610,
+        "above_1x": 908,
+        "above_3x": 0,
+        "median_range_pct_of_price": 0.17478152309612444
+       },
+       "2021": {
+        "pairs_compared": 525949,
+        "above_1x": 68,
+        "above_3x": 1,
+        "median_range_pct_of_price": 0.2202643171806199
+       },
+       "2022": {
+        "pairs_compared": 515869,
+        "above_1x": 9,
+        "above_3x": 0,
+        "median_range_pct_of_price": 0.15645371577573708
+       },
+       "2023": {
+        "pairs_compared": 525949,
+        "above_1x": 14,
+        "above_3x": 3,
+        "median_range_pct_of_price": 0.1190106592155629
+       },
+       "2024": {
+        "pairs_compared": 525949,
+        "above_1x": 5,
+        "above_3x": 0,
+        "median_range_pct_of_price": 0.12923886315549452
+       },
+       "2025": {
+        "pairs_compared": 350874,
+        "above_1x": 6,
+        "above_3x": 0,
+        "median_range_pct_of_price": 0.11878051999472537
+       }
+      }
+     }
+    }
+   },
+   "halts": []
+  }
+ },
+ "spot_halts_on_perp": [
+  {
+   "start_utc": "2020-11-30 06:00",
+   "minutes": 60,
+   "perp_minutes_missing": {
+    "BTCUSDT": 0,
+    "ETHUSDT": 0,
+    "SOLUSDT": 0
+   }
+  },
+  {
+   "start_utc": "2020-12-21 14:10",
+   "minutes": 230,
+   "perp_minutes_missing": {
+    "BTCUSDT": 0,
+    "ETHUSDT": 0,
+    "SOLUSDT": 0
+   }
+  },
+  {
+   "start_utc": "2020-12-25 02:00",
+   "minutes": 60,
+   "perp_minutes_missing": {
+    "BTCUSDT": 0,
+    "ETHUSDT": 0,
+    "SOLUSDT": 0
+   }
+  },
+  {
+   "start_utc": "2021-02-11 03:41",
+   "minutes": 79,
+   "perp_minutes_missing": {
+    "BTCUSDT": 0,
+    "ETHUSDT": 0,
+    "SOLUSDT": 0
+   }
+  },
+  {
+   "start_utc": "2021-03-06 02:00",
+   "minutes": 90,
+   "perp_minutes_missing": {
+    "BTCUSDT": 0,
+    "ETHUSDT": 0,
+    "SOLUSDT": 0
+   }
+  },
+  {
+   "start_utc": "2021-04-20 02:00",
+   "minutes": 150,
+   "perp_minutes_missing": {
+    "BTCUSDT": 0,
+    "ETHUSDT": 0,
+    "SOLUSDT": 0
+   }
+  },
+  {
+   "start_utc": "2021-04-25 04:01",
+   "minutes": 284,
+   "perp_minutes_missing": {
+    "BTCUSDT": 0,
+    "ETHUSDT": 0,
+    "SOLUSDT": 0
+   }
+  },
+  {
+   "start_utc": "2021-08-13 02:00",
+   "minutes": 270,
+   "perp_minutes_missing": {
+    "BTCUSDT": 0,
+    "ETHUSDT": 0,
+    "SOLUSDT": 0
+   }
+  },
+  {
+   "start_utc": "2021-09-29 07:00",
+   "minutes": 120,
+   "perp_minutes_missing": {
+    "BTCUSDT": 0,
+    "ETHUSDT": 0,
+    "SOLUSDT": 0
+   }
+  },
+  {
+   "start_utc": "2023-03-24 12:40",
+   "minutes": 80,
+   "perp_minutes_missing": {
+    "BTCUSDT": 0,
+    "ETHUSDT": 0,
+    "SOLUSDT": 0
+   }
+  }
+ ],
+ "seconds": 4.4
+}

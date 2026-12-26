@@ -1,6 +1,6 @@
 # DATA MANIFEST — P1 offline crypto harness
 
-Written 2026-12-25 23:18:14Z by `p1/manifest.py` from the download logs (`data/raw/<market>/verify.json`) and the build logs (`data/npy/<market>/build.json`).
+Written 2026-12-26 18:00:35Z by `p1/manifest.py` from the download logs (`data/raw/<market>/verify.json`) and the build logs (`data/npy/<market>/build.json`).
 Source: Binance public archive `data.binance.vision`, read through `https://s3-ap-northeast-1.amazonaws.com/data.binance.vision/`. Every zip was checked against its own freshly downloaded `.CHECKSUM` (sha256).
 **Period on disk: months 2020-09 .. 2025-08 only (the SEARCH period). No file of 2025-09 or later was downloaded, opened or computed on. FINAL HOLDOUT 2025-09..2026-11 NOT READ.**
 
@@ -10,7 +10,7 @@ A missing minute is listed here and is NaN in the stored grid; it is never fille
 
 | market | files | checksum OK | checksum BAD / failed | total bytes | copied from the local 2024 cache (then verified) |
 |---|---|---|---|---|---|
-| spot | 180 | 180 | 0 | 357,635,188 | 36 |
+| spot | 180 | 180 | 0 | 357,635,188 | 0 |
 | um | 180 | 180 | 0 | 319,892,044 | 0 |
 | funding | 180 | 180 | 0 | 159,808 | 0 |
 
@@ -32,7 +32,7 @@ Hole list (start UTC, length in minutes):
 
 All three pairs have a hole starting in the same hour 10 times (the exchange itself was not trading); SOLUSDT has one extra single missing minute (2023-02-14 16:39). The plan (section 3) named seven holes from hourly bars of 2021–2023; the 1m files show three more in 2020-11 / 2020-12 (before the plan's sample began).
 
-## USD-M PERPETUAL 1m klines (data task only — NOT analysed in P1)
+## USD-M PERPETUAL 1m klines (used by the PERP pass of every study, reports `*_perp`)
 
 | symbol | files | bytes | checksum ok / bad | first bar (UTC) | last bar (UTC) | bars | expected (full period) | missing between first and last | minutes before the first bar | holes |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -48,7 +48,7 @@ Hole list (start UTC, length in minutes):
 
 SOLUSDT perpetual: the first bar is 2020-09-14 07:00 (the contract's first archive minute; the minutes before it are "not listed yet", not holes). Its two holes are whole UTC days absent from the monthly archive files. WHY they are absent (exchange outage or an archive defect) is NOT KNOWN.
 
-## USD-M funding rate (data task only — NOT analysed in P1)
+## USD-M funding rate (charged at these timestamps in the PERP pass)
 
 | symbol | files | bytes | checksum ok / bad | rows | first (UTC) | last (UTC) | interval hours: rows | spacing seconds: count | rate min | rate max |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -57,6 +57,16 @@ SOLUSDT perpetual: the first bar is 2020-09-14 07:00 (the contract's first archi
 | SOLUSDT | 60 | 53,592 | 60 / 0 | 5,515 | 2020-09-13 16:00 | 2025-08-31 16:00 | 2.0: 99, 4.0: 2, 8.0: 5414 | 7200: 98, 14400: 3, 28800: 5413 | -0.020000 | 0.003325 |
 
 Funding `calc_time` carries a few milliseconds of jitter in the files; it is floored to the second. Expected rows at 8 h spacing over the period: 5,478 (1,826 days × 3).
+
+## SPOT aggTrades, a small declared sample (volume study, `reports/volume.md`)
+
+Downloaded 2026-12-26T17:42:23Z by `p1/volume_study.py vp-download` from `data/spot/daily/aggTrades/<SYM>/`. The days were declared in `p1/config.json` (`volume_study.sample_days`) and in `RUNLOG.md` BEFORE any of them was read: the 15th of January and of July, 2021 to 2025, for each of the three pairs. **30 files, 30 checksum OK, 0 bad, 436,353,882 bytes** (declared cap 5,000,000,000). Used ONLY to measure the error of the 1m-bar volume profile; no study trades on them. Every day lies inside the SEARCH period.
+
+| pair | days | bytes |
+|---|---|---|
+| BTCUSDT | 2021-01-15, 2021-07-15, 2022-01-15, 2022-07-15, 2023-01-15, 2023-07-15, 2024-01-15, 2024-07-15, 2025-01-15, 2025-07-15 | 270,189,898 |
+| ETHUSDT | 2021-01-15, 2021-07-15, 2022-01-15, 2022-07-15, 2023-01-15, 2023-07-15, 2024-01-15, 2024-07-15, 2025-01-15, 2025-07-15 | 124,540,207 |
+| SOLUSDT | 2021-01-15, 2021-07-15, 2022-01-15, 2022-07-15, 2023-01-15, 2023-07-15, 2024-01-15, 2024-07-15, 2025-01-15, 2025-07-15 | 41,623,777 |
 
 ## Format notes (asserted at load)
 

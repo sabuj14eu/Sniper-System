@@ -3,10 +3,20 @@ blocks describe the method and never state a result."""
 from __future__ import annotations
 
 from . import detectors as D
+from . import detectors2 as D2
+from . import waves as W
 
 HOLDOUT_SENTENCE = "FINAL HOLDOUT 2025-09..2026-11 NOT READ"
 
-TITLE = {"zigzag": "ZigZag pullback plan (plan 5.1)", "fib": "Fibonacci extension + Fibonacci plan (plan 5.2)", "swing": "Swing setups (plan 5.7)"}
+TITLE = {"zigzag": "ZigZag pullback plan (plan 5.1)", "fib": "Fibonacci extension + Fibonacci plan (plan 5.2)", "swing": "Swing setups (plan 5.7)",
+         "forecast": "Forecast: the fade of a full average daily range (plan 5.10)",
+         "wolfe": "Wolfe wave (plan 5.5)", "elliott": "Elliott wave: the two recorded setups (plan 5.6)",
+         "trend_pullback": "Strategy trend-pullback-v1 (plan 5.11)", "asia_sweep": "Strategy asia-sweep-v1 (plan 5.11)", "break_retest": "Strategy break-retest-v1 (plan 5.11)",
+         "smc_ob_v1": "Strategy smc-ob-v1, the order block after a break of structure (plan 5.11)",
+         "smc_ob_v2": "Strategy smc-ob-v2, the order block entered after a rejection and a confirmation (plan 5.11)",
+         "range_revert_v2": "Strategy range-revert, NEW VERSION v2 for a 24/7 market (plan 5.11)"}
+
+STRAT_COMMON = "Ported from the SignalMesh Terminal `strategies.py` (commit ae89d33); a test compares every plan with the Terminal's own function on seeded bars. The Terminal runs it on these timeframes only, and so does this study. **One variant: tested as it is, nothing searched.** A ZONE plan is judged as a LIMIT at the NEAR edge of its zone (maker fee), cancelled when a bar of the study timeframe closes beyond the stop before the fill. The Terminal's own scoring has no fees; this one charges them."
 
 METHOD = {
     "zigzag": f"""Ported from the SignalMesh Terminal `zigzag.py` (zigzag-v2, commit ae89d33); a test compares the port with the Terminal's own code bar for bar.
@@ -33,6 +43,57 @@ METHOD = {
 - **Plan:** entry = the close of the confirming bar; SL = swing extreme ∓ {D.SW_SL_ATR} ATR(14, Wilder); TP1 = 1R; TP2 = the newest confirmed opposite swing when it lies beyond TP1, else 2R. Recorded only past the first {D.SW_WARMUP} bars of a continuous run and when the previous same-kind and opposite swings are within {D.SW_NEAR} bars (the Terminal's `trusted` rule). Horizon {D.SW_HORIZON} bars.
 - **Entry judged here:** a MARKET fill at the OPEN of the first 1m bar after the confirming bar closed (the brief: no entry on the bar that made the setup). Levels stay as planned from the close; R = |close − SL|.
 - **One variant only** (strength {D.SW_L}): plan 5.7 declares no family.""",
+    "forecast": f"""Ported from the SignalMesh Terminal `forecast.py` (daily-forecast-v1's own fade rule, commit ae89d33) with the UTC day in place of the broker's MT5 day; a test compares the port with the Terminal's `fade_scenarios` day by day.
+
+- **ADR:** the mean high − low of the last {D2.ADR_LEN} completed UTC days before the day (daily bars from the 1m bars that exist; a day with no minute at all breaks the average: no forecast, never a shorter mean).
+- **The scored part:** on the first closed bar of the study timeframe on which the UTC day's range reaches ADR, FADE the extreme that bar made (a new high = SELL, a new low = BUY; both in one bar: by the bar's colour). Entry = that bar's close; stop {D2.FADE_STOP_ADR} ADR beyond the day's extreme; TP1 {D2.FADE_TP1_ADR} ADR and TP2 {D2.FADE_TP2_ADR} ADR back; the plan ends with the UTC day; it needs {D2.FADE_MIN_BARS} or more bars left; at most one a day.
+- **Not ported (declared):** the snap of top / bottom to a 4h swing or yesterday's extreme and the rotation ranking are DISPLAY parts with no entry; they are not scored here.
+- **Entry judged here:** a MARKET fill at the OPEN of the first 1m bar after that bar closed.
+- **Tested family (both declared in plan 5.10 before any result):** `all` = every day together (start value); `split` = weekdays and weekend days averaged apart (the last {D2.ADR_LEN} completed days of the day's own kind).""",
+    "wolfe": f"""Ported from the SignalMesh Terminal `studies.py` (`wolfe`, and the recording rule of `WolfeModule`, commit ae89d33); a test compares every recorded plan with the Terminal's own module.
+
+- **Pattern:** five alternating confirmed pivots (a pivot is confirmed `strength` bars after it) meeting fixed inequalities (a falling wedge for a buy: 3 below 1, 5 below 3, 4 below 2 and above 1, line 2-4 steeper than line 1-3, point 5 within {W.WW_TOL_PCT:.0f} % of the pattern height of line 1-3); the two lines must meet after point 5 and within {W.WW_MAX_APEX:g} pattern length.
+- **Plan:** entry = the close of the detecting bar; stop = point 5 ∓ {W.WW_SL_ATR} ATR(14, Wilder); TP1 / TP2 = the nearer / further of point 4 and the 1-4 line at the apex; the plan lives until one pattern length after the apex. Four points only = DEVELOPING: no levels, never recorded.
+- **Not a setup, counted and left out:** a detection whose entry is not between its stop and TP1 (the Terminal's journal refuses it), and the first {W.JOURNAL_WARMUP} bars of a run.
+- **Entry judged here:** a MARKET fill at the OPEN of the first 1m bar after the detecting bar closed.
+- **Tested family (plan 5.5, declared before any result):** strength 5, 8, 10 (10 is the Terminal's).""",
+    "elliott": f"""Ported from the SignalMesh Terminal `studies.py` (`elliott`, and the recording rule of `ElliottModule` / elliott-setups-v2, commit ae89d33); a test compares every recorded plan and the count of every event with the Terminal's own.
+
+- **A strict rule set, not the full theory:** counts on confirmed pivots only (strength {W.EW_L}); wave 1 at least {W.EW_MIN_ATR:g} ATR; wave 2 inside wave 1 and retracing at least {W.EW_MIN_W2} %; wave 3 beyond wave 1; wave 4 above wave 1's end; wave 3 not the shortest.
+- **Setup A, wave-3 TRIGGER (with the impulse):** the first close beyond the wave-1 end while a 1-2 count is alive. Stop = the wave-2 end; targets 1.0 and 1.618 x wave 1 from the wave-2 end.
+- **Setup B, FIVE WAVES DONE (against the impulse):** on the bar that confirms the fifth wave. Stop = the wave-5 end; targets 38.2 % and 61.8 % of the whole move.
+- **Horizon:** {W.EW_HORIZON_X} x the bars the count took (10 to 2000). A trigger whose close is already beyond the first target is not a setup. Wave-4 and wave-5 stages are not setups and are not scored.
+- **Entry judged here:** a MARKET fill at the OPEN of the first 1m bar after that bar closed.
+- **One variant** (the Terminal's values): plan 5.6 declares no family. The two setups are pooled in the verdict, as the Terminal's journal pools them; section 5.4 shows them apart.""",
+    "trend_pullback": STRAT_COMMON + """
+
+- **Setup:** a zigzag-v2 leg that ends in a HH from a HL (or a LL from a LH), with the daily EMA 50 above (below) the daily EMA 200 on UTC-day closes completed before the bar, and a pivot the leg broke lying within 0.5 ATR of the leg's 61.8 % retracement.
+- **Plan:** zone = the 61.8 % level and 0.1 ATR beyond it; stop = the leg's start ∓ 0.5 ATR; TP1 = the leg's end; TP2 = 127.2 % of the leg; 60 bars. Skipped when the bar already closed through the zone.
+- **Declared difference:** the Terminal's daily bars are the broker's days; here they are UTC days, and the EMA has run since 2020-09-01, so no plan exists before 200 UTC days are closed (2021-03).""",
+    "asia_sweep": STRAT_COMMON + """
+
+- **Setup:** the range of 00:00–06:00 UTC (at least 80 % of its bars present, not wider than 1.2 x the 14-day ATR of UTC days); between 07:00 and 10:00 UTC a bar trades at least 0.2 ATR beyond that range and closes back inside it. The first such bar of the day only.
+- **Plan:** zone = the middle of that bar and 0.05 ATR beyond; stop = the bar's extreme ∓ 0.3 ATR; TP1 = the other side of the Asian range; TP2 = the previous UTC day's high / low when it lies beyond TP1, else 2R; 12 hours.
+- **Its premise is a forex one** (a quiet Asian session swept by London); crypto trades through those hours. Tested, not assumed.""",
+    "break_retest": STRAT_COMMON + """
+
+- **Setup:** a bar whose body is over 60 % of its range and whose RSI(14, simple-mean form) is in (55, 72] for a buy / [28, 45) for a sell closes through a confirmed swing (strength 5, within 100 bars) that at least one other swing of its kind touched within 0.25 ATR; the same level not again within 50 bars.
+- **Plan:** zone = the broken level and 0.1 ATR beyond; stop = the level ∓ 1 ATR; TP1 = 1.5R; TP2 = the next swing beyond TP1, else 2.5R; 30 bars.""",
+    "smc_ob_v1": STRAT_COMMON + """
+
+- **Setup:** on the bar whose CLOSE breaks an external swing (strength 5), reading the 300 bars before it only: the break before it went the same way (a BOS, not a CHoCH), and the leg's order block (the last opposite-coloured candle within 10 bars before the leg's origin) exists and was not the block of an earlier break.
+- **Plan:** zone = the block's low..high; stop = its far edge ∓ 0.5 ATR; TP1 = the broken level (no plan when that is under 1R from the middle of the block); TP2 = 127.2 % of the leg; 60 bars.
+- smc-ob-v2 (the same block, entered only after a rejection and a confirmation) is a separate study: `reports/smc_ob_v2.md`.""",
+    "smc_ob_v2": """Ported from the SignalMesh Terminal `strategies.py` (`smc_order_block_v2`, commit ae89d33); a test compares every plan with the Terminal's own function on seeded bars. The Terminal runs it on 15m and 1h only, and so does this study. **One variant: tested as it is, nothing searched.**
+
+- **Setup:** smc-ob-v1's block (same swings, same break of structure, same block; v1's own 1R filter is not applied). From the bar after the break, for at most 60 bars: price trades into the block; a REJECTION candle forms in it (it closes away from the block and its wick on the block's side is at least 35 % of its range); within 2 bars a bar CLOSES beyond the rejection candle's far end. A bar that closes beyond the block's far edge first ends the setup.
+- **Plan:** entry at the close of the confirmation bar (judged here as a MARKET fill at the next 1m open: taker fee and slippage); stop = the block's far edge, or the extreme since the touch when that is farther, ∓ 0.5 ATR; TP1 = 1.6R; TP2 = the leg's 127.2 % extension when it lies beyond TP1, else 2.5R; 60 bars from the entry.
+- **Declared:** a plan is recordable when its BREAK lies at least 300 bars into a contiguous run of complete bars (the Terminal's rule on its loaded series).""",
+    "range_revert_v2": """A NEW VERSION, declared in plan 5.11 before any result: range-revert-v1 finds the week by a gap of 24 hours, which a 24/7 market never has (it could never fire), and weights by tick volume. **v2 changes two things and nothing else:** the week's anchor is Monday 00:00 UTC, and the VWAP weights are the exchange's base volume (a bar with no trade weighs nothing). A test shows v2 gives v1's plans exactly on bars whose only 24-hour gap ends on a Monday 00:00. **One variant, nothing searched.** 1h only, as v1.
+
+- **Setup:** from the tenth bar of the UTC week, with the 4h ADX(14, simple-mean form) of the last CLOSED 4h bar under 22: the previous bar traded at or beyond the ±2 SD band of the week's anchored VWAP with RSI(14) under 30 / over 70, and this bar closed back inside the band.
+- **Plan:** entry at that close (judged as a MARKET fill at the next 1m open); stop = the two bars' extreme ∓ 0.75 ATR; TP1 = the VWAP; TP2 = the VWAP ± 1 SD; 24 bars.
+- **Declared:** the VWAP is v1's arithmetic (typical price of the 1h bar x volume), not the exact quote / base sum; `reports/volume.md` measures the difference (median under 1 bp on a UTC week). A week whose Monday 00:00 bar is not in a contiguous run of complete bars has no anchor and no plan.""",
 }
 
 DATA_SRC = ("Binance SPOT 1m klines, `data.binance.vision` public archive (monthly zips, each verified against the archive's own sha256 `.CHECKSUM`), "
@@ -54,6 +115,14 @@ COMMON_LIMITS = [
     "**n under 100 is THIN** (Evidence Law); under 20 is CANNOT SEPARATE. A PROVISIONAL verdict is from VALIDATE only and is not a statement about the holdout.",
 ]
 
+PERP_LIMITS = [
+    "**PERP is another market than SPOT**: its own prices, its own volume, its own fees. No SPOT number is used here and none of these belongs in a SPOT table.",
+    "**Perpetual fees are an ASSUMPTION**: Binance's published standard USD-M rates (maker 0.02 %, taker 0.05 %); the owner's real tier is NOT KNOWN.",
+    "**Funding** is charged at the archive's own settlement timestamps (a position filled in an earlier minute and still open at the settlement pays or receives rate x notional). The notional is the 1m OPEN of the settlement minute: the archive holds no mark price, so this differs from Binance's own figure by (mark − last) at that second. Funding is charged once (not doubled in the x2 column).",
+    "**Liquidation, margin and leverage are NOT modelled**: R is the price distance to the stop, as on SPOT.",
+    "**SOL perpetual:** first bar 2020-09-14 and two holes of whole days (2022-02-26, 3 days; 2022-04-01, 2 days) in the archive; bars across them are incomplete and plans alive across them are BREAK.",
+]
+
 STUDY_LIMITS = {
     "zigzag": ["A pivot is always known late (the lag table below is measured on TRAIN). In a fast move price has left the zone before the plan exists: those plans are skipped, not chased.",
                "The Terminal's zone is 50–61.8 %; this harness judges a single limit at the 50 % edge. A deeper limit (61.8 %) is a different plan and was NOT tested.",
@@ -64,6 +133,24 @@ STUDY_LIMITS = {
     "swing": ["Entry is at the close: there is no waiting state, so every recordable setup becomes a trade.",
               "With-structure (BUY at HL, SELL at LH) and against-structure setups are shown apart below; the verdict is for all setups together, as the Terminal records them.",
               "1R on M1–M5 is often smaller than the round-trip cost; see `median cost in R`."],
+    "forecast": ["One plan a day at most, so n is small: about 1,090 days in TRAIN and 730 in VALIDATE before any day without a signal is taken off. On H4 the day has six bars and only its first two can make a plan.",
+                 "The stop is a quarter of ADR beyond the extreme and TP2 half an ADR back: reward to risk depends on where the bar closed, and is below 1 when it closed far from the extreme.",
+                 "The random twin has the same distances and the same number of bars left, but NOT the same hour of day and NOT the condition \"the day's range is full\".",
+                 "The Terminal's forecast uses the broker's day; this is the UTC day, so no result here says anything about the MT5 version."],
+    "wolfe": ["The Terminal's own measured test of this detector ran on synthetic shapes, \"not a market\"; this is its first run on market bars.",
+              "**Always late:** a pattern is detected `strength` bars after point 5 at the earliest; the report's entry is the close of that bar.",
+              "A rare pattern: cells under 20 plans are CANNOT SEPARATE and cells under 100 are THIN; three strengths were tried, so the selected one is a best of 3 on TRAIN.",
+              "The apex is a bar count from two lines through four pivots; a small change in a pivot moves the target (the 1-4 line at the apex) a long way."],
+    "elliott": ["My expectation before the run, written in plan 5.6: the weakest of the twelve.",
+                "Two different setups are pooled (one with the impulse, one against it); 5.4 splits them, and each half is a smaller sample.",
+                "Setup A's stop is the wave-2 end, which can be far: R is large in price, so costs in R are small and the target (1.0 x wave 1 from wave 2) can be under 1R.",
+                "**A mean in R can be ruled by a handful of plans.** Setup B's stop is the wave-5 end and its entry is the close of the bar that confirms it, so the two can lie within a tick of each other: measured on BTC M1 SPOT VALIDATE, 59 of 12,892 plans have a stop under 1 basis point from the entry (58 of them setup B), 9 under 0.1 bp. Fees over such a risk are hundreds of R; that is why that cell's mean net R and its interval are so wide. The plans are the Terminal's own and are not filtered here (a filter chosen after seeing this would be tuning).",
+                "Plan 5.6: if it does not beat the random baseline out of sample, it is drawn as a label with NO plan lines, or not shipped."],
+    **{k: ["**None of the Terminal's strategies is validated even on MT5 data** (its own code says NOT PROVEN); this is their first test with fees.",
+           "One variant and the Terminal's own timeframes: 3 assets x the timeframes shown. Nothing was selected, so TRAIN is a second sample rather than a training set; the verdict still reads VALIDATE only.",
+           "A plan the Terminal marks not recordable (made in the first bars of a loaded series) is left out here too; here \"loaded series\" is a contiguous run of complete bars.",
+           "Daily and 4h context is built on the UTC grid from Binance bars; the Terminal's is the broker's. No result here says anything about the MT5 version."]
+       for k in ("trend_pullback", "asia_sweep", "break_retest", "smc_ob_v1", "smc_ob_v2", "range_revert_v2")},
 }
 
 
@@ -105,10 +192,15 @@ def write_report(rep: dict, path: str) -> None:
     n_combo = len(rep["combos"])
     L = []
     A = L.append
-    A(f"# {TITLE[study]} — P1 offline report\n")
-    A(f"Generated {rep['generated_utc']} · version `{rep['version']}` · run wall-clock {rep['wall_seconds']} s · market SPOT · venue Binance · source data.binance.vision 1m klines.")
+    market = rep.get("market", "SPOT")
+    name = rep.get("name", study)
+    perp = market == "PERP"
+    ccfg = {**cfg, **cfg.get("perp_costs", {})} if perp else cfg
+    A(f"# {TITLE[study]} — P1 offline report" + (" — USD-M PERPETUAL" if perp else "") + "\n")
+    A(f"Generated {rep['generated_utc']} · version `{rep['version']}` · run wall-clock {rep['wall_seconds']} s · market {market} · venue Binance · source data.binance.vision "
+      + ("USD-M futures 1m klines + fundingRate." if perp else "1m klines."))
     A(f"Search period {rep['search_period']}. TRAIN {rep['train']} · VALIDATE {rep['validate']}. **{HOLDOUT_SENTENCE}.**")
-    A("RESEARCH — NON-EXECUTABLE. Every number below was read from `" + f"reports/{study}.json" + "`, written by the run named above.\n")
+    A("RESEARCH — NON-EXECUTABLE. Every number below was read from `" + f"reports/{name}.json" + "`, written by the run named above.\n")
     verd = {}
     for c in combos:
         verd[c["verdict"]["verdict"]] = verd.get(c["verdict"]["verdict"], 0) + 1
@@ -118,13 +210,13 @@ def write_report(rep: dict, path: str) -> None:
     A(f"**As a plan to trade: decided by the test, not by this sentence.** Of {n_combo} asset x timeframe combinations the PROVISIONAL verdicts are: "
       + (", ".join(f"{k}: {v}" for k, v in sorted(verd.items())) or "none") + (f"; FAILED TO RUN: {len(failed)}" if failed else "") + ". See section 7.\n")
     A("## 2. Required data source\n")
-    A(DATA_SRC + "\n")
+    A((DATA_SRC.replace("Binance SPOT 1m klines", "Binance USD-M PERPETUAL 1m klines and the funding-rate history").replace("Binance spot's", "Binance's USD-M perpetual's") if perp else DATA_SRC) + "\n")
     A("## 3. Calculation method\n")
     A(METHOD[study] + "\n")
     A("**Judging (the same for every study of P1):** fills on 1m bars by Crypto Hunter's rules — LIMIT needs a trade strictly through it and fills at the limit; STOP fills on a touch "
       "(at the open when the minute opened beyond it); entry only on minutes after the setup's bar closed; entry bar also at the stop, or stop and a target in one minute = AMBIGUOUS. "
       "Exit: the scanner's rule — whole position to TP2 or SL, TP1 a marker, no stop move, marked to the close at the horizon. "
-      f"R = |planned entry − SL|. net R = gross R − cost x entry / |entry − SL|; cost = fee in ({cfg['maker_fee_bps']} bps maker for a limit, {cfg['taker_fee_bps']} bps taker for a stop / market) "
+      f"R = |planned entry − SL|. net R = gross R − cost x entry / |entry − SL|" + (" − funding" if perp else "") + f"; cost = fee in ({ccfg['maker_fee_bps']} bps maker for a limit, {ccfg['taker_fee_bps']} bps taker for a stop / market) "
       f"+ fee out (maker at the target, taker at the stop or at expiry) + {cfg['slippage_bps_round_trip']} bps slippage + the ASSUMED spread ({', '.join(f'{k[:3]} {v} bp' for k, v in cfg['spread_bps'].items())}) "
       f"per market-order crossing; everything again at cost x{cfg['cost_multipliers'][1]}. "
       f"Baseline K = {cfg['baseline_k']}, base RNG seed {cfg['base_seed']} (the full seed of every cell is in the JSON), bootstrap {cfg['bootstrap_resamples']} resamples.\n")
@@ -160,6 +252,28 @@ def write_report(rep: dict, path: str) -> None:
             A(f"| {c['symbol'][:3]} | {c['tf']} | {seg} | {r['n_plans_judged']} | {s['UNFILLED']} | {s['INVALIDATED']} | {s['AMBIGUOUS']} | {s['SL']} | {s['TP2']} | {s['EXPIRED']} | {s['BREAK']} | {s['CENSORED']} | "
               f"{'—' if mc is None else f'{mc:.3f}'} | {'—' if mr is None else f'{mr:.2f}'} |")
     A("")
+    A("### 5.3a What the excluded AMBIGUOUS plans would change (selected variant; diagnostic added by the review of 2026-12-26, not part of the verdict)\n")
+    A("AMBIGUOUS plans are counted and excluded (the rule fixed beforehand). Some of them are losses whatever happened inside the minute: a LIMIT that is traded through and reaches its stop in the "
+      "same minute was filled first, and a stop reached together with TP1 (but not TP2) is a stop because TP1 ends nothing. Leaving them out lifts the mean a little. "
+      "\"certain\" adds those; \"all\" reads every AMBIGUOUS plan as its stop (the worst case).\n")
+    A("| asset | tf | segment | n | AMBIGUOUS | of them certain losses | gross R | gross R + certain | gross R + all | net R x1 | net R x1 + certain | net R x1 + all |\n|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for c in combos:
+        for seg, r in (("TRAIN", c["variants"][c["selected_index"]]["TRAIN"]), ("VALIDATE", c["VALIDATE"])):
+            a = r.get("ambiguous_sensitivity")
+            if not a:
+                continue
+            ce, al = a["certain_losses_counted"], a["all_ambiguous_as_stop"]
+            A(f"| {c['symbol'][:3]} | {c['tf']} | {seg} | {r['n']} | {al['n_added']} | {ce['n_added']} | {f(r['gross'][0])} | {f(ce['gross'])} | {f(al['gross'])} | {f(r['net1'][0])} | {f(ce['net1'])} | {f(al['net1'])} |")
+    A("")
+    if perp:
+        A("### 5.3f Funding (selected variant): the holding cost inside net R\n")
+        A("| asset | tf | segment | mean funding in R (+ = paid) | settlements per trade | trades that met a settlement |\n|---|---|---|---|---|---|")
+        for c in combos:
+            for seg, r in (("TRAIN", c["variants"][c["selected_index"]]["TRAIN"]), ("VALIDATE", c["VALIDATE"])):
+                fu = r.get("funding")
+                if fu:
+                    A(f"| {c['symbol'][:3]} | {c['tf']} | {seg} | {fu['mean_funding_r']:+.4f} | {fu['mean_settlements_per_trade']:.2f} | {pct(fu['share_of_trades_with_a_settlement'])} |")
+        A("")
     A("### 5.3b Where the difference comes from: before costs, and the cost itself (selected variant; diagnostic, not part of the verdict)\n")
     A("A random twin keeps the real plan's distances in ATR units at ITS bar. When real setups appear at moments of higher ATR than their random twins, the real stop is wider in "
       "price and the same fee is fewer R: \"real − baseline\" in NET R then contains a cost term that is not a directional edge. The gross column removes it.\n")
@@ -178,8 +292,9 @@ def write_report(rep: dict, path: str) -> None:
                 if g:
                     A(f"| {c['symbol'][:3]} | {c['tf']} | {v['value']} | {g['n_pivots']} | {g['median']:.0f} | {g['mean']:.1f} | {g['p90']:.0f} | {g['max']:.0f} |")
         A("")
-    if study == "swing":
-        A("### 5.4 With the structure / against it (descriptive split of the same trades; no verdict)\n")
+    if study in ("swing", "elliott"):
+        A("### 5.4 With the structure / against it (descriptive split of the same trades; no verdict)\n" if study == "swing" else
+          "### 5.4 The two setups apart: \"with\" = setup A, the wave-3 trigger; \"against\" = setup B, five waves done (descriptive split; no verdict)\n")
         A("| asset | tf | segment | with: n | with: net R x1 | with: real − baseline | against: n | against: net R x1 | against: real − baseline |\n|---|---|---|---|---|---|---|---|---|")
         for c in combos:
             for seg, r in (("TRAIN", c["variants"][c["selected_index"]]["TRAIN"]), ("VALIDATE", c["VALIDATE"])):
@@ -204,7 +319,7 @@ def write_report(rep: dict, path: str) -> None:
               f"{'—' if not iv or iv[0] is None else f'[{iv[0]:+.3f}, {iv[1]:+.3f}]'} | {f(r['mean_diff1'])} | {r['read']} |")
     A("")
     A("## 6. Known limits\n")
-    for x in STUDY_LIMITS[study] + COMMON_LIMITS:
+    for x in STUDY_LIMITS[study] + (PERP_LIMITS if perp else []) + [y.replace("Fees are the published standard 0.10 % maker / 0.10 % taker", "Fees: see the perpetual's own line above") if perp else y for y in COMMON_LIMITS]:
         A(f"- {x}")
     if failed:
         A("- **FAILED TO RUN (NOT DONE):** " + "; ".join(f"{c['symbol']} {c['tf']}: {c['error']}" for c in failed))
@@ -244,7 +359,7 @@ def write_report(rep: dict, path: str) -> None:
         fh.write("\n".join(L))
 
 
-if __name__ == "__main__":                 # re-write a report's markdown from its JSON (no computation): python -I -m p1.report <study>
+if __name__ == "__main__":                 # re-write a report's markdown from its JSON (no computation): python -m p1.report <name>
     import json
     import os
     import sys

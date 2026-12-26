@@ -1,6 +1,6 @@
 # Fibonacci extension + Fibonacci plan (plan 5.2) — P1 offline report
 
-Generated 2026-12-25T23:32:58Z · version `p1-v1` · run wall-clock 49.8 s · market SPOT · venue Binance · source data.binance.vision 1m klines.
+Generated 2026-12-26T17:27:10Z · version `p1-v1` · run wall-clock 110.9 s · market SPOT · venue Binance · source data.binance.vision 1m klines.
 Search period 2020-09-01 00:00 UTC .. 2025-08-31 23:59 UTC. TRAIN 2020-09-01 .. 2023-08-31 · VALIDATE 2023-09-01 .. 2025-08-31. **FINAL HOLDOUT 2025-09..2026-11 NOT READ.**
 RESEARCH — NON-EXECUTABLE. Every number below was read from `reports/fib.json`, written by the run named above.
 
@@ -156,6 +156,43 @@ Ported from the SignalMesh Terminal `fibplan.py` (fib-plan-v1) on the A-B-C of `
 | SOL | H1 | VALIDATE | 445 | 25 | 222 | 0 | 66 | 57 | 73 | 0 | 2 | 0.058 | 3.79 |
 | SOL | H4 | TRAIN | 344 | 2 | 161 | 0 | 87 | 65 | 19 | 5 | 5 | 0.038 | 2.18 |
 | SOL | H4 | VALIDATE | 287 | 3 | 141 | 0 | 68 | 58 | 13 | 0 | 4 | 0.044 | 2.43 |
+
+### 5.3a What the excluded AMBIGUOUS plans would change (selected variant; diagnostic added by the review of 2026-12-26, not part of the verdict)
+
+AMBIGUOUS plans are counted and excluded (the rule fixed beforehand). Some of them are losses whatever happened inside the minute: a LIMIT that is traded through and reaches its stop in the same minute was filled first, and a stop reached together with TP1 (but not TP2) is a stop because TP1 ends nothing. Leaving them out lifts the mean a little. "certain" adds those; "all" reads every AMBIGUOUS plan as its stop (the worst case).
+
+| asset | tf | segment | n | AMBIGUOUS | of them certain losses | gross R | gross R + certain | gross R + all | net R x1 | net R x1 + certain | net R x1 + all |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| BTC | M1 | TRAIN | 48122 | 503 | 65 | +0.055 | +0.054 | +0.045 | -1.597 | -1.601 | -1.957 |
+| BTC | M1 | VALIDATE | 30074 | 321 | 24 | +0.129 | +0.128 | +0.117 | -2.264 | -2.267 | -3.615 |
+| BTC | M5 | TRAIN | 3928 | 4 | 0 | +0.051 | +0.051 | +0.050 | -0.380 | -0.380 | -0.381 |
+| BTC | M5 | VALIDATE | 2568 | 2 | 0 | +0.039 | +0.039 | +0.038 | -0.502 | -0.502 | -0.503 |
+| BTC | M15 | TRAIN | 3497 | 7 | 0 | +0.026 | +0.026 | +0.024 | -0.350 | -0.350 | -0.353 |
+| BTC | M15 | VALIDATE | 2256 | 1 | 0 | +0.026 | +0.026 | +0.026 | -0.448 | -0.448 | -0.448 |
+| BTC | H1 | TRAIN | 942 | 1 | 0 | +0.033 | +0.033 | +0.032 | -0.155 | -0.155 | -0.156 |
+| BTC | H1 | VALIDATE | 565 | 1 | 0 | +0.094 | +0.094 | +0.092 | -0.128 | -0.128 | -0.130 |
+| BTC | H4 | TRAIN | 120 | 0 | 0 | -0.216 | -0.216 | -0.216 | -0.288 | -0.288 | -0.288 |
+| BTC | H4 | VALIDATE | 92 | 0 | 0 | +0.033 | +0.033 | +0.033 | -0.040 | -0.040 | -0.040 |
+| ETH | M1 | TRAIN | 46857 | 467 | 59 | +0.073 | +0.072 | +0.063 | -1.279 | -1.282 | -1.353 |
+| ETH | M1 | VALIDATE | 30715 | 195 | 20 | +0.105 | +0.104 | +0.098 | -1.448 | -1.449 | -1.489 |
+| ETH | M5 | TRAIN | 3892 | 4 | 1 | +0.070 | +0.070 | +0.069 | -0.271 | -0.271 | -0.272 |
+| ETH | M5 | VALIDATE | 2648 | 2 | 1 | +0.095 | +0.094 | +0.094 | -0.298 | -0.299 | -0.299 |
+| ETH | M15 | TRAIN | 1383 | 6 | 1 | +0.076 | +0.075 | +0.071 | -0.107 | -0.108 | -0.112 |
+| ETH | M15 | VALIDATE | 896 | 1 | 0 | +0.074 | +0.074 | +0.073 | -0.140 | -0.140 | -0.141 |
+| ETH | H1 | TRAIN | 896 | 0 | 0 | +0.101 | +0.101 | +0.101 | -0.041 | -0.041 | -0.041 |
+| ETH | H1 | VALIDATE | 538 | 0 | 0 | +0.019 | +0.019 | +0.019 | -0.145 | -0.145 | -0.145 |
+| ETH | H4 | TRAIN | 52 | 0 | 0 | +0.101 | +0.101 | +0.101 | +0.062 | +0.062 | +0.062 |
+| ETH | H4 | VALIDATE | 43 | 0 | 0 | +0.112 | +0.112 | +0.112 | +0.072 | +0.072 | +0.072 |
+| SOL | M1 | TRAIN | 18039 | 62 | 3 | +0.050 | +0.050 | +0.046 | -0.393 | -0.393 | -0.398 |
+| SOL | M1 | VALIDATE | 12035 | 20 | 1 | +0.048 | +0.048 | +0.047 | -0.526 | -0.526 | -0.528 |
+| SOL | M5 | TRAIN | 6061 | 2 | 1 | +0.069 | +0.069 | +0.069 | -0.172 | -0.172 | -0.172 |
+| SOL | M5 | VALIDATE | 4116 | 0 | 0 | +0.047 | +0.047 | +0.047 | -0.264 | -0.264 | -0.264 |
+| SOL | M15 | TRAIN | 1297 | 1 | 0 | +0.077 | +0.077 | +0.077 | -0.030 | -0.030 | -0.031 |
+| SOL | M15 | VALIDATE | 815 | 0 | 0 | -0.004 | -0.004 | -0.004 | -0.145 | -0.145 | -0.145 |
+| SOL | H1 | TRAIN | 308 | 0 | 0 | +0.040 | +0.040 | +0.040 | -0.012 | -0.012 | -0.012 |
+| SOL | H1 | VALIDATE | 196 | 0 | 0 | +0.099 | +0.099 | +0.099 | +0.033 | +0.033 | +0.033 |
+| SOL | H4 | TRAIN | 171 | 0 | 0 | +0.100 | +0.100 | +0.100 | +0.057 | +0.057 | +0.057 |
+| SOL | H4 | VALIDATE | 139 | 0 | 0 | +0.113 | +0.113 | +0.113 | +0.066 | +0.066 | +0.066 |
 
 ### 5.3b Where the difference comes from: before costs, and the cost itself (selected variant; diagnostic, not part of the verdict)
 

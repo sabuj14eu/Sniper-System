@@ -1,9 +1,9 @@
 {
  "study": "fib",
  "version": "p1-v1",
- "generated_utc": "2026-12-25T23:32:58Z",
- "started_utc": "2026-12-25T23:32:08Z",
- "wall_seconds": 49.8,
+ "generated_utc": "2026-12-26T17:27:10Z",
+ "started_utc": "2026-12-26T17:25:20Z",
+ "wall_seconds": 110.9,
  "config": {
   "_note": "ASSUMPTIONS, all configurable. Fees: Binance published standard spot rate (the owner's real tier is NOT KNOWN). Spread: an ASSUMPTION, not measured (no order book exists in the kline archive).",
   "maker_fee_bps": 10,
@@ -80,7 +80,7 @@
    "variants": [
     {
      "value": 5,
-     "detect_seconds": 1.3,
+     "detect_seconds": 1.7,
      "detected": 153157,
      "skipped_passed": 45801,
      "not_recordable": 5,
@@ -88,6 +88,21 @@
      "same_bar_pivots": 345,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 24,
+        "n": 30202,
+        "gross": 0.029768992051460098,
+        "net1": -1.2670149042093846
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 161,
+        "n": 30339,
+        "gross": 0.025118926066719335,
+        "net1": -1.4368589493136574
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 65488,
       "status_counts": {
        "UNFILLED": 1114,
@@ -111,7 +126,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 9.4,
+      "sim_seconds": 15.2,
       "tp1_rate": 0.61640930479157,
       "exits": {
        "SL": 13021,
@@ -401,7 +416,7 @@
     },
     {
      "value": 3,
-     "detect_seconds": 2.3,
+     "detect_seconds": 2.5,
      "detected": 237558,
      "skipped_passed": 69866,
      "not_recordable": 6,
@@ -409,6 +424,21 @@
      "same_bar_pivots": 1619,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 65,
+        "n": 48187,
+        "gross": 0.05406678298557174,
+        "net1": -1.6008495797499647
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 503,
+        "n": 48625,
+        "gross": 0.04457205288896135,
+        "net1": -1.9568519191822447
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 102739,
       "status_counts": {
        "UNFILLED": 648,
@@ -432,7 +462,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 16.3,
+      "sim_seconds": 24.0,
       "tp1_rate": 0.6361123810315448,
       "exits": {
        "SL": 23468,
@@ -722,7 +752,7 @@
     },
     {
      "value": 8,
-     "detect_seconds": 1.3,
+     "detect_seconds": 1.6,
      "detected": 101186,
      "skipped_passed": 30483,
      "not_recordable": 3,
@@ -730,6 +760,21 @@
      "same_bar_pivots": 96,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 6,
+        "n": 19132,
+        "gross": 0.030565925565310206,
+        "net1": -0.9992372132241937
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 53,
+        "n": 19179,
+        "gross": 0.028040423792456064,
+        "net1": -1.0211547745882565
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 43256,
       "status_counts": {
        "UNFILLED": 1745,
@@ -753,7 +798,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 6.3,
+      "sim_seconds": 14.1,
       "tp1_rate": 0.5904005019345394,
       "exits": {
        "SL": 6704,
@@ -1049,6 +1094,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 21.89",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 24,
+      "n": 30098,
+      "gross": 0.1280966984641364,
+      "net1": -2.266644982816927
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 321,
+      "n": 30395,
+      "gross": 0.11707367759083988,
+      "net1": -3.615445257772194
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 64947,
     "status_counts": {
      "UNFILLED": 290,
@@ -1072,7 +1132,7 @@
      1
     ],
     "baseline_k": 20,
-    "sim_seconds": 9.6,
+    "sim_seconds": 21.7,
     "tp1_rate": 0.6393562545720556,
     "exits": {
      "SL": 14482,
@@ -1282,7 +1342,7 @@
     "plans_compared": 2700,
     "plans_differ": 0
    },
-   "seconds": 49.6
+   "seconds": 84.6
   },
   {
    "study": "fib",
@@ -1295,7 +1355,7 @@
    "variants": [
     {
      "value": 5,
-     "detect_seconds": 0.3,
+     "detect_seconds": 0.4,
      "detected": 32691,
      "skipped_passed": 9737,
      "not_recordable": 5,
@@ -1303,6 +1363,21 @@
      "same_bar_pivots": 90,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 6291,
+        "gross": 0.010946960201672051,
+        "net1": -0.5376512356056032
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 7,
+        "n": 6298,
+        "gross": 0.009823329093159553,
+        "net1": -0.5405917940850703
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 13924,
       "status_counts": {
        "UNFILLED": 301,
@@ -1326,7 +1401,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 1.8,
+      "sim_seconds": 2.9,
       "tp1_rate": 0.6474328405658878,
       "exits": {
        "SL": 2729,
@@ -1616,7 +1691,7 @@
     },
     {
      "value": 3,
-     "detect_seconds": 0.4,
+     "detect_seconds": 0.5,
      "detected": 50119,
      "skipped_passed": 14973,
      "not_recordable": 6,
@@ -1624,6 +1699,21 @@
      "same_bar_pivots": 390,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 10203,
+        "gross": 0.01258288332215982,
+        "net1": -0.679533737609258
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 22,
+        "n": 10225,
+        "gross": 0.010404220883716052,
+        "net1": -0.683701034824104
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 21395,
       "status_counts": {
        "UNFILLED": 210,
@@ -1647,7 +1737,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 3.0,
+      "sim_seconds": 4.8,
       "tp1_rate": 0.6544153680290111,
       "exits": {
        "SL": 5058,
@@ -1937,7 +2027,7 @@
     },
     {
      "value": 8,
-     "detect_seconds": 0.2,
+     "detect_seconds": 0.3,
      "detected": 21164,
      "skipped_passed": 6152,
      "not_recordable": 6,
@@ -1945,6 +2035,21 @@
      "same_bar_pivots": 30,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 3928,
+        "gross": 0.05097753871656242,
+        "net1": -0.3798387755808037
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 4,
+        "n": 3932,
+        "gross": 0.04990838557442961,
+        "net1": -0.38101480040791535
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 9077,
       "status_counts": {
        "UNFILLED": 460,
@@ -1968,7 +2073,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 1.1,
+      "sim_seconds": 1.8,
       "tp1_rate": 0.6117617107942973,
       "exits": {
        "SL": 1360,
@@ -2264,6 +2369,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 2.05",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 2568,
+      "gross": 0.038667845510181424,
+      "net1": -0.5021142313706444
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 2,
+      "n": 2570,
+      "gross": 0.037859543684881675,
+      "net1": -0.5028763184613827
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 5929,
     "status_counts": {
      "UNFILLED": 290,
@@ -2287,7 +2407,7 @@
      1
     ],
     "baseline_k": 20,
-    "sim_seconds": 1.1,
+    "sim_seconds": 1.2,
     "tp1_rate": 0.5965732087227414,
     "exits": {
      "SL": 876,
@@ -2497,7 +2617,7 @@
     "plans_compared": 1205,
     "plans_differ": 0
    },
-   "seconds": 8.6
+   "seconds": 12.8
   },
   {
    "study": "fib",
@@ -2518,6 +2638,21 @@
      "same_bar_pivots": 59,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 2197,
+        "gross": -0.011951868769855128,
+        "net1": -0.3010037465937162
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 4,
+        "n": 2201,
+        "gross": -0.013747503719841762,
+        "net1": -0.3029284307324085
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 4748,
       "status_counts": {
        "UNFILLED": 124,
@@ -2541,7 +2676,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.8,
+      "sim_seconds": 1.1,
       "tp1_rate": 0.6477014110150204,
       "exits": {
        "SL": 980,
@@ -2831,6 +2966,21 @@
      "same_bar_pivots": 184,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 3497,
+        "gross": 0.02583831012717441,
+        "net1": -0.3500857140016982
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 7,
+        "n": 3504,
+        "gross": 0.023788975603518527,
+        "net1": -0.352593949641779
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 7353,
       "status_counts": {
        "UNFILLED": 93,
@@ -2854,7 +3004,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 1.3,
+      "sim_seconds": 1.7,
       "tp1_rate": 0.6654275092936803,
       "exits": {
        "SL": 1714,
@@ -3152,6 +3302,21 @@
      "same_bar_pivots": 27,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 1391,
+        "gross": -0.016239025364694626,
+        "net1": -0.24778501507138906
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 4,
+        "n": 1395,
+        "gross": -0.019059845363648905,
+        "net1": -0.2510456461165239
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 3093,
       "status_counts": {
        "UNFILLED": 166,
@@ -3175,7 +3340,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.5,
+      "sim_seconds": 0.7,
       "tp1_rate": 0.5916606757728253,
       "exits": {
        "SL": 547,
@@ -3455,6 +3620,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 0.74",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 2256,
+      "gross": 0.026104554320792325,
+      "net1": -0.4476980440792104
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 1,
+      "n": 2257,
+      "gross": 0.02564992226305161,
+      "net1": -0.44821490813989234
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 4761,
     "status_counts": {
      "UNFILLED": 61,
@@ -3478,7 +3658,7 @@
      1
     ],
     "baseline_k": 20,
-    "sim_seconds": 0.9,
+    "sim_seconds": 1.1,
     "tp1_rate": 0.6418439716312057,
     "exits": {
      "SL": 1094,
@@ -3688,7 +3868,7 @@
     "plans_compared": 2566,
     "plans_differ": 0
    },
-   "seconds": 4.3
+   "seconds": 5.6
   },
   {
    "study": "fib",
@@ -3709,6 +3889,21 @@
      "same_bar_pivots": 31,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 553,
+        "gross": -0.03491181954607555,
+        "net1": -0.1853556957974185
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 553,
+        "gross": -0.03491181954607555,
+        "net1": -0.1853556957974185
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 1150,
       "status_counts": {
        "UNFILLED": 21,
@@ -3732,7 +3927,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.4,
+      "sim_seconds": 0.3,
       "tp1_rate": 0.5877034358047016,
       "exits": {
        "SL": 281,
@@ -3994,6 +4189,21 @@
      "same_bar_pivots": 74,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 942,
+        "gross": 0.032764381809508886,
+        "net1": -0.15450744606799638
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 1,
+        "n": 943,
+        "gross": 0.031669191584896464,
+        "net1": -0.15595140988722422
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 1876,
       "status_counts": {
        "UNFILLED": 17,
@@ -4017,7 +4227,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.3,
+      "sim_seconds": 0.5,
       "tp1_rate": 0.6518046709129511,
       "exits": {
        "SL": 491,
@@ -4287,6 +4497,21 @@
      "same_bar_pivots": 11,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 321,
+        "gross": 0.038706536925804225,
+        "net1": -0.07133546744834911
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 321,
+        "gross": 0.038706536925804225,
+        "net1": -0.07133546744834911
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 721,
       "status_counts": {
        "UNFILLED": 35,
@@ -4539,6 +4764,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 0.36",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 565,
+      "gross": 0.09373892169551142,
+      "net1": -0.12780553965944105
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 1,
+      "n": 566,
+      "gross": 0.0918065207737879,
+      "net1": -0.12967770912944143
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 1227,
     "status_counts": {
      "UNFILLED": 9,
@@ -4562,7 +4802,7 @@
      1
     ],
     "baseline_k": 20,
-    "sim_seconds": 0.2,
+    "sim_seconds": 0.3,
     "tp1_rate": 0.6495575221238938,
     "exits": {
      "SL": 265,
@@ -4760,7 +5000,7 @@
     "plans_compared": 651,
     "plans_differ": 0
    },
-   "seconds": 1.7
+   "seconds": 1.9
   },
   {
    "study": "fib",
@@ -4781,6 +5021,21 @@
      "same_bar_pivots": 3,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 120,
+        "gross": -0.21568183885396244,
+        "net1": -0.28785144177400296
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 120,
+        "gross": -0.21568183885396244,
+        "net1": -0.28785144177400296
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 241,
       "status_counts": {
        "UNFILLED": 6,
@@ -5019,6 +5274,21 @@
      "same_bar_pivots": 16,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 188,
+        "gross": -0.11877876187754542,
+        "net1": -0.20459851389230135
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 188,
+        "gross": -0.11877876187754542,
+        "net1": -0.20459851389230135
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 374,
       "status_counts": {
        "UNFILLED": 4,
@@ -5042,7 +5312,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.1,
+      "sim_seconds": 0.2,
       "tp1_rate": 0.6223404255319149,
       "exits": {
        "SL": 106,
@@ -5268,6 +5538,21 @@
      "same_bar_pivots": 0,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 65,
+        "gross": 0.041320723886661186,
+        "net1": -0.009361076401511726
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 65,
+        "gross": 0.041320723886661186,
+        "net1": -0.009361076401511726
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 156,
       "status_counts": {
        "UNFILLED": 10,
@@ -5291,7 +5576,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.0,
+      "sim_seconds": 0.1,
       "tp1_rate": 0.5538461538461539,
       "exits": {
        "SL": 25,
@@ -5479,6 +5764,21 @@
    "selection_reason": "no variant had a positive t-statistic on TRAIN with at least 20 matched trades -> the first declared variant",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 92,
+      "gross": 0.03253120748291158,
+      "net1": -0.04042913825434055
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 0,
+      "n": 92,
+      "gross": 0.03253120748291158,
+      "net1": -0.04042913825434055
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 192,
     "status_counts": {
      "UNFILLED": 2,
@@ -5502,7 +5802,7 @@
      1
     ],
     "baseline_k": 20,
-    "sim_seconds": 0.0,
+    "sim_seconds": 0.1,
     "tp1_rate": 0.6413043478260869,
     "exits": {
      "SL": 41,
@@ -5661,7 +5961,7 @@
     "plans_compared": 89,
     "plans_differ": 0
    },
-   "seconds": 0.5
+   "seconds": 0.6
   },
   {
    "study": "fib",
@@ -5674,7 +5974,7 @@
    "variants": [
     {
      "value": 5,
-     "detect_seconds": 1.3,
+     "detect_seconds": 3.0,
      "detected": 153379,
      "skipped_passed": 46899,
      "not_recordable": 5,
@@ -5682,6 +5982,21 @@
      "same_bar_pivots": 306,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 13,
+        "n": 29327,
+        "gross": 0.059178187904721895,
+        "net1": -0.9806104732143796
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 127,
+        "n": 29441,
+        "gross": 0.055076889938581536,
+        "net1": -1.0231108562419475
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 64316,
       "status_counts": {
        "UNFILLED": 1070,
@@ -5705,7 +6020,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 8.5,
+      "sim_seconds": 25.1,
       "tp1_rate": 0.6222965136112438,
       "exits": {
        "SL": 12491,
@@ -5995,7 +6310,7 @@
     },
     {
      "value": 3,
-     "detect_seconds": 2.8,
+     "detect_seconds": 4.7,
      "detected": 237265,
      "skipped_passed": 71932,
      "not_recordable": 6,
@@ -6003,6 +6318,21 @@
      "same_bar_pivots": 1453,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 59,
+        "n": 46916,
+        "gross": 0.07214082635086053,
+        "net1": -1.281852425796522
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 467,
+        "n": 47324,
+        "gross": 0.0628974518019815,
+        "net1": -1.3534318839983894
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 100089,
       "status_counts": {
        "UNFILLED": 583,
@@ -6026,7 +6356,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 16.3,
+      "sim_seconds": 24.9,
       "tp1_rate": 0.6416970783447511,
       "exits": {
        "SL": 22725,
@@ -6316,7 +6646,7 @@
     },
     {
      "value": 8,
-     "detect_seconds": 1.3,
+     "detect_seconds": 1.5,
      "detected": 101426,
      "skipped_passed": 31114,
      "not_recordable": 5,
@@ -6324,6 +6654,21 @@
      "same_bar_pivots": 84,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 3,
+        "n": 18439,
+        "gross": 0.06700187161301596,
+        "net1": -0.748036919501791
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 38,
+        "n": 18474,
+        "gross": 0.06498037840599769,
+        "net1": -0.7756734048087601
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 42301,
       "status_counts": {
        "UNFILLED": 1651,
@@ -6347,7 +6692,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 6.5,
+      "sim_seconds": 8.2,
       "tp1_rate": 0.599370796268171,
       "exits": {
        "SL": 6286,
@@ -6643,6 +6988,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 13.37",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 20,
+      "n": 30735,
+      "gross": 0.10447028874955921,
+      "net1": -1.4494328285014229
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 195,
+      "n": 30910,
+      "gross": 0.09821722176375615,
+      "net1": -1.4893487261512413
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 65238,
     "status_counts": {
      "UNFILLED": 341,
@@ -6666,7 +7026,7 @@
      1
     ],
     "baseline_k": 20,
-    "sim_seconds": 9.5,
+    "sim_seconds": 13.3,
     "tp1_rate": 0.6499430245808236,
     "exits": {
      "SL": 14766,
@@ -6876,7 +7236,7 @@
     "plans_compared": 2651,
     "plans_differ": 0
    },
-   "seconds": 49.0
+   "seconds": 84.4
   },
   {
    "study": "fib",
@@ -6897,6 +7257,21 @@
      "same_bar_pivots": 96,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 1,
+        "n": 6079,
+        "gross": 0.040402907826036685,
+        "net1": -0.38685729787168766
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 9,
+        "n": 6087,
+        "gross": 0.039035530914157554,
+        "net1": -0.38813317642145184
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 13427,
       "status_counts": {
        "UNFILLED": 268,
@@ -6920,7 +7295,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 2.2,
+      "sim_seconds": 3.0,
       "tp1_rate": 0.6395195788088187,
       "exits": {
        "SL": 2597,
@@ -7218,6 +7593,21 @@
      "same_bar_pivots": 354,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 1,
+        "n": 9917,
+        "gross": 0.04528823120677914,
+        "net1": -0.4983987959037456
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 14,
+        "n": 9930,
+        "gross": 0.04391977732906634,
+        "net1": -0.4999468500357206
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 20807,
       "status_counts": {
        "UNFILLED": 161,
@@ -7241,7 +7631,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 3.4,
+      "sim_seconds": 8.9,
       "tp1_rate": 0.6589350544574425,
       "exits": {
        "SL": 4835,
@@ -7531,7 +7921,7 @@
     },
     {
      "value": 8,
-     "detect_seconds": 0.3,
+     "detect_seconds": 0.5,
      "detected": 21117,
      "skipped_passed": 6177,
      "not_recordable": 3,
@@ -7539,6 +7929,21 @@
      "same_bar_pivots": 24,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 1,
+        "n": 3893,
+        "gross": 0.06984218385543058,
+        "net1": -0.2711090214552791
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 4,
+        "n": 3896,
+        "gross": 0.0690183834058499,
+        "net1": -0.27181471868194973
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 8902,
       "status_counts": {
        "UNFILLED": 417,
@@ -7562,7 +7967,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 1.4,
+      "sim_seconds": 2.3,
       "tp1_rate": 0.617934224049332,
       "exits": {
        "SL": 1347,
@@ -7858,6 +8263,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 2.01",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 1,
+      "n": 2649,
+      "gross": 0.09445072340645351,
+      "net1": -0.29851249963708726
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 2,
+      "n": 2650,
+      "gross": 0.09403772313346993,
+      "net1": -0.2990402195036913
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 6035,
     "status_counts": {
      "UNFILLED": 276,
@@ -7881,7 +8301,7 @@
      1
     ],
     "baseline_k": 20,
-    "sim_seconds": 0.9,
+    "sim_seconds": 1.3,
     "tp1_rate": 0.6110271903323263,
     "exits": {
      "SL": 912,
@@ -8087,7 +8507,7 @@
     "plans_compared": 1214,
     "plans_differ": 0
    },
-   "seconds": 10.1
+   "seconds": 18.4
   },
   {
    "study": "fib",
@@ -8108,6 +8528,21 @@
      "same_bar_pivots": 40,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 1,
+        "n": 2159,
+        "gross": 0.045601169251354136,
+        "net1": -0.184329305928627
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 8,
+        "n": 2166,
+        "gross": 0.04222203343198226,
+        "net1": -0.188192212645903
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 4711,
       "status_counts": {
        "UNFILLED": 100,
@@ -8131,7 +8566,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.8,
+      "sim_seconds": 1.1,
       "tp1_rate": 0.6561631139944393,
       "exits": {
        "SL": 927,
@@ -8413,7 +8848,7 @@
     },
     {
      "value": 3,
-     "detect_seconds": 0.1,
+     "detect_seconds": 0.2,
      "detected": 16920,
      "skipped_passed": 4984,
      "not_recordable": 1,
@@ -8421,6 +8856,21 @@
      "same_bar_pivots": 153,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 1,
+        "n": 3364,
+        "gross": 0.05297287075797917,
+        "net1": -0.2378757219477706
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 7,
+        "n": 3370,
+        "gross": 0.05109814161122906,
+        "net1": -0.23998965031527572
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 7141,
       "status_counts": {
        "UNFILLED": 70,
@@ -8444,7 +8894,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 1.1,
+      "sim_seconds": 1.7,
       "tp1_rate": 0.6702349093071662,
       "exits": {
        "SL": 1626,
@@ -8742,6 +9192,21 @@
      "same_bar_pivots": 26,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 1,
+        "n": 1384,
+        "gross": 0.07495618880425364,
+        "net1": -0.10815493297475576
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 6,
+        "n": 1389,
+        "gross": 0.0710866560871757,
+        "net1": -0.11212255367215546
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 3065,
       "status_counts": {
        "UNFILLED": 150,
@@ -8765,7 +9230,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.4,
+      "sim_seconds": 0.7,
       "tp1_rate": 0.6341287057122198,
       "exits": {
        "SL": 492,
@@ -9049,6 +9514,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 1.48",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 896,
+      "gross": 0.07409911330554604,
+      "net1": -0.1399088788335692
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 1,
+      "n": 897,
+      "gross": 0.07290167839662123,
+      "net1": -0.14112618264265572
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 1952,
     "status_counts": {
      "UNFILLED": 92,
@@ -9072,7 +9552,7 @@
      1
     ],
     "baseline_k": 20,
-    "sim_seconds": 0.3,
+    "sim_seconds": 0.5,
     "tp1_rate": 0.5970982142857143,
     "exits": {
      "SL": 310,
@@ -9274,7 +9754,7 @@
     "plans_compared": 1043,
     "plans_differ": 0
    },
-   "seconds": 3.5
+   "seconds": 4.8
   },
   {
    "study": "fib",
@@ -9295,6 +9775,21 @@
      "same_bar_pivots": 19,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 529,
+        "gross": 0.09732683783612293,
+        "net1": -0.015431637541019805
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 529,
+        "gross": 0.09732683783612293,
+        "net1": -0.015431637541019805
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 1159,
       "status_counts": {
        "UNFILLED": 23,
@@ -9318,7 +9813,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.2,
+      "sim_seconds": 0.3,
       "tp1_rate": 0.6578449905482041,
       "exits": {
        "SL": 239,
@@ -9564,7 +10059,7 @@
     },
     {
      "value": 3,
-     "detect_seconds": 0.1,
+     "detect_seconds": 0.0,
      "detected": 4233,
      "skipped_passed": 1234,
      "not_recordable": 2,
@@ -9572,6 +10067,21 @@
      "same_bar_pivots": 60,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 896,
+        "gross": 0.10054546225548631,
+        "net1": -0.04136666502043971
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 896,
+        "gross": 0.10054546225548631,
+        "net1": -0.04136666502043971
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 1845,
       "status_counts": {
        "UNFILLED": 15,
@@ -9595,7 +10105,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.4,
+      "sim_seconds": 0.5,
       "tp1_rate": 0.6741071428571429,
       "exits": {
        "SL": 446,
@@ -9877,6 +10387,21 @@
      "same_bar_pivots": 7,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 302,
+        "gross": 0.09610110222950188,
+        "net1": 0.012676481456738813
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 302,
+        "gross": 0.09610110222950188,
+        "net1": 0.012676481456738813
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 726,
       "status_counts": {
        "UNFILLED": 35,
@@ -10140,6 +10665,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 1.87",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 538,
+      "gross": 0.018889127839760766,
+      "net1": -0.14543167840320378
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 0,
+      "n": 538,
+      "gross": 0.018889127839760766,
+      "net1": -0.14543167840320378
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 1152,
     "status_counts": {
      "UNFILLED": 9,
@@ -10163,7 +10703,7 @@
      1
     ],
     "baseline_k": 20,
-    "sim_seconds": 0.2,
+    "sim_seconds": 0.3,
     "tp1_rate": 0.6486988847583643,
     "exits": {
      "SL": 273,
@@ -10361,7 +10901,7 @@
     "plans_compared": 622,
     "plans_differ": 0
    },
-   "seconds": 1.5
+   "seconds": 1.8
   },
   {
    "study": "fib",
@@ -10382,6 +10922,21 @@
      "same_bar_pivots": 2,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 112,
+        "gross": -0.016347830570460947,
+        "net1": -0.07148025916255074
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 112,
+        "gross": -0.016347830570460947,
+        "net1": -0.07148025916255074
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 242,
       "status_counts": {
        "UNFILLED": 4,
@@ -10405,7 +10960,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.1,
+      "sim_seconds": 0.2,
       "tp1_rate": 0.6785714285714286,
       "exits": {
        "SL": 56,
@@ -10620,6 +11175,21 @@
      "same_bar_pivots": 18,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 173,
+        "gross": 0.03577844889553386,
+        "net1": -0.03190616947601824
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 173,
+        "gross": 0.03577844889553386,
+        "net1": -0.03190616947601824
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 367,
       "status_counts": {
        "UNFILLED": 2,
@@ -10643,7 +11213,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.1,
+      "sim_seconds": 0.3,
       "tp1_rate": 0.6878612716763006,
       "exits": {
        "SL": 86,
@@ -10869,6 +11439,21 @@
      "same_bar_pivots": 1,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 52,
+        "gross": 0.10146479359901901,
+        "net1": 0.06210314357699866
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 52,
+        "gross": 0.10146479359901901,
+        "net1": 0.06210314357699866
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 135,
       "status_counts": {
        "UNFILLED": 9,
@@ -10892,7 +11477,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.0,
+      "sim_seconds": 0.1,
       "tp1_rate": 0.7115384615384616,
       "exits": {
        "SL": 20,
@@ -11087,6 +11672,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 0.35",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 43,
+      "gross": 0.11197102637354656,
+      "net1": 0.0719374742703395
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 0,
+      "n": 43,
+      "gross": 0.11197102637354656,
+      "net1": 0.0719374742703395
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 121,
     "status_counts": {
      "UNFILLED": 7,
@@ -11110,7 +11710,7 @@
      1
     ],
     "baseline_k": 20,
-    "sim_seconds": 0.0,
+    "sim_seconds": 0.1,
     "tp1_rate": 0.627906976744186,
     "exits": {
      "SL": 14,
@@ -11258,7 +11858,7 @@
     "plans_compared": 67,
     "plans_differ": 0
    },
-   "seconds": 0.5
+   "seconds": 0.9
   },
   {
    "study": "fib",
@@ -11271,7 +11871,7 @@
    "variants": [
     {
      "value": 5,
-     "detect_seconds": 1.3,
+     "detect_seconds": 2.6,
      "detected": 147452,
      "skipped_passed": 46582,
      "not_recordable": 6,
@@ -11279,6 +11879,21 @@
      "same_bar_pivots": 366,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 7,
+        "n": 28386,
+        "gross": 0.032258187408371865,
+        "net1": -0.5116298394097676
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 197,
+        "n": 28576,
+        "gross": 0.02539350795236233,
+        "net1": -0.5226443772806889
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 61015,
       "status_counts": {
        "UNFILLED": 1071,
@@ -11302,7 +11917,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 8.1,
+      "sim_seconds": 20.8,
       "tp1_rate": 0.5999859050706509,
       "exits": {
        "SL": 12338,
@@ -11592,7 +12207,7 @@
     },
     {
      "value": 3,
-     "detect_seconds": 2.6,
+     "detect_seconds": 4.4,
      "detected": 228342,
      "skipped_passed": 71595,
      "not_recordable": 5,
@@ -11600,6 +12215,21 @@
      "same_bar_pivots": 1551,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 33,
+        "n": 45114,
+        "gross": 0.026356994282503182,
+        "net1": -0.6464796758253244
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 793,
+        "n": 45874,
+        "gross": 0.009256395269363341,
+        "net1": -0.6767338123091451
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 94843,
       "status_counts": {
        "UNFILLED": 614,
@@ -11623,7 +12253,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 15.2,
+      "sim_seconds": 32.4,
       "tp1_rate": 0.619773296954371,
       "exits": {
        "SL": 22535,
@@ -11913,7 +12543,7 @@
     },
     {
      "value": 8,
-     "detect_seconds": 1.3,
+     "detect_seconds": 2.1,
      "detected": 97627,
      "skipped_passed": 30599,
      "not_recordable": 6,
@@ -11921,6 +12551,21 @@
      "same_bar_pivots": 111,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 3,
+        "n": 18042,
+        "gross": 0.04951286840062347,
+        "net1": -0.39314057792417106
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 62,
+        "n": 18101,
+        "gross": 0.04609000315765488,
+        "net1": -0.3978091507843891
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 40372,
       "status_counts": {
        "UNFILLED": 1616,
@@ -11944,7 +12589,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 5.9,
+      "sim_seconds": 12.8,
       "tp1_rate": 0.574089472808914,
       "exits": {
        "SL": 6323,
@@ -12240,6 +12885,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 1.03",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 1,
+      "n": 12036,
+      "gross": 0.048328386785328616,
+      "net1": -0.526174238598228
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 20,
+      "n": 12055,
+      "gross": 0.04667610645775323,
+      "net1": -0.5282041613959488
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 26650,
     "status_counts": {
      "UNFILLED": 882,
@@ -12263,7 +12923,7 @@
      1
     ],
     "baseline_k": 20,
-    "sim_seconds": 3.8,
+    "sim_seconds": 10.4,
     "tp1_rate": 0.5940174491067719,
     "exits": {
      "SL": 4168,
@@ -12473,7 +13133,7 @@
     "plans_compared": 1177,
     "plans_differ": 0
    },
-   "seconds": 40.9
+   "seconds": 89.9
   },
   {
    "study": "fib",
@@ -12486,7 +13146,7 @@
    "variants": [
     {
      "value": 5,
-     "detect_seconds": 0.4,
+     "detect_seconds": 0.6,
      "detected": 31030,
      "skipped_passed": 9485,
      "not_recordable": 6,
@@ -12494,6 +13154,21 @@
      "same_bar_pivots": 72,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 1,
+        "n": 6062,
+        "gross": 0.06915227155387463,
+        "net1": -0.17181179084646156
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 2,
+        "n": 6063,
+        "gross": 0.06897593108355402,
+        "net1": -0.1720222604321522
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 12940,
       "status_counts": {
        "UNFILLED": 253,
@@ -12517,7 +13192,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 2.4,
+      "sim_seconds": 5.6,
       "tp1_rate": 0.6378485398449101,
       "exits": {
        "SL": 2515,
@@ -12807,7 +13482,7 @@
     },
     {
      "value": 3,
-     "detect_seconds": 0.5,
+     "detect_seconds": 0.9,
      "detected": 47962,
      "skipped_passed": 14727,
      "not_recordable": 7,
@@ -12815,6 +13490,21 @@
      "same_bar_pivots": 291,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 2,
+        "n": 9722,
+        "gross": 0.05999333122736524,
+        "net1": -0.2388541708294529
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 15,
+        "n": 9735,
+        "gross": 0.05857782909013302,
+        "net1": -0.24059450366713092
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 19992,
       "status_counts": {
        "UNFILLED": 144,
@@ -12838,7 +13528,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 3.6,
+      "sim_seconds": 5.5,
       "tp1_rate": 0.6512345679012346,
       "exits": {
        "SL": 4697,
@@ -13128,7 +13818,7 @@
     },
     {
      "value": 8,
-     "detect_seconds": 0.4,
+     "detect_seconds": 0.3,
      "detected": 20189,
      "skipped_passed": 6102,
      "not_recordable": 4,
@@ -13136,6 +13826,21 @@
      "same_bar_pivots": 31,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 3855,
+        "gross": 0.05922291458346902,
+        "net1": -0.139665064800785
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 1,
+        "n": 3856,
+        "gross": 0.05894821984420982,
+        "net1": -0.13997427346764435
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 8521,
       "status_counts": {
        "UNFILLED": 375,
@@ -13159,7 +13864,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 1.4,
+      "sim_seconds": 1.9,
       "tp1_rate": 0.6025940337224384,
       "exits": {
        "SL": 1326,
@@ -13451,6 +14156,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 1.42",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 4116,
+      "gross": 0.0471587066919703,
+      "net1": -0.263946621602138
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 0,
+      "n": 4116,
+      "gross": 0.0471587066919703,
+      "net1": -0.263946621602138
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 8599,
     "status_counts": {
      "UNFILLED": 137,
@@ -13474,7 +14194,7 @@
      1
     ],
     "baseline_k": 20,
-    "sim_seconds": 1.7,
+    "sim_seconds": 2.0,
     "tp1_rate": 0.6392128279883382,
     "exits": {
      "SL": 1739,
@@ -13684,7 +14404,7 @@
     "plans_compared": 1800,
     "plans_differ": 0
    },
-   "seconds": 11.2
+   "seconds": 18.1
   },
   {
    "study": "fib",
@@ -13705,6 +14425,21 @@
      "same_bar_pivots": 31,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 2062,
+        "gross": 0.03807087131105279,
+        "net1": -0.09844476932576686
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 2062,
+        "gross": 0.03807087131105279,
+        "net1": -0.09844476932576686
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 4452,
       "status_counts": {
        "UNFILLED": 82,
@@ -13728,7 +14463,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.8,
+      "sim_seconds": 1.0,
       "tp1_rate": 0.6168768186226964,
       "exits": {
        "SL": 914,
@@ -14010,6 +14745,21 @@
      "same_bar_pivots": 127,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 3313,
+        "gross": 0.04332591281559601,
+        "net1": -0.12890814933794675
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 3313,
+        "gross": 0.04332591281559601,
+        "net1": -0.12890814933794675
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 6893,
       "status_counts": {
        "UNFILLED": 62,
@@ -14327,6 +15077,21 @@
      "same_bar_pivots": 11,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 1297,
+        "gross": 0.07736451551124054,
+        "net1": -0.02982531395668542
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 1,
+        "n": 1298,
+        "gross": 0.07653449662409784,
+        "net1": -0.030719824500632504
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 2879,
       "status_counts": {
        "UNFILLED": 119,
@@ -14350,7 +15115,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.4,
+      "sim_seconds": 0.6,
       "tp1_rate": 0.612952968388589,
       "exits": {
        "SL": 444,
@@ -14626,6 +15391,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 1.28",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 815,
+      "gross": -0.004129031440295799,
+      "net1": -0.145352714917756
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 0,
+      "n": 815,
+      "gross": -0.004129031440295799,
+      "net1": -0.145352714917756
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 1787,
     "status_counts": {
      "UNFILLED": 65,
@@ -14859,7 +15639,7 @@
     "plans_compared": 962,
     "plans_differ": 0
    },
-   "seconds": 4.4
+   "seconds": 4.8
   },
   {
    "study": "fib",
@@ -14880,6 +15660,21 @@
      "same_bar_pivots": 10,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 513,
+        "gross": 0.009292600281284834,
+        "net1": -0.056079905331887316
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 513,
+        "gross": 0.009292600281284834,
+        "net1": -0.056079905331887316
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 1100,
       "status_counts": {
        "UNFILLED": 21,
@@ -14903,7 +15698,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.2,
+      "sim_seconds": 0.3,
       "tp1_rate": 0.645224171539961,
       "exits": {
        "SL": 225,
@@ -15157,7 +15952,7 @@
     },
     {
      "value": 3,
-     "detect_seconds": 0.1,
+     "detect_seconds": 0.0,
      "detected": 4063,
      "skipped_passed": 1252,
      "not_recordable": 4,
@@ -15165,6 +15960,21 @@
      "same_bar_pivots": 38,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 846,
+        "gross": 0.039790856719049146,
+        "net1": -0.04148240453322213
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 846,
+        "gross": 0.039790856719049146,
+        "net1": -0.04148240453322213
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 1733,
       "status_counts": {
        "UNFILLED": 9,
@@ -15188,7 +15998,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.6,
+      "sim_seconds": 0.5,
       "tp1_rate": 0.6560283687943262,
       "exits": {
        "SL": 408,
@@ -15462,6 +16272,21 @@
      "same_bar_pivots": 6,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 308,
+        "gross": 0.0398454832006554,
+        "net1": -0.011731577987949254
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 308,
+        "gross": 0.0398454832006554,
+        "net1": -0.011731577987949254
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 713,
       "status_counts": {
        "UNFILLED": 36,
@@ -15725,6 +16550,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 0.67",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 196,
+      "gross": 0.0987115653930547,
+      "net1": 0.03345137944307241
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 0,
+      "n": 196,
+      "gross": 0.0987115653930547,
+      "net1": 0.03345137944307241
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 445,
     "status_counts": {
      "UNFILLED": 25,
@@ -15748,7 +16588,7 @@
      1
     ],
     "baseline_k": 20,
-    "sim_seconds": 0.1,
+    "sim_seconds": 0.2,
     "tp1_rate": 0.6071428571428571,
     "exits": {
      "SL": 66,
@@ -15922,7 +16762,7 @@
     "plans_compared": 229,
     "plans_differ": 0
    },
-   "seconds": 1.8
+   "seconds": 1.5
   },
   {
    "study": "fib",
@@ -15943,6 +16783,21 @@
      "same_bar_pivots": 4,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 99,
+        "gross": 0.09121209390295859,
+        "net1": 0.05784270838443484
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 99,
+        "gross": 0.09121209390295859,
+        "net1": 0.05784270838443484
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 206,
       "status_counts": {
        "UNFILLED": 3,
@@ -16156,6 +17011,21 @@
      "same_bar_pivots": 10,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 171,
+        "gross": 0.10042332000025346,
+        "net1": 0.05678277348837951
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 171,
+        "gross": 0.10042332000025346,
+        "net1": 0.05678277348837951
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 344,
       "status_counts": {
        "UNFILLED": 2,
@@ -16179,7 +17049,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.1,
+      "sim_seconds": 0.3,
       "tp1_rate": 0.6081871345029239,
       "exits": {
        "SL": 87,
@@ -16395,6 +17265,21 @@
      "same_bar_pivots": 1,
      "TRAIN": {
       "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 59,
+        "gross": 0.16018847862637176,
+        "net1": 0.13588408950116293
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 59,
+        "gross": 0.16018847862637176,
+        "net1": 0.13588408950116293
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
       "n_plans_judged": 134,
       "status_counts": {
        "UNFILLED": 4,
@@ -16418,7 +17303,7 @@
        0
       ],
       "baseline_k": 20,
-      "sim_seconds": 0.0,
+      "sim_seconds": 0.1,
       "tp1_rate": 0.559322033898305,
       "exits": {
        "SL": 20,
@@ -16599,6 +17484,21 @@
    "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 0.12",
    "VALIDATE": {
     "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 139,
+      "gross": 0.11292687027353111,
+      "net1": 0.06644967063692832
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 0,
+      "n": 139,
+      "gross": 0.11292687027353111,
+      "net1": 0.06644967063692832
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
     "n_plans_judged": 287,
     "status_counts": {
      "UNFILLED": 3,
@@ -16792,7 +17692,7 @@
     "plans_compared": 139,
     "plans_differ": 0
    },
-   "seconds": 0.5
+   "seconds": 1.0
   }
  ]
 }
