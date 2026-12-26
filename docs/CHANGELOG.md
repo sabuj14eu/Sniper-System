@@ -1,3 +1,66 @@
+## 5.304 — ANY ASSET CHART: any Binance SPOT pair opens as a chart with the terminal's indicators and the scanner's entry / SL / TP1 / TP2. Display only; nothing stored
+
+**MIGRATION NOTE: no table, no column, no setting. One new page (`/crypto-hunter/viewer`, menu "Any Asset Chart") and two
+GET readings under it. `app` must be restarted — his word at update time. NEW OUTWARD TRAFFIC: when a signed-in person
+opens that page, the `app` container asks Binance's PUBLIC SPOT market data (no key) from the box's own address — the same
+address the scanner asks from. Nothing else changes: no file of the scanner, the terminal, their tables or their rules
+was edited (a test holds that).** Shyam, 26 Dec 2026: "Maret overview if any asset i click then show chart and wt
+indicator we have then show entry sl tp1 and tp2 only display sir so this i can see any chart anytime without
+restriction" · "even gold silver any binace asset" · "Build any asset view only and show what indicator exitis . no
+store or nothing modifying old anything. as like trading view so i can see any asset in phone. maybesome thing new tab."
+
+**Why it could not be done on the old screen:** the terminal's chart reads the scanner's stored candles, and the scanner
+stores only the pairs it scans; a click on any other pair answered "no chart is opened".
+
+**What was built (all new files):**
+- `app/services/asset_viewer_feed.py` — the reader. SPOT public market data only (`/api/v3`). ONE attempt per question,
+  no retry; its own ceiling (300 request weight a minute per app worker; the exchange allows 6000); it reads the
+  exchange's own count for this address and waits above 4000 so the scanner goes first; after a 429 or 418 it asks
+  nothing until the time named. Answers are reused in memory for 20 seconds (bars,
+  quote), 60 seconds (the list), 6 hours (tick sizes).
+- `app/services/asset_viewer.py` — the read model. The bars go into a database that exists IN MEMORY for one answer, in the
+  terminal's own table shape, and the terminal's own readers draw them (`terminal.chart`, `terminal_studies.studies`,
+  `terminal.smc`): no formula is written twice. The forming bar is handed over apart and is in no series.
+  Entry / SL / TP1 / TP2: `families.compute_metrics` -> `evaluate_all` -> `levels.compute` with the tracked thresholds on
+  the scanner's own windows. A PLAN is shown only when every condition of a rule is met AND the newest 5m bar is fresh
+  AND the level rule says OK; otherwise NO PLAN NOW with each condition and its value. Never a made-up level.
+- `app/routers/crypto_viewer.py`, `app/templates/dash/cryptohunter/viewer.html` — the page, made for a phone first:
+  market list (search, Gold and Silver shortcuts, sort), chart, timeframes 5m 15m 1h 4h 1d, an
+  Indicators sheet (SMA 20, EMA 20 / 50 / 100 / 200, VWAP, Bollinger, trend ribbon, volume, RSI, MACD, delta + CVD, the
+  twelve studies with their numbers, support / resistance, previous day / week levels, BOS / CHoCH, fair value gaps,
+  order blocks), and the rule cards. It reads again every 60 seconds while it is on the screen. A person's choices stay
+  in his browser. The page loads nothing from another address.
+- One line in `app/main.py` (the router) and one in `dash/_base.html` (the menu).
+
+**What it is NOT, and says on the screen:** not a signal, not an alert, not a row anywhere. The scanner's later gates
+(cost after fees, order book, market context, daily limit) are not run. A pair outside the scan list was left out for
+thin trading. The five-year replay of these rules (P1d) was NEGATIVE.
+**Not on this page:** 1m / 30m / weekly bars (the terminal's readers draw five timeframes), drawing tools, volume
+profile, anchored VWAP, liquidity and inducement marks, the live tick stream. They stay in the Crypto Terminal.
+
+**GOLD AND SILVER — what his words asked and what this release does.** He wrote "even gold silver any binace asset".
+Binance lists plain gold and silver (XAU, XAG) only on its FUTURES market. My first build read that market from the
+server, and four older tests stopped it: a rule recorded at 5.185 and 5.298 says THIS SERVER NEVER CALLS Binance's
+futures addresses (`tests/test_crypto_hunter_5185.py`, `..._5298_terminal.py`). A recorded rule is not moved as a side
+effect of a page, so the futures part was taken out again: the page is SPOT ONLY. Gold is there (PAXG, XAUT — tokens
+backed by gold); SILVER IS NOT, and the Silver shortcut says why instead of showing something else. Reading futures from
+the server is his decision; asked, not assumed.
+**The code lives on the APP side** (`app/services`), not in the `cryptohunter` package: the package's own guard tests
+(no module but the terminal's reads the terminal; nothing in the package names a futures path) pass unchanged.
+**ONE old test line was changed, and only this one:** `tests/test_crypto_hunter_5299_terminal.py` listed the single
+reader of the terminal's study catalogue; the Any Asset Chart's read model is now named beside it as a second SCREEN.
+The rule the test is named for (no ENGINE module reads the studies) holds as before.
+
+**Verified.** `tests/test_crypto_viewer_5304.py` (15) against a MADE-UP Binance: the chart equals `terminal.chart` on the
+same closed bars; the levels equal the scanner's chain; stale bars, no tick size, a failed condition -> no plan; one
+attempt, the ceiling, silence after a 429, memory of seconds; routes GET-only, signed-in only, not one row written in
+any table; the old modules do not know the page; no futures path anywhere in it. In a browser at phone and desktop
+size: list, search, Gold, Silver, an unknown symbol, every indicator switch — no script error, no other address asked.
+**Against the REAL Binance spot data from this session (26 Dec 23:25-23:50 UTC):** list 3,161 symbols trading;
+BTCUSDT, PAXGUSDT, XAUTUSDT, PEPEUSDT opened with 300 closed bars, fresh, tick sizes read, the three rules evaluated
+(no plan at that moment). **NOT SEEN:** the page on the box, on his phone, and whether the box's address is served by
+Binance (block U15 reads it). Full suite in one process: see the commit.
+
 ## 5.303 — ONE YEAR WITHOUT HANDS: keeping rules for Crypto Hunter's candidate rows and for the telemetry receipts in the webhook log
 
 **MIGRATION NOTE: no table, no column. Three new settings with defaults (`BB_CRYPTOHUNTER_CANDIDATES_RETENTION_DAYS`
