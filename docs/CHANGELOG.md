@@ -1,3 +1,88 @@
+## 5.299 — CRYPTO HUNTER TERMINAL: a trading screen — the chart has the room, a person's own studies and drawings, Details and Performance beside it
+
+**MIGRATION NOTE: none. No table, no column, no row written, moved or deleted; no new settings key; the
+`cryptohunter` container is not touched. Three new GET routes that only read (`/crypto-hunter/terminal/studies`,
+`/overview`, `/performance`). Still a VIEW: no threshold, gate, score, status, alert or engine changes, and nothing
+here reaches an exchange or an executor.** Built on Shyam's order of 26 Dec 2026, a build ordered by name inside the
+freeze: "make terminal more informatic as tradingview also look https://trendspider.com/ they have strategy better
+performance. this terminal not look professional trading platforms sir. Need more flexibility".
+
+**What was looked at first.** The 5.298 page in a headless browser at 1600 × 900 (a stand-in server, synthetic
+candles): three rows of controls, the full status strip and a 300 px bottom panel left the chart about a third of
+the screen. **trendspider.com was NOT SEEN — this window's network refuses that address.** Nothing is copied from
+it or from TradingView; the layout below is the common shape of a trading screen, built from the page's own parts.
+
+**1. The screen.** One top bar (pair, price, 24h change, timeframes, chart type, Indicators, 1 / 2 / 4 charts, the
+panel buttons), a one-line status under it (service · scan · data · book · alerts · config — the SAME reading as the
+full strip, which opens with "details ▾" and is read again every minute with it), a tool rail at the left, the chart,
+Market Watch over a tabbed panel at the right (Plans · Details · Performance), and the nine Crypto Hunter pages as a
+row of tabs at the bottom that opens when a tab is clicked. The chart now has about three quarters of the height.
+Every border between panels is dragged with the mouse (double-click = first size); sizes are remembered. A layout
+remembered from the older screen is NOT carried over (`v: 2` in the browser's memory): the new first layout applies
+once. The Smart Money row is shown from the Indicators menu (and whenever one of its studies is on). Full screen
+keeps the top bar, which holds the way back. The words RESEARCH — NON-EXECUTABLE · READ ONLY are on the bottom line
+of a desk screen and in the top bar of a phone.
+
+**2. Flexibility.** Chart types: candles, hollow candles, bars, line, area, Heikin Ashi (**averaged bars are not
+traded prices: the legend and the price-axis label keep the REAL bar, and the legend says so**). Two charts side by
+side (the chosen timeframe and the next higher one) with ONE crosshair across all charts. Search a pair by typing
+(`/` or any letter), keys 1–5 for the timeframe, arrows and + / − for the time scale. Stars in Market Watch and
+"★ only". Saved layouts by name (this browser only). A picture of the chart as a PNG, made in the browser, stamped
+with pair, timeframe, source, freshness and RESEARCH, NON-EXECUTABLE.
+
+**3. My studies** (`cryptohunter/terminal_studies.py`, GET `/terminal/studies`). A person adds up to 12 studies and
+sets their numbers himself: moving average (SMA / EMA / WMA, any length 2–500), Bollinger, Donchian, Keltner,
+Supertrend, Ichimoku on the candles; RSI, Stochastic RSI, MACD, ATR, ADX / DMI and OBV in panes of their own. Each is
+its textbook formula on the SAME stored closed bars the chart draws (same reader, same warm-up, same cut), computed
+when asked and kept nowhere. **A number outside its declared range is refused with the range in the answer — never
+clamped**; a refused item is not drawn and says why; an answer that does not arrive takes the old lines off. **Every
+one says UNTESTED: no test of any of them was run on crypto history here**, and no rule reads a line. Ichimoku's
+spans are drawn 26 bars ahead as the study is defined, and the list says so.
+
+**4. Drawings** (browser only). Trend line, ray, horizontal and vertical line, box, Fibonacci retracement, long and
+short position (entry, stop, target: reward against risk and percent; labelled "YOUR drawing, not the scanner's
+plan" and marked when the three prices are not a long / a short), measure (price, percent, bars, time), note. Kept
+per pair in the browser's own storage as a time and a price, so a drawing stays on its place on every timeframe;
+chosen, dragged, removed (Del, right-click), hidden. **Never sent to the server, never stored there, read by no rule.**
+The magnet snaps a point to a bar's open, high, low or close.
+
+**5. Details** (`cryptohunter/terminal_panels.py`, GET `/terminal/overview`). One row per stored timeframe at its
+newest closed bar: EMA 20 against EMA 50, the close against EMA 200 (n/a until 200 bars exist), RSI 14, the side of
+the MACD histogram, ATR as a share of the close, RVOL, and how old the bar is — a STALE row is greyed and says so.
+Change over 1h / 4h / 24h / 7d / 30d **only from whole, fresh stored bars; otherwise the reason is shown, never a
+number**. **No total, no score, no verdict**: measurements, and the scanner's plan stays the only plan on the screen.
+
+**6. Performance** (GET `/terminal/performance`). His word "they have strategy better performance": the scanner's
+paper record beside the chart — the Performance page's OWN numbers (`readmodel.performance`: real data only,
+**synthetic excluded**), its validation sentence and Evidence labels word for word, the running sum of result R trade
+by trade, family × side **in name order, never ranked**, and the charted pair alone with its last resolved signals.
+Profit factor and drawdown stay empty under 20, as on the page. Marks of the pair's stored signals can be put on the
+chart ("Marks of this pair's stored signals"), as stored.
+
+**Deliberately NOT built, and why.** Volume Profile and Anchored VWAP: they are studies 3 and 4 of
+`docs/CRYPTO_STUDIES_PLAN.md` with requirements of their own (the approximation error against trade-level data),
+under P1 research by his approval of 25 Dec. A backtester or strategy tester on this screen: that is the Quant Lab
+Law's ground (holdout, out-of-sample verdicts), not a display. Alerts on a drawing: an alert is a release of its own.
+
+**Also in this commit, outside the application: P1 research (`research/crypto_p1/`, offline; nothing in the app imports
+it, no image copies it).** The review of the harness (`REVIEW_2026-12-26.md`, 14 findings, no committed number
+changed), the perpetual pass with funding at its own timestamps, and the remaining studies except one. **Result on
+VALIDATE (2023-09 to 2025-08), PROVISIONAL: 0 ROBUST in 246 combinations** (SPOT: 12 NOT WORTH THE COST, 107 NOT
+ROBUST, 4 CANNOT SEPARATE; PERP: 7 / 112 / 4). **5.12 Brother Sniper is NOT DONE. The holdout is NOT read and no
+file of it was downloaded.** The new study code was read by the window that wrote it and by nobody else. These
+results go to Shyam for review; P2, P3 and P4 are not started.
+
+**Tests:** `tests/test_crypto_hunter_5299_terminal.py` (14): each formula against a second plain computation; the
+series cut short gives the same numbers (no look-ahead); the request's bounds; the studies route on the chart's own
+bar times and equal to the chart's EMA 20 / RSI 14 bar for bar; Details two hours later reads STALE and shows no
+change; Performance equals the page's numbers, the synthetic row never enters, cells in name order; the three routes
+GET-only, signed-in only, closed to a standard account, writing nothing; the new scripts open no connection and send
+nothing. Three older tests were changed ON PURPOSE (route count 5 → 8; the two new read models named beside the
+terminal's; full screen now keeps the top bar). **The page's JavaScript still has no machine test:** it was run in a
+headless browser against the stand-in (desk 1280–1920 px, phone 390 and 360 px; every tool placed, moved and
+removed; zero console errors). **NOT SEEN: the page in his browser, on a real phone, on real Binance candles and
+streams, and the funding / open-interest panes on real Binance** (this window cannot reach Binance's live addresses).
+
 ## 5.298 — CRYPTO HUNTER TERMINAL: a pane for each study, crypto studies, Market Watch as a table, a phone layout, and four faults he reported
 
 **MIGRATION NOTE: none. No table, no column, no row written, moved or deleted; the `cryptohunter` container is not

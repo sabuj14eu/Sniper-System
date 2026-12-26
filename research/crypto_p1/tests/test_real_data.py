@@ -38,5 +38,6 @@ def test_no_file_of_the_holdout_period_exists_on_disk():
     names = [os.path.basename(p) for p in glob.glob(os.path.join(RAW, "*", "*", "*.zip"))]
     assert len(names) >= 180
     for nm in names:
-        y, m = map(int, re.search(r"(\d{4})-(\d{2})\.zip$", nm).groups())
+        # monthly files end YYYY-MM.zip; the daily aggTrades sample (volume study, 2026-12-26) ends YYYY-MM-DD.zip. The same bound holds for both.
+        y, m = map(int, re.search(r"(\d{4})-(\d{2})(?:-\d{2})?\.zip$", nm).groups())
         assert (2020, 9) <= (y, m) <= (2025, 8), nm

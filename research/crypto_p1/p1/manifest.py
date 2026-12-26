@@ -30,7 +30,7 @@ def main() -> int:
         L.append(f"| {market} | {len(v['files'])} | {ok} | {len(v['files']) - ok} | {sum(r['bytes'] or 0 for r in v['files']):,} | {sum(1 for r in v['files'] if r.get('copied'))} |")
     L.append("")
     L.append("spot = `data/spot/monthly/klines/<SYM>/1m/`, um = `data/futures/um/monthly/klines/<SYM>/1m/` (USD-M perpetual), funding = `data/futures/um/monthly/fundingRate/<SYM>/`. `metrics` was skipped as instructed.\n")
-    for market, title in (("spot", "SPOT 1m klines (used by the P1 studies)"), ("um", "USD-M PERPETUAL 1m klines (data task only — NOT analysed in P1)")):
+    for market, title in (("spot", "SPOT 1m klines (used by the P1 studies)"), ("um", "USD-M PERPETUAL 1m klines (used by the PERP pass of every study, reports `*_perp`)")):
         b = _load(os.path.join(NPY, market, "build.json"))
         L.append(f"## {title}\n")
         L.append("| symbol | files | bytes | checksum ok / bad | first bar (UTC) | last bar (UTC) | bars | expected (full period) | missing between first and last | minutes before the first bar | holes |\n|---|---|---|---|---|---|---|---|---|---|---|")
@@ -57,7 +57,7 @@ def main() -> int:
             L.append("SOLUSDT perpetual: the first bar is 2020-09-14 07:00 (the contract's first archive minute; the minutes before it are \"not listed yet\", not holes). "
                      "Its two holes are whole UTC days absent from the monthly archive files. WHY they are absent (exchange outage or an archive defect) is NOT KNOWN.\n")
     fb = _load(os.path.join(NPY, "funding", "build.json"))
-    L.append("## USD-M funding rate (data task only — NOT analysed in P1)\n")
+    L.append("## USD-M funding rate (charged at these timestamps in the PERP pass)\n")
     L.append("| symbol | files | bytes | checksum ok / bad | rows | first (UTC) | last (UTC) | interval hours: rows | spacing seconds: count | rate min | rate max |\n|---|---|---|---|---|---|---|---|---|---|---|")
     for sym in SYMBOLS:
         f = fb[sym]
@@ -67,6 +67,21 @@ def main() -> int:
                  f"{', '.join(f'{k}: {v}' for k, v in f['interval_hours_counts'].items())} | {', '.join(f'{k}: {v}' for k, v in f['gap_seconds_counts'].items())} | {f['rate_min']:.6f} | {f['rate_max']:.6f} |")
     L.append("")
     L.append("Funding `calc_time` carries a few milliseconds of jitter in the files; it is floored to the second. Expected rows at 8 h spacing over the period: 5,478 (1,826 days × 3).\n")
+    agg = os.path.join(ROOT, "data", "raw", "aggtrades", "verify.json")
+    if os.path.exists(agg):
+        with open(agg) as f:
+            av = json.load(f)
+        files = av["files"]
+        L.append("## SPOT aggTrades, a small declared sample (volume study, `reports/volume.md`)\n")
+        L.append(f"Downloaded {av['generated_utc']} by `p1/volume_study.py vp-download` from `data/spot/daily/aggTrades/<SYM>/`. The days were declared in `p1/config.json` (`volume_study.sample_days`) "
+                 f"and in `RUNLOG.md` BEFORE any of them was read: the 15th of January and of July, 2021 to 2025, for each of the three pairs. "
+                 f"**{len(files)} files, {sum(1 for x in files if x['status'] == 'OK')} checksum OK, {sum(1 for x in files if x['status'] != 'OK')} bad, {av['total_bytes']:,} bytes** "
+                 f"(declared cap {av['cap_bytes']:,}). Used ONLY to measure the error of the 1m-bar volume profile; no study trades on them. Every day lies inside the SEARCH period.\n")
+        L.append("| pair | days | bytes |\n|---|---|---|")
+        for sym in sorted({x["symbol"] for x in files}):
+            fs = [x for x in files if x["symbol"] == sym]
+            L.append(f"| {sym} | {', '.join(x['day'] for x in fs)} | {sum(x['bytes'] for x in fs):,} |")
+        L.append("")
     L.append("## Format notes (asserted at load)\n")
     L.append("- kline columns: open_time, open, high, low, close, volume, close_time, quote_volume, n_trades, taker_buy_base, taker_buy_quote, ignore.")
     L.append("- open_time is milliseconds, and MICROSECONDS in the spot files from 2025-01 on: detected by magnitude and normalised to seconds; a header row (present in the futures files) is detected and skipped.")

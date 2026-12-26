@@ -1,0 +1,1446 @@
+{
+ "study": "range_revert_v2",
+ "version": "p1-strat-v1",
+ "market": "SPOT",
+ "name": "range_revert_v2",
+ "generated_utc": "2026-12-26T17:52:29Z",
+ "started_utc": "2026-12-26T17:52:28Z",
+ "wall_seconds": 0.8,
+ "config": {
+  "_note": "ASSUMPTIONS, all configurable. Fees: Binance published standard spot rate (the owner's real tier is NOT KNOWN). Spread: an ASSUMPTION, not measured (no order book exists in the kline archive).",
+  "maker_fee_bps": 10,
+  "taker_fee_bps": 10,
+  "slippage_bps_round_trip": 5,
+  "spread_bps": {
+   "BTCUSDT": 1,
+   "ETHUSDT": 1,
+   "SOLUSDT": 2
+  },
+  "cost_multipliers": [
+   1,
+   2
+  ],
+  "baseline_k": 20,
+  "base_seed": 20261225,
+  "bootstrap_resamples": 2000,
+  "min_n_verdict": 20,
+  "judge_n": 100,
+  "variants": {
+   "zigzag": {
+    "param": "reversal_atr",
+    "values": [
+     2.0,
+     1.5,
+     2.5,
+     3.0
+    ],
+    "_note": "start value (plan 5.1: 2.0) declared first; family 1.5 / 2.0 / 2.5 / 3.0"
+   },
+   "fib": {
+    "param": "pivot_strength",
+    "values": [
+     5,
+     3,
+     8
+    ],
+    "_note": "start value (plan 5.2: 5) declared first; ratios FIXED, never searched"
+   },
+   "swing": {
+    "param": "pivot_strength",
+    "values": [
+     5
+    ],
+    "_note": "the Terminal's only value; no family declared in plan 5.7"
+   },
+   "forecast": {
+    "param": "adr_days",
+    "values": [
+     "all",
+     "split"
+    ],
+    "_note": "plan 5.10, both declared there: 'all' = the last 14 completed UTC days together (start value); 'split' = weekdays and weekend days averaged apart. No other value."
+   },
+   "trend_pullback": {
+    "param": "version",
+    "values": [
+     "v1"
+    ],
+    "_note": "plan 5.11: tested as it is, ONE variant, nothing searched"
+   },
+   "asia_sweep": {
+    "param": "version",
+    "values": [
+     "v1"
+    ],
+    "_note": "plan 5.11: tested as it is, ONE variant, nothing searched"
+   },
+   "break_retest": {
+    "param": "version",
+    "values": [
+     "v1"
+    ],
+    "_note": "plan 5.11: tested as it is, ONE variant, nothing searched"
+   },
+   "smc_ob_v1": {
+    "param": "version",
+    "values": [
+     "v1"
+    ],
+    "_note": "plan 5.11: tested as it is, ONE variant, nothing searched"
+   },
+   "range_revert_v2": {
+    "param": "version",
+    "values": [
+     "v2"
+    ],
+    "_note": "plan 5.11: the NEW version declared there (week = Monday 00:00 UTC, exchange-volume VWAP), ONE variant, nothing searched"
+   }
+  },
+  "perp_costs": {
+   "_note": "ASSUMPTIONS for the USD-M perpetual pass, declared 2026-12-26 BEFORE its first run: Binance's published standard USD-M rates (maker 0.02 %, taker 0.05 %); the owner's real tier is NOT KNOWN. Spread and slippage as on SPOT (assumptions, not measured). Funding is not an assumption: the archive's own settlements at their timestamps.",
+   "maker_fee_bps": 2,
+   "taker_fee_bps": 5
+  },
+  "volume_study": {
+   "_note": "declared 2026-12-26 BEFORE any aggTrades file was read: the 15th of January and July of every year of the SEARCH period that has them, SPOT, the three pairs. If the byte cap is reached, the remaining files (later in this order: day by day, BTC, ETH, SOL) are NOT downloaded and are reported as such. No day is added or swapped after a result.",
+   "sample_days": [
+    "2021-01-15",
+    "2021-07-15",
+    "2022-01-15",
+    "2022-07-15",
+    "2023-01-15",
+    "2023-07-15",
+    "2024-01-15",
+    "2024-07-15",
+    "2025-01-15",
+    "2025-07-15"
+   ],
+   "aggtrades_cap_bytes": 5000000000
+  },
+  "chartread_study": {
+   "_note": "declared 2026-12-26 before the first run; nothing here is selected after a result",
+   "horizons_bars": [
+    4,
+    12,
+    48
+   ],
+   "reading_horizon_bars": 12,
+   "buckets_abs_net": [
+    [
+     1,
+     5
+    ],
+    [
+     6,
+     14
+    ]
+   ],
+   "warmup_bars": 500,
+   "reading": "VALIDATE, H=12, |net|>=6: SAYS SOMETHING = lower bound > 0, n >= 100, mean above the 1..5 bucket; SAYS THE OPPOSITE = upper bound < 0; n < 20 CANNOT SEPARATE; else NO INFORMATION FOUND"
+  }
+ },
+ "timeframes": [
+  "H1"
+ ],
+ "symbols": [
+  "BTCUSDT",
+  "ETHUSDT",
+  "SOLUSDT"
+ ],
+ "search_period": "2020-09-01 00:00 UTC .. 2025-08-31 23:59 UTC",
+ "train": "2020-09-01 .. 2023-08-31",
+ "validate": "2023-09-01 .. 2025-08-31",
+ "holdout": "FINAL HOLDOUT 2025-09..2026-11 NOT READ",
+ "combos": [
+  {
+   "study": "range_revert_v2",
+   "symbol": "BTCUSDT",
+   "tf": "H1",
+   "market": "SPOT",
+   "venue": "Binance",
+   "source": "data.binance.vision spot 1m klines",
+   "param": "version",
+   "variants": [
+    {
+     "value": "v2",
+     "detect_seconds": 0.3,
+     "detected": 204,
+     "skipped_passed": 0,
+     "not_recordable": 3,
+     "segments": 9,
+     "same_bar_pivots": 0,
+     "TRAIN": {
+      "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 127,
+        "gross": 0.10826284437592106,
+        "net1": -0.06361423527249317
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 127,
+        "gross": 0.10826284437592106,
+        "net1": -0.06361423527249317
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
+      "n_plans_judged": 130,
+      "status_counts": {
+       "UNFILLED": 0,
+       "INVALIDATED": 0,
+       "AMBIGUOUS": 0,
+       "SL": 63,
+       "TP2": 26,
+       "EXPIRED": 38,
+       "BREAK": 3,
+       "CENSORED": 0,
+       "NO_ATR": 0
+      },
+      "n": 127,
+      "n_ambiguous": 0,
+      "seed": [
+       20261225,
+       13,
+       0,
+       3,
+       0,
+       0
+      ],
+      "baseline_k": 20,
+      "sim_seconds": 0.1,
+      "tp1_rate": 0.3464566929133858,
+      "exits": {
+       "SL": 63,
+       "TP2": 26,
+       "EXPIRED": 38
+      },
+      "gross": [
+       0.10826284437592106,
+       -0.19789349959825078,
+       0.4234116554304566
+      ],
+      "net1": [
+       -0.06361423527249317,
+       -0.3678963507406543,
+       0.24862743199715429
+      ],
+      "net2": [
+       -0.23549131492090744,
+       -0.5472330161028834,
+       0.08254871482135472
+      ],
+      "baseline": {
+       "draws": 2540,
+       "status_counts": {
+        "UNFILLED": 0,
+        "INVALIDATED": 0,
+        "AMBIGUOUS": 0,
+        "SL": 1301,
+        "TP2": 537,
+        "EXPIRED": 669,
+        "BREAK": 27,
+        "CENSORED": 6,
+        "INVALID_LEVEL": 0
+       },
+       "resolved": 2507,
+       "mean_net1_matched": -0.18792950269664763,
+       "mean_net2_matched": -0.38265523885778957,
+       "mean_gross_matched": 0.006796233464494314,
+       "mean_cost_r1_matched": 0.19472573616114192,
+       "mean_net1_pooled": -0.18920747703590304,
+       "mean_net2_pooled": -0.3845308286261332
+      },
+      "n_matched": 127,
+      "diff1": [
+       0.12431526742415443,
+       -0.18824036172005906,
+       0.45363480485234203
+      ],
+      "diff2": [
+       0.14716392393688216,
+       -0.17681726261862502,
+       0.5010896064668906
+      ],
+      "t_diff1": 1.0328643014634702,
+      "diff_gross": [
+       0.10146661091142677,
+       -0.2051883423981336,
+       0.4128205660882295
+      ],
+      "mean_cost_r1": 0.1718770796484142,
+      "median_cost_r1": 0.15595807475942144,
+      "median_risk_atr": 1.8213013454841134,
+      "n_weeks": 58,
+      "cells": {
+       "UP/HIGH/WEEKDAY": {
+        "n": 1,
+        "mean_gross": 0.9115046512129662,
+        "mean_net1": 0.8411812766166621,
+        "mean_diff1": 0.7752492720182718,
+        "read": "CANNOT SEPARATE"
+       },
+       "UP/LOW/WEEKDAY": {
+        "n": 17,
+        "mean_gross": 0.9034463884431282,
+        "mean_net1": 0.7157392087954966,
+        "mean_diff1": 0.9238335193544459,
+        "read": "CANNOT SEPARATE"
+       },
+       "UP/LOW/WEEKEND": {
+        "n": 1,
+        "mean_gross": -0.9986967451459421,
+        "mean_net1": -1.1441174498593947,
+        "mean_diff1": -0.7216707591809961,
+        "read": "CANNOT SEPARATE"
+       },
+       "UP/UNKNOWN/WEEKDAY": {
+        "n": 31,
+        "mean_gross": -0.22802867002959828,
+        "mean_net1": -0.3377629919155241,
+        "mean_diff1": -0.24503779673529752,
+        "net1_ci": [
+         -0.8385246088965856,
+         0.26727385416881555
+        ],
+        "read": "THIN (under 100)"
+       },
+       "UP/UNKNOWN/WEEKEND": {
+        "n": 3,
+        "mean_gross": -0.6131731153370364,
+        "mean_net1": -0.684974490592928,
+        "mean_diff1": -0.7374782488032258,
+        "read": "CANNOT SEPARATE"
+       },
+       "FLAT/HIGH/WEEKDAY": {
+        "n": 2,
+        "mean_gross": -0.08613988960125683,
+        "mean_net1": -0.20371964847425295,
+        "mean_diff1": -0.4659322346318575,
+        "read": "CANNOT SEPARATE"
+       },
+       "FLAT/HIGH/WEEKEND": {
+        "n": 2,
+        "mean_gross": -0.15437829630367167,
+        "mean_net1": -0.3013176433601786,
+        "mean_diff1": -0.28769065400970173,
+        "read": "CANNOT SEPARATE"
+       },
+       "FLAT/LOW/WEEKDAY": {
+        "n": 33,
+        "mean_gross": 0.1744733226203465,
+        "mean_net1": -0.04499399483730255,
+        "mean_diff1": 0.25351630162518896,
+        "net1_ci": [
+         -0.7857227591705278,
+         0.7283453159177555
+        ],
+        "read": "THIN (under 100)"
+       },
+       "FLAT/LOW/WEEKEND": {
+        "n": 3,
+        "mean_gross": 0.34262623206967185,
+        "mean_net1": 0.07214821573790542,
+        "mean_diff1": 0.710621123313702,
+        "read": "CANNOT SEPARATE"
+       },
+       "FLAT/UNKNOWN/WEEKDAY": {
+        "n": 13,
+        "mean_gross": -0.3321736986614159,
+        "mean_net1": -0.5376235874469993,
+        "mean_diff1": -0.544837729555954,
+        "read": "CANNOT SEPARATE"
+       },
+       "DOWN/HIGH/WEEKDAY": {
+        "n": 4,
+        "mean_gross": -0.3436688979993892,
+        "mean_net1": -0.533219086510829,
+        "mean_diff1": -0.36726426337685114,
+        "read": "CANNOT SEPARATE"
+       },
+       "DOWN/LOW/WEEKDAY": {
+        "n": 12,
+        "mean_gross": 0.3648591795841423,
+        "mean_net1": 0.18960645349794403,
+        "mean_diff1": 0.5233155806598176,
+        "read": "CANNOT SEPARATE"
+       },
+       "DOWN/UNKNOWN/WEEKDAY": {
+        "n": 4,
+        "mean_gross": 0.849138597946523,
+        "mean_net1": 0.7155906577253364,
+        "mean_diff1": 0.991012214712073,
+        "read": "CANNOT SEPARATE"
+       },
+       "UNKNOWN/UNKNOWN/WEEKDAY": {
+        "n": 1,
+        "mean_gross": -1.0,
+        "mean_net1": -1.1552873586635442,
+        "mean_diff1": -0.8446467691118553,
+        "read": "CANNOT SEPARATE"
+       }
+      }
+     }
+    }
+   ],
+   "bars": 43824,
+   "bars_incomplete": 27,
+   "selected_index": 0,
+   "selected_value": "v2",
+   "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 1.03",
+   "VALIDATE": {
+    "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 71,
+      "gross": -0.14459634087854956,
+      "net1": -0.3692252150713227
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 0,
+      "n": 71,
+      "gross": -0.14459634087854956,
+      "net1": -0.3692252150713227
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
+    "n_plans_judged": 71,
+    "status_counts": {
+     "UNFILLED": 0,
+     "INVALIDATED": 0,
+     "AMBIGUOUS": 0,
+     "SL": 35,
+     "TP2": 8,
+     "EXPIRED": 28,
+     "BREAK": 0,
+     "CENSORED": 0,
+     "NO_ATR": 0
+    },
+    "n": 71,
+    "n_ambiguous": 0,
+    "seed": [
+     20261225,
+     13,
+     0,
+     3,
+     0,
+     1
+    ],
+    "baseline_k": 20,
+    "sim_seconds": 0.0,
+    "tp1_rate": 0.29577464788732394,
+    "exits": {
+     "SL": 35,
+     "TP2": 8,
+     "EXPIRED": 28
+    },
+    "gross": [
+     -0.14459634087854956,
+     -0.4219642910711578,
+     0.12740206284523137
+    ],
+    "net1": [
+     -0.3692252150713227,
+     -0.6673715112541818,
+     -0.0954295320276227
+    ],
+    "net2": [
+     -0.5938540892640961,
+     -0.9084623195199542,
+     -0.2826403253251978
+    ],
+    "baseline": {
+     "draws": 1420,
+     "status_counts": {
+      "UNFILLED": 0,
+      "INVALIDATED": 0,
+      "AMBIGUOUS": 0,
+      "SL": 739,
+      "TP2": 230,
+      "EXPIRED": 450,
+      "BREAK": 0,
+      "CENSORED": 1,
+      "INVALID_LEVEL": 0
+     },
+     "resolved": 1419,
+     "mean_net1_matched": -0.29247122543895765,
+     "mean_net2_matched": -0.5342596677371069,
+     "mean_gross_matched": -0.0506827831408086,
+     "mean_cost_r1_matched": 0.2417884422981491,
+     "mean_net1_pooled": -0.29264102639419526,
+     "mean_net2_pooled": -0.5344036827989633
+    },
+    "n_matched": 71,
+    "diff1": [
+     -0.07675398963236515,
+     -0.4051704398999566,
+     0.2363549717573999
+    ],
+    "diff2": [
+     -0.0595944215269893,
+     -0.4052342916549256,
+     0.26500068880241434
+    ],
+    "t_diff1": -0.5962029280650544,
+    "diff_gross": [
+     -0.09391355773774096,
+     -0.44088349469585364,
+     0.2108447647228459
+    ],
+    "mean_cost_r1": 0.2246288741927732,
+    "median_cost_r1": 0.20633759757358014,
+    "median_risk_atr": 1.8324325726229136,
+    "n_weeks": 33,
+    "cells": {
+     "UP/HIGH/WEEKDAY": {
+      "n": 6,
+      "mean_gross": 0.24435290476088856,
+      "mean_net1": 0.07980768966149361,
+      "mean_diff1": 0.23774873702636426,
+      "read": "CANNOT SEPARATE"
+     },
+     "UP/LOW/WEEKDAY": {
+      "n": 16,
+      "mean_gross": 0.4326470464757144,
+      "mean_net1": 0.22616098601544513,
+      "mean_diff1": 0.5441899458152804,
+      "read": "CANNOT SEPARATE"
+     },
+     "UP/LOW/WEEKEND": {
+      "n": 2,
+      "mean_gross": -0.2086268772389348,
+      "mean_net1": -0.39892094211018,
+      "mean_diff1": -0.004052270916434786,
+      "read": "CANNOT SEPARATE"
+     },
+     "FLAT/HIGH/WEEKDAY": {
+      "n": 9,
+      "mean_gross": -0.3667464856668562,
+      "mean_net1": -0.5468497978891561,
+      "mean_diff1": -0.14061615909229166,
+      "read": "CANNOT SEPARATE"
+     },
+     "FLAT/HIGH/WEEKEND": {
+      "n": 3,
+      "mean_gross": -0.7827065601108781,
+      "mean_net1": -0.9555942488733046,
+      "mean_diff1": -0.674936158256643,
+      "read": "CANNOT SEPARATE"
+     },
+     "FLAT/LOW/WEEKDAY": {
+      "n": 22,
+      "mean_gross": -0.23808939711735783,
+      "mean_net1": -0.518526673980016,
+      "mean_diff1": -0.28348210764974424,
+      "net1_ci": [
+       -1.1428847200340397,
+       -0.0742954877114694
+      ],
+      "read": "THIN (under 100)"
+     },
+     "FLAT/LOW/WEEKEND": {
+      "n": 2,
+      "mean_gross": -1.0000026190630737,
+      "mean_net1": -1.1383936922820745,
+      "mean_diff1": -1.0242726750801916,
+      "read": "CANNOT SEPARATE"
+     },
+     "DOWN/HIGH/WEEKDAY": {
+      "n": 8,
+      "mean_gross": -0.293843324254194,
+      "mean_net1": -0.5380956229183429,
+      "mean_diff1": -0.22392321088476536,
+      "read": "CANNOT SEPARATE"
+     },
+     "DOWN/HIGH/WEEKEND": {
+      "n": 2,
+      "mean_gross": -1.0,
+      "mean_net1": -1.2060020332286245,
+      "mean_diff1": -0.9730457444203918,
+      "read": "CANNOT SEPARATE"
+     },
+     "DOWN/LOW/WEEKEND": {
+      "n": 1,
+      "mean_gross": -1.0,
+      "mean_net1": -1.324996110508832,
+      "mean_diff1": -0.26197747629350876,
+      "read": "CANNOT SEPARATE"
+     }
+    }
+   },
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": true,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "prefix_check_real_bars": {
+    "N": 6493,
+    "M": 5000,
+    "plans_compared": 38,
+    "plans_differ": 0
+   },
+   "seconds": 0.7
+  },
+  {
+   "study": "range_revert_v2",
+   "symbol": "ETHUSDT",
+   "tf": "H1",
+   "market": "SPOT",
+   "venue": "Binance",
+   "source": "data.binance.vision spot 1m klines",
+   "param": "version",
+   "variants": [
+    {
+     "value": "v2",
+     "detect_seconds": 0.3,
+     "detected": 239,
+     "skipped_passed": 0,
+     "not_recordable": 1,
+     "segments": 9,
+     "same_bar_pivots": 0,
+     "TRAIN": {
+      "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 170,
+        "gross": 0.2163356370340598,
+        "net1": 0.0627312871629325
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 170,
+        "gross": 0.2163356370340598,
+        "net1": 0.0627312871629325
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
+      "n_plans_judged": 172,
+      "status_counts": {
+       "UNFILLED": 0,
+       "INVALIDATED": 0,
+       "AMBIGUOUS": 0,
+       "SL": 83,
+       "TP2": 39,
+       "EXPIRED": 48,
+       "BREAK": 2,
+       "CENSORED": 0,
+       "NO_ATR": 0
+      },
+      "n": 170,
+      "n_ambiguous": 0,
+      "seed": [
+       20261225,
+       13,
+       1,
+       3,
+       0,
+       0
+      ],
+      "baseline_k": 20,
+      "sim_seconds": 0.1,
+      "tp1_rate": 0.38823529411764707,
+      "exits": {
+       "SL": 83,
+       "TP2": 39,
+       "EXPIRED": 48
+      },
+      "gross": [
+       0.2163356370340598,
+       -0.06992386621713241,
+       0.5354853607234701
+      ],
+      "net1": [
+       0.0627312871629325,
+       -0.22869403990042944,
+       0.3787625100226389
+      ],
+      "net2": [
+       -0.09087306270819488,
+       -0.38643942575290713,
+       0.23331127627618015
+      ],
+      "baseline": {
+       "draws": 3400,
+       "status_counts": {
+        "UNFILLED": 0,
+        "INVALIDATED": 0,
+        "AMBIGUOUS": 0,
+        "SL": 1748,
+        "TP2": 710,
+        "EXPIRED": 923,
+        "BREAK": 16,
+        "CENSORED": 3,
+        "INVALID_LEVEL": 0
+       },
+       "resolved": 3381,
+       "mean_net1_matched": -0.11015248345931998,
+       "mean_net2_matched": -0.2687137670861559,
+       "mean_gross_matched": 0.048408800167515954,
+       "mean_cost_r1_matched": 0.15856128362683594,
+       "mean_net1_pooled": -0.11034145105671911,
+       "mean_net2_pooled": -0.2689852585193301
+      },
+      "n_matched": 170,
+      "diff1": [
+       0.17288377062225246,
+       -0.13812839892929984,
+       0.5071313098956117
+      ],
+      "diff2": [
+       0.17784070437796098,
+       -0.1307674026476903,
+       0.5242030284450746
+      ],
+      "t_diff1": 1.4335794017427244,
+      "diff_gross": [
+       0.16792683686654386,
+       -0.125664289366961,
+       0.5076315281790559
+      ],
+      "mean_cost_r1": 0.15360434987112737,
+      "median_cost_r1": 0.13545637423303586,
+      "median_risk_atr": 1.8316408972127955,
+      "n_weeks": 57,
+      "cells": {
+       "UP/HIGH/WEEKDAY": {
+        "n": 8,
+        "mean_gross": -0.21298693413242817,
+        "mean_net1": -0.30275245578848897,
+        "mean_diff1": -0.4111312147612438,
+        "read": "CANNOT SEPARATE"
+       },
+       "UP/HIGH/WEEKEND": {
+        "n": 2,
+        "mean_gross": 1.2121857477014795,
+        "mean_net1": 1.1303679585344901,
+        "mean_diff1": 1.4463626477531846,
+        "read": "CANNOT SEPARATE"
+       },
+       "UP/LOW/WEEKDAY": {
+        "n": 27,
+        "mean_gross": -0.11926129695125462,
+        "mean_net1": -0.2894135753371949,
+        "mean_diff1": -0.19014139264731073,
+        "net1_ci": [
+         -0.6437517892774093,
+         0.30082248334512746
+        ],
+        "read": "THIN (under 100)"
+       },
+       "UP/LOW/WEEKEND": {
+        "n": 4,
+        "mean_gross": 3.116452017169448,
+        "mean_net1": 2.9255543120203686,
+        "mean_diff1": 3.3509995018596537,
+        "read": "CANNOT SEPARATE"
+       },
+       "UP/UNKNOWN/WEEKDAY": {
+        "n": 19,
+        "mean_gross": -0.5635997823401212,
+        "mean_net1": -0.6686833447092074,
+        "mean_diff1": -0.6830057435885016,
+        "read": "CANNOT SEPARATE"
+       },
+       "UP/UNKNOWN/WEEKEND": {
+        "n": 4,
+        "mean_gross": -0.23887917428330907,
+        "mean_net1": -0.3065607677027292,
+        "mean_diff1": -0.3553371124385817,
+        "read": "CANNOT SEPARATE"
+       },
+       "FLAT/HIGH/WEEKDAY": {
+        "n": 7,
+        "mean_gross": 1.6992806283606845,
+        "mean_net1": 1.5832416076895517,
+        "mean_diff1": 1.6633120180811738,
+        "read": "CANNOT SEPARATE"
+       },
+       "FLAT/LOW/WEEKDAY": {
+        "n": 46,
+        "mean_gross": 0.20125908039029147,
+        "mean_net1": -0.019655609055020038,
+        "mean_diff1": 0.15021975017955339,
+        "net1_ci": [
+         -0.5200042815730475,
+         0.5177821486868703
+        ],
+        "read": "THIN (under 100)"
+       },
+       "FLAT/UNKNOWN/WEEKDAY": {
+        "n": 5,
+        "mean_gross": 0.32333576170114847,
+        "mean_net1": 0.21255363833534116,
+        "mean_diff1": 0.33555677747922463,
+        "read": "CANNOT SEPARATE"
+       },
+       "FLAT/UNKNOWN/WEEKEND": {
+        "n": 6,
+        "mean_gross": 0.5802083159702579,
+        "mean_net1": 0.4263648342571223,
+        "mean_diff1": 0.5856497787833489,
+        "read": "CANNOT SEPARATE"
+       },
+       "DOWN/HIGH/WEEKDAY": {
+        "n": 10,
+        "mean_gross": 0.11036258448458654,
+        "mean_net1": -0.0007923027725860621,
+        "mean_diff1": -0.011256233589900378,
+        "read": "CANNOT SEPARATE"
+       },
+       "DOWN/LOW/WEEKDAY": {
+        "n": 12,
+        "mean_gross": 0.18313068255706122,
+        "mean_net1": 0.028952223503939372,
+        "mean_diff1": 0.21995269734838097,
+        "read": "CANNOT SEPARATE"
+       },
+       "DOWN/UNKNOWN/WEEKDAY": {
+        "n": 13,
+        "mean_gross": 0.0939618270699886,
+        "mean_net1": -0.006130985864844037,
+        "mean_diff1": 0.14772757315227647,
+        "read": "CANNOT SEPARATE"
+       },
+       "UNKNOWN/UNKNOWN/WEEKDAY": {
+        "n": 7,
+        "mean_gross": 1.1001761708289028,
+        "mean_net1": 0.9727838829503254,
+        "mean_diff1": 1.1032198460222977,
+        "read": "CANNOT SEPARATE"
+       }
+      }
+     }
+    }
+   ],
+   "bars": 43824,
+   "bars_incomplete": 27,
+   "selected_index": 0,
+   "selected_value": "v2",
+   "selection_reason": "highest TRAIN t-statistic of (real net R - matched baseline net R) at cost x1: t = 1.43",
+   "VALIDATE": {
+    "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 66,
+      "gross": 0.17554817502140696,
+      "net1": 0.020235909872432973
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 0,
+      "n": 66,
+      "gross": 0.17554817502140696,
+      "net1": 0.020235909872432973
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
+    "n_plans_judged": 66,
+    "status_counts": {
+     "UNFILLED": 0,
+     "INVALIDATED": 0,
+     "AMBIGUOUS": 0,
+     "SL": 30,
+     "TP2": 12,
+     "EXPIRED": 24,
+     "BREAK": 0,
+     "CENSORED": 0,
+     "NO_ATR": 0
+    },
+    "n": 66,
+    "n_ambiguous": 0,
+    "seed": [
+     20261225,
+     13,
+     1,
+     3,
+     0,
+     1
+    ],
+    "baseline_k": 20,
+    "sim_seconds": 0.0,
+    "tp1_rate": 0.36363636363636365,
+    "exits": {
+     "SL": 30,
+     "TP2": 12,
+     "EXPIRED": 24
+    },
+    "gross": [
+     0.17554817502140696,
+     -0.26790368323122915,
+     0.6201015924615507
+    ],
+    "net1": [
+     0.020235909872432973,
+     -0.4032078750299876,
+     0.4817994351857045
+    ],
+    "net2": [
+     -0.135076355276541,
+     -0.5570788553875697,
+     0.3312882764390653
+    ],
+    "baseline": {
+     "draws": 1320,
+     "status_counts": {
+      "UNFILLED": 0,
+      "INVALIDATED": 0,
+      "AMBIGUOUS": 0,
+      "SL": 658,
+      "TP2": 220,
+      "EXPIRED": 442,
+      "BREAK": 0,
+      "CENSORED": 0,
+      "INVALID_LEVEL": 0
+     },
+     "resolved": 1320,
+     "mean_net1_matched": -0.14779829949867826,
+     "mean_net2_matched": -0.310180583161281,
+     "mean_gross_matched": 0.0145839841639245,
+     "mean_cost_r1_matched": 0.16238228366260277,
+     "mean_net1_pooled": -0.14779829949867823,
+     "mean_net2_pooled": -0.3101805831612809
+    },
+    "n_matched": 66,
+    "diff1": [
+     0.16803420937111122,
+     -0.2612342293567354,
+     0.65130295346372
+    ],
+    "diff2": [
+     0.17510422788474,
+     -0.28158832632150393,
+     0.651321420216452
+    ],
+    "t_diff1": 0.9781438860109943,
+    "diff_gross": [
+     0.16096419085748248,
+     -0.2716221541656088,
+     0.6416106572118767
+    ],
+    "mean_cost_r1": 0.15531226514897395,
+    "median_cost_r1": 0.1350283226966617,
+    "median_risk_atr": 1.9000406473590203,
+    "n_weeks": 32,
+    "cells": {
+     "UP/HIGH/WEEKDAY": {
+      "n": 25,
+      "mean_gross": -0.13602311078387555,
+      "mean_net1": -0.2708186563386798,
+      "mean_diff1": -0.08637289598320708,
+      "net1_ci": [
+       -0.8229731930029471,
+       0.36715778753737255
+      ],
+      "read": "THIN (under 100)"
+     },
+     "UP/LOW/WEEKDAY": {
+      "n": 6,
+      "mean_gross": 0.1662564274816932,
+      "mean_net1": 0.04070072135774098,
+      "mean_diff1": 0.245851288688724,
+      "read": "CANNOT SEPARATE"
+     },
+     "FLAT/HIGH/WEEKDAY": {
+      "n": 18,
+      "mean_gross": 0.5002770067739261,
+      "mean_net1": 0.30681261548820254,
+      "mean_diff1": 0.361791292363727,
+      "read": "CANNOT SEPARATE"
+     },
+     "FLAT/LOW/WEEKDAY": {
+      "n": 5,
+      "mean_gross": -0.40820878299431024,
+      "mean_net1": -0.5545128569448691,
+      "mean_diff1": -0.507238520371303,
+      "read": "CANNOT SEPARATE"
+     },
+     "DOWN/HIGH/WEEKDAY": {
+      "n": 9,
+      "mean_gross": 0.4675877894636415,
+      "mean_net1": 0.33491990816060596,
+      "mean_diff1": 0.36388950609167686,
+      "read": "CANNOT SEPARATE"
+     },
+     "DOWN/HIGH/WEEKEND": {
+      "n": 2,
+      "mean_gross": 1.9084932219938502,
+      "mean_net1": 1.7675873291471373,
+      "mean_diff1": 2.541206295547013,
+      "read": "CANNOT SEPARATE"
+     },
+     "DOWN/LOW/WEEKEND": {
+      "n": 1,
+      "mean_gross": -1.0,
+      "mean_net1": -1.4376844939019051,
+      "mean_diff1": -0.5589963206685153,
+      "read": "CANNOT SEPARATE"
+     }
+    }
+   },
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": true,
+    "why": "net x1 lower bound <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "prefix_check_real_bars": {
+    "N": 6493,
+    "M": 5000,
+    "plans_compared": 38,
+    "plans_differ": 0
+   },
+   "seconds": 0.7
+  },
+  {
+   "study": "range_revert_v2",
+   "symbol": "SOLUSDT",
+   "tf": "H1",
+   "market": "SPOT",
+   "venue": "Binance",
+   "source": "data.binance.vision spot 1m klines",
+   "param": "version",
+   "variants": [
+    {
+     "value": "v2",
+     "detect_seconds": 0.3,
+     "detected": 239,
+     "skipped_passed": 0,
+     "not_recordable": 10,
+     "segments": 10,
+     "same_bar_pivots": 0,
+     "TRAIN": {
+      "segment": "TRAIN",
+      "ambiguous_sensitivity": {
+       "certain_losses_counted": {
+        "n_added": 0,
+        "n": 117,
+        "gross": -0.19528564214626762,
+        "net1": -0.29754512342458594
+       },
+       "all_ambiguous_as_stop": {
+        "n_added": 0,
+        "n": 117,
+        "gross": -0.19528564214626762,
+        "net1": -0.29754512342458594
+       },
+       "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+      },
+      "n_plans_judged": 120,
+      "status_counts": {
+       "UNFILLED": 0,
+       "INVALIDATED": 0,
+       "AMBIGUOUS": 0,
+       "SL": 69,
+       "TP2": 18,
+       "EXPIRED": 30,
+       "BREAK": 3,
+       "CENSORED": 0,
+       "NO_ATR": 0
+      },
+      "n": 117,
+      "n_ambiguous": 0,
+      "seed": [
+       20261225,
+       13,
+       2,
+       3,
+       0,
+       0
+      ],
+      "baseline_k": 20,
+      "sim_seconds": 0.1,
+      "tp1_rate": 0.3162393162393162,
+      "exits": {
+       "SL": 69,
+       "TP2": 18,
+       "EXPIRED": 30
+      },
+      "gross": [
+       -0.19528564214626762,
+       -0.43477852342564455,
+       0.09724066998754496
+      ],
+      "net1": [
+       -0.29754512342458594,
+       -0.5401940528153494,
+       -0.007352522241710714
+      ],
+      "net2": [
+       -0.39980460470290435,
+       -0.6482386899567048,
+       -0.11504311935579033
+      ],
+      "baseline": {
+       "draws": 2340,
+       "status_counts": {
+        "UNFILLED": 0,
+        "INVALIDATED": 0,
+        "AMBIGUOUS": 0,
+        "SL": 1202,
+        "TP2": 435,
+        "EXPIRED": 687,
+        "BREAK": 11,
+        "CENSORED": 5,
+        "INVALID_LEVEL": 0
+       },
+       "resolved": 2324,
+       "mean_net1_matched": -0.10109590674202537,
+       "mean_net2_matched": -0.19932512516562567,
+       "mean_gross_matched": -0.0028666883184251604,
+       "mean_cost_r1_matched": 0.09822921842360023,
+       "mean_net1_pooled": -0.1010182144883906,
+       "mean_net2_pooled": -0.1993299733862586
+      },
+      "n_matched": 117,
+      "diff1": [
+       -0.19644921668256057,
+       -0.4423554660212442,
+       0.10377834316111184
+      ],
+      "diff2": [
+       -0.20047947953727874,
+       -0.44842427912959854,
+       0.08481890118576627
+      ],
+      "t_diff1": -1.8492400924841053,
+      "diff_gross": [
+       -0.1924189538278424,
+       -0.44353338087801847,
+       0.0842194387148831
+      ],
+      "mean_cost_r1": 0.10225948127831841,
+      "median_cost_r1": 0.09206258293473125,
+      "median_risk_atr": 1.811598314913788,
+      "n_weeks": 48,
+      "cells": {
+       "UP/HIGH/WEEKDAY": {
+        "n": 1,
+        "mean_gross": -1.0020112775203804,
+        "mean_net1": -1.0807819559673884,
+        "mean_diff1": -1.1526651142260598,
+        "read": "CANNOT SEPARATE"
+       },
+       "UP/LOW/WEEKDAY": {
+        "n": 6,
+        "mean_gross": -0.16349816763900604,
+        "mean_net1": -0.254766262665483,
+        "mean_diff1": -0.210522776590602,
+        "read": "CANNOT SEPARATE"
+       },
+       "UP/LOW/WEEKEND": {
+        "n": 4,
+        "mean_gross": -0.45246304823329486,
+        "mean_net1": -0.6059597709432583,
+        "mean_diff1": -0.6172638133902653,
+        "read": "CANNOT SEPARATE"
+       },
+       "UP/UNKNOWN/WEEKDAY": {
+        "n": 12,
+        "mean_gross": 0.11566896120633463,
+        "mean_net1": 0.06294443614817637,
+        "mean_diff1": 0.18235074169273915,
+        "read": "CANNOT SEPARATE"
+       },
+       "UP/UNKNOWN/WEEKEND": {
+        "n": 4,
+        "mean_gross": 0.33249729455140437,
+        "mean_net1": 0.29250435821557624,
+        "mean_diff1": 0.42506372160945494,
+        "read": "CANNOT SEPARATE"
+       },
+       "FLAT/HIGH/WEEKDAY": {
+        "n": 2,
+        "mean_gross": 1.4268024427534218,
+        "mean_net1": 1.3972140232214119,
+        "mean_diff1": 0.9603241126606715,
+        "read": "CANNOT SEPARATE"
+       },
+       "FLAT/LOW/WEEKDAY": {
+        "n": 21,
+        "mean_gross": -0.017370173109467472,
+        "mean_net1": -0.1366244450120034,
+        "mean_diff1": -0.10582928431873118,
+        "net1_ci": [
+         -0.6852536359331824,
+         0.47897786237336737
+        ],
+        "read": "THIN (under 100)"
+       },
+       "FLAT/LOW/WEEKEND": {
+        "n": 1,
+        "mean_gross": 2.5461153122553943,
+        "mean_net1": 2.407449396762437,
+        "mean_diff1": 2.8140824485159577,
+        "read": "CANNOT SEPARATE"
+       },
+       "FLAT/UNKNOWN/WEEKDAY": {
+        "n": 13,
+        "mean_gross": -0.9957563342036206,
+        "mean_net1": -1.0801983097335175,
+        "mean_diff1": -0.9665177885463637,
+        "read": "CANNOT SEPARATE"
+       },
+       "DOWN/HIGH/WEEKDAY": {
+        "n": 7,
+        "mean_gross": -0.03559258929026316,
+        "mean_net1": -0.17298678035680193,
+        "mean_diff1": -0.03548102213394116,
+        "read": "CANNOT SEPARATE"
+       },
+       "DOWN/LOW/WEEKDAY": {
+        "n": 28,
+        "mean_gross": -0.11668168615475227,
+        "mean_net1": -0.24277752311299142,
+        "mean_diff1": -0.09297447449787366,
+        "net1_ci": [
+         -0.7921345746269648,
+         0.4643679004613473
+        ],
+        "read": "THIN (under 100)"
+       },
+       "DOWN/LOW/WEEKEND": {
+        "n": 2,
+        "mean_gross": 0.36026184768578967,
+        "mean_net1": 0.00799629955745322,
+        "mean_diff1": 0.16088748419339088,
+        "read": "CANNOT SEPARATE"
+       },
+       "DOWN/UNKNOWN/WEEKDAY": {
+        "n": 7,
+        "mean_gross": -0.9961661358171747,
+        "mean_net1": -1.0505892158758439,
+        "mean_diff1": -0.9036181425876829,
+        "read": "CANNOT SEPARATE"
+       },
+       "DOWN/UNKNOWN/WEEKEND": {
+        "n": 3,
+        "mean_gross": 0.03527001381206767,
+        "mean_net1": -0.05302075784532073,
+        "mean_diff1": -0.05381816356092789,
+        "read": "CANNOT SEPARATE"
+       },
+       "UNKNOWN/UNKNOWN/WEEKDAY": {
+        "n": 6,
+        "mean_gross": -0.7001056723410586,
+        "mean_net1": -0.7482042112979644,
+        "mean_diff1": -0.48651510033882106,
+        "read": "CANNOT SEPARATE"
+       }
+      }
+     }
+    }
+   ],
+   "bars": 43824,
+   "bars_incomplete": 28,
+   "selected_index": 0,
+   "selected_value": "v2",
+   "selection_reason": "no variant had a positive t-statistic on TRAIN with at least 20 matched trades -> the first declared variant",
+   "VALIDATE": {
+    "segment": "VALIDATE",
+    "ambiguous_sensitivity": {
+     "certain_losses_counted": {
+      "n_added": 0,
+      "n": 109,
+      "gross": -0.3521230850086838,
+      "net1": -0.4772911950310936
+     },
+     "all_ambiguous_as_stop": {
+      "n_added": 0,
+      "n": 109,
+      "gross": -0.3521230850086838,
+      "net1": -0.4772911950310936
+     },
+     "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"
+    },
+    "n_plans_judged": 109,
+    "status_counts": {
+     "UNFILLED": 0,
+     "INVALIDATED": 0,
+     "AMBIGUOUS": 0,
+     "SL": 66,
+     "TP2": 3,
+     "EXPIRED": 40,
+     "BREAK": 0,
+     "CENSORED": 0,
+     "NO_ATR": 0
+    },
+    "n": 109,
+    "n_ambiguous": 0,
+    "seed": [
+     20261225,
+     13,
+     2,
+     3,
+     0,
+     1
+    ],
+    "baseline_k": 20,
+    "sim_seconds": 0.0,
+    "tp1_rate": 0.13761467889908258,
+    "exits": {
+     "SL": 66,
+     "TP2": 3,
+     "EXPIRED": 40
+    },
+    "gross": [
+     -0.3521230850086838,
+     -0.5685065253616446,
+     -0.11789605739831696
+    ],
+    "net1": [
+     -0.4772911950310936,
+     -0.6976751456835273,
+     -0.22182719524425035
+    ],
+    "net2": [
+     -0.6024593050535034,
+     -0.8380832142571527,
+     -0.36943570998709274
+    ],
+    "baseline": {
+     "draws": 2180,
+     "status_counts": {
+      "UNFILLED": 0,
+      "INVALIDATED": 0,
+      "AMBIGUOUS": 0,
+      "SL": 1200,
+      "TP2": 329,
+      "EXPIRED": 651,
+      "BREAK": 0,
+      "CENSORED": 0,
+      "INVALID_LEVEL": 0
+     },
+     "resolved": 2180,
+     "mean_net1_matched": -0.11949138462595035,
+     "mean_net2_matched": -0.2530443032059283,
+     "mean_gross_matched": 0.014061533954027601,
+     "mean_cost_r1_matched": 0.13355291857997797,
+     "mean_net1_pooled": -0.11949138462595034,
+     "mean_net2_pooled": -0.25304430320592836
+    },
+    "n_matched": 109,
+    "diff1": [
+     -0.3577998104051433,
+     -0.5775801523956113,
+     -0.10337396915684942
+    ],
+    "diff2": [
+     -0.34941500184757524,
+     -0.5919562625113349,
+     -0.09682561866302802
+    ],
+    "t_diff1": -3.58945263643336,
+    "diff_gross": [
+     -0.3661846189627113,
+     -0.5991664531755677,
+     -0.11782631458437318
+    ],
+    "mean_cost_r1": 0.12516811002240988,
+    "median_cost_r1": 0.12420085348506146,
+    "median_risk_atr": 1.7726200575544597,
+    "n_weeks": 49,
+    "cells": {
+     "UP/HIGH/WEEKDAY": {
+      "n": 29,
+      "mean_gross": -0.32095033548319724,
+      "mean_net1": -0.40482440382921037,
+      "mean_diff1": -0.3195132225334743,
+      "net1_ci": [
+       -0.7825265617021623,
+       0.25669154674493233
+      ],
+      "read": "THIN (under 100)"
+     },
+     "UP/LOW/WEEKDAY": {
+      "n": 25,
+      "mean_gross": -0.3615400283177755,
+      "mean_net1": -0.48759422246218337,
+      "mean_diff1": -0.35509382337250406,
+      "net1_ci": [
+       -0.8554458052997662,
+       -0.07847715005991472
+      ],
+      "read": "THIN (under 100)"
+     },
+     "UP/LOW/WEEKEND": {
+      "n": 5,
+      "mean_gross": -0.9995799016061989,
+      "mean_net1": -1.2075610080648258,
+      "mean_diff1": -0.8994687365068517,
+      "read": "CANNOT SEPARATE"
+     },
+     "FLAT/HIGH/WEEKDAY": {
+      "n": 7,
+      "mean_gross": -0.4406919475521938,
+      "mean_net1": -0.5697937705094811,
+      "mean_diff1": -0.7407978608241582,
+      "read": "CANNOT SEPARATE"
+     },
+     "FLAT/HIGH/WEEKEND": {
+      "n": 4,
+      "mean_gross": -0.9997429030140286,
+      "mean_net1": -1.1816544770506696,
+      "mean_diff1": -0.7814867442180792,
+      "read": "CANNOT SEPARATE"
+     },
+     "FLAT/LOW/WEEKDAY": {
+      "n": 12,
+      "mean_gross": -0.27290786252889704,
+      "mean_net1": -0.419901737013904,
+      "mean_diff1": -0.3945884813014602,
+      "read": "CANNOT SEPARATE"
+     },
+     "FLAT/LOW/WEEKEND": {
+      "n": 5,
+      "mean_gross": -0.18286756463904133,
+      "mean_net1": -0.3575146432656044,
+      "mean_diff1": 0.18288589032533717,
+      "read": "CANNOT SEPARATE"
+     },
+     "DOWN/HIGH/WEEKDAY": {
+      "n": 12,
+      "mean_gross": -0.3013548014790064,
+      "mean_net1": -0.4043854740287047,
+      "mean_diff1": -0.33645308166178484,
+      "read": "CANNOT SEPARATE"
+     },
+     "DOWN/HIGH/WEEKEND": {
+      "n": 5,
+      "mean_gross": 0.5400077395313996,
+      "mean_net1": 0.40756212964234156,
+      "mean_diff1": 0.623612426700767,
+      "read": "CANNOT SEPARATE"
+     },
+     "DOWN/LOW/WEEKDAY": {
+      "n": 3,
+      "mean_gross": -0.7904099848873415,
+      "mean_net1": -0.9658618046081161,
+      "mean_diff1": -0.7360935158545637,
+      "read": "CANNOT SEPARATE"
+     },
+     "DOWN/LOW/WEEKEND": {
+      "n": 2,
+      "mean_gross": -0.2384800138709397,
+      "mean_net1": -0.4016015646211897,
+      "mean_diff1": -0.5498934466047347,
+      "read": "CANNOT SEPARATE"
+     }
+    }
+   },
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "prefix_check_real_bars": {
+    "N": 6039,
+    "M": 5000,
+    "plans_compared": 27,
+    "plans_differ": 0
+   },
+   "seconds": 0.8
+  }
+ ]
+}

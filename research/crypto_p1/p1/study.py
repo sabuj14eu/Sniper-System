@@ -26,34 +26,92 @@ from .common import HOLDOUT_END, HOLDOUT_START, SEARCH_START, SYMBOLS, TFS, TRAI
 from .costs import cost_bps, cost_r
 from .data import load_1m
 from .detectors import DETECTORS
-from .regime import bar_labels, cell_name
+from .detectors2 import VIEW_DETECTORS
+from .waves import elliott_plans, wolfe_plans
+
+DETECTORS = {**DETECTORS, "wolfe": lambda o, h, l, c, v: wolfe_plans(o, h, l, c, L=int(v)), "elliott": lambda o, h, l, c, v: elliott_plans(o, h, l, c, L=int(v))}
+from .regime import bar_labels, cell_name, daily_bars, daily_labels
+from .view import view_of
 from .stats import boot_mean_ci_cluster, t_stat, verdict
 
 # HOLDOUT is only reachable from p1/holdout.py: on the SEARCH grid (all load_1m ever returns without allow_holdout=True)
 # no bar lies inside it, so evaluating it here finds nothing and reads nothing.
 SEG = {"TRAIN": (SEARCH_START, TRAIN_END), "VALIDATE": (TRAIN_END, HOLDOUT_START), "HOLDOUT": (HOLDOUT_START, HOLDOUT_END)}
 SEG_IDX = {"TRAIN": 0, "VALIDATE": 1, "HOLDOUT": 2}
-STUDY_IDX = {"zigzag": 1, "fib": 2, "swing": 3}
+STUDY_IDX = {"zigzag": 1, "fib": 2, "swing": 3, "forecast": 4, "wolfe": 6, "elliott": 7, "trend_pullback": 10, "asia_sweep": 11,
+             "break_retest": 12, "range_revert_v2": 13, "smc_ob_v1": 14, "smc_ob_v2": 15}
+MARKET_LABEL = {"spot": "SPOT", "um": "PERP"}
+MARKET_SEED = {"spot": 0, "um": 100}        # added to the study index in every seed: SPOT seeds are exactly those of p1-v1
 MIN_SEGMENT_BARS = 300
 WEEK0 = 345600           # 1970-01-05 00:00 UTC, a Monday
 
 
+def load_funding(symbol: str, t0: int, npy_dir: str | None = None):
+    """(minute index on the 1m grid, rate) of every USD-M funding settlement of the SEARCH period, at its ACTUAL timestamp
+    (the archive's calc_time, floored to the second by build_funding). The holdout guard is the builder's: nothing after
+    2025-08 is in the store."""
+    from .common import NPY, guard_no_holdout
+    d = npy_dir or os.path.join(NPY, "funding", symbol)
+    t = np.load(os.path.join(d, "t.npy"), allow_pickle=False)
+    rate = np.load(os.path.join(d, "rate.npy"), allow_pickle=False)
+    guard_no_holdout(t)
+    return ((t - t0) // 60).astype(np.int64), rate.astype(np.float64)
+
+
 class Ctx:
-    def __init__(self, symbol: str, tf: str, m1=None):
-        self.symbol, self.tf = symbol, tf
-        self.m1 = m1 if m1 is not None else load_1m(symbol, "spot")          # allow_holdout is never passed
+    def __init__(self, symbol: str, tf: str, m1=None, market: str = "spot", funding=None):
+        self.symbol, self.tf, self.market = symbol, tf, market
+        self.m1 = m1 if m1 is not None else load_1m(symbol, market)          # allow_holdout is never passed
         self.bars = aggregate(self.m1, tf)
         if self.bars.m1_offset != 0:
             raise ValueError("the grid must start on the timeframe's UTC boundary")
         self.atr = atr_wilder(self.bars)
-        self.lab = bar_labels(self.m1, self.bars.t)
+        self.daily = daily_bars(self.m1)
+        self.lab = bar_labels(self.m1, self.bars.t, daily_labels(self.daily))
         self.tf_s = 60 * self.bars.tf_min
+        # PERP only: funding is a holding cost charged at its actual settlement timestamps. SPOT has none (None, never 0-filled).
+        self.funding = funding if funding is not None else (load_funding(symbol, self.m1.t0) if market == "um" and m1 is None else None)
+
+    def view(self):
+        V = view_of(self.bars, self.daily, self.symbol)
+        V.aux["h4"] = lambda: view_of(aggregate(self.m1, "H4"))
+        return V
+
+
+def funding_r(ctx: Ctx, direction: int, fill_idx: int, exit_idx: int, risk: float) -> tuple[float, int]:
+    """(funding paid by the position in R, number of settlements). A settlement at minute m is paid by a position that was
+    filled in an EARLIER minute and left in minute m or later: fill_idx < m <= exit_idx. A long pays rate x notional when the
+    rate is positive, a short receives it. Notional = the 1m OPEN at the settlement minute (the archive has no mark price)."""
+    if ctx.funding is None:
+        return 0.0, 0
+    fi, rate = ctx.funding
+    a = int(np.searchsorted(fi, fill_idx, side="right"))
+    b = int(np.searchsorted(fi, exit_idx, side="right"))
+    if b <= a:
+        return 0.0, 0
+    px = ctx.m1.o[fi[a:b]]
+    if not np.isfinite(px).all():
+        raise ValueError("a funding settlement falls on a missing minute inside a judged trade")
+    return float(direction * (rate[a:b] * px).sum() / risk), b - a
 
 
 def detect(ctx: Ctx, study: str, value) -> tuple[list[dict], dict]:
     """Detector over every contiguous run of complete bars; plan indices made global."""
     b = ctx.bars
     plans, info = [], {"segments": 0, "detected": 0, "skipped": 0, "not_recordable": 0, "lags": [], "same_bar_pivots": 0}
+    if study in VIEW_DETECTORS:                          # studies 4-12: the detector gets the whole series and returns global indices
+        res = VIEW_DETECTORS[study](ctx.view(), value)
+        info["segments"] = len(segments(b.complete, MIN_SEGMENT_BARS))
+        info["extra"] = {k: v for k, v in res.items() if k != "plans" and isinstance(v, (int, float, str))}
+        for p in res["plans"]:
+            info["detected"] += 1
+            if p["skip"]:
+                info["skipped"] += 1
+            elif not p["recordable"]:
+                info["not_recordable"] += 1
+            plans.append(dict(p))
+        plans.sort(key=lambda p: p["j"])
+        return plans, info
     for a, e in segments(b.complete, MIN_SEGMENT_BARS):
         res = DETECTORS[study](b.o[a:e], b.h[a:e], b.l[a:e], b.c[a:e], value)
         info["segments"] += 1
@@ -107,7 +165,9 @@ def evaluate(ctx: Ctx, study: str, variant_idx: int, plans: list[dict], seg_name
     B = int(cfg["bootstrap_resamples"])
     mults = list(cfg["cost_multipliers"])
     sym_i, tf_i = SYMBOLS.index(ctx.symbol), TFS.index(ctx.tf)
-    seed = [int(cfg["base_seed"]), STUDY_IDX[study], sym_i, tf_i, variant_idx, SEG_IDX[seg_name]]
+    seed = [int(cfg["base_seed"]), STUDY_IDX[study] + MARKET_SEED[ctx.market], sym_i, tf_i, variant_idx, SEG_IDX[seg_name]]
+    if ctx.market == "um":                              # the perpetual's own fee assumptions (declared in config before the first PERP run)
+        cfg = {**cfg, **cfg["perp_costs"]}
     rng = np.random.default_rng(seed + [1])
     known_t_all = b.t + ctx.tf_s
     in_seg = (known_t_all >= s0) & (known_t_all < s1) & b.complete & np.isfinite(ctx.atr)
@@ -117,6 +177,7 @@ def evaluate(ctx: Ctx, study: str, variant_idx: int, plans: list[dict], seg_name
     counts = {k: 0 for k in fills.ST_CODE}
     counts["NO_ATR"] = 0
     rows = []                                           # resolved real trades
+    amb = {"all": [0, 0.0, 0.0], "certain": [0, 0.0, 0.0]}      # n, sum gross R, sum net R x1 of AMBIGUOUS plans read as stop-losses
     base_counts = {k: 0 for k in fills.ST_CODE}
     base_counts["INVALID_LEVEL"] = 0
     n_draws = 0
@@ -136,11 +197,25 @@ def evaluate(ctx: Ctx, study: str, variant_idx: int, plans: list[dict], seg_name
         hz = p["horizon"] * b.tf_min
         r = fills.simulate(m1, p["dir"], p["etype"], p["entry"], p["sl"], p["tp1"], p["tp2"], int(b.m1_index_of_close(j)), hz, b.tf_min, p["inval"], lim_idx)
         counts[r["status"]] += 1
+        if r["status"] == fills.AMBIGUOUS:
+            # DIAGNOSTIC ONLY (REVIEW 2026-12-26; not part of selection or verdict): what the excluded AMBIGUOUS plans would
+            # cost if each were the stop-loss it may have been (all of them = the worst case; the CERTAIN_LOSS ones are
+            # losses whatever the order inside the minute).
+            g_amb = -abs(r["fill"] - p["sl"]) / abs(p["entry"] - p["sl"])
+            n_amb = g_amb - cost_r(cost_bps(p["etype"], "SL", ctx.symbol, cfg, mults[0]), p["entry"], p["sl"])
+            amb["all"][0] += 1
+            amb["all"][1] += g_amb
+            amb["all"][2] += n_amb
+            if r.get("amb") == "CERTAIN_LOSS":
+                amb["certain"][0] += 1
+                amb["certain"][1] += g_amb
+                amb["certain"][2] += n_amb
         if r["status"] not in fills.RESOLVED:
             continue
         gross = r["gross_r"]
-        c1 = cost_r(cost_bps(p["etype"], r["exit"], ctx.symbol, cfg, mults[0]), p["entry"], p["sl"])
-        c2 = cost_r(cost_bps(p["etype"], r["exit"], ctx.symbol, cfg, mults[1]), p["entry"], p["sl"])
+        fr, fn_ = funding_r(ctx, p["dir"], r["fill_idx"], r["exit_idx"], abs(p["entry"] - p["sl"]))       # 0.0 on SPOT
+        c1 = cost_r(cost_bps(p["etype"], r["exit"], ctx.symbol, cfg, mults[0]), p["entry"], p["sl"]) + fr
+        c2 = cost_r(cost_bps(p["etype"], r["exit"], ctx.symbol, cfg, mults[1]), p["entry"], p["sl"]) + fr
         # ---- matched random baseline
         cl = int(cells[j])
         cd = cand.get(cl)
@@ -161,8 +236,9 @@ def evaluate(ctx: Ctx, study: str, variant_idx: int, plans: list[dict], seg_name
                 base_counts[rr["status"]] += 1
                 if rr["status"] in fills.RESOLVED:
                     g2 = rr["gross_r"]
-                    k1 = g2 - cost_r(cost_bps(p["etype"], rr["exit"], ctx.symbol, cfg, mults[0]), e2, sl2)
-                    k2 = g2 - cost_r(cost_bps(p["etype"], rr["exit"], ctx.symbol, cfg, mults[1]), e2, sl2)
+                    fr2, _ = funding_r(ctx, p["dir"], rr["fill_idx"], rr["exit_idx"], abs(e2 - sl2))
+                    k1 = g2 - cost_r(cost_bps(p["etype"], rr["exit"], ctx.symbol, cfg, mults[0]), e2, sl2) - fr2
+                    k2 = g2 - cost_r(cost_bps(p["etype"], rr["exit"], ctx.symbol, cfg, mults[1]), e2, sl2) - fr2
                     s1_ += k1
                     s2_ += k2
                     sg_ += g2
@@ -174,17 +250,24 @@ def evaluate(ctx: Ctx, study: str, variant_idx: int, plans: list[dict], seg_name
                 base_pool[2] += nb
         rows.append((j, kt, p["dir"], fills.ST_CODE[r["status"]], gross, gross - c1, gross - c2, 1 if r["tp1"] else 0, cl, (kt - WEEK0) // 604800,
                      c1, abs(p["entry"] - p["sl"]) / aj, bn1, bn2, nb, r["fill_idx"], r["exit_idx"],
-                     1 if p.get("with_structure") else 0, p["entry"], p["sl"], p["tp1"], p["tp2"], bg))
+                     1 if p.get("with_structure") else 0, p["entry"], p["sl"], p["tp1"], p["tp2"], bg, fr, fn_))
     sim_seconds = time.time() - t_sim
     cols = ("j", "known_t", "dir", "status", "gross", "net1", "net2", "tp1", "cell", "week", "cost_r1", "risk_atr", "base_net1", "base_net2", "base_n",
-            "fill_idx", "exit_idx", "with_structure", "entry", "sl", "tp1_px", "tp2_px", "base_gross")
+            "fill_idx", "exit_idx", "with_structure", "entry", "sl", "tp1_px", "tp2_px", "base_gross", "fund_r", "fund_n")
     A = np.array(rows, dtype=np.float64).reshape(len(rows), len(cols))
     T = {c: A[:, i] for i, c in enumerate(cols)}
     if save_path:
         os.makedirs(os.path.dirname(save_path), exist_ok=True)
         np.savez_compressed(save_path, **T)
     n = len(rows)
-    out = {"segment": seg_name, "n_plans_judged": int(sum(counts.values())), "status_counts": counts, "n": n,
+    sum_g, sum_n1 = (float(T["gross"].sum()), float(T["net1"].sum())) if rows else (0.0, 0.0)
+
+    def _with(k):
+        m = n + amb[k][0]
+        return {"n_added": amb[k][0], "n": m, "gross": (sum_g + amb[k][1]) / m if m else None, "net1": (sum_n1 + amb[k][2]) / m if m else None}
+    amb_diag = {"certain_losses_counted": _with("certain"), "all_ambiguous_as_stop": _with("all"),
+                "note": "diagnostic only: the verdict and the selection read the resolved trades (AMBIGUOUS excluded), as fixed beforehand"}
+    out = {"segment": seg_name, "ambiguous_sensitivity": amb_diag, "n_plans_judged": int(sum(counts.values())), "status_counts": counts, "n": n,
            "n_ambiguous": counts["AMBIGUOUS"], "seed": seed, "baseline_k": K, "sim_seconds": round(sim_seconds, 1)}
     if n == 0:
         out.update({"tp1_rate": None, "exits": {}, "gross": [None, None, None], "net1": [None, None, None], "net2": [None, None, None],
@@ -221,6 +304,10 @@ def evaluate(ctx: Ctx, study: str, variant_idx: int, plans: list[dict], seg_name
         "median_risk_atr": float(np.median(T["risk_atr"])),
         "n_weeks": int(np.unique(wk).size),
     })
+    if ctx.funding is not None:
+        out["funding"] = {"mean_funding_r": float(T["fund_r"].mean()), "mean_settlements_per_trade": float(T["fund_n"].mean()),
+                          "share_of_trades_with_a_settlement": float((T["fund_n"] > 0).mean()),
+                          "note": "funding is inside net1 and net2 (charged once, not multiplied with the fees)"}
     cells_out = {}
     min_n = int(cfg["min_n_verdict"])
     for cl in np.unique(T["cell"]).astype(int):
@@ -237,7 +324,7 @@ def evaluate(ctx: Ctx, study: str, variant_idx: int, plans: list[dict], seg_name
             row["read"] = "n >= 100" if k >= int(cfg["judge_n"]) else "THIN (under 100)"
         cells_out[cell_name(cl)] = row
     out["cells"] = cells_out
-    if study == "swing":
+    if study in ("swing", "elliott"):          # elliott: with_structure = setup A (wave-3 trigger, with the impulse); against = setup B (five waves done)
         split = {}
         for name, flag in (("with_structure", 1), ("against_structure", 0)):
             mk = T["with_structure"] == flag
@@ -283,11 +370,21 @@ def prefix_check(study: str, value, o, h, l, c, N: int, M: int) -> dict:
     return res
 
 
-def run_combo(study: str, symbol: str, tf: str, cfg: dict, raw_dir: str | None = None, ctx: Ctx | None = None) -> dict:
+def prefix_check_view(study: str, value, V, N: int, M: int) -> dict:
+    """No-look-ahead for a View detector: on V.head(N) and V.head(N + M) every plan known by bar N-1 must be identical."""
+    def key(p):
+        return tuple((k, (round(v, 10) if isinstance(v, float) else v)) for k, v in sorted(p.items()) if not isinstance(v, (dict, list)))
+    pa = [key(p) for p in VIEW_DETECTORS[study](V.head(N), value)["plans"]]
+    pb = [key(p) for p in VIEW_DETECTORS[study](V.head(N + M), value)["plans"] if p["j"] <= N - 1]
+    return {"N": N, "M": M, "plans_compared": len(pa), "plans_differ": sum(1 for x, y in zip(pa, pb) if x != y) + abs(len(pa) - len(pb))}
+
+
+def run_combo(study: str, symbol: str, tf: str, cfg: dict, raw_dir: str | None = None, ctx: Ctx | None = None, market: str = "spot") -> dict:
     t0 = time.time()
-    ctx = ctx or Ctx(symbol, tf)
+    ctx = ctx or Ctx(symbol, tf, market=market)
     values = cfg["variants"][study]["values"]
-    out = {"study": study, "symbol": symbol, "tf": tf, "market": "SPOT", "venue": "Binance", "source": "data.binance.vision spot 1m klines",
+    out = {"study": study, "symbol": symbol, "tf": tf, "market": MARKET_LABEL[ctx.market], "venue": "Binance",
+           "source": "data.binance.vision spot 1m klines" if ctx.market == "spot" else "data.binance.vision USD-M futures 1m klines + fundingRate",
            "param": cfg["variants"][study]["param"], "variants": [], "bars": int(ctx.bars.n), "bars_incomplete": int((~ctx.bars.complete).sum())}
     all_plans = []
     train = []
@@ -301,6 +398,8 @@ def run_combo(study: str, symbol: str, tf: str, cfg: dict, raw_dir: str | None =
         train.append(tr)
         vrec = {"value": v, "detect_seconds": round(det_s, 1), "detected": info["detected"], "skipped_passed": info["skipped"],
                 "not_recordable": info["not_recordable"], "segments": info["segments"], "same_bar_pivots": info["same_bar_pivots"], "TRAIN": tr}
+        if info.get("extra"):
+            vrec["detector_counts"] = info["extra"]
         if study == "zigzag" and info["lags"]:
             lg = np.array([x[1] for x in info["lags"] if ctx.bars.t[x[0]] + ctx.tf_s < TRAIN_END], dtype=np.float64)
             if lg.size:
@@ -321,6 +420,9 @@ def run_combo(study: str, symbol: str, tf: str, cfg: dict, raw_dir: str | None =
     span = min(e - a, 60000)
     N = span // 2
     M = min(span - N, 5000)
-    out["prefix_check_real_bars"] = prefix_check(study, values[sel], b.o[a:a + span], b.h[a:a + span], b.l[a:a + span], b.c[a:a + span], N, M)
+    if study in VIEW_DETECTORS:
+        out["prefix_check_real_bars"] = prefix_check_view(study, values[sel], ctx.view().cut(a, a + span), N, M)
+    else:
+        out["prefix_check_real_bars"] = prefix_check(study, values[sel], b.o[a:a + span], b.h[a:a + span], b.l[a:a + span], b.c[a:a + span], N, M)
     out["seconds"] = round(time.time() - t0, 1)
     return out

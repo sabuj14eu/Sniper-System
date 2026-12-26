@@ -3,16 +3,154 @@
   "maker_fee_bps": 10,
   "taker_fee_bps": 10,
   "slippage_bps_round_trip": 5,
-  "spread_bps": {"BTCUSDT": 1, "ETHUSDT": 1, "SOLUSDT": 2},
-  "cost_multipliers": [1, 2],
+  "spread_bps": {
+    "BTCUSDT": 1,
+    "ETHUSDT": 1,
+    "SOLUSDT": 2
+  },
+  "cost_multipliers": [
+    1,
+    2
+  ],
   "baseline_k": 20,
   "base_seed": 20261225,
   "bootstrap_resamples": 2000,
   "min_n_verdict": 20,
   "judge_n": 100,
   "variants": {
-    "zigzag": {"param": "reversal_atr", "values": [2.0, 1.5, 2.5, 3.0], "_note": "start value (plan 5.1: 2.0) declared first; family 1.5 / 2.0 / 2.5 / 3.0"},
-    "fib": {"param": "pivot_strength", "values": [5, 3, 8], "_note": "start value (plan 5.2: 5) declared first; ratios FIXED, never searched"},
-    "swing": {"param": "pivot_strength", "values": [5], "_note": "the Terminal's only value; no family declared in plan 5.7"}
+    "zigzag": {
+      "param": "reversal_atr",
+      "values": [
+        2.0,
+        1.5,
+        2.5,
+        3.0
+      ],
+      "_note": "start value (plan 5.1: 2.0) declared first; family 1.5 / 2.0 / 2.5 / 3.0"
+    },
+    "fib": {
+      "param": "pivot_strength",
+      "values": [
+        5,
+        3,
+        8
+      ],
+      "_note": "start value (plan 5.2: 5) declared first; ratios FIXED, never searched"
+    },
+    "swing": {
+      "param": "pivot_strength",
+      "values": [
+        5
+      ],
+      "_note": "the Terminal's only value; no family declared in plan 5.7"
+    },
+    "forecast": {
+      "param": "adr_days",
+      "values": [
+        "all",
+        "split"
+      ],
+      "_note": "plan 5.10, both declared there: 'all' = the last 14 completed UTC days together (start value); 'split' = weekdays and weekend days averaged apart. No other value."
+    },
+    "trend_pullback": {
+      "param": "version",
+      "values": [
+        "v1"
+      ],
+      "_note": "plan 5.11: tested as it is, ONE variant, nothing searched"
+    },
+    "asia_sweep": {
+      "param": "version",
+      "values": [
+        "v1"
+      ],
+      "_note": "plan 5.11: tested as it is, ONE variant, nothing searched"
+    },
+    "break_retest": {
+      "param": "version",
+      "values": [
+        "v1"
+      ],
+      "_note": "plan 5.11: tested as it is, ONE variant, nothing searched"
+    },
+    "smc_ob_v1": {
+      "param": "version",
+      "values": [
+        "v1"
+      ],
+      "_note": "plan 5.11: tested as it is, ONE variant, nothing searched"
+    },
+    "range_revert_v2": {
+      "param": "version",
+      "values": [
+        "v2"
+      ],
+      "_note": "plan 5.11: the NEW version declared there (week = Monday 00:00 UTC, exchange-volume VWAP), ONE variant, nothing searched"
+    },
+    "wolfe": {
+      "param": "strength",
+      "values": [
+        5,
+        8,
+        10
+      ],
+      "_note": "plan 5.5: family strength 5, 8, 10 (10 = the Terminal's); tolerance 15 %, stop 0.5 ATR, apex within 1.0 pattern length are fixed"
+    },
+    "elliott": {
+      "param": "strength",
+      "values": [
+        8
+      ],
+      "_note": "plan 5.6: the Terminal's start values only (8, 3.0 ATR, 23.6 %); no family"
+    },
+    "smc_ob_v2": {
+      "param": "version",
+      "values": [
+        "v2"
+      ],
+      "_note": "plan 5.11: the Terminal's smc-ob-v2 tested as it is, ONE variant, nothing searched"
+    }
+  },
+  "perp_costs": {
+    "_note": "ASSUMPTIONS for the USD-M perpetual pass, declared 2026-12-26 BEFORE its first run: Binance's published standard USD-M rates (maker 0.02 %, taker 0.05 %); the owner's real tier is NOT KNOWN. Spread and slippage as on SPOT (assumptions, not measured). Funding is not an assumption: the archive's own settlements at their timestamps.",
+    "maker_fee_bps": 2,
+    "taker_fee_bps": 5
+  },
+  "volume_study": {
+    "_note": "declared 2026-12-26 BEFORE any aggTrades file was read: the 15th of January and July of every year of the SEARCH period that has them, SPOT, the three pairs. If the byte cap is reached, the remaining files (later in this order: day by day, BTC, ETH, SOL) are NOT downloaded and are reported as such. No day is added or swapped after a result.",
+    "sample_days": [
+      "2021-01-15",
+      "2021-07-15",
+      "2022-01-15",
+      "2022-07-15",
+      "2023-01-15",
+      "2023-07-15",
+      "2024-01-15",
+      "2024-07-15",
+      "2025-01-15",
+      "2025-07-15"
+    ],
+    "aggtrades_cap_bytes": 5000000000
+  },
+  "chartread_study": {
+    "_note": "declared 2026-12-26 before the first run; nothing here is selected after a result",
+    "horizons_bars": [
+      4,
+      12,
+      48
+    ],
+    "reading_horizon_bars": 12,
+    "buckets_abs_net": [
+      [
+        1,
+        5
+      ],
+      [
+        6,
+        14
+      ]
+    ],
+    "warmup_bars": 500,
+    "reading": "VALIDATE, H=12, |net|>=6: SAYS SOMETHING = lower bound > 0, n >= 100, mean above the 1..5 bucket; SAYS THE OPPOSITE = upper bound < 0; n < 20 CANNOT SEPARATE; else NO INFORMATION FOUND"
   }
 }
