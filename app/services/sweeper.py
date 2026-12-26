@@ -564,6 +564,19 @@ def run_sweep(db: Session) -> dict:
                 result["candles_1m_pruned"] = n
     except Exception:
         log.exception("1m candle prune failed")
+    # v5.303: webhook_logs — telemetry receipts older than the window (app/services/keeping.py). Only the three
+    # telemetry endpoints; the signal and decision doors are never touched. Due once a day; bounded per run.
+    try:
+        from app.services.keeping import run_due as _keeping_due
+
+        kept = _keeping_due(db)
+        if kept and kept.get("deleted"):
+            result["telemetry_receipts_pruned"] = kept["deleted"]
+            if kept.get("more"):
+                result["telemetry_receipts_more"] = True
+    except Exception:
+        db.rollback()
+        log.exception("telemetry receipt prune failed")
     # v4.24: record what the dollar and the yield curve did around each
     # closed economic event, next to what the asset did. EVIDENCE ONLY —
     # no rule reads it, and a missing macro leg never blocks a row.

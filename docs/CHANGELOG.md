@@ -1,3 +1,56 @@
+## 5.303 — ONE YEAR WITHOUT HANDS: keeping rules for Crypto Hunter's candidate rows and for the telemetry receipts in the webhook log
+
+**MIGRATION NOTE: no table, no column. Three new settings with defaults (`BB_CRYPTOHUNTER_CANDIDATES_RETENTION_DAYS`
+60, `BB_CRYPTOHUNTER_HEARTBEATS_RETENTION_DAYS` 30, `BB_WEBHOOK_TELEMETRY_RECEIPTS_RETENTION_DAYS` 30; 0 = keep
+everything). From the first start after the update the `cryptohunter` container and the sweeper DELETE ROWS, as
+written below. `app`, `sweeper` and `cryptohunter` must be restarted — his word at update time.** Shyam, 26 Dec
+2026: "i want this system can run without hand minimum 1 year sir"; asked whether 7 dumps should be kept and the
+auto-delete built for Crypto Hunter's candidates and the webhook log: "Do Both if no error happend."
+
+**What was measured (his Y3 paste, 26 Dec 22:25 UTC; read back in the blocks file):** disk 115 GB used of 193;
+build cache 24.6 GB (cleared by his C1 run: 100 GB free); 14 nightly dumps 19 GB; database 11 GB. `ch_candidates`
+1,135 MB with no rule (962 MB eleven days before: about 5.5 GB a year); `webhook_logs` 445 MB, 1.45 million rows,
+181,753 new rows in seven days, oldest row 31 July — nothing was ever deleted from it. My straight line for a year
+without a build: about 180 GB of 193 as it stood; about 125 GB with the cache cleared and 7 dumps kept; this release
+takes about 8 GB more off.
+
+**1. Crypto Hunter (`cryptohunter/retention.py`, run by the service's own loop once a day after 02:00 UTC, and at
+its first loop turn after a start at any later hour):**
+- `ch_candidates`: a row of a scan run older than 60 days that NEVER BECAME A SIGNAL. At most 250,000 rows a day.
+- `ch_heartbeats`: a row older than 30 days, never the newest row of a job.
+- Never: a candidate row with a `signal_id`; `ch_signals`, `ch_signal_events`, `ch_outcomes`, `ch_alerts`,
+  `ch_scan_runs`, `ch_universe`, `ch_candles` (their own rule), the study tables. It is Stock Hunter's rule copied
+  for the other tables — the two services share no code by rule — and writes a `retention` heartbeat with the counts.
+
+**2. The webhook log (`app/services/keeping.py`, called by the sweep, due once a day):**
+- Deleted: a row of one of the THREE TELEMETRY endpoints (`/webhooks/metal/telemetry`, `/webhooks/crypto/telemetry`,
+  `/webhooks/forex/telemetry`) older than 30 days. Such a row is a four-key receipt (symbol, account mode, clock
+  skew, rows pruned) written beside every telemetry post; the telemetry itself is in `metal_telemetry`, which keeps
+  14 days by its own rule. No page, report, watcher or script asks for a telemetry receipt.
+- Never: every other endpoint — the signal door, the decision door, news, incidents, the pull receipts, a user's own
+  webhooks. They are the record of what the brain and the bots sent (`trade_link_repair` and `ea_performance` read
+  them over all of history). And never the last-written row of a telemetry endpoint.
+- At most 100,000 rows a run in steps of 5,000; a run that stopped at its limit is followed ten minutes later, a
+  finished one a day later. **The share of telemetry receipts in the 1.45 million rows is NOT SEEN** (by the row
+  counts of the two tables it is most of them): block U14 prints the table by endpoint.
+
+**What is NOT in it:** `lane_observations` (855 MB, about 5 GB a year) is the evidence memory and has no rule.
+`sh_bars` 5m keeps its 400 days. No VACUUM FULL: a DELETE stops a table growing and gives no byte back to the disk.
+
+**What it costs in evidence:** after 60 days the record of WHY a pair was rejected on a given cycle is gone (the R3
+kind of read over rejections older than 60 days can no longer be made); after 30 days, when a telemetry post arrived.
+What a signal was made from, every signal, decision and result, stay.
+
+**Also:** a comment in `stockhunter/retention.py` and `stockhunter/run.py` said "once per trading evening"; the
+loop runs the rule every evening. The words were corrected; no behaviour changed.
+
+**Verified.** `tests/test_crypto_hunter_5303_retention.py` (6) and `tests/test_keeping_5303_webhook_receipts.py`
+(4): what goes, what stays, the limit, a fault in one rule, the due clock, the module's reach. Run by hand against a
+local Postgres 16 with made-up rows: `ch_candidates` 6,000 → 2,599 over two runs (the first stopped at its limit),
+300 signal rows kept, 0 old rows without a signal left; `webhook_logs` 12,600 → 3,484, the 600 signal-door rows all
+there, 3 telemetry rows older than 30 days left (each endpoint's last-written row). Full suite in one process: see
+the commit. **NOT SEEN:** the box's tables; how long the first clean-up of the webhook log takes there.
+
 ## 5.302 — STOCK HUNTER: keeping rules — old candidate rows that never became a signal, and old heartbeats, are deleted by the service itself
 
 **MIGRATION NOTE: no table, no column, no new settings key that must be set. From its first evening run after the

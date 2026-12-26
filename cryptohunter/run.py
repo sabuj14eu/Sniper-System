@@ -135,6 +135,27 @@ def job_replay(db, now, s, symbols, start, end, spend_holdout: bool) -> dict:
     return {"run_id": run.run_id, "status": run.status, "reason": run.reason, "split": run.split, "results": run.results, "assumptions": run.assumptions}
 
 
+
+def job_retention(db, now, s) -> dict:
+    """v5.303 — the keeping rules (cryptohunter/retention.py): old candidate rows that never became a signal, old
+    heartbeats. Once a day, after the candles. Its heartbeat says what was deleted."""
+    from cryptohunter.health import heartbeat_finish, heartbeat_start
+    from cryptohunter.retention import run_retention
+
+    hb = heartbeat_start(db, "retention", now)
+    try:
+        out = run_retention(db, now, s)
+        bad = [k for k, v in out.items() if "fault" in v]
+        heartbeat_finish(db, hb, datetime.now(timezone.utc), "FAILED" if bad else "COMPLETE", out, ("fault in: " + ", ".join(bad)) if bad else "")
+        log.info("retention: %s", out)
+        return out
+    except Exception as exc:  # noqa: BLE001 — a keeping rule must never stop the scanner
+        log.exception("retention fault")
+        db.rollback()
+        heartbeat_finish(db, hb, datetime.now(timezone.utc), "FAILED", {}, f"{type(exc).__name__}: {str(exc)[:160]}")
+        return {"fault": str(exc)}
+
+
 def loop(provider, s) -> None:
     import fcntl
 
@@ -177,6 +198,7 @@ def loop(provider, s) -> None:
                 prune(db, "5m", s.candles_5m_retention_days, now)
                 prune(db, "15m", s.candles_15m_retention_days, now)
                 last_prune_day = now.date()
+                job_retention(db, now, s)              # v5.303: after the day is marked — a fault is said once, tried again tomorrow
         except Exception:  # noqa: BLE001 — never let the loop die
             log.exception("cryptohunter loop fault")
         finally:
