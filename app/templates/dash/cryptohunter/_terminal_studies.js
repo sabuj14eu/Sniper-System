@@ -184,7 +184,7 @@
     });
     usCount();
   }
-  function usCount() { $('cht-ind-n').textContent = document.querySelectorAll('#cht-ind-menu [data-show]:checked').length + state.us.length; }
+  function usCount() { $('cht-ind-n').textContent = document.querySelectorAll('#cht-ind-menu [data-show]:checked').length + state.us.length + (state.vp ? 1 : 0) + state.avwap.length + (state.zz ? 1 : 0); }     // the same sum as markControls: the counter was one short after a reload (found 26 Dec, fixed 5.301)
   function usReset() { usEditing = null; $('cht-us-add').textContent = 'Add'; usForm($('cht-us-kind').value); }
   (function () {
     var sel = $('cht-us-kind');

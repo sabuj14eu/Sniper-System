@@ -1,0 +1,15 @@
+# CRYPTO HUNTER — study recorders (v5.301). RESEARCH — NON-EXECUTABLE, PAPER ONLY.
+#
+# This file is NOT config/crypto_hunter.yaml on purpose: that file is hashed into the configuration version written on
+# every scanner signal, and switching a study on or off must never change that version or split the scanner's evidence.
+#
+# zigzag: Shyam's ZigZag roadmap of 25 Dec 2026 (pivots after every closed 15m candle, stored and never repainted;
+# HH / HL / LH / LL and BOS / CHoCH on confirmed pivots; the pullback plan with entry zone, SL and TP; no automatic trading).
+# The pairs are the three P1 tested on M15 SPOT. The reversal size of each pair is NOT here: it is the variant P1 chose on
+# TRAIN, a constant in cryptohunter/study_zigzag.py (BTCUSDT 3.0, ETHUSDT 1.5, SOLUSDT 2.5 ATR). Nothing here tunes anything.
+# P1 verdict on all three: NOT ROBUST. The plans this records are paper evidence; they send no alert and reach no executor.
+studies:
+  zigzag:
+    enabled: true
+    symbols: [BTCUSDT, ETHUSDT, SOLUSDT]
+    tf: 15m

@@ -1078,8 +1078,43 @@ small under n 100. **Signal timeframe is NOT a stored dimension** (every signal 
 the family sets the rest): the block says so and prints by session instead. Tried here through a fake `docker` on a
 throw-away sqlite file with 140 made-up signals (a synthetic one, an open one, an unfilled one and one without a
 result were left out: 136; the groups added up; the file's checksum was the same before and after). NOT tried: the
-box, Postgres. It hides: lines cut at 175 characters. His paste: OWED.
+box, Postgres. It hides: lines cut at 175 characters.
 
 ```bash
 cd /srv/brotherbot && echo "== R3: paper results of the four liquidity groups, cut six ways (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T app python -c $'from collections import defaultdict\nfrom statistics import median\nfrom sqlalchemy import text\nfrom app.database import SessionLocal\nfrom cryptohunter.models import ChCandidate, ChOutcome, ChSignal\ndb = SessionLocal()\nif db.bind.dialect.name == "postgresql":\n    db.execute(text("SET TRANSACTION READ ONLY"))\nsigs = (db.query(ChSignal).filter(ChSignal.data_source != "synthetic", ChSignal.entry_state == "TRIGGERED", ChSignal.status.in_(("COMPLETED", "EXPIRED")), ChSignal.result_r.isnot(None))\n        .order_by(ChSignal.created_at, ChSignal.id).all())\nvol = {(c[0], c[1], c[2]): c[3] for c in db.query(ChCandidate.run_id, ChCandidate.symbol, ChCandidate.family, ChCandidate.quote_volume_24h).filter(ChCandidate.signal_id.in_([s.signal_id for s in sigs])).all()}\nnet = {o[0]: ((o[1] or {}).get("trade") or {}).get("net_r") for o in db.query(ChOutcome.signal_id, ChOutcome.horizons).all()}\ndef liq(s):\n    v = vol.get((s.first_run_id, s.symbol, s.family))\n    return "? volume not stored" if v is None else "1 under 50M" if v < 5e7 else "2 50M-100M" if v < 1e8 else "3 100M-500M" if v < 5e8 else "4 500M+"\ndef side(s):\n    t = (s.trend_4h or "").upper()\n    if t not in ("UP", "DOWN"):\n        return "4h trend " + (t or "not stored")\n    return "WITH the 4h trend" if (s.direction == "BUY") == (t == "UP") else "AGAINST the 4h trend"\ndef line(label, rows):\n    rs = [s.result_r for s in rows]\n    n = len(rs)\n    cum = peak = dd = 0.0\n    for r in rs:\n        cum += r\n        peak = max(peak, cum)\n        dd = min(dd, cum - peak)\n    ns = [net.get(s.signal_id) for s in rows]\n    ns = [x for x in ns if x is not None]\n    flag = "  LUCK n<20" if n < 20 else "  small n<100" if n < 100 else ""\n    print("  %-44s n %4d | avg %+.3f | median %+.3f | win %3.0f%% | total %+8.1fR | maxDD %7.1fR | net avg %s%s" % (\n        label[:44], n, sum(rs) / n, median(rs), 100.0 * sum(1 for r in rs if r > 0.05) / n, sum(rs), dd, ("%+.3f (n %d)" % (sum(ns) / len(ns), len(ns))) if ns else "NOT STORED", flag))\ndef table(title, key):\n    print("--", title, "--")\n    cells = defaultdict(list)\n    for s in sigs:\n        cells[(liq(s), str(key(s)))].append(s)\n    for k in sorted(cells):\n        line(k[0] + " · " + k[1], cells[k])\nprint("resolved real signals:", len(sigs), "| R as the Performance page counts it | net = after the cost estimate | a win is R above 0.05 | maxDD = deepest fall of the running sum, in time order")\nprint("PAPER results: a hypothesis, never a gate authority. A cell under n 20 is luck; judge from about 100.")\nif sigs:\n    table("0 the four liquidity groups", lambda s: "all")\n    table("1 by strategy family", lambda s: s.family)\n    table("2 by side", lambda s: s.direction)\n    table("3 BTC/ETH against the other pairs", lambda s: "BTC/ETH" if s.symbol in ("BTCUSDT", "ETHUSDT") else "other pairs")\n    table("4a by the market direction the scan stored", lambda s: s.market_regime or "not stored")\n    table("4b with or against the 4h trend of the pair itself", side)\n    table("4c side x market direction", lambda s: s.direction + " in " + (s.market_regime or "not stored"))\n    print("-- 5 signal timeframe: NOT A STORED DIMENSION (every signal is triggered by a closed 5m candle; the family sets the rest). By session instead --")\n    table("5 by session", lambda s: s.session or "not stored")\n    table("6a by month", lambda s: s.utc_day.strftime("%Y-%m"))\n    print("-- 6b month x market direction (all liquidity groups together) --")\n    cells = defaultdict(list)\n    for s in sigs:\n        cells[(s.utc_day.strftime("%Y-%m"), s.market_regime or "not stored")].append(s)\n    for k in sorted(cells):\n        line(k[0] + " · " + k[1], cells[k])\ndb.rollback()\ndb.close()' < /dev/null 2>&1 | cut -c1-175 ; echo "== R3 done =="
 ```
+
+**HIS R3 PASTE (box clock 2026-12-26 20:13:45 UTC), with his words "yes add them to the exclusion list sir and
+https://osiristrader.com/market check can get full market overview then you select what you want. think sir."**
+Resolved real signals 1660. Each line: n | average R | win | total R | max drawdown | average NET R after the cost
+estimate (the median is −1.000 in almost every cell and is left out here).
+- **The four groups:** under 50M 716 | +0.066 | 35 % | +47.4 | −58.2 | net −0.176 · 50M-100M 311 | −0.050 | 32 % |
+  −15.4 | −42.0 | net −0.278 · 100M-500M 450 | −0.038 | 31 % | −17.3 | −51.5 | net −0.256 · 500M+ 183 | +0.369 | 44 % |
+  +67.6 | −15.9 | net +0.124.
+- **Family:** PULLBACK_LIMIT 612 net −0.199 · 254 net −0.252 · 369 net −0.279 · 144 net +0.243 (the four groups in
+  order); BREAKOUT_STOP 86 −0.054 · 55 −0.453 · 76 −0.127 · 37 −0.261; RANGE_EDGE_LIMIT 18 · 2 · 5 · 2 (luck).
+- **Side:** BUY 140 net −0.337 · 36 −0.438 · 85 −0.537 · 28 −0.334; SELL 576 −0.136 · 275 −0.257 · 365 −0.190 ·
+  155 +0.207.
+- **BTC/ETH:** 500M+ 176 net +0.076 (7 other pairs there: luck); 100M-500M 32 net −0.247. Every other cell is "other
+  pairs".
+- **Market direction stored by the scan:** TRENDING_DOWN 412 −0.180 · 190 −0.325 · 290 −0.184 · 118 +0.244; RANGE
+  280 −0.141 · 119 −0.200 · 131 −0.335 · 50 +0.060; TRENDING_UP 24 · 2 · 29 · 15 = 70 signals in all, every cell
+  negative.
+- **Pair's own 4h trend:** BEAR 550 −0.168 · 269 −0.259 · 349 −0.185 · 153 +0.227; BULL 140 −0.338 · 27 −0.549 ·
+  77 −0.510 · 22 −0.578; FLAT 26 +0.542 · 15 · 24 −0.470 · 8.
+- **Session, 500M+ only:** ASIA 55 net +0.448 · LONDON 42 +0.257 · LATE 20 +0.126 · NEW_YORK 66 −0.231 (each under
+  100). Elsewhere only under-50M LATE (58, +0.063) is above zero.
+- **Month:** 500M+ 2026-10 n 8 · 2026-11 75 net +0.149 · 2026-12 100 net +0.130. Month × direction, all groups:
+  the only cell above zero after cost is 2026-12 TRENDING_DOWN (305, +0.035).
+**READ BACK TO HIM:** after cost the scanner loses in the three groups under 500M (n 1,477, each cell above 300) and
+is positive only at 500M+, which is BTC / ETH, PULLBACK_LIMIT, SELL. The whole sample is one falling market: BUY lost
+in every group (n 289) but only 70 signals came in TRENDING_UP, so side and regime CANNOT be separated. PAPER: a
+hypothesis, never a gate authority; no gate, floor or family was changed. Asked of the record next: the scanner's own
+frozen families replayed offline on 2020-09..2025-08 (P1d).
+**osiristrader.com/market:** refused by this window's network, then allowed by him on the approval card; SEEN
+26 Dec about 20:20 UTC in a headless browser (title "Crypto Futures Market Overview"; USDT perpetuals of Binance,
+Bybit, OKX, Bitget: Bitcoin, 24h futures volume against yesterday, breadth, average change, a fear-and-greed
+composite, BTC dominance by futures volume, liquidations, open interest, long / short, funding, top gainers / losers,
+volume leaders, most volatile, funding extremes, trade surge, unusual volume, buy pressure). Tokenized stocks and FX
+(FOXCONN, BYD, IONQ, PFE, CIFR, GEV, USDJPY, CSCO …) filled its trade-surge, unusual-volume and buy-pressure lists.
+Nothing of it was copied. What was selected, and what was not, is CHANGELOG 5.301 §4.

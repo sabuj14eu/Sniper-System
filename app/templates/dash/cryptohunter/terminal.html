@@ -144,6 +144,25 @@
   .t-search-list { overflow: auto; } .t-search-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 70px minmax(0, 1.2fr); gap: 0 10px; align-items: center; width: 100%; background: transparent; border: 0; border-bottom: 1px solid #222838; color: var(--text); padding: 9px 16px; text-align: right; font-size: 13px; }
   .t-search-row.cur, .t-search-row:hover { background: #26304a; } .t-search-row span:first-child { text-align: left; font-weight: 700; color: #fff; }
   .t-keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; color: #c7cad1; } .t-keys kbd { background: var(--bg); border: 1px solid var(--line2); border-radius: 4px; padding: 0 5px; font: 11px ui-monospace, Menlo, Consolas, monospace; color: #fff; }
+  /* market overview (v5.301): every pair of the scanner's newest stored list — a list, not live; CORE / ACTIVE are labels */
+  .t-market { position: fixed; inset: 0; z-index: 590; background: rgba(5,7,12,.72); display: flex; align-items: stretch; justify-content: center; padding: 10px; }
+  .t-market > div { width: min(1560px, 100%); display: flex; flex-direction: column; min-height: 0; background: var(--panel); border: 1px solid var(--line2); border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.6); overflow: hidden; }
+  .t-mk-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  .t-mk-title { font-weight: 700; color: #fff; font-size: 14px; } .t-mk-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .t-mk-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px 12px; font-size: 12px; }
+  .t-mk-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 8px; margin-bottom: 8px; } .t-mk-cards .t-card { margin-bottom: 0; min-width: 0; }
+  .t-mk-top { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } .t-mk-foot { margin-top: 5px; opacity: .8; }
+  .t-mk-bar { display: flex; height: 5px; border-radius: 3px; overflow: hidden; margin: 7px 0 3px; background: #1a1f2b; } .t-mk-bar i { display: block; min-width: 0; }
+  .t-mk-row { display: grid; grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 0 6px; width: 100%; background: transparent; border: 0; border-top: 1px solid #1a1f2b; padding: 4px 2px; color: var(--text); text-align: right; font: 11.5px/1.3 ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .t-mk-row:hover { background: #1a2030; } .t-mk-sym { text-align: left; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 1px; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .t-lay { flex: none; font: 700 8.5px/1 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; letter-spacing: .04em; padding: 2px 4px; border-radius: 3px; background: rgba(120,123,134,.16); color: #9598a1; white-space: nowrap; margin-left: 4px; }
+  .t-lay.core { background: rgba(245,158,11,.18); color: #fbbf24; } .t-lay.active { background: rgba(56,189,248,.14); color: #7dd3fc; } .t-lay.hot { background: rgba(232,121,249,.16); color: #f0abfc; } .t-lay.old { opacity: .45; }
+  .t-mk-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 6px; } .t-mk-chips .t-mini.on { color: #fff; border-color: var(--accent); background: #1c2b4d; } .t-mk-chips .t-in { width: 130px; font-weight: 400; font-size: 12px; padding: 4px 8px; }
+  .t-mk-scroll { overflow: auto; max-height: 62vh; border: 1px solid var(--line); border-radius: 6px; } .t-mk-tbl { min-width: 860px; } .t-mk-tbl th { position: sticky; top: 0; background: #0f131c; padding: 5px 6px; z-index: 1; } .t-mk-tbl td { padding: 4px 6px; } .t-mk-tbl th:last-child { text-align: left; }
+  .t-mk-tbl tr.t-mk-on { cursor: pointer; } .t-mk-tbl tbody tr:hover td { background: #1a2030; } .t-mk-tbl tr.t-mk-off td { color: #8b93a5; } .t-mk-tbl tr.t-mk-off td:first-child { color: #c7cad1; }
+  .t-mk-tbl td.t-mk-why { text-align: left; font-family: inherit; white-space: normal; min-width: 220px; max-width: 420px; color: #8b93a5; }
+  .t-mk-msg, .t-mk-stale { border: 1px solid rgba(245,158,11,.4); background: rgba(245,158,11,.08); color: #fbbf24; border-radius: 6px; padding: 6px 9px; margin: 0 0 6px; } .t-mk-stale { border-color: rgba(244,63,94,.45); background: rgba(244,63,94,.08); color: #fb7185; font-weight: 600; }
+  .t-mk-quiet { opacity: .7; margin-top: 6px; }
   .t-mnav { display: none; } .t-phone { display: none !important; }
   @media (max-width: 1699px) { .t-brand, .t-ver { display: none; } }
   @media (max-width: 1499px) { #cht-clock { display: none; } .t-top { gap: 4px 6px; } .t-in { width: 104px; } }
@@ -173,6 +192,7 @@
     #cht-panes.g2, #cht-panes.g4 { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: 72vh; overflow-y: auto; }
     .t-wl-row { padding: 11px 4px; font-size: 14px; } .t-wl-cols, .t-wl-row { grid-template-columns: 22px minmax(0, 1.2fr) minmax(0, 1fr) 68px 60px; } .t-star { font-size: 17px; }
     .t-toolbody { padding: 10px; }
+    .t-market { padding: 0; } .t-market > div { border-radius: 0; border: 0; } .t-mk-cards { grid-template-columns: minmax(0, 1fr); } .t-mk-scroll { max-height: 70vh; } .t-mk-chips .t-in { font-size: 16px; }
   }
 </style>
 </head>
@@ -217,6 +237,8 @@
         <label title="since the first of this month, 00:00 UTC. On a low timeframe that is more bars than one line reads: it then says NOT AVAILABLE and names a higher timeframe"><input type="checkbox" data-avwap="month"> Anchored VWAP — UTC month</label>
         <div style="margin-top:4px"><button type="button" id="cht-avwap-pick" class="t-mini">+ anchor at a bar you click</button> <span id="cht-avwap-list"></span></div>
         <div id="cht-vol-msg" class="t-note"></div>
+        <div class="t-menu-title" style="margin-top:10px">ZigZag study — as RECORDED (research, paper only)</div>
+        <label title="the pivots the service stored after each closed 15m candle (never repainted), their HH / HL / LH / LL labels, BOS / CHoCH marks and the newest open PAPER plan. Recorded for BTCUSDT, ETHUSDT and SOLUSDT on 15m with the variant the offline test chose; that test said NOT ROBUST. Nothing here is computed in this browser and nothing can be traded from it"><input type="checkbox" id="cht-zz"> ZigZag — stored pivots, structure, paper plan (15m)</label>
         </div>
         <div>
         <div class="t-menu-title">My studies — your own settings (at most {{ study_max }})</div>
@@ -319,7 +341,7 @@
       {# ── market watch: the pairs of the newest COMPLETE scan ── #}
       <aside id="cht-watch" class="t-watch">
         <div style="display:flex;align-items:center;gap:8px"><span style="font-weight:600;color:#fff">Market Watch</span>
-          <button type="button" id="cht-wl-fav" class="t-mini" title="show only the pairs you starred (stars are kept in this browser)">★ only</button><span id="cht-wl-live" class="t-chip" style="margin-left:auto">—</span></div>
+          <button type="button" id="cht-wl-fav" class="t-mini" title="show only the pairs you starred (stars are kept in this browser)">★ only</button><button type="button" id="cht-mk-open" class="t-mini" title="every pair the scanner considered in its newest stored list, with its layer and the reason it is or is not scanned — a list rebuilt every few hours, not live">all pairs</button><span id="cht-wl-live" class="t-chip" style="margin-left:auto">—</span></div>
         <div id="cht-wl-head" class="t-small t-dim" style="margin:2px 0 6px">—</div>
         <input id="cht-wl-filter" placeholder="filter" autocomplete="off" class="t-in" style="width:100%;margin-bottom:6px;font-weight:400;font-size:12px;padding:4px 8px">
         <div class="t-wl-cols" id="cht-wl-cols" title="click a heading to sort; a third click gives the scanner's own order back">
@@ -409,6 +431,7 @@
     us: Array.isArray(saved.us) ? saved.us.filter(function (k) { return typeof k === 'string'; }).slice(0, US_MAX) : [],
     favs: Object.assign({}, saved.favs || {}), favOnly: !!saved.favOnly, drawHide: !!saved.drawHide,
     vp: ['visible', 'day', 'week'].indexOf(saved.vp) >= 0 ? saved.vp : '',
+    zz: !!saved.zz,
     avwap: Array.isArray(saved.avwap) ? saved.avwap.filter(function (k) { return typeof k === 'string' && /^(day|week|month|t:\d{1,12})$/.test(k); }).slice(0, 4) : [],
     show: Object.assign({}, SHOW0, saved.show || {}),
     pick: root.dataset.signal ? {kind: 'signal', id: root.dataset.signal} : null,   // which plan is drawn; null = the first drawable one
@@ -424,7 +447,7 @@
   var panes = [], data = null, lastOk = null, readAt = 0, seq = 0;
   var mq = window.matchMedia('(max-width: 1023px)');        // phones and small tablets: one view at a time
   function $(id) { return document.getElementById(id); }
-  function layoutOf() { return {tf: state.tf, layout: state.layout, type: state.type, show: state.show, bars: state.bars, panels: state.panels, scale: state.scale, smc: state.smc, smcHist: state.smcHist, sizes: state.sizes, stab: state.stab, us: state.us, vp: state.vp, avwap: state.avwap}; }
+  function layoutOf() { return {tf: state.tf, layout: state.layout, type: state.type, show: state.show, bars: state.bars, panels: state.panels, scale: state.scale, smc: state.smc, smcHist: state.smcHist, sizes: state.sizes, stab: state.stab, us: state.us, vp: state.vp, avwap: state.avwap, zz: state.zz}; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({v: 2, symbol: state.symbol, tab: state.tab, favs: state.favs, favOnly: state.favOnly, drawHide: state.drawHide}, layoutOf()))); } catch (e) {} }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; }
   function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
@@ -524,7 +547,7 @@
       p.marks = LW.createSeriesMarkers(p.candle, []); p.histMarks = LW.createSeriesMarkers(p.candle, []);
       p.ribMarks = LW.createSeriesMarkers(p.candle, []); p.candle.attachPrimitive(ribbonPrimitive(p));
       p.smc = null; p.smcErr = ''; p.candle.attachPrimitive(smcPrimitive(p));
-      p.candle.attachPrimitive(usPrimitive(p)); p.candle.attachPrimitive(volPrimitive(p)); p.candle.attachPrimitive(drawPrimitive(p)); drawBind(p); volBind(p);
+      p.candle.attachPrimitive(usPrimitive(p)); p.candle.attachPrimitive(volPrimitive(p)); p.candle.attachPrimitive(zzPrimitive(p)); p.candle.attachPrimitive(drawPrimitive(p)); drawBind(p); volBind(p);
       chart.subscribeCrosshairMove(function (param) {
         p.hover = (param && param.time !== undefined) ? param.time : null; drawLegend(p);
         if (panes.length > 1 && param && param.sourceEvent) crossSync(p, p.hover);          // the same moment on the other charts
@@ -617,6 +640,7 @@
     if (state.type === 'ha') p.legend.appendChild(el('div', 't-dim', 'drawn as HEIKIN ASHI — averaged bars, not traded prices; the numbers above are the real bar'));
     usLegend(p, sb);
     volLegend(p, sb);
+    zzLegend(p, sb);
     if (sb) drawSubs(p, b.live ? Object.assign({}, sb, {volume: b.volume}) : sb, m);
   }
   function applyShow() {
@@ -633,7 +657,7 @@
       placeSubs(p); drawLegend(p);
     });
     document.querySelectorAll('#cht [data-show]').forEach(function (c) { c.checked = !!state.show[c.dataset.show]; });
-    $('cht-ind-n').textContent = document.querySelectorAll('#cht-ind-menu [data-show]:checked').length + state.us.length + (state.vp ? 1 : 0) + state.avwap.length;
+    $('cht-ind-n').textContent = document.querySelectorAll('#cht-ind-menu [data-show]:checked').length + state.us.length + (state.vp ? 1 : 0) + state.avwap.length + (state.zz ? 1 : 0);
     drawPlan();
     setTimeout(function () { panes.forEach(placeSubs); }, 60);
   }
@@ -1214,7 +1238,7 @@
         data = d; lastOk = d.as_of; readAt = Date.now();
         if (d.symbol && d.symbol !== state.symbol) { state.symbol = d.symbol; $('cht-symbol').value = d.symbol; }
         panes.forEach(function (p) { fillPane(p, d.charts[p.tf] || {symbol: d.symbol, candles: [], n: 0, gaps: 0, freshness: {state: 'UNKNOWN'}, error: 'no answer for ' + p.tf}, fit); });
-        drawPlan(); markWl(); save(); liveSync(); loadSmc(); loadPerp(); loadUs(); loadVol(); loadSide(); loadResearch(); drawNote(); panes.forEach(function (p) { p.drawDraw(); });
+        drawPlan(); markWl(); save(); liveSync(); loadSmc(); loadPerp(); loadUs(); loadVol(); loadZz(); loadSide(); loadResearch(); drawNote(); panes.forEach(function (p) { p.drawDraw(); });
         setRead(true, 'stored bars read ' + hhmm(d.as_of).slice(11) + ' (server clock)');
         document.title = state.symbol + ' · Crypto Hunter Terminal';
         try { history.replaceState(null, '', PREFIX + '/terminal?symbol=' + encodeURIComponent(state.symbol) + '&tf=' + encodeURIComponent(state.tf)); } catch (e) {}
@@ -1308,6 +1332,7 @@
     var host = $('cht-wl'), head = $('cht-wl-head');
     clear(host); wl.cells = {};
     head.textContent = WL.run ? ('scan ' + hhmm(WL.run.data_ts) + ' · ' + WL.total + ' pairs · dot = the scan\'s verdict') : 'no complete scan yet';
+    head.textContent += mkLegend();
     head.title = WL.run ? WL.run.run_id : '';
     document.querySelectorAll('#cht-wl-cols [data-sort]').forEach(function (b) {
       var on = state.wlSort.k === b.dataset.sort; b.classList.toggle('on', on);
@@ -1323,7 +1348,7 @@
       star.addEventListener('click', function (ev) { ev.stopPropagation(); if (state.favs[r.symbol]) delete state.favs[r.symbol]; else state.favs[r.symbol] = 1; save(); renderWl(); });
       b.appendChild(star);
       var sym = el('span', 't-wl-sym'), dot = el('span', 't-dot ' + (DOT[r.status] || ''));
-      sym.appendChild(dot); sym.appendChild(el('span', null, r.symbol));
+      sym.appendChild(dot); sym.appendChild(el('span', null, r.symbol)); mkTag(sym, r.symbol);
       if (r.direction === 'BUY' || r.direction === 'SELL') { var dn = el('span', r.direction === 'BUY' ? 't-up' : 't-down', r.direction); dn.style.cssText = 'font-size:9px;font-weight:700;flex:none'; dn.title = 'the direction of the scan\'s plan, not the price change'; sym.appendChild(dn); }
       if (r.test_data) sym.appendChild(el('span', 'text-amber-300 text-[9px] font-bold', 'TEST'));
       var last = el('span'), chg = el('span'), vl = el('span', 't-dim');
@@ -1538,7 +1563,7 @@
   $('cht-unfull').addEventListener('click', function () { root.classList.remove('full'); markControls(); });
   $('cht-reset').addEventListener('click', function () {
     state.panels = Object.assign({}, PANELS0); state.scale = Object.assign({}, SCALE0); state.show = Object.assign({}, SHOW0); state.layout = '1'; state.bars = 300; state.smc = {}; state.smcHist = false;
-    state.type = 'candles'; state.sizes = {}; state.stab = 'plans'; state.us = []; state.vp = ''; state.avwap = []; state.favOnly = false; state.drawHide = false;      // drawings, stars and saved layouts are kept
+    state.type = 'candles'; state.sizes = {}; state.stab = 'plans'; state.us = []; state.vp = ''; state.avwap = []; state.zz = false; state.favOnly = false; state.drawHide = false;      // drawings, stars and saved layouts are kept
     state.wlSort = {k: 'rank', d: 1}; root.classList.remove('full'); save(); rebuild(); renderWl(); wlSync(); usRender(); moreMenu.classList.add('hide');
   });
   document.querySelectorAll('#cht [data-smc]').forEach(function (b) { b.addEventListener('click', function () { state.smc[b.dataset.smc] = !state.smc[b.dataset.smc]; save(); loadSmc(); markControls(); }); });
@@ -1568,8 +1593,10 @@
 
   {% include "dash/cryptohunter/_terminal_studies.js" %}
   {% include "dash/cryptohunter/_terminal_volume.js" %}
+  {% include "dash/cryptohunter/_terminal_zigzag.js" %}
   {% include "dash/cryptohunter/_terminal_draw.js" %}
   {% include "dash/cryptohunter/_terminal_panels.js" %}
+  {% include "dash/cryptohunter/_terminal_market.js" %}
   {% include "dash/cryptohunter/_terminal_research.js" %}
 
   markControls(); buildPanes(); renderWl(); wlSync(); renderTop(); smcBar(); usRender(); load(true);
