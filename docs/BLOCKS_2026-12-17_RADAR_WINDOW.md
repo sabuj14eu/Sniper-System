@@ -1011,8 +1011,37 @@ the five rule lines of `config/crypto_universe.yaml` and the scanner's own cap i
 right; a DELETE through the same options was refused: "cannot execute DELETE in a read-only transaction") and
 against an empty table (headers only). NOT tried: the box, its real table (if a column is named differently there,
 a section prints the database's own error line and the others still print). It hides: lines cut at 160 to 200
-characters, only 12 reason groups and 25 pairs. His paste: OWED.
+characters, only 12 reason groups and 25 pairs.
 
 ```bash
 cd /srv/brotherbot && echo "== R1: why Market Watch lists few pairs (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1 the newest list of pairs the scanner built --" ; P -Atc "select 'snapshot ' || snapshot_id || ' · built ' || to_char(max(built_at) at time zone 'UTC','MM-DD HH24:MI') || ' UTC · pairs considered ' || count(*) || ' · ADMITTED ' || count(*) filter (where admitted) || ' · rule ' || max(rule) || ' ' || max(rule_version) from ch_universe where snapshot_id = (select snapshot_id from ch_universe order by built_at desc, id desc limit 1) group by snapshot_id" 2>&1 | cut -c1-200 ; echo "-- 2 why pairs were left out (numbers shown as #) --" ; P -Atc "select count(*) || ' × ' || r from (select regexp_replace(reason, '[0-9]+(\.[0-9]+)?', '#', 'g') as r from ch_universe where snapshot_id = (select snapshot_id from ch_universe order by built_at desc, id desc limit 1)) t group by r order by count(*) desc, r limit 12" 2>&1 | cut -c1-160 ; echo "-- 3 the 25 pairs with the most 24h volume and what the rule said --" ; P -Atc "select symbol || ' · 24h ' || coalesce(round((quote_volume_24h / 1e6)::numeric, 1)::text, '?') || 'M USDT · spread ' || coalesce(spread_bps::text, '?') || ' bps · ' || case when admitted then 'ADMITTED' else left(reason, 70) end from ch_universe where snapshot_id = (select snapshot_id from ch_universe order by built_at desc, id desc limit 1) and quote_volume_24h is not null order by quote_volume_24h desc limit 25" 2>&1 | cut -c1-160 ; echo "-- 4 the rule on the box --" ; grep -E "^(min_quote_volume_24h|max_spread_bps|min_history_days|max_universe|max_data_age_min):" config/crypto_universe.yaml | cut -c1-120 ; grep -E "^ *max_universe:" config/crypto_hunter.yaml | cut -c1-120 ; echo "== R1 done =="
+```
+
+**HIS R1 PASTE (box clock 2026-12-26 19:38:25 UTC), with his words "First discover which rule is responsible.
+Otherwise, we might fill Market Watch with illiquid assets and generate poor-quality signals. our main terget
+improvment performance sir."** Newest list `uni-20261226-154035`, built 15:40 UTC (the list is rebuilt every 6 h):
+763 pairs considered, **6 ADMITTED** (BTCUSDT 785.2M, ETHUSDT 380.8M, SOLUSDT 120.8M, ZECUSDT 69.5M, XRPUSDT 50.6M,
+BNBUSDT 27.3M USDT in 24 h). Left out: **518 by the 24h volume floor ("below 20M")**, 222 "status BREAK — not
+TRADING", 17 by the name rules (leveraged tokens, stablecoin / fiat / wrapped twins, tokenized stocks, 2 outside
+the symbol pattern). No pair in the paste was left out by the spread rule or the history rule: the volume check
+comes first, so those two were not reached. The first pair under the floor: DOGEUSDT 18.7M. The rule lines on the
+box are the repository's (20M, 10 bps, 60 days, 15 min, 60 and 60). **The rule responsible: `min_quote_volume_24h:
+20000000`, on a Saturday after Christmas with BTCUSDT at 785M.** NOT changed; no threshold is moved as a side
+effect. NOT KNOWN from this paste: whether 6 is usual or a holiday low (block R2).
+
+## BLOCK R2 — READ-ONLY (filed 2026-12-26 19:44 UTC, after his R1 paste)
+
+Prints (1) for each of the last 35 days how many lists were built, the fewest and the most pairs ADMITTED, and
+BTCUSDT's 24h volume as the yardstick; (2) the paper results of real (not synthetic) resolved signals, grouped by
+the 24h volume the pair had in the scan that first wrote the signal: under 50M, 50M to 100M, 100M to 500M, 500M and
+more; (3) the same by pair, the 25 with the most results. "Resolved" is the Performance page's own rule (entered,
+COMPLETED or EXPIRED, a result in R). Every query runs in a read-only transaction with a 120 s limit. Tried here
+against a local Postgres 16 with made-up rows through a fake `docker` (the three sections were right: the synthetic
+row, the unfilled row and the open row were left out, a 60-day-old list was left out; a DELETE through the same
+options was refused). NOT tried: the box, its real tables. It hides: lines cut at 160 characters, 25 pairs. What it
+cannot show: how a pair BELOW the floor would have done — no signal was ever written for one. A paper result is a
+hypothesis, never a gate authority (EVIDENCE AUTHORITY); cells under n = 20 are luck. His paste: OWED.
+
+```bash
+cd /srv/brotherbot && echo "== R2: is 6 pairs usual, and how did pairs of each size do on paper (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1 pairs admitted, day by day (35 days) --" ; P -Atc "select d || ' · lists built ' || count(*) || ' · admitted min ' || min(adm) || ' max ' || max(adm) || ' · BTCUSDT 24h ' || coalesce(round((avg(btc) / 1e6)::numeric, 0)::text, '?') || 'M' from (select snapshot_id, to_char(max(built_at) at time zone 'UTC', 'YYYY-MM-DD Dy') as d, count(*) filter (where admitted) as adm, max(quote_volume_24h) filter (where symbol = 'BTCUSDT') as btc from ch_universe where built_at > now() - interval '35 days' group by snapshot_id) t group by d order by d" 2>&1 | cut -c1-160 ; echo "-- 2 paper results by the 24h volume the pair had when the signal was written --" ; P -Atc "select b || ' · resolved ' || count(*) || ' · mean R ' || round(avg(result_r)::numeric, 3) || ' · wins ' || round(100.0 * count(*) filter (where result_r > 0.05) / count(*), 0) || ' pct' from (select s.result_r, case when c.quote_volume_24h is null then '5 volume not stored' when c.quote_volume_24h < 5e7 then '1 under 50M' when c.quote_volume_24h < 1e8 then '2 50M to 100M' when c.quote_volume_24h < 5e8 then '3 100M to 500M' else '4 500M and more' end as b from ch_signals s left join ch_candidates c on c.run_id = s.first_run_id and c.symbol = s.symbol and c.family = s.family where s.entry_state = 'TRIGGERED' and s.status in ('COMPLETED', 'EXPIRED') and s.result_r is not null and s.data_source <> 'synthetic') t group by b order by b" 2>&1 | cut -c1-160 ; echo "-- 3 paper results by pair (25 with the most results) --" ; P -Atc "select symbol || ' · resolved ' || count(*) || ' · mean R ' || round(avg(result_r)::numeric, 3) || ' · ' || min(utc_day) || ' to ' || max(utc_day) from ch_signals where entry_state = 'TRIGGERED' and status in ('COMPLETED', 'EXPIRED') and result_r is not null and data_source <> 'synthetic' group by symbol order by count(*) desc, symbol limit 25" 2>&1 | cut -c1-160 ; echo "== R2 done =="
 ```
