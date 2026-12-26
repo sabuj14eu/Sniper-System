@@ -22,7 +22,7 @@ import numpy as np
 
 from . import fills
 from .bars import aggregate, atr_wilder, segments
-from .common import HOLDOUT_END, HOLDOUT_START, SEARCH_START, SYMBOLS, TFS, TRAIN_END
+from .common import ALL_SYMBOLS, HOLDOUT_END, HOLDOUT_START, SEARCH_START, TFS, TRAIN_END
 from .costs import cost_bps, cost_r
 from .data import load_1m
 from .detectors import DETECTORS
@@ -164,7 +164,7 @@ def evaluate(ctx: Ctx, study: str, variant_idx: int, plans: list[dict], seg_name
     K = int(cfg["baseline_k"])
     B = int(cfg["bootstrap_resamples"])
     mults = list(cfg["cost_multipliers"])
-    sym_i, tf_i = SYMBOLS.index(ctx.symbol), TFS.index(ctx.tf)
+    sym_i, tf_i = ALL_SYMBOLS.index(ctx.symbol), TFS.index(ctx.tf)      # BTC / ETH / SOL keep 0, 1, 2: the P1 seeds are unchanged
     seed = [int(cfg["base_seed"]), STUDY_IDX[study] + MARKET_SEED[ctx.market], sym_i, tf_i, variant_idx, SEG_IDX[seg_name]]
     if ctx.market == "um":                              # the perpetual's own fee assumptions (declared in config before the first PERP run)
         cfg = {**cfg, **cfg["perp_costs"]}

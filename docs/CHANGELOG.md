@@ -1,3 +1,52 @@
+## 5.300 — CRYPTO HUNTER TERMINAL: Volume Profile and Anchored VWAP on the chart · P1c: the frozen studies on twelve more pairs, 0 ROBUST again
+
+**MIGRATION NOTE: none. No table, no column, no row written, moved or deleted; no new settings key; the
+`cryptohunter` container is not touched. One new GET route that only reads (`/crypto-hunter/terminal/volume`).
+Still a VIEW: no threshold, gate, score, status, alert or engine changes; nothing here reaches an exchange or an
+executor.** Built on Shyam's order of 26 Dec 2026, a build ordered by name inside the freeze: "build Volume Profile
+and Anchored VWAP on the screen."
+
+**1. Volume Profile** (Indicators menu → "Volume — measurements"): of the bars on the chart, of the UTC day, or of
+the UTC week. 40 rows at the right edge of the price pane; POC = the row with the most volume; value area = the
+rows around it that hold 70 %. **It is an APPROXIMATION and the chart says so**: each stored bar's traded quote
+volume is spread evenly over that bar's own low–high range. It is built from the FINEST stored bars that cover the
+window whole (never rougher than the chart's own) and the legend says from which, how many, from when to when, and
+whether a bar is missing. Measured in P1 for 1m bars only (median 96.6 % of volume in the right row against trade
+data, 30 pair-days); **for 5m and rougher bars the error is NOT MEASURED** and the note says that.
+**2. Anchored VWAP**: from the UTC day, the UTC week (Monday), the UTC month, or from a bar he clicks (up to four at
+once). The line is the exchange's own sums, quote volume / base volume since the anchor, exact at each bar close;
+the ±1σ / ±2σ bands are approximate (a bar's average price stands for all its trades) and say so. **Refused, with
+the reason, and nothing drawn**: an anchor older than the stored bars, an anchor that is not a bar of the
+timeframe, a hole after the anchor ("a sum across a hole is not a sum"), a bar without a stored volume, more than
+12,000 bars. An answer that does not arrive takes the old drawing off the chart.
+**3. They are LEVELS, not setups** (plan 5.3 / 5.4, measurements): no entry, no stop, no target, no score; UNTESTED
+as a way to trade and labelled so; no engine module reads them (a test holds that). The choice is kept in the
+browser only. One fault found on the way and fixed: the chart library's pane separators (z-index 50) lay over the
+open Indicators menu, so a row under one of them could not be clicked; the top bar is now above them.
+
+**4. P1c (research only, `research/crypto_p1/P1C_PROTOCOL.md`, written BEFORE any result).** His question: "0 ROBUST
+strategies out of 246 combinations- why sir? Solve this problem". Read from the 24 P1 reports: before any cost the
+median edge is about zero; on M1–M15 the cost (0.14–0.90 R a trade) is many times any gross edge; on H1 / H4 the
+cost is bearable but 21 cells with a positive point had no interval above zero (4 with n ≥ 100). Under the Quant
+Lab Law that cannot be "solved" by tuning until something passes; the one lawful step is more independent sample
+with NOTHING re-tuned. Done: the same frozen study versions on twelve more Binance SPOT pairs (BNB, XRP, ADA, DOGE,
+LTC, LINK, DOT, TRX, BCH, ETC, XLM, ATOM), H1 and H4 only, same periods, same costs. **Result: NO ROBUST STRATEGY.**
+240 combinations: 0 ROBUST, 216 NOT ROBUST, 23 CANNOT SEPARATE, 1 NOT WORTH THE COST. Pooled over the twelve pairs
+(20 cells, 40,883 trades, intervals by UTC week across pairs): all 20 NOT ROBUST; the net interval is wholly below
+zero in 13 and above zero in none; **the GROSS interval (before any cost) is above zero in none** — best gross
++0.066 R (elliott H4, n 552, −0.08 … +0.22). So the first reason stands with a large sample: the entries have no
+edge to pay costs from. Candidates for the one-time holdout read: NONE. The holdout 2025-09..2026-11 is NOT read;
+no file after 2025-08 is on disk; PERP was not run for the new pairs; spread assumed 2 bps for each new pair.
+Checked by the platform window: verdict tally re-made from the 12 report files, pooled counts from the summary
+file, research tests 191 passed with the Terminal source.
+
+**Proof.** `tests/test_crypto_hunter_5300_terminal.py` (8 tests: the arithmetic against a second plain computation,
+the refusals, the route GET-only / signed-in / closed to a standard account / writes nothing, the script sends
+nothing). Headless browser against a stand-in with SYNTHETIC candles at 1600 and 390 px: profile, three calendar
+anchors, a clicked anchor, two charts, layout reset; no console error. **NOT SEEN: real Binance candles, his
+browser, a real phone.** NOT built, wait for his word (see OPEN TODAY 1.0): a strategy tester on the screen, alerts
+on a drawing, P2 / P3 / P4.
+
 ## 5.299 — CRYPTO HUNTER TERMINAL: a trading screen — the chart has the room, a person's own studies and drawings, Details and Performance beside it
 
 **MIGRATION NOTE: none. No table, no column, no row written, moved or deleted; no new settings key; the

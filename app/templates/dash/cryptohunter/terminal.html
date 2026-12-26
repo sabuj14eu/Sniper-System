@@ -23,7 +23,7 @@
   #cht ::-webkit-scrollbar { width: 8px; height: 8px; } #cht ::-webkit-scrollbar-thumb { background: #2a3040; border-radius: 4px; } #cht ::-webkit-scrollbar-track { background: transparent; }
   .t-num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
   /* ── top bar: one row — what is charted, its price, and every chart control ── */
-  .t-top { flex: none; display: flex; align-items: center; gap: 4px 10px; min-height: 44px; padding: 0 10px; background: var(--panel); border-bottom: 1px solid var(--line); position: relative; z-index: 30; }
+  .t-top { flex: none; display: flex; align-items: center; gap: 4px 10px; min-height: 44px; padding: 0 10px; background: var(--panel); border-bottom: 1px solid var(--line); position: relative; z-index: 60; }   /* above the chart library's pane separators (z-index 50): they lay over the open menu */
   .t-home { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; color: #b2b5be; flex: none; } .t-home:hover { background: #1e2433; color: #fff; }
   .t-brand { font-weight: 700; font-size: 11px; letter-spacing: .1em; color: #fff; white-space: nowrap; } .t-ver { font-size: 10px; color: var(--dim); }
   .t-tag { font-size: 9.5px; font-weight: 700; letter-spacing: .03em; padding: 2px 7px; border-radius: 3px; border: 1px solid rgba(244,63,94,.35); background: rgba(244,63,94,.10); color: #fda4af; white-space: nowrap; }
@@ -207,6 +207,13 @@
         <label title="draw the bar that is still forming, from Binance's public market-data stream, in this browser (display only — the scanner decides on closed bars, and nothing of it is stored)"><input type="checkbox" data-show="live"> Live bar and live price</label>
         <label title="the scanner's stored entry, stop and targets of the plan chosen in the Plans panel, and where a signal qualified, was reached and ended"><input type="checkbox" data-show="plan"> Plan lines of the chosen plan</label>
         <label title="an arrow on the bar where each of the newest stored signals of this pair QUALIFIED, with its paper result in R when it has one. As the scanner stored them; nothing recomputed"><input type="checkbox" data-show="hist"> Marks of this pair's stored signals</label>
+        <div class="t-menu-title" style="margin-top:10px">Volume — measurements (levels, no entry)</div>
+        <label title="where the volume traded, by price: 40 rows; POC = the row with the most volume; value area = the rows around it holding 70 %. APPROXIMATE: each stored bar's traded quote volume is spread evenly over that bar's range. Built from the finest stored bars that cover the window; the chart says which">Volume Profile <select id="cht-vp" class="t-field" aria-label="Volume Profile" style="margin-left:6px"><option value="">off</option><option value="visible">the bars on the chart</option><option value="day">UTC day</option><option value="week">UTC week</option></select></label>
+        <label title="the average traded price since 00:00 UTC today: exchange quote volume / base volume. The line is exact at each bar close; the ±1σ and ±2σ bands are approximate"><input type="checkbox" data-avwap="day"> Anchored VWAP — UTC day</label>
+        <label title="since Monday 00:00 UTC"><input type="checkbox" data-avwap="week"> Anchored VWAP — UTC week</label>
+        <label title="since the first of this month, 00:00 UTC. On a low timeframe that is more bars than one line reads: it then says NOT AVAILABLE and names a higher timeframe"><input type="checkbox" data-avwap="month"> Anchored VWAP — UTC month</label>
+        <div style="margin-top:4px"><button type="button" id="cht-avwap-pick" class="t-mini">+ anchor at a bar you click</button> <span id="cht-avwap-list"></span></div>
+        <div id="cht-vol-msg" class="t-note"></div>
         </div>
         <div>
         <div class="t-menu-title">My studies — your own settings (at most {{ study_max }})</div>
@@ -396,6 +403,8 @@
     stab: ['plans', 'details', 'perf'].indexOf(saved.stab) >= 0 ? saved.stab : 'plans',
     us: Array.isArray(saved.us) ? saved.us.filter(function (k) { return typeof k === 'string'; }).slice(0, US_MAX) : [],
     favs: Object.assign({}, saved.favs || {}), favOnly: !!saved.favOnly, drawHide: !!saved.drawHide,
+    vp: ['visible', 'day', 'week'].indexOf(saved.vp) >= 0 ? saved.vp : '',
+    avwap: Array.isArray(saved.avwap) ? saved.avwap.filter(function (k) { return typeof k === 'string' && /^(day|week|month|t:\d{1,12})$/.test(k); }).slice(0, 4) : [],
     show: Object.assign({}, SHOW0, saved.show || {}),
     pick: root.dataset.signal ? {kind: 'signal', id: root.dataset.signal} : null,   // which plan is drawn; null = the first drawable one
     tab: saved.tab || '',
@@ -410,7 +419,7 @@
   var panes = [], data = null, lastOk = null, readAt = 0, seq = 0;
   var mq = window.matchMedia('(max-width: 1023px)');        // phones and small tablets: one view at a time
   function $(id) { return document.getElementById(id); }
-  function layoutOf() { return {tf: state.tf, layout: state.layout, type: state.type, show: state.show, bars: state.bars, panels: state.panels, scale: state.scale, smc: state.smc, smcHist: state.smcHist, sizes: state.sizes, stab: state.stab, us: state.us}; }
+  function layoutOf() { return {tf: state.tf, layout: state.layout, type: state.type, show: state.show, bars: state.bars, panels: state.panels, scale: state.scale, smc: state.smc, smcHist: state.smcHist, sizes: state.sizes, stab: state.stab, us: state.us, vp: state.vp, avwap: state.avwap}; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({v: 2, symbol: state.symbol, tab: state.tab, favs: state.favs, favOnly: state.favOnly, drawHide: state.drawHide}, layoutOf()))); } catch (e) {} }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; }
   function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
@@ -510,7 +519,7 @@
       p.marks = LW.createSeriesMarkers(p.candle, []); p.histMarks = LW.createSeriesMarkers(p.candle, []);
       p.ribMarks = LW.createSeriesMarkers(p.candle, []); p.candle.attachPrimitive(ribbonPrimitive(p));
       p.smc = null; p.smcErr = ''; p.candle.attachPrimitive(smcPrimitive(p));
-      p.candle.attachPrimitive(usPrimitive(p)); p.candle.attachPrimitive(drawPrimitive(p)); drawBind(p);
+      p.candle.attachPrimitive(usPrimitive(p)); p.candle.attachPrimitive(volPrimitive(p)); p.candle.attachPrimitive(drawPrimitive(p)); drawBind(p); volBind(p);
       chart.subscribeCrosshairMove(function (param) {
         p.hover = (param && param.time !== undefined) ? param.time : null; drawLegend(p);
         if (panes.length > 1 && param && param.sourceEvent) crossSync(p, p.hover);          // the same moment on the other charts
@@ -602,6 +611,7 @@
     }
     if (state.type === 'ha') p.legend.appendChild(el('div', 't-dim', 'drawn as HEIKIN ASHI — averaged bars, not traded prices; the numbers above are the real bar'));
     usLegend(p, sb);
+    volLegend(p, sb);
     if (sb) drawSubs(p, b.live ? Object.assign({}, sb, {volume: b.volume}) : sb, m);
   }
   function applyShow() {
@@ -618,7 +628,7 @@
       placeSubs(p); drawLegend(p);
     });
     document.querySelectorAll('#cht [data-show]').forEach(function (c) { c.checked = !!state.show[c.dataset.show]; });
-    $('cht-ind-n').textContent = document.querySelectorAll('#cht-ind-menu [data-show]:checked').length + state.us.length;
+    $('cht-ind-n').textContent = document.querySelectorAll('#cht-ind-menu [data-show]:checked').length + state.us.length + (state.vp ? 1 : 0) + state.avwap.length;
     drawPlan();
     setTimeout(function () { panes.forEach(placeSubs); }, 60);
   }
@@ -1198,7 +1208,7 @@
         data = d; lastOk = d.as_of; readAt = Date.now();
         if (d.symbol && d.symbol !== state.symbol) { state.symbol = d.symbol; $('cht-symbol').value = d.symbol; }
         panes.forEach(function (p) { fillPane(p, d.charts[p.tf] || {symbol: d.symbol, candles: [], n: 0, gaps: 0, freshness: {state: 'UNKNOWN'}, error: 'no answer for ' + p.tf}, fit); });
-        drawPlan(); markWl(); save(); liveSync(); loadSmc(); loadPerp(); loadUs(); loadSide(); drawNote(); panes.forEach(function (p) { p.drawDraw(); });
+        drawPlan(); markWl(); save(); liveSync(); loadSmc(); loadPerp(); loadUs(); loadVol(); loadSide(); drawNote(); panes.forEach(function (p) { p.drawDraw(); });
         setRead(true, 'stored bars read ' + hhmm(d.as_of).slice(11) + ' (server clock)');
         document.title = state.symbol + ' · Crypto Hunter Terminal';
         try { history.replaceState(null, '', PREFIX + '/terminal?symbol=' + encodeURIComponent(state.symbol) + '&tf=' + encodeURIComponent(state.tf)); } catch (e) {}
@@ -1521,7 +1531,7 @@
   $('cht-unfull').addEventListener('click', function () { root.classList.remove('full'); markControls(); });
   $('cht-reset').addEventListener('click', function () {
     state.panels = Object.assign({}, PANELS0); state.scale = Object.assign({}, SCALE0); state.show = Object.assign({}, SHOW0); state.layout = '1'; state.bars = 300; state.smc = {}; state.smcHist = false;
-    state.type = 'candles'; state.sizes = {}; state.stab = 'plans'; state.us = []; state.favOnly = false; state.drawHide = false;      // drawings, stars and saved layouts are kept
+    state.type = 'candles'; state.sizes = {}; state.stab = 'plans'; state.us = []; state.vp = ''; state.avwap = []; state.favOnly = false; state.drawHide = false;      // drawings, stars and saved layouts are kept
     state.wlSort = {k: 'rank', d: 1}; root.classList.remove('full'); save(); rebuild(); renderWl(); wlSync(); usRender(); moreMenu.classList.add('hide');
   });
   document.querySelectorAll('#cht [data-smc]').forEach(function (b) { b.addEventListener('click', function () { state.smc[b.dataset.smc] = !state.smc[b.dataset.smc]; save(); loadSmc(); markControls(); }); });
@@ -1550,6 +1560,7 @@
   $('cht-refresh').addEventListener('click', function () { load(false); loadWl(); loadStrip(); });
 
   {% include "dash/cryptohunter/_terminal_studies.js" %}
+  {% include "dash/cryptohunter/_terminal_volume.js" %}
   {% include "dash/cryptohunter/_terminal_draw.js" %}
   {% include "dash/cryptohunter/_terminal_panels.js" %}
 

@@ -401,6 +401,22 @@ def terminal_performance(request: Request, db: Session = Depends(get_db), user: 
     return JSONResponse(performance_panel(db, _now(), clean_symbol(request.query_params.get("symbol", ""))), headers={"Cache-Control": "no-store"})
 
 
+@router.get(PREFIX + "/terminal/volume")
+def terminal_volume(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """v5.300 — Volume Profile and Anchored VWAP of one pair, from stored closed bars. MEASUREMENTS (plan 5.3, 5.4):
+    levels, no entry, no verdict. GET only, read-only; an anchor or a window that cannot be computed says NOT AVAILABLE."""
+    from cryptohunter.terminal import DEFAULT_BARS, clean_symbol
+    from cryptohunter.terminal_volume import volume
+
+    p = request.query_params
+    try:
+        bars = int(p.get("bars") or DEFAULT_BARS)
+    except ValueError:
+        bars = DEFAULT_BARS
+    return JSONResponse(volume(db, clean_symbol(p.get("symbol", "")), p.get("tf") or "15m", _now(), bars, (p.get("profile") or "")[:16], (p.get("anchors") or "")[:120]),
+                        headers={"Cache-Control": "no-store"})
+
+
 # ── admin ───────────────────────────────────────────────────────────────
 
 @router.get("/admin/crypto-hunter", response_class=HTMLResponse)

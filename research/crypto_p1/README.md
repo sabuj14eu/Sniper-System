@@ -16,7 +16,7 @@ P3 or P4. Return the research results for review before requesting further appro
 | part | state |
 |---|---|
 | Data: SPOT 1m, USD-M perpetual 1m, funding; BTC / ETH / SOL; 2020-09 .. 2025-08 | rebuilt on this machine 2026-12-26: 540 zips, 0 bad; plus 30 daily SPOT aggTrades files (0.44 GB) for the volume study. **NOT in this repository** (about 2.2 GB): rebuild with the commands below. `DATA_MANIFEST.md` lists every file |
-| Harness (`p1/`), tests (`tests/`) | **182 passed, 0 skipped** with the Terminal source present (`P1_TERMINAL_SRC`); 124 passed, 58 skipped without it |
+| Harness (`p1/`), tests (`tests/`) | **191 passed, 0 skipped** with the Terminal source present (`P1_TERMINAL_SRC`); 133 passed, 58 skipped without it (run 2026-12-26T18:55:39Z, after P1c added 9 tests; before P1c: 182 and 124 + 58) |
 | Line-by-line review of the harness | **DONE: `REVIEW_2026-12-26.md`** (14 findings). The three first studies were re-run: **0 fields differ** from the committed reports. No committed number changed |
 | 5.1 ZigZag, 5.2 Fibonacci plan, 5.7 Swing setups | SPOT (as committed, plus the ambiguity-sensitivity section 5.3a) and **PERP** (`*_perp`) |
 | Perpetual pass, funding at its actual timestamps | **DONE for every study that has a verdict** (reports `*_perp`, market labelled PERP, never mixed with SPOT) |
@@ -28,6 +28,7 @@ P3 or P4. Return the research results for review before requesting further appro
 | 5.11 Strategies | DONE: `trend_pullback`, `asia_sweep`, `break_retest`, `smc_ob_v1`, `smc_ob_v2`, `range_revert_v2` (the NEW version), each with `_perp`. us-index-open-v1 and sweep-ifvg-v1: **NOT APPLICABLE** (US index open) |
 | 5.5 Wolfe (strength 5 / 8 / 10), 5.6 Elliott (one variant) | DONE: `wolfe`, `elliott`, each with `_perp` |
 | **5.12 Brother Sniper recalculation (PULLBACK 36 variants, SMART_SCALP as it is)** | **NOT DONE.** The Terminal's engine is one function of about 1,200 lines (`v18/engine.py`, 1,909 lines in all) whose sessions, kill zones, news windows, dollar-index scoring and fixed price sizes are woven through it. The plan asks for a NEW crypto parameter set inside it. A port that passes a bar-by-bar equivalence test against the Terminal was not possible in this pass, and an approximation under the same name was refused. Nothing was run, no variant was seen |
+| **P1c: the twelve verdict studies on 12 more SPOT assets, H1 and H4** | **DONE 2026-12-26T18:55:39Z: 240 combinations, 0 ROBUST; 20 pooled cells, 0 ROBUST, no candidate.** See the section "P1c" below, `P1C_PROTOCOL.md`, `reports/p1c_summary.md`. Data: 720 more zips (1.1 GB), not in the repository |
 | FINAL HOLDOUT 2025-09 .. 2026-11 | **NOT READ. Not downloaded. `holdout_ledger.jsonl` does not exist.** `p1/holdout.py` was never run. It is read ONCE per study version, on his word, and never again. The module was NOT touched on 2026-12-26: it has a SPOT path only (no funding, so no PERP read), it was never tested with the studies added that day, and its own header still shows the `python -I` form that does not run |
 
 ## Result (PROVISIONAL — VALIDATE 2023-09 .. 2025-08 only; variant chosen on TRAIN 2020-09 .. 2023-08; holdout not read)
@@ -110,9 +111,35 @@ cd research/crypto_p1 && ../../.venv-p1/bin/python -m p1.run_study zigzag && ../
 
 All of these were run from this folder on 2026-12-26 (`RUNLOG.md`). `P1_TERMINAL_SRC` is the SignalMesh Terminal's package at commit ae89d33 (v2.42.0), read-only; without it the 58 port-equivalence tests SKIP. `run_study` takes any of: zigzag, fib, swing, forecast, wolfe, elliott, trend_pullback, asia_sweep, break_retest, smc_ob_v1, smc_ob_v2, range_revert_v2 (`--market um` for PERP, `--procs N`, `--tfs M15,H1`). The measurements: `python -m p1.gaps_study`, `p1.fib_reach [--market um]`, `p1.chartread_study [--market um]`, `p1.volume_study avwap | vp | report`: read each module's header for its exact arguments.
 
+## P1c — the same studies on twelve more assets, H1 and H4 (2026-12-26 18:55 UTC)
+
+**Why:** on H1 and H4 the P1 samples were small (three assets), so "nothing passes" could have been "too few trades". The lawful
+answer is more sample with NOTHING re-tuned. The protocol (`P1C_PROTOCOL.md`, written 2026-12-26T18:46:58Z) was fixed before any file was downloaded.
+
+**Result: NO ROBUST STRATEGY. Candidates for the holdout read: NONE.**
+
+- Assets run (12 of 12 declared, none dropped): BNB, XRP, ADA, DOGE, LTC, LINK, DOT, TRX, BCH, ETC, XLM, ATOM (USDT, Binance SPOT). 720 monthly zips, 720 checksum OK, 1,181,726,037 bytes; nothing after 2025-08.
+- Per asset x timeframe (240 combinations, 0 failed to run): CANNOT SEPARATE: 23, NOT ROBUST: 216, NOT WORTH THE COST: 1. ROBUST: 0. The one NOT WORTH THE COST is break_retest ADAUSDT H1 (n=234).
+- POOLED per study x timeframe (20 cells, cluster = the UTC week across all assets, BTC / ETH / SOL not in the pool): **all 20 are NOT ROBUST.**
+  Net R at cost x1 has an interval wholly BELOW zero in 13 cells and wholly above zero in 0. A positive net point estimate: 1 cell (elliott H4, +0.011, interval -0.133 .. +0.175, n = 552, negative at cost x2).
+  Before cost, the gross interval lies above zero in 0 cells; the median pooled gross mean R is -0.014.
+  Real minus matched random (net x1): interval above zero in 0 cells, below zero in 2 (swing H4, range_revert_v2 H1).
+- So the small-sample explanation is answered for these studies as they are: with 135 to 10,341 trades a cell over 63 to 105 weeks, the mean before cost is about zero and the cost decides. The table is `reports/p1c_summary.md`; per asset `reports/p1c_<study>.md`.
+- What it does NOT say: the assets are survivors of 2020–2025 and move together (the week cluster is the correction); the spread of 2 bps a symbol is an assumption; PERP was not run for them; the question was chosen after seeing P1's VALIDATE. Nothing was tuned, so nothing was learned about other parameters either.
+
+How it was run (all inside the SEARCH period; `p1/holdout.py` was not run and not edited; BTC / ETH / SOL reports were not rewritten — three of their combinations were re-run and are identical to the committed reports):
+
+```bash
+cd research/crypto_p1 && ../../.venv-p1/bin/python -m p1.download spot --symbols BNBUSDT,XRPUSDT,ADAUSDT,DOGEUSDT,LTCUSDT,LINKUSDT,DOTUSDT,TRXUSDT,BCHUSDT,ETCUSDT,XLMUSDT,ATOMUSDT --verify-name p1c
+```
+
+```bash
+cd research/crypto_p1 && ../../.venv-p1/bin/python -m p1.p1c build && ../../.venv-p1/bin/python -m p1.p1c run && ../../.venv-p1/bin/python -m p1.p1c pool && ../../.venv-p1/bin/python -m p1.manifest
+```
+
 ## What comes next, in order
 
-1. Shyam reads the result. It is the answer P1 was asked for: **no robust edge was found in anything tested**, which the Quant Lab Law names a first-class outcome.
+1. Shyam reads the result. It is the answer P1 was asked for: **no robust edge was found in anything tested**, which the Quant Lab Law names a first-class outcome. P1c (twelve more assets, H1 and H4, nothing re-tuned) gives the same answer with a sample large enough to judge.
 2. 5.12 Brother Sniper, if he still wants it: a faithful port of `v18/engine.py` with a bar-by-bar equivalence test FIRST, then the 36-variant PULLBACK family exactly as plan 5.12 declares it. Not started.
 3. One holdout read per study version, through `p1/holdout.py` only, on his word. `holdout.py` must first be checked against the studies added on 2026-12-26 and given a PERP path (see the State table). With 0 ROBUST on VALIDATE the holdout can confirm nothing; reading it would only spend it.
 4. Only his word starts P2.
