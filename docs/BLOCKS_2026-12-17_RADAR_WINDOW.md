@@ -1222,9 +1222,60 @@ cache and unused images (more after four builds today); the 59 hand-made `pre-*`
 rules for `ch_candidates` and `webhook_logs`; the Windows half. Y3 is block Y1 word for word without its section 1
 (DXY / VIX), plus one line that counts the `pre-*` files, the nightly folder and the number of dumps kept. Y1 ran on
 the box on 16 Dec; the new line was tried here on made-up files; `bash -n` passes. NOT tried: Y3 as a whole on the
-box. It opens one outbound connection to our own site to read the certificate. His paste: OWED.
+box. It opens one outbound connection to our own site to read the certificate.
 
 ```bash
 cd /srv/brotherbot && echo "== Y3: one year without hands - what fills up, expires or restarts (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 2. the disk, the nightly dumps (date and size), docker's own count --" ; df -h / | tail -1 ; du -sh backups 2>/dev/null || echo "backups: NOT READABLE by this user" ; ls -l --time-style=+%Y-%m-%d backups/nightly/brotherbot-*.dump 2>/dev/null | awk '{printf "  dump %s  %.2f GB\n", $6, $5/1073741824}' ; echo "  hand-made pre-* files in backups: $(ls backups 2>/dev/null | grep -c "^pre-")   nightly folder: $(du -sh backups/nightly 2>/dev/null | cut -f1)   kept by the backup: $(grep -o '"keep": *[0-9]*' backups/nightly/LAST.json 2>/dev/null)" ; docker system df < /dev/null ; echo "-- 3. the database, its 12 largest tables, and the rows each growing table took in the last 7 days --" ; P -c "select pg_size_pretty(pg_database_size(current_database())) as database_size" ; P -c "select c.relname as table_name, pg_size_pretty(pg_total_relation_size(c.oid)) as total_size, pg_total_relation_size(c.oid) as bytes, c.reltuples::bigint as rows_estimate from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by pg_total_relation_size(c.oid) desc limit 12" ; P -c "select 'lane_observations' as table_name, count(*) as rows_7d, to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') as oldest_in_7d from lane_observations where created_at > now()-interval '7 days' union all select 'webhook_logs', count(*), to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from webhook_logs where created_at > now()-interval '7 days' union all select 'sh_candidates', count(*), to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from sh_candidates where created_at > now()-interval '7 days' union all select 'ch_candidates', count(*), to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from ch_candidates where created_at > now()-interval '7 days' union all select 'sh_bars', count(*), to_char(min(ingested_at) at time zone 'UTC','YYYY-MM-DD') from sh_bars where ingested_at > now()-interval '7 days' union all select 'ch_candles', count(*), to_char(min(ingested_at) at time zone 'UTC','YYYY-MM-DD') from ch_candles where ingested_at > now()-interval '7 days' union all select 'metal_telemetry', count(*), to_char(min(received_at) at time zone 'UTC','YYYY-MM-DD') from metal_telemetry where received_at > now()-interval '7 days' union all select 'market_snapshots', count(*), to_char(min(timestamp_utc) at time zone 'UTC','YYYY-MM-DD') from market_snapshots where timestamp_utc > now()-interval '7 days'" ; P -c "select 'oldest row kept' as what, (select to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from webhook_logs) as webhook_logs, (select to_char(min(received_at) at time zone 'UTC','YYYY-MM-DD') from metal_telemetry) as metal_telemetry, (select to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD') from lane_observations) as lane_observations" ; echo "-- 4. the web certificate and what renews it --" ; echo | openssl s_client -servername app.signalmesh.dev -connect app.signalmesh.dev:443 2>/dev/null | openssl x509 -noout -enddate -issuer 2>/dev/null || echo "certificate: NOT READABLE from this box" ; systemctl list-timers --all --no-pager 2>/dev/null | grep -i -E 'certbot|acme|backup|brotherbot' || echo "no timer named certbot, acme, backup or brotherbot" ; echo "scheduled lines in this user's crontab (schedule and first word only): $(crontab -l 2>/dev/null | grep -c -E '^[0-9*@]')" ; crontab -l 2>/dev/null | grep -E '^[0-9*@]' | awk '{ if (substr($1,1,1) == "@") print "  " $1, $2 ; else print "  " $1, $2, $3, $4, $5, $6 }' ; echo "-- 5. the machine and the containers: uptime, memory, restarts, log size limit --" ; uptime ; free -m | sed -n '1,2p' ; docker stats --no-stream --format '  {{.Name}}  mem {{.MemUsage}}  cpu {{.CPUPerc}}' < /dev/null ; for c in $(docker compose ps -q < /dev/null) ; do docker inspect -f '  {{.Name}}  restarts={{.RestartCount}}  started={{.State.StartedAt}}  log={{.HostConfig.LogConfig.Type}} {{.HostConfig.LogConfig.Config}}' "$c" < /dev/null ; f="$(docker inspect -f '{{.LogPath}}' "$c" < /dev/null)" ; echo "     log file size: $( { du -h "$f" 2>/dev/null || echo 'NOT READABLE by this user' ; } | awk '{print $1, $2, $3, $4, $5}')" ; done ; echo "== Y3 done =="
+```
+
+**HIS Y3 PASTE (box clock 2026-12-26 22:25:15 UTC), read.** Branch `claude/quirky-davinci-8wvfxd`, head `2134bf4`,
+app 5.302.
+- **Disk:** 193G, 115G used, 79G free (60 %). `backups` 30G: the nightly folder 19G with 14 dumps (12 Dec 1.21 GB
+  to 25 Dec 1.37 GB; the crontab line carries `BACKUP_KEEP=14`, so the script's default of 7 is not what runs), and
+  15 hand-made `pre-*` files (59 on 16 Dec; who removed 44 and when: NOT KNOWN to this window).
+- **Docker:** images 27.01 GB (5.527 GB reclaimable), volumes 22.57 GB, **build cache 24.57 GB, 22.56 GB
+  reclaimable** (about 17 GB of cache and unused images on 15 Dec).
+- **Database 11 GB.** `sh_candidates` 2,634 MB · `sh_bars` 2,455 · `metal_telemetry` 1,480 · `ch_candidates` 1,135 ·
+  `candles` 1,127 · `lane_observations` 855 · `webhook_logs` 445 · `ch_candles` 184 · `sh_universe` 181 ·
+  `decision_events` 152 · `signal_events` 149 · `quarantined_rows` 141. Rows of the last 7 days: `webhook_logs`
+  181,753 · `metal_telemetry` 163,509 · `lane_observations` 63,616 · `sh_candidates` 61,911 · `sh_bars` 491,781 ·
+  `ch_candles` 48,143 · `ch_candidates` 25,996 · `market_snapshots` 139. Oldest row: `webhook_logs` 31 Jul,
+  `lane_observations` 14 Aug, `metal_telemetry` 7 Oct (its row count, 318,292, is two weeks of rows, so the 14-day
+  rule works; why a row of 7 Oct is still there: NOT KNOWN).
+- **Certificate** ends 21 Feb 2027; `certbot.timer` ran 9 minutes before the paste. Crontab: three lines (two every
+  5 minutes, the backup at 23:22 box time = 22:22 UTC).
+- **Machine:** up 10 days 3:30 (so it rebooted on 16 Dec and db / redis came back by themselves at 18:56:06 UTC:
+  a reboot is survived); load 7.59 while the nightly dump ran and three containers were 17 minutes old (db 165 %,
+  sweeper 160 %, app 69 % CPU). Memory 11,960 MB, 6,499 available. Sweeper 705.9 MiB of 3 GiB at 17 minutes (836
+  MiB at 1 h 45 and 1,083 MiB at 11 h on 15-16 Dec): **the slope over days is still NOT KNOWN.** Restarts 0 on all
+  six. Log limit on app and sweeper only (`max-size 100m`, `max-file 10`); cryptohunter, stockhunter, db, redis
+  have none (measured 16 Dec: 0 to 0.1 MB a day). The Terminal's container: 1.177 GiB of 2 GiB (not this window's).
+
+**Correction of my own sentence of 22:20 UTC ("full in about two to three months"): WRONG as a forecast.** The 14 GB
+that went between 15 and 26 Dec are mostly the build cache of about twenty releases (17 → 24.6 GB) and images, plus
+dumps that grew with the database and 1 GB of database. In a year without hands there is no build.
+
+**The year, straight line, my arithmetic (weak points: one holiday week of rows; other projects on the box not
+counted; no build assumed).** Database growth a year: `ch_candidates` about 5.5 GB (962 → 1,135 MB in 11 days),
+`lane_observations` about 5 GB (703 → 855), `webhook_logs` about 2.7 GB (365 → 445), `sh_bars` about 6.5 GB more
+until its 400 days are full, `candles` about 1.4 GB, the rest about 2 GB; `sh_candidates` stops near its size
+(5.302), `metal_telemetry` and `ch_candles` are held by their rules. Database about 34 GB in December 2027. A dump
+is about one eighth of the database: 14 dumps of about 4.2 GB = about 59 GB (19 today).
+- As it stands: 115 + 23 (database) + 40 (dumps) + 2 (logs) = **about 180 GB of 193 GB.** It fits by 13 GB, and
+  every build adds 1 to 2 GB.
+- With the build cache cleared (−22.5) and 7 dumps kept (−30 at the year's end): **about 125 GB, 65 %.**
+- With a rule for `ch_candidates` and `webhook_logs` as well: about 8 GB less again.
+
+## BLOCK C1 — WRITES TO DOCKER'S CACHE ONLY (filed 2026-12-26 22:29 UTC; given after his Y3 paste)
+
+`docker builder prune -af` (all unused build cache: 22.56 GB by his paste) and `docker image prune -f` (images with
+no tag and no container only — NOT `-a`: the 5.5 GB of unused tagged images may belong to the other projects). No
+container, volume, database row or backup file is touched; nothing restarts. The box is shared: the other projects'
+build cache goes too, and the next build of any project is slower once. Tried here with a fake `docker` (the flow
+and the lines print); `bash -n` passes. NOT tried: a real docker. Correct output ends `== C1 done ==`. His paste:
+OWED.
+
+```bash
+cd /srv/brotherbot && echo "== C1: clear docker's build cache and dangling images (DELETES build cache only; no container, volume, database row or backup file) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "disk before: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; docker system df < /dev/null ; echo "-- build cache --" ; docker builder prune -af < /dev/null 2>&1 | tail -n 1 ; echo "-- images that no tag and no container uses --" ; docker image prune -f < /dev/null 2>&1 | tail -n 1 ; echo "-- after --" ; docker system df < /dev/null ; echo "containers of this project still up: $(docker compose ps --format '{{.Service}}' < /dev/null 2>&1 | tr '\n' ' ')" ; echo "disk after: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== C1 done =="
 ```
 
