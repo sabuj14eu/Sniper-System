@@ -1,0 +1,18 @@
+{
+  "_note": "ASSUMPTIONS, all configurable. Fees: Binance published standard spot rate (the owner's real tier is NOT KNOWN). Spread: an ASSUMPTION, not measured (no order book exists in the kline archive).",
+  "maker_fee_bps": 10,
+  "taker_fee_bps": 10,
+  "slippage_bps_round_trip": 5,
+  "spread_bps": {"BTCUSDT": 1, "ETHUSDT": 1, "SOLUSDT": 2},
+  "cost_multipliers": [1, 2],
+  "baseline_k": 20,
+  "base_seed": 20261225,
+  "bootstrap_resamples": 2000,
+  "min_n_verdict": 20,
+  "judge_n": 100,
+  "variants": {
+    "zigzag": {"param": "reversal_atr", "values": [2.0, 1.5, 2.5, 3.0], "_note": "start value (plan 5.1: 2.0) declared first; family 1.5 / 2.0 / 2.5 / 3.0"},
+    "fib": {"param": "pivot_strength", "values": [5, 3, 8], "_note": "start value (plan 5.2: 5) declared first; ratios FIXED, never searched"},
+    "swing": {"param": "pivot_strength", "values": [5], "_note": "the Terminal's only value; no family declared in plan 5.7"}
+  }
+}

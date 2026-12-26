@@ -3,7 +3,8 @@
 Written 2026-12-25 for Shyam's task of that day ("Investigate how each feature should work for BTC, ETH and SOL …
 First deliver the investigation and implementation plan. Wait for approval before changing production.").
 **STATUS (25 Dec 2026, evening): his five decisions are all YES and he approved P1 ONLY (section 8). P1 — the offline
-research — is RUNNING away from the box and is NOT complete (three of twelve studies have a first, provisional run; the holdout is not read). Nothing of P2, P3 or P4 is
+research — is NOT complete: three of twelve studies have a first, provisional run and the holdout is not read. Its code, reports and
+handoff page are in `research/crypto_p1/` (README first); the window that ran it was handed off on 26 Dec 2026. Nothing of P2, P3 or P4 is
 approved or built, nothing of this plan is on the box, no strategy is active.**
 
 What was read for it: the SignalMesh Terminal's source at `sabuj14eu/DESKTOPINTERFACE` commit `ae89d33` (v2.42.0),
