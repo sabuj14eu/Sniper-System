@@ -86,6 +86,16 @@ def job_outcomes(db, now, s) -> dict:
     return _guard(db, "outcomes", now, lambda: compute_outcomes(db, now))
 
 
+def job_studies(db, now, s) -> dict:
+    """v5.301 — the study recorder (ZigZag pivots, structure, paper plans). PAPER ONLY: it writes its own three tables and
+    nothing else. Guarded like every job: a fault here is a FAILED heartbeat of `studies`, never a failed or skipped scan."""
+    def run():
+        from cryptohunter.study_recorder import run_studies
+
+        return run_studies(db, now, s)
+    return _guard(db, "studies", now, run)
+
+
 def job_history(db, provider, now, s, symbols: list[str] | None, tfs: list[str], days: int) -> dict:
     from cryptohunter.history import fetch_history
     from cryptohunter.scanner import recorder
@@ -137,6 +147,7 @@ def loop(provider, s) -> None:
         log.error("another cryptohunter loop holds the lock — exiting")
         return
     last_scan_candle = None
+    last_studies_candle = None
     last_outcomes = None
     last_history_day = None
     last_prune_day = None
@@ -155,6 +166,10 @@ def loop(provider, s) -> None:
             if last_outcomes is None or (now - last_outcomes) >= timedelta(minutes=s.outcomes_every_min):
                 job_outcomes(db, now, s)
                 last_outcomes = now
+            # v5.301: the study recorder, once per closed 5m candle, AFTER the scan, the delivery and the outcomes of this turn
+            if last_studies_candle != last_scan_candle and last_scan_candle is not None:
+                job_studies(db, datetime.now(timezone.utc), s)
+                last_studies_candle = last_scan_candle
             if last_history_day != now.date() and now.hour >= 1:
                 job_history(db, provider, now, s, None, ["1d"], 1000)
                 last_history_day = now.date()

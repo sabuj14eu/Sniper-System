@@ -82,6 +82,28 @@ def main() -> int:
             fs = [x for x in files if x["symbol"] == sym]
             L.append(f"| {sym} | {', '.join(x['day'] for x in fs)} | {sum(x['bytes'] for x in fs):,} |")
         L.append("")
+    p1c_v, p1c_b = os.path.join(RAW, "spot", "verify_p1c.json"), os.path.join(NPY, "spot", "build_p1c.json")
+    if os.path.exists(p1c_v) and os.path.exists(p1c_b):
+        pv, pb = _load(p1c_v), _load(p1c_b)
+        files = pv["files"]
+        L.append("## P1c — SPOT 1m klines of the twelve replication assets (`P1C_PROTOCOL.md`, reports `p1c_*`)\n")
+        L.append(f"Downloaded {pv['generated_utc']} by `python -m p1.download spot --symbols … --verify-name p1c` from `data/spot/monthly/klines/<SYM>/1m/`, the same months as above "
+                 f"(2020-09 .. 2025-08, the downloader cannot ask for a later one). The assets were fixed in the protocol (written {pb['protocol']}) BEFORE any of these files was downloaded. "
+                 f"**{len(files)} files, {sum(1 for x in files if x['status'] == 'OK')} checksum OK, {sum(1 for x in files if x['status'] != 'OK')} bad, "
+                 f"{sum(x['bytes'] or 0 for x in files):,} bytes.** Grids built {pb['generated_utc']}. Dropped: "
+                 + ("; ".join(f"{k} — {v}" for k, v in pb["dropped"].items()) or "none") + ".\n")
+        L.append("| symbol | files | bytes | checksum ok / bad | first bar (UTC) | last bar (UTC) | bars | expected (full period) | missing between first and last | minutes before the first bar | holes |\n|---|---|---|---|---|---|---|---|---|---|---|")
+        for sym, b in pb["built"].items():
+            fs = [r for r in files if r["symbol"] == sym]
+            ok = sum(r["status"] == "OK" for r in fs)
+            L.append(f"| {sym} | {len(fs)} | {sum(r['bytes'] or 0 for r in fs):,} | {ok} / {len(fs) - ok} | {iso(b['first_bar'])} | {iso(b['last_bar'])} | {b['bars']:,} | "
+                     f"{b['expected_full_search_period']:,} | {b['missing_between_first_and_last']:,} | {b['minutes_before_first_bar']:,} | {len(b['holes'])} |")
+        L.append("")
+        L.append("Hole list (start UTC, length in minutes):\n")
+        for sym, b in pb["built"].items():
+            L.append(f"- **{sym}** ({len(b['holes'])} holes, {sum(n for _, n in b['holes']):,} minutes): " + "; ".join(f"{iso(a)} × {n}" for a, n in b["holes"]))
+        L.append("")
+        L.append("Per-file sha256, size and status: `data/raw/spot/verify_p1c.json`; build facts: `data/npy/spot/build_p1c.json`. No PERP, funding or trade-level file was downloaded for these assets.\n")
     L.append("## Format notes (asserted at load)\n")
     L.append("- kline columns: open_time, open, high, low, close, volume, close_time, quote_volume, n_trades, taker_buy_base, taker_buy_quote, ignore.")
     L.append("- open_time is milliseconds, and MICROSECONDS in the spot files from 2025-01 on: detected by magnitude and normalised to seconds; a header row (present in the futures files) is detected and skipped.")

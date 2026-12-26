@@ -9,8 +9,11 @@ exclude_leveraged_tokens: true      # base ending UP / DOWN / BULL / BEAR (Binan
 exclude_bases: [USDC, FDUSD, TUSD, BUSD, DAI, USDP, EUR, TRY, BRL, ARS, PAXG, WBTC, WBETH, BETH,   # stablecoins, fiat, wrapped/staked twins
                 USD1, RLUSD]              # 2026-10-21 defect fix (Shyam): stablecoin bases admitted by the first real snapshot —
                                           # a stable-vs-stable pair has no structure to trade and took a seat from a real pair
-exclude_bases_tokenized_stocks: [SPCX, SPCXB, SOXL, SOXLB, SNDK, SNDKB, CRCL, CRCLB]   # 2026-10-21 defect fix (Shyam): tokenized-stock tokens are equity
-                                          # trackers, not crypto assets; both spellings listed (Binance's base may carry a trailing B: SPCXBUSDT → SPCXB)
+exclude_bases_tokenized_stocks: [SPCX, SPCXB, SOXL, SOXLB, SNDK, SNDKB, CRCL, CRCLB,   # 2026-10-21 defect fix (Shyam): tokenized-stock tokens are equity
+                                 NVDAB, MUB, MSTRB, SKHYB]                 # trackers, not crypto assets; both spellings listed (Binance's base may carry a trailing B: SPCXBUSDT → SPCXB)
+                                          # 2026-12-26 (Shyam: "yes add them to the exclusion list"): NVDAB, MUB, MSTRB and SKHYB were found ADMITTED in his R2 paste
+                                          # (121 paper results between them). Only the four bases SEEN on the box are added (no spelling without the B was seen).
+                                          # The list is BY NAME: a tokenized stock Binance lists tomorrow is admitted until it is added here.
 exclude_symbols: []
 min_quote_volume_24h: 20000000      # USDT over the last 24 hours (the exchange's own ticker)
 max_spread_bps: 10                  # from the live book ticker at snapshot time

@@ -401,6 +401,67 @@ def terminal_performance(request: Request, db: Session = Depends(get_db), user: 
     return JSONResponse(performance_panel(db, _now(), clean_symbol(request.query_params.get("symbol", ""))), headers={"Cache-Control": "no-store"})
 
 
+@router.get(PREFIX + "/terminal/volume")
+def terminal_volume(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """v5.300 — Volume Profile and Anchored VWAP of one pair, from stored closed bars. MEASUREMENTS (plan 5.3, 5.4):
+    levels, no entry, no verdict. GET only, read-only; an anchor or a window that cannot be computed says NOT AVAILABLE."""
+    from cryptohunter.terminal import DEFAULT_BARS, clean_symbol
+    from cryptohunter.terminal_volume import volume
+
+    p = request.query_params
+    try:
+        bars = int(p.get("bars") or DEFAULT_BARS)
+    except ValueError:
+        bars = DEFAULT_BARS
+    return JSONResponse(volume(db, clean_symbol(p.get("symbol", "")), p.get("tf") or "15m", _now(), bars, (p.get("profile") or "")[:16], (p.get("anchors") or "")[:120]),
+                        headers={"Cache-Control": "no-store"})
+
+
+@router.get(PREFIX + "/terminal/zigzag")
+def terminal_zigzag(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """v5.301 — the ZigZag study as the service RECORDED it (stored pivots, labels, breaks, paper plans). RESEARCH —
+    NON-EXECUTABLE. GET only, read-only; nothing is computed from candles; what was not recorded says NOT RECORDED."""
+    from cryptohunter.terminal import DEFAULT_BARS, clean_symbol
+    from cryptohunter.terminal_zigzag import zigzag
+
+    p = request.query_params
+    try:
+        bars = int(p.get("bars") or DEFAULT_BARS)
+    except ValueError:
+        bars = DEFAULT_BARS
+    return JSONResponse(zigzag(db, clean_symbol(p.get("symbol", "")), p.get("tf") or "15m", _now(), bars), headers={"Cache-Control": "no-store"})
+
+
+@router.get(PREFIX + "/terminal/research")
+def terminal_research(request: Request, user: User = Depends(current_user)):
+    """v5.301 — the "Tester" tab: what the FINISHED history test (P1, P1c) says about one pair and timeframe. It reads
+    one file made from the research reports; it runs nothing, has no parameter, and touches no database. Never ranked."""
+    from cryptohunter.terminal import clean_symbol
+    from cryptohunter.terminal_research import research
+
+    p = request.query_params
+    return JSONResponse(research(clean_symbol(p.get("symbol", "")), (p.get("tf") or "15m")[:8]), headers={"Cache-Control": "no-store"})
+
+
+@router.get(PREFIX + "/terminal/market")
+def terminal_market(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """v5.301 — the market overview: every pair of the scanner's NEWEST stored eligibility list with its layer (CORE and
+    ACTIVE are labels, not gates) and its measurements against the pair's own earlier lists. It reads `ch_universe` only:
+    no request to the exchange, no write. GET only. `view=tags` is the small answer for Market Watch's row tags."""
+    from cryptohunter.settings import get_ch_settings
+    from cryptohunter.terminal_market import LIST_ROWS_DEFAULT, layers, market
+
+    p, every = request.query_params, float(get_ch_settings().universe_every_h)
+    if (p.get("view") or "") == "tags":
+        return JSONResponse(layers(db, _now(), every), headers={"Cache-Control": "no-store"})
+    try:
+        limit = int(p.get("limit") or 1000)
+    except ValueError:
+        limit = 1000
+    return JSONResponse(market(db, _now(), limit, (p.get("layer") or "")[:16], (p.get("q") or "")[:24], p.get("rows") or LIST_ROWS_DEFAULT, every),
+                        headers={"Cache-Control": "no-store"})
+
+
 # ── admin ───────────────────────────────────────────────────────────────
 
 @router.get("/admin/crypto-hunter", response_class=HTMLResponse)

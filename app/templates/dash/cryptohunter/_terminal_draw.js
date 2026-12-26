@@ -10,6 +10,7 @@
     hline: ['click the price'], vline: ['click the time'], rect: ['click one corner', 'click the opposite corner'],
     fib: ['click the START of the move', 'click the END of the move'], long: ['click the ENTRY price', 'click the STOP (below the entry)', 'click the TARGET (above the entry)'],
     short: ['click the ENTRY price', 'click the STOP (above the entry)', 'click the TARGET (below the entry)'], measure: ['click the first point', 'click the second point'], text: ['click where the note goes']};
+  var ALERT_TYPES = {hline: 1, trend: 1, ray: 1};     // the drawings that have a price at a later bar, so that an alert can hang on them (v5.301)
   var FIBS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.618];
   var draw = {all: {}, tool: 'cursor', draft: null, pane: null, cur: null, sel: null, drag: null, measure: null, down: null, eat: false, clearAt: 0, menu: null, input: null};
   (function () {
@@ -20,7 +21,7 @@
       var ok = raw[sym].filter(function (d) {
         return d && DNEED[d.type] && d.type !== 'measure' && Array.isArray(d.pts) && d.pts.length === DNEED[d.type] &&
           d.pts.every(function (q) { return q && isFinite(q.t) && isFinite(q.p) && q.p > 0; });
-      }).slice(0, D_MAX).map(function (d) { return {type: d.type, pts: d.pts.map(function (q) { return {t: Number(q.t), p: Number(q.p)}; }), text: d.type === 'text' ? String(d.text || '').slice(0, 80) : undefined}; });
+      }).slice(0, D_MAX).map(function (d) { return {type: d.type, pts: d.pts.map(function (q) { return {t: Number(q.t), p: Number(q.p)}; }), text: d.type === 'text' ? String(d.text || '').slice(0, 80) : undefined, alert: aRead(d)}; });
       if (ok.length) draw.all[sym] = ok;
     });
   })();
@@ -137,6 +138,7 @@
       var q = d.pts.map(function (pt) { return dXY(p, pt); });
       if (!q.length || q.indexOf(null) >= 0) return;
       dShape(p, ctx, W, H, d, q, d === draw.sel);
+      if (d.alert) aTag(p, ctx, d, q);
     });
     ctx.restore();
   }
@@ -234,6 +236,10 @@
     var box = el('div', 't-ctx'), add = function (text, fn) { var b = el('button', null, text); b.type = 'button'; b.addEventListener('click', function (e) { e.stopPropagation(); ctxClose(); fn(); }); box.appendChild(b); };
     add('Remove this ' + DNAME[hit.d.type], function () { dRemove(hit.d); });
     if (hit.d.type === 'text') add('Change the words', function () { dAskText(p, m, null, hit.d); });
+    if (ALERT_TYPES[hit.d.type]) {
+      if (!hit.d.alert) add('Alert when a closed ' + p.tf + ' bar crosses this line', function () { aArm(p, hit.d); });
+      else { if (hit.d.alert.fired || hit.d.alert.ended) add('Watch this line again (' + p.tf + ' closed bars)', function () { aArm(p, hit.d); }); add('Remove the alert of this line', function () { aOff(hit.d); }); }
+    }
     add(state.drawHide ? 'Show my drawings' : 'Hide my drawings', function () { state.drawHide = !state.drawHide; save(); dRedraw(); drawNote(); });
     add('Remove every drawing of ' + state.symbol + ' (' + dList().length + ')', function () { delete draw.all[state.symbol]; draw.sel = null; dSave(); dRedraw(); });
     box.style.left = Math.min(ev.clientX, window.innerWidth - 230) + 'px'; box.style.top = Math.min(ev.clientY, window.innerHeight - 150) + 'px';
@@ -302,19 +308,106 @@
     if (draw.sel) { draw.sel = null; dRedraw(); drawNote(); return true; }
     return false;
   }
+  // ── AN ALERT ON A DRAWING (v5.301) ─────────────────────────────────────────────────────────────────────
+  // Shyam, 26 Dec 2026: "Alerts on a drawing". THIS BROWSER ONLY: the alert lives with the drawing in this browser's own
+  // storage and is judged by this page when it receives the STORED CLOSED bars of the timeframe it was set on — never on
+  // a live price, never by the server, never sent anywhere. So it rings only while this page is open; bars that closed
+  // while it was shut are read at the next opening and the alert then says FOUND LATE. It is the person's own line: not a
+  // signal, not a plan, and no rule of the scanner reads it. A line that is moved is watched afresh from that moment.
+  var alertBox = null;
+  function aRead(d) {                              // only what has the shape of an alert is read back
+    var a = d.alert; if (!a || !ALERT_TYPES[d.type] || !TFSEC[a.tf] || !isFinite(a.from)) return undefined;
+    var o = {tf: String(a.tf), from: Number(a.from), sig: String(a.sig || '').slice(0, 200), gap: !!a.gap};
+    if (a.ended && isFinite(a.ended)) o.ended = Number(a.ended);
+    if (a.fired && isFinite(a.fired.t) && isFinite(a.fired.close) && isFinite(a.fired.line)) o.fired = {t: Number(a.fired.t), close: Number(a.fired.close), line: Number(a.fired.line), dir: a.fired.dir === 'UP' ? 'UP' : 'DOWN', late: !!a.fired.late};
+    return o;
+  }
+  function aSig(d) { return d.pts.map(function (q) { return q.t + ':' + q.p; }).join('|') + (state.scale.log ? '|log' : ''); }
+  function aStamp(t) { return new Date(t * 1000).toISOString().slice(5, 16).replace('T', ' ') + 'Z'; }
+  function aValue(d, t) {                          // the line's price at a bar, as it is drawn on the screen; null where the line is not
+    var a = d.pts[0], b = d.pts[1], f;
+    if (d.type === 'hline') return a.p;
+    if (!b || b.t === a.t) return null;
+    f = (t - a.t) / (b.t - a.t);
+    if (f < 0 || (d.type === 'trend' && f > 1)) return null;
+    return state.scale.log ? Math.exp(Math.log(a.p) + f * (Math.log(b.p) - Math.log(a.p))) : a.p + f * (b.p - a.p);
+  }
+  function aCount() { return dList().filter(function (d) { return d.alert && !d.alert.fired && !d.alert.ended; }).length; }
+  function aWords(d) {
+    var a = d.alert;
+    if (a.fired) return 'CROSSED ' + (a.fired.dir === 'UP' ? '↑' : '↓') + ' ' + aStamp(a.fired.t) + (a.fired.late ? ' · found late' : '');
+    if (a.ended) return 'ALERT ENDED — the line ended ' + aStamp(a.ended) + ', not crossed';
+    return 'ALERT ON · ' + a.tf + ' closed bars' + (a.gap ? ' · bars before this screen NOT CHECKED' : '');
+  }
+  function aTag(p, ctx, d, q) {
+    var a = d.alert, col = a.fired ? '#f59e0b' : a.ended ? '#787b86' : '#fde68a';
+    if (d.type === 'hline') dTag(ctx, aWords(d), 8, q[0].y - 10, col); else dTag(ctx, aWords(d), q[0].x + 6, q[0].y - 12, col);
+  }
+  function aOff(d) { delete d.alert; dSave(); dRedraw(); }
+  function aArm(p, d) {
+    var note = $('cht-draw-note'), last = p && p.bars.length ? p.bars[p.bars.length - 1] : null;
+    if (!ALERT_TYPES[d.type]) { note.textContent = 'NO ALERT — only a horizontal line, a trend line or a ray can carry one'; return; }
+    if (!last || p.sym !== state.symbol) { note.textContent = 'NO ALERT — this chart has no stored closed bar to start from'; return; }
+    if (d.type !== 'hline' && d.pts[1].t === d.pts[0].t) { note.textContent = 'NO ALERT — this line stands upright: it has no price at a later bar'; return; }
+    if (d.type === 'ray' && d.pts[1].t < d.pts[0].t) { note.textContent = 'NO ALERT — this ray runs into the past: no later bar can cross it'; return; }
+    if (d.type === 'trend' && Math.max(d.pts[0].t, d.pts[1].t) <= last.time) { note.textContent = 'NO ALERT — this line ends before the newest closed bar: draw a ray, or a line that reaches ahead'; return; }
+    d.alert = {tf: p.tf, from: last.time, sig: aSig(d), gap: false};
+    try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+    dSave(); dRedraw();
+    note.textContent = 'ALERT ON — rings when a closed ' + p.tf + ' bar crosses this line · only while this page is open in this browser · your own line, not a signal';
+  }
+  function aFire(p, d) {
+    var f = d.alert.fired;
+    var words = p.sym + ' ' + p.tf + ' — a closed bar crossed your ' + DNAME[d.type] + ' ' + (f.dir === 'UP' ? 'UPWARD' : 'DOWNWARD') + ' · bar opened ' + aStamp(f.t) + ' · close ' + fmt(f.close, p.digits) + ' · line ' + fmt(f.line, p.digits) +
+      (f.late ? ' · FOUND LATE: this page was not reading when it happened' : '');
+    if (!alertBox) { alertBox = el('div', 't-alerts'); root.appendChild(alertBox); }
+    var row = el('div', 't-alert'), x = el('button', null, '✕'); x.type = 'button'; x.title = 'close this message';
+    row.appendChild(el('span', null, words)); row.appendChild(el('span', 't-dim', 'your own line, not a signal · this browser only')); row.appendChild(x);
+    x.addEventListener('click', function () { if (row.parentNode) row.parentNode.removeChild(row); });
+    alertBox.appendChild(row);
+    try { var AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), o = ac.createOscillator(), g = ac.createGain(); o.connect(g); g.connect(ac.destination); o.frequency.value = 880; g.gain.value = 0.08; o.start(); o.stop(ac.currentTime + 0.4); } catch (e) {}
+    try { if (window.Notification && Notification.permission === 'granted') new Notification('Crypto Hunter — your line was crossed', {body: words}); } catch (e) {}
+  }
+  function alertCheck(p) {                         // called when a chart receives its stored closed bars
+    var list = draw.all[p.sym] || [], bars = p.bars, changed = false;
+    if (!bars.length) return;
+    list.forEach(function (d) {
+      var a = d.alert, i, k, v0, v1, c0, c1;
+      if (!a || a.fired || a.ended || a.tf !== p.tf) return;
+      if (a.sig !== aSig(d)) { a.sig = aSig(d); a.from = bars[bars.length - 1].time; a.gap = false; changed = true; return; }      // the line was moved (or the scale changed): watched from now
+      i = dIdx(bars, a.from);
+      if (i < 0) { i = 0; if (!a.gap) { a.gap = true; changed = true; } }           // bars between the last one read and the first one on this screen were never seen
+      for (k = i + 1; k < bars.length; k++) {
+        v0 = aValue(d, bars[k - 1].time); v1 = aValue(d, bars[k].time); c0 = bars[k - 1].close; c1 = bars[k].close;
+        a.from = bars[k].time; changed = true;
+        if (v1 === null) { if (d.type === 'trend' && bars[k].time > Math.max(d.pts[0].t, d.pts[1].t)) { a.ended = bars[k].time; break; } continue; }
+        if (v0 === null) v0 = v1;
+        if ((c0 < v0 && c1 >= v1) || (c0 > v0 && c1 <= v1)) {
+          a.fired = {t: bars[k].time, close: c1, line: v1, dir: c0 < v0 ? 'UP' : 'DOWN', late: Date.now() / 1000 - (bars[k].time + TFSEC[p.tf]) > 2 * TFSEC[p.tf]};
+          aFire(p, d); break;
+        }
+      }
+    });
+    if (changed) { dSave(); dRedraw(); }
+  }
   function drawNote() {
     if (draw.sel && dList().indexOf(draw.sel) < 0) draw.sel = null;            // another pair is on the screen
     var n = dList().length, node = $('cht-draw-note'), hideBtn = document.querySelector('#cht-draw [data-draw-act="hide"]');
     if (hideBtn) hideBtn.classList.toggle('on', !!state.drawHide);
     if (draw.tool !== 'cursor') node.textContent = DNAME[draw.tool] + ': ' + DSTEP[draw.tool][draw.draft ? draw.draft.pts.length : 0];
-    else if (draw.sel) node.textContent = 'chosen: ' + DNAME[draw.sel.type] + ' — drag it or one of its points · Del removes · right-click for more';
-    else if (n) node.textContent = n + ' drawing' + (n === 1 ? '' : 's') + ' of yours on ' + state.symbol + (state.drawHide ? ' — HIDDEN' : '') + ' · kept in this browser only';
+    else if (draw.sel) node.textContent = 'chosen: ' + DNAME[draw.sel.type] + (draw.sel.alert ? ' · ' + aWords(draw.sel) : '') + ' — drag it or one of its points · Del removes · right-click for more';
+    else if (n) node.textContent = n + ' drawing' + (n === 1 ? '' : 's') + ' of yours on ' + state.symbol + (state.drawHide ? ' — HIDDEN' : '') + ' · kept in this browser only' + (aCount() ? ' · ' + aCount() + ' alert' + (aCount() === 1 ? '' : 's') + ' watching, only while this page is open' : '');
     else node.textContent = '';
   }
   document.querySelectorAll('#cht-draw [data-draw]').forEach(function (b) { b.addEventListener('click', function () { setTool(b.dataset.draw === draw.tool ? 'cursor' : b.dataset.draw); }); });
   document.querySelectorAll('#cht-draw [data-draw-act]').forEach(function (b) { b.addEventListener('click', function () {
     var k = b.dataset.drawAct, n = dList().length;
     if (k === 'hide') { state.drawHide = !state.drawHide; save(); dRedraw(); drawNote(); }
+    else if (k === 'alert') {
+      var sd = draw.sel;
+      if (!sd) $('cht-draw-note').textContent = 'click a line of yours first, then the bell';
+      else if (sd.alert && !sd.alert.fired && !sd.alert.ended) aOff(sd); else aArm(panes[0], sd);
+    }
     else if (k === 'del') { if (!dRemoveSel()) $('cht-draw-note').textContent = n ? 'click a drawing first, then remove it' : 'no drawing on this pair'; }
     else if (k === 'clear') {
       if (!n) { $('cht-draw-note').textContent = 'no drawing on this pair'; return; }

@@ -471,3 +471,127 @@ class ChBacktestRun(Base):
     assumptions: Mapped[dict] = mapped_column(JSON, default=dict)
     results: Mapped[dict] = mapped_column(JSON, default=dict)
     trades: Mapped[list] = mapped_column(JSON, default=list)             # first N trades, for inspection
+
+
+# ── study evidence (v5.301) — his decision D4 of 25 Dec 2026: "Create the separate evidence tables needed to record study
+# plans and their outcomes." Three NEW tables; no existing table gains a column. Written only by the cryptohunter service's
+# guarded `studies` job. A study plan is paper: no row here is a signal, an alert, or anything an executor could read.
+class ChStudyState(Base):
+    """Where a study engine stands on one pair: when it first ran (plans exist only for bars that closed after that), the
+    first bar of the continuous run it is reading, and the last closed bar it has processed."""
+
+    __tablename__ = "ch_study_state"
+    __table_args__ = (UniqueConstraint("study", "version", "symbol", "tf", name="uq_ch_study_state"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    study: Mapped[str] = mapped_column(String(24), index=True)
+    version: Mapped[str] = mapped_column(String(32))
+    symbol: Mapped[str] = mapped_column(String(24), index=True)
+    market: Mapped[str] = mapped_column(String(16), default="BINANCE_SPOT")
+    tf: Mapped[str] = mapped_column(String(4))
+    first_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    segment_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))        # open time of the run's first bar
+    processed_through: Mapped[datetime] = mapped_column(DateTime(timezone=True))    # open time of the last bar processed
+    seeded_bars: Mapped[int] = mapped_column(Integer, default=0)
+    seeded_pivots: Mapped[int] = mapped_column(Integer, default=0)
+    segments: Mapped[int] = mapped_column(Integer, default=1)                       # continuous runs seen (a hole starts a new one)
+    data_source: Mapped[str] = mapped_column(String(32), default="")
+    note: Mapped[str] = mapped_column(String(240), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChStudyPivot(Base):
+    """The study's LOG, INSERT-ONLY: a pivot as it was confirmed (kind H / L), or a structure break (kind E). A stored row is
+    never updated and never deleted by the service — a pivot that a later, more extreme one replaces ON THE LINE stays here.
+    `seeded` = computed from stored history at the engine's first run on the pair, not seen live."""
+
+    __tablename__ = "ch_study_pivots"
+    __table_args__ = (UniqueConstraint("study", "version", "symbol", "tf", "pivot_time", "kind", name="uq_ch_study_pivot"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    study: Mapped[str] = mapped_column(String(24), index=True)
+    version: Mapped[str] = mapped_column(String(32))
+    symbol: Mapped[str] = mapped_column(String(24), index=True)
+    market: Mapped[str] = mapped_column(String(16), default="BINANCE_SPOT")
+    tf: Mapped[str] = mapped_column(String(4))
+    segment_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    pivot_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)   # open time of the pivot's bar (E: of the breaking bar)
+    kind: Mapped[str] = mapped_column(String(1))                                        # H | L | E
+    price: Mapped[float] = mapped_column(Float)                                         # the pivot's price (E: the broken swing's)
+    confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)  # CLOSE time of the confirming bar
+    label: Mapped[str] = mapped_column(String(4), default="")                           # H L HH LH HL LL (E: UP | DOWN)
+    event: Mapped[str] = mapped_column(String(8), default="")                           # '' (E: BOS | CHoCH)
+    ref_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)   # E: the broken swing's pivot_time
+    ref_kind: Mapped[str] = mapped_column(String(1), default="")                        # E: H | L
+    atr: Mapped[float | None] = mapped_column(Float, nullable=True)                     # the study's ATR at the confirming bar
+    n_before: Mapped[int] = mapped_column(Integer, default=0)                           # pivots of this run confirmed before it
+    bar_index: Mapped[int] = mapped_column(Integer, default=0)                          # the confirming bar's place in its run
+    seeded: Mapped[bool] = mapped_column(Boolean, default=False)
+    data_source: Mapped[str] = mapped_column(String(32), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChStudyPlan(Base):
+    """A study's PAPER plan and its life, judged on stored closed candles only. `executable` is False on every row and
+    nothing reads this table to place, size or route anything. `research_verdict` is what the offline test said of this
+    study on this pair, written on the plan so that a card can never be read without it."""
+
+    __tablename__ = "ch_study_plans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[str] = mapped_column(String(96), unique=True, index=True)
+    study: Mapped[str] = mapped_column(String(24), index=True)
+    version: Mapped[str] = mapped_column(String(32))
+    variant: Mapped[dict] = mapped_column(JSON, default=dict)
+    symbol: Mapped[str] = mapped_column(String(24), index=True)
+    market: Mapped[str] = mapped_column(String(16), default="BINANCE_SPOT")
+    tf: Mapped[str] = mapped_column(String(4))
+    direction: Mapped[str] = mapped_column(String(4))                       # BUY | SELL
+    order_type: Mapped[str] = mapped_column(String(8), default="LIMIT")
+    entry: Mapped[float] = mapped_column(Float)
+    sl: Mapped[float] = mapped_column(Float)
+    tp1: Mapped[float] = mapped_column(Float)
+    tp2: Mapped[float] = mapped_column(Float)
+    zone_low: Mapped[float | None] = mapped_column(Float, nullable=True)
+    zone_high: Mapped[float | None] = mapped_column(Float, nullable=True)
+    r_value: Mapped[float] = mapped_column(Float)                           # |entry − SL|
+    pivot_time: Mapped[datetime] = mapped_column(DateTime(timezone=True))   # the HH / LL the plan follows
+    start_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)   # the HL / LH its leg started at
+    created_at_bar: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)         # CLOSE of the confirming bar
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))   # end of the horizon, for entry and result together
+    status: Mapped[str] = mapped_column(String(24), default="WAITING_FOR_ENTRY", index=True)
+    status_reason: Mapped[str] = mapped_column(String(240), default="")
+    exit_kind: Mapped[str] = mapped_column(String(20), default="")          # TP2 SL EXPIRED_MTM UNFILLED INVALIDATED ENTRY_BAR STOP_AND_TARGET BREAK
+    entry_hit_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)   # CLOSE of the 5m candle that showed it
+    tp1_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    fill_price: Mapped[float | None] = mapped_column(Float, nullable=True)                           # simulated
+    result_r: Mapped[float | None] = mapped_column(Float, nullable=True)                             # gross, in R
+    cost_r: Mapped[float | None] = mapped_column(Float, nullable=True)                               # round-trip ESTIMATE in R
+    cost_kind: Mapped[str] = mapped_column(String(12), default="UNKNOWN")                            # ESTIMATE | UNKNOWN
+    cost: Mapped[dict] = mapped_column(JSON, default=dict)
+    net_r: Mapped[float | None] = mapped_column(Float, nullable=True)
+    research_verdict: Mapped[str] = mapped_column(Text, default="")
+    executable: Mapped[bool] = mapped_column(Boolean, default=False)
+    data_source: Mapped[str] = mapped_column(String(32), default="")
+    recorded_late_min: Mapped[float] = mapped_column(Float, default=0.0)    # minutes between the bar's close and the row being written
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+def _study_log_no_update(mapper, connection, target):   # noqa: ARG001
+    from sqlalchemy.orm import object_session
+
+    sess = object_session(target)
+    if sess is None or sess.is_modified(target, include_collections=False):
+        raise RuntimeError("ch_study_pivots is INSERT-ONLY: a stored pivot is never updated (never repainted)")
+
+
+def _study_log_no_delete(mapper, connection, target):   # noqa: ARG001
+    raise RuntimeError("ch_study_pivots is INSERT-ONLY: a stored pivot is never deleted")
+
+
+from sqlalchemy import event as _sa_event  # noqa: E402
+
+_sa_event.listen(ChStudyPivot, "before_update", _study_log_no_update)
+_sa_event.listen(ChStudyPivot, "before_delete", _study_log_no_delete)

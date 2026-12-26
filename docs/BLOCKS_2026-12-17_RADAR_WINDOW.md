@@ -972,3 +972,149 @@ smart money OK; studies BB 300, MACD 300, delta bars 300; ribbon BTC UP 4 turns,
 `== U10 done ==`. His paste began at the `app 5.298` line: the lines before it (the block's first echo, the running
 version before, the pull, the build) were NOT pasted and are NOT SEEN. NOT SEEN either: the page in his browser at
 5.298, the ribbon on real candles, funding and open interest from real Binance, a real phone.
+
+## BLOCK U11 — WRITES (filed 2026-12-26 18:58 UTC; given 26 Dec about 18:35 UTC, after his S0 paste of 26 Dec, box clock 18:32:56 UTC, and his word "merge and give me update server command sir")
+
+Updates the box from 5.298 to 5.299: pull, build, restart of app AND sweeper together, then a read-only part. It
+stops before anything is started when the checkout is not on `claude/quirky-davinci-8wvfxd`, when the running
+version is not 5.298 or 5.299, or when the pull does not bring 5.299. Tried on a stand-in (fake docker / git, the
+read-only part for real against this tree with synthetic rows): the good path, a box already on 5.299, a wrong
+branch, a box on 5.297, a pull that did not bring 5.299, a build that fails; in the wrong cases nothing was
+started. NOT tried there: Postgres, a real build, a real restart, real Binance candles.
+
+**HIS S0 PASTE BEFORE IT (box clock 2026-12-26 18:32:56 UTC):** branch `claude/quirky-davinci-8wvfxd`, head `0c44f03`,
+app 5.298 / sweeper 5.298, six containers Up, watchers 20 / 17 GREEN (`shared_signal_ids` AMBER,
+`mt5_outside_witness` RED, `candle_freshness` RED for eight symbols — my reading: closed markets, Christmas and the
+weekend), newest comparison missing 0, last backup `brotherbot-20261225-2222.dump` with its off-server receipt and
+the same sha256, Traceback 0 and 0, 80G free.
+
+```bash
+cd /srv/brotherbot && echo "== U11: update the box to 5.299 (RESTARTS app AND sweeper together; nothing else) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.298" ] || [ "$v" = "5.299" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.299"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the terminal's routes asked WITHOUT a login, the watchers, and what the new panels read (READ-ONLY) --" ; docker compose exec -T app python -c $'import hashlib, urllib.error, urllib.request\nfrom collections import Counter\nfrom datetime import datetime, timezone\nfrom app.database import SessionLocal\nfrom app.models.platform import EngineeringCheck\nfrom cryptohunter.terminal import chart, live_addresses, perp_address\nfrom cryptohunter.terminal_panels import overview, performance_panel\nfrom cryptohunter.terminal_studies import studies\nclass NoRedirect(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\nop = urllib.request.build_opener(NoRedirect)\nfor path in ("/crypto-hunter/terminal", "/crypto-hunter/terminal/data?symbol=BTCUSDT", "/crypto-hunter/terminal/smc?symbol=BTCUSDT&tf=15m", "/crypto-hunter/terminal/watchlist", "/crypto-hunter/terminal/strip", "/crypto-hunter/terminal/studies?symbol=BTCUSDT&tf=15m&spec=rsi:14", "/crypto-hunter/terminal/overview?symbol=BTCUSDT", "/crypto-hunter/terminal/performance?symbol=BTCUSDT", "/static/vendor/lightweight-charts-5.4.0.standalone.production.js"):\n    try:\n        r = op.open("http://127.0.0.1:8000" + path, timeout=30)\n        code, body, loc = r.status, r.read(), ""\n    except urllib.error.HTTPError as e:\n        code, body, loc = e.code, b"", str(e.headers.get("location") or "")\n    except Exception as e:\n        code, body, loc = "NOT READ " + type(e).__name__, b"", str(e)[:80]\n    print("  GET", path, "->", code, ("to " + loc) if loc else "", (str(len(body)) + " bytes sha256 " + hashlib.sha256(body).hexdigest()) if path.endswith(".js") else "")\ndb = SessionLocal()\ntry:\n    rows = db.query(EngineeringCheck).order_by(EngineeringCheck.name).all()\n    c = Counter(r.status for r in rows)\n    print("watchers", len(rows), "·", "  ".join(k + " " + str(c[k]) for k in ("GREEN", "AMBER", "RED", "UNKNOWN") if c[k]))\n    for r in rows:\n        if r.status != "GREEN":\n            print("  ", r.name, "|", r.status, "| ran", str(r.last_run_at)[:19], "|", str(r.detail or "")[:200])\n    now = datetime.now(timezone.utc)\n    ws, rest = live_addresses()\n    print("addresses the page hands to the browser: stream", ws or "NONE", "· candles", rest or "NONE", "· perpetual", perp_address() or "NONE")\n    for sym in ("BTCUSDT", "ETHUSDT", "SOLUSDT"):\n        ch = chart(db, sym, "15m", now, 300)\n        f = ch.get("freshness") or {}\n        print("  ", sym, "15m | drawn", ch["n"], "| source", ch["source"] or "NONE", "| test data", ch["test_data"], "| last close", str(ch.get("last_close"))[:16], "|", f.get("state"), "age", f.get("age_min"), "min | gaps", ch["gaps"])\n        st = studies(db, sym, "15m", now, 300, "ma:ema:34;supertrend:10:3;ichimoku:9:26:52;adx:14;rsi:900")\n        print("      my studies: same bars as the chart", st["times"] == [x["time"] for x in ch["candles"]], "| tested", st["tested"], "|", " · ".join(i["key"] + " " + (("REFUSED: " + i["error"]) if i.get("error") else (str(max(sum(1 for v in p["values"] if v is not None) for p in i["plots"])) + " points")) for i in st["items"]))\n        ov = overview(db, sym, now)\n        print("      details:", " · ".join(x["tf"] + " " + str((x.get("freshness") or {}).get("state")) + " " + str(x.get("close")) for x in ov["rows"]), "| change", " · ".join(s["label"] + " " + ((str(s["pct"]) + "%") if s["pct"] is not None else "NOT SHOWN") for s in ov["spans"]))\n    pf = performance_panel(db, now, "BTCUSDT")\n    t = pf["total"]\n    print("performance panel: resolved", t["n"], "| mean R", t.get("mean_r"), "| label", t.get("label"), "| curve points", len(pf["curve"]), "| cells", len(pf["cells"]), "| BTCUSDT resolved", (pf.get("pair") or {}).get("n"), "| synthetic excluded", pf["synthetic_excluded"])\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-330 | tail -n 60 ; echo "Traceback lines since the restart: app $(docker compose logs --since 5m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 5m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "== U11 done ==" ; }
+```
+
+**HIS U11 PASTE (read 26 Dec 2026 about 18:45 UTC): DONE, as the block said.** `app 5.299  sweeper 5.299  head
+8db9557`; app and sweeper `Up 4 minutes`; the eight terminal routes `-> 302 to /login?next=…`; the library `199981
+bytes sha256 c46c8cf0…f48cbd`; `watchers 20 · GREEN 16 AMBER 1 RED 2 UNKNOWN 1` (the three standing rows of his S0,
+and `sweep_cadence` UNKNOWN: the first sweep of a new process); the three addresses; BTCUSDT, ETHUSDT, SOLUSDT on
+15m drawn 300, `source binance`, test data False, last close 2026-12-26T18:30, LIVE age 12.9 min, gaps 0; my
+studies "same bars as the chart True | tested False", `rsi:900 REFUSED: n must be between 2 and 100`; `performance
+panel: resolved 1660 | mean R 0.05 | label SAMPLE OK | curve points 1660 | cells 6 | BTCUSDT resolved 86 | synthetic
+excluded True`; Traceback 0 and 0; `== U11 done ==`. His paste began at the `app 5.299` line: the lines before it
+are NOT SEEN. NOT SEEN either: the page in his browser, a real phone, the funding and open-interest panes.
+
+## BLOCK R1 — READ-ONLY (filed 2026-12-26 18:58 UTC, for his question "why Terminal displays only 6–7 assets sir? binance have lot.")
+
+Prints the newest list of pairs the scanner built (how many considered, how many ADMITTED), the reasons pairs were
+left out grouped (numbers shown as #), the 25 pairs with the most 24h volume with what the rule said of each, and
+the five rule lines of `config/crypto_universe.yaml` and the scanner's own cap in `config/crypto_hunter.yaml` on the box. Every query runs in a read-only transaction with a
+120 s limit. Tried here against a local Postgres 16 with six made-up rows through a fake `docker` (the output was
+right; a DELETE through the same options was refused: "cannot execute DELETE in a read-only transaction") and
+against an empty table (headers only). NOT tried: the box, its real table (if a column is named differently there,
+a section prints the database's own error line and the others still print). It hides: lines cut at 160 to 200
+characters, only 12 reason groups and 25 pairs.
+
+```bash
+cd /srv/brotherbot && echo "== R1: why Market Watch lists few pairs (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1 the newest list of pairs the scanner built --" ; P -Atc "select 'snapshot ' || snapshot_id || ' · built ' || to_char(max(built_at) at time zone 'UTC','MM-DD HH24:MI') || ' UTC · pairs considered ' || count(*) || ' · ADMITTED ' || count(*) filter (where admitted) || ' · rule ' || max(rule) || ' ' || max(rule_version) from ch_universe where snapshot_id = (select snapshot_id from ch_universe order by built_at desc, id desc limit 1) group by snapshot_id" 2>&1 | cut -c1-200 ; echo "-- 2 why pairs were left out (numbers shown as #) --" ; P -Atc "select count(*) || ' × ' || r from (select regexp_replace(reason, '[0-9]+(\.[0-9]+)?', '#', 'g') as r from ch_universe where snapshot_id = (select snapshot_id from ch_universe order by built_at desc, id desc limit 1)) t group by r order by count(*) desc, r limit 12" 2>&1 | cut -c1-160 ; echo "-- 3 the 25 pairs with the most 24h volume and what the rule said --" ; P -Atc "select symbol || ' · 24h ' || coalesce(round((quote_volume_24h / 1e6)::numeric, 1)::text, '?') || 'M USDT · spread ' || coalesce(spread_bps::text, '?') || ' bps · ' || case when admitted then 'ADMITTED' else left(reason, 70) end from ch_universe where snapshot_id = (select snapshot_id from ch_universe order by built_at desc, id desc limit 1) and quote_volume_24h is not null order by quote_volume_24h desc limit 25" 2>&1 | cut -c1-160 ; echo "-- 4 the rule on the box --" ; grep -E "^(min_quote_volume_24h|max_spread_bps|min_history_days|max_universe|max_data_age_min):" config/crypto_universe.yaml | cut -c1-120 ; grep -E "^ *max_universe:" config/crypto_hunter.yaml | cut -c1-120 ; echo "== R1 done =="
+```
+
+**HIS R1 PASTE (box clock 2026-12-26 19:38:25 UTC), with his words "First discover which rule is responsible.
+Otherwise, we might fill Market Watch with illiquid assets and generate poor-quality signals. our main terget
+improvment performance sir."** Newest list `uni-20261226-154035`, built 15:40 UTC (the list is rebuilt every 6 h):
+763 pairs considered, **6 ADMITTED** (BTCUSDT 785.2M, ETHUSDT 380.8M, SOLUSDT 120.8M, ZECUSDT 69.5M, XRPUSDT 50.6M,
+BNBUSDT 27.3M USDT in 24 h). Left out: **518 by the 24h volume floor ("below 20M")**, 222 "status BREAK — not
+TRADING", 17 by the name rules (leveraged tokens, stablecoin / fiat / wrapped twins, tokenized stocks, 2 outside
+the symbol pattern). No pair in the paste was left out by the spread rule or the history rule: the volume check
+comes first, so those two were not reached. The first pair under the floor: DOGEUSDT 18.7M. The rule lines on the
+box are the repository's (20M, 10 bps, 60 days, 15 min, 60 and 60). **The rule responsible: `min_quote_volume_24h:
+20000000`, on a Saturday after Christmas with BTCUSDT at 785M.** NOT changed; no threshold is moved as a side
+effect. NOT KNOWN from this paste: whether 6 is usual or a holiday low (block R2).
+
+## BLOCK R2 — READ-ONLY (filed 2026-12-26 19:44 UTC, after his R1 paste)
+
+Prints (1) for each of the last 35 days how many lists were built, the fewest and the most pairs ADMITTED, and
+BTCUSDT's 24h volume as the yardstick; (2) the paper results of real (not synthetic) resolved signals, grouped by
+the 24h volume the pair had in the scan that first wrote the signal: under 50M, 50M to 100M, 100M to 500M, 500M and
+more; (3) the same by pair, the 25 with the most results. "Resolved" is the Performance page's own rule (entered,
+COMPLETED or EXPIRED, a result in R). Every query runs in a read-only transaction with a 120 s limit. Tried here
+against a local Postgres 16 with made-up rows through a fake `docker` (the three sections were right: the synthetic
+row, the unfilled row and the open row were left out, a 60-day-old list was left out; a DELETE through the same
+options was refused). NOT tried: the box, its real tables. It hides: lines cut at 160 characters, 25 pairs. What it
+cannot show: how a pair BELOW the floor would have done — no signal was ever written for one. A paper result is a
+hypothesis, never a gate authority (EVIDENCE AUTHORITY); cells under n = 20 are luck.
+
+```bash
+cd /srv/brotherbot && echo "== R2: is 6 pairs usual, and how did pairs of each size do on paper (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; echo "-- 1 pairs admitted, day by day (35 days) --" ; P -Atc "select d || ' · lists built ' || count(*) || ' · admitted min ' || min(adm) || ' max ' || max(adm) || ' · BTCUSDT 24h ' || coalesce(round((avg(btc) / 1e6)::numeric, 0)::text, '?') || 'M' from (select snapshot_id, to_char(max(built_at) at time zone 'UTC', 'YYYY-MM-DD Dy') as d, count(*) filter (where admitted) as adm, max(quote_volume_24h) filter (where symbol = 'BTCUSDT') as btc from ch_universe where built_at > now() - interval '35 days' group by snapshot_id) t group by d order by d" 2>&1 | cut -c1-160 ; echo "-- 2 paper results by the 24h volume the pair had when the signal was written --" ; P -Atc "select b || ' · resolved ' || count(*) || ' · mean R ' || round(avg(result_r)::numeric, 3) || ' · wins ' || round(100.0 * count(*) filter (where result_r > 0.05) / count(*), 0) || ' pct' from (select s.result_r, case when c.quote_volume_24h is null then '5 volume not stored' when c.quote_volume_24h < 5e7 then '1 under 50M' when c.quote_volume_24h < 1e8 then '2 50M to 100M' when c.quote_volume_24h < 5e8 then '3 100M to 500M' else '4 500M and more' end as b from ch_signals s left join ch_candidates c on c.run_id = s.first_run_id and c.symbol = s.symbol and c.family = s.family where s.entry_state = 'TRIGGERED' and s.status in ('COMPLETED', 'EXPIRED') and s.result_r is not null and s.data_source <> 'synthetic') t group by b order by b" 2>&1 | cut -c1-160 ; echo "-- 3 paper results by pair (25 with the most results) --" ; P -Atc "select symbol || ' · resolved ' || count(*) || ' · mean R ' || round(avg(result_r)::numeric, 3) || ' · ' || min(utc_day) || ' to ' || max(utc_day) from ch_signals where entry_state = 'TRIGGERED' and status in ('COMPLETED', 'EXPIRED') and result_r is not null and data_source <> 'synthetic' group by symbol order by count(*) desc, symbol limit 25" 2>&1 | cut -c1-160 ; echo "== R2 done =="
+```
+
+**HIS R2 PASTE (box clock 2026-12-26 19:55:07 UTC).** (1) 36 days, 21 Nov to 26 Dec, three or four lists a day:
+ADMITTED mostly 9 to 22 pairs; the most 33 on 5 Dec (BTCUSDT 7,036M that day); the fewest before today 8 on
+29 Nov; 26 Dec: min 6, max 12. **So 6 is a holiday low, not the usual.** (2) Resolved real signals by the 24h volume
+of the pair when the signal was written: under 50M n 716, mean R +0.066, wins 35 pct · 50M to 100M n 311, −0.050,
+32 pct · 100M to 500M n 450, −0.038, 31 pct · 500M and more n 183, +0.369, 44 pct. The four add up to 1,660, the
+Performance panel's number in his U11 paste. (His paste has one empty line before the first group; no row is
+missing by the sum. Why the line is there: NOT KNOWN.) (3) By pair, the 25 with the most results: ZEC 193 +0.004 ·
+NEAR 171 +0.021 · UNI 129 −0.076 · ETH 122 +0.249 · ENA 116 −0.143 · SOL 113 −0.029 · XRP 107 +0.079 · BTC 86 +0.321
+· DOGE 81 +0.114 · NVDAB 78 +0.214 · HYPE 72 −0.116 · SUI 67 −0.133 · BNB 60 −0.269 · LINK 46 −0.116 · WLD 35 +0.509
+· ADA 27 +0.039 · LTC 21 −0.023 · MUB 20 +0.050 · MSTRB 17 +0.822 · TAO 16 +0.194 · PUMP 13 +1.262 · INJ 10 −0.281 ·
+ARB 8 −0.469 · AVAX 8 +0.081 · SKHYB 6 +1.917. **FOUND in it: tokenized-stock pairs are still admitted** (NVDABUSDT
+to 24 Dec, MUBUSDT, MSTRBUSDT, SKHYBUSDT): his rule of 21 Oct excludes tokenized stocks, the list in
+`config/crypto_universe.yaml` names four other bases only. NOT changed: his word. These numbers are R before cost,
+paper, pooled: a hypothesis, not a finding (EVIDENCE AUTHORITY).
+**His words with the paste:** layers "Core Markets: BTC, ETH and other highly liquid markets · Active Markets: SOL,
+XRP and qualifying altcoins · Early Movers: detect unusual volume, volatility and price acceleration", and "Break
+down the four liquidity groups by: 1. Strategy family. 2. BUY versus SELL. 3. BTC/ETH versus altcoins. 4. Market
+direction: bullish, bearish and sideways. 5. Signal timeframe. 6. Month and market regime. Show resolved count,
+average R, median R, win rate, total R and maximum drawdown. maybe need improvement what you think."
+
+## BLOCK R3 — READ-ONLY (filed 2026-12-26 20:08 UTC, for his breakdown)
+
+Runs Python inside the `app` container; on Postgres its first statement is `SET TRANSACTION READ ONLY`; it holds no
+add, commit or delete and ends with a rollback. For each of the four liquidity groups: all, by family, by side,
+BTC/ETH against the other pairs, by the market direction the scan stored (`market_regime`), with or against the
+pair's own 4h trend, side × market direction, by session, by month; then month × market direction over all groups.
+Each line: n, average R, median R, win rate (R above 0.05, the Performance page's rule), total R, maximum drawdown of
+the running sum in time order, average net R after the cost estimate (from the outcome row), and LUCK under n 20 /
+small under n 100. **Signal timeframe is NOT a stored dimension** (every signal is triggered by a closed 5m candle;
+the family sets the rest): the block says so and prints by session instead. Tried here through a fake `docker` on a
+throw-away sqlite file with 140 made-up signals (a synthetic one, an open one, an unfilled one and one without a
+result were left out: 136; the groups added up; the file's checksum was the same before and after). NOT tried: the
+box, Postgres. It hides: lines cut at 175 characters.
+
+```bash
+cd /srv/brotherbot && echo "== R3: paper results of the four liquidity groups, cut six ways (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; docker compose exec -T app python -c $'from collections import defaultdict\nfrom statistics import median\nfrom sqlalchemy import text\nfrom app.database import SessionLocal\nfrom cryptohunter.models import ChCandidate, ChOutcome, ChSignal\ndb = SessionLocal()\nif db.bind.dialect.name == "postgresql":\n    db.execute(text("SET TRANSACTION READ ONLY"))\nsigs = (db.query(ChSignal).filter(ChSignal.data_source != "synthetic", ChSignal.entry_state == "TRIGGERED", ChSignal.status.in_(("COMPLETED", "EXPIRED")), ChSignal.result_r.isnot(None))\n        .order_by(ChSignal.created_at, ChSignal.id).all())\nvol = {(c[0], c[1], c[2]): c[3] for c in db.query(ChCandidate.run_id, ChCandidate.symbol, ChCandidate.family, ChCandidate.quote_volume_24h).filter(ChCandidate.signal_id.in_([s.signal_id for s in sigs])).all()}\nnet = {o[0]: ((o[1] or {}).get("trade") or {}).get("net_r") for o in db.query(ChOutcome.signal_id, ChOutcome.horizons).all()}\ndef liq(s):\n    v = vol.get((s.first_run_id, s.symbol, s.family))\n    return "? volume not stored" if v is None else "1 under 50M" if v < 5e7 else "2 50M-100M" if v < 1e8 else "3 100M-500M" if v < 5e8 else "4 500M+"\ndef side(s):\n    t = (s.trend_4h or "").upper()\n    if t not in ("UP", "DOWN"):\n        return "4h trend " + (t or "not stored")\n    return "WITH the 4h trend" if (s.direction == "BUY") == (t == "UP") else "AGAINST the 4h trend"\ndef line(label, rows):\n    rs = [s.result_r for s in rows]\n    n = len(rs)\n    cum = peak = dd = 0.0\n    for r in rs:\n        cum += r\n        peak = max(peak, cum)\n        dd = min(dd, cum - peak)\n    ns = [net.get(s.signal_id) for s in rows]\n    ns = [x for x in ns if x is not None]\n    flag = "  LUCK n<20" if n < 20 else "  small n<100" if n < 100 else ""\n    print("  %-44s n %4d | avg %+.3f | median %+.3f | win %3.0f%% | total %+8.1fR | maxDD %7.1fR | net avg %s%s" % (\n        label[:44], n, sum(rs) / n, median(rs), 100.0 * sum(1 for r in rs if r > 0.05) / n, sum(rs), dd, ("%+.3f (n %d)" % (sum(ns) / len(ns), len(ns))) if ns else "NOT STORED", flag))\ndef table(title, key):\n    print("--", title, "--")\n    cells = defaultdict(list)\n    for s in sigs:\n        cells[(liq(s), str(key(s)))].append(s)\n    for k in sorted(cells):\n        line(k[0] + " · " + k[1], cells[k])\nprint("resolved real signals:", len(sigs), "| R as the Performance page counts it | net = after the cost estimate | a win is R above 0.05 | maxDD = deepest fall of the running sum, in time order")\nprint("PAPER results: a hypothesis, never a gate authority. A cell under n 20 is luck; judge from about 100.")\nif sigs:\n    table("0 the four liquidity groups", lambda s: "all")\n    table("1 by strategy family", lambda s: s.family)\n    table("2 by side", lambda s: s.direction)\n    table("3 BTC/ETH against the other pairs", lambda s: "BTC/ETH" if s.symbol in ("BTCUSDT", "ETHUSDT") else "other pairs")\n    table("4a by the market direction the scan stored", lambda s: s.market_regime or "not stored")\n    table("4b with or against the 4h trend of the pair itself", side)\n    table("4c side x market direction", lambda s: s.direction + " in " + (s.market_regime or "not stored"))\n    print("-- 5 signal timeframe: NOT A STORED DIMENSION (every signal is triggered by a closed 5m candle; the family sets the rest). By session instead --")\n    table("5 by session", lambda s: s.session or "not stored")\n    table("6a by month", lambda s: s.utc_day.strftime("%Y-%m"))\n    print("-- 6b month x market direction (all liquidity groups together) --")\n    cells = defaultdict(list)\n    for s in sigs:\n        cells[(s.utc_day.strftime("%Y-%m"), s.market_regime or "not stored")].append(s)\n    for k in sorted(cells):\n        line(k[0] + " · " + k[1], cells[k])\ndb.rollback()\ndb.close()' < /dev/null 2>&1 | cut -c1-175 ; echo "== R3 done =="
+```
+
+**HIS R3 PASTE (box clock 2026-12-26 20:13:45 UTC), with his words "yes add them to the exclusion list sir and
+https://osiristrader.com/market check can get full market overview then you select what you want. think sir."**
+Resolved real signals 1660. Each line: n | average R | win | total R | max drawdown | average NET R after the cost
+estimate (the median is −1.000 in almost every cell and is left out here).
+- **The four groups:** under 50M 716 | +0.066 | 35 % | +47.4 | −58.2 | net −0.176 · 50M-100M 311 | −0.050 | 32 % |
+  −15.4 | −42.0 | net −0.278 · 100M-500M 450 | −0.038 | 31 % | −17.3 | −51.5 | net −0.256 · 500M+ 183 | +0.369 | 44 % |
+  +67.6 | −15.9 | net +0.124.
+- **Family:** PULLBACK_LIMIT 612 net −0.199 · 254 net −0.252 · 369 net −0.279 · 144 net +0.243 (the four groups in
+  order); BREAKOUT_STOP 86 −0.054 · 55 −0.453 · 76 −0.127 · 37 −0.261; RANGE_EDGE_LIMIT 18 · 2 · 5 · 2 (luck).
+- **Side:** BUY 140 net −0.337 · 36 −0.438 · 85 −0.537 · 28 −0.334; SELL 576 −0.136 · 275 −0.257 · 365 −0.190 ·
+  155 +0.207.
+- **BTC/ETH:** 500M+ 176 net +0.076 (7 other pairs there: luck); 100M-500M 32 net −0.247. Every other cell is "other
+  pairs".
+- **Market direction stored by the scan:** TRENDING_DOWN 412 −0.180 · 190 −0.325 · 290 −0.184 · 118 +0.244; RANGE
+  280 −0.141 · 119 −0.200 · 131 −0.335 · 50 +0.060; TRENDING_UP 24 · 2 · 29 · 15 = 70 signals in all, every cell
+  negative.
+- **Pair's own 4h trend:** BEAR 550 −0.168 · 269 −0.259 · 349 −0.185 · 153 +0.227; BULL 140 −0.338 · 27 −0.549 ·
+  77 −0.510 · 22 −0.578; FLAT 26 +0.542 · 15 · 24 −0.470 · 8.
+- **Session, 500M+ only:** ASIA 55 net +0.448 · LONDON 42 +0.257 · LATE 20 +0.126 · NEW_YORK 66 −0.231 (each under
+  100). Elsewhere only under-50M LATE (58, +0.063) is above zero.
+- **Month:** 500M+ 2026-10 n 8 · 2026-11 75 net +0.149 · 2026-12 100 net +0.130. Month × direction, all groups:
+  the only cell above zero after cost is 2026-12 TRENDING_DOWN (305, +0.035).
+**READ BACK TO HIM:** after cost the scanner loses in the three groups under 500M (n 1,477, each cell above 300) and
+is positive only at 500M+, which is BTC / ETH, PULLBACK_LIMIT, SELL. The whole sample is one falling market: BUY lost
+in every group (n 289) but only 70 signals came in TRENDING_UP, so side and regime CANNOT be separated. PAPER: a
+hypothesis, never a gate authority; no gate, floor or family was changed. Asked of the record next: the scanner's own
+frozen families replayed offline on 2020-09..2025-08 (P1d).
+**osiristrader.com/market:** refused by this window's network, then allowed by him on the approval card; SEEN
+26 Dec about 20:20 UTC in a headless browser (title "Crypto Futures Market Overview"; USDT perpetuals of Binance,
+Bybit, OKX, Bitget: Bitcoin, 24h futures volume against yesterday, breadth, average change, a fear-and-greed
+composite, BTC dominance by futures volume, liquidations, open interest, long / short, funding, top gainers / losers,
+volume leaders, most volatile, funding extremes, trade surge, unusual volume, buy pressure). Tokenized stocks and FX
+(FOXCONN, BYD, IONQ, PFE, CIFR, GEV, USDJPY, CSCO …) filled its trade-surge, unusual-volume and buy-pressure lists.
+Nothing of it was copied. What was selected, and what was not, is CHANGELOG 5.301 §4.

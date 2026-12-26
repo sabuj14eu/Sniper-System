@@ -12,6 +12,10 @@ NPY = os.path.join(DATA, "npy")
 REPORTS = os.path.join(ROOT, "reports")
 
 SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT")
+# P1c (2026-12-26, P1C_PROTOCOL.md): the twelve replication assets, fixed in this order BEFORE any of their files was read.
+# They are appended AFTER the three P1 pairs, so the seed index of BTC / ETH / SOL (0, 1, 2) and every P1 number stay as they were.
+P1C_SYMBOLS = ("BNBUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "LTCUSDT", "LINKUSDT", "DOTUSDT", "TRXUSDT", "BCHUSDT", "ETCUSDT", "XLMUSDT", "ATOMUSDT")
+ALL_SYMBOLS = SYMBOLS + P1C_SYMBOLS
 
 
 def utc(y, m, d, hh=0, mm=0) -> int:

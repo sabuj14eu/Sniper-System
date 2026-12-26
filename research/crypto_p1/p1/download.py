@@ -116,11 +116,17 @@ def fetch_one(market: str, sym: str, y: int, m: int, copy_from: str | None, raw_
 def main(argv):
     market = argv[1]
     copy_from = argv[argv.index("--copy-from") + 1] if "--copy-from" in argv else None
-    jobs = [(market, s, y, m, copy_from) for s in SYMBOLS for (y, m) in month_list()]
+    # P1c (2026-12-26): `--symbols A,B,C` downloads other pairs; their receipt goes to verify_<name>.json (`--verify-name`), so
+    # the receipt of the three P1 pairs is never overwritten. The month list and the holdout guard are the same.
+    symbols = tuple(argv[argv.index("--symbols") + 1].split(",")) if "--symbols" in argv else SYMBOLS
+    vname = ("verify_" + argv[argv.index("--verify-name") + 1] + ".json") if "--verify-name" in argv else "verify.json"
+    if symbols != SYMBOLS and vname == "verify.json":
+        raise SystemExit("--symbols needs --verify-name: the receipt of the P1 pairs is not overwritten")
+    jobs = [(market, s, y, m, copy_from) for s in symbols for (y, m) in month_list()]
     t0 = time.time()
     with ThreadPoolExecutor(max_workers=6) as ex:
         recs = list(ex.map(lambda a: fetch_one(*a), jobs))
-    out = os.path.join(RAW, market, "verify.json")
+    out = os.path.join(RAW, market, vname)
     with open(out, "w") as f:
         json.dump({"market": market, "generated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "files": recs}, f, indent=1)
     n_ok = sum(r["status"] == "OK" for r in recs)

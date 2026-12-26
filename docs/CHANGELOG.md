@@ -1,3 +1,143 @@
+## 5.301 — CRYPTO HUNTER TERMINAL: alerts on a drawing · the Tester tab · the ZigZag study recorded live (paper) · the market overview · four tokenized stocks excluded
+
+**MIGRATION NOTE: three NEW tables, created by `create_all` at start: `ch_study_state`, `ch_study_pivots`
+(insert-only: an update or a delete of a row raises) and `ch_study_plans`. No column is added to any existing table;
+no hand ALTER. New file `config/crypto_studies.yaml` (in the image). The `cryptohunter` container gets one new guarded
+job (`studies`) and MUST BE RESTARTED to run it — his word at update time. Its first run on a pair seeds pivots from
+the stored 15m bars and writes no plan. Nothing is deleted or moved. Three new GET routes that only read
+(`/crypto-hunter/terminal/research`, `/market`, `/zigzag`). `config/crypto_universe.yaml` changes (four bases added to
+the tokenized-stock exclusion list), so the universe rule gets a new version row at the next scan, as designed.**
+Built on Shyam's orders of 26 Dec 2026 inside the freeze: "Solve this problem then p2 p3 and p4 together sir. and
+build … A strategy tester on the screen. Alerts on a drawing", "ok keep that and go and finish rest job sir", "yes add
+them to the exclusion list sir", and his layers (Core / Active / Early Movers) with "can get full market overview then
+you select what you want. think sir."
+
+**1. Alert on a drawing — BROWSER ONLY** (my call, told to him; server-side alerts with a table and Telegram are NOT
+built and wait for his word). A horizontal line, a trend line or a ray can carry an alert (the bell on the tool rail,
+or right-click the line). The page judges it on the STORED CLOSED bars of the timeframe it was set on, each bar once:
+a close on the other side of the line as it is drawn (log scale included). It rings (a banner, a short tone, a browser
+notification if he allowed one) ONLY WHILE THE PAGE IS OPEN; a crossing found at the next opening says FOUND LATE;
+bars that were never on the screen are said NOT CHECKED; a moved line is watched afresh; a trend line that ends says
+ALERT ENDED. It lives with the drawing in the browser's own storage: nothing is sent, nothing is stored on the server,
+no rule of the scanner reads it. It is his own line, not a signal.
+
+**2. Tester tab** (beside Plans · Details · Performance) — "a strategy tester on the screen" as the Quant Lab Law
+allows it: the FINISHED P1 / P1c research for the pair and timeframe on the chart, read from
+`cryptohunter/research_p1.json` (486 cells + 20 pooled, built from the report files by
+`scripts/build_research_summary.py`; a test fails when the file is stale). It runs nothing, has no parameter, never
+ranks (the plan's own order of studies), keeps SPOT and PERP apart, says NOT TESTED where nothing was tested, and
+prints PROVISIONAL and the selection bias (best of N). **No R curve and no trades on the chart: the reports hold no
+per-trade results, and one is never rebuilt from summary numbers.** A tester with free parameters would be dredging by
+his own law and was not built.
+
+**3. The ZigZag study, recorded live — his roadmap P2 → P3 → P4 as ONE new paper-only engine `zigzag-live-v1`** (the
+frozen research rule `p1-v1` ported; a test in `research/crypto_p1/tests/` holds pivots, labels and plans identical to
+the research functions). In the `cryptohunter` container, after each closed 5m candle, guarded like every job (a fault
+is a FAILED heartbeat of `studies`, never a failed scan): pivots after each closed 15m bar, stored and never repainted
+(P2); HH / HL / LH / LL, and BOS / CHoCH marks (P3 — BOS / CHoCH is MY OWN definition, UNTESTED, and the screen says
+so); the pullback PAPER plan with entry zone, SL, TP1, TP2, its life judged on stored closed 5m bars (P4). For
+BTCUSDT, ETHUSDT, SOLUSDT on 15m with the variant P1 chose on TRAIN (3.0 / 1.5 / 2.5 ATR); nothing is tuned.
+**P1 said NOT ROBUST for all three (net −0.327 / −0.292 / −0.207 R on VALIDATE) and every plan row and the chart
+legend carry that verdict.** Forward only: n starts at 0 at the first run on the box and reads UNPROVEN until 20.
+It writes its own three tables and nothing else: no signal row, no candidate, no alert, no Telegram, nothing to an
+executor; `executable` is false on every row. Shown on the chart from the Indicators menu ("ZigZag — stored pivots,
+structure, paper plan"); another pair or timeframe says NOT RECORDED; an old recorder says RECORDER STALE.
+Where it is NOT the research: the plan's life is judged on 5m bars (no 1m bars are stored — his D5 is NOT built); the
+cost is the scanner's own estimate with the stored book spread (none stored = cost UNKNOWN, never zero); a plan whose
+cost is above the scanner's gate of 0.35 R is written NOT_WORTH_THE_COST and not followed, so the forward sample is
+the cheaper part of what P1 judged; a hole in the 15m bars starts a new run. Its settings are in their own file
+because `config/crypto_hunter.yaml` is hashed into the version stamped on every scanner signal.
+
+**4. Market overview** ("all pairs" in Market Watch). He named osiristrader.com/market; it was SEEN on 26 Dec after he
+allowed the address (a futures overview across four exchanges); nothing of it was copied. Built ONLY from the
+eligibility lists the scanner already stores (`ch_universe`, every pair it considered, rebuilt every 6 hours): BTC,
+the total stored volume and its change against the list about 24 h earlier, pairs up and down, the share of volume,
+six lists (gainers, losers, volume leaders, most volatile, unusual volume, trade surge) and a table of every pair
+with its LAYER and the rule's own reason word for word. **Layers are LABELS, not gates:** CORE = admitted and a stored
+24h volume of 500M USDT or more (the group his paper results separate), ACTIVE = admitted below that, NOT SCANNED,
+EXCLUDED; Market Watch rows carry C / A. **His "Early Movers" is a MEASUREMENT here:** a pair's 24h volume against
+the median of its own stored lists of the last 30 days, listed as unusual at 3× with at least 8 earlier lists (a
+DISPLAY threshold, UNTESTED; no entry, no signal). Tokenized stocks, stablecoins, pairs not TRADING and pairs under 1M
+USDT enter no list (on the page he named, tokenized stocks filled the unusual-volume lists). NOT LIVE and says so; a
+list older than 12 h is STALE on every card. **NOT built, his word:** funding, open interest, long/short accounts,
+liquidations, taker flow (futures data this store does not hold: a new fetch job) and a fear-and-greed total (a sum
+of untested weights; advised against, by the rule that gives Chart Read no total).
+
+**5. Universe.** The 24h volume floor (20M USDT) is NOT changed (his "ok keep that"). NVDAB, MUB, MSTRB and SKHYB are
+added to `exclude_bases_tokenized_stocks` on his yes: his R2 paste showed them ADMITTED, with 121 paper results
+between them. Only the four bases seen on the box. The list works BY NAME: a tokenized stock Binance lists tomorrow is
+admitted until it is added. Their stored signals and results are not touched.
+
+**6. What his R2 and R3 pastes say (paper; 22 Oct to 26 Dec; ONE falling market; a hypothesis, never a gate
+authority).** Six admitted pairs is a holiday low: over 35 days the lists held 9 to 22 on most days. 1,660 resolved
+signals. Average R AFTER the cost estimate, by the pair's 24h volume when the signal was written: under 50M −0.176
+(n 716) · 50M to 100M −0.278 (n 311) · 100M to 500M −0.256 (n 450) · 500M and more +0.124 (n 183, of them 176 BTC /
+ETH). Inside the top group: PULLBACK_LIMIT +0.243 (n 144), SELL +0.207 (n 155). The cost is about the same everywhere
+(0.22 to 0.25 R), so the difference is in the entries. BUY is negative in every group (n 289), but only 70 signals
+came in TRENDING_UP: **side and regime CANNOT be separated in this sample.** No gate, floor or family was changed on
+it. The scanner's own frozen families are being replayed offline on 2020-09..2025-08 (P1d) to see whether the BTC /
+ETH result holds across rising markets; that result is not in this entry.
+
+**Found and fixed on the way:** the Indicators counter was one short after a reload when a volume study was on
+(`usCount` had its own sum; since 5.300).
+
+**Verified.** New tests: `tests/test_crypto_hunter_5301_terminal.py` (3), `_research.py` (9), `_market.py` (11),
+`_zigzag.py` (36), `research/crypto_p1/tests/test_live_zigzag_port.py` (20). Headless browser on a stand-in
+(SYNTHETIC candles, sqlite, made-up lists), 1600 px, and 390 px for the overview and the Tester: each part drawn, no
+horizontal page overflow, no console error. Full suite in one process: 3439 passed, 50 skipped, 3 failed (the three that fail on the untouched tree: `test_audit_se01_5240` twice on a Saturday, `test_platform_5128` page measure). **NOT SEEN / NOT TRIED:** real
+Binance candles, the box, Postgres for the three new tables and for the overview's read (366–474 ms on in-memory
+sqlite at box size), his browser, a real phone, the alert's tone and notification (a headless browser has neither),
+the ZigZag layer in the 2- and 4-chart layouts.
+
+## 5.300 — CRYPTO HUNTER TERMINAL: Volume Profile and Anchored VWAP on the chart · P1c: the frozen studies on twelve more pairs, 0 ROBUST again
+
+**MIGRATION NOTE: none. No table, no column, no row written, moved or deleted; no new settings key; the
+`cryptohunter` container is not touched. One new GET route that only reads (`/crypto-hunter/terminal/volume`).
+Still a VIEW: no threshold, gate, score, status, alert or engine changes; nothing here reaches an exchange or an
+executor.** Built on Shyam's order of 26 Dec 2026, a build ordered by name inside the freeze: "build Volume Profile
+and Anchored VWAP on the screen."
+
+**1. Volume Profile** (Indicators menu → "Volume — measurements"): of the bars on the chart, of the UTC day, or of
+the UTC week. 40 rows at the right edge of the price pane; POC = the row with the most volume; value area = the
+rows around it that hold 70 %. **It is an APPROXIMATION and the chart says so**: each stored bar's traded quote
+volume is spread evenly over that bar's own low–high range. It is built from the FINEST stored bars that cover the
+window whole (never rougher than the chart's own) and the legend says from which, how many, from when to when, and
+whether a bar is missing. Measured in P1 for 1m bars only (median 96.6 % of volume in the right row against trade
+data, 30 pair-days); **for 5m and rougher bars the error is NOT MEASURED** and the note says that.
+**2. Anchored VWAP**: from the UTC day, the UTC week (Monday), the UTC month, or from a bar he clicks (up to four at
+once). The line is the exchange's own sums, quote volume / base volume since the anchor, exact at each bar close;
+the ±1σ / ±2σ bands are approximate (a bar's average price stands for all its trades) and say so. **Refused, with
+the reason, and nothing drawn**: an anchor older than the stored bars, an anchor that is not a bar of the
+timeframe, a hole after the anchor ("a sum across a hole is not a sum"), a bar without a stored volume, more than
+12,000 bars. An answer that does not arrive takes the old drawing off the chart.
+**3. They are LEVELS, not setups** (plan 5.3 / 5.4, measurements): no entry, no stop, no target, no score; UNTESTED
+as a way to trade and labelled so; no engine module reads them (a test holds that). The choice is kept in the
+browser only. One fault found on the way and fixed: the chart library's pane separators (z-index 50) lay over the
+open Indicators menu, so a row under one of them could not be clicked; the top bar is now above them.
+
+**4. P1c (research only, `research/crypto_p1/P1C_PROTOCOL.md`, written BEFORE any result).** His question: "0 ROBUST
+strategies out of 246 combinations- why sir? Solve this problem". Read from the 24 P1 reports: before any cost the
+median edge is about zero; on M1–M15 the cost (0.14–0.90 R a trade) is many times any gross edge; on H1 / H4 the
+cost is bearable but 21 cells with a positive point had no interval above zero (4 with n ≥ 100). Under the Quant
+Lab Law that cannot be "solved" by tuning until something passes; the one lawful step is more independent sample
+with NOTHING re-tuned. Done: the same frozen study versions on twelve more Binance SPOT pairs (BNB, XRP, ADA, DOGE,
+LTC, LINK, DOT, TRX, BCH, ETC, XLM, ATOM), H1 and H4 only, same periods, same costs. **Result: NO ROBUST STRATEGY.**
+240 combinations: 0 ROBUST, 216 NOT ROBUST, 23 CANNOT SEPARATE, 1 NOT WORTH THE COST. Pooled over the twelve pairs
+(20 cells, 40,883 trades, intervals by UTC week across pairs): all 20 NOT ROBUST; the net interval is wholly below
+zero in 13 and above zero in none; **the GROSS interval (before any cost) is above zero in none** — best gross
++0.066 R (elliott H4, n 552, −0.08 … +0.22). So the first reason stands with a large sample: the entries have no
+edge to pay costs from. Candidates for the one-time holdout read: NONE. The holdout 2025-09..2026-11 is NOT read;
+no file after 2025-08 is on disk; PERP was not run for the new pairs; spread assumed 2 bps for each new pair.
+Checked by the platform window: verdict tally re-made from the 12 report files, pooled counts from the summary
+file, research tests 191 passed with the Terminal source.
+
+**Proof.** `tests/test_crypto_hunter_5300_terminal.py` (8 tests: the arithmetic against a second plain computation,
+the refusals, the route GET-only / signed-in / closed to a standard account / writes nothing, the script sends
+nothing). Headless browser against a stand-in with SYNTHETIC candles at 1600 and 390 px: profile, three calendar
+anchors, a clicked anchor, two charts, layout reset; no console error. **NOT SEEN: real Binance candles, his
+browser, a real phone.** NOT built, wait for his word (see OPEN TODAY 1.0): a strategy tester on the screen, alerts
+on a drawing, P2 / P3 / P4.
+
 ## 5.299 — CRYPTO HUNTER TERMINAL: a trading screen — the chart has the room, a person's own studies and drawings, Details and Performance beside it
 
 **MIGRATION NOTE: none. No table, no column, no row written, moved or deleted; no new settings key; the

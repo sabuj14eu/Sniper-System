@@ -199,8 +199,8 @@ def test_the_terminal_module_reads_and_never_writes():
         assert word not in (ROOT / "cryptohunter" / "terminal_smc.py").read_text(), word
     router = (ROOT / "app" / "routers" / "crypto_hunter.py").read_text()
     block = router.split("# ── terminal (v5.297)")[1].split("# ── admin")[0]
-    # five routes at 5.297 / 5.298; 5.299 adds three more READERS (studies, overview, performance) and no writer
-    assert block.count("@router.get(") == 8 and "@router.post(" not in block and "audit(" not in block and ".commit(" not in block
+    # five routes at 5.297 / 5.298; 5.299 adds three more READERS (studies, overview, performance), 5.300 one (volume), 5.301 three (research: the Tester tab; market: the overview; zigzag: the recorded study); no writer
+    assert block.count("@router.get(") == 12 and "@router.post(" not in block and "audit(" not in block and ".commit(" not in block
 
 
 # ── the routes ──────────────────────────────────────────────────────────
@@ -400,7 +400,7 @@ def test_the_smart_money_route_reads_and_changes_nothing(scanned, user_client, c
         assert words in src, words
     # no Crypto Hunter engine module reads the studies
     for path in (ROOT / "cryptohunter").glob("*.py"):
-        if path.name not in ("terminal.py", "terminal_smc.py", "terminal_studies.py", "terminal_panels.py"):      # the screen's own read models (5.299)
+        if path.name not in ("terminal.py", "terminal_smc.py", "terminal_studies.py", "terminal_panels.py", "terminal_volume.py", "terminal_research.py", "terminal_market.py", "terminal_zigzag.py"):      # the screen's own read models (5.299)
             assert "terminal_smc" not in path.read_text() and "from cryptohunter.terminal" not in path.read_text() and "from .terminal" not in path.read_text(), path.name
 
 

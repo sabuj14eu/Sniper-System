@@ -1,0 +1,3075 @@
+{
+ "name": "p1c_summary",
+ "generated_utc": "2026-12-26T18:53:53Z",
+ "protocol": "P1C_PROTOCOL.md",
+ "protocol_written_utc": "2026-12-26T18:46:58Z",
+ "market": "SPOT",
+ "venue": "Binance",
+ "source": "data.binance.vision spot 1m klines",
+ "train": "2020-09-01 .. 2023-08-31",
+ "validate": "2023-09-01 .. 2025-08-31",
+ "holdout": "FINAL HOLDOUT 2025-09..2026-11 NOT READ",
+ "declared_assets": [
+  "BNBUSDT",
+  "XRPUSDT",
+  "ADAUSDT",
+  "DOGEUSDT",
+  "LTCUSDT",
+  "LINKUSDT",
+  "DOTUSDT",
+  "TRXUSDT",
+  "BCHUSDT",
+  "ETCUSDT",
+  "XLMUSDT",
+  "ATOMUSDT"
+ ],
+ "dropped": {},
+ "assets_run": [
+  "BNBUSDT",
+  "XRPUSDT",
+  "ADAUSDT",
+  "DOGEUSDT",
+  "LTCUSDT",
+  "LINKUSDT",
+  "DOTUSDT",
+  "TRXUSDT",
+  "BCHUSDT",
+  "ETCUSDT",
+  "XLMUSDT",
+  "ATOMUSDT"
+ ],
+ "studies_declared": [
+  "zigzag",
+  "fib",
+  "swing",
+  "forecast",
+  "wolfe",
+  "elliott",
+  "trend_pullback",
+  "asia_sweep",
+  "break_retest",
+  "smc_ob_v1",
+  "smc_ob_v2",
+  "range_revert_v2"
+ ],
+ "studies_not_run": [],
+ "combinations_failed": [],
+ "timeframes": [
+  "H1",
+  "H4"
+ ],
+ "costs": {
+  "maker_fee_bps": 10,
+  "taker_fee_bps": 10,
+  "slippage_bps_round_trip": 5,
+  "cost_multipliers": [
+   1,
+   2
+  ]
+ },
+ "spread_bps_assumed": {
+  "BNBUSDT": 2,
+  "XRPUSDT": 2,
+  "ADAUSDT": 2,
+  "DOGEUSDT": 2,
+  "LTCUSDT": 2,
+  "LINKUSDT": 2,
+  "DOTUSDT": 2,
+  "TRXUSDT": 2,
+  "BCHUSDT": 2,
+  "ETCUSDT": 2,
+  "XLMUSDT": 2,
+  "ATOMUSDT": 2
+ },
+ "pooled_cells_read": 20,
+ "expected_false_positives_at_95pct": 0.5,
+ "per_asset_verdict_counts": {
+  "NOT ROBUST": 216,
+  "CANNOT SEPARATE": 23,
+  "NOT WORTH THE COST": 1
+ },
+ "per_asset_combinations": 240,
+ "candidates_for_holdout": [],
+ "cells": [
+  {
+   "study": "zigzag",
+   "version": "p1-v1",
+   "tf": "H1",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": 3.0,
+    "XRPUSDT": 2.0,
+    "ADAUSDT": 1.5,
+    "DOGEUSDT": 1.5,
+    "LTCUSDT": 2.0,
+    "LINKUSDT": 1.5,
+    "DOTUSDT": 3.0,
+    "TRXUSDT": 3.0,
+    "BCHUSDT": 2.0,
+    "ETCUSDT": 2.0,
+    "XLMUSDT": 2.5,
+    "ATOMUSDT": 2.0
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 3690,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 178,
+     "mean_net1": -0.17889781031937008,
+     "mean_gross": -0.07668284590165177
+    },
+    "XRPUSDT": {
+     "n": 341,
+     "mean_net1": -0.001921564372316575,
+     "mean_gross": 0.09458148373158513
+    },
+    "ADAUSDT": {
+     "n": 413,
+     "mean_net1": -0.07286930574293013,
+     "mean_gross": 0.008594945958036854
+    },
+    "DOGEUSDT": {
+     "n": 420,
+     "mean_net1": 0.005556936379762491,
+     "mean_gross": 0.08087669970862836
+    },
+    "LTCUSDT": {
+     "n": 332,
+     "mean_net1": -0.17401410226519237,
+     "mean_gross": -0.07954449220180144
+    },
+    "LINKUSDT": {
+     "n": 428,
+     "mean_net1": -0.12380384039445855,
+     "mean_gross": -0.05020248776882763
+    },
+    "DOTUSDT": {
+     "n": 172,
+     "mean_net1": -0.12191433650810074,
+     "mean_gross": -0.05788471440492269
+    },
+    "TRXUSDT": {
+     "n": 190,
+     "mean_net1": -0.1329924179934479,
+     "mean_gross": 0.012238211441326245
+    },
+    "BCHUSDT": {
+     "n": 332,
+     "mean_net1": -0.13941582367090782,
+     "mean_gross": -0.057621382952589166
+    },
+    "ETCUSDT": {
+     "n": 335,
+     "mean_net1": -0.08593161523510634,
+     "mean_gross": -0.006703023746126725
+    },
+    "XLMUSDT": {
+     "n": 231,
+     "mean_net1": -0.07059321464805035,
+     "mean_gross": 0.00918777117821545
+    },
+    "ATOMUSDT": {
+     "n": 318,
+     "mean_net1": -0.14147707705506501,
+     "mean_gross": -0.05827314689758708
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 1,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 1,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    1,
+    900,
+    3
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 105,
+   "n_matched": 3690,
+   "gross": [
+    -0.010078584988091699,
+    -0.061780805655985586,
+    0.04433448997401248
+   ],
+   "net1": [
+    -0.09583431226798661,
+    -0.15028937187133912,
+    -0.04023555709415824
+   ],
+   "net2": [
+    -0.18159003954788155,
+    -0.23640315383375302,
+    -0.13004791220415804
+   ],
+   "diff1": [
+    0.013166786897664805,
+    -0.037648314148801924,
+    0.06423063394785829
+   ],
+   "diff2": [
+    0.016531938911892315,
+    -0.03249908049054855,
+    0.07141512370586098
+   ],
+   "diff_gross": [
+    0.009801634883437283,
+    -0.04131143451835866,
+    0.061236676257152026
+   ],
+   "mean_cost_r1": 0.0857557272798949,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "zigzag",
+   "version": "p1-v1",
+   "tf": "H4",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": 1.5,
+    "XRPUSDT": 3.0,
+    "ADAUSDT": 2.0,
+    "DOGEUSDT": 2.5,
+    "LTCUSDT": 2.5,
+    "LINKUSDT": 3.0,
+    "DOTUSDT": 2.5,
+    "TRXUSDT": 1.5,
+    "BCHUSDT": 3.0,
+    "ETCUSDT": 3.0,
+    "XLMUSDT": 2.5,
+    "ATOMUSDT": 2.5
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 804,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 102,
+     "mean_net1": -0.07886797602223601,
+     "mean_gross": -0.010894704009937408
+    },
+    "XRPUSDT": {
+     "n": 50,
+     "mean_net1": -0.04561615996118474,
+     "mean_gross": -0.012273737865924606
+    },
+    "ADAUSDT": {
+     "n": 85,
+     "mean_net1": -0.10060556796484757,
+     "mean_gross": -0.06620703108882668
+    },
+    "DOGEUSDT": {
+     "n": 68,
+     "mean_net1": -0.0003731514712167956,
+     "mean_gross": 0.031271810827143635
+    },
+    "LTCUSDT": {
+     "n": 57,
+     "mean_net1": -0.13822195190753875,
+     "mean_gross": -0.10245916669214832
+    },
+    "LINKUSDT": {
+     "n": 55,
+     "mean_net1": -0.15384462455160866,
+     "mean_gross": -0.12704779631922275
+    },
+    "DOTUSDT": {
+     "n": 71,
+     "mean_net1": -0.17723032192083768,
+     "mean_gross": -0.146174498386686
+    },
+    "TRXUSDT": {
+     "n": 80,
+     "mean_net1": -0.25395191828971414,
+     "mean_gross": -0.1646102705053578
+    },
+    "BCHUSDT": {
+     "n": 48,
+     "mean_net1": -0.047738366070852856,
+     "mean_gross": -0.01817007037107295
+    },
+    "ETCUSDT": {
+     "n": 51,
+     "mean_net1": -0.2817780926444722,
+     "mean_gross": -0.2503866214835848
+    },
+    "XLMUSDT": {
+     "n": 68,
+     "mean_net1": -0.03511973751657555,
+     "mean_gross": 0.005384718491711364
+    },
+    "ATOMUSDT": {
+     "n": 69,
+     "mean_net1": -0.04564571502658625,
+     "mean_gross": -0.013618569485608517
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 0,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 0,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    1,
+    900,
+    4
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 104,
+   "n_matched": 804,
+   "gross": [
+    -0.06942347642295067,
+    -0.16689196901043468,
+    0.032514323089257655
+   ],
+   "net1": [
+    -0.1123652012963153,
+    -0.21494863961953073,
+    -0.011011084705061524
+   ],
+   "net2": [
+    -0.15530692616967992,
+    -0.2589807666311808,
+    -0.055595672693678794
+   ],
+   "diff1": [
+    -0.0918230868564963,
+    -0.1961408719081711,
+    0.005831037631644189
+   ],
+   "diff2": [
+    -0.09096346075436552,
+    -0.18696383314096135,
+    0.00724057242076587
+   ],
+   "diff_gross": [
+    -0.09268271295862707,
+    -0.1852686284641339,
+    0.006881841399183949
+   ],
+   "mean_cost_r1": 0.04294172487336464,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "fib",
+   "version": "p1-v1",
+   "tf": "H1",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": 5,
+    "XRPUSDT": 5,
+    "ADAUSDT": 5,
+    "DOGEUSDT": 5,
+    "LTCUSDT": 3,
+    "LINKUSDT": 8,
+    "DOTUSDT": 3,
+    "TRXUSDT": 8,
+    "BCHUSDT": 5,
+    "ETCUSDT": 8,
+    "XLMUSDT": 5,
+    "ATOMUSDT": 5
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 4001,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 339,
+     "mean_net1": -0.12320224896024298,
+     "mean_gross": 0.027873680109940714
+    },
+    "XRPUSDT": {
+     "n": 351,
+     "mean_net1": 0.016589518410326364,
+     "mean_gross": 0.12990937921413773
+    },
+    "ADAUSDT": {
+     "n": 337,
+     "mean_net1": -0.09360766488283542,
+     "mean_gross": -0.005790846023552813
+    },
+    "DOGEUSDT": {
+     "n": 330,
+     "mean_net1": 0.0669978792270461,
+     "mean_gross": 0.16387497688172561
+    },
+    "LTCUSDT": {
+     "n": 540,
+     "mean_net1": -0.23229825683541733,
+     "mean_gross": -0.090988629035411
+    },
+    "LINKUSDT": {
+     "n": 182,
+     "mean_net1": -0.05839497883224182,
+     "mean_gross": 0.004015582447245093
+    },
+    "DOTUSDT": {
+     "n": 556,
+     "mean_net1": -0.030184597224094733,
+     "mean_gross": 0.09162955892913582
+    },
+    "TRXUSDT": {
+     "n": 196,
+     "mean_net1": 0.07256229623824507,
+     "mean_gross": 0.24940729948507695
+    },
+    "BCHUSDT": {
+     "n": 332,
+     "mean_net1": -0.1386430440443371,
+     "mean_gross": -0.04294952928783301
+    },
+    "ETCUSDT": {
+     "n": 210,
+     "mean_net1": 0.021230944050380497,
+     "mean_gross": 0.10180651070283968
+    },
+    "XLMUSDT": {
+     "n": 323,
+     "mean_net1": -0.11726962470450629,
+     "mean_gross": -0.007114595653289489
+    },
+    "ATOMUSDT": {
+     "n": 305,
+     "mean_net1": 0.007462444723488064,
+     "mean_gross": 0.09587599781345625
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 5,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 5,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    2,
+    900,
+    3
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 105,
+   "n_matched": 3996,
+   "gross": [
+    0.04815439319508701,
+    -0.011945457665735541,
+    0.11430018912647975
+   ],
+   "net1": [
+    -0.06527906290917619,
+    -0.12588809572570533,
+    0.002475540335409621
+   ],
+   "net2": [
+    -0.17871251901343937,
+    -0.24193412409076134,
+    -0.109469211770437
+   ],
+   "diff1": [
+    0.017545236677413506,
+    -0.040558050572710974,
+    0.08188304450831965
+   ],
+   "diff2": [
+    0.013025999485057976,
+    -0.04395011099094748,
+    0.08081477245235304
+   ],
+   "diff_gross": [
+    0.022064473869769032,
+    -0.03484737496070008,
+    0.08553483043023839
+   ],
+   "mean_cost_r1": 0.11343345610426318,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "fib",
+   "version": "p1-v1",
+   "tf": "H4",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": 5,
+    "XRPUSDT": 8,
+    "ADAUSDT": 8,
+    "DOGEUSDT": 3,
+    "LTCUSDT": 8,
+    "LINKUSDT": 8,
+    "DOTUSDT": 5,
+    "TRXUSDT": 8,
+    "BCHUSDT": 8,
+    "ETCUSDT": 8,
+    "XLMUSDT": 3,
+    "ATOMUSDT": 8
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 882,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 95,
+     "mean_net1": -0.08290471235307782,
+     "mean_gross": -0.005486603232534103
+    },
+    "XRPUSDT": {
+     "n": 60,
+     "mean_net1": 0.16215359929760187,
+     "mean_gross": 0.20605302405280496
+    },
+    "ADAUSDT": {
+     "n": 49,
+     "mean_net1": -0.07895339450037661,
+     "mean_gross": -0.04193509473713525
+    },
+    "DOGEUSDT": {
+     "n": 148,
+     "mean_net1": -0.05504592046800796,
+     "mean_gross": 0.0033174491583672348
+    },
+    "LTCUSDT": {
+     "n": 56,
+     "mean_net1": -0.08746227849506062,
+     "mean_gross": -0.04971347631921119
+    },
+    "LINKUSDT": {
+     "n": 51,
+     "mean_net1": -0.02017275675408352,
+     "mean_gross": 0.010000063191337677
+    },
+    "DOTUSDT": {
+     "n": 87,
+     "mean_net1": 0.002544992979519179,
+     "mean_gross": 0.04105646498778569
+    },
+    "TRXUSDT": {
+     "n": 43,
+     "mean_net1": -0.14933009872761,
+     "mean_gross": -0.0701944407215073
+    },
+    "BCHUSDT": {
+     "n": 45,
+     "mean_net1": -0.05045884563905435,
+     "mean_gross": -0.013281246638374575
+    },
+    "ETCUSDT": {
+     "n": 52,
+     "mean_net1": 0.04699518181028785,
+     "mean_gross": 0.08252402759567955
+    },
+    "XLMUSDT": {
+     "n": 142,
+     "mean_net1": 0.0615189459548431,
+     "mean_gross": 0.12051619705468547
+    },
+    "ATOMUSDT": {
+     "n": 54,
+     "mean_net1": 0.08806412573890006,
+     "mean_gross": 0.12103991404694049
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 5,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 5,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    2,
+    900,
+    4
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 102,
+   "n_matched": 882,
+   "gross": [
+    0.040703815983832006,
+    -0.07801781118128742,
+    0.15515994732602809
+   ],
+   "net1": [
+    -0.009778308169903372,
+    -0.1252320286578995,
+    0.10921727085698521
+   ],
+   "net2": [
+    -0.06026043232363876,
+    -0.18422066923810168,
+    0.05353234576374155
+   ],
+   "diff1": [
+    0.016700101492109765,
+    -0.09499490297448535,
+    0.1352805282099298
+   ],
+   "diff2": [
+    0.014286400425240141,
+    -0.10370662864089902,
+    0.14008497858825816
+   ],
+   "diff_gross": [
+    0.019113802558979397,
+    -0.09133624906426453,
+    0.13135079373443653
+   ],
+   "mean_cost_r1": 0.05048212415373538,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "swing",
+   "version": "p1-v1",
+   "tf": "H1",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": 5,
+    "XRPUSDT": 5,
+    "ADAUSDT": 5,
+    "DOGEUSDT": 5,
+    "LTCUSDT": 5,
+    "LINKUSDT": 5,
+    "DOTUSDT": 5,
+    "TRXUSDT": 5,
+    "BCHUSDT": 5,
+    "ETCUSDT": 5,
+    "XLMUSDT": 5,
+    "ATOMUSDT": 5
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 10341,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 885,
+     "mean_net1": -0.22565491381288336,
+     "mean_gross": 0.009397451492076868
+    },
+    "XRPUSDT": {
+     "n": 929,
+     "mean_net1": -0.17581214238330392,
+     "mean_gross": -0.004789416812074866
+    },
+    "ADAUSDT": {
+     "n": 897,
+     "mean_net1": -0.16851471146694524,
+     "mean_gross": -0.02773599716975708
+    },
+    "DOGEUSDT": {
+     "n": 835,
+     "mean_net1": -0.214845341360081,
+     "mean_gross": -0.07976225519011915
+    },
+    "LTCUSDT": {
+     "n": 906,
+     "mean_net1": -0.1865340697905983,
+     "mean_gross": -0.018137866510407184
+    },
+    "LINKUSDT": {
+     "n": 864,
+     "mean_net1": -0.10357341445676962,
+     "mean_gross": 0.018785678805518853
+    },
+    "DOTUSDT": {
+     "n": 848,
+     "mean_net1": -0.14862256273051822,
+     "mean_gross": -0.008525410757377042
+    },
+    "TRXUSDT": {
+     "n": 747,
+     "mean_net1": -0.30831046295359266,
+     "mean_gross": 0.026940665013895974
+    },
+    "BCHUSDT": {
+     "n": 927,
+     "mean_net1": -0.15469927913501705,
+     "mean_gross": -0.013180353378471513
+    },
+    "ETCUSDT": {
+     "n": 858,
+     "mean_net1": -0.17352309494577073,
+     "mean_gross": -0.019186971801306695
+    },
+    "XLMUSDT": {
+     "n": 774,
+     "mean_net1": -0.18761291435410343,
+     "mean_gross": -0.03430820254978257
+    },
+    "ATOMUSDT": {
+     "n": 871,
+     "mean_net1": -0.15361394015941446,
+     "mean_gross": -0.010777420482359953
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 0,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 0,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    3,
+    900,
+    3
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 105,
+   "n_matched": 10341,
+   "gross": [
+    -0.013494104991907804,
+    -0.044463199743313295,
+    0.018424445335790126
+   ],
+   "net1": [
+    -0.1817729394036661,
+    -0.2151158359950956,
+    -0.14968969390374995
+   ],
+   "net2": [
+    -0.3500517738154243,
+    -0.3870278414182486,
+    -0.31297008328004383
+   ],
+   "diff1": [
+    -0.02711250248804537,
+    -0.05882301198541146,
+    0.005577189815664038
+   ],
+   "diff2": [
+    -0.030062756260286604,
+    -0.06584987441236098,
+    0.0024760202222187744
+   ],
+   "diff_gross": [
+    -0.024162248715804132,
+    -0.056951678608988955,
+    0.007351211009280177
+   ],
+   "mean_cost_r1": 0.16827883441175825,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "swing",
+   "version": "p1-v1",
+   "tf": "H4",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": 5,
+    "XRPUSDT": 5,
+    "ADAUSDT": 5,
+    "DOGEUSDT": 5,
+    "LTCUSDT": 5,
+    "LINKUSDT": 5,
+    "DOTUSDT": 5,
+    "TRXUSDT": 5,
+    "BCHUSDT": 5,
+    "ETCUSDT": 5,
+    "XLMUSDT": 5,
+    "ATOMUSDT": 5
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 2610,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 221,
+     "mean_net1": -0.0315739646905096,
+     "mean_gross": 0.07798346621361255
+    },
+    "XRPUSDT": {
+     "n": 214,
+     "mean_net1": -0.14763138983244867,
+     "mean_gross": -0.07662493194589318
+    },
+    "ADAUSDT": {
+     "n": 222,
+     "mean_net1": -0.2516522815321104,
+     "mean_gross": -0.19078132995066582
+    },
+    "DOGEUSDT": {
+     "n": 214,
+     "mean_net1": -0.20610478547876515,
+     "mean_gross": -0.13716086056742538
+    },
+    "LTCUSDT": {
+     "n": 231,
+     "mean_net1": -0.15825090006700135,
+     "mean_gross": -0.07693030349976664
+    },
+    "LINKUSDT": {
+     "n": 217,
+     "mean_net1": -0.21163784893900467,
+     "mean_gross": -0.16124783529005643
+    },
+    "DOTUSDT": {
+     "n": 210,
+     "mean_net1": -0.1987774589682254,
+     "mean_gross": -0.13383947249884467
+    },
+    "TRXUSDT": {
+     "n": 217,
+     "mean_net1": -0.0786496229873259,
+     "mean_gross": 0.07922472893978502
+    },
+    "BCHUSDT": {
+     "n": 251,
+     "mean_net1": -0.1566732435980837,
+     "mean_gross": -0.08968955750274347
+    },
+    "ETCUSDT": {
+     "n": 217,
+     "mean_net1": -0.06016800516827448,
+     "mean_gross": 0.007462382830602503
+    },
+    "XLMUSDT": {
+     "n": 189,
+     "mean_net1": -0.18111256064218076,
+     "mean_gross": -0.1054108320854182
+    },
+    "ATOMUSDT": {
+     "n": 207,
+     "mean_net1": -0.13396074285014703,
+     "mean_gross": -0.07082194794293854
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 0,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 0,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    3,
+    900,
+    4
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 104,
+   "n_matched": 2610,
+   "gross": [
+    -0.07280498259470582,
+    -0.13687230438100997,
+    -0.007515628686285795
+   ],
+   "net1": [
+    -0.15102581950809824,
+    -0.21542903393913532,
+    -0.089167212423133
+   ],
+   "net2": [
+    -0.22924665642149072,
+    -0.2911391214805151,
+    -0.16419681040820022
+   ],
+   "diff1": [
+    -0.09641799474504811,
+    -0.159198432287188,
+    -0.03399769885373816
+   ],
+   "diff2": [
+    -0.09834170671625216,
+    -0.1625008449386737,
+    -0.03505106861754853
+   ],
+   "diff_gross": [
+    -0.09449428277384406,
+    -0.15905371711457778,
+    -0.03401078138005653
+   ],
+   "mean_cost_r1": 0.07822083691339243,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "forecast",
+   "version": "p1-forecast-v1",
+   "tf": "H1",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": "all",
+    "XRPUSDT": "all",
+    "ADAUSDT": "all",
+    "DOGEUSDT": "split",
+    "LTCUSDT": "all",
+    "LINKUSDT": "all",
+    "DOTUSDT": "all",
+    "TRXUSDT": "all",
+    "BCHUSDT": "split",
+    "ETCUSDT": "split",
+    "XLMUSDT": "all",
+    "ATOMUSDT": "all"
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 3040,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 256,
+     "mean_net1": -0.2068074876897709,
+     "mean_gross": 0.0033542611337999267
+    },
+    "XRPUSDT": {
+     "n": 256,
+     "mean_net1": -0.14965866187385862,
+     "mean_gross": -0.010908462378659386
+    },
+    "ADAUSDT": {
+     "n": 252,
+     "mean_net1": -0.12269299899781269,
+     "mean_gross": 0.012085321962016378
+    },
+    "DOGEUSDT": {
+     "n": 243,
+     "mean_net1": -0.2416759295167685,
+     "mean_gross": -0.12022907142116374
+    },
+    "LTCUSDT": {
+     "n": 257,
+     "mean_net1": -0.23085102767989146,
+     "mean_gross": -0.0816703572316627
+    },
+    "LINKUSDT": {
+     "n": 266,
+     "mean_net1": -0.1315870060182024,
+     "mean_gross": -0.011628106663797566
+    },
+    "DOTUSDT": {
+     "n": 251,
+     "mean_net1": -0.15988228896705137,
+     "mean_gross": -0.027056836674498506
+    },
+    "TRXUSDT": {
+     "n": 245,
+     "mean_net1": -0.4200118150264488,
+     "mean_gross": -0.0899626384886227
+    },
+    "BCHUSDT": {
+     "n": 253,
+     "mean_net1": -0.16843552105665233,
+     "mean_gross": -0.04363991154033408
+    },
+    "ETCUSDT": {
+     "n": 261,
+     "mean_net1": -0.13117906681146976,
+     "mean_gross": 0.006204800509510725
+    },
+    "XLMUSDT": {
+     "n": 253,
+     "mean_net1": -0.1584328003920948,
+     "mean_gross": 0.0010502031630701596
+    },
+    "ATOMUSDT": {
+     "n": 247,
+     "mean_net1": -0.15351940516711474,
+     "mean_gross": -0.022218178853184795
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 0,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 0,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    4,
+    900,
+    3
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 105,
+   "n_matched": 3040,
+   "gross": [
+    -0.031467810137802615,
+    -0.08991950527153098,
+    0.023705675467755677
+   ],
+   "net1": [
+    -0.18852636272226989,
+    -0.24595652734148019,
+    -0.13084978604292713
+   ],
+   "net2": [
+    -0.3455849153067372,
+    -0.40571680088243744,
+    -0.28594511671601236
+   ],
+   "diff1": [
+    0.020448698754421582,
+    -0.03705424346391369,
+    0.07759343826493649
+   ],
+   "diff2": [
+    0.0666141056534071,
+    0.009729379644651336,
+    0.1259509098593216
+   ],
+   "diff_gross": [
+    -0.025716708144563935,
+    -0.084853401924363,
+    0.02967692802597271
+   ],
+   "mean_cost_r1": 0.15705855258446727,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "forecast",
+   "version": "p1-forecast-v1",
+   "tf": "H4",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": "all",
+    "XRPUSDT": "split",
+    "ADAUSDT": "all",
+    "DOGEUSDT": "all",
+    "LTCUSDT": "split",
+    "LINKUSDT": "split",
+    "DOTUSDT": "all",
+    "TRXUSDT": "split",
+    "BCHUSDT": "split",
+    "ETCUSDT": "split",
+    "XLMUSDT": "all",
+    "ATOMUSDT": "all"
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 826,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 72,
+     "mean_net1": 0.07712637918978602,
+     "mean_gross": 0.24552734687341055
+    },
+    "XRPUSDT": {
+     "n": 82,
+     "mean_net1": -0.018034917262079737,
+     "mean_gross": 0.09153648943763806
+    },
+    "ADAUSDT": {
+     "n": 56,
+     "mean_net1": -0.08705999891070812,
+     "mean_gross": 0.022942618507018713
+    },
+    "DOGEUSDT": {
+     "n": 65,
+     "mean_net1": -0.23931496565784402,
+     "mean_gross": -0.14950699201992063
+    },
+    "LTCUSDT": {
+     "n": 71,
+     "mean_net1": -0.11495088854495393,
+     "mean_gross": -1.0303099323946021e-05
+    },
+    "LINKUSDT": {
+     "n": 70,
+     "mean_net1": 0.012187558042517607,
+     "mean_gross": 0.12580859524586177
+    },
+    "DOTUSDT": {
+     "n": 64,
+     "mean_net1": -0.027269752117539094,
+     "mean_gross": 0.07984272849936129
+    },
+    "TRXUSDT": {
+     "n": 70,
+     "mean_net1": -0.09296845657237571,
+     "mean_gross": 0.171601129640342
+    },
+    "BCHUSDT": {
+     "n": 87,
+     "mean_net1": -0.046143616386276634,
+     "mean_gross": 0.04959628461972122
+    },
+    "ETCUSDT": {
+     "n": 76,
+     "mean_net1": -0.04008080691722839,
+     "mean_gross": 0.07441763380115832
+    },
+    "XLMUSDT": {
+     "n": 60,
+     "mean_net1": -0.21624644274655613,
+     "mean_gross": -0.10655616805404075
+    },
+    "ATOMUSDT": {
+     "n": 53,
+     "mean_net1": 0.00455007926086367,
+     "mean_gross": 0.10172600399735296
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 3,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 3,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    4,
+    900,
+    4
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 91,
+   "n_matched": 826,
+   "gross": [
+    0.06252712127025728,
+    -0.03595686767145976,
+    0.15741157129061523
+   ],
+   "net1": [
+    -0.06260569619270312,
+    -0.16176381338412968,
+    0.03605433436797619
+   ],
+   "net2": [
+    -0.1877385136556635,
+    -0.29186358824022757,
+    -0.07605715363955232
+   ],
+   "diff1": [
+    0.09550814801697949,
+    -0.01461877704676062,
+    0.20065675710980357
+   ],
+   "diff2": [
+    0.13039549629398375,
+    0.022793616703112397,
+    0.23299947598714804
+   ],
+   "diff_gross": [
+    0.060620799739975216,
+    -0.044338632986195343,
+    0.1656229056990542
+   ],
+   "mean_cost_r1": 0.1251328174629604,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "wolfe",
+   "version": "p1-wolfe-v1",
+   "tf": "H1",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": 8,
+    "XRPUSDT": 10,
+    "ADAUSDT": 5,
+    "DOGEUSDT": 8,
+    "LTCUSDT": 10,
+    "LINKUSDT": 5,
+    "DOTUSDT": 8,
+    "TRXUSDT": 8,
+    "BCHUSDT": 5,
+    "ETCUSDT": 5,
+    "XLMUSDT": 5,
+    "ATOMUSDT": 5
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 528,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 33,
+     "mean_net1": -0.03112350721320059,
+     "mean_gross": 0.16564887158426025
+    },
+    "XRPUSDT": {
+     "n": 20,
+     "mean_net1": -0.42705100572329924,
+     "mean_gross": -0.3289143218530306
+    },
+    "ADAUSDT": {
+     "n": 48,
+     "mean_net1": 0.009551592673111916,
+     "mean_gross": 0.15637582318701176
+    },
+    "DOGEUSDT": {
+     "n": 35,
+     "mean_net1": 0.09836246875831837,
+     "mean_gross": 0.20441530876062775
+    },
+    "LTCUSDT": {
+     "n": 27,
+     "mean_net1": 0.4098218561587976,
+     "mean_gross": 0.5622713736628614
+    },
+    "LINKUSDT": {
+     "n": 73,
+     "mean_net1": -0.2273896625592118,
+     "mean_gross": -0.11075916415929038
+    },
+    "DOTUSDT": {
+     "n": 52,
+     "mean_net1": -0.1418945954181226,
+     "mean_gross": -0.027379459333106242
+    },
+    "TRXUSDT": {
+     "n": 21,
+     "mean_net1": -0.37614529864003343,
+     "mean_gross": -0.13594744327511368
+    },
+    "BCHUSDT": {
+     "n": 57,
+     "mean_net1": -0.07718755888653862,
+     "mean_gross": 0.06881267734179988
+    },
+    "ETCUSDT": {
+     "n": 35,
+     "mean_net1": -0.060820088013845655,
+     "mean_gross": 0.08919362826122795
+    },
+    "XLMUSDT": {
+     "n": 62,
+     "mean_net1": -0.3049924988740482,
+     "mean_gross": -0.146421362194461
+    },
+    "ATOMUSDT": {
+     "n": 65,
+     "mean_net1": -0.2331389450521193,
+     "mean_gross": -0.0885693651412714
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 3,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 3,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    6,
+    900,
+    3
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 103,
+   "n_matched": 528,
+   "gross": [
+    0.016240431748816314,
+    -0.12093461049703691,
+    0.15948504821223916
+   ],
+   "net1": [
+    -0.12702787647152486,
+    -0.2687860764327211,
+    0.0018525599039270508
+   ],
+   "net2": [
+    -0.27029618469186606,
+    -0.41128866057069413,
+    -0.13124948972778888
+   ],
+   "diff1": [
+    0.009301406582430434,
+    -0.11943190766784899,
+    0.1433759516413706
+   ],
+   "diff2": [
+    0.007321506658437553,
+    -0.12476236937363633,
+    0.13609233788351563
+   ],
+   "diff_gross": [
+    0.011281306506423302,
+    -0.1250806385378689,
+    0.14943573621706474
+   ],
+   "mean_cost_r1": 0.1432683082203412,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "wolfe",
+   "version": "p1-wolfe-v1",
+   "tf": "H4",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": 5,
+    "XRPUSDT": 5,
+    "ADAUSDT": 5,
+    "DOGEUSDT": 5,
+    "LTCUSDT": 5,
+    "LINKUSDT": 5,
+    "DOTUSDT": 5,
+    "TRXUSDT": 5,
+    "BCHUSDT": 5,
+    "ETCUSDT": 5,
+    "XLMUSDT": 5,
+    "ATOMUSDT": 5
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 135,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 11,
+     "mean_net1": -0.0306636224126737,
+     "mean_gross": 0.060738910594495994
+    },
+    "XRPUSDT": {
+     "n": 9,
+     "mean_net1": -0.7952033177384649,
+     "mean_gross": -0.7019798668759982
+    },
+    "ADAUSDT": {
+     "n": 12,
+     "mean_net1": -0.009912543275509056,
+     "mean_gross": 0.06526592458194673
+    },
+    "DOGEUSDT": {
+     "n": 16,
+     "mean_net1": -0.2676145134050255,
+     "mean_gross": -0.20338552603241272
+    },
+    "LTCUSDT": {
+     "n": 8,
+     "mean_net1": 0.9056144677749729,
+     "mean_gross": 0.9823902082351123
+    },
+    "LINKUSDT": {
+     "n": 17,
+     "mean_net1": 0.0977867128472569,
+     "mean_gross": 0.14918754700550116
+    },
+    "DOTUSDT": {
+     "n": 14,
+     "mean_net1": -0.32504292964417997,
+     "mean_gross": -0.2546552029980257
+    },
+    "TRXUSDT": {
+     "n": 8,
+     "mean_net1": 0.18334216226887384,
+     "mean_gross": 0.37535896357136966
+    },
+    "BCHUSDT": {
+     "n": 6,
+     "mean_net1": -0.19525392913587084,
+     "mean_gross": -0.13622693967344565
+    },
+    "ETCUSDT": {
+     "n": 11,
+     "mean_net1": -0.32363514164612917,
+     "mean_gross": -0.2583091271390777
+    },
+    "XLMUSDT": {
+     "n": 12,
+     "mean_net1": -0.021014946119864302,
+     "mean_gross": 0.0626484323066487
+    },
+    "ATOMUSDT": {
+     "n": 11,
+     "mean_net1": -0.27767068251337185,
+     "mean_gross": -0.21031644450225162
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 3,
+   "assets_n20": 0,
+   "assets_n20_net1_positive": 0,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    6,
+    900,
+    4
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 63,
+   "n_matched": 135,
+   "gross": [
+    -0.025986081583127922,
+    -0.295065246148724,
+    0.26401391465473584
+   ],
+   "net1": [
+    -0.1045152095573674,
+    -0.36033800637721347,
+    0.18704635199217026
+   ],
+   "net2": [
+    -0.1830443375316069,
+    -0.42716608721424326,
+    0.11669681346154177
+   ],
+   "diff1": [
+    0.026000182131662046,
+    -0.22990701475864783,
+    0.2870647319984016
+   ],
+   "diff2": [
+    0.020283736695157466,
+    -0.2291870827409426,
+    0.2937845120389392
+   ],
+   "diff_gross": [
+    0.03171662756816664,
+    -0.21205904670163012,
+    0.29984196676569685
+   ],
+   "mean_cost_r1": 0.07852912797423947,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "elliott",
+   "version": "p1-elliott-v1",
+   "tf": "H1",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": 8,
+    "XRPUSDT": 8,
+    "ADAUSDT": 8,
+    "DOGEUSDT": 8,
+    "LTCUSDT": 8,
+    "LINKUSDT": 8,
+    "DOTUSDT": 8,
+    "TRXUSDT": 8,
+    "BCHUSDT": 8,
+    "ETCUSDT": 8,
+    "XLMUSDT": 8,
+    "ATOMUSDT": 8
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 2156,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 173,
+     "mean_net1": -0.0840804671379136,
+     "mean_gross": 0.0630271271475984
+    },
+    "XRPUSDT": {
+     "n": 151,
+     "mean_net1": -0.04943067961768983,
+     "mean_gross": 0.04808221244520681
+    },
+    "ADAUSDT": {
+     "n": 195,
+     "mean_net1": -0.11900603541835102,
+     "mean_gross": -0.04134648218187003
+    },
+    "DOGEUSDT": {
+     "n": 186,
+     "mean_net1": 0.005839713213774018,
+     "mean_gross": 0.09088714286102327
+    },
+    "LTCUSDT": {
+     "n": 184,
+     "mean_net1": -0.3172446710269007,
+     "mean_gross": -0.21314405561876595
+    },
+    "LINKUSDT": {
+     "n": 189,
+     "mean_net1": -0.0808887522796346,
+     "mean_gross": 0.0029480492315520014
+    },
+    "DOTUSDT": {
+     "n": 199,
+     "mean_net1": -0.10513483289235215,
+     "mean_gross": -0.015365290129829156
+    },
+    "TRXUSDT": {
+     "n": 184,
+     "mean_net1": -0.06907740197084279,
+     "mean_gross": 0.15046632171720475
+    },
+    "BCHUSDT": {
+     "n": 171,
+     "mean_net1": -0.29290463398156724,
+     "mean_gross": -0.2098651086168063
+    },
+    "ETCUSDT": {
+     "n": 179,
+     "mean_net1": -0.04030634570387281,
+     "mean_gross": 0.05103795905837708
+    },
+    "XLMUSDT": {
+     "n": 164,
+     "mean_net1": -0.03993422379941877,
+     "mean_gross": 0.05857484968318763
+    },
+    "ATOMUSDT": {
+     "n": 181,
+     "mean_net1": -0.25048805200105606,
+     "mean_gross": -0.1518224269077701
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 1,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 1,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    7,
+    900,
+    3
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 105,
+   "n_matched": 2156,
+   "gross": [
+    -0.014680605598701999,
+    -0.08436379662632237,
+    0.05916315300611033
+   ],
+   "net1": [
+    -0.12087759250978548,
+    -0.1897021832648324,
+    -0.04854282209745854
+   ],
+   "net2": [
+    -0.22707457942086903,
+    -0.29439255556638894,
+    -0.15243122983831542
+   ],
+   "diff1": [
+    -0.03716196423440204,
+    -0.10745624257895191,
+    0.03750411585204489
+   ],
+   "diff2": [
+    -0.03757303700614183,
+    -0.10957184120884446,
+    0.03517170350268554
+   ],
+   "diff_gross": [
+    -0.03675089146266224,
+    -0.10826228629527669,
+    0.0339617524255123
+   ],
+   "mean_cost_r1": 0.10619698691108352,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "elliott",
+   "version": "p1-elliott-v1",
+   "tf": "H4",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": 8,
+    "XRPUSDT": 8,
+    "ADAUSDT": 8,
+    "DOGEUSDT": 8,
+    "LTCUSDT": 8,
+    "LINKUSDT": 8,
+    "DOTUSDT": 8,
+    "TRXUSDT": 8,
+    "BCHUSDT": 8,
+    "ETCUSDT": 8,
+    "XLMUSDT": 8,
+    "ATOMUSDT": 8
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 552,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 42,
+     "mean_net1": -0.05358391927138235,
+     "mean_gross": 0.03303990785858521
+    },
+    "XRPUSDT": {
+     "n": 48,
+     "mean_net1": 0.08216806269835693,
+     "mean_gross": 0.12343139902471163
+    },
+    "ADAUSDT": {
+     "n": 52,
+     "mean_net1": -0.051443592851253064,
+     "mean_gross": -0.01532129990266093
+    },
+    "DOGEUSDT": {
+     "n": 40,
+     "mean_net1": 0.2778151064745122,
+     "mean_gross": 0.31239349607080025
+    },
+    "LTCUSDT": {
+     "n": 37,
+     "mean_net1": -0.45560148269359196,
+     "mean_gross": -0.4073693126577888
+    },
+    "LINKUSDT": {
+     "n": 50,
+     "mean_net1": -0.06479095320977032,
+     "mean_gross": -0.032629964492845435
+    },
+    "DOTUSDT": {
+     "n": 50,
+     "mean_net1": -0.14293781261978275,
+     "mean_gross": -0.10927641858272195
+    },
+    "TRXUSDT": {
+     "n": 44,
+     "mean_net1": 0.588555565617564,
+     "mean_gross": 0.7076098253223633
+    },
+    "BCHUSDT": {
+     "n": 35,
+     "mean_net1": -0.14743463946803267,
+     "mean_gross": -0.10514131179984389
+    },
+    "ETCUSDT": {
+     "n": 45,
+     "mean_net1": 0.21910472433632325,
+     "mean_gross": 0.25689320456511533
+    },
+    "XLMUSDT": {
+     "n": 53,
+     "mean_net1": -0.02925336984776596,
+     "mean_gross": 0.06996138844562917
+    },
+    "ATOMUSDT": {
+     "n": 56,
+     "mean_net1": -0.09989181041570161,
+     "mean_gross": -0.055832076833794285
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 4,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 4,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    7,
+    900,
+    4
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 101,
+   "n_matched": 552,
+   "gross": [
+    0.06601425670392994,
+    -0.08416505561590046,
+    0.22389118894448878
+   ],
+   "net1": [
+    0.011483626440965903,
+    -0.13278811496666248,
+    0.17519325130755986
+   ],
+   "net2": [
+    -0.04304700382199812,
+    -0.19252004650390356,
+    0.11740592460281657
+   ],
+   "diff1": [
+    0.04533676595165102,
+    -0.10740024412511581,
+    0.19326872591672997
+   ],
+   "diff2": [
+    0.043159439503914654,
+    -0.10180992318541772,
+    0.1959385091569867
+   ],
+   "diff_gross": [
+    0.04751409239938736,
+    -0.0989650136001434,
+    0.2102277882734588
+   ],
+   "mean_cost_r1": 0.054530630262964036,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net x1 lower bound <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "trend_pullback",
+   "version": "p1-strat-v1",
+   "tf": "H1",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": "v1",
+    "XRPUSDT": "v1",
+    "ADAUSDT": "v1",
+    "DOGEUSDT": "v1",
+    "LTCUSDT": "v1",
+    "LINKUSDT": "v1",
+    "DOTUSDT": "v1",
+    "TRXUSDT": "v1",
+    "BCHUSDT": "v1",
+    "ETCUSDT": "v1",
+    "XLMUSDT": "v1",
+    "ATOMUSDT": "v1"
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 640,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 54,
+     "mean_net1": -0.05510604042571105,
+     "mean_gross": 0.0925838142305189
+    },
+    "XRPUSDT": {
+     "n": 49,
+     "mean_net1": 0.004687502359767004,
+     "mean_gross": 0.12441052203864929
+    },
+    "ADAUSDT": {
+     "n": 49,
+     "mean_net1": -0.20062551607810672,
+     "mean_gross": -0.11140130365704153
+    },
+    "DOGEUSDT": {
+     "n": 53,
+     "mean_net1": 0.06172924504227791,
+     "mean_gross": 0.14506141015223833
+    },
+    "LTCUSDT": {
+     "n": 54,
+     "mean_net1": -0.38410848892029387,
+     "mean_gross": -0.27174582507260475
+    },
+    "LINKUSDT": {
+     "n": 63,
+     "mean_net1": -0.45041688413332154,
+     "mean_gross": -0.3778732007798648
+    },
+    "DOTUSDT": {
+     "n": 50,
+     "mean_net1": -0.13744179515575877,
+     "mean_gross": -0.05220910957515488
+    },
+    "TRXUSDT": {
+     "n": 53,
+     "mean_net1": 0.07767955497874829,
+     "mean_gross": 0.3052040395055961
+    },
+    "BCHUSDT": {
+     "n": 62,
+     "mean_net1": -0.260117285862467,
+     "mean_gross": -0.16151537874371655
+    },
+    "ETCUSDT": {
+     "n": 52,
+     "mean_net1": -0.18138001999240994,
+     "mean_gross": -0.08958914692354952
+    },
+    "XLMUSDT": {
+     "n": 54,
+     "mean_net1": 0.051107905493827405,
+     "mean_gross": 0.16106095884614524
+    },
+    "ATOMUSDT": {
+     "n": 47,
+     "mean_net1": -0.4337160294318524,
+     "mean_gross": -0.3352490161097491
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 4,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 4,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    10,
+    900,
+    3
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 104,
+   "n_matched": 640,
+   "gross": [
+    -0.052065150441248785,
+    -0.160305021847051,
+    0.05300724587093224
+   ],
+   "net1": [
+    -0.16306577119322557,
+    -0.2652896255342119,
+    -0.05913835974461353
+   ],
+   "net2": [
+    -0.2740663919452023,
+    -0.374232091954635,
+    -0.17010849074218354
+   ],
+   "diff1": [
+    -0.0669777374350111,
+    -0.1730144324917529,
+    0.03529549245691886
+   ],
+   "diff2": [
+    -0.06243637746339472,
+    -0.17340139183230757,
+    0.03954942652472984
+   ],
+   "diff_gross": [
+    -0.0715190974066275,
+    -0.17485161512421532,
+    0.03286580855958462
+   ],
+   "mean_cost_r1": 0.11100062075197678,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "trend_pullback",
+   "version": "p1-strat-v1",
+   "tf": "H4",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": "v1",
+    "XRPUSDT": "v1",
+    "ADAUSDT": "v1",
+    "DOGEUSDT": "v1",
+    "LTCUSDT": "v1",
+    "LINKUSDT": "v1",
+    "DOTUSDT": "v1",
+    "TRXUSDT": "v1",
+    "BCHUSDT": "v1",
+    "ETCUSDT": "v1",
+    "XLMUSDT": "v1",
+    "ATOMUSDT": "v1"
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 176,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 18,
+     "mean_net1": -0.16770382428701933,
+     "mean_gross": -0.08974098935378046
+    },
+    "XRPUSDT": {
+     "n": 15,
+     "mean_net1": -0.47413196204757224,
+     "mean_gross": -0.43099600158247164
+    },
+    "ADAUSDT": {
+     "n": 15,
+     "mean_net1": 0.026126063999498742,
+     "mean_gross": 0.06665737551842783
+    },
+    "DOGEUSDT": {
+     "n": 17,
+     "mean_net1": 0.22473666532227776,
+     "mean_gross": 0.2783226655083279
+    },
+    "LTCUSDT": {
+     "n": 14,
+     "mean_net1": -0.49153403715766475,
+     "mean_gross": -0.4442221590141647
+    },
+    "LINKUSDT": {
+     "n": 17,
+     "mean_net1": -0.007611509749215643,
+     "mean_gross": 0.03406482619385869
+    },
+    "DOTUSDT": {
+     "n": 12,
+     "mean_net1": -0.47581866854125215,
+     "mean_gross": -0.43696346185382207
+    },
+    "TRXUSDT": {
+     "n": 8,
+     "mean_net1": -0.6544248508154558,
+     "mean_gross": -0.5685012832217
+    },
+    "BCHUSDT": {
+     "n": 23,
+     "mean_net1": -0.14332586766726735,
+     "mean_gross": -0.10626307787935406
+    },
+    "ETCUSDT": {
+     "n": 13,
+     "mean_net1": -0.2432989575360375,
+     "mean_gross": -0.1938673443980342
+    },
+    "XLMUSDT": {
+     "n": 10,
+     "mean_net1": -0.05836724151484509,
+     "mean_gross": -0.007836613115732204
+    },
+    "ATOMUSDT": {
+     "n": 14,
+     "mean_net1": -0.34346018836197106,
+     "mean_gross": -0.295674987283644
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 2,
+   "assets_n20": 1,
+   "assets_n20_net1_positive": 0,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    10,
+    900,
+    4
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 65,
+   "n_matched": 176,
+   "gross": [
+    -0.153196898273507,
+    -0.3213767526871316,
+    0.022617222192851994
+   ],
+   "net1": [
+    -0.20298764470967645,
+    -0.3628539042392783,
+    -0.02452582645980831
+   ],
+   "net2": [
+    -0.25277839114584594,
+    -0.4186540987713984,
+    -0.0714095544593894
+   ],
+   "diff1": [
+    -0.158974164182617,
+    -0.3191276956108401,
+    0.018327043230739783
+   ],
+   "diff2": [
+    -0.1579044970664609,
+    -0.3104078426657855,
+    0.017009569713636992
+   ],
+   "diff_gross": [
+    -0.16004383129877314,
+    -0.31572132782498785,
+    0.008400953421505751
+   ],
+   "mean_cost_r1": 0.04979074643616948,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "asia_sweep",
+   "version": "p1-strat-v1",
+   "tf": "H1",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": "v1",
+    "XRPUSDT": "v1",
+    "ADAUSDT": "v1",
+    "DOGEUSDT": "v1",
+    "LTCUSDT": "v1",
+    "LINKUSDT": "v1",
+    "DOTUSDT": "v1",
+    "TRXUSDT": "v1",
+    "BCHUSDT": "v1",
+    "ETCUSDT": "v1",
+    "XLMUSDT": "v1",
+    "ATOMUSDT": "v1"
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 1967,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 145,
+     "mean_net1": -0.5143844375465166,
+     "mean_gross": -0.03694814225261214
+    },
+    "XRPUSDT": {
+     "n": 185,
+     "mean_net1": -0.47912669213951464,
+     "mean_gross": -0.10014373921908311
+    },
+    "ADAUSDT": {
+     "n": 160,
+     "mean_net1": -0.35986595885448636,
+     "mean_gross": -0.05406778060000461
+    },
+    "DOGEUSDT": {
+     "n": 156,
+     "mean_net1": -0.06599084642955602,
+     "mean_gross": 0.2246235038115757
+    },
+    "LTCUSDT": {
+     "n": 155,
+     "mean_net1": -0.1458995591170984,
+     "mean_gross": 0.20793338603815992
+    },
+    "LINKUSDT": {
+     "n": 197,
+     "mean_net1": -0.2388415915429274,
+     "mean_gross": 0.04033687801264097
+    },
+    "DOTUSDT": {
+     "n": 188,
+     "mean_net1": -0.3269963384895768,
+     "mean_gross": -0.021568474593847
+    },
+    "TRXUSDT": {
+     "n": 166,
+     "mean_net1": -0.9000313244625595,
+     "mean_gross": -0.12825335837864618
+    },
+    "BCHUSDT": {
+     "n": 154,
+     "mean_net1": -0.3017586520858659,
+     "mean_gross": 0.009123521250726479
+    },
+    "ETCUSDT": {
+     "n": 133,
+     "mean_net1": -0.2922487108724979,
+     "mean_gross": 0.038424997740327364
+    },
+    "XLMUSDT": {
+     "n": 157,
+     "mean_net1": -0.47675088925368336,
+     "mean_gross": -0.13063192861333717
+    },
+    "ATOMUSDT": {
+     "n": 171,
+     "mean_net1": -0.23686592904759832,
+     "mean_gross": 0.08018714065405202
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 0,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 0,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    11,
+    900,
+    3
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 105,
+   "n_matched": 1967,
+   "gross": [
+    0.008670967787481885,
+    -0.08672878864975093,
+    0.11148091473382273
+   ],
+   "net1": [
+    -0.3621443406664714,
+    -0.46901323098768466,
+    -0.2514391379150979
+   ],
+   "net2": [
+    -0.7329596491204246,
+    -0.8452104694204078,
+    -0.6168083583416453
+   ],
+   "diff1": [
+    0.02970654208179479,
+    -0.07536208273396629,
+    0.13197180730170627
+   ],
+   "diff2": [
+    0.009235278674601043,
+    -0.09739902279289057,
+    0.11825261240367091
+   ],
+   "diff_gross": [
+    0.05017780548898853,
+    -0.05179303306560311,
+    0.15880205767732586
+   ],
+   "mean_cost_r1": 0.37081530845395316,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "break_retest",
+   "version": "p1-strat-v1",
+   "tf": "H1",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": "v1",
+    "XRPUSDT": "v1",
+    "ADAUSDT": "v1",
+    "DOGEUSDT": "v1",
+    "LTCUSDT": "v1",
+    "LINKUSDT": "v1",
+    "DOTUSDT": "v1",
+    "TRXUSDT": "v1",
+    "BCHUSDT": "v1",
+    "ETCUSDT": "v1",
+    "XLMUSDT": "v1",
+    "ATOMUSDT": "v1"
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 2603,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 220,
+     "mean_net1": -0.397564734734593,
+     "mean_gross": -0.015737592939524637
+    },
+    "XRPUSDT": {
+     "n": 210,
+     "mean_net1": -0.2545006070850492,
+     "mean_gross": 0.0665909769075364
+    },
+    "ADAUSDT": {
+     "n": 234,
+     "mean_net1": -0.0440568826206254,
+     "mean_gross": 0.19145043176024046
+    },
+    "DOGEUSDT": {
+     "n": 221,
+     "mean_net1": -0.0635315832489254,
+     "mean_gross": 0.16145448764011894
+    },
+    "LTCUSDT": {
+     "n": 223,
+     "mean_net1": -0.4600407400594967,
+     "mean_gross": -0.19396254271822863
+    },
+    "LINKUSDT": {
+     "n": 218,
+     "mean_net1": -0.16790037786682063,
+     "mean_gross": 0.029628118784667177
+    },
+    "DOTUSDT": {
+     "n": 240,
+     "mean_net1": -0.1400263383473764,
+     "mean_gross": 0.08979175326671834
+    },
+    "TRXUSDT": {
+     "n": 133,
+     "mean_net1": -0.7013161348920269,
+     "mean_gross": -0.13492842229113056
+    },
+    "BCHUSDT": {
+     "n": 219,
+     "mean_net1": -0.1840370610446987,
+     "mean_gross": 0.04505013890460673
+    },
+    "ETCUSDT": {
+     "n": 222,
+     "mean_net1": -0.05739704016496353,
+     "mean_gross": 0.18734225128306037
+    },
+    "XLMUSDT": {
+     "n": 245,
+     "mean_net1": -0.204621402243958,
+     "mean_gross": 0.06093679262800481
+    },
+    "ATOMUSDT": {
+     "n": 218,
+     "mean_net1": -0.2970602567570035,
+     "mean_gross": -0.05781152555416
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 0,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 0,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    12,
+    900,
+    3
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 105,
+   "n_matched": 2603,
+   "gross": [
+    0.04287171064941869,
+    -0.028357702905422624,
+    0.1150069117774905
+   ],
+   "net1": [
+    -0.23022264038461837,
+    -0.2983940623994057,
+    -0.1574566446739447
+   ],
+   "net2": [
+    -0.5033169914186554,
+    -0.5837930785677911,
+    -0.42429088245195445
+   ],
+   "diff1": [
+    0.029207721408756764,
+    -0.04201034757175375,
+    0.10485289426348803
+   ],
+   "diff2": [
+    0.02103899396948877,
+    -0.052386343365620786,
+    0.08993794350948248
+   ],
+   "diff_gross": [
+    0.03737644884802477,
+    -0.03384772042463241,
+    0.1063349905471771
+   ],
+   "mean_cost_r1": 0.273094351034037,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "break_retest",
+   "version": "p1-strat-v1",
+   "tf": "H4",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": "v1",
+    "XRPUSDT": "v1",
+    "ADAUSDT": "v1",
+    "DOGEUSDT": "v1",
+    "LTCUSDT": "v1",
+    "LINKUSDT": "v1",
+    "DOTUSDT": "v1",
+    "TRXUSDT": "v1",
+    "BCHUSDT": "v1",
+    "ETCUSDT": "v1",
+    "XLMUSDT": "v1",
+    "ATOMUSDT": "v1"
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 500,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 43,
+     "mean_net1": -0.1730244858079856,
+     "mean_gross": 0.026615529965913286
+    },
+    "XRPUSDT": {
+     "n": 33,
+     "mean_net1": -0.10751267194241773,
+     "mean_gross": 0.02794694228769546
+    },
+    "ADAUSDT": {
+     "n": 60,
+     "mean_net1": 0.178291665236307,
+     "mean_gross": 0.2919656812075864
+    },
+    "DOGEUSDT": {
+     "n": 38,
+     "mean_net1": -0.5053194074791673,
+     "mean_gross": -0.3906682318750693
+    },
+    "LTCUSDT": {
+     "n": 41,
+     "mean_net1": -0.15522964544406476,
+     "mean_gross": -0.03125960164774103
+    },
+    "LINKUSDT": {
+     "n": 32,
+     "mean_net1": -0.10958006048018368,
+     "mean_gross": -0.011082293459352577
+    },
+    "DOTUSDT": {
+     "n": 37,
+     "mean_net1": -0.1737037267169518,
+     "mean_gross": -0.06299202643412838
+    },
+    "TRXUSDT": {
+     "n": 44,
+     "mean_net1": -0.6204595121145231,
+     "mean_gross": -0.362310068600947
+    },
+    "BCHUSDT": {
+     "n": 50,
+     "mean_net1": 0.12708798242190666,
+     "mean_gross": 0.23711402459191772
+    },
+    "ETCUSDT": {
+     "n": 37,
+     "mean_net1": -0.1066723221926421,
+     "mean_gross": 0.011321007860095761
+    },
+    "XLMUSDT": {
+     "n": 38,
+     "mean_net1": 0.3947796347195746,
+     "mean_gross": 0.5184256316413116
+    },
+    "ATOMUSDT": {
+     "n": 47,
+     "mean_net1": 0.22908166211533848,
+     "mean_gross": 0.3358063772451722
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 4,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 4,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    12,
+    900,
+    4
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 100,
+   "n_matched": 500,
+   "gross": [
+    0.06517658428756411,
+    -0.10223599085535387,
+    0.23628507552651848
+   ],
+   "net1": [
+    -0.06982971003055906,
+    -0.22950149409783474,
+    0.09988941956206655
+   ],
+   "net2": [
+    -0.20483600434868232,
+    -0.3619302424429048,
+    -0.04620527553940934
+   ],
+   "diff1": [
+    0.07520475584170137,
+    -0.085570508079528,
+    0.24890028971152367
+   ],
+   "diff2": [
+    0.07188025544941716,
+    -0.09389167614561864,
+    0.2468007145659008
+   ],
+   "diff_gross": [
+    0.07852925623398556,
+    -0.08428671740825916,
+    0.2381252845671268
+   ],
+   "mean_cost_r1": 0.1350062943181232,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "smc_ob_v1",
+   "version": "p1-strat-v1",
+   "tf": "H1",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": "v1",
+    "XRPUSDT": "v1",
+    "ADAUSDT": "v1",
+    "DOGEUSDT": "v1",
+    "LTCUSDT": "v1",
+    "LINKUSDT": "v1",
+    "DOTUSDT": "v1",
+    "TRXUSDT": "v1",
+    "BCHUSDT": "v1",
+    "ETCUSDT": "v1",
+    "XLMUSDT": "v1",
+    "ATOMUSDT": "v1"
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 2844,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 242,
+     "mean_net1": -0.47031056143450467,
+     "mean_gross": -0.19125777363378677
+    },
+    "XRPUSDT": {
+     "n": 262,
+     "mean_net1": -0.17576426575417856,
+     "mean_gross": 0.05074868929000806
+    },
+    "ADAUSDT": {
+     "n": 224,
+     "mean_net1": -0.1442162019079849,
+     "mean_gross": 0.02925192056165667
+    },
+    "DOGEUSDT": {
+     "n": 255,
+     "mean_net1": -0.2305626637246163,
+     "mean_gross": -0.06661821873367314
+    },
+    "LTCUSDT": {
+     "n": 235,
+     "mean_net1": -0.3017257359374051,
+     "mean_gross": -0.08331682580678572
+    },
+    "LINKUSDT": {
+     "n": 243,
+     "mean_net1": -0.15782134407049447,
+     "mean_gross": -0.0018926496932727757
+    },
+    "DOTUSDT": {
+     "n": 247,
+     "mean_net1": -0.06742602509470225,
+     "mean_gross": 0.10259753921046842
+    },
+    "TRXUSDT": {
+     "n": 184,
+     "mean_net1": -0.598286976270615,
+     "mean_gross": -0.1630101341715184
+    },
+    "BCHUSDT": {
+     "n": 210,
+     "mean_net1": -0.22825931584043063,
+     "mean_gross": -0.04060541983277104
+    },
+    "ETCUSDT": {
+     "n": 248,
+     "mean_net1": -0.3075162115461466,
+     "mean_gross": -0.11155237981448766
+    },
+    "XLMUSDT": {
+     "n": 242,
+     "mean_net1": -0.30030463154583403,
+     "mean_gross": -0.09393296084693412
+    },
+    "ATOMUSDT": {
+     "n": 252,
+     "mean_net1": -0.2454682887093225,
+     "mean_gross": -0.07133109121064989
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 0,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 0,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    14,
+    900,
+    3
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 105,
+   "n_matched": 2844,
+   "gross": [
+    -0.050989599334817226,
+    -0.11033400561287071,
+    0.014651759726328779
+   ],
+   "net1": [
+    -0.2621971430159253,
+    -0.3261667379399723,
+    -0.19492087963634977
+   ],
+   "net2": [
+    -0.4734046866970334,
+    -0.546774985653162,
+    -0.40391575134940866
+   ],
+   "diff1": [
+    -0.051102901927967376,
+    -0.11399812955225835,
+    0.012696634429158743
+   ],
+   "diff2": [
+    -0.04965489027267832,
+    -0.11584864955801527,
+    0.020420308155278826
+   ],
+   "diff_gross": [
+    -0.052550913583256434,
+    -0.11584820774866779,
+    0.01287832624671198
+   ],
+   "mean_cost_r1": 0.2112075436811081,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "smc_ob_v2",
+   "version": "p1-strat-v1",
+   "tf": "H1",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": "v2",
+    "XRPUSDT": "v2",
+    "ADAUSDT": "v2",
+    "DOGEUSDT": "v2",
+    "LTCUSDT": "v2",
+    "LINKUSDT": "v2",
+    "DOTUSDT": "v2",
+    "TRXUSDT": "v2",
+    "BCHUSDT": "v2",
+    "ETCUSDT": "v2",
+    "XLMUSDT": "v2",
+    "ATOMUSDT": "v2"
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 1322,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 125,
+     "mean_net1": -0.30745539189496846,
+     "mean_gross": -0.1238707767210712
+    },
+    "XRPUSDT": {
+     "n": 113,
+     "mean_net1": -0.3013964318306933,
+     "mean_gross": -0.14465998210607847
+    },
+    "ADAUSDT": {
+     "n": 108,
+     "mean_net1": -0.09888920099778928,
+     "mean_gross": 0.022272664094262783
+    },
+    "DOGEUSDT": {
+     "n": 115,
+     "mean_net1": -0.20148590777025036,
+     "mean_gross": -0.09662995327611082
+    },
+    "LTCUSDT": {
+     "n": 130,
+     "mean_net1": -0.3305037157017331,
+     "mean_gross": -0.19159622500921344
+    },
+    "LINKUSDT": {
+     "n": 113,
+     "mean_net1": -0.26532769664868133,
+     "mean_gross": -0.16572453406426993
+    },
+    "DOTUSDT": {
+     "n": 114,
+     "mean_net1": -0.16777538256534966,
+     "mean_gross": -0.059432102347489635
+    },
+    "TRXUSDT": {
+     "n": 71,
+     "mean_net1": 0.121447011342855,
+     "mean_gross": 0.3824777691813806
+    },
+    "BCHUSDT": {
+     "n": 94,
+     "mean_net1": -0.24969635958253578,
+     "mean_gross": -0.1352537707642635
+    },
+    "ETCUSDT": {
+     "n": 102,
+     "mean_net1": -0.21919392206599544,
+     "mean_gross": -0.09960639147270504
+    },
+    "XLMUSDT": {
+     "n": 121,
+     "mean_net1": -0.13785099949913115,
+     "mean_gross": -0.006067060572584651
+    },
+    "ATOMUSDT": {
+     "n": 116,
+     "mean_net1": 0.14334606173388947,
+     "mean_gross": 0.26648976196983637
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 2,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 2,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    15,
+    900,
+    3
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 105,
+   "n_matched": 1322,
+   "gross": [
+    -0.04272779875319787,
+    -0.15818145753621404,
+    0.07385335330011043
+   ],
+   "net1": [
+    -0.178269945600958,
+    -0.28901577712386856,
+    -0.06410312352204058
+   ],
+   "net2": [
+    -0.3138120924487181,
+    -0.4231216312985493,
+    -0.19589685982576133
+   ],
+   "diff1": [
+    -0.057264911401227685,
+    -0.16492618803338224,
+    0.05867680888021347
+   ],
+   "diff2": [
+    -0.061213047534976014,
+    -0.1750261394718982,
+    0.05601891968092462
+   ],
+   "diff_gross": [
+    -0.053316775267479376,
+    -0.16667648544142694,
+    0.05939092111361731
+   ],
+   "mean_cost_r1": 0.13554214684776011,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  },
+  {
+   "study": "range_revert_v2",
+   "version": "p1-strat-v1",
+   "tf": "H1",
+   "assets_failed": [],
+   "selected": {
+    "BNBUSDT": "v2",
+    "XRPUSDT": "v2",
+    "ADAUSDT": "v2",
+    "DOGEUSDT": "v2",
+    "LTCUSDT": "v2",
+    "LINKUSDT": "v2",
+    "DOTUSDT": "v2",
+    "TRXUSDT": "v2",
+    "BCHUSDT": "v2",
+    "ETCUSDT": "v2",
+    "XLMUSDT": "v2",
+    "ATOMUSDT": "v2"
+   },
+   "assets": [
+    "BNBUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LTCUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "TRXUSDT",
+    "BCHUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+   ],
+   "n_assets": 12,
+   "n": 1266,
+   "per_asset": {
+    "BNBUSDT": {
+     "n": 109,
+     "mean_net1": -0.08471568725158646,
+     "mean_gross": 0.13375737597893617
+    },
+    "XRPUSDT": {
+     "n": 88,
+     "mean_net1": -0.08903434704069119,
+     "mean_gross": 0.0596342211653419
+    },
+    "ADAUSDT": {
+     "n": 138,
+     "mean_net1": -0.33072626658223697,
+     "mean_gross": -0.17654280071534922
+    },
+    "DOGEUSDT": {
+     "n": 108,
+     "mean_net1": -0.5563736944544844,
+     "mean_gross": -0.4031980669980835
+    },
+    "LTCUSDT": {
+     "n": 110,
+     "mean_net1": -0.2191411154399078,
+     "mean_gross": -0.03651089302968021
+    },
+    "LINKUSDT": {
+     "n": 87,
+     "mean_net1": -0.19898663028074204,
+     "mean_gross": -0.07078120262992675
+    },
+    "DOTUSDT": {
+     "n": 108,
+     "mean_net1": -0.5367052601146516,
+     "mean_gross": -0.3934627413802639
+    },
+    "TRXUSDT": {
+     "n": 74,
+     "mean_net1": -0.5163878867532663,
+     "mean_gross": -0.155413556845793
+    },
+    "BCHUSDT": {
+     "n": 104,
+     "mean_net1": -0.25343700353909043,
+     "mean_gross": -0.10809004173613797
+    },
+    "ETCUSDT": {
+     "n": 119,
+     "mean_net1": -0.2816701975308451,
+     "mean_gross": -0.1315886276754448
+    },
+    "XLMUSDT": {
+     "n": 117,
+     "mean_net1": -0.3591652864466443,
+     "mean_gross": -0.2005519054639361
+    },
+    "ATOMUSDT": {
+     "n": 104,
+     "mean_net1": -0.5147038036311936,
+     "mean_gross": -0.36581382788945555
+    }
+   },
+   "assets_with_a_trade": 12,
+   "assets_net1_positive": 0,
+   "assets_n20": 12,
+   "assets_n20_net1_positive": 0,
+   "cluster": "UTC week (Monday 00:00) across all pooled assets",
+   "seed": [
+    20261225,
+    13,
+    900,
+    3
+   ],
+   "bootstrap_resamples": 2000,
+   "n_weeks": 96,
+   "n_matched": 1266,
+   "gross": [
+    -0.15849865442472583,
+    -0.28883032006547665,
+    -0.015674226402643165
+   ],
+   "net1": [
+    -0.3284514877176246,
+    -0.452308301073519,
+    -0.18945611926639916
+   ],
+   "net2": [
+    -0.4984043210105234,
+    -0.6352534297216436,
+    -0.36249403763122195
+   ],
+   "diff1": [
+    -0.16277048512598005,
+    -0.2932863914904731,
+    -0.029071258205745357
+   ],
+   "diff2": [
+    -0.16274950848603587,
+    -0.29531173545244777,
+    -0.02326797750419471
+   ],
+   "diff_gross": [
+    -0.16279146176592424,
+    -0.2913685385623614,
+    -0.025901352694552
+   ],
+   "mean_cost_r1": 0.16995283329289881,
+   "verdict": {
+    "verdict": "NOT ROBUST",
+    "thin": false,
+    "why": "net mean R at cost x1 <= 0; net mean R at cost x2 <= 0; does not beat the random baseline (difference lower bound <= 0)"
+   },
+   "candidate_for_holdout": false
+  }
+ ]
+}
