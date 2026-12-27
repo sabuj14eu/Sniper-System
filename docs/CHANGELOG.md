@@ -24,7 +24,8 @@ and offered no way back. Not a fault of the data: the bars, the head line and th
 **Verified.** `tests/test_crypto_viewer_5305.py` (3) was written first and failed, then passed. The same browser steps
 after the change: hand-moved axis on ETHUSDT -> SOLUSDT drawn on 59-62; axis squeezed by hand -> Auto -> fitted again;
 phone size: the Auto button and the link are on the screen; the terminal's button lands on the chart page with its pair.
-**NOT SEEN:** the box and his phone.
+**NOT SEEN:** the box and his phone. Full suite in one process at `cd22575`: 3475 passed, 50 skipped, 1 failed — the
+standing `test_platform_5128` (the two of `test_audit_se01_5240` fail on a Saturday only; this run was a Sunday).
 
 **Asked by him in the same message, NOT built — each is his decision (OPEN TODAY):**
 - "Will you want make smc and FVG retest plan?" — the research of 26 Dec already tested the order-block retest (two
