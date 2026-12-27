@@ -14,7 +14,7 @@ section of `docs/OPEN_ITEMS.md` first; where they disagree with this page, they 
 | 5.302 | **Stock Hunter keeping rules** (`stockhunter/retention.py`); research P1d: NEGATIVE | YES, his U13 paste, 26 Dec |
 | 5.303 | keeping rules for Crypto Hunter's candidates / heartbeats and the webhook log's telemetry receipts | YES, his U15 paste, 27 Dec |
 | 5.304 | Any Asset Chart (`/crypto-hunter/viewer`): any Binance SPOT pair, display only, nothing stored | YES, his U15 paste, 27 Dec |
-| 5.305 | chart page: price scale back on automatic, Auto button, buttons to and from the terminal; ZigZag lines stay 48 h | merged on his word; **the U16 paste decides** |
+| 5.305 | chart page: price scale back on automatic, Auto button, buttons to and from the terminal; ZigZag lines stay 48 h | YES, his U16 paste, 27 Dec |
 
 Also done by him on the box: C1 (docker build cache cleared, about 100G free of 193G) and K7 (7 nightly dumps kept instead of 14).
 
