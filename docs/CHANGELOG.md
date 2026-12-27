@@ -24,7 +24,8 @@ and offered no way back. Not a fault of the data: the bars, the head line and th
 **Verified.** `tests/test_crypto_viewer_5305.py` (3) was written first and failed, then passed. The same browser steps
 after the change: hand-moved axis on ETHUSDT -> SOLUSDT drawn on 59-62; axis squeezed by hand -> Auto -> fitted again;
 phone size: the Auto button and the link are on the screen; the terminal's button lands on the chart page with its pair.
-**NOT SEEN:** the box and his phone. Full suite in one process: see the commit.
+**NOT SEEN:** the box and his phone. Full suite in one process at `abcb05b`: 3477 passed, 50 skipped, 1 failed — the
+standing `test_platform_5128` (the two of `test_audit_se01_5240` failed on Saturday 26 Dec and pass on a Sunday).
 
 **ZIGZAG — his words, the same day:** "Zig zag till now did not drow line entry, sl and tp1 or tp2", then "just littlet
 update ZigZag drew try to advance and after 1/2 days show entry line, sl,tp1 and tp2".
