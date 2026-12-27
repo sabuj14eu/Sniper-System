@@ -74,6 +74,10 @@ class CryptoHunterSettings(BaseSettings):
     deliver_every_s: int = 30
     candles_5m_retention_days: int = 60
     candles_15m_retention_days: int = 180
+    # v5.303 — the keeping rules (cryptohunter/retention.py). A candidate row that never became a signal is deleted
+    # after this many days; a row with a signal_id never is. Heartbeats: never a job's newest row. 0 = keep everything.
+    candidates_retention_days: int = 60
+    heartbeats_retention_days: int = 30
 
 
     @model_validator(mode="after")

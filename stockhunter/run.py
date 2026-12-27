@@ -93,7 +93,7 @@ def job_deliver(db, now, s) -> dict:
 
 def job_retention(db, now, s) -> dict:
     """v5.302 — the keeping rules (stockhunter/retention.py): old candidate rows that never became a signal, old
-    heartbeats. Once per trading evening, after the 5m bars. Its heartbeat says what was deleted."""
+    heartbeats. Once a day after 21:00 New York, after the 5m bars. Its heartbeat says what was deleted."""
     from stockhunter.health import heartbeat_finish, heartbeat_start
     from stockhunter.retention import run_retention
 

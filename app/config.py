@@ -135,6 +135,10 @@ class Settings(BaseSettings):
     # They are also ~1440 rows/symbol/day, so 1m ONLY is pruned beyond this
     # window. 0 disables pruning. Every other timeframe is kept forever.
     candle_1m_retention_days: int = 90
+    # v5.303 — webhook_logs: the four-key receipt written beside every TELEMETRY post (three endpoints,
+    # app/services/keeping.py) is deleted after this many days. No other endpoint's row is ever deleted:
+    # the signal and decision doors are the record. 0 disables.
+    webhook_telemetry_receipts_retention_days: int = 30
 
     session_ttl_hours: int = 24 * 14
     otp_ttl_minutes: int = 10

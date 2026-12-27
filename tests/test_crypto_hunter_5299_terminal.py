@@ -398,7 +398,9 @@ def test_the_read_models_only_read_and_no_engine_module_reads_them():
     for path in list((ROOT / "cryptohunter").rglob("*.py")) + list((ROOT / "app").rglob("*.py")) + list((ROOT / "agents").rglob("*.py")):
         if "terminal_studies" in path.read_text() or "terminal_panels" in path.read_text():
             users.append(str(path.relative_to(ROOT)))
-    assert users == ["app/routers/crypto_hunter.py"]                                                    # the terminal's own routes, and nobody else
+    # the terminal's own routes — and, since 5.304, the Any Asset Chart's read model: a second SCREEN, display only
+    # (`tests/test_crypto_viewer_5304.py` holds that it writes nothing and that no engine module knows it). No engine module.
+    assert sorted(users) == ["app/routers/crypto_hunter.py", "app/services/asset_viewer.py"]
 
 
 # ── the page ────────────────────────────────────────────────────────────

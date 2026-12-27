@@ -4,7 +4,7 @@ Shyam, 26 Dec 2026: "check data store and auto delete only for stockhunter other
 Measured on the box (15 Dec 2026): `sh_candidates` 2.3 GB, no keeping rule, about 88,000 rows a week (15 GB a year);
 `sh_bars` 2.3 GB, 5m bars already deleted at 400 days (his decision of 5 Nov 2026, not changed here).
 
-WHAT IS DELETED, once per trading evening, by the service's own loop:
+WHAT IS DELETED, once a day at the first loop turn after 21:00 New York (every day), by the service's own loop:
 - `sh_candidates`: a row older than `candidates_retention_days` (60) that NEVER BECAME A SIGNAL (`signal_id` is empty).
   These are the per-cycle evaluations of every symbol × family; no page or report reads one older than its report
   window (seven days by default), and the Performance evidence is in `sh_signals`, `sh_outcomes` and

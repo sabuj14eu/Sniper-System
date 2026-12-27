@@ -1,3 +1,122 @@
+## 5.304 — ANY ASSET CHART: any Binance SPOT pair opens as a chart with the terminal's indicators and the scanner's entry / SL / TP1 / TP2. Display only; nothing stored
+
+**MIGRATION NOTE: no table, no column, no setting. One new page (`/crypto-hunter/viewer`, menu "Any Asset Chart") and two
+GET readings under it. `app` must be restarted — his word at update time. NEW OUTWARD TRAFFIC: when a signed-in person
+opens that page, the `app` container asks Binance's PUBLIC SPOT market data (no key) from the box's own address — the same
+address the scanner asks from. Nothing else changes: no file of the scanner, the terminal, their tables or their rules
+was edited (a test holds that).** Shyam, 26 Dec 2026: "Maret overview if any asset i click then show chart and wt
+indicator we have then show entry sl tp1 and tp2 only display sir so this i can see any chart anytime without
+restriction" · "even gold silver any binace asset" · "Build any asset view only and show what indicator exitis . no
+store or nothing modifying old anything. as like trading view so i can see any asset in phone. maybesome thing new tab."
+
+**Why it could not be done on the old screen:** the terminal's chart reads the scanner's stored candles, and the scanner
+stores only the pairs it scans; a click on any other pair answered "no chart is opened".
+
+**What was built (all new files):**
+- `app/services/asset_viewer_feed.py` — the reader. SPOT public market data only (`/api/v3`). ONE attempt per question,
+  no retry; its own ceiling (300 request weight a minute per app worker; the exchange allows 6000); it reads the
+  exchange's own count for this address and waits above 4000 so the scanner goes first; after a 429 or 418 it asks
+  nothing until the time named. Answers are reused in memory for 20 seconds (bars,
+  quote), 60 seconds (the list), 6 hours (tick sizes).
+- `app/services/asset_viewer.py` — the read model. The bars go into a database that exists IN MEMORY for one answer, in the
+  terminal's own table shape, and the terminal's own readers draw them (`terminal.chart`, `terminal_studies.studies`,
+  `terminal.smc`): no formula is written twice. The forming bar is handed over apart and is in no series.
+  Entry / SL / TP1 / TP2: `families.compute_metrics` -> `evaluate_all` -> `levels.compute` with the tracked thresholds on
+  the scanner's own windows. A PLAN is shown only when every condition of a rule is met AND the newest 5m bar is fresh
+  AND the level rule says OK; otherwise NO PLAN NOW with each condition and its value. Never a made-up level.
+- `app/routers/crypto_viewer.py`, `app/templates/dash/cryptohunter/viewer.html` — the page, made for a phone first:
+  market list (search, Gold and Silver shortcuts, sort), chart, timeframes 5m 15m 1h 4h 1d, an
+  Indicators sheet (SMA 20, EMA 20 / 50 / 100 / 200, VWAP, Bollinger, trend ribbon, volume, RSI, MACD, delta + CVD, the
+  twelve studies with their numbers, support / resistance, previous day / week levels, BOS / CHoCH, fair value gaps,
+  order blocks), and the rule cards. It reads again every 60 seconds while it is on the screen. A person's choices stay
+  in his browser. The page loads nothing from another address.
+- One line in `app/main.py` (the router) and one in `dash/_base.html` (the menu).
+
+**What it is NOT, and says on the screen:** not a signal, not an alert, not a row anywhere. The scanner's later gates
+(cost after fees, order book, market context, daily limit) are not run. A pair outside the scan list was left out for
+thin trading. The five-year replay of these rules (P1d) was NEGATIVE.
+**Not on this page:** 1m / 30m / weekly bars (the terminal's readers draw five timeframes), drawing tools, volume
+profile, anchored VWAP, liquidity and inducement marks, the live tick stream. They stay in the Crypto Terminal.
+
+**GOLD AND SILVER — what his words asked and what this release does.** He wrote "even gold silver any binace asset".
+Binance lists plain gold and silver (XAU, XAG) only on its FUTURES market. My first build read that market from the
+server, and four older tests stopped it: a rule recorded at 5.185 and 5.298 says THIS SERVER NEVER CALLS Binance's
+futures addresses (`tests/test_crypto_hunter_5185.py`, `..._5298_terminal.py`). A recorded rule is not moved as a side
+effect of a page, so the futures part was taken out again: the page is SPOT ONLY. Gold is there (PAXG, XAUT — tokens
+backed by gold); SILVER IS NOT, and the Silver shortcut says why instead of showing something else. Reading futures from
+the server is his decision; asked, not assumed.
+**The code lives on the APP side** (`app/services`), not in the `cryptohunter` package: the package's own guard tests
+(no module but the terminal's reads the terminal; nothing in the package names a futures path) pass unchanged.
+**ONE old test line was changed, and only this one:** `tests/test_crypto_hunter_5299_terminal.py` listed the single
+reader of the terminal's study catalogue; the Any Asset Chart's read model is now named beside it as a second SCREEN.
+The rule the test is named for (no ENGINE module reads the studies) holds as before.
+
+**Verified.** `tests/test_crypto_viewer_5304.py` (15) against a MADE-UP Binance: the chart equals `terminal.chart` on the
+same closed bars; the levels equal the scanner's chain; stale bars, no tick size, a failed condition -> no plan; one
+attempt, the ceiling, silence after a 429, memory of seconds; routes GET-only, signed-in only, not one row written in
+any table; the old modules do not know the page; no futures path anywhere in it. In a browser at phone and desktop
+size: list, search, Gold, Silver, an unknown symbol, every indicator switch — no script error, no other address asked.
+**Against the REAL Binance spot data from this session (26 Dec 23:25-23:50 UTC):** list 3,161 symbols trading;
+BTCUSDT, PAXGUSDT, XAUTUSDT, PEPEUSDT opened with 300 closed bars, fresh, tick sizes read, the three rules evaluated
+(no plan at that moment). **NOT SEEN:** the page on the box, on his phone, and whether the box's address is served by
+Binance (block U15 reads it). Full suite in one process: 3470 passed, 50 skipped, 3 failed — the standing three
+(`test_audit_se01_5240` twice, on a weekend; `test_platform_5128` once), none of them from this release.
+
+## 5.303 — ONE YEAR WITHOUT HANDS: keeping rules for Crypto Hunter's candidate rows and for the telemetry receipts in the webhook log
+
+**MIGRATION NOTE: no table, no column. Three new settings with defaults (`BB_CRYPTOHUNTER_CANDIDATES_RETENTION_DAYS`
+60, `BB_CRYPTOHUNTER_HEARTBEATS_RETENTION_DAYS` 30, `BB_WEBHOOK_TELEMETRY_RECEIPTS_RETENTION_DAYS` 30; 0 = keep
+everything). From the first start after the update the `cryptohunter` container and the sweeper DELETE ROWS, as
+written below. `app`, `sweeper` and `cryptohunter` must be restarted — his word at update time.** Shyam, 26 Dec
+2026: "i want this system can run without hand minimum 1 year sir"; asked whether 7 dumps should be kept and the
+auto-delete built for Crypto Hunter's candidates and the webhook log: "Do Both if no error happend."
+
+**What was measured (his Y3 paste, 26 Dec 22:25 UTC; read back in the blocks file):** disk 115 GB used of 193;
+build cache 24.6 GB (cleared by his C1 run: 100 GB free); 14 nightly dumps 19 GB; database 11 GB. `ch_candidates`
+1,135 MB with no rule (962 MB eleven days before: about 5.5 GB a year); `webhook_logs` 445 MB, 1.45 million rows,
+181,753 new rows in seven days, oldest row 31 July — nothing was ever deleted from it. My straight line for a year
+without a build: about 180 GB of 193 as it stood; about 125 GB with the cache cleared and 7 dumps kept; this release
+takes about 8 GB more off.
+
+**1. Crypto Hunter (`cryptohunter/retention.py`, run by the service's own loop once a day after 02:00 UTC, and at
+its first loop turn after a start at any later hour):**
+- `ch_candidates`: a row of a scan run older than 60 days that NEVER BECAME A SIGNAL. At most 250,000 rows a day.
+- `ch_heartbeats`: a row older than 30 days, never the newest row of a job.
+- Never: a candidate row with a `signal_id`; `ch_signals`, `ch_signal_events`, `ch_outcomes`, `ch_alerts`,
+  `ch_scan_runs`, `ch_universe`, `ch_candles` (their own rule), the study tables. It is Stock Hunter's rule copied
+  for the other tables — the two services share no code by rule — and writes a `retention` heartbeat with the counts.
+
+**2. The webhook log (`app/services/keeping.py`, called by the sweep, due once a day):**
+- Deleted: a row of one of the THREE TELEMETRY endpoints (`/webhooks/metal/telemetry`, `/webhooks/crypto/telemetry`,
+  `/webhooks/forex/telemetry`) older than 30 days. Such a row is a four-key receipt (symbol, account mode, clock
+  skew, rows pruned) written beside every telemetry post; the telemetry itself is in `metal_telemetry`, which keeps
+  14 days by its own rule. No page, report, watcher or script asks for a telemetry receipt.
+- Never: every other endpoint — the signal door, the decision door, news, incidents, the pull receipts, a user's own
+  webhooks. They are the record of what the brain and the bots sent (`trade_link_repair` and `ea_performance` read
+  them over all of history). And never the last-written row of a telemetry endpoint.
+- At most 20,000 rows a run in steps of 5,000 (a run sits inside a sweep and is kept to seconds; the first
+  clean-up of about a million rows takes about half a day); a run that stopped at its limit is followed ten minutes later, a
+  finished one a day later. **The share of telemetry receipts in the 1.45 million rows is NOT SEEN** (by the row
+  counts of the two tables it is most of them): block U14 prints the table by endpoint.
+
+**What is NOT in it:** `lane_observations` (855 MB, about 5 GB a year) is the evidence memory and has no rule.
+`sh_bars` 5m keeps its 400 days. No VACUUM FULL: a DELETE stops a table growing and gives no byte back to the disk.
+
+**What it costs in evidence:** after 60 days the record of WHY a pair was rejected on a given cycle is gone (the R3
+kind of read over rejections older than 60 days can no longer be made); after 30 days, when a telemetry post arrived.
+What a signal was made from, every signal, decision and result, stay.
+
+**Also:** a comment in `stockhunter/retention.py` and `stockhunter/run.py` said "once per trading evening"; the
+loop runs the rule every evening. The words were corrected; no behaviour changed.
+
+**Verified.** `tests/test_crypto_hunter_5303_retention.py` (6) and `tests/test_keeping_5303_webhook_receipts.py`
+(4): what goes, what stays, the limit, a fault in one rule, the due clock, the module's reach. Run by hand against a
+local Postgres 16 with made-up rows: `ch_candidates` 6,000 → 2,599 over two runs (the first stopped at its limit),
+300 signal rows kept, 0 old rows without a signal left; `webhook_logs` 12,600 → 3,484, the 600 signal-door rows all
+there, 3 telemetry rows older than 30 days left (each endpoint's last-written row). Full suite in one process: 3455 passed, 50 skipped, 3 failed (the three that
+fail on the untouched tree); after it the per-run limit was lowered from 100,000 to 20,000 and the tests that hold
+the rule were run again. **NOT SEEN:** the box's tables; how long the first clean-up of the webhook log takes there.
+
 ## 5.302 — STOCK HUNTER: keeping rules — old candidate rows that never became a signal, and old heartbeats, are deleted by the service itself
 
 **MIGRATION NOTE: no table, no column, no new settings key that must be set. From its first evening run after the
