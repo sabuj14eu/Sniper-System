@@ -203,6 +203,7 @@
   <header class="t-top">
     <a class="t-home" href="/dashboard" title="leave the terminal — back to the dashboard" aria-label="Dashboard"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l-6 6 6 6"/></svg></a>
     <span class="t-brand">CRYPTO HUNTER TERMINAL</span><span class="t-ver">v{{ app_version }}</span>
+    <a id="cht-any" class="t-btn" href="{{ prefix }}/viewer" style="text-decoration:none" title="open this pair on the Any Asset Chart — any Binance spot pair, read from Binance when opened, display only, nothing stored">Any asset ↗</a>
     <input id="cht-symbol" class="t-in" list="cht-symbols" autocomplete="off" spellcheck="false" maxlength="24" value="{{ symbol }}" aria-label="Pair" title="pair (Binance SPOT, USDT) — or press / and type to search the scanned pairs">
     <datalist id="cht-symbols">{% for r in wl.rows %}<option value="{{ r.symbol }}">{% endfor %}</datalist>
     <span class="t-pxrow" style="display:flex;align-items:baseline;gap:8px;white-space:nowrap"><span id="cht-px" class="t-px dim">—</span><span id="cht-chg" class="t-num t-small t-dim" title="change over the last 24 hours: live from Binance's public stream when it runs, otherwise what the last scan stored">&nbsp;</span><span id="cht-live" class="t-chip">NOT READ YET</span></span>
@@ -1590,6 +1591,8 @@
   symInput.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); pickSymbol(symInput.value); symInput.blur(); } });
   $('cht-wl-filter').addEventListener('input', renderWl);
   $('cht-refresh').addEventListener('click', function () { load(false); loadWl(); loadStrip(); });
+  // 5.305: the way to the Any Asset Chart carries the pair and timeframe on the screen (a link; nothing is read here)
+  document.getElementById('cht-any').addEventListener('click', function () { if (state.symbol) this.href = PREFIX + '/viewer?symbol=' + encodeURIComponent(state.symbol) + '&tf=' + encodeURIComponent(state.tf || '15m'); });
 
   {% include "dash/cryptohunter/_terminal_studies.js" %}
   {% include "dash/cryptohunter/_terminal_volume.js" %}

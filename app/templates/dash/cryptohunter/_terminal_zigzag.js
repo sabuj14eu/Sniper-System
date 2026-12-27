@@ -5,17 +5,28 @@
   // marks and the newest open PAPER plan. A stored pivot never changes; what was not recorded says NOT RECORDED with its
   // reason and nothing is drawn in its place. An answer that did not arrive takes the old drawing off the chart. The
   // choice lives in this browser only.
-  var ZZ_UP = '#34d399', ZZ_DN = '#fb7185', ZZ_LINE = '#eab308', ZZ_BOS = '#38bdf8', ZZ_CHOCH = '#f59e0b';
+  var ZZ_UP = '#34d399', ZZ_DN = '#fb7185', ZZ_LINE = '#eab308', ZZ_BOS = '#38bdf8', ZZ_CHOCH = '#f59e0b', ZZ_OLD = '#7c8799';
+  // 5.305: a plan is open for 15 hours at most, and the lines went with it. While NO plan is open, the newest ENDED plan stays on the
+  // chart, grey, with how it ended, for this many hours after it became known (the answer's own clock, never the browser's).
+  var ZZ_KEEP_H = 48;
   function zzDropLines(p) { (p.zzLines || []).forEach(function (l) { try { p.candle.removePriceLine(l); } catch (e) {} }); p.zzLines = []; }
   function zzDrop(p) { zzDropLines(p); p.zzData = null; p.zzErr = ''; }
   function zzPlan(d) { return (d && !d.error && d.plans_open && d.plans_open.length) ? d.plans_open[0] : null; }
+  function zzLast(d) {
+    if (!d || d.error || zzPlan(d) || !d.plans_recent || !d.plans_recent.length) return null;
+    var pl = d.plans_recent[0], asOf = Date.parse(d.as_of) / 1000;
+    return (pl.known_time && asOf === asOf && asOf - pl.known_time <= ZZ_KEEP_H * 3600) ? pl : null;
+  }
+  function zzEnd(pl) { return pl.exit_kind || pl.status; }
   function zzApply(p, d) {
     zzDropLines(p); p.zzData = d; p.zzErr = '';
-    var pl = zzPlan(d);
+    var old = zzLast(d), pl = zzPlan(d) || old;
     if (pl && p.bars.length) {
-      [['entry', 'ZZ PAPER ' + pl.direction + ' LIMIT', '#e2e8f0'], ['sl', 'ZZ SL', ZZ_DN], ['tp1', 'ZZ TP1', ZZ_UP], ['tp2', 'ZZ TP2', ZZ_UP]].forEach(function (k) {
+      var was = old ? 'ZZ ended ' + zzEnd(old) + ' · ' : '';
+      [['entry', old ? was + old.direction + ' entry' : 'ZZ PAPER ' + pl.direction + ' LIMIT', '#e2e8f0'], ['sl', old ? was + 'SL' : 'ZZ SL', ZZ_DN], ['tp1', old ? was + 'TP1' : 'ZZ TP1', ZZ_UP],
+        ['tp2', old ? was + 'TP2' : 'ZZ TP2', ZZ_UP]].forEach(function (k) {
         if (pl[k[0]] === null || pl[k[0]] === undefined) return;
-        p.zzLines.push(p.candle.createPriceLine({price: pl[k[0]], color: k[2], lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: k[1]}));
+        p.zzLines.push(p.candle.createPriceLine({price: pl[k[0]], color: old ? ZZ_OLD : k[2], lineWidth: 1, lineStyle: old ? 1 : 3, axisLabelVisible: true, title: k[1]}));
       });
     }
     p.zzDraw(); drawLegend(p);
@@ -72,6 +83,14 @@
         ' · cost ' + (pl.cost_kind === 'ESTIMATE' ? Number(pl.cost_r).toFixed(2) + ' R est.' : 'UNKNOWN') + ' · ends ' + zzStamp(pl.expires_at) + (d.plans_open.length > 1 ? ' · +' + (d.plans_open.length - 1) + ' more open, not drawn' : ''));
       o.style.color = '#d1d4dc'; o.title = pl.reason + ' ' + pl.research_verdict + ' ' + d.notes.life;
       p.legend.appendChild(o);
+    }
+    var old = zzLast(d);
+    if (old) {
+      var g = el('div', 't-dim', 'newest PAPER plan ENDED ' + zzEnd(old) + (old.result_r === null || old.result_r === undefined ? ' (no result)' : ' (result ' + zzR(old.result_r) + ', net ' + zzR(old.net_r) + ')') +
+        ': ' + old.direction + ' LIMIT ' + fmt(old.entry, p.digits) + '  SL ' + fmt(old.sl, p.digits) + '  TP1 ' + fmt(old.tp1, p.digits) + '  TP2 ' + fmt(old.tp2, p.digits) + ' · known ' + zzStamp(old.known_at) +
+        ' · grey lines for ' + ZZ_KEEP_H + ' h after it became known — not an open plan');
+      g.title = old.reason + ' ' + old.research_verdict + ' ' + d.notes.life;
+      p.legend.appendChild(g);
     }
   }
   function zzPaint(p, ctx, w) {

@@ -36,6 +36,7 @@
   #chartwrap { position: relative; flex: 1; min-height: 240px; background: var(--card); }
   #chart { position: absolute; inset: 0; }
   #legend { position: absolute; left: 8px; top: 6px; z-index: 3; font-size: 11px; pointer-events: none; max-width: calc(100% - 84px); line-height: 1.5; text-shadow: 0 0 3px #131722, 0 0 3px #131722; }
+  #auto { position: absolute; right: 3px; bottom: 2px; z-index: 3; padding: 1px 7px; font-size: 11px; line-height: 18px; border-radius: 5px; opacity: .85; }
   #veil { position: absolute; inset: 0; z-index: 4; background: rgba(11,14,20,.86); display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; }
   #veil div { max-width: 440px; }
   #plan { border-top: 1px solid var(--line); max-height: 40dvh; overflow: auto; flex: none; padding-bottom: env(safe-area-inset-bottom); }
@@ -110,11 +111,12 @@
     <button id="again" title="read again now">⟳</button>
     <a href="/crypto-hunter/terminal" class="dim only-wide" style="margin-left:auto;font-size:12px;text-decoration:none">Crypto Terminal →</a>
   </div>
-  <div id="chartwrap"><div id="chart"></div><div id="legend"></div><div id="veil" class="hide"><div id="veil-text"></div></div></div>
+  <div id="chartwrap"><div id="chart"></div><div id="legend"></div><button id="auto" title="automatic price scale again, and back to the newest bars (nothing is read again)">Auto</button><div id="veil" class="hide"><div id="veil-text"></div></div></div>
   <div id="plan">
     <div id="plan-head"><span id="plan-sum">reading…</span><span id="plan-toggle" class="dim">▾</span></div>
     <div id="plan-body"></div>
     <div class="note" id="foot"></div>
+    <div class="note"><a id="to-terminal" href="/crypto-hunter/terminal" style="color:inherit">Crypto Terminal → the scanned pairs, with the scanner's stored plans and signals</a></div>
   </div>
 </div>
 <div id="ind" class="sheet hide">
@@ -258,9 +260,12 @@
       });
     });
     levels(d); structures(d); sizes();
-    if (C.fit) { C.chart.timeScale().setVisibleLogicalRange({from: Math.max(0, bars.length - (wide.matches ? 160 : 70)), to: bars.length + 5}); C.fit = false; }
+    if (C.fit) { autoPrice(); C.chart.timeScale().setVisibleLogicalRange({from: Math.max(0, bars.length - (wide.matches ? 160 : 70)), to: bars.length + 5}); C.fit = false; }
     legend(null);
   }
+  // A price scale moved by hand (a thumb on the right edge does it) is switched OFF automatic by the chart library and keeps its range.
+  // A new pair has another price altogether (60 after 49,000), so a fresh reading puts every scale back on automatic (5.305).
+  function autoPrice() { [C.candle, C.rsi, C.macdH, C.delta, C.cvd].concat(C.study).forEach(function (s) { if (s) { try { s.priceScale().applyOptions({autoScale: true}); } catch (e) {} } }); }
   function levels(d) {
     C.levels.forEach(function (l) { try { C.candle.removePriceLine(l); } catch (e) {} }); C.levels = [];
     var items = (d.plan && d.plan.items) || [];
@@ -432,6 +437,7 @@
   // ── start ───────────────────────────────────────────────────────────────────────────────────────────────────
   CFG.timeframes.forEach(function (t) { var b = el('button', t === S.tf ? 'on' : null, t); b.dataset.tf = t; b.addEventListener('click', function () { S.tf = t; address(); document.querySelectorAll('#tfs button').forEach(function (x) { x.classList.toggle('on', x.dataset.tf === t); }); load(true); }); $('tfs').appendChild(b); });
   $('again').addEventListener('click', function () { load(false); });
+  $('auto').addEventListener('click', function () { if (D && D.chart) { C.fit = true; paint(D); } });
   $('plan-head').addEventListener('click', function () { S.planOpen = !S.planOpen; keep(); cards(D); });
   function layout() { if (wide.matches) { $('side').classList.remove('closed'); if (!M.data && !M.busy) mkLoad(); } }
   if (wide.addEventListener) wide.addEventListener('change', layout);

@@ -1,3 +1,62 @@
+## 5.305 — ANY ASSET CHART: the price scale finds the next pair by itself; an Auto button; a button from the Crypto Terminal and one back · ZIGZAG: an ended plan's lines stay 48 hours
+
+**MIGRATION NOTE: no table, no column, no setting, no new address asked. Three templates changed
+(`dash/cryptohunter/viewer.html`, `terminal.html`, `_terminal_zigzag.js`); no Python code of the app or of the scanner.
+`app` must be restarted to serve them — his word at update time (block U16).**
+
+Shyam, 27 Dec 2026, after using the page of 5.304: "All Asset page problem is price action mean btc price 49000 but eth
+1500 so display not go automatic and another one button need crypto termina to come any asset terminal."
+
+**THE FAULT, reproduced before anything was changed** (a browser on real Binance spot bars): without touching the chart,
+BTCUSDT -> ETHUSDT drew correctly. After the PRICE AXIS was moved by hand — on a phone a thumb on the right edge does it —
+the next pair came up as an EMPTY chart: SOLUSDT at 60 on an axis still showing 1,520-1,620. Cause: the chart library
+switches a hand-moved price scale OFF automatic and keeps its range; the page reset only the TIME range for a new pair,
+and offered no way back. Not a fault of the data: the bars, the head line and the rule cards were right all along.
+
+**What changed.**
+- A new pair or a new timeframe puts every price scale (candles and the lower panes) back on automatic before the time
+  range is set (`autoPrice()`).
+- An **Auto** button in the chart's lower right corner does the same at any time and jumps to the newest bars. It draws
+  the bars already read again; it asks nothing.
+- The Crypto Terminal's top bar has **Any asset ↗**: it opens the pair and timeframe on the screen on the Any Asset
+  Chart. The Any Asset Chart has the way back in its bar (wide screens) and under the rule cards (a phone shows that one).
+
+**Verified.** `tests/test_crypto_viewer_5305.py` (3) was written first and failed, then passed. The same browser steps
+after the change: hand-moved axis on ETHUSDT -> SOLUSDT drawn on 59-62; axis squeezed by hand -> Auto -> fitted again;
+phone size: the Auto button and the link are on the screen; the terminal's button lands on the chart page with its pair.
+**NOT SEEN:** the box and his phone. Full suite in one process at `abcb05b`: 3477 passed, 50 skipped, 1 failed — the
+standing `test_platform_5128` (the two of `test_audit_se01_5240` failed on Saturday 26 Dec and pass on a Sunday).
+
+**ZIGZAG — his words, the same day:** "Zig zag till now did not drow line entry, sl and tp1 or tp2", then "just littlet
+update ZigZag drew try to advance and after 1/2 days show entry line, sl,tp1 and tp2".
+- **Found first.** The study's own code (`study_zigzag.walk_all`, `plan_of`) was replayed on 41 days of REAL closed 15m
+  Binance bars: BTCUSDT 49 plans (1.2 a day; median 17 hours between two, longest 74), ETHUSDT 119 (2.9 a day),
+  SOLUSDT 67 (1.6 a day). After 26 Dec 18:00 UTC: BTCUSDT's first plan qualified at 12:15 UTC on 27 Dec — AFTER his
+  screenshot of 11:48; ETHUSDT had four (07:45, 09:30, 12:00 on 27 Dec; 18:15 on 26 Dec); SOLUSDT none. So the rule
+  explains an empty BTCUSDT chart; the recorder on the box is NOT SEEN (block U16 part 2 reads it). The replay starts
+  its walk at another bar than the box's recorder did: the labels can differ at the start.
+- **The gap that was real.** The terminal drew the lines of an OPEN plan only, and a plan is open for 15 hours at most:
+  between two plans the chart showed nothing.
+- **What changed, on the screen only** (`_terminal_zigzag.js`): while no plan is open, the newest ENDED plan that
+  became known in the last 48 hours (the answer's own clock) keeps its entry / SL / TP1 / TP2 on the chart — grey,
+  dotted, each titled with how it ended — and the legend says "not an open plan". An open plan always wins. The engine
+  `zigzag-live-v1`, its rule and numbers, the recorder and the stored rows are untouched
+  (`tests/test_crypto_hunter_5305_zigzag_lines.py`, 2: the cases are run in node). Seen in a browser on made-up bars.
+
+**Written for the next window, on his word** ("write what you did here so next time if i need to update stock hunter
+then i will do"): `docs/HANDOFF_2026-12-27_WINDOW.md` — the releases of this window, the update routine, how Stock
+Hunter is updated (its own service; block U13 is the pattern), what is open, the mistakes made here.
+
+**Asked by him, NOT built — each is his decision (OPEN TODAY):**
+- "Will you want make smc and FVG retest plan?" — the research of 26 Dec already tested the order-block retest (two
+  versions) and break-retest on SPOT and PERP: 0 ROBUST of 24 combinations. An FVG retest was never tested (the one
+  FVG strategy of the Terminal is a US-index-open rule: NOT APPLICABLE). The law here: a new rule is a declared study on
+  train / validate first; it reaches the screen as a paper plan only if that study says ROBUST.
+- "Research support for evaluating assets over months to years findout Top or buttom and plan for investment" — the
+  Investment tab exists (liquidity, volatility, drawdown, 200-day average, trailing returns). No code can know a top or
+  a bottom; what can be shown is where the price stands in its own history. His word of 27 Dec: "investment plan may
+  do next window in future".
+
 ## 5.304 — ANY ASSET CHART: any Binance SPOT pair opens as a chart with the terminal's indicators and the scanner's entry / SL / TP1 / TP2. Display only; nothing stored
 
 **MIGRATION NOTE: no table, no column, no setting. One new page (`/crypto-hunter/viewer`, menu "Any Asset Chart") and two
