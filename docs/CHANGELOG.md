@@ -59,7 +59,8 @@ size: list, search, Gold, Silver, an unknown symbol, every indicator switch — 
 **Against the REAL Binance spot data from this session (26 Dec 23:25-23:50 UTC):** list 3,161 symbols trading;
 BTCUSDT, PAXGUSDT, XAUTUSDT, PEPEUSDT opened with 300 closed bars, fresh, tick sizes read, the three rules evaluated
 (no plan at that moment). **NOT SEEN:** the page on the box, on his phone, and whether the box's address is served by
-Binance (block U15 reads it). Full suite in one process: see the commit.
+Binance (block U15 reads it). Full suite in one process: 3470 passed, 50 skipped, 3 failed — the standing three
+(`test_audit_se01_5240` twice, on a weekend; `test_platform_5128` once), none of them from this release.
 
 ## 5.303 — ONE YEAR WITHOUT HANDS: keeping rules for Crypto Hunter's candidate rows and for the telemetry receipts in the webhook log
 
