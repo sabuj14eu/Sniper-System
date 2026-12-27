@@ -1,3 +1,43 @@
+## 5.305 — ANY ASSET CHART: the price scale finds the next pair by itself; an Auto button; a button from the Crypto Terminal and one back
+
+**MIGRATION NOTE: no table, no column, no setting, no new address asked. Two templates changed
+(`dash/cryptohunter/viewer.html`, `dash/cryptohunter/terminal.html`); no Python code of the app or of the scanner.
+`app` must be restarted to serve them — his word at update time (block U16).**
+
+Shyam, 27 Dec 2026, after using the page of 5.304: "All Asset page problem is price action mean btc price 49000 but eth
+1500 so display not go automatic and another one button need crypto termina to come any asset terminal."
+
+**THE FAULT, reproduced before anything was changed** (a browser on real Binance spot bars): without touching the chart,
+BTCUSDT -> ETHUSDT drew correctly. After the PRICE AXIS was moved by hand — on a phone a thumb on the right edge does it —
+the next pair came up as an EMPTY chart: SOLUSDT at 60 on an axis still showing 1,520-1,620. Cause: the chart library
+switches a hand-moved price scale OFF automatic and keeps its range; the page reset only the TIME range for a new pair,
+and offered no way back. Not a fault of the data: the bars, the head line and the rule cards were right all along.
+
+**What changed.**
+- A new pair or a new timeframe puts every price scale (candles and the lower panes) back on automatic before the time
+  range is set (`autoPrice()`).
+- An **Auto** button in the chart's lower right corner does the same at any time and jumps to the newest bars. It draws
+  the bars already read again; it asks nothing.
+- The Crypto Terminal's top bar has **Any asset ↗**: it opens the pair and timeframe on the screen on the Any Asset
+  Chart. The Any Asset Chart has the way back in its bar (wide screens) and under the rule cards (a phone shows that one).
+
+**Verified.** `tests/test_crypto_viewer_5305.py` (3) was written first and failed, then passed. The same browser steps
+after the change: hand-moved axis on ETHUSDT -> SOLUSDT drawn on 59-62; axis squeezed by hand -> Auto -> fitted again;
+phone size: the Auto button and the link are on the screen; the terminal's button lands on the chart page with its pair.
+**NOT SEEN:** the box and his phone.
+
+**Asked by him in the same message, NOT built — each is his decision (OPEN TODAY):**
+- "Will you want make smc and FVG retest plan?" — the research of 26 Dec already tested the order-block retest (two
+  versions) and break-retest on SPOT and PERP: 0 ROBUST of 24 combinations. An FVG retest was never tested (the one
+  FVG strategy of the Terminal is a US-index-open rule: NOT APPLICABLE). The law here: a new rule is a declared study on
+  train / validate first; it reaches the screen as a paper plan only if that study says ROBUST.
+- "Zig zag till now did not drow line entry, sl and tp1 or tp2" — the recorder writes a plan only for a higher high
+  after a higher low (or the mirror) confirmed AFTER its first run; it has run since 26 Dec. Whether none qualified or
+  something is wrong is NOT KNOWN from here: block U16 part 2 reads it on the box.
+- "Research support for evaluating assets over months to years findout Top or buttom and plan for investment" — the
+  Investment tab exists (liquidity, volatility, drawdown, 200-day average, trailing returns). No code can know a top or
+  a bottom; what can be shown is where the price stands in its own history. Design first, his word.
+
 ## 5.304 — ANY ASSET CHART: any Binance SPOT pair opens as a chart with the terminal's indicators and the scanner's entry / SL / TP1 / TP2. Display only; nothing stored
 
 **MIGRATION NOTE: no table, no column, no setting. One new page (`/crypto-hunter/viewer`, menu "Any Asset Chart") and two
