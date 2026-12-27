@@ -1,7 +1,7 @@
-## 5.305 — ANY ASSET CHART: the price scale finds the next pair by itself; an Auto button; a button from the Crypto Terminal and one back
+## 5.305 — ANY ASSET CHART: the price scale finds the next pair by itself; an Auto button; a button from the Crypto Terminal and one back · ZIGZAG: an ended plan's lines stay 48 hours
 
-**MIGRATION NOTE: no table, no column, no setting, no new address asked. Two templates changed
-(`dash/cryptohunter/viewer.html`, `dash/cryptohunter/terminal.html`); no Python code of the app or of the scanner.
+**MIGRATION NOTE: no table, no column, no setting, no new address asked. Three templates changed
+(`dash/cryptohunter/viewer.html`, `terminal.html`, `_terminal_zigzag.js`); no Python code of the app or of the scanner.
 `app` must be restarted to serve them — his word at update time (block U16).**
 
 Shyam, 27 Dec 2026, after using the page of 5.304: "All Asset page problem is price action mean btc price 49000 but eth
@@ -24,20 +24,37 @@ and offered no way back. Not a fault of the data: the bars, the head line and th
 **Verified.** `tests/test_crypto_viewer_5305.py` (3) was written first and failed, then passed. The same browser steps
 after the change: hand-moved axis on ETHUSDT -> SOLUSDT drawn on 59-62; axis squeezed by hand -> Auto -> fitted again;
 phone size: the Auto button and the link are on the screen; the terminal's button lands on the chart page with its pair.
-**NOT SEEN:** the box and his phone. Full suite in one process at `cd22575`: 3475 passed, 50 skipped, 1 failed — the
-standing `test_platform_5128` (the two of `test_audit_se01_5240` fail on a Saturday only; this run was a Sunday).
+**NOT SEEN:** the box and his phone. Full suite in one process: see the commit.
 
-**Asked by him in the same message, NOT built — each is his decision (OPEN TODAY):**
+**ZIGZAG — his words, the same day:** "Zig zag till now did not drow line entry, sl and tp1 or tp2", then "just littlet
+update ZigZag drew try to advance and after 1/2 days show entry line, sl,tp1 and tp2".
+- **Found first.** The study's own code (`study_zigzag.walk_all`, `plan_of`) was replayed on 41 days of REAL closed 15m
+  Binance bars: BTCUSDT 49 plans (1.2 a day; median 17 hours between two, longest 74), ETHUSDT 119 (2.9 a day),
+  SOLUSDT 67 (1.6 a day). After 26 Dec 18:00 UTC: BTCUSDT's first plan qualified at 12:15 UTC on 27 Dec — AFTER his
+  screenshot of 11:48; ETHUSDT had four (07:45, 09:30, 12:00 on 27 Dec; 18:15 on 26 Dec); SOLUSDT none. So the rule
+  explains an empty BTCUSDT chart; the recorder on the box is NOT SEEN (block U16 part 2 reads it). The replay starts
+  its walk at another bar than the box's recorder did: the labels can differ at the start.
+- **The gap that was real.** The terminal drew the lines of an OPEN plan only, and a plan is open for 15 hours at most:
+  between two plans the chart showed nothing.
+- **What changed, on the screen only** (`_terminal_zigzag.js`): while no plan is open, the newest ENDED plan that
+  became known in the last 48 hours (the answer's own clock) keeps its entry / SL / TP1 / TP2 on the chart — grey,
+  dotted, each titled with how it ended — and the legend says "not an open plan". An open plan always wins. The engine
+  `zigzag-live-v1`, its rule and numbers, the recorder and the stored rows are untouched
+  (`tests/test_crypto_hunter_5305_zigzag_lines.py`, 2: the cases are run in node). Seen in a browser on made-up bars.
+
+**Written for the next window, on his word** ("write what you did here so next time if i need to update stock hunter
+then i will do"): `docs/HANDOFF_2026-12-27_WINDOW.md` — the releases of this window, the update routine, how Stock
+Hunter is updated (its own service; block U13 is the pattern), what is open, the mistakes made here.
+
+**Asked by him, NOT built — each is his decision (OPEN TODAY):**
 - "Will you want make smc and FVG retest plan?" — the research of 26 Dec already tested the order-block retest (two
   versions) and break-retest on SPOT and PERP: 0 ROBUST of 24 combinations. An FVG retest was never tested (the one
   FVG strategy of the Terminal is a US-index-open rule: NOT APPLICABLE). The law here: a new rule is a declared study on
   train / validate first; it reaches the screen as a paper plan only if that study says ROBUST.
-- "Zig zag till now did not drow line entry, sl and tp1 or tp2" — the recorder writes a plan only for a higher high
-  after a higher low (or the mirror) confirmed AFTER its first run; it has run since 26 Dec. Whether none qualified or
-  something is wrong is NOT KNOWN from here: block U16 part 2 reads it on the box.
 - "Research support for evaluating assets over months to years findout Top or buttom and plan for investment" — the
   Investment tab exists (liquidity, volatility, drawdown, 200-day average, trailing returns). No code can know a top or
-  a bottom; what can be shown is where the price stands in its own history. Design first, his word.
+  a bottom; what can be shown is where the price stands in its own history. His word of 27 Dec: "investment plan may
+  do next window in future".
 
 ## 5.304 — ANY ASSET CHART: any Binance SPOT pair opens as a chart with the terminal's indicators and the scanner's entry / SL / TP1 / TP2. Display only; nothing stored
 

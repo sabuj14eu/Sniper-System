@@ -1366,7 +1366,8 @@ anything is started when the checkout is not on `claude/quirky-davinci-8wvfxd`, 
 5.305, or when the pull does not bring 5.305. Part 2 answers his words "Zig zag till now did not drow line entry, sl and
 tp1 or tp2": for each pair the recorder's first run, its newest six pivots (seeded from history or LIVE), the plans
 stored, and the recorder's own counters summed since the first run (setups, why a setup was not written, plans written).
-It also reads how many telemetry receipts older than 30 days are left (101,473 at the U15 paste). Tried on a stand-in
+It also reads how many telemetry receipts older than 30 days are left (101,473 at the U15 paste). 5.305 also keeps an
+ended ZigZag plan's lines on the terminal chart for 48 hours (screen only): the part shows which plans are stored. Tried on a stand-in
 (fake docker / git; part 2 for real against this tree on a sqlite file with made-up rows): the good path, a wrong branch,
 a box on 5.303, a pull that did not bring 5.305, a build that fails — in the four wrong cases nothing was started. NOT
 tried: Postgres for part 2, a real build, a real restart. Correct output ends `== U16 done ==`.
