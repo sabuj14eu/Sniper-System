@@ -194,4 +194,7 @@ His words: "Sir half work not good. please finish professionally without errors.
 - **2026-12-29 19:30 UTC: 234 MERGED on his word ("if done then merge sir", after the question "do you write merge"): `01bce24`.**
   S0 of 19:27 UTC clean (5.306, head `8f02938`, Traceback 0 and 0). Block U18 filed and handed. The box is on 5.306
   until U18's paste says 5.307. After it: ONE Windows block (fetch by the new hashes + the read-only run).
+- **2026-12-29 19:41 UTC: 5.307 IS ON THE LINUX BOX (his U18 paste: head `01bce24`, switches OFF, the five hashes right, Traceback
+  0 and 0; fastapi 0.170.3 / starlette 1.11.2 taken by the build).** Block W-TT8 filed and handed: fetch 5.307 on
+  Windows, clear the old leftover, start the read-only run with 52901228. Its report decides the next step.
 
