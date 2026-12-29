@@ -2895,3 +2895,81 @@ missing; nothing pasted; the dialog's sentence pasted with the token; a cut-off 
 "== W-TT13: the token of the execution service goes into token.txt (ASKS for the token at a hidden line; WRITES token.txt in C:\SignalMeshTerminal\bridge and narrows who may read it; prints no part of the token; starts no service and no MetaTrader, stops nothing, sends nothing) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $cf=Join-Path $b 'config.json'; $kf=Join-Path $b 'bridge_key.pem'; $tf=Join-Path $b 'token.txt'; '-- 1 what is there --'; '   config.json there: '+(Test-Path $cf)+'   bridge_key.pem there: '+(Test-Path $kf)+'   token.txt already there: '+(Test-Path $tf)+' (True True False is correct)'; if(-not ((Test-Path $cf) -and (Test-Path $kf))){ '   REFUSED: block W-TT12 has not made the settings and the key here'; '-- 2 NOTHING WAS ASKED, NOTHING WAS WRITTEN --' } elseif(Test-Path $tf){ '   token.txt is already there: KEPT as it is, never replaced by this block ('+(Get-Item $tf).Length+' bytes)'; '-- 2 NOTHING WAS ASKED, NOTHING WAS WRITTEN --' } else { '-- 2 the token (it is not shown while you paste it) --'; $s=Read-Host -AsSecureString '   paste the token here, then press Enter'; $t=([System.Net.NetworkCredential]::new('',$s)).Password.Trim(); $why=@(); if($t.Length -eq 0){ $why+='nothing was pasted' } else { if(-not $t.StartsWith('ttb_')){ $why+='it does not begin with ttb_' }; if($t.Length -ne 47){ $why+='it is '+$t.Length+' characters long, a token is 47' }; if($t -notmatch '^[A-Za-z0-9_-]+$'){ $why+='it holds a character no token has (a space, a line break or other text)' } }; if($why.Count){ foreach($x in $why){ '   REFUSED: '+$x }; '-- 3 NOTHING WAS WRITTEN --' } else { [IO.File]::WriteAllText($tf,$t,(New-Object System.Text.ASCIIEncoding)); $back=[IO.File]::ReadAllText($tf); '-- 3 written --'; '   token.txt holds what was pasted: '+($back -ceq $t)+'   bytes: '+(Get-Item $tf).Length+' (True and 47)'; $null=icacls $tf /inheritance:r /grant:r ($env:USERNAME+':F'); '   only '+$env:USERNAME+' may read it now: '+($LASTEXITCODE -eq 0) }; $t=$null; $s=$null; $back=$null }; "== W-TT13 done =="
 ```
 
+### His W-TT13 paste (Windows box, 29 Dec 2026 23:34:58 UTC) — WORD FOR WORD — the token is in token.txt
+
+```
+== W-TT13: the token of the execution service goes into token.txt (ASKS for the token at a hidden line; WRITES token.txt in C:\SignalMeshTerminal\bridge and narrows who may read it; prints no part of the token; starts no service and no MetaTrader, stops nothing, sends nothing) ==
+2026-12-29 23:34:58 UTC (this box)
+-- 1 what is there --
+   config.json there: True   bridge_key.pem there: True   token.txt already there: False (True True False is correct)
+-- 2 the token (it is not shown while you paste it) --
+   paste the token here, then press Enter: ***********************************************
+-- 3 written --
+   token.txt holds what was pasted: True   bytes: 47 (True and 47)
+   only Administrator may read it now: True
+== W-TT13 done ==
+```
+
+Read back: the file holds what was pasted, 47 bytes, readable by `Administrator` only. The hidden line showed 47
+stars: Windows PowerShell shows one star per character (the stand-in showed nothing; the block said "it is not
+shown", which was true of the token and wrong about the stars). Whether it is the RIGHT token: NOT KNOWN until the
+service starts.
+
+### His words and his paste of the page's service table (29 Dec 2026, about 23:40 UTC): "Why so complicated sir?"
+
+```
+Execution services (bridges)
+New execution service
+Your broker password is locked in this browser to the key of the execution service — a Windows program that runs MetaTrader 5. This website stores only the locked form and cannot open it.
+
+Name	Online	Version · host	Key fingerprint	Key status	Accounts	Admin
+windows-box-1	
+offline
+never seen
+—
+—
+—
+NO KEY RECEIVED YET
+the service has not started with its token yet
+0	
+Revoke
+The fingerprint is the first 32 characters of the SHA-256 of the service's public key. A key is used only after an admin has compared it with the one the service printed on its own screen.
+```
+
+Read back: `windows-box-1` is enrolled; `offline`, `never seen`, `NO KEY RECEIVED YET`: correct, the service has not
+started. His question answered in the chat in three lines: the key and the token are there so that the website can
+never read his broker password and no other program can pose as his Windows box; it is done once; two actions are
+left (start, confirm), then the account.
+
+## BLOCK W-TT14 — Windows, STARTS THE EXECUTION SERVICE BY HAND IN ITS OWN WINDOW (filed 2026-12-29 23:42 UTC; against his W-TT13 paste and his page paste)
+
+One paste in a NEW PowerShell window that stays open. Step 4 of the account login. (1) Looks, and refuses to start
+when one is wrong: the two program files are the files of 5.308; `config.json`, `bridge_key.pem` and `token.txt`
+are there; no `python.exe` on the box already runs `tt_bridge.py`. (2) `python tt_bridge.py run`, in the
+foreground: the program's own words follow. It is the program started by hand, NOT a Windows service: Ctrl+C or
+closing the window ends it, and it does not come back after a restart of the box. It talks to the platform only;
+with no account on the page it starts no MetaTrader; order sending is OFF on the platform. It stops nothing,
+installs nothing, removes nothing.
+**Correct output:** five `True`; `0`; then `SignalMesh TT bridge 1.0.0 starting. Key fingerprint: 3da0 8589 f98c
+2dad 1fa3 1b39 0167 2838` and a WARNING `hello: key status is 'awaiting_confirmation'` with the same fingerprint.
+Then, on the page, the row reads `online`, the fingerprint, `AWAITING CONFIRMATION`; he compares, presses "Confirm
+key", types the fingerprint from the WINDOW. Within one minute the window says `hello: bridge windows-box-1, key
+confirmed`. Other first lines and what they mean: `401 (token unknown or revoked)` = the token in the file is not
+the one of this row; `module is off on the platform (404)` = the page switch is off; `platform: hello:
+ConnectionError` = the box cannot reach the platform.
+**What it hides:** the times in the service's lines are the box's own clock, not UTC by promise; after Ctrl+C
+PowerShell ends the whole line, so the done line and the exit code do NOT appear (they appear only when the
+program ends by itself); the check for a running service sees `python.exe` only (a service started with another
+program name would not be seen).
+**Tried on a stand-in:** the block in PowerShell 7.4.6 in four situations (good: the service starts and says its
+words; no token, already running, a program file of another release: REFUSED, nothing started). The service's
+words themselves were read from the REAL program run against the REAL platform application started here
+(`/tmp/.../wtt14/e2e.py`, not in the repository): module off (404, waits), an unknown token (401), the right token
+(`awaiting_confirmation`, then a wrong fingerprint refused by the platform, the right one confirmed, and `key
+confirmed` at the next hello 60 s later), platform unreachable. The token was in no output and in no log. Windows
+PowerShell 5.1 and Windows itself NOT tried.
+
+```
+"== W-TT14: STARTS the execution service by hand in THIS window (it runs until Ctrl+C or until this window is closed; it talks to the platform only; with no account on the page it starts no MetaTrader; it stops nothing, installs nothing and removes nothing) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $list=@(@('tt_bridge.py','fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029'),@('tt_bridge_core.py','efeeccae29874858d27e9dcd79cb8251cf35dea58752ecaac729622f524f83b3')); '-- 1 what is there --'; $bad=@(); foreach($e in $list){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of 5.308: '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of 5.308' } }; foreach($n in @('config.json','bridge_key.pem','token.txt')){ $there=Test-Path (Join-Path $b $n); '   '+$n+' there: '+$there; if(-not $there){ $bad+=$n+' is not there' } }; $run=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   the service already running on this box: '+$run.Count+' (0 is correct)'; if($run.Count){ $bad+='the service is already running: a second one is not started' }; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 2 NOTHING WAS STARTED --' } else { '-- 2 the service''s own words from here on; LEAVE THIS WINDOW OPEN (Ctrl+C or closing it ends the service) --'; Set-Location $b; python tt_bridge.py run; '   the service ended with code '+$LASTEXITCODE }; "== W-TT14 done =="
+```
+
