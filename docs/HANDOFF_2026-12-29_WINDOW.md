@@ -134,4 +134,8 @@ His words: "Sir half work not good. please finish professionally without errors.
   HIS console window: `cd C:\SignalMeshTerminal\bridge` then `python tt_accept.py --server <the name his demo account
   shows>`; he pastes the report (login masked by the tool). `--orders` only on a NEW demo account of its own.
   The danger named to him: the broker's installer proposes the folder of a terminal that is RUNNING.
+- **2026-12-29 16:14 UTC: his W-TT2 paste: the template does not exist** (pasted without a word; the hand steps were not done, why
+  is NOT KNOWN). Given to him: the choice — the six hand steps, or block W-TT3 (read-only, names only) so that a
+  COPY block can be written on facts. A copy must never take `Profiles` (charts with Expert Advisors) or an
+  account's `Config` along. Nothing is written until his W-TT3 paste is read.
 
