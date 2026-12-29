@@ -1,29 +1,29 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-29 21:28 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-29 22:13 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
 
 - Linux box: 5.308 runs (his U19 paste, 29 Dec). Both switches OFF: `trading_terminal`, `trading_terminal_execution`.
   Nine `tt_` tables, 0 services, 0 accounts, 0 commands.
-- Windows box: `C:\SignalMeshTerminal\bridge` holds the five files, each by sha256 (W-TT1 paste). The acceptance tool ran
-  there on the MADE-UP broker: 6 PASS. That is evidence of the tool, not of a broker.
+- Windows box: `C:\SignalMeshTerminal\bridge` holds the five files of 5.308, each by sha256 (W-TT11 paste).
 - Windows box: `C:\SignalMeshTerminal\mt5_template` is a copy of the untouched install in
   `C:\Program Files\MetaTrader 5 IC Markets EU` (W-TT4 paste: 579 files, no account file, no Expert Advisor chart).
   Its `[Experts]` lines were written from that install's settings; whether MetaTrader takes them is NOT KNOWN.
-- **REAL runs, 29 Dec (read-only):** five refused (`-6`, "Service is not available"). Then W-TT10 (20:32 UTC) put
-  the working install's `servers.dat` into the template (the old one is in `kept`): `initialize` TRUE for the
-  first time, and the run stopped on the tool's own account check. No answer or another login: NOT KNOWN.
+- **REAL runs, 29 Dec (read-only):** five refused ("Service is not available"); W-TT10 put the working
+  install's `servers.dat` into the template (the old one is in `kept`); 20:32 the start answered and the account
+  did not (why: NOT KNOWN). **22:09 UTC, W-TT11: THE FIRST REAL LOGIN, on 52901228 — R1 to R5 and R8 PASS**:
+  DEMO by the broker's word, our own folder, quotes and bars read, reconnected by itself, 0 orders sent.
 - No service is installed on Windows. Nothing of the Trading Terminal can trade.
 
 ## 2. What is NOT done
 
-- **No REAL MetaTrader login is proven yet** (`initialize` TRUE is not R3). Section 3 of
+- **R6 (orders) and R7 (a live account, read-only) are NOT RUN: no order has ever been sent.** Section 3 of
   `docs/TRADING_TERMINAL_ACCEPTANCE.md` is the record; a row that reads NOT RUN, FAIL or NOT KNOWN is not done.
-- **5.308 is on the Linux box (U19). Windows holds 5.307 until W-TT11 has run:** the account is read for up to
-  15 s, the two cases are said apart, and R2 carries ALL of MetaTrader's journal lines. NOT RUN on Windows.
+- **Found by the real run, not fixed:** `US100` is not a name at this broker (no mapping); `ping_last` is not a
+  ping; the clock offset has one witness. Why the account was silent at 20:32: NOT KNOWN; 5.308 would say.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
 - Pull requests 234 to 236 (5.307, records, 5.308) are merged on his word. Later work: a new draft.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
@@ -31,11 +31,9 @@ A document says what was true when it was written; only a paste of the same hour
 
 ## 3. The next step, and the order after it
 
-1. His word, 29 Dec: "make what is better". Block **W-TT11** is handed: it fetches the five files of 5.308 by
-   hash and starts ONE read-only run. Read its paste first: R2 says what the account answered, with
-   MetaTrader's journal under it. No blind rerun, and no rerun of the 5.307 tool: it cannot say more than it did.
-2. If R2 says `trade_allowed no`: the tick "Allow algorithmic trading" is made once by hand in the TEMPLATE
-   (`terminal64.exe /portable`, no login, Tools > Options > Expert Advisors, close), then step 1 again.
+1. DONE 29 Dec 22:09 UTC: the read-only run (W-TT11). `trade_allowed yes`: no tick by hand was needed.
+2. His decision first: which NEW demo account (one he has seen working in his own MetaTrader), and what
+   `US100` is called at this broker. No login or password in chat.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.
 4. Only when those reports pass, and on his word each time: the Windows service, the module switch, then — a separate
    decision — the execution switch. The TRADE button (pull request 83) after the module switch, or it opens a 404.

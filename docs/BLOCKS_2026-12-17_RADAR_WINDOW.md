@@ -2479,3 +2479,260 @@ ASCII as `-` and only R2 and R3 (the tool's own output above it is whole).
 "== W-TT11: fetch the Trading Terminal files of 5.308, check every hash, then start the READ-ONLY test in this window (WRITES five files in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; touches no MetaTrader but the copy the test makes for itself; the test asks for the login and the password here) =="; $t0=(Get-Date).ToUniversalTime(); $t0.ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $tp='C:\SignalMeshTerminal\mt5_template'; $d='C:\SignalMeshTerminal\accept'; $root='c:\signalmeshterminal\'; $u='https://app.signalmesh.dev/downloads/'; $want='f048e4203402'; $list=@(@('tt-accept.py','tt_accept.py','0a46610acb13d86fa8816e59aecfd7047314ec923c089900272467ffd222587a'),@('tt-bridge.py','tt_bridge.py','fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029'),@('tt-bridge-core.py','tt_bridge_core.py','efeeccae29874858d27e9dcd79cb8251cf35dea58752ecaac729622f524f83b3'),@('tt-fake-mt5.py','fake_mt5.py','c4cf301ff761e8fc6001a66428ea6820ac40bbd133b653fe4dd3aaec754d1a17'),@('tt-requirements.txt','requirements.txt','0c33071a62c6802ad249bbeceb605002c49965119650b33d4bb4cc31897516ba')); function RB($p){ $fs=[IO.File]::Open($p,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite); try{ $ms=New-Object IO.MemoryStream; $fs.CopyTo($ms); ,$ms.ToArray() } finally { $fs.Close() } }; function HB($y){ $h=[Security.Cryptography.SHA256]::Create(); ([BitConverter]::ToString($h.ComputeHash($y))).Replace('-','').ToLower() }; function HF($p){ try{ HB (RB $p) }catch{ 'NOT-READABLE' } }; function LN($p){ $i=Get-Item $p; ''+$i.Length+' bytes   changed '+$i.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC   sha256 '+(HF $p).Substring(0,12)+'...' }; try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; '-- 1 the five files: fetched beside the folder first, put in place only when ALL five match --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($e in $list){ $p=Join-Path $t $e[1]; try{ Invoke-WebRequest -Uri ($u+$e[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$e[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $e[2]) -and ($s -eq $e[2])); '   '+$e[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$e[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$e[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($e in $list){ Move-Item -Force (Join-Path $t $e[1]) (Join-Path $b $e[1]) }; Remove-Item -Recurse -Force $t; '   all five match: in place in '+$b } else { Remove-Item -Recurse -Force $t; '   NOT ALL MATCH: nothing was put in place; the old files stay as they were' }; '-- 2 what must be true before the test starts --'; $bad=@(); if(-not $ok){ $bad+='the five files are not all in place' }; if(-not (Test-Path (Join-Path $tp 'terminal64.exe'))){ $bad+='the template is not there (no terminal64.exe in '+$tp+')' }; $tc=Join-Path $tp 'Config'; $td=Join-Path $tc 'servers.dat'; $hl=$(if(Test-Path $td){ HF $td }else{ 'NOT-THERE' }); $lg=$hl.StartsWith($want); '   the template''s server list: '+$(if(Test-Path $td){ LN $td }else{ 'NOT THERE' })+'   it is the list block W-TT10 put there: '+$lg; if(-not $lg){ $bad+='the template''s server list is not the one block W-TT10 put there ('+$want+')' }; $ac=Test-Path (Join-Path $tc 'accounts.dat'); '   an account file in the template: '+$ac+' (must be False)'; if($ac){ $bad+='the template holds an account file' }; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count+' (must be 0)'; if($mine.Count){ $bad+='a MetaTrader runs from C:\SignalMeshTerminal' }; '   a terminal copy left by an earlier test: '+(Test-Path (Join-Path $d 'accounts'))+' (the tool removes its own)'; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 3 the test was NOT started: paste this output --' } else { '-- 3 the test starts now: type the login 52901228, then the password with the RIGHT MOUSE BUTTON (not Ctrl+V), Enter. Do not click in the MetaTrader window that opens. --'; Set-Location $b; python tt_accept.py --server "ICMarketsEU-Demo"; $r=@(Get-ChildItem $d -Filter 'accept_report_*.txt' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTimeUtc -ge $t0 } | Sort-Object Name | Select-Object -Last 1); if(-not $r.Count){ '-- 4 NO REPORT FILE was written by this run in '+$d+' --' } else { $l=@(Get-Content $r[0].FullName -Encoding UTF8); '-- 4 steps R2 and R3 of this run''s report, word for word: '+$r[0].Name+'   '+$l.Count+' lines --'; $a=-1; $z=-1; for($i=0; $i -lt $l.Count; $i++){ if($a -lt 0 -and $l[$i] -match '^R2 '){ $a=$i }; if($a -ge 0 -and $z -lt 0 -and $l[$i] -match '^R4 '){ $z=$i } }; if($a -lt 0 -or $z -lt 0){ '   R2 or R4 NOT FOUND in it: the last 60 lines instead'; $part=@($l | Select-Object -Last 60) } else { $part=@($l[$a..($z-1)]) }; foreach($x in $part){ ((''+$x) -replace '[^\x20-\x7E]+','-') }; '   shown: '+$part.Count+' of '+$l.Count+' lines (characters outside plain ASCII are shown as -)' } }; "== W-TT11 done =="
 ```
 
+### His W-TT11 paste (Windows box, 29 Dec 2026 22:07:46 UTC; the run 22:09:04 to 22:11:11 UTC) — WORD FOR WORD — THE FIRST REAL LOGIN
+
+```
+== W-TT11: fetch the Trading Terminal files of 5.308, check every hash, then start the READ-ONLY test in this window (WRITES five files in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; touches no MetaTrader but the copy the test makes for itself; the test asks for the login and the password here) ==
+2026-12-29 22:07:46 UTC (this box)
+-- 1 the five files: fetched beside the folder first, put in place only when ALL five match --
+   tt_accept.py   119772 bytes   sha256 0a46610acb13...   MATCH
+   tt_bridge.py   41621 bytes   sha256 fcd0d561ad3c...   MATCH
+   tt_bridge_core.py   76110 bytes   sha256 efeeccae2987...   MATCH
+   fake_mt5.py   40463 bytes   sha256 c4cf301ff761...   MATCH
+   requirements.txt   226 bytes   sha256 0c33071a62c6...   MATCH
+   all five match: in place in C:\SignalMeshTerminal\bridge
+-- 2 what must be true before the test starts --
+   the template's server list: 39164 bytes   changed 2026-12-29 20:31 UTC   sha256 f048e4203402...   it is the list block W-TT10 put there: True
+   an account file in the template: False (must be False)
+   terminals running: 4   from C:\SignalMeshTerminal: 0 (must be 0)
+   a terminal copy left by an earlier test: True (the tool removes its own)
+-- 3 the test starts now: type the login 52901228, then the password with the RIGHT MOUSE BUTTON (not Ctrl+V), Enter. Do not click in the MetaTrader window that opens. --
+MT5 login (the account number): 52901228
+MT5 password (it is not shown and not stored):
+== ACCEPT start 2026-12-29 22:09:04 UTC — REAL MT5 ==
+
+R1 environment ...
+
+R2 own terminal ...
+   copying the template (this can take a minute) ...
+   starting the terminal copy and logging in (up to 60 s) ...
+
+R4 market data ...
+   waiting up to 20 s for a new tick on every symbol
+..................
+   reading bars for 8 symbols x 6 timeframes
+.................................................
+R6 DEMO order lifecycle ...
+
+R7 live account, monitoring only ...
+
+R5 disconnect and automatic reconnection ...
+   ending our terminal; the Worker must log in again by itself (about a minute)
+..........
+   the platform stand-in says 'disconnected' ...
+
+R8 secrets ...
+SignalMesh Trading Terminal bridge 1.0.0 - acceptance run (tt_accept.py)
+This run: READ ONLY: no order may be sent. Login 52901228. Lifecycle symbol ETHUSD.
+Everything below was observed in this run, on this machine, beside a real MetaTrader 5 terminal that this tool
+  started from its own copy.
+PASS = seen and correct. FAIL = seen and wrong. NOT RUN = not tried, with the reason. NOT KNOWN = tried, and
+  it could not be told. NOT RUN and NOT KNOWN are answers; they are never a PASS.
+Order of work: R1 R2 R3 R4 R6 R7 R5 R8. Times are UTC from this PC's clock, unless a line says 'server clock'.
+
+R1 environment: PASS — Python 3.11.9, Windows, MetaTrader5 package 5.0.5735, mode REAL MT5
+    at 2026-12-29 22:09:04 UTC
+    Python 3.11.9 (64bit) on Windows 10
+    MetaTrader5 package: 5.0.5735
+    cryptography package: present
+    bridge code: tt_bridge_core 1.0.0; the Worker's max_lot in this run: 0.1
+    MODE: REAL MT5
+
+R2 own terminal: PASS — our own copy started in 9.2 s, build 6410, connected, trade_allowed yes, the folder it
+  names is ours
+    at 2026-12-29 22:09:04 UTC
+    template: found (terminal64.exe is there); terminals running from it now: 0
+    copied by the supervisor's own code to <work>\accounts\1: 581 files, 267.5 MB, 4.8 s; marker file present:
+      yes
+    path guard (ensure_inside): passed for <work>\accounts\1\terminal64.exe
+    initialize (path = our copy, portable): 1 attempt(s); the last returned TRUE in 9.2 s
+    the account answered as this login at read 1 (no wait)
+    terminal version 500, build 6410, released 12 Dec 2026
+    terminal_info: connected yes; name MetaTrader 5 IC Markets EU; company IC Markets (EU) Ltd
+    trade_allowed (the option 'Allow algorithmic trading'): yes; tradeapi_disabled: NO
+    ping_last as the terminal gives it: 10000000; the Worker reports ping_ms 10000.0
+    which terminal answered: it says it runs from <work>\accounts\1; this account's own folder is
+      <work>\accounts\1; the same folder: yes
+        the Worker's own guard accepted it (status connected). Another folder, or no answer, disconnects.
+    terminal64.exe processes running from our copy now: 1
+
+R3 authentication: PASS — login 52901228 accepted; the broker says DEMO; server ICMarketsEU-Demo
+    at 2026-12-29 22:09:20 UTC
+    login 52901228: ACCEPTED by the broker (the terminal answers as this login)
+    server as the broker reports it: ICMarketsEU-Demo (typed: ICMarketsEU-Demo)
+    company as the broker reports it: IC Markets (EU) Ltd
+    +--------------------------------------------------------------+
+    |        THE BROKER SAYS THIS ACCOUNT IS:  >>> DEMO <<<        |
+    +--------------------------------------------------------------+
+        (trade_mode as the broker gave it: 0; 0 DEMO, 1 CONTEST, 2 REAL. Anything else, or nothing, is NOT
+          KNOWN, and NOT KNOWN is not DEMO.)
+    currency USD; leverage 30; balance read: yes (the figure is not printed)
+    account trade_allowed: yes; trade_expert: yes
+    discovery: MetaTrader gives a program NO list of a broker's servers and no list of a person's accounts.
+      What CAN be known:
+        - the server name that was typed, ICMarketsEU-Demo, was accepted by the broker's login.
+        - other server names in the copy's config folder: NOT KNOWN (none readable as text)
+    this is the account the v18 bot trades: this run only looks at it.
+
+R4 market data: PASS — account read: yes; 8 of 9 symbols found; new ticks on 6; bars on M1 and H1 for 8
+  symbols
+    at 2026-12-29 22:09:20 UTC
+    Everything below came through the Worker's own state message: it is what the platform would get.
+    account read: yes; positions read: yes; pending orders read: yes; balance read: yes (currency USD)
+    the broker lists 7682 symbol names in all. The nine names the platform watches:
+    symbol   found         bid         ask     age_s spread_pt digits vol_min vol_step stops fill
+    XAUUSD   yes       3542.71     3543.11      19.9        40      2    0.01     0.01     0    2
+    XAGUSD   yes        41.177      41.216      19.9        39      3    0.01     0.01     0    2
+    EURUSD   yes       1.06241     1.06259 NOT KNOWN        18      5    0.01     0.01     0    2
+    GBPUSD   yes       1.27297     1.27361 NOT KNOWN        64      5    0.01     0.01     0    2
+    USDJPY   yes       162.655     162.775       0.0       120      3    0.01     0.01     0    2
+    US100    NO    names at this broker with the same letters: UK100 (names only: nothing was chosen)
+    US500    yes       7390.30     7391.00      19.9        70      2     0.1      0.1     0    2
+    US30     yes      50464.20    50465.20      19.9       100      2     0.1      0.1     0    2
+    ETHUSD   yes       1535.87     1538.77       0.0       290      2    0.01     0.01     0    2
+        age_s is counted by the Worker from the moment IT saw the quote change. Until then it is NOT KNOWN:
+          the first quote after a login may be hours old.
+        fill is the symbol's filling_mode bitmask as the broker gives it (1 FOK, 2 IOC, 3 both, 0 neither).
+    no new tick in 21 s (market closed?): EURUSD, GBPUSD
+    bars (300 asked per timeframe). Bar times are the broker's SERVER clock exactly as MetaTrader gave them.
+      They are NOT UTC and nothing here shifts them.
+    symbol      M1    M5   M15    H1    H4    D1   newest M1 bar (server clock)   newest H1 bar (server clock)
+    XAUUSD     300   300   300   300   300   300   2026-12-29 23:58:00            2026-12-29 23:00:00
+    XAGUSD     300   300   300   300   300   300   2026-12-29 23:58:00            2026-12-29 23:00:00
+    EURUSD     300   300   300   300   300   300   2026-12-30 00:09:00            2026-12-30 00:00:00
+    GBPUSD     300   300   300   300   300   300   2026-12-30 00:09:00            2026-12-30 00:00:00
+    USDJPY     300   300   300   300   300   300   2026-12-30 00:09:00            2026-12-30 00:00:00
+    US500      300   300   300   300   300   300   2026-12-29 23:59:00            2026-12-29 23:00:00
+    US30       300   300   300   300   300   300   2026-12-29 23:59:00            2026-12-29 23:00:00
+    ETHUSD     300   300   300   300   300   300   2026-12-30 00:09:00            2026-12-30 00:00:00
+    broker clock: the Worker's server_now is 1798589393 = 2026-12-30 00:09:53 on the broker's server clock
+      (the newest tick second of the watched symbols).
+        symbols whose newest tick carries that second (within 2 s): ETHUSD (24/7)
+        server clock minus this PC's UTC clock: +7199 s (about +2.0 h), seen by 1 symbol(s) with a NEW tick,
+          one of them 24/7. One witness cannot tell a clock from an old quote: with fewer than two the offset
+          is NOT KNOWN.
+
+R5 disconnect and automatic reconnection: PASS — (a) connected again by itself after 38.0 s and 1 initialize
+  attempt(s); (b) the Worker ended, dropped the password, and no terminal64.exe of ours runs
+    at 2026-12-29 22:09:54 UTC
+    Run after R6 and R7, because its second part ends the terminal. Only OUR terminal copy is touched: it is
+      matched by its whole path, inside the work folder.
+    (a) the terminal process is ended while the Worker keeps stepping (tt_bridge.stop_terminal_process, exact
+      path)
+        terminal64.exe processes from our copy: before 1, right after the stop 0, at the end 1
+        status sequence the Worker went through: +0.0 s connected -> +1.5 s lost (the terminal does not
+          answer) -> +3.5 s lost (the terminal stopped answering (next try in 30 s)) -> +33.5 s connecting ->
+          +37.7 s connected
+        initialize attempts after the stop: 1; time to the first fresh state (with the account in it): 38.0 s
+    (b) the platform stand-in answers desired = disconnected
+        the Worker ended: yes; it dropped its password reference: yes; shutdown() calls on the terminal link:
+          1
+        terminal64.exe processes from our copy after stop_terminal_process: 0
+        this tool keeps its own copy of the password in memory until the R8 search is done, then drops it.
+          Python cannot erase a string; it is gone when this program ends.
+
+R6 DEMO order lifecycle: NOT RUN — --orders was not asked: this was a run without orders
+    at 2026-12-29 22:09:54 UTC
+
+R7 live account, monitoring only: NOT RUN — --live-monitor was not asked
+    at 2026-12-29 22:09:54 UTC
+
+R8 secrets: PASS — password hits: 0 (in 22 files under <work> and in the text of this report)
+    at 2026-12-29 22:10:36 UTC
+    files this tool and the Worker wrote under <work> (journal, worker log, reports, also of earlier runs): 22
+      searched, 0 not readable; files holding the password: 0
+    for information, not part of the verdict - MetaTrader's own files in the terminal copy: 1266 searched, 2
+      skipped (over 32 MB or in use); files holding the password as plain text: 0
+        searched as UTF-8 and as UTF-16 text. The password was typed at the keyboard; it was never an
+          argument, a variable of the environment or a file.
+    the text of this report: the password appears 0 times; before the last filter it appeared 0 times (both
+      must be 0)
+
+SUMMARY
+    R1 environment: PASS
+    R2 own terminal: PASS
+    R3 authentication: PASS
+    R4 market data: PASS
+    R5 disconnect and automatic reconnection: PASS
+    R6 DEMO order lifecycle: NOT RUN
+    R7 live account, monitoring only: NOT RUN
+    R8 secrets: PASS
+    initialize calls: 2; every one was for the terminal copy inside the work folder: yes
+    the terminal copy after the run: removed (the supervisor's own wipe: only a folder with this bridge's
+      marker)
+    order_check calls stopped by this tool's wall: 0
+    order_send calls stopped by this tool's wall: 0
+order_send calls that reached the terminal: 0
+finished 2026-12-29 22:11:11 UTC; report file: <work>\accept_report_20261229-220904.txt
+== ACCEPT done: 6 PASS, 0 FAIL, 2 NOT RUN, 0 NOT KNOWN — REAL MT5 ==
+
+report file: C:\SignalMeshTerminal\accept\accept_report_20261229-220904.txt
+-- 4 steps R2 and R3 of this run's report, word for word: accept_report_20261229-220904.txt   144 lines --
+R2 own terminal: PASS - our own copy started in 9.2 s, build 6410, connected, trade_allowed yes, the folder it
+  names is ours
+    at 2026-12-29 22:09:04 UTC
+    template: found (terminal64.exe is there); terminals running from it now: 0
+    copied by the supervisor's own code to <work>\accounts\1: 581 files, 267.5 MB, 4.8 s; marker file present:
+      yes
+    path guard (ensure_inside): passed for <work>\accounts\1\terminal64.exe
+    initialize (path = our copy, portable): 1 attempt(s); the last returned TRUE in 9.2 s
+    the account answered as this login at read 1 (no wait)
+    terminal version 500, build 6410, released 12 Dec 2026
+    terminal_info: connected yes; name MetaTrader 5 IC Markets EU; company IC Markets (EU) Ltd
+    trade_allowed (the option 'Allow algorithmic trading'): yes; tradeapi_disabled: NO
+    ping_last as the terminal gives it: 10000000; the Worker reports ping_ms 10000.0
+    which terminal answered: it says it runs from <work>\accounts\1; this account's own folder is
+      <work>\accounts\1; the same folder: yes
+        the Worker's own guard accepted it (status connected). Another folder, or no answer, disconnects.
+    terminal64.exe processes running from our copy now: 1
+
+R3 authentication: PASS - login 52901228 accepted; the broker says DEMO; server ICMarketsEU-Demo
+    at 2026-12-29 22:09:20 UTC
+    login 52901228: ACCEPTED by the broker (the terminal answers as this login)
+    server as the broker reports it: ICMarketsEU-Demo (typed: ICMarketsEU-Demo)
+    company as the broker reports it: IC Markets (EU) Ltd
+    +--------------------------------------------------------------+
+    |        THE BROKER SAYS THIS ACCOUNT IS:  >>> DEMO <<<        |
+    +--------------------------------------------------------------+
+        (trade_mode as the broker gave it: 0; 0 DEMO, 1 CONTEST, 2 REAL. Anything else, or nothing, is NOT
+          KNOWN, and NOT KNOWN is not DEMO.)
+    currency USD; leverage 30; balance read: yes (the figure is not printed)
+    account trade_allowed: yes; trade_expert: yes
+    discovery: MetaTrader gives a program NO list of a broker's servers and no list of a person's accounts.
+      What CAN be known:
+        - the server name that was typed, ICMarketsEU-Demo, was accepted by the broker's login.
+        - other server names in the copy's config folder: NOT KNOWN (none readable as text)
+    this is the account the v18 bot trades: this run only looks at it.
+
+   shown: 36 of 144 lines (characters outside plain ASCII are shown as -)
+== W-TT11 done ==
+```
+
+Read back (2026-12-29 22:13 UTC). **6 PASS, 0 FAIL, 2 NOT RUN — REAL MT5.** Report `accept_report_20261229-220904.txt`.
+- **SEEN — the first real login by SignalMesh's own tool.** R3 PASS: login 52901228 ACCEPTED, server
+  `ICMarketsEU-Demo`, company IC Markets (EU) Ltd, **the broker says DEMO** (`trade_mode` 0). R2 PASS: our own copy
+  started in 9.2 s, build 6410, and names OUR folder; `trade_allowed yes` (the `[Experts]` lines written into the
+  template were taken: step 2 of the guard's list is not needed). R4 PASS: account, positions, pending orders and
+  balance read; 8 of 9 symbols; bars 300 of 300 on six timeframes for all 8. R5 PASS: our terminal was ended, the
+  Worker was connected again by itself after 38.0 s with ONE new `initialize`; then it ended, dropped the password,
+  and no terminal of ours ran. R8 PASS: the password in 0 files. 0 `order_check`, 0 `order_send`. The copy removed.
+- **The five files of 5.308 are on the Windows box**, each by three hashes.
+- **`the account answered as this login at read 1 (no wait)`.** So the stop of 20:32 UTC did not come back, and the
+  new wait was not needed in this run. **Why the account did not answer at 20:32 is still NOT KNOWN**: one run with a
+  fault, one without, the same template. It may come back; the tool now says which case it is and shows the journal.
+- **NOT RUN, and therefore NOT proven: R6 (orders) and R7 (a live account, read-only).** This run proves LOGIN and
+  READING on a real MetaTrader. It proves nothing about sending an order. Both switches stay OFF.
+- **Findings in the report, none fixed, each a line of OPEN TODAY:**
+  1. **`US100` is not a symbol name at this broker** (`found NO`; the tool names `UK100` only because the letters
+     are alike, and chose nothing). The platform watches the name US100; which name IC Markets EU gives the Nasdaq
+     index is NOT SEEN in this report. Until a mapping exists the Trading Terminal has no quote, chart or order for it.
+  2. **`ping_last` read 10000000 and the Worker reported `ping_ms 10000.0`.** Ten seconds is not a ping; this window
+     believes it is a first-read placeholder of the terminal. NOT KNOWN. A page must not show it as a real ping.
+  3. EURUSD and GBPUSD: no new tick in 21 s. The run was at 00:09 of the broker's clock — the daily break of the
+     currency pairs; expected, not proven. Their `age_s` reads NOT KNOWN, as it must.
+  4. Broker clock minus this PC's UTC: about +2.0 h, by ONE witness (ETHUSD). The tool itself says: with fewer than
+     two the offset is NOT KNOWN. (It agrees with New York + 7 h in winter; agreement is not a second witness.)
+  5. A fault of THIS block's wording: step 2 printed `a terminal copy left by an earlier test: True`. It tests the
+     folder `accept\accounts`, which stays (empty) after the tool removes its copy `accounts\1`. It was not a
+     leftover copy. The next block tests `accounts\1`.
+
