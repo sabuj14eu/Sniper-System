@@ -1814,3 +1814,25 @@ folder (its log is there), and `stop_terminal_process` ends `terminal64.exe` onl
 So the fix owed is: marker last, MetaEditor of our own folder ended too, the stop waited for. He ran the block and
 pasted it, one paste per step; the test command is the next step.
 
+### His third REAL report (Windows box, 29 Dec 2026 17:33:57 to 17:34:58 UTC) — LOGIN REFUSED, and "crazy sir"
+
+```
+R1 environment: PASS
+R2 own terminal: NOT KNOWN — the terminal started, but the login was refused, so the terminal could not be read
+    copied by the supervisor's own code to <work>\accounts\1: 581 files, 267.5 MB, 6.1 s; marker file present: yes
+    initialize (path = our copy, portable): 1 attempt(s); the last returned FALSE in 8.5 s
+R3 authentication: FAIL — login *****532 was REFUSED: initialize failed: (-6, 'Terminal: Authorization failed')
+R4 R5 R6 R7: NOT RUN          R8 secrets: PASS — password hits: 0
+initialize calls: 1; every one was for the terminal copy inside the work folder: yes
+the terminal copy after the run: NOT REMOVED (files in use?)       order_send that reached the terminal: 0
+== ACCEPT done: 2 PASS, 1 FAIL, 4 NOT RUN, 1 NOT KNOWN — REAL MT5 ==
+```
+
+Read back (2026-12-29 17:39 UTC). Three runs, three stops, and he is right to be angry: the first two were this window's and the
+tool's. This one is a refusal by the terminal, and the report cannot say why. Three causes fit and it is NOT KNOWN
+which (acceptance record): the password as it arrived (Ctrl+V does not paste into Python's hidden prompt on Windows:
+`getpass` reads with `msvcrt.getwch`, key by key), the account's own data, or a fresh copy that does not know the
+server. No fourth guess is handed as a fix. Asked of him: how the password was entered, and what the broker's own
+message for this account says (platform, server) — never the password. Owed in the tool: the copy's journal lines
+in the report on a refused login; a control character in a password asked again; the `_wipe` fault.
+

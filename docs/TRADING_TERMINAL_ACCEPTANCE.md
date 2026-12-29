@@ -48,21 +48,21 @@ when one appears.
 A SIMULATED account says SIMULATED on every page, and a production platform refuses a simulated service
 (`test_a_simulated_bridge_is_refused_by_a_production_platform`).
 
-## 3. REAL MT5 TESTS (Windows box) — RUN 2 of 29 Dec: 2 PASS, 1 FAIL, 5 NOT RUN (no login seen yet)
+## 3. REAL MT5 TESTS (Windows box) — RUN 3 of 29 Dec: 2 PASS, 1 FAIL, 1 NOT KNOWN, 4 NOT RUN (login REFUSED; why: NOT KNOWN)
 
 Filled only from the report `tt_accept.py` prints. The tool is read-only by construction unless the broker itself
 reports a DEMO account AND the words `DEMO ORDERS` are typed; it refuses the two bot accounts for orders.
 
 | Step | His point | Result | Report (UTC) |
 |---|---|---|---|
-| R1 environment (Python, MetaTrader5 package) | A | PASS | 2026-12-29 17:24 UTC |
-| R2 our own terminal starts; the folder it names is ours | A, B | FAIL | 2026-12-29 17:24 UTC |
-| R3 IC Markets EU: login accepted; server, company and DEMO/REAL as the broker says | A, B | NOT RUN | — |
+| R1 environment (Python, MetaTrader5 package) | A | PASS | 2026-12-29 17:33 UTC |
+| R2 our own terminal starts; the folder it names is ours | A, B | NOT KNOWN | 2026-12-29 17:33 UTC |
+| R3 IC Markets EU: login accepted; server, company and DEMO/REAL as the broker says | A, B | FAIL | 2026-12-29 17:34 UTC |
 | R4 market data: nine symbols, quote age, bars on six timeframes, the broker's clock | A | NOT RUN | — |
 | R5 disconnect and automatic reconnection | A | NOT RUN | — |
 | R6 the complete DEMO order lifecycle on a demo account of its own | B, E | NOT RUN | — |
 | R7 a live account: read only, an order refused, 0 sends | B | NOT RUN | — |
-| R8 the password in no file of the run | D | PASS | 2026-12-29 17:24 UTC |
+| R8 the password in no file of the run | D | PASS | 2026-12-29 17:34 UTC |
 
 **The first real run (report `accept_report_20261229-171315.txt`, read-only, a new demo account, login *****532):**
 the command was run with the placeholder `SERVER-NAME` this window had handed him as written, so the broker was asked
@@ -81,6 +81,15 @@ service's. **What was locked (W-TT5 paste, 17:30 UTC): `MetaEditor64.exe` and it
 MetaEditor from its own folder, and the stop ends `terminal64.exe` only. **It is fixed before the service is installed**
 (the marker goes last; MetaEditor of our folder is ended too, and the stop is waited for). Until then
 the leftover is removed by block W-TT5 before a run. The table above holds the latest run of each step.
+
+**The third real run (report `accept_report_20261229-173357.txt`, server `ICMarketsEU-Demo`, nothing typed into the
+MetaTrader window):** the copy was made in 6.1 s, ONE `initialize`, FALSE in 8.5 s: `(-6, 'Terminal: Authorization
+failed')`. R3 FAIL. 0 orders; R8 PASS. **Why it was refused is NOT KNOWN: the report cannot tell these apart** —
+(a) the password did not arrive as typed: Python's hidden prompt on Windows reads key by key, and Ctrl+V does not
+paste into it; (b) the login, the password or the server name is not the one of this account; (c) a fresh copy does
+not know this server yet. MetaTrader's own journal says which, and the tool deletes it with the copy. **Owed in the
+tool: on a refused login, the copy's journal lines go into the report (masked) before the copy is removed; and a
+password holding a control character is asked for again.**
 
 MetaTrader gives a program no list of a broker's servers. "Discovery" is therefore: the server name typed is accepted
 by the terminal, and the broker's own name comes back. The tool says so and guesses nothing.

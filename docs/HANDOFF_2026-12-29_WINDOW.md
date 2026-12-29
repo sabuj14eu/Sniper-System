@@ -157,4 +157,8 @@ His words: "Sir half work not good. please finish professionally without errors.
   W-TT1 again). Handed: block W-TT5 (removes the leftover only when no terminal of ours runs), then run 3.
 - **2026-12-29 17:31 UTC: his W-TT5 paste: leftover removed** (2 files: `MetaEditor64.exe` and its log — THAT was the locked file, not
   `terminal64.exe`; the fix owed must end the copy's MetaEditor too). NEXT: run 3 in his window.
+- **2026-12-29 17:39 UTC: the third REAL report: login REFUSED in 8.5 s (`-6 Authorization failed`), why NOT KNOWN.** He wrote "crazy
+  sir". Three causes fit (password paste with Ctrl+V into `getpass`; the account's data; a fresh copy not knowing the
+  server). Asked him how the password was entered and what the broker's message says. OWED IN THE TOOL (a release):
+  journal lines of the copy in the report on a refused login; control characters in a password; `_wipe`.
 
