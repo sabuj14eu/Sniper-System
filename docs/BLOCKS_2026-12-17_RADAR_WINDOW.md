@@ -2341,3 +2341,67 @@ Read back (2026-12-29 20:43 UTC).
   "merge", S0, an update block for the Linux box, then a Windows block that fetches the two changed files by hash
   and runs the read-only test once more. Nothing of that is handed before its own witness.
 
+### His S0 paste (Linux box, 29 Dec 2026 20:58:22 UTC) — with it NO word of his own: "merge" was NOT written
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-29 20:58:22 UTC
+branch claude/quirky-davinci-8wvfxd  head 01bce24
+app 5.307  sweeper 5.307
+-- 1 the containers --
+app  Up About an hour (healthy)
+cryptohunter  Up 2 days
+db  Up 13 days (healthy)
+redis  Up 13 days
+stockhunter  Up 2 days
+sweeper  Up About an hour
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-29 20:57 UTC · last 7 days: 3 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-BUY-20261227133000, PB-SELL-20261228194500, SS-SELL-20261228103
+mt5_outside_witness · RED · 12-29 20:57 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 3 of 310 series differ · 310 series (307 MATCH, 3 DIFFERENCES, 0 NOT COMPARED), 265088 bars compared, 265078 identical, MISSING
+watcher rows: 20   GREEN 18   newest run 12-29 20:57 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+12-28 02:22 | 52834417 | 310 | 2 | 265015 | 0 | 0 | 9 | 0 | AGREE
+12-27 02:20 | 52834417 | 310 | 1 | 265052 | 0 | 0 | 8 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261228-2222.dump  bytes 1408751296  ok True  finished 2026-12-28T22:43:08Z  reason
+off-server receipt: file brotherbot-20261228-2222.dump  host VMI3230873  at 2026-12-28T23:19:22Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 108G free of 193G, 45% used
+== S0 done ==
+```
+
+Read back (2026-12-29 20:59 UTC). Branch `claude/quirky-davinci-8wvfxd`, head `01bce24`, app and sweeper both 5.307, six containers
+Up, Traceback 0 and 0 in 24 hours, disk 45%. The two rows that are not GREEN are the two standing ones:
+`shared_signal_ids` AMBER and `mt5_outside_witness` RED (3 of 310 series; 1, 2, 3 on three nights — still open, not
+looked at by this window, not touched by 5.308). **The nightly dump of 28 Dec has its off-server receipt: the same
+file name and the same sha256** (on 22 Dec this was NOT KNOWN). Nothing in this paste stops the update. The paste
+came without the word "merge": pull request 236 is NOT merged, and block U19 below is NOT handed until it is.
+
+## BLOCK U19 — WRITES (filed 2026-12-29 20:59 UTC; for 5.308, against his S0 paste of 20:58 UTC)
+
+Linux box `vmi3221804`. Updates the box to 5.308: pulls, builds `app` and `sweeper`, starts both, waits four minutes,
+then reads. 5.308 changes two files that only the Windows box runs (`tt_accept.py`, `tt_bridge_core.py`) and
+documents: no page, table, switch or setting changes, and the platform's own behaviour is the same. The restart is
+needed because the platform serves those two files, with their hashes, from its image. It does NOT touch
+cryptohunter, stockhunter, the database, the Windows box or any MetaTrader. It stops before anything is built when
+the branch is not `claude/quirky-davinci-8wvfxd`, when the running version is neither 5.307 nor 5.308, or when the
+pull does not bring 5.308 (so: run before the merge, it changes nothing). Part 2 is read-only, as in U18. It is
+U18's line with the two version numbers moved; nothing else differs.
+Tried on a stand-in at 20:59 UTC (fake docker / git / sleep / df; part 2 for real against this tree on a sqlite
+file, with the real app answering on port 8000): the good path, a wrong branch, a box on 5.306, a pull that did not
+bring 5.308, a pull that fails, a build that fails — in the five wrong cases nothing was started — and a second run
+on a box already on 5.308. NOT tried: Postgres for part 2, a real build, a real restart. What it hides: `cut -c1-330`
+shortens a long line; `tail -n 22` would show only the end of a Python error; Traceback is a count of six minutes.
+**Correct output:** `app 5.308  sweeper 5.308`; both containers Up; tables 9 of 9; both switches OFF; rows 0 0 0; the
+four pages 302 or 303; the files line reads `tt-accept.py 0a46610acb13` and `tt-bridge-core.py efeeccae2987` (the
+other three as in U18: `fcd0d561ad3c`, `c4cf301ff761`, `0c33071a62c6`); Traceback 0 and 0; the last line
+`== U19 done ==`.
+
+```bash
+cd /srv/brotherbot && echo "== U19: update the box to 5.308 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the Trading Terminal stays OFF) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.307" ] || [ "$v" = "5.308" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.308"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| both OFF is correct after this update")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar(), "| 0 0 0 before the first use")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-330 | tail -n 22 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U19 done ==" ; }
+```
+
