@@ -48,7 +48,7 @@ when one appears.
 A SIMULATED account says SIMULATED on every page, and a production platform refuses a simulated service
 (`test_a_simulated_bridge_is_refused_by_a_production_platform`).
 
-## 3. REAL MT5 TESTS (Windows box) — 29 Dec: NO LOGIN ACCEPTED (5 refused on two accounts; the fresh copy is the suspect)
+## 3. REAL MT5 TESTS (Windows box) — 29 Dec: NO LOGIN ACCEPTED (5 refused; MetaTrader: "Service is not available")
 
 Filled only from the report `tt_accept.py` prints. The tool is read-only by construction unless the broker itself
 reports a DEMO account AND the words `DEMO ORDERS` are typed; it refuses the two bot accounts for orders.
@@ -109,6 +109,9 @@ entry. NOT KNOWN which. 5.307 reads MetaTrader's journal for it and asks the ter
 first time `the terminal copy after the run: removed` (the 5.307 wipe, once, on the real thing). His paste holds the
 summary only: R3's body — MetaTrader's journal lines — is NOT SEEN and is in `accept_report_20261229-194908.txt` on
 the Windows box (block W-TT9 reads it). Which login was typed: NOT SEEN.
+**Read at 19:56 UTC (W-TT9):** the login was 52901228, and MetaTrader's journal says twice
+`authorization on ICMarketsEU-Demo failed (Service is not available)`. Not the wording of a wrong password. The
+terminal did not close when asked (a dialog was open). What the broker means by it: NOT KNOWN. Nothing is fixed.
 
 MetaTrader gives a program no list of a broker's servers. "Discovery" is therefore: the server name typed is accepted
 by the terminal, and the broker's own name comes back. The tool says so and guesses nothing.

@@ -2103,3 +2103,40 @@ the last 60 lines and says so), a folder with no report. NOT tried in Windows Po
 "== W-TT9: read steps R2 and R3 of the newest test report word for word (READ-ONLY: reads one text file of this tool's own; starts nothing, changes nothing) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $d='C:\SignalMeshTerminal\accept'; $r=@(Get-ChildItem $d -Filter 'accept_report_*.txt' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1); if(-not $r.Count){ '-- NO REPORT FILE in '+$d+' --' } else { $l=@(Get-Content $r[0].FullName -Encoding UTF8); '-- '+$r[0].Name+'   '+$r[0].Length+' bytes   '+$l.Count+' lines   written '+$r[0].LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss')+' UTC --'; $a=-1; $z=-1; for($i=0; $i -lt $l.Count; $i++){ if($a -lt 0 -and $l[$i] -match '^R2 '){ $a=$i }; if($a -ge 0 -and $z -lt 0 -and $l[$i] -match '^R4 '){ $z=$i } }; if($a -lt 0 -or $z -lt 0){ '-- R2 or R4 NOT FOUND in it: the last 60 lines instead --'; $part=@($l | Select-Object -Last 60) } else { $part=@($l[$a..($z-1)]) }; foreach($x in $part){ ((''+$x) -replace '[^\x20-\x7E]+','-') }; '-- shown: '+$part.Count+' of '+$l.Count+' lines (characters outside plain ASCII are shown as -) --' }; "== W-TT9 done =="
 ```
 
+### His W-TT9 paste (Windows box, 29 Dec 2026 19:56:26 UTC) — THE REASON, IN METATRADER'S OWN WORDS
+
+```
+-- accept_report_20261229-194908.txt   4846 bytes   80 lines   written 2026-12-29 19:50:54 UTC --
+R2 own terminal: NOT KNOWN - the terminal started, but the login was refused, so the terminal could not be read
+    copied ... 581 files, 267.5 MB, 38.6 s; marker file present: yes
+    initialize (path = our copy, portable): 1 attempt(s); the last returned FALSE in 9.4 s
+R3 authentication: FAIL - login 52901228 was REFUSED: initialize failed: (-6, 'Terminal: Authorization failed')
+    the terminal copy was asked to close before it was ended, so that it writes its journal: it did NOT close
+      by itself (a dialog may have been open)
+    MetaTrader's own journal ...: 13 new line(s) since the copy was made; the last 3 that mention ...:
+        DG 0 20:49:55.857 Terminal Windows Server 2025 build 26100 on KVM, 4 x AMD EPYC ..., GMT+1
+        RJ 2 20:49:57.635 Network '*****': authorization on ICMarketsEU-Demo failed (Service is not available)
+        PO 2 20:50:01.214 Network '*****': authorization on ICMarketsEU-Demo failed (Service is not available)
+```
+
+With it: "merge for new window sir". Read back (2026-12-29 19:57 UTC).
+- **The login typed was 52901228** (now SEEN), read-only, ONE `initialize`, FALSE in 9.4 s.
+- **MetaTrader says why, twice: `authorization on ICMarketsEU-Demo failed (Service is not available)`.** The terminal
+  copy knew the server by name, reached for it, and was answered "Service is not available" — at 20:49:57 and again
+  at 20:50:01 of its own clock (GMT+1: 19:49:57 and 19:50:01 UTC).
+- **What that rules out and what it does not.** It is not the wording of a refused password or of an unknown account;
+  this window believes those read "Invalid account" (its own tests are written with that wording — a belief, NOT
+  verified on this broker). So the five refusals were most likely never about what was typed. What "Service is not
+  available" means on IC Markets' side is NOT KNOWN: the access points in the copy's `servers.dat` (the installer's,
+  of April, 13K against 39K in an install that works), a first start that was never completed, or something the
+  server decides. The first of the three lines is not about the login at all: the word "Server" in "Windows Server"
+  matched the filter — a small fault of the tool, noted.
+- **A dialog was open:** the terminal did NOT close when asked. A fresh copy opens with a window that waits for an
+  answer (his first run: "mt5 terminal open and ask server"). The journal reached the file all the same.
+- **Not shown:** the other 10 of the 13 new lines. They went with the copy. The tool shows only the lines that match.
+**Proposed, NOT done, each needs his word (it touches the Terminal side):** (1) the tool prints ALL new journal
+lines on a refusal, not only the matching ones (a code change, a version of its own); (2) the template gets the
+server list of an install that works — `config\servers.dat` copied from the data folder of the Program Files install
+(read from there, written only into `C:\SignalMeshTerminal\mt5_template`); this window believes that file holds
+access points and no account, NOT verified; then ONE read-only run. One change, one run, the journal read each time.
+

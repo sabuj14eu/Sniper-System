@@ -178,11 +178,13 @@ His words: "Sir half work not good. please finish professionally without errors.
 
 - **Where the work is:** 5.307 is MERGED (234, `01bce24`) and runs on the Linux box (U18); the Windows box holds
   its five tool files (W-TT8). Records after the merge: branch `claude/gallant-newton-vv70jn`, draft pull request
-  235, documents only. Read `docs/TRADING_TERMINAL_GUARD.md` first; it is one page.
+  235, documents only, merged on his word ("merge for new window sir"). Read `docs/TRADING_TERMINAL_GUARD.md`
+  first; it is one page.
 - **Where the test stands:** no REAL MetaTrader login has been accepted: five refusals (`-6`, about 9 s), three on a
-  new demo account, one on 52901228 (the v18 bot trades it daily), one whose typed login is NOT SEEN (asked: 52901228). The last run (19:49 UTC) used the 5.307
-  tool, which writes MetaTrader's own journal lines under R3 — and his paste held the summary only. **The reason is
-  in a file on the Windows box and has not been read. The first step is block W-TT9 (read-only), nothing else.**
+  new demo account, two on 52901228 (the v18 bot trades it daily). The last run (19:49 UTC, the 5.307 tool) has the
+  reason in MetaTrader's own words (W-TT9 paste, 19:56 UTC): **`authorization on ICMarketsEU-Demo failed (Service is
+  not available)`**, twice. That is not a wrong password's wording, so stop asking him to type it again.
+  **Nothing is owed by him. Propose the next step and wait for his word; no blind rerun.**
 - **What is suspected, none of it proven:** the tool starts a FRESH portable copy of a terminal that was never
   started (block W-TT4 made the template by copy and skipped "start it once by hand"); his first run showed a
   MetaTrader window asking for a server; the installer's `servers.dat` is of April. Or the password did not arrive.
@@ -203,4 +205,7 @@ His words: "Sir half work not good. please finish professionally without errors.
   Windows, clear the old leftover, start the read-only run with 52901228. Its report decides the next step.
 - **2026-12-29 19:53 UTC: W-TT8 ran (19:49 to 19:50 UTC): R3 FAIL, the copy REMOVED by the tool itself; the paste is the summary
   only.** Block W-TT9 (read R2 and R3 of that report) is filed. He asked for the handoff; section 10 is rewritten.
+- **2026-12-29 19:57 UTC: THE REASON IS READ (W-TT9): "Service is not available", twice, for 52901228; a dialog was open in the
+  copy.** Proposed and NOT done: the tool prints all new journal lines; the template gets a working install's
+  `servers.dat`; one read-only run after each. His word for 235: "merge for new window sir".
 
