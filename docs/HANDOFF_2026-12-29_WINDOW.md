@@ -174,3 +174,17 @@ His words: "Sir half work not good. please finish professionally without errors.
 - **2026-12-29 18:24 UTC: his word: the read-only run may use 52901228** (v18's demo account; known to work, so the run separates
   "the account" from "the copy"). Never `--orders` there. 5.307: full suite alone 3758 passed; `41a14c2` pushed.
 
+## 10. IF ANOTHER WINDOW TAKES OVER (2026-12-29 18:46 UTC; his words: "maybe handsoff and try new window sir")
+
+- **Where the work is:** branch `claude/gallant-newton-vv70jn`, draft pull request 234, NOT merged: 5.307 (three
+  tool fixes, full suite 3758 passed), `docs/TRADING_TERMINAL_GUARD.md` and its test, the blocks W-TT0 to W-TT7 with
+  every paste. The box branch does not hold any of it. Read the guard first; it is one page.
+- **Where the test stands:** no REAL MetaTrader login has been accepted. A new demo account was refused three times
+  and shows no balance in his own MetaTrader either. He allowed the READ-ONLY run with 52901228; that login has not
+  been tried yet (the run of 18:44 stopped on the leftover). The next paste is W-TT7.
+- **Why he is tired, so that it is not repeated:** a placeholder in a command; a wrong promise that the tool cleans
+  up; six runs of which three stopped on the tool's own leftover. One paste per step, the value in the command,
+  nothing promised that was not read to the end.
+- **After a PASS of R1 to R5 and R8:** `--orders` needs a demo account of its OWN that works (not a bot account);
+  5.307 to both boxes on his "merge"; then the service, then the switches, each on his word. Pull request 83 last.
+

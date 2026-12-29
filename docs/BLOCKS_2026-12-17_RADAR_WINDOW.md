@@ -1918,3 +1918,29 @@ The full suite of 5.307 alone: 3758 passed, 50 skipped, 0 failed (672 s); commit
 (The first full run of 5.307 was spoiled by this window starting a second pytest beside it; the second found one
 version pin in `tests/test_crypto_hunter_5185_investment_replay.py`, moved to 5.307; the third is the one counted.)
 
+### His report of 18:44:51 UTC (login 52901228, read-only) — R2 FAIL on the leftover again; then "maybe handsoff and try new window sir"
+
+`R1 PASS · R2 FAIL — the folder <work>\accounts\1 exists and was not made by this tool · R3 to R7 NOT RUN · R8 PASS ·
+initialize calls: 0 · 14 files under <work>`. Read back (2026-12-29 18:46 UTC). The login of 52901228 was NOT tried: the run stopped
+on the leftover of a run made after W-TT6 (14 files under `<work>` against 5 reports at 17:59: runs this window has
+NOT SEEN). So the question "the account or the copy" is still open. The loop (a run leaves a folder, the next run
+refuses it) is the 5.306 tool's and ends with 5.307; until then one paste does both steps: W-TT7.
+His wish for a new window is his to decide. What a new window needs is on the work branch only (draft 234, NOT
+merged): `docs/TRADING_TERMINAL_GUARD.md`, this record, 5.307.
+
+## BLOCK W-TT7 — Windows, DELETES ONE FOLDER OF THE TOOL'S OWN, THEN STARTS THE READ-ONLY TEST (filed 2026-12-29 18:46 UTC)
+
+W-TT5's clean-up and the test in ONE paste, so that no run meets a leftover: the folder
+`C:\SignalMeshTerminal\accept\accounts` goes only when no `terminal64.exe` runs from under `C:\SignalMeshTerminal`;
+only then `tt_accept.py --server "ICMarketsEU-Demo"` starts in the same window (read-only: no `--orders`). The tool
+asks for the login and the password there; neither is in the block.
+Correct output: `terminals running: 4   from C:\SignalMeshTerminal: 0`, `removed: True` (or "not there"), then the
+tool's own lines and its report, then `== W-TT7 done ==`.
+**What it hides:** the names of the leftover files (W-TT5 and W-TT6 showed them: `MetaEditor64.exe` and its log).
+Tried in PowerShell 7 on a stand-in with a stand-in for the tool (leftover present; no folder). NOT tried in Windows
+PowerShell 5.1.
+
+```
+"== W-TT7: clear the test run's leftover copy, then start the READ-ONLY test in this window (DELETES one folder of this tool's own, C:\SignalMeshTerminal\accept\accounts, and only when no MetaTrader runs from C:\SignalMeshTerminal; stops nothing; the test asks for the login and the password here) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $w='C:\SignalMeshTerminal\accept\accounts'; $root='c:\signalmeshterminal\'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '-- 1 terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count+' --'; $gone=$false; if(-not (Test-Path $w)){ '-- 2 the leftover folder is not there: nothing to remove --'; $gone=$true } else { $f=@(Get-ChildItem $w -Recurse -File -Force -ErrorAction SilentlyContinue); if($mine.Count){ '-- 2 NOT REMOVED: a MetaTrader still runs from this tool''s folder. Nothing was deleted. --' } else { Remove-Item -Recurse -Force $w -ErrorAction SilentlyContinue; $gone=-not (Test-Path $w); '-- 2 files left: '+$f.Count+'   removed: '+$gone+' --' } }; if($gone){ '-- 3 the test starts now: type the login, then the password with the RIGHT MOUSE BUTTON (not Ctrl+V), Enter --'; Set-Location 'C:\SignalMeshTerminal\bridge'; python tt_accept.py --server "ICMarketsEU-Demo" } else { '-- 3 the test was NOT started: paste this output --' }; "== W-TT7 done =="
+```
+
