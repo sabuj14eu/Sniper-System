@@ -2405,3 +2405,77 @@ other three as in U18: `fcd0d561ad3c`, `c4cf301ff761`, `0c33071a62c6`); Tracebac
 cd /srv/brotherbot && echo "== U19: update the box to 5.308 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the Trading Terminal stays OFF) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.307" ] || [ "$v" = "5.308" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.308"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| both OFF is correct after this update")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar(), "| 0 0 0 before the first use")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-330 | tail -n 22 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U19 done ==" ; }
 ```
 
+### His words of 29 Dec 2026, after the S0 read-back: "So all done?", then "merge and give update box command then all work done"
+
+"merge" was written: pull request 236 was merged at 21:10 UTC (merge commit `c893296`; the merged tree is the tested
+one, byte for byte) and block U19 was handed at 21:11 UTC, against his S0 paste of 20:58 UTC. He was told twice that
+it is NOT all done after the update: the Windows read-only test comes next. Also told: GitHub's own check did not
+run on this or the earlier merges ("recent account payments have failed or your spending limit needs to be
+increased"), so the only test proof is the suite run in the build container.
+
+### His U19 paste (Linux box, 29 Dec 2026; pasted from the line after the wait, so the block's own clock line is NOT SEEN: between 21:11 and 21:25 UTC)
+
+With it: "this will real test for signalmash work sir."
+
+```
+app 5.308  sweeper 5.308  head c893296
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 2 days
+db  Up 13 days (healthy)
+redis  Up 13 days
+stockhunter  Up 2 days
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal OFF | trading_terminal_execution OFF | both OFF is correct after this update
+  rows: execution services 0 | accounts 0 | commands 0 | 0 0 0 before the first use
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py fcd0d561ad3c | tt-bridge-core.py efeeccae2987 | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  web framework in this build: fastapi 0.170.3 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 108G free of 193G, 45% used
+== U19 done ==
+```
+
+Read back (2026-12-29 21:28 UTC). **5.308 runs on the Linux box**, head `c893296` (the merge commit), app and sweeper on the same
+version, both switches OFF, nothing in the three tables, the four pages behind the login, and the five hashes are
+exactly the ones of this repository: the two new ones (`0a46610acb13`, `efeeccae2987`) and the three unchanged.
+Traceback 0 and 0 in six minutes. NOT SEEN: the lines before the wait (the version before, the pull, the build);
+not needed for the result. fastapi 0.170.3 / starlette 1.11.2 as in U18 (the pin is still his decision).
+His question: yes — the next block is the real test of the one thing that has never passed, a login to a real
+MetaTrader by SignalMesh's own tool. It is read-only: it proves reading, not trading.
+
+## BLOCK W-TT11 — Windows, WRITES FIVE FILES, STARTS THE READ-ONLY TEST (filed 2026-12-29 21:28 UTC; against his U19 paste)
+
+One paste. (1) Fetches the five files of 5.308 into the side folder `_incoming` and puts them into
+`C:\SignalMeshTerminal\bridge` only when ALL five match three ways (the file, the hash the platform serves, the hash
+written here — the ones of his U19 paste). (2) Looks, and refuses the test when one is wrong: the template is there;
+its `servers.dat` is still the list block W-TT10 put there (39164 bytes, sha256 beginning `f048e4203402`); the
+template holds no account file; no MetaTrader runs from `C:\SignalMeshTerminal`. (3) Starts
+`tt_accept.py --server "ICMarketsEU-Demo"` in the same window: READ-ONLY, no order flag; login 52901228 by his
+word; the password at the hidden line with the right mouse button or by typing. (4) Prints steps R2 and R3 of the
+report file of THIS run, word for word. It stops nothing, installs nothing, removes nothing but its own side folder,
+and touches no MetaTrader but the copy the test makes for itself. It is W-TT8's fetch and W-TT10's steps 3 and 4,
+with the new hashes; a leftover copy is left to the tool (it removes its own since 5.307).
+**Correct output:** five `MATCH`; `all five match: in place`; step 2 with `True`, `False`, `0`; then the tool's own
+report. **Either** R2 PASS with a line `the account answered as this login at read N` and R3 PASS (the login
+accepted, the broker says DEMO) — then R1 to R5 and R8 are the first real proof — **or** R2 FAIL with WHICH case it
+was (`account_info gave no answer in N reads over S s (last_error …)`, `no account is logged in`, or `another
+account`) and under it MetaTrader's own journal lines of the run. Both are answers; the second is not a blind stop
+any more. At the end `the terminal copy after the run: removed`.
+Tried in PowerShell 7 on a stand-in at 21:26 UTC (the real app of 5.308 serving the files; a stand-in `python` that
+writes a report in the 5.308 wording), fourteen situations: the good path; a second run; a leftover copy; a stale
+`_incoming`; other terminals running but none of ours; one wrong hash; a platform that does not answer; a terminal of
+ours running; the installer's old server list back in the template; no server list; an account file in the
+template; no template; no report written; only an old report there. In the two fetch failures nothing was put in
+place; in every refusal the test was not started; nothing was removed but `_incoming`.
+NOT tried: Windows PowerShell 5.1, a real MetaTrader, and everything 5.308 does on Windows.
+**What it hides:** when the five files match they ARE put in place even if step 2 then refuses the test; the server
+list is compared by the first 12 characters of its hash (all his paste gave); step 4 shows characters outside plain
+ASCII as `-` and only R2 and R3 (the tool's own output above it is whole).
+
+```
+"== W-TT11: fetch the Trading Terminal files of 5.308, check every hash, then start the READ-ONLY test in this window (WRITES five files in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; touches no MetaTrader but the copy the test makes for itself; the test asks for the login and the password here) =="; $t0=(Get-Date).ToUniversalTime(); $t0.ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $tp='C:\SignalMeshTerminal\mt5_template'; $d='C:\SignalMeshTerminal\accept'; $root='c:\signalmeshterminal\'; $u='https://app.signalmesh.dev/downloads/'; $want='f048e4203402'; $list=@(@('tt-accept.py','tt_accept.py','0a46610acb13d86fa8816e59aecfd7047314ec923c089900272467ffd222587a'),@('tt-bridge.py','tt_bridge.py','fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029'),@('tt-bridge-core.py','tt_bridge_core.py','efeeccae29874858d27e9dcd79cb8251cf35dea58752ecaac729622f524f83b3'),@('tt-fake-mt5.py','fake_mt5.py','c4cf301ff761e8fc6001a66428ea6820ac40bbd133b653fe4dd3aaec754d1a17'),@('tt-requirements.txt','requirements.txt','0c33071a62c6802ad249bbeceb605002c49965119650b33d4bb4cc31897516ba')); function RB($p){ $fs=[IO.File]::Open($p,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite); try{ $ms=New-Object IO.MemoryStream; $fs.CopyTo($ms); ,$ms.ToArray() } finally { $fs.Close() } }; function HB($y){ $h=[Security.Cryptography.SHA256]::Create(); ([BitConverter]::ToString($h.ComputeHash($y))).Replace('-','').ToLower() }; function HF($p){ try{ HB (RB $p) }catch{ 'NOT-READABLE' } }; function LN($p){ $i=Get-Item $p; ''+$i.Length+' bytes   changed '+$i.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC   sha256 '+(HF $p).Substring(0,12)+'...' }; try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; '-- 1 the five files: fetched beside the folder first, put in place only when ALL five match --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($e in $list){ $p=Join-Path $t $e[1]; try{ Invoke-WebRequest -Uri ($u+$e[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$e[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $e[2]) -and ($s -eq $e[2])); '   '+$e[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$e[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$e[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($e in $list){ Move-Item -Force (Join-Path $t $e[1]) (Join-Path $b $e[1]) }; Remove-Item -Recurse -Force $t; '   all five match: in place in '+$b } else { Remove-Item -Recurse -Force $t; '   NOT ALL MATCH: nothing was put in place; the old files stay as they were' }; '-- 2 what must be true before the test starts --'; $bad=@(); if(-not $ok){ $bad+='the five files are not all in place' }; if(-not (Test-Path (Join-Path $tp 'terminal64.exe'))){ $bad+='the template is not there (no terminal64.exe in '+$tp+')' }; $tc=Join-Path $tp 'Config'; $td=Join-Path $tc 'servers.dat'; $hl=$(if(Test-Path $td){ HF $td }else{ 'NOT-THERE' }); $lg=$hl.StartsWith($want); '   the template''s server list: '+$(if(Test-Path $td){ LN $td }else{ 'NOT THERE' })+'   it is the list block W-TT10 put there: '+$lg; if(-not $lg){ $bad+='the template''s server list is not the one block W-TT10 put there ('+$want+')' }; $ac=Test-Path (Join-Path $tc 'accounts.dat'); '   an account file in the template: '+$ac+' (must be False)'; if($ac){ $bad+='the template holds an account file' }; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count+' (must be 0)'; if($mine.Count){ $bad+='a MetaTrader runs from C:\SignalMeshTerminal' }; '   a terminal copy left by an earlier test: '+(Test-Path (Join-Path $d 'accounts'))+' (the tool removes its own)'; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 3 the test was NOT started: paste this output --' } else { '-- 3 the test starts now: type the login 52901228, then the password with the RIGHT MOUSE BUTTON (not Ctrl+V), Enter. Do not click in the MetaTrader window that opens. --'; Set-Location $b; python tt_accept.py --server "ICMarketsEU-Demo"; $r=@(Get-ChildItem $d -Filter 'accept_report_*.txt' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTimeUtc -ge $t0 } | Sort-Object Name | Select-Object -Last 1); if(-not $r.Count){ '-- 4 NO REPORT FILE was written by this run in '+$d+' --' } else { $l=@(Get-Content $r[0].FullName -Encoding UTF8); '-- 4 steps R2 and R3 of this run''s report, word for word: '+$r[0].Name+'   '+$l.Count+' lines --'; $a=-1; $z=-1; for($i=0; $i -lt $l.Count; $i++){ if($a -lt 0 -and $l[$i] -match '^R2 '){ $a=$i }; if($a -ge 0 -and $z -lt 0 -and $l[$i] -match '^R4 '){ $z=$i } }; if($a -lt 0 -or $z -lt 0){ '   R2 or R4 NOT FOUND in it: the last 60 lines instead'; $part=@($l | Select-Object -Last 60) } else { $part=@($l[$a..($z-1)]) }; foreach($x in $part){ ((''+$x) -replace '[^\x20-\x7E]+','-') }; '   shown: '+$part.Count+' of '+$l.Count+' lines (characters outside plain ASCII are shown as -)' } }; "== W-TT11 done =="
+```
+

@@ -1,12 +1,12 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-29 20:43 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-29 21:28 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
 
-- Linux box: 5.306 runs (his U17 paste, 29 Dec). Both switches OFF: `trading_terminal`, `trading_terminal_execution`.
+- Linux box: 5.308 runs (his U19 paste, 29 Dec). Both switches OFF: `trading_terminal`, `trading_terminal_execution`.
   Nine `tt_` tables, 0 services, 0 accounts, 0 commands.
 - Windows box: `C:\SignalMeshTerminal\bridge` holds the five files, each by sha256 (W-TT1 paste). The acceptance tool ran
   there on the MADE-UP broker: 6 PASS. That is evidence of the tool, not of a broker.
@@ -22,18 +22,18 @@ A document says what was true when it was written; only a paste of the same hour
 
 - **No REAL MetaTrader login is proven yet** (`initialize` TRUE is not R3). Section 3 of
   `docs/TRADING_TERMINAL_ACCEPTANCE.md` is the record; a row that reads NOT RUN, FAIL or NOT KNOWN is not done.
-- **5.307 is on both boxes. 5.308 is a DRAFT (not merged, on no box):** the account is read for up to 15 s, the
-  two cases are said apart, and R2 carries ALL of MetaTrader's journal lines. NOT RUN on Windows.
+- **5.308 is on the Linux box (U19). Windows holds 5.307 until W-TT11 has run:** the account is read for up to
+  15 s, the two cases are said apart, and R2 carries ALL of MetaTrader's journal lines. NOT RUN on Windows.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
-- Pull requests 234 (5.307) and 235 (records, this guard) are merged on his word. Later work: a new draft.
+- Pull requests 234 to 236 (5.307, records, 5.308) are merged on his word. Later work: a new draft.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
 - NOT KNOWN: why the NQ-EA sender posts one id twice at once (bot / Windows side).
 
 ## 3. The next step, and the order after it
 
-1. His word, 29 Dec: "make what is better". 5.308, each on his word: "merge", S0, an update block for the
-   Linux box, then ONE Windows block that fetches the two changed files by hash and runs the read-only test.
-   Its report says what the account answered. No rerun of the 5.307 tool: it cannot say more than it did.
+1. His word, 29 Dec: "make what is better". Block **W-TT11** is handed: it fetches the five files of 5.308 by
+   hash and starts ONE read-only run. Read its paste first: R2 says what the account answered, with
+   MetaTrader's journal under it. No blind rerun, and no rerun of the 5.307 tool: it cannot say more than it did.
 2. If R2 says `trade_allowed no`: the tick "Allow algorithmic trading" is made once by hand in the TEMPLATE
    (`terminal64.exe /portable`, no login, Tools > Options > Expert Advisors, close), then step 1 again.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.
