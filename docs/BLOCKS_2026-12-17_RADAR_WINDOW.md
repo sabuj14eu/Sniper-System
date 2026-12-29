@@ -2063,3 +2063,43 @@ deleted. NOT tried: Windows PowerShell 5.1, a real MetaTrader, and everything 5.
 "== W-TT8: fetch the Trading Terminal files of 5.307, check every hash, clear the old run's leftover copy, then start the READ-ONLY test in this window (WRITES five files in C:\SignalMeshTerminal\bridge; DELETES one folder of this tool's own, C:\SignalMeshTerminal\accept\accounts, and only when no MetaTrader runs from C:\SignalMeshTerminal; stops nothing; the test asks for the login and the password here) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $u='https://app.signalmesh.dev/downloads/'; $list=@(@('tt-accept.py','tt_accept.py','6d5520ed4558f75f2e3897b7ad4123bfd103a4c813f207be35f3fb5da056f310'),@('tt-bridge.py','tt_bridge.py','fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029'),@('tt-bridge-core.py','tt_bridge_core.py','eab1288bf987d12070e8008f918fac6eaa50c01e41df4c799c5ef73bf1f1442c'),@('tt-fake-mt5.py','fake_mt5.py','c4cf301ff761e8fc6001a66428ea6820ac40bbd133b653fe4dd3aaec754d1a17'),@('tt-requirements.txt','requirements.txt','0c33071a62c6802ad249bbeceb605002c49965119650b33d4bb4cc31897516ba')); try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; '-- 1 the five files: fetched beside the folder first, put in place only when ALL five match --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($e in $list){ $p=Join-Path $t $e[1]; try{ Invoke-WebRequest -Uri ($u+$e[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$e[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $e[2]) -and ($s -eq $e[2])); '   '+$e[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$e[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$e[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($e in $list){ Move-Item -Force (Join-Path $t $e[1]) (Join-Path $b $e[1]) }; Remove-Item -Recurse -Force $t; '   all five match: in place in '+$b } else { Remove-Item -Recurse -Force $t; '   NOT ALL MATCH: nothing was put in place; the old files stay as they were' }; $w='C:\SignalMeshTerminal\accept\accounts'; $root='c:\signalmeshterminal\'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '-- 2 terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count+' --'; $gone=$false; if(-not $ok){ '-- 3 the leftover folder was not looked at: nothing was deleted --' } elseif(-not (Test-Path $w)){ '-- 3 the leftover folder is not there: nothing to remove --'; $gone=$true } else { $f=@(Get-ChildItem $w -Recurse -File -Force -ErrorAction SilentlyContinue); if($mine.Count){ '-- 3 NOT REMOVED: a MetaTrader still runs from this tool''s folder. Nothing was deleted. --' } else { Remove-Item -Recurse -Force $w -ErrorAction SilentlyContinue; $gone=-not (Test-Path $w); '-- 3 files left by the old run: '+$f.Count+'   removed: '+$gone+' --' } }; if($ok -and $gone){ '-- 4 the test starts now: type the login, then the password with the RIGHT MOUSE BUTTON (not Ctrl+V), Enter. Do not click in the MetaTrader window that opens. --'; Set-Location $b; python tt_accept.py --server "ICMarketsEU-Demo" } else { '-- 4 the test was NOT started: paste this output --' }; "== W-TT8 done =="
 ```
 
+### His W-TT8 paste (Windows box, 29 Dec 2026; the run 19:49:08 to 19:50:54 UTC) — THE END OF THE REPORT ONLY
+
+```
+    R1 environment: PASS            R2 own terminal: NOT KNOWN        R3 authentication: FAIL
+    R4 R5 R6 R7: NOT RUN            R8 secrets: PASS
+    initialize calls: 1; every one was for the terminal copy inside the work folder: yes
+    the terminal copy after the run: removed (the supervisor's own wipe: only a folder with this bridge's marker)
+order_send calls that reached the terminal: 0
+finished 2026-12-29 19:50:54 UTC; report file: <work>\accept_report_20261229-194908.txt
+== ACCEPT done: 2 PASS, 1 FAIL, 4 NOT RUN, 1 NOT KNOWN — REAL MT5 ==
+== W-TT8 done ==
+```
+
+With it: "ok handsoff sir". Read back (2026-12-29 19:53 UTC). The paste starts at the SUMMARY, so what this run was made for is
+**NOT SEEN: the body of R3 (did the terminal close by itself; MetaTrader's journal lines), the five MATCH lines, the
+leftover's removal, and which login was typed.** That the report exists and the tool ran says the fetch and the
+clean-up passed (the block starts the tool only then) — an inference, not a reading. What IS seen:
+- **R3 FAIL again: the fifth refusal.** ONE `initialize`, 0 orders, R8 PASS.
+- **`the terminal copy after the run: removed`.** The first run on a real Windows in which the tool removed its own
+  copy: the wipe of 5.307 worked once on the real thing (5.306 said NOT REMOVED in every run).
+The reason is on the Windows box, in `C:\SignalMeshTerminal\accept\accept_report_20261229-194908.txt`. Block W-TT9
+reads it. He asked for the handoff, so W-TT9 is the next window's first Windows step (or this one's, on his paste).
+
+## BLOCK W-TT9 — Windows, READ-ONLY (filed 2026-12-29 19:53 UTC; against his W-TT8 paste)
+
+Prints steps R2 and R3 of the newest `accept_report_*.txt` in `C:\SignalMeshTerminal\accept`, word for word. It reads
+one text file this tool wrote; it starts nothing, changes nothing, deletes nothing. The report holds no password (R8
+PASS says so of this very report) and masks long numbers in the journal lines; the login 52901228 may appear.
+**Correct output:** the file `accept_report_20261229-194908.txt` (or a newer one if he ran the test again), then
+`R2 own terminal: ...` and `R3 authentication: FAIL - login ... was REFUSED ...` with, under R3, a line "the terminal
+copy was asked to close ..." and "MetaTrader's own journal in the terminal copy ..." and its lines. **Read those
+lines before proposing anything.** If R3 says the journal is NOT KNOWN or holds no such line, that is the answer too.
+**What it hides:** everything outside R2 and R3 (R1, R8, the summary); characters outside plain ASCII become `-`.
+Tried in PowerShell 7 on a stand-in at 19:53 UTC: a report in the tool's own layout, a report cut short (it prints
+the last 60 lines and says so), a folder with no report. NOT tried in Windows PowerShell 5.1.
+
+```
+"== W-TT9: read steps R2 and R3 of the newest test report word for word (READ-ONLY: reads one text file of this tool's own; starts nothing, changes nothing) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $d='C:\SignalMeshTerminal\accept'; $r=@(Get-ChildItem $d -Filter 'accept_report_*.txt' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1); if(-not $r.Count){ '-- NO REPORT FILE in '+$d+' --' } else { $l=@(Get-Content $r[0].FullName -Encoding UTF8); '-- '+$r[0].Name+'   '+$r[0].Length+' bytes   '+$l.Count+' lines   written '+$r[0].LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss')+' UTC --'; $a=-1; $z=-1; for($i=0; $i -lt $l.Count; $i++){ if($a -lt 0 -and $l[$i] -match '^R2 '){ $a=$i }; if($a -ge 0 -and $z -lt 0 -and $l[$i] -match '^R4 '){ $z=$i } }; if($a -lt 0 -or $z -lt 0){ '-- R2 or R4 NOT FOUND in it: the last 60 lines instead --'; $part=@($l | Select-Object -Last 60) } else { $part=@($l[$a..($z-1)]) }; foreach($x in $part){ ((''+$x) -replace '[^\x20-\x7E]+','-') }; '-- shown: '+$part.Count+' of '+$l.Count+' lines (characters outside plain ASCII are shown as -) --' }; "== W-TT9 done =="
+```
+

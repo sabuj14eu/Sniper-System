@@ -48,21 +48,21 @@ when one appears.
 A SIMULATED account says SIMULATED on every page, and a production platform refuses a simulated service
 (`test_a_simulated_bridge_is_refused_by_a_production_platform`).
 
-## 3. REAL MT5 TESTS (Windows box) — 29 Dec: NO LOGIN ACCEPTED (4 refused on two accounts; the fresh copy is the suspect)
+## 3. REAL MT5 TESTS (Windows box) — 29 Dec: NO LOGIN ACCEPTED (5 refused on two accounts; the fresh copy is the suspect)
 
 Filled only from the report `tt_accept.py` prints. The tool is read-only by construction unless the broker itself
 reports a DEMO account AND the words `DEMO ORDERS` are typed; it refuses the two bot accounts for orders.
 
 | Step | His point | Result | Report (UTC) |
 |---|---|---|---|
-| R1 environment (Python, MetaTrader5 package) | A | PASS | 2026-12-29 18:50 UTC |
-| R2 our own terminal starts; the folder it names is ours | A, B | NOT KNOWN | 2026-12-29 18:50 UTC |
-| R3 IC Markets EU: login accepted; server, company and DEMO/REAL as the broker says | A, B | FAIL | 2026-12-29 18:51 UTC |
+| R1 environment (Python, MetaTrader5 package) | A | PASS | 2026-12-29 19:50 UTC |
+| R2 our own terminal starts; the folder it names is ours | A, B | NOT KNOWN | 2026-12-29 19:50 UTC |
+| R3 IC Markets EU: login accepted; server, company and DEMO/REAL as the broker says | A, B | FAIL | 2026-12-29 19:50 UTC |
 | R4 market data: nine symbols, quote age, bars on six timeframes, the broker's clock | A | NOT RUN | — |
 | R5 disconnect and automatic reconnection | A | NOT RUN | — |
 | R6 the complete DEMO order lifecycle on a demo account of its own | B, E | NOT RUN | — |
 | R7 a live account: read only, an order refused, 0 sends | B | NOT RUN | — |
-| R8 the password in no file of the run | D | PASS | 2026-12-29 18:51 UTC |
+| R8 the password in no file of the run | D | PASS | 2026-12-29 19:50 UTC |
 
 **The first real run (report `accept_report_20261229-171315.txt`, read-only, a new demo account, login *****532):**
 the command was run with the placeholder `SERVER-NAME` this window had handed him as written, so the broker was asked
@@ -104,6 +104,11 @@ this window; the login was NOT tried. Whether the fault is the other demo accoun
 the other account was. An account the v18 bot trades daily is refused by the tool's fresh copy: the account is no
 longer the suspect, the copy is (never started before; portable; the installer's `servers.dat`), or the password
 entry. NOT KNOWN which. 5.307 reads MetaTrader's journal for it and asks the terminal to close first.
+
+**The run of 19:49:08 (the 5.307 tool, read-only):** R3 FAIL again; ONE `initialize`; 0 orders; R8 PASS; and for the
+first time `the terminal copy after the run: removed` (the 5.307 wipe, once, on the real thing). His paste holds the
+summary only: R3's body — MetaTrader's journal lines — is NOT SEEN and is in `accept_report_20261229-194908.txt` on
+the Windows box (block W-TT9 reads it). Which login was typed: NOT SEEN.
 
 MetaTrader gives a program no list of a broker's servers. "Discovery" is therefore: the server name typed is accepted
 by the terminal, and the broker's own name comes back. The tool says so and guesses nothing.

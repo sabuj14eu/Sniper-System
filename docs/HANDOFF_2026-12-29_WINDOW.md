@@ -174,14 +174,18 @@ His words: "Sir half work not good. please finish professionally without errors.
 - **2026-12-29 18:24 UTC: his word: the read-only run may use 52901228** (v18's demo account; known to work, so the run separates
   "the account" from "the copy"). Never `--orders` there. 5.307: full suite alone 3758 passed; `41a14c2` pushed.
 
-## 10. IF ANOTHER WINDOW TAKES OVER (2026-12-29 18:46 UTC; his words: "maybe handsoff and try new window sir")
+## 10. IF ANOTHER WINDOW TAKES OVER (rewritten 2026-12-29 19:53 UTC; his words: "ok handsoff sir")
 
-- **Where the work is:** branch `claude/gallant-newton-vv70jn`, draft pull request 234, NOT merged: 5.307 (three
-  tool fixes, full suite 3758 passed), `docs/TRADING_TERMINAL_GUARD.md` and its test, the blocks W-TT0 to W-TT7 with
-  every paste. The box branch does not hold any of it. Read the guard first; it is one page.
-- **Where the test stands:** no REAL MetaTrader login has been accepted. A new demo account was refused three times
-  and shows no balance in his own MetaTrader either. He allowed the READ-ONLY run with 52901228; that login has not
-  been tried yet (the run of 18:44 stopped on the leftover). The next paste is W-TT7.
+- **Where the work is:** 5.307 is MERGED (234, `01bce24`) and runs on the Linux box (U18); the Windows box holds
+  its five tool files (W-TT8). Records after the merge: branch `claude/gallant-newton-vv70jn`, draft pull request
+  235, documents only. Read `docs/TRADING_TERMINAL_GUARD.md` first; it is one page.
+- **Where the test stands:** no REAL MetaTrader login has been accepted: five refusals (`-6`, about 9 s), three on a
+  new demo account, one on 52901228 (the v18 bot trades it daily), one whose typed login is NOT SEEN (asked: 52901228). The last run (19:49 UTC) used the 5.307
+  tool, which writes MetaTrader's own journal lines under R3 — and his paste held the summary only. **The reason is
+  in a file on the Windows box and has not been read. The first step is block W-TT9 (read-only), nothing else.**
+- **What is suspected, none of it proven:** the tool starts a FRESH portable copy of a terminal that was never
+  started (block W-TT4 made the template by copy and skipped "start it once by hand"); his first run showed a
+  MetaTrader window asking for a server; the installer's `servers.dat` is of April. Or the password did not arrive.
 - **Why he is tired, so that it is not repeated:** a placeholder in a command; a wrong promise that the tool cleans
   up; six runs of which three stopped on the tool's own leftover. One paste per step, the value in the command,
   nothing promised that was not read to the end.
@@ -197,4 +201,6 @@ His words: "Sir half work not good. please finish professionally without errors.
 - **2026-12-29 19:41 UTC: 5.307 IS ON THE LINUX BOX (his U18 paste: head `01bce24`, switches OFF, the five hashes right, Traceback
   0 and 0; fastapi 0.170.3 / starlette 1.11.2 taken by the build).** Block W-TT8 filed and handed: fetch 5.307 on
   Windows, clear the old leftover, start the read-only run with 52901228. Its report decides the next step.
+- **2026-12-29 19:53 UTC: W-TT8 ran (19:49 to 19:50 UTC): R3 FAIL, the copy REMOVED by the tool itself; the paste is the summary
+  only.** Block W-TT9 (read R2 and R3 of that report) is filed. He asked for the handoff; section 10 is rewritten.
 
