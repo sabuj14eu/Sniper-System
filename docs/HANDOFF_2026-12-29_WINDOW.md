@@ -53,3 +53,45 @@ things the first DEMO run must witness. Until then every sentence about a real t
 - `docs/START_HERE.md` has 14 bytes of room and "OPEN TODAY" 23. Replace text; measure before writing.
 - Nothing calls `algo.propose`. Connecting a strategy to it is a NEW decision of his (and never an LLM).
 - Sub-agents were used for the three screens and the service; each one's work was run again here before it was kept.
+
+## 7. The second pass, same day (written 2026-12-29 12:01 UTC) — READ THIS BEFORE SECTION 5
+
+He answered with an approval and a list. His words: "I approve the small Trade button in the main SignalMesh
+Terminal", then "IMPORTANT — Before merging:" A broker connectivity, B DEMO safety, C Algo controls, D security,
+E testing ("Investigate the existing test_platform_5128 failure. Do not hide or silently skip it."), F acceptance
+("Clearly separate SIMULATED BROKER TESTS from REAL MT5 TESTS"), "Do not enable live trading. After these checks,
+provide your merge recommendation. you think better sir." With it an S0 paste (box clock 29 Dec 11:03:41 UTC): branch
+`claude/quirky-davinci-8wvfxd`, head `2466bf0`, app and sweeper 5.305, 18 of 20 watchers GREEN
+(`mt5_outside_witness` RED: 3 of 310 series, 10 bars; `shared_signal_ids` AMBER), the backup and its receipt agree,
+**Traceback lines: app 14** (every earlier paste read 0; NOT READ what they are: block L1).
+
+What was done: section "Added on 29 Dec" of the CHANGELOG entry, and `docs/TRADING_TERMINAL_ACCEPTANCE.md`.
+
+**The one thing that could not be done: A.** The build container reaches no Windows machine, so no real MetaTrader
+was tested. `tt_accept.py` is the test, and it has run only on the made-up broker. The Windows box gets files only
+from the platform's `/downloads/`, so the real test cannot start before the Linux box runs 5.306. That is why the
+recommendation given to him was: merge and update FIRST (dark: both switches OFF, nothing installed, nothing can
+trade), real-MetaTrader acceptance SECOND, switching anything on LAST. **If he does not agree, nothing is merged.**
+
+The steps after his "merge", one block each, each against a paste of the same hour:
+1. L1 (Linux, read-only) — the 14 Traceback lines, before the update takes that log away.
+2. U17 (Linux, restarts app and sweeper).
+3. W-TT0 (Windows, read-only). **W-TT1 is NOT written**: the block that fetches the five files into
+   `C:\SignalMeshTerminal\bridge` by sha256. Write it against the W-TT0 paste (which python, is `cryptography` there).
+   Do NOT `pip install` into the python the reporter runs without his word; `tt_accept.py` needs only `MetaTrader5`.
+4. By hand, by him: a clean MetaTrader 5 from IC Markets' installer into `C:\SignalMeshTerminal\mt5_template`, started
+   once as `terminal64.exe /portable`, NOT logged in, "Allow algorithmic trading" on, closed.
+5. `python tt_accept.py --server <name>` read-only → he pastes the report → section 3 of the acceptance record.
+6. `--orders` on a NEW demo account (never 52834417 or 52901228: the tool refuses them). `--live-monitor` is his choice.
+7. The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83 (2.43.0, base
+   `claude/vibrant-albattani-kxhfwv`). It belongs after the Trading Terminal is switched on; before that the button
+   lands on a 404. Its box has its own update pair (T-blocks in that repository's `docs/BLOCKS_2026-12-17_RADAR.md`).
+
+More things a next window will trip on:
+- `requirements.txt` pins no web framework and every update builds `--no-cache`: the box takes the newest FastAPI each
+  time. That is how `scripts/page_timing.py` went blind. Pinning is his decision; U17 now prints the version.
+- A sub-agent's worktree folder (`.claude/worktrees/…`) was once staged as an embedded repository. Check
+  `git status` for `.claude/` before `git add -A`.
+- The stand-in broker's login is 90001234; no made-up login in tests may look like a real account (5xxxxxxx).
+- The emergency stop does NOT cancel pending orders at the broker; they can still fill. The page and the record say so.
+

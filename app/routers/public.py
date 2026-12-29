@@ -171,7 +171,17 @@ _AGENT_FILES = {
     # prepare block compares these bytes with the hash served beside them. The
     # script holds no secret: the address and the key's path are parameters.
     "offsite-pull.ps1": ("scripts/offsite_pull.ps1", "offsite_pull.ps1"),
+    # v5.306 — the Trading Terminal's execution service and its acceptance run (`tt_accept.py`: the real-MetaTrader
+    # test, read-only by construction unless the broker reports a DEMO account and the words are typed). The Windows
+    # box has no checkout, so they reach it this way, each beside its hash. None holds a secret: the token, the key
+    # and the password are typed or made ON that box and never leave it.
+    "tt-bridge.py": ("agents/terminal_bridge/tt_bridge.py", "tt_bridge.py"),
+    "tt-bridge-core.py": ("agents/terminal_bridge/tt_bridge_core.py", "tt_bridge_core.py"),
+    "tt-fake-mt5.py": ("agents/terminal_bridge/fake_mt5.py", "fake_mt5.py"),
+    "tt-accept.py": ("agents/terminal_bridge/tt_accept.py", "tt_accept.py"),
+    "tt-requirements.txt": ("agents/terminal_bridge/requirements.txt", "requirements.txt"),
 }
+TT_AGENT_FILES = tuple(k for k in _AGENT_FILES if k.startswith("tt-"))
 
 
 def _agent_path(url_name: str):
@@ -198,7 +208,7 @@ def _agent_file(url_name: str):
     path, disk_name, error = _agent_path(url_name)
     if error:
         return PlainTextResponse(error + "\n", status_code=404)
-    media = "text/plain" if disk_name.endswith((".ps1", ".mq5")) else "text/x-python"
+    media = "text/plain" if disk_name.endswith((".ps1", ".mq5", ".txt")) else "text/x-python"
     return FileResponse(path, media_type=media, filename=disk_name)
 
 
@@ -212,6 +222,18 @@ def _agent_sha256(url_name: str):
         return PlainTextResponse(error + "\n", status_code=404)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     return PlainTextResponse(digest + "\n")
+
+
+def _serve_tt(name: str):
+    # one pair of routes per file, made here so that a file added to the table above cannot be forgotten below
+    router.add_api_route("/downloads/" + name, lambda: _agent_file(name), methods=["GET"], include_in_schema=False,
+                         name="download_" + name.replace("-", "_").replace(".", "_"))
+    router.add_api_route("/downloads/" + name + ".sha256", lambda: _agent_sha256(name), methods=["GET"], include_in_schema=False,
+                         name="download_" + name.replace("-", "_").replace(".", "_") + "_sha256")
+
+
+for _tt_name in TT_AGENT_FILES:
+    _serve_tt(_tt_name)
 
 
 @router.get("/downloads/mt5-reporter.py")

@@ -80,11 +80,50 @@ trading panels inside its own screen) is his decision and that repository's rele
   (this platform's sessions do not autoflush); the service reported every 15 s when nobody was looking while LIVE lasts
   10 s, so a fresh page read STALE (now 4 s); "Margin level 0.0%" with no position (now "—").
 - Block U17 on a stand-in: the good path, five wrong cases in which nothing was started, a second run.
-- Full suite, one process, on the final tree: **3646 passed, 51 skipped, 1 failed** — the standing
+- Full suite, one process, on the tree of that hour: **3646 passed, 51 skipped, 1 failed** — the standing
   `test_platform_5128::test_every_page_is_measured_where_the_data_is`. The skips: 50 for the `talib` package, 1 for the
   first 90 minutes of a UTC day; none is a test of this release.
 - **NOT SEEN: any real MetaTrader 5, any broker, the Windows box, the Linux box, his phone.** The service's README
   lists 13 things the first DEMO run must witness. GitHub's checks do not start on this repository.
+
+**Added on 29 Dec 2026, after his checks A to F ("Before merging: …").** His S0 paste of 11:03 UTC was read back.
+- **`agents/terminal_bridge/tt_accept.py` — the acceptance run on a REAL MetaTrader 5.** One console program for the
+  Windows box; it needs no platform and no token. It drives the production `Worker` against a terminal copy of its own
+  and prints an evidence report: R1 environment, R2 our own terminal, R3 login and the broker's own word DEMO / REAL,
+  R4 market data, R5 disconnect and automatic reconnection, R6 the DEMO order lifecycle, R7 a live account read-only,
+  R8 the password in no file. **Read-only by construction:** the MetaTrader module is wrapped, and `order_send` RAISES
+  unless the broker reports DEMO, the login is not one of the two bot accounts, and the words `DEMO ORDERS` were
+  typed; even then one symbol, 2 × the broker's minimum volume, only tickets the run made. 77 tests; 52 mutations, each
+  caught. **Run only on the made-up broker so far.**
+- **`docs/TRADING_TERMINAL_ACCEPTANCE.md`** — SIMULATED BROKER TESTS and REAL MT5 TESTS kept apart; the six stop
+  controls in one table; his points A to F each with its proof. **Every REAL MT5 TEST reads NOT RUN.**
+- **The service asks WHICH terminal answered.** After a login it reads `terminal_info().path`; any folder but the
+  account's own, or no answer, disconnects and nothing is read or sent. Before, the login was the only witness.
+- **The emergency stop, one sentence that was not true.** An order clicked a second before the stop was still handed to
+  the service after it. Now it is dropped unsent ("never sent"); a close, a cancel and a stop change still go out.
+- **The locked password leaves the platform by one door to one bridge** — pinned by a test that was also made to fail
+  once (the locked text put into a JSON on purpose).
+- **`/downloads/tt-*.py`** — the five files the Windows box fetches, each beside its sha256, as the reporter's are. No
+  secret is in them: the token, the key and the password are typed or made on that box.
+- **`tests/test_platform_5128` — the "standing" failure, investigated.** It was never about a page. FastAPI 0.170 hands
+  back an included router's routes as CANDIDATES; `scripts/page_timing.py` read them as routes, found no path, and
+  dropped them WITHOUT A WORD: the tool timed 14 addresses of about 200. Fixed, and pinned by a count. `requirements.txt`
+  does not pin the framework and every update builds with `--no-cache`, so **the box very likely has the same tool
+  fault since some earlier update: NOT SEEN.** No page was ever affected.
+- **Blocks:** L1 (Linux, read-only: the 14 Traceback lines his S0 showed, which an update would take away), W-TT0
+  (Windows, read-only), U17 now also prints the five hashes and the framework's version. Each tried on a stand-in.
+- **The main Terminal:** a TRADE link, as its own draft release 2.43.0 in its own repository. Not this release.
+
+**Verified in the build container (29 Dec 2026, second pass).**
+- The three Trading Terminal test files: `test_tt_terminal_5306.py` 95, `test_tt_bridge_5306.py` 82, `test_tt_accept_5306.py` 77 — 254 passed.
+- The real app with the real service in SIMULATED mode and a real browser, run again after the new guard: wire run
+  (confirmed, modify, partial close, pending, emergency stop refusing an open and letting a close and a cancel through)
+  and the browser run of 18 checks: all passed.
+- `tt_accept.py` from the command line on the made-up broker with `--orders --wrong-password`: 7 PASS, 0 FAIL,
+  1 NOT RUN (R7 was not asked); 7 sends; the account left flat; password hits 0.
+- Full suite, one process, on the final tree: **3732 passed, 50 skipped, 0 failed.** The 50 skips are the `talib` package
+  (not installed here); `test_platform_5128` passes. The first pass, before these additions, read 3646 / 51 / 1.**
+- **NOT SEEN, still: any real MetaTrader 5, any broker, the Windows box, the Linux box, his phone.**
 
 
 ## 5.305 — ANY ASSET CHART: the price scale finds the next pair by itself; an Auto button; a button from the Crypto Terminal and one back · ZIGZAG: an ended plan's lines stay 48 hours

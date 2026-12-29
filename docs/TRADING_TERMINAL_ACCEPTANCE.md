@@ -1,0 +1,78 @@
+# Trading Terminal — acceptance record
+
+Shyam's checks of 29 Dec 2026, point by point. Two kinds of proof are kept APART on purpose:
+
+- **SIMULATED BROKER TESTS** — the real platform code and the real execution service, against `fake_mt5.py`, a
+  made-up broker. They prove the logic. They prove NOTHING about MetaTrader 5, IC Markets or the Windows box.
+- **REAL MT5 TESTS** — `agents/terminal_bridge/tt_accept.py` run on the Windows box against a real terminal. Its
+  report is the only thing that may be called broker evidence.
+
+**State on 29 Dec 2026: every REAL MT5 TEST is NOT RUN.** No real MetaTrader 5, no broker and no Windows machine has
+been reached from the build container. Nobody may write "verified with the broker" until section 3 is filled from a
+pasted report.
+
+## 1. The stops, exactly (check C)
+
+| Control | Who | From the moment it is used | What it NEVER does | Released by |
+|---|---|---|---|---|
+| **Algo OFF** (per account) | the account's owner, one click | No strategy order is accepted for this account. Manual trading is unchanged. | Close a position, cancel a pending order, change SL or TP, change a balance, delete a setting, stop the chart or the indicators, delete history. It sends nothing to the broker. | Algo ON, through a confirm dialog |
+| **EMERGENCY STOP** (per account) | the account's owner; a reason is asked | No NEW order by hand or by a strategy: market order, pending order, and moving a pending order's price are refused (`EMERGENCY_STOP`). An order that was clicked but not yet taken by the service is dropped unsent. | Close, cancel or change anything. It sends nothing to the broker. **A pending order already at the broker STAYS there and can still fill** — "Cancel all pending" is the button for that. | the same button, through a confirm dialog |
+| **Cancel all pending / Close all positions** | the account's owner; the words `CANCEL ALL` / `CLOSE ALL` are typed | One cancel per pending order / one close per position, each confirmed by the broker on its own row. | They are never pressed by Algo OFF or by the emergency stop: a test fails when anything else calls them. | — |
+| **Switch `trading_terminal_execution` OFF** | an admin | No order of ANY kind leaves the platform, a close included. Waiting orders are dropped unsent. Reading goes on. | Close or cancel anything. Positions are then closed in MetaTrader itself. | an admin, ON |
+| **Switch `trading_terminal` OFF** | an admin | The pages answer 404 and the service is told to wait. Implies the switch above. | Close or cancel anything; delete any row. | an admin, ON |
+| **The stop file on the Windows box** (`global_stop_file`, by default the box's existing `GLOBAL_STOP`) | whoever can create a file there | The service refuses open, pending and moving a pending order, for every account. A file that cannot be read counts as present. | Refuse a close, a cancel or a stop change. | deleting the file |
+
+What still works under the EMERGENCY STOP: close, partial close, cancel a pending order, change SL / TP of a position,
+"Cancel all pending", "Close all positions". Every press is in the account's journal and in the audit log with its actor.
+
+Both switches are OFF after an update and OFF in a new database. No strategy is connected to order sending: the one
+gate a strategy would pass (`algo.propose`) has no caller, and `test_nothing_in_the_application_calls_propose` fails
+when one appears.
+
+## 2. SIMULATED BROKER TESTS (run in the build container)
+
+| His point | What was shown | Where |
+|---|---|---|
+| B live blocked | The broker's `trade_mode` decides, not what the user said. On an account the broker calls REAL every kind is refused, a close included; "not known" refuses too. Twice: on the platform (`LIVE_NOT_BUILT`, `MODE_NOT_KNOWN`) and again in the service right before each request (`LIVE_ACCOUNT`, `TRADE_MODE_UNKNOWN`). No setting changes this. | `test_demo_or_real_is_the_brokers_word_not_the_users`; bridge tests §guards |
+| B live watch-only | A REAL account connects, shows balance, positions and quotes, and says why it cannot trade. | same test; Accounts page run |
+| B which terminal | After login the service asks the terminal which folder it runs from. Any folder but the account's own, or no answer: disconnect, read nothing, send nothing. | `test_a_terminal_in_another_folder_is_never_read_and_never_traded` (+2) |
+| C switches | OFF by default, admin only, each change audited with its actor; execution follows the module switch. | `test_the_module_is_off_until_an_admin_turns_it_on` (+2) |
+| C no automatic order | Nothing calls the strategy gate; a new user's strategies are examples with nothing permitted. | `test_nothing_in_the_application_calls_propose`, `test_a_new_users_strategies_are_examples_with_nothing_permitted` |
+| C Algo OFF | Changes one flag; no command, no position, no order, no setting changes; manual trading stays. | `test_algo_off_changes_one_flag_and_nothing_else`; browser run |
+| C emergency stop | Table above, each cell. | `test_the_emergency_stop_blocks_new_orders_and_never_a_way_out`, `test_an_order_waiting_when_the_emergency_stop_is_pressed_…`, `test_the_only_callers_of_bulk_are_the_two_buttons` |
+| D browser-side lock | A real browser locked a password (with non-ASCII letters) and the real service opened it. The request that adds the account contains no password; a plain password is refused by the platform. A lock made for another login or server does not open. | browser run on the Accounts page; `test_a_plain_password_is_refused_and_the_locked_one_is_in_no_answer`; bridge tests §1 |
+| D not in logs | The password and the service's token were searched for in every file of a full run (database, platform log, service log, journal): 0 hits. The service scrubs its own log lines. | wire run; `test_the_password_is_in_no_log_no_journal_and_no_message` |
+| D server-side access | The locked text is read out in ONE place (the service's `sync` door), only to the bridge whose confirmed key it was locked to; another bridge and a made-up token get nothing; no page, JSON, journal or audit row carries it. Revoke deletes it and makes the service forget. | `test_the_locked_password_leaves_the_platform_by_one_door_and_to_one_bridge`, `test_revoking_deletes_the_credential_and_makes_the_bridge_forget` |
+| E order lifecycle | Market order → the broker's confirmation with slippage → change SL/TP → partial close → close; buy limit → cancel; a lost answer is looked up, never sent twice; a late order is never sent. Through the browser and over the wire. | wire run and browser run (18 checks); tests §orders |
+
+A SIMULATED account says SIMULATED on every page, and a production platform refuses a simulated service
+(`test_a_simulated_bridge_is_refused_by_a_production_platform`).
+
+## 3. REAL MT5 TESTS (Windows box) — ALL NOT RUN
+
+Filled only from the report `tt_accept.py` prints. The tool is read-only by construction unless the broker itself
+reports a DEMO account AND the words `DEMO ORDERS` are typed; it refuses the two bot accounts for orders.
+
+| Step | His point | Result | Report (UTC) |
+|---|---|---|---|
+| R1 environment (Python, MetaTrader5 package) | A | NOT RUN | — |
+| R2 our own terminal starts; the folder it names is ours | A, B | NOT RUN | — |
+| R3 IC Markets EU: login accepted; server, company and DEMO/REAL as the broker says | A, B | NOT RUN | — |
+| R4 market data: nine symbols, quote age, bars on six timeframes, the broker's clock | A | NOT RUN | — |
+| R5 disconnect and automatic reconnection | A | NOT RUN | — |
+| R6 the complete DEMO order lifecycle on a demo account of its own | B, E | NOT RUN | — |
+| R7 a live account: read only, an order refused, 0 sends | B | NOT RUN | — |
+| R8 the password in no file of the run | D | NOT RUN | — |
+
+MetaTrader gives a program no list of a broker's servers. "Discovery" is therefore: the server name typed is accepted
+by the terminal, and the broker's own name comes back. The tool says so and guesses nothing.
+
+## 4. The order of things
+
+1. Merge and update the Linux box (both switches stay OFF; nothing is installed on Windows; nothing can trade).
+   Only then can the Windows box fetch the files, because it gets them from the platform's `/downloads/` by sha256.
+2. Windows, read-only block: what is on the box.
+3. A clean MetaTrader 5 from IC Markets' installer into its OWN folder. Never `C:\MT5_real`, never the bots' folders.
+4. `tt_accept.py`, read-only run → the report is pasted → section 3 is filled.
+5. `tt_accept.py --orders` on a NEW demo account → section 3, R6.
+6. Only after that: the service, an admin switches the module on, and — as a separate decision — order sending.

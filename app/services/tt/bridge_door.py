@@ -265,6 +265,14 @@ def state(db: Session, b: TTBridge, body: dict, now: datetime) -> tuple[int, dic
                 core.journal(db, "command.expired", c.status_detail, account_id=acc.id, command_id=c.id)
                 db.flush()
                 continue
+            if acc.emergency_stop and c.kind in ("open", "pending", "modify_order"):
+                # 5.306 (29 Dec) — the stop was pressed in the seconds between the click and this hand-out. "No new
+                # order from the moment it is pressed" has to be true here too; a close, a cancel and a stop change
+                # still go out (nothing blocks a way out).
+                c.status, c.done_at, c.status_detail = "EXPIRED", now, "The emergency stop was pressed before the execution service took it. It was never sent."
+                core.journal(db, "command.expired", c.status_detail, account_id=acc.id, command_id=c.id)
+                db.flush()
+                continue
             took = db.execute(update(TTCommand).where(TTCommand.id == c.id, TTCommand.status == "QUEUED").values(status="SENT", sent_at=now)).rowcount
             if took != 1:
                 continue                       # another poll took it in the same instant

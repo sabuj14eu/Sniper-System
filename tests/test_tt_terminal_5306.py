@@ -1003,3 +1003,90 @@ def test_the_page_timing_tool_sees_the_pages_of_every_included_router(client):
     assert PREFIX in ps and PREFIX + "/accounts" in ps and "/evidence" in ps and "/admin/system" in ps
     assert not any("{" in p for p in ps) and not any(p.startswith(("/api/", "/webhooks")) for p in ps)
 
+
+def test_the_locked_password_leaves_the_platform_by_one_door_and_to_one_bridge(tt, admin_client, user_client):
+    """His check D of 29 Dec 2026: "Verify server-side credential access restrictions". Three facts, each pinned:
+    the column is read OUT in one place only (the service's own `sync` door); that door answers a bridge only for
+    ITS accounts; and no page, no JSON and no audit row a browser can read carries the locked text."""
+    import subprocess
+
+    # 1 — where the column is named at all, and where it is handed out
+    hits = subprocess.run(["grep", "-rn", "--include=*.py", "--include=*.html", "--include=*.js", "secret_sealed", str(ROOT / "app")],
+                          capture_output=True, text=True).stdout.splitlines()
+    files = {h.split(":")[0].replace(str(ROOT) + "/", "") for h in hits}
+    assert files == {"app/models/tt.py", "app/routers/trade_terminal.py", "app/services/tt/bridge_door.py", "app/services/tt/core.py"}, files
+    readers = [h for h in hits if "= acc.secret_sealed" in h.replace("sealed = acc.secret_sealed", "= acc.secret_sealed") and "bridge_door.py" not in h]
+    assert readers == [], readers                                         # nothing but the bridge door copies it out
+    for h in hits:
+        if "trade_terminal.py" in h:                                      # the browser's router: writes it, tests it for emptiness, never returns it
+            line = h.split(":", 2)[2]
+            assert "_j(" not in line and "return" not in line and "journal" not in line and "audit" not in line, h
+
+    # 2 — another bridge, enrolled and confirmed, is not given this account or its locked text
+    acc = add_account(admin_client, tt["bid"], tt["fp"], login=_login())
+    mine = [a for a in tt["fb"].sync().json()["accounts"] if a["id"] == acc["id"]]
+    assert mine and mine[0]["sealed"].startswith("tt1.") and len(mine[0]["sealed"]) > 60
+    blob = mine[0]["sealed"]
+    other, other_id = enrol(admin_client, "a second bridge")
+    assert all(a["id"] != acc["id"] for a in other.sync().json()["accounts"])
+    assert blob not in other.sync().text
+    # ... and a made-up token is given nothing at all
+    assert FakeBridge(admin_client, "ttb_" + "x" * 40).sync().status_code == 401
+
+    # 3 — nothing a browser can ask for carries it: every JSON of the module, the pages, the journal
+    for c in (admin_client,):
+        for path in ("/accounts.json", f"/state.json?account={acc['id']}", f"/history.json?account={acc['id']}&tab=journal",
+                     "/strategies.json", "/servers.json", "", "/accounts", "/strategies"):
+            r = c.get(PREFIX + path)
+            assert r.status_code == 200 and blob not in r.text, path
+    assert blob not in admin_client.get("/admin/audit").text
+    db = _db()
+    try:
+        from app.models.tt import TTEvent
+        assert not [e for e in db.query(TTEvent).all() if blob in (e.detail or "")]
+    finally:
+        db.close()
+
+
+def test_an_order_waiting_when_the_emergency_stop_is_pressed_is_never_sent_and_a_way_out_still_is(tt, admin_client):
+    """29 Dec 2026, his check C: the stop's behaviour "clearly documented". Written down, one sentence was not true: an
+    order clicked a second BEFORE the stop was still handed to the service after it. Now it is not."""
+    aid = _live(tt, admin_client, positions=POS, orders=ORD)
+    opened = _order(admin_client, aid, "emg-wait-0001", volume=0.02)["command"]["id"]
+    closing = _order(admin_client, aid, "emg-wait-0002", kind="close", ticket=11, symbol=None, side=None, order_type=None, volume=None, sl=None, tp=None)["command"]["id"]
+    assert admin_client.post(PREFIX + f"/account/{aid}/emergency", json={"on": True, "reason": "test"}, headers=HDR).json()["emergency_stop"] is True
+    handed = tt["fb"].state(aid, positions=POS, orders=ORD).json()["commands"]
+    assert [c["id"] for c in handed] == [closing] and handed[0]["kind"] == "close"
+    rows = {c["id"]: c for c in admin_client.get(PREFIX + f"/state.json?account={aid}").json()["commands"]}
+    assert rows[opened]["status"] == "EXPIRED" and "emergency stop" in rows[opened]["status_detail"] and "never sent" in rows[opened]["status_detail"]
+    assert tt["fb"].result(aid, opened).json()["status"] == "EXPIRED"       # a late claim that it was done is not believed
+    admin_client.post(PREFIX + f"/account/{aid}/emergency", json={"on": False}, headers=HDR)
+
+
+def test_the_windows_box_can_fetch_the_service_and_the_acceptance_run_each_beside_its_hash(client):
+    """The Windows box has no checkout: a file reaches it from `/downloads/`, and its block compares the bytes with
+    the hash served beside them. Every file the acceptance run needs is there, without a login, and none is a page."""
+    import hashlib
+    from app.routers.public import TT_AGENT_FILES, _AGENT_FILES
+
+    assert set(TT_AGENT_FILES) == {"tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-accept.py", "tt-requirements.txt"}
+    for name in TT_AGENT_FILES:
+        rel, disk = _AGENT_FILES[name]
+        want = (ROOT / rel).read_bytes()
+        r = client.get("/downloads/" + name)
+        assert r.status_code == 200 and r.content == want and disk in r.headers.get("content-disposition", ""), name
+        assert "text/html" not in r.headers["content-type"]
+        h = client.get("/downloads/" + name + ".sha256")
+        assert h.status_code == 200 and h.text.strip() == hashlib.sha256(want).hexdigest(), name
+    # what `tt_accept.py` imports is among them, under the names it imports
+    src = (ROOT / "agents/terminal_bridge/tt_accept.py").read_text(encoding="utf-8")
+    for mod in re.findall(r"^(?:import|from) (tt_bridge\w*|fake_mt5)\b", src, re.M):
+        assert mod + ".py" in {d for _, d in (_AGENT_FILES[n] for n in TT_AGENT_FILES)}, mod
+    # no secret can ride along: the files hold no token, no key block and no login but the two bot accounts
+    for name in TT_AGENT_FILES:
+        text = (ROOT / _AGENT_FILES[name][0]).read_text(encoding="utf-8")
+        assert "BEGIN PRIVATE KEY" not in text.replace("-----BEGIN PRIVATE KEY-----\n...", "") or name == "tt-bridge.py"
+        assert not re.search(r"ttb_[A-Za-z0-9_-]{20,}", text), name
+        for n in re.findall(r"(?<![0-9.])[5-8][0-9]{7}(?![0-9.])", text):
+            assert n in ("52834417", "52901228"), (name, n)
+

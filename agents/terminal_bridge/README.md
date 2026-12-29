@@ -22,6 +22,9 @@ Nothing here is installed anywhere until Shyam says so, and the box's live state
 
 A terminal is started only from `terminals_dir\<account id>\terminal64.exe` (resolved path; links pointing outside
 are refused). Other MetaTrader installs on the box are out of reach by position.
+And by a second witness: after every login the worker asks the terminal which folder it runs from
+(`terminal_info().path`). Any folder but this account's own, or no answer, and it disconnects at once: nothing of that
+terminal is read, nothing is sent through it (status `error`, "another terminal answered").
 
 A command id is written to `journal\<account id>.jsonl` (fsync) BEFORE `order_send` and is never sent twice. A send
 with no answer is looked up at the broker by its tag (the order comment); it is `unknown` until found, and
@@ -113,6 +116,49 @@ python tt_bridge.py run;
 `fake_mt5` replaces MetaTrader: one made-up demo account, nine symbols, prices that are a seeded function of the
 clock. Nothing in it is market data. The account's company reads `SIMULATED BROKER — NOT REAL`, its server
 `SIMULATED`, and `hello` carries `simulated: true`. Tests: `python -m pytest tests/test_tt_bridge_5306.py -q`.
+
+## Acceptance run on a real MetaTrader 5 (before anything is switched on)
+
+`tt_accept.py` is run by hand on the Windows box, in a console, by the Windows user that will run the service. It
+needs no platform and no token. It copies the template into its own folder (`<work>\accounts\1`), starts THAT
+terminal, drives the production `Worker` with a stand-in for the platform, prints an EVIDENCE REPORT and writes it
+to `<work>\accept_report_<UTC time>.txt`. The login is asked with `input()`, the password with `getpass`; neither
+is ever an argument, a variable or a file. At the end the terminal copy is removed. It needs `tt_bridge.py` and
+`tt_bridge_core.py` beside it, the `MetaTrader5` package and the template (both under Install, above).
+
+```powershell
+Copy-Item .\tt_accept.py C:\SignalMeshTerminal\bridge\;  Set-Location C:\SignalMeshTerminal\bridge;
+python tt_accept.py --server ICMarketsEU-Demo;                    # 1  read-only (any demo account, also a bot's)
+python tt_accept.py --server ICMarketsEU-Demo --orders;           # 2  the DEMO order lifecycle
+python tt_accept.py --server <the live server name> --live-monitor;   # 3  a live account: monitoring only
+```
+
+1. **Read-only** (R1-R5, R8): our own terminal starts and says which folder it runs from, the login, what the
+   BROKER calls the account, quotes / symbol rules / bars for the nine names, the terminal is ended and the Worker
+   logs in again by itself, the password is in no file. Add `--wrong-password` for ONE login with a random password.
+2. **`--orders`** (R6) needs a demo account OF ITS OWN: refused on 52834417 / 52901228 (the bots trade them), on any
+   account the broker does not call DEMO (NOT KNOWN is not DEMO), while `C:\brotherbot\GLOBAL_STOP` exists, and
+   until the words `DEMO ORDERS` are typed. It opens 2 x the symbol's minimum volume of `--symbol` (default ETHUSD,
+   never above 0.10 lots), modifies, proves that a stop file refuses a new order and never a close, closes, places
+   / modifies / cancels a far pending order, and reads the broker's books and the journal. Whatever fails, it
+   closes what IT opened (by the tickets the broker gave it) and says in capitals what is left.
+3. **`--live-monitor`** (R7): reads a live account and hands the Worker one `open` command; PASS is the Worker's own
+   refusal (`LIVE_ACCOUNT`) with 0 `order_send` calls. It is never combined with `--orders`.
+
+**Read-only by construction.** The MetaTrader module reaches the Worker inside a wall (`OrderWall`): `order_send`
+raises unless it is an `--orders` run, the broker calls the account DEMO at that moment, and the request is the
+test's own (its symbol, its volume, its own tickets). The report always ends with
+`order_send calls that reached the terminal: N`. `--work` must be an empty folder (or one this tool made), never
+the template, and no path may name `mt5_real`; the only program ever given to `initialize` is the copy in `--work`.
+
+**What PASS means.** Each step is PASS (seen and correct), FAIL (seen and wrong), NOT RUN (not tried, with the
+reason) or NOT KNOWN (tried, could not be told — a closed market, for example). The first and the last line say
+`REAL MT5` or `SIMULATED BROKER — NOT REAL`; the exit code is 0 only with 0 FAIL. A report made with `--simulated`
+(or `TT_BRIDGE_FAKE=1`) is evidence of the tool and of nothing else.
+
+**It replaces nothing in the list below until its report has been read.** A PASS covers what the report shows and
+no more; items 3, 9, 12 and 13 (the key file, stop-limit and expiry, the worker's STDIN, running as a service) and
+two accounts side by side are not in it. Tests: `python -m pytest tests/test_tt_accept_5306.py -q`.
 
 ## NOT SEEN on a real terminal (first DEMO run must witness each)
 

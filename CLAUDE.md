@@ -53,6 +53,8 @@ merge. Rule 1 stands for everything else in this repository, word for word.
   (`tests/test_tt_terminal_5306.py` fails when something calls it), and no LLM ever may be.
 - The service never touches an MT5 it did not start: `C:\MT5_real`, v7 and v18 are out of its reach by construction.
 Read `docs/TRADING_TERMINAL_FEASIBILITY.md` and `docs/TRADING_TERMINAL_CONTRACT.md` before changing any of it.
+`docs/TRADING_TERMINAL_ACCEPTANCE.md` keeps SIMULATED-broker proof and REAL-MetaTrader proof apart: nothing is
+"verified with the broker" until its section 3 is filled from a report of `agents/terminal_bridge/tt_accept.py`.
 
 ## LAYOUT
 - `app/main.py` — FastAPI app factory; all routers mounted here.
