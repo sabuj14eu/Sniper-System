@@ -1142,3 +1142,37 @@ def test_the_made_up_broker_cannot_be_mistaken_for_a_real_one():
     assert a == [fake.symbol_info_tick(s).bid for s in ("XAUUSD", "ETHUSD")]      # seeded: the same walk every time
     fake.advance(1)
     assert a != [fake.symbol_info_tick(s).bid for s in ("XAUUSD", "ETHUSD")]
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# which terminal answered (29 Dec 2026): the login is one witness, the folder the terminal names is the second
+# ---------------------------------------------------------------------------------------------------------------------
+def test_a_terminal_in_another_folder_is_never_read_and_never_traded(env, tmp_path):
+    """The box also runs MetaTrader installs that are not ours, one of them with real money. If the program that
+    answers `initialize` says it runs from any folder but this account's own, the worker disconnects at once."""
+    other = tmp_path / "MT5_real"
+    other.mkdir()
+    fake.broker().terminal_dir_forced = str(other)
+    w = env.make()
+    w.step()
+    assert w.status == "error" and "another terminal answered" in w.detail and w.initialized is False
+    assert fake.broker().shutdown_calls >= 1
+    results = env.run(w, cmd(1, "open", symbol="XAUUSD", side="BUY", volume=0.10))
+    assert fake.broker().send_log == [] and all(r["outcome"] != "done" for r in results)
+    for st in env.plat.states():                         # and nothing of that terminal is passed on as this account's
+        assert not st.get("positions") and not st.get("quotes") and not st.get("account")
+
+
+def test_a_terminal_that_does_not_name_its_folder_is_refused_too(env):
+    fake.broker().terminal_dir_forced = ""
+    w = env.make()
+    w.step()
+    assert w.status == "error" and "cannot tell that it is ours" in w.detail and w.initialized is False
+    env.run(w, cmd(1, "open", symbol="XAUUSD", side="BUY", volume=0.10))
+    assert fake.broker().send_log == []
+
+
+def test_the_terminal_in_the_accounts_own_folder_is_accepted(env):
+    w = env.connected()
+    assert w.initialized is True
+    assert os.path.normcase(fake.terminal_info().path) == os.path.normcase(str((env.tdir / "7").resolve()))

@@ -22,6 +22,7 @@ Test hooks (not part of MetaTrader5): `reset`, `advance`, `force_next_send`, `fo
 from __future__ import annotations
 
 import math
+import os
 import time as _time
 import zlib
 from collections import namedtuple
@@ -209,6 +210,8 @@ class FakeBroker:
         self.deals: list[dict] = []
         self.send_log: list[dict] = []      # every request that reached order_send, in order
         self.init_calls: list[dict] = []    # initialize() arguments WITHOUT the password
+        self.terminal_dir = "SIMULATED"        # what terminal_info().path says; set by initialize(path=...)
+        self.terminal_dir_forced: str | None = None   # a test's way to make ANOTHER terminal answer
         self.shutdown_calls = 0
         self._ticket = 900_000_000
         self._forced_send: list[dict] = []
@@ -607,6 +610,8 @@ def initialize(path: str | None = None, *, login: int | None = None, password: s
         return False
     _B.initialized = True
     _B._last_error = (1, "Success")
+    if path and _B.terminal_dir_forced is None:
+        _B.terminal_dir = os.path.dirname(str(path))      # a real terminal says which folder it runs from
     return True
 
 
@@ -627,7 +632,8 @@ def terminal_info() -> TerminalInfo | None:
     if not _up("terminal_info"):
         return None
     return TerminalInfo(False, False, _B.connected, False, _B.trade_allowed, False, False, False, False, False, 0,
-                        100000, 0, 21000, 0.0, 0.0, SIM_COMPANY, "SIMULATED TERMINAL", "English", "SIMULATED",
+                        100000, 0, 21000, 0.0, 0.0, SIM_COMPANY, "SIMULATED TERMINAL", "English",
+                        _B.terminal_dir_forced if _B.terminal_dir_forced is not None else _B.terminal_dir,
                         "SIMULATED", "SIMULATED")
 
 

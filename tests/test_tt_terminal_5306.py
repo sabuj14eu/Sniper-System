@@ -990,3 +990,16 @@ def test_no_margin_in_use_means_no_margin_level_and_not_zero_percent(tt, admin_c
     tt["fb"].state(aid, account=account(margin=80.0, margin_level=12500.0))
     assert admin_client.get(PREFIX + f"/state.json?account={aid}").json()["info"]["margin_level"] == 12500.0
 
+
+def test_the_page_timing_tool_sees_the_pages_of_every_included_router(client):
+    """29 Dec 2026: `test_platform_5128` had failed for weeks and was carried as "standing". Read at last, it said the
+    tool that times every page saw 14 addresses of about 200 — FastAPI 0.170 wraps an included router's routes, and a
+    wrapped route had no path for the tool, so it was dropped without a word. A count, so it cannot shrink quietly."""
+    from scripts.page_timing import pages
+    from app.main import app
+
+    ps = pages(app)
+    assert len(ps) > 150, f"the tool sees only {len(ps)} pages"
+    assert PREFIX in ps and PREFIX + "/accounts" in ps and "/evidence" in ps and "/admin/system" in ps
+    assert not any("{" in p for p in ps) and not any(p.startswith(("/api/", "/webhooks")) for p in ps)
+

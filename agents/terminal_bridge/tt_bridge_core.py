@@ -475,6 +475,14 @@ class Worker:
                 self._safe("shutdown")
                 self._fail("error", "the terminal did not answer as this login")
                 return
+            why = self._not_our_terminal(exe)
+            if why:
+                # The login matched, but the program that answered is not the one in OUR folder (or it cannot be
+                # told). On a box that also runs other MetaTrader installs this is the one mistake that must never
+                # happen, so nothing is read and nothing is sent through it.
+                self._safe("shutdown")
+                self._fail("error", why)
+                return
             self.initialized = True
             self._connect_failures = 0
             self._need_full = self._need_symbols = self._history_due = True
@@ -487,6 +495,26 @@ class Worker:
         code = err[0] if isinstance(err, (tuple, list)) and err else None
         self._safe("shutdown")
         self._fail("login_failed" if code == -6 else "error", f"initialize failed: {self._last_error_text(err)}")
+
+    def _not_our_terminal(self, exe: Path) -> str | None:
+        """None when the terminal that answered IS the one this worker started; otherwise the reason, in words.
+
+        `initialize(path=...)` is given our executable, and the login is checked. This is the second witness: the
+        terminal itself says which folder it runs from (`terminal_info().path`), and that must be the folder of the
+        executable we started. NOT KNOWN (no answer, no path) refuses exactly as a wrong folder does.
+        """
+        ti = self._safe("terminal_info")
+        said = getattr(ti, "path", None) if ti is not None else None
+        if not isinstance(said, str) or not said.strip():
+            return "the terminal did not say which folder it runs from: cannot tell that it is ours"
+        try:
+            a = os.path.normcase(str(Path(said).resolve())).rstrip("\\/")
+            b = os.path.normcase(str(Path(exe).resolve().parent)).rstrip("\\/")
+        except (OSError, RuntimeError, ValueError):
+            return "the folder the terminal named cannot be resolved: cannot tell that it is ours"
+        if a != b:
+            return "another terminal answered (not the one in this account's own folder): disconnected, nothing sent"
+        return None
 
     @staticmethod
     def _last_error_text(err: Any) -> str:

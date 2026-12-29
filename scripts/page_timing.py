@@ -37,6 +37,13 @@ EXTRA = ["/desk?symbol=GOLD", "/desk?symbol=LTC", "/desk?symbol=BTC", "/news?sym
 GATEWAY_S = 60.0
 
 
+class _Found:
+    """A page as `pages` reads it: its full path and its methods."""
+
+    def __init__(self, path, methods):
+        self.path, self.methods = path, methods
+
+
 def _walk(routes):
     """Newer FastAPI keeps included routers as wrappers whose full-path
     routes are `effective_candidates`; older ones flatten into app.routes.
@@ -46,6 +53,16 @@ def _walk(routes):
         if ec is not None:
             ec = ec() if callable(ec) else ec
             yield from _walk(list(ec))
+            continue
+        orig = getattr(r, "original_route", None)
+        if orig is not None and not hasattr(r, "path"):
+            # 5.306 — FastAPI 0.170 hands back a CANDIDATE: the route is inside it (`original_route`) and the full
+            # path, with the prefix given at include time, is `compiled_path[1]`. Read as a route it had no path and
+            # no methods, so every page of every included router was dropped WITHOUT A WORD and the tool timed 14
+            # addresses of about 190. Found 29 Dec 2026 by reading the one standing failure instead of living with it.
+            cp = getattr(r, "compiled_path", None)
+            full = cp[1] if isinstance(cp, (tuple, list)) and len(cp) > 1 and isinstance(cp[1], str) else getattr(orig, "path", "")
+            yield _Found(full, getattr(orig, "methods", None))
             continue
         sub = getattr(r, "routes", None)
         if sub and not getattr(r, "path", None):
