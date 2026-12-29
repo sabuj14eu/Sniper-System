@@ -129,4 +129,9 @@ His words: "Sir half work not good. please finish professionally without errors.
   python already holds what the tool needs: install nothing. After his W-TT1 paste: the template terminal (by hand,
   his), then `python tt_accept.py --server <name>` in a console window of his (it asks for the login and the
   password itself: never in chat, never in a block).
+- **2026-12-29 16:08 UTC: his W-TT1 paste read back (five files MATCH, the simulated run 6 PASS on the Windows box).** Handed to him:
+  the hand steps for the template and block W-TT2 (read-only check of it). AFTER his W-TT2 paste: the real run, in
+  HIS console window: `cd C:\SignalMeshTerminal\bridge` then `python tt_accept.py --server <the name his demo account
+  shows>`; he pastes the report (login masked by the tool). `--orders` only on a NEW demo account of its own.
+  The danger named to him: the broker's installer proposes the folder of a terminal that is RUNNING.
 
