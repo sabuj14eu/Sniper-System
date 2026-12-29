@@ -2736,3 +2736,30 @@ Read back (2026-12-29 22:13 UTC). **6 PASS, 0 FAIL, 2 NOT RUN — REAL MT5.** Re
      folder `accept\accounts`, which stays (empty) after the tool removes its copy `accounts\1`. It was not a
      leftover copy. The next block tests `accounts\1`.
 
+### His words after the first real login (29 Dec 2026, between 22:22 and 22:47 UTC) — TWO DECISIONS
+
+1. "US100 work in platform it is name in USTEC so do not need to touch this first give update for account login in
+   terminal . have some problem terminal and platform asset name."
+2. Asked whether the page switch may go ON before the order test (the written rule said no): "change rule because i
+   see all time signalmash terminal so when i need to trade then i need to go mt5 and my local computer mt5 sometime
+   freeze but signalmash work so keep signalmash i can trade to my real account if i connect next time also i need
+   one menu list that similer like how ea work . different EA algo on or off that working. i think you understand plan."
+
+Read (2026-12-29 22:49 UTC), and what was done with it:
+- **`US100` is `USTEC` at IC Markets EU** (his word; the report of 22:09 only said the name US100 is not there). He
+  says the platform already handles it and it is NOT to be touched now. So the Trading Terminal shows no US100 until
+  a later decision; that is known and accepted. "Some problem terminal and platform asset name": his note that
+  names differ between the main Terminal and the platform. NOT looked at by this window.
+- **The switch rule is changed, on his word, in `CLAUDE.md` and in the guard:** the page switch may be ON for
+  watching; order sending stays OFF until R6 has passed, and then on his word. This window asked about the page
+  switch only and reads "change rule" as the answer to that question, no wider.
+- **His direction, recorded, NOT built:** to trade by hand from SignalMesh because his own computer's MetaTrader
+  sometimes freezes; later on his REAL account; and one menu like MetaTrader's Expert Advisors, each strategy with
+  its own Algo ON/OFF. Live trading is NOT BUILT and `CLAUDE.md` still says DEMO only: a real account needs its own
+  build, R7 first, and his word for that law by name. The Strategy Manager page exists with permissions per
+  strategy; no strategy is connected to it.
+- **Found while writing this:** `CLAUDE.md` said "both OFF after an update". The switches are rows of the database
+  and no start-up code resets them; an update leaves them as they are. The sentence is corrected. The update blocks'
+  words "both OFF is correct after this update" were true only because nobody had switched one on.
+- **Next: account login in the terminal, view only.** Step 1 is his click on the Account Manager page.
+

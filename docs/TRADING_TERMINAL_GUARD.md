@@ -1,7 +1,7 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-29 22:13 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-29 22:49 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
@@ -22,8 +22,8 @@ A document says what was true when it was written; only a paste of the same hour
 
 - **R6 (orders) and R7 (a live account, read-only) are NOT RUN: no order has ever been sent.** Section 3 of
   `docs/TRADING_TERMINAL_ACCEPTANCE.md` is the record; a row that reads NOT RUN, FAIL or NOT KNOWN is not done.
-- **Found by the real run, not fixed:** `US100` is not a name at this broker (no mapping); `ping_last` is not a
-  ping; the clock offset has one witness. Why the account was silent at 20:32: NOT KNOWN; 5.308 would say.
+- **Found by the real run, not fixed:** `US100` is `USTEC` at this broker (his word: do not touch it now);
+  `ping_last` is not a ping; the clock offset has one witness. The silence at 20:32: NOT KNOWN; 5.308 would say.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
 - Pull requests 234 to 236 (5.307, records, 5.308) are merged on his word. Later work: a new draft.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
@@ -32,17 +32,20 @@ A document says what was true when it was written; only a paste of the same hour
 ## 3. The next step, and the order after it
 
 1. DONE 29 Dec 22:09 UTC: the read-only run (W-TT11). `trade_allowed yes`: no tick by hand was needed.
-2. His decision first: which NEW demo account (one he has seen working in his own MetaTrader), and what
-   `US100` is called at this broker. No login or password in chat.
+2. NOW, his word ("change rule", "first give update for account login in terminal"): WATCHING. The page
+   switch ON (his click), the service started by hand in a console (init, fingerprint, token, confirm), then
+   52901228 added on the Accounts page. One step per message. Order sending stays OFF. No real-money account
+   before R7.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.
-4. Only when those reports pass, and on his word each time: the Windows service, the module switch, then — a separate
-   decision — the execution switch. The TRADE button (pull request 83) after the module switch, or it opens a 404.
+4. Only then, on his word each time: order sending ON, the service as a Windows service, the TRADE button
+   (pull request 83). His goal after that: his REAL account, and strategies with Algo ON/OFF each. NOT BUILT.
 
 ## 4. NEVER — each line was paid for
 
 - **Never say "verified with the broker", "tested on MT5" or "done"** for a step whose row in section 3 reads NOT RUN.
   SIMULATED is a different word from REAL and stays on its own line.
-- **Never switch either switch on** before the real reports pass. Never enable live trading: it is NOT BUILT.
+- **Never switch order sending (`trading_terminal_execution`) on** before R6 has passed, and then only on his
+  word. The page switch is his since 29 Dec ("change rule"). Never enable live trading: it is NOT BUILT.
 - **Never touch `C:\MT5_real` (real money), `C:\MT5_sensor`, `C:\MT5_v18`** or the terminal in Program Files: no copy
   FROM them except the one in W-TT4, no write, no stop, no restart. A copy that takes `Profiles` takes charts with
   their Expert Advisors along; a copy that takes `Config` takes a remembered account along.
