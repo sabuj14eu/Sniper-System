@@ -1977,3 +1977,47 @@ close first, because a terminal ended by force may never write it. This window's
 suspects: block W-TT4 made the template by copy and left out "start it once by hand", which the README asks for.
 Next: his "merge" for 234 (5.307), the Linux update, then ONE Windows paste that fetches 5.307 and runs the test.
 
+### His S0 paste (Linux box, 29 Dec 2026 19:27:51 UTC) and his word — "if done then merge sir"
+
+```
+branch claude/quirky-davinci-8wvfxd  head 8f02938        app 5.306  sweeper 5.306
+app Up 6 hours (healthy) · cryptohunter Up 2 days · db Up 13 days (healthy) · redis · stockhunter · sweeper Up 6 hours
+not GREEN: shared_signal_ids AMBER · mt5_outside_witness RED (3 of 310 series differ)   watcher rows: 20   GREEN 18
+compare: 12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE   (differ 1, 2, 3 and different 8, 9, 10 on three nights)
+backup brotherbot-20261228-2222.dump ok True; the receipt names it: True, same sha256: True
+Traceback lines: app 0  sweeper 0        disk: 108G free of 193G, 45% used
+```
+
+Read back (2026-12-29 19:30 UTC). The box is where the record says: the right branch, head `8f02938`, 5.306 on both, every container
+up, the two standing rows and no third, the backup with its receipt. **Traceback 0 and 0: the duplicate-id errors of
+this morning are not in the last 24 hours' count any more** (the count hides the text; the fix of 5.306 is the
+likely reason, NOT SEEN as cause). One thing grows and is not this window's: `mt5_outside_witness` differs on 1, then
+2, then 3 series in three nights (`different` 8, 9, 10; missing 0; clock AGREE). It is the bot account's history
+against the platform's bars, older than the Trading Terminal; it is in OPEN TODAY and needs a look of its own.
+**The word:** the question put to him was "Do you write merge for pull request 234"; he answered with this paste and
+"if done then merge sir". The work asked for was done (5.307 tested: 3760 passed alone) and the paste is clean, so it
+was read as the word and **pull request 234 was merged at 19:29:02 UTC: merge commit `01bce24` on
+`claude/quirky-davinci-8wvfxd`.** Nothing on a box changed by that.
+
+## BLOCK U18 — WRITES (filed 2026-12-29 19:30 UTC; for 5.307, against his S0 paste of 19:27 UTC)
+
+Linux box `vmi3221804`. Updates the box to 5.307: pulls, builds `app` and `sweeper`, starts both, waits four minutes,
+then reads. 5.307 changes two files that only the Windows box runs (`tt_accept.py`, `tt_bridge.py`) and documents:
+no page, table, switch or setting changes, and the platform's own behaviour is the same. The restart is needed
+because the platform serves those two files, with their hashes, from its image. It does NOT touch cryptohunter,
+stockhunter, the database, the Windows box or any MetaTrader. It stops before anything is built when the branch is
+not `claude/quirky-davinci-8wvfxd`, when the running version is neither 5.306 nor 5.307, or when the pull does not
+bring 5.307. Part 2 is read-only, as in U17.
+Tried on a stand-in at 19:29 UTC (fake docker / git / sleep; part 2 for real against this tree on a sqlite file, with
+the real app answering on port 8000): the good path, a wrong branch, a box on 5.305, a pull that did not bring
+5.307, a pull that fails, a build that fails — in the five wrong cases nothing was started — and a second run on a
+box already on 5.307. NOT tried: Postgres for part 2, a real build, a real restart. What it hides: `cut -c1-330`
+shortens a long line; `tail -n 22` would show only the end of a Python error; Traceback is a count of six minutes.
+**Correct output:** `app 5.307  sweeper 5.307`; both containers Up; tables 9 of 9; both switches OFF; rows 0 0 0; the
+four pages 302 or 303; the files line reads `tt-accept.py 6d5520ed4558 | tt-bridge.py fcd0d561ad3c` (the other three
+as in U17: `eab1288bf987`, `c4cf301ff761`, `0c33071a62c6`); Traceback 0 and 0; the last line `== U18 done ==`.
+
+```bash
+cd /srv/brotherbot && echo "== U18: update the box to 5.307 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the Trading Terminal stays OFF) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.306" ] || [ "$v" = "5.307" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.307"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| both OFF is correct after this update")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar(), "| 0 0 0 before the first use")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-330 | tail -n 22 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U18 done ==" ; }
+```
+

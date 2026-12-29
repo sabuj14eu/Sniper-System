@@ -1,7 +1,7 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-29 18:59 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-29 19:30 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
@@ -21,18 +21,18 @@ A document says what was true when it was written; only a paste of the same hour
 
 - **No REAL MetaTrader login has been seen yet.** Section 3 of `docs/TRADING_TERMINAL_ACCEPTANCE.md` is the record;
   a row that reads NOT RUN, FAIL or NOT KNOWN is not done.
-- **5.307 (this branch, NOT merged, NOT on any box, NOT tried on Windows)** fixes what the runs found: the wipe
+- **5.307 (merged 29 Dec 19:29 UTC, `01bce24`; on a box only after U18's paste; NOT tried on Windows):** the wipe
   keeps its marker to the end and ends the copy's MetaEditor; a refused login puts MetaTrader's journal in R3.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
-- The record of this day: draft pull request 234 (documents and this guard). Not merged.
+- Pull request 234 (5.307, this guard) is merged. Records after it: the next draft, not merged.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
 - NOT KNOWN: why the NQ-EA sender posts one id twice at once (bot / Windows side).
 
 ## 3. The next step, and the order after it
 
-1. 5.307 to the boxes (his "merge", a U-block after a fresh S0, a Windows fetch block with the NEW hashes), then
-   ONE read-only run with 52901228 (his word): on a refusal R3 now carries MetaTrader's own journal lines. Do NOT
-   hand a fix before those lines are read. With the 5.306 tool every run needs W-TT7's clean-up first.
+1. HE pastes block U18 (Linux, 5.307). Then ONE Windows block: fetch the two files by the NEW hashes, run
+   read-only with 52901228 (his word). On a refusal R3 carries MetaTrader's own journal lines. Do NOT hand a
+   fix before those lines are read. The 5.306 tool, while still there, needs W-TT7's clean-up before each run.
 2. If R2 says `trade_allowed no`: the tick "Allow algorithmic trading" is made once by hand in the TEMPLATE
    (`terminal64.exe /portable`, no login, Tools > Options > Expert Advisors, close), then step 1 again.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.

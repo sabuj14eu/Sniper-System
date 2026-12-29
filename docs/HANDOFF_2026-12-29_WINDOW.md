@@ -191,4 +191,7 @@ His words: "Sir half work not good. please finish professionally without errors.
   started, portable, April `servers.dat`) — or the password entry; NOT KNOWN. 5.307 gained a fourth change: the
   terminal is asked to close before the journal is read. `tt_accept.py` has a new hash (CHANGELOG). Next is his
   "merge", U-block, ONE Windows paste (fetch + run). No guess-fix before the journal lines are read.
+- **2026-12-29 19:30 UTC: 234 MERGED on his word ("if done then merge sir", after the question "do you write merge"): `01bce24`.**
+  S0 of 19:27 UTC clean (5.306, head `8f02938`, Traceback 0 and 0). Block U18 filed and handed. The box is on 5.306
+  until U18's paste says 5.307. After it: ONE Windows block (fetch by the new hashes + the read-only run).
 
