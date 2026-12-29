@@ -2140,3 +2140,70 @@ server list of an install that works — `config\servers.dat` copied from the da
 (read from there, written only into `C:\SignalMeshTerminal\mt5_template`); this window believes that file holds
 access points and no account, NOT verified; then ONE read-only run. One change, one run, the journal read each time.
 
+## A NEW WINDOW — what it read before it wrote anything (written 2026-12-29 20:19 UTC)
+
+He opened it with screenshots of another product's "Connect a broker" (IC Markets there is connected through cTrader:
+its own words, "as your broker lists them on cTrader") and asked whether SignalMesh can do the same. Answered: that
+route opens cTrader accounts only; all his accounts are MetaTrader 5 (his word), so the MetaTrader path is the one.
+Told to him as well: Algo ON/OFF of the Trading Terminal does not switch v7 or v18, and the platform does not refuse
+a hand order on a bot account today (only the test tool does). His words then: "I do not know so make what is better
+professional and no error sir. thanks more than 6h try last window solve this problem." Read as his word for the
+step below; NOT as "merge".
+
+**What the record already held and nobody had put together (his W-TT3 and W-TT4 pastes):** the template is a copy
+of `C:\Program Files\MetaTrader 5 IC Markets EU`, and that install is the terminal the v7 executor trades through
+every day (W-TT4 says so of its settings). W-TT3: all four `terminal64.exe` are the same size; W-TT4: the template's
+has the size of the source. So the test copy runs THE SAME PROGRAM as a terminal that logs in daily, on the same
+box, to the same broker. What differs is the data beside it: the copy starts with the installer's `servers.dat`
+(13K, of 14 April), the working terminal keeps its own under AppData (39K). An old build is therefore not the
+suspect, and the server list is the first thing to change.
+**"Service is not available":** this window believes it is MetaQuotes' GENERAL answer "the service cannot be given"
+and that a wrong password reads "Invalid account" and an old program "old version" — from memory of MetaQuotes'
+list of answers, NOT verified today (the one forum thread with these words could not be opened from here). It fits
+a server list that leads to an access point which no longer serves this server. It proves nothing.
+**Order chosen, and why:** the server list first (ONE Windows paste, no release), the tool's "print ALL journal
+lines" after. The 10 lines not shown on 29 Dec matched none of authoriz / login / connect / server / failed /
+invalid, so they hold no line about the connection; printing them needs a release (merge, U-block, fetch) and would
+not have answered more. That change is still owed before the service is installed.
+
+## BLOCK W-TT10 — Windows, WRITES ONE FILE IN THE TEMPLATE, KEEPS THE OLD ONE, STARTS THE READ-ONLY TEST (filed 2026-12-29 20:19 UTC)
+
+One change, one run. (1) Looks, and REFUSES (writes nothing, starts nothing) unless: the template holds
+`terminal64.exe`; exactly ONE data folder under AppData names the install in Program Files in its `origin.txt`;
+that folder's `config\servers.dat` can be read, reads the same twice one second apart, and is 1 KB or more; no
+MetaTrader runs from `C:\SignalMeshTerminal`; `tt_accept.py` in the bridge folder is the file of 5.307 by sha256.
+(2) Keeps the template's own list as `C:\SignalMeshTerminal\kept\servers.dat.installer` (never overwritten once it
+is there), then writes the bytes it read as `C:\SignalMeshTerminal\mt5_template\Config\servers.dat` and checks them
+by sha256; when the write went wrong it puts the installer's list back. (3) Only then starts
+`tt_accept.py --server "ICMarketsEU-Demo"` in the same window: READ-ONLY; login 52901228 by his word of
+18:24 UTC (the same account as the last run, so that the server list is the only thing that changed); the password
+at the hidden line. (4) Prints steps R2 and R3 of THIS run's report word for word, so that one paste carries the
+reason whatever part of the window he copies.
+**What it touches of another MetaTrader: it READS two files** (`origin.txt` and `config\servers.dat`) in the data
+folder of the Program Files install, opened for reading with sharing left open so that the running terminal is not
+disturbed. It writes nothing there, stops nothing, starts no terminal itself, installs nothing, deletes nothing.
+**NOT verified: that `servers.dat` holds servers and access points and no account** (this window's belief; accounts
+live in `accounts.dat`, which is never read and whose absence from the template the block prints). To undo: copy
+`kept\servers.dat.installer` back over the template's `Config\servers.dat`.
+**Correct output:** `data folders of the install in Program Files: 1`; the list that works near 39K and the
+template's near 13K with different sha256; `from C:\SignalMeshTerminal: 0`; `tt_accept.py is the file of 5.307:
+True`; `-- 2 the installer's list is kept: True ... the template now holds the list that works: True`; `an account
+file in the template: False`; then the tool's own report and `-- 4 steps R2 and R3 ...`. **R3 PASS** = the first
+real login (then R1 to R5 and R8 are the first real proof; R2 says `trade_allowed`). **R3 FAIL** = the server list
+was not it: the journal lines under R3 are read before anything else is proposed; no second run.
+**What it hides:** the data folder's name; every file's content (sizes, times and the first 12 characters of a
+sha256 only); the report outside R2 and R3 in part 4 (the tool prints the whole report above it); characters
+outside plain ASCII in part 4 become `-`.
+Tried in PowerShell 7.4.6 on a stand-in, 19 cases: the good run; a second run (nothing written, test started); no
+data folder and two data folders of that install (refused); `origin.txt` as plain text instead of UTF-16; no
+`servers.dat` there; one under 1 KB; a terminal of ours running (refused) and three other terminals running (not
+refused); a changed `tt_accept.py` and none (refused); no template; a template list that cannot be written (the
+test is NOT started, the installer's list stays); a `kept` folder that cannot be made (nothing written); a kept
+file that is already there (not overwritten); a template without a list; a leftover copy; a test that writes no
+report, and one beside an old report (part 4 says NO REPORT FILE of this run). In every refusal no file changed
+(sha256 of the whole tree before and after). NOT tried: Windows PowerShell 5.1, a real MetaTrader, a `servers.dat`
+that a running terminal holds open, and the real `python`.
+
+```
+"== W-TT10: the template MetaTrader gets the server list of the MetaTrader that works on this box, then the READ-ONLY test starts in this window (READS servers.dat in the data folder of the install in Program Files; WRITES that one file into C:\SignalMeshTerminal\mt5_template\Config and keeps the installer's own in C:\SignalMeshTerminal\kept; deletes nothing, stops nothing; the test asks for the login and the password here) =="; $t0=(Get-Date).ToUniversalTime(); $t0.ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $src='C:\Program Files\MetaTrader 5 IC Markets EU'; $t='C:\SignalMeshTerminal\mt5_template'; $b='C:\SignalMeshTerminal\bridge'; $k='C:\SignalMeshTerminal\kept'; $d='C:\SignalMeshTerminal\accept'; $root='c:\signalmeshterminal\'; $want='6d5520ed4558f75f2e3897b7ad4123bfd103a4c813f207be35f3fb5da056f310'; $ad=Join-Path (Join-Path $env:APPDATA 'MetaQuotes') 'Terminal'; function RB($p){ $fs=[IO.File]::Open($p,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite); try{ $ms=New-Object IO.MemoryStream; $fs.CopyTo($ms); ,$ms.ToArray() } finally { $fs.Close() } }; function HB($y){ $h=[Security.Cryptography.SHA256]::Create(); ([BitConverter]::ToString($h.ComputeHash($y))).Replace('-','').ToLower() }; function HF($p){ try{ HB (RB $p) }catch{ 'NOT-READABLE' } }; function LN($p){ $i=Get-Item $p; ''+$i.Length+' bytes   changed '+$i.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC   sha256 '+(HF $p).Substring(0,12)+'...' }; '-- 1 what must be true before anything is written --'; $bad=@(); $tc=Join-Path $t 'Config'; $td=Join-Path $tc 'servers.dat'; $kp=Join-Path $k 'servers.dat.installer'; if(-not (Test-Path (Join-Path $t 'terminal64.exe'))){ $bad+='the template is not there (no terminal64.exe in '+$t+')' }; function OT($p){ try{ $y=RB $p; $(if($y.Length -ge 2 -and (($y[0] -eq 255 -and $y[1] -eq 254) -or $y[1] -eq 0)){ [Text.Encoding]::Unicode.GetString($y) }else{ [Text.Encoding]::Default.GetString($y) }) }catch{ '' } }; $own=@(); foreach($f in @(Get-ChildItem $ad -Directory -Force -ErrorAction SilentlyContinue)){ $o=Join-Path $f.FullName 'origin.txt'; if((Test-Path $o) -and (((OT $o) -replace '[^\x20-\x7E]','').Trim().ToLower() -eq $src.ToLower())){ $own+=$f.FullName } }; '   data folders of the install in Program Files: '+$own.Count+' (must be 1)'; $sb=$null; $sd=$null; if($own.Count -ne 1){ $bad+='the data folder of the install in Program Files was not found exactly once' } else { $sd=Join-Path (Join-Path $own[0] 'config') 'servers.dat'; if(-not (Test-Path $sd)){ $bad+='that data folder holds no servers.dat' } else { try{ $sb=RB $sd; Start-Sleep -Seconds 1; if((HB $sb) -ne (HB (RB $sd))){ $sb=$null; $bad+='its servers.dat changed while it was read: run the block again' } elseif($sb.Length -lt 1024){ $sb=$null; $bad+='its servers.dat is under 1 KB' } }catch{ $sb=$null; $bad+='its servers.dat could not be read: '+$_.Exception.Message } } }; if($sb){ '   the server list that works: '+(LN $sd) }; if(Test-Path $td){ '   the template''s server list now: '+(LN $td) } else { '   the template has no servers.dat now' }; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count+' (must be 0)'; if($mine.Count){ $bad+='a MetaTrader runs from C:\SignalMeshTerminal' }; $ht=$(if(Test-Path (Join-Path $b 'tt_accept.py')){ HF (Join-Path $b 'tt_accept.py') }else{ 'NOT-THERE' }); '   tt_accept.py is the file of 5.307: '+($ht -eq $want); if($ht -ne $want){ $bad+='tt_accept.py in '+$b+' is not the file of 5.307 ('+$ht.Substring(0,9)+')' }; '   a terminal copy left by an earlier test: '+(Test-Path (Join-Path $d 'accounts'))+' (the tool removes its own)'; $done=$false; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 2 NOTHING WAS WRITTEN --' } else { $hs=HB $sb; if((Test-Path $td) -and ((HF $td) -eq $hs)){ $done=$true; '-- 2 the template already holds that server list: nothing was written --' } else { New-Item -ItemType Directory -Force $k -ErrorAction SilentlyContinue | Out-Null; if((Test-Path $td) -and -not (Test-Path $kp)){ try{ [IO.File]::WriteAllBytes($kp,(RB $td)) }catch{ '   keeping the installer''s list failed: '+$_.Exception.Message } }; if((Test-Path $td) -and ((-not (Test-Path $kp)) -or ((HF $kp) -eq 'NOT-READABLE'))){ '-- 2 NOT WRITTEN: the installer''s own list could not be kept first --' } else { try{ [IO.File]::WriteAllBytes($td,$sb) }catch{ '   the write failed: '+$_.Exception.Message }; $done=((Test-Path $td) -and ((HF $td) -eq $hs)); if((-not $done) -and (Test-Path $kp) -and ((-not (Test-Path $td)) -or ((HF $td) -ne (HF $kp)))){ try{ [IO.File]::WriteAllBytes($td,(RB $kp)); '   the installer''s list was put back' }catch{ '   the installer''s list could NOT be put back: '+$_.Exception.Message } }; '-- 2 the installer''s list is kept: '+(Test-Path $kp)+' ('+$kp+')   the template now holds the list that works: '+$done+' --' } } }; if(Test-Path $td){ '   the template''s server list after step 2: '+(LN $td) }; '   an account file in the template: '+(Test-Path (Join-Path $tc 'accounts.dat'))+' (must be False)'; if($done){ '-- 3 the test starts now: type the login 52901228, then the password with the RIGHT MOUSE BUTTON (not Ctrl+V), Enter. Do not click in the MetaTrader window that opens. --'; Set-Location $b; python tt_accept.py --server "ICMarketsEU-Demo"; $r=@(Get-ChildItem $d -Filter 'accept_report_*.txt' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTimeUtc -ge $t0 } | Sort-Object Name | Select-Object -Last 1); if(-not $r.Count){ '-- 4 NO REPORT FILE was written by this run in '+$d+' --' } else { $l=@(Get-Content $r[0].FullName -Encoding UTF8); '-- 4 steps R2 and R3 of this run''s report, word for word: '+$r[0].Name+'   '+$l.Count+' lines --'; $a=-1; $z=-1; for($i=0; $i -lt $l.Count; $i++){ if($a -lt 0 -and $l[$i] -match '^R2 '){ $a=$i }; if($a -ge 0 -and $z -lt 0 -and $l[$i] -match '^R4 '){ $z=$i } }; if($a -lt 0 -or $z -lt 0){ '   R2 or R4 NOT FOUND in it: the last 60 lines instead'; $part=@($l | Select-Object -Last 60) } else { $part=@($l[$a..($z-1)]) }; foreach($x in $part){ ((''+$x) -replace '[^\x20-\x7E]+','-') }; '   shown: '+$part.Count+' of '+$l.Count+' lines (characters outside plain ASCII are shown as -)' } } else { '-- 3 the test was NOT started: paste this output --' }; "== W-TT10 done =="
+```

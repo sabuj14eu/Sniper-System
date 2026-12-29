@@ -1,7 +1,7 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-29 19:57 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-29 20:19 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
@@ -31,9 +31,9 @@ A document says what was true when it was written; only a paste of the same hour
 
 ## 3. The next step, and the order after it
 
-1. Nothing is owed by him. PROPOSE, and wait for his word: (a) the tool prints ALL new journal lines on a
-   refusal; (b) the template gets `config\servers.dat` of an install that works; then ONE read-only run. One
-   change per run; read the journal each time. No blind rerun: five have said the same.
+1. His word, 29 Dec: "make what is better". Block **W-TT10** is handed: the template gets `servers.dat` of the
+   install that works (the copy runs v7's own program; its list is 13K against 39K), then ONE read-only run.
+   Read its paste first. Still owed: the tool prints ALL new journal lines on a refusal. No blind rerun.
 2. If R2 says `trade_allowed no`: the tick "Allow algorithmic trading" is made once by hand in the TEMPLATE
    (`terminal64.exe /portable`, no login, Tools > Options > Expert Advisors, close), then step 1 again.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.
