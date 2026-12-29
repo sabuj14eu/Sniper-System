@@ -48,21 +48,21 @@ when one appears.
 A SIMULATED account says SIMULATED on every page, and a production platform refuses a simulated service
 (`test_a_simulated_bridge_is_refused_by_a_production_platform`).
 
-## 3. REAL MT5 TESTS (Windows box) — 29 Dec: NO LOGIN ACCEPTED (5 refused; MetaTrader: "Service is not available")
+## 3. REAL MT5 TESTS (Windows box) — 29 Dec: NO LOGIN PROVEN (5 refused; then, 20:32 UTC, the start answered TRUE and the tool stopped on its own account check)
 
 Filled only from the report `tt_accept.py` prints. The tool is read-only by construction unless the broker itself
 reports a DEMO account AND the words `DEMO ORDERS` are typed; it refuses the two bot accounts for orders.
 
 | Step | His point | Result | Report (UTC) |
 |---|---|---|---|
-| R1 environment (Python, MetaTrader5 package) | A | PASS | 2026-12-29 19:50 UTC |
-| R2 our own terminal starts; the folder it names is ours | A, B | NOT KNOWN | 2026-12-29 19:50 UTC |
+| R1 environment (Python, MetaTrader5 package) | A | PASS | 2026-12-29 20:32 UTC |
+| R2 our own terminal starts; the folder it names is ours | A, B | FAIL | 2026-12-29 20:32 UTC |
 | R3 IC Markets EU: login accepted; server, company and DEMO/REAL as the broker says | A, B | FAIL | 2026-12-29 19:50 UTC |
 | R4 market data: nine symbols, quote age, bars on six timeframes, the broker's clock | A | NOT RUN | — |
 | R5 disconnect and automatic reconnection | A | NOT RUN | — |
 | R6 the complete DEMO order lifecycle on a demo account of its own | B, E | NOT RUN | — |
 | R7 a live account: read only, an order refused, 0 sends | B | NOT RUN | — |
-| R8 the password in no file of the run | D | PASS | 2026-12-29 19:50 UTC |
+| R8 the password in no file of the run | D | PASS | 2026-12-29 20:32 UTC |
 
 **The first real run (report `accept_report_20261229-171315.txt`, read-only, a new demo account, login *****532):**
 the command was run with the placeholder `SERVER-NAME` this window had handed him as written, so the broker was asked
@@ -112,6 +112,16 @@ the Windows box (block W-TT9 reads it). Which login was typed: NOT SEEN.
 **Read at 19:56 UTC (W-TT9):** the login was 52901228, and MetaTrader's journal says twice
 `authorization on ICMarketsEU-Demo failed (Service is not available)`. Not the wording of a wrong password. The
 terminal did not close when asked (a dialog was open). What the broker means by it: NOT KNOWN. Nothing is fixed.
+
+**The run of 20:32:11 (block W-TT10: the template got the server list of the install that works; the 5.307 tool;
+login 52901228; read-only; report `accept_report_20261229-203211.txt`):** R1 PASS. **`initialize` returned TRUE in
+12.4 s — the first time in six runs.** R2 FAIL all the same: the Worker read the account once, the answer was not
+this login, and its one sentence ("the terminal did not answer as this login") does not say whether there was NO
+answer or ANOTHER login. **NOT KNOWN which; the journal was not read (it was read only after a refusal) and went
+with the copy.** R3 NOT RUN in this run: the row above keeps the last run that reached R3 (19:50, FAIL). R8 PASS;
+0 `order_send`; the copy removed. **No login is proven: `initialize` TRUE is not R3.** Both gaps are the tool's;
+5.308 closes them (a bounded wait for the account, the two cases said apart, the whole journal in R2). NOT RUN on
+Windows.
 
 MetaTrader gives a program no list of a broker's servers. "Discovery" is therefore: the server name typed is accepted
 by the terminal, and the broker's own name comes back. The tool says so and guesses nothing.

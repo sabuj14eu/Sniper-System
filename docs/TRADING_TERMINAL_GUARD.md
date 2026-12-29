@@ -1,7 +1,7 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-29 19:57 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-29 20:43 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
@@ -13,17 +13,17 @@ A document says what was true when it was written; only a paste of the same hour
 - Windows box: `C:\SignalMeshTerminal\mt5_template` is a copy of the untouched install in
   `C:\Program Files\MetaTrader 5 IC Markets EU` (W-TT4 paste: 579 files, no account file, no Expert Advisor chart).
   Its `[Experts]` lines were written from that install's settings; whether MetaTrader takes them is NOT KNOWN.
-- **REAL runs, 29 Dec (read-only):** NO login accepted; five refused (`-6`). The last, on 52901228 (v18 trades
-  it daily), has MetaTrader's reason: `authorization on ICMarketsEU-Demo failed (Service is not available)`.
-  Not a wrong password's wording. The suspect is the tool's FRESH COPY; what the broker means is NOT KNOWN.
+- **REAL runs, 29 Dec (read-only):** five refused (`-6`, "Service is not available"). Then W-TT10 (20:32 UTC) put
+  the working install's `servers.dat` into the template (the old one is in `kept`): `initialize` TRUE for the
+  first time, and the run stopped on the tool's own account check. No answer or another login: NOT KNOWN.
 - No service is installed on Windows. Nothing of the Trading Terminal can trade.
 
 ## 2. What is NOT done
 
-- **No REAL MetaTrader login has been seen yet.** Section 3 of `docs/TRADING_TERMINAL_ACCEPTANCE.md` is the record;
-  a row that reads NOT RUN, FAIL or NOT KNOWN is not done.
-- **5.307: on the Linux box (U18) and on Windows (W-TT8, 19:49 UTC: its wipe removed the copy, seen once):** the wipe
-  keeps its marker to the end and ends the copy's MetaEditor; a refused login puts MetaTrader's journal in R3.
+- **No REAL MetaTrader login is proven yet** (`initialize` TRUE is not R3). Section 3 of
+  `docs/TRADING_TERMINAL_ACCEPTANCE.md` is the record; a row that reads NOT RUN, FAIL or NOT KNOWN is not done.
+- **5.307 is on both boxes. 5.308 is a DRAFT (not merged, on no box):** the account is read for up to 15 s, the
+  two cases are said apart, and R2 carries ALL of MetaTrader's journal lines. NOT RUN on Windows.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
 - Pull requests 234 (5.307) and 235 (records, this guard) are merged on his word. Later work: a new draft.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
@@ -31,9 +31,9 @@ A document says what was true when it was written; only a paste of the same hour
 
 ## 3. The next step, and the order after it
 
-1. Nothing is owed by him. PROPOSE, and wait for his word: (a) the tool prints ALL new journal lines on a
-   refusal; (b) the template gets `config\servers.dat` of an install that works; then ONE read-only run. One
-   change per run; read the journal each time. No blind rerun: five have said the same.
+1. His word, 29 Dec: "make what is better". 5.308, each on his word: "merge", S0, an update block for the
+   Linux box, then ONE Windows block that fetches the two changed files by hash and runs the read-only test.
+   Its report says what the account answered. No rerun of the 5.307 tool: it cannot say more than it did.
 2. If R2 says `trade_allowed no`: the tick "Allow algorithmic trading" is made once by hand in the TEMPLATE
    (`terminal64.exe /portable`, no login, Tools > Options > Expert Advisors, close), then step 1 again.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.

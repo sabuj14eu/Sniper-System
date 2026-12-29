@@ -42,6 +42,8 @@ RESULT_RETRIES = 10          # deliveries tried for one result before it is left
 LOGIN_BACKOFF_S = (30.0, 60.0, 120.0, 240.0, 300.0)   # a wrong password must not hammer a broker (lockout)
 MAX_BARS = 1000
 INIT_TIMEOUT_MS = 60000
+ACCOUNT_WAIT_S = 15.0        # after initialize() said yes: how long the terminal may take to answer as this login
+ACCOUNT_POLL_S = 0.5         # ... and how often it is asked in that time
 TERMINAL_EXE = "terminal64.exe"
 
 KINDS = ("open", "pending", "modify", "close", "cancel", "modify_order")
@@ -367,7 +369,7 @@ class Worker:
                  stop_file: str | os.PathLike | None = None, clock: Callable[[], float] = time.monotonic,
                  wall: Callable[[], float] = time.time, stat: Callable[[Any], Any] = os.stat,
                  log: logging.Logger | None = None, on_status: Callable[[str, str], None] | None = None,
-                 seq_start: int | None = None) -> None:
+                 seq_start: int | None = None, sleep: Callable[[float], None] = time.sleep) -> None:
         self.mt5 = mt5
         self.post = post
         self.account_id = account_id
@@ -387,6 +389,9 @@ class Worker:
         self.clock = clock
         self.wall = wall
         self._stat = stat
+        self.sleep = sleep
+        self.account_reads = 0        # how often account_info was asked in the last start, until it matched
+        self.account_wait_s = 0.0     # ... and how long that took (0.0 = it matched at the first read)
         self.log = log or logging.getLogger("tt_bridge.worker")
         self.on_status = on_status
         SECRETS.add(password)
@@ -469,11 +474,11 @@ class Worker:
         except Exception as exc:
             self.log.warning("account %s: initialize raised %s", self.account_id, type(exc).__name__)
         if ok:
-            info = self._safe("account_info")
-            if info is None or _i(getattr(info, "login", None)) != login:
-                # The terminal answered for somebody else. Nothing is read or traded through it.
+            why_not = self._account_is_ours(login)
+            if why_not:
+                # No answer, or an answer for somebody else. Nothing is read or traded through it.
                 self._safe("shutdown")
-                self._fail("error", "the terminal did not answer as this login")
+                self._fail("error", f"the terminal did not answer as this login: {why_not}")
                 return
             why = self._not_our_terminal(exe)
             if why:
@@ -495,6 +500,47 @@ class Worker:
         code = err[0] if isinstance(err, (tuple, list)) and err else None
         self._safe("shutdown")
         self._fail("login_failed" if code == -6 else "error", f"initialize failed: {self._last_error_text(err)}")
+
+    def _account_is_ours(self, login: int) -> str | None:
+        """None when `account_info()` answers as `login`; otherwise why not, in words that keep the cases apart.
+
+        WHY A WAIT. The first real run in which MetaTrader accepted the start (29 Dec 2026, 20:32 UTC: `initialize`
+        returned TRUE after 12.4 s) failed on the very next line: the one read of the account did not match, and the
+        message could not say whether there was NO ANSWER or ANOTHER LOGIN. Those are different faults. A terminal
+        that has only just logged in may need a moment before it can be read; so the account is asked again for a
+        BOUNDED time (`ACCOUNT_WAIT_S`), and `account_reads` / `account_wait_s` keep what it took, so that a start
+        that needed the wait says so. Whether a real terminal ever needs it is NOT KNOWN: the report of the next
+        real run is the witness.
+
+        WHAT DOES NOT CHANGE. Until the answer is this login, nothing but `account_info` is read and nothing is
+        sent. After the time is up the terminal is left exactly as before: shut down, with the growing wait. The
+        other login's number is never written anywhere.
+        """
+        started = self.clock()
+        limit = int(ACCOUNT_WAIT_S / ACCOUNT_POLL_S) + 2      # also a bound in reads: a clock that stands still
+        self.account_reads, self.account_wait_s = 0, 0.0
+        info, got = None, None
+        while True:
+            info = self._safe("account_info")
+            got = None if info is None else _i(getattr(info, "login", None))
+            self.account_reads += 1
+            self.account_wait_s = max(0.0, self.clock() - started)
+            if info is not None and got == login:
+                if self.account_reads > 1:
+                    self.log.info("account %s: the account answered as this login at read %d, %.1f s after the start",
+                                  self.account_id, self.account_reads, self.account_wait_s)
+                return None
+            if self.account_wait_s >= ACCOUNT_WAIT_S or self.account_reads >= limit:
+                break
+            self.sleep(ACCOUNT_POLL_S)
+        took = f"{self.account_reads} reads over {self.account_wait_s:.0f} s"
+        if info is None:
+            return f"account_info gave no answer in {took} (last_error {self._last_error()})"
+        if got is None:
+            return f"account_info answered without a login number in {took}"
+        if got == 0:
+            return f"no account is logged in (login 0) after {took}"
+        return f"the terminal answers as another account after {took}"
 
     def _not_our_terminal(self, exe: Path) -> str | None:
         """None when the terminal that answered IS the one this worker started; otherwise the reason, in words.

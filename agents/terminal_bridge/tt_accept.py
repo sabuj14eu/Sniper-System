@@ -71,7 +71,8 @@ QUOTE_WAIT_S = 20.0
 SETTLE_LIMIT_S = 45.0                 # how long an unanswered send is looked up at the broker (the Worker needs 20 s)
 WORK_MARKER = ".signalmesh_tt_accept"
 EXIT_REFUSED = 2
-JOURNAL_LINES = 8                     # how many of MetaTrader's own journal lines a refused login puts in the report
+JOURNAL_LINES = 8                     # the reader's own default: how many matching lines `journal_lines` returns
+JOURNAL_ALL_LINES = 40                # how many of MetaTrader's journal lines of THIS run the report shows: the last ones
 JOURNAL_READ_MAX = 2_000_000          # bytes of one journal file that are read, counted from its end
 JOURNAL_LINE_MAX = 200                # characters of one journal line that are printed
 PASSWORD_TRIES = 3                    # how often the password is asked when it holds a control character
@@ -312,10 +313,12 @@ def _journal_new_text(path: Path, base: int) -> str:
     return text.split("\n", 1)[1] if cut and "\n" in text else text
 
 
-def journal_lines(logs_dir: Path, base: dict[str, int], every: bool = False) -> tuple[list[str] | None, int, str]:
-    """(the last JOURNAL_LINES new lines that say why a login may have failed, how many new lines there were, a
-    reason). The list is None when it is NOT KNOWN: no journal file, or one that could not be read. The lines are
-    RAW here: the caller takes the password, the login and every long number out before one is printed."""
+def journal_lines(logs_dir: Path, base: dict[str, int], every: bool = False,
+                  limit: int = JOURNAL_LINES) -> tuple[list[str] | None, int, str]:
+    """(the last `limit` new lines, how many new lines there were, a reason). With `every` they are ALL new lines;
+    without it only those that hold one of the words a failed login leaves. The list is None when it is NOT KNOWN:
+    no journal file, or one that could not be read. The lines are RAW here: the caller takes the password, the
+    login and every long number out before one is printed."""
     try:
         files = sorted(p for p in logs_dir.iterdir() if _JOURNAL_NAME.fullmatch(p.name) and p.is_file())
     except FileNotFoundError:
@@ -331,7 +334,7 @@ def journal_lines(logs_dir: Path, base: dict[str, int], every: bool = False) -> 
         except OSError as exc:
             return None, 0, f"the journal file could not be read ({type(exc).__name__})"
         new.extend(line.strip() for line in text.splitlines() if line.strip())
-    return [line for line in new if every or _JOURNAL_WORDS.search(line)][-JOURNAL_LINES:], len(new), ""
+    return [line for line in new if every or _JOURNAL_WORDS.search(line)][-max(1, int(limit)):], len(new), ""
 
 
 def has_control_character(text: str) -> bool:
@@ -652,7 +655,7 @@ class Acceptance:
         self._r6_reached0 = 0
         self._r6_blocked0 = 0
         self._r8_own = (0, 0, 0)
-        self._login_refused = False
+        self._journal_step: int | None = None    # 3 = a refused login, 2 = it started and did not connect; None = no journal
         self._journal_base: dict[str, int] = {}
 
     # -- talking -----------------------------------------------------------------------------------------------------
@@ -715,7 +718,7 @@ class Acceptance:
                       server=str(self.args.server), password=password, cred_revision=1, terminal_path=self.exe,
                       terminals_dir=self.tdir, journal=Journal(self.journal_path), max_lot=ACCEPT_MAX_LOT,
                       stop_file=self.own_stop, clock=self.clock, wall=self.wallclock, stat=self._stat, log=self.wlog,
-                      on_status=self._on_status)
+                      on_status=self._on_status, sleep=self._pause)
 
     def _cycle(self, **reply: Any) -> dict | None:
         """One `Worker.step()`. Returns the state message it posted (what the platform would have received)."""
@@ -902,13 +905,22 @@ class Acceptance:
         if w.status != "connected":
             words = self.scrub.free(w.detail) or "(no words)"
             if w.status == "login_failed":
-                self._login_refused = True       # MetaTrader's own journal goes into R3 before the copy is removed
+                self._journal_step = 3          # MetaTrader's own journal goes into R3 before the copy is removed
                 st2.done(NOT_KNOWN, "the terminal started, but the login was refused, so the terminal could not be read")
                 st3.done(FAIL, f"login {mask_login(self.login)} was REFUSED: {words}")
             else:
+                # It was started and is not connected (29 Dec 2026, 20:32 UTC: `initialize` TRUE, then no match on
+                # the account). What MetaTrader wrote in that time goes into R2: without it the reason is lost
+                # with the copy, as it was that day.
+                self._journal_step = 2
                 st2.done(FAIL, f"the Worker is not connected: status {w.status}: {words}")
                 st3.done(NOT_RUN, "the terminal is not connected")
             return False
+        reads, took = getattr(w, "account_reads", None), getattr(w, "account_wait_s", None)
+        if isinstance(reads, int) and reads >= 1:
+            st2.add(f"the account answered as this login at read {reads} "
+                    + ("(no wait)" if reads == 1 else f"({float(took or 0.0):.1f} s after initialize returned: it was "
+                                                      f"NOT readable at once)"))
 
         # -- R2: which terminal answered --------------------------------------------------------------------------
         ver = self._read("version")
@@ -1001,15 +1013,19 @@ class Acceptance:
                            + ("; a random password was refused" if wrong_ok else ""))
         return True
 
-    def _journal_into_r3(self) -> None:
-        """A refused login: what MetaTrader itself wrote about it, while the copy (and its journal) still exists.
+    def _journal_into_report(self) -> None:
+        """What MetaTrader itself wrote in this run, while the copy (and its journal) still exists.
 
-        The broker's word through the package is one line ("Authorization failed"). The terminal's journal says
-        more (an invalid account, no connection to the server), and it is removed with the copy. Every line passes
-        the report's own filter first, and then every run of 6 or more digits goes too.
+        Into R3 after a refused login, into R2 when the terminal started and the Worker did not connect. ALL new
+        lines of this run, the last JOURNAL_ALL_LINES of them: on 29 Dec 2026 the tool showed the 3 of 13 lines
+        that held one of its words and the other 10 were removed with the copy. Every line passes the report's own
+        filter first, and then every run of 6 or more digits goes too.
         """
-        st = self.steps[3]
-        words = "authorization, login, connect, server, failed or invalid"
+        n = self._journal_step
+        if n is None:
+            return
+        st = self.steps[n]
+        why_not = "Why the login was refused" if n == 3 else "Why the terminal did not answer"
         if self.sim:
             st.add("MetaTrader's own journal: SIMULATED - there is no journal")
             return
@@ -1021,27 +1037,24 @@ class Acceptance:
             how = {0: "it closed by itself", None: f"whether it closed is {NOT_KNOWN}"}.get(
                 self._polite_left, "it did NOT close by itself (a dialog may have been open)")
             st.add(f"the terminal copy was asked to close before it was ended, so that it writes its journal: {how}")
-        found, new, why = journal_lines(logs, self._journal_base)
+        found, new, why = journal_lines(logs, self._journal_base, every=True, limit=JOURNAL_ALL_LINES)
         for _ in range(2):                       # a terminal that was just ended may hold its file a moment longer
             if found is not None or "could not be read" not in why:
                 break
             self._pause(1.0)
-            found, new, why = journal_lines(logs, self._journal_base)
+            found, new, why = journal_lines(logs, self._journal_base, every=True, limit=JOURNAL_ALL_LINES)
         if found is None:
             st.add(f"MetaTrader's own journal in the terminal copy: {NOT_KNOWN} - {why}")
             return
         head = (f"MetaTrader's own journal in the terminal copy ({self._rel(logs)}), read before the copy was "
                 f"removed: {new} new line(s) since the copy was made")
         if not found:
-            st.add(f"{head}; no such line (none mentions {words}). Why the login was refused is {NOT_KNOWN} from the "
-                   f"journal. MetaTrader may write its journal file late, so this does not say that nothing happened.")
-            last, _, _ = journal_lines(logs, self._journal_base, every=True)
-            if last:
-                st.add(f"its last {len(last)} new line(s) of any kind:", 2)
-                for line in last:
-                    st.add(_DIGIT_RUN.sub("*****", self.scrub.free(line, limit=4000))[:JOURNAL_LINE_MAX], 3)
+            st.add(f"{head}; none. {why_not} is {NOT_KNOWN} from the journal. MetaTrader may write its journal "
+                   f"file late, so this does not say that nothing happened.")
             return
-        st.add(f"{head}; the last {len(found)} that mention {words}:")
+        left = new - len(found)
+        st.add(f"{head}; " + (f"the last {len(found)} of them (the first {left} are not shown):" if left > 0
+                              else "all of them:"))
         for line in found:
             st.add(_DIGIT_RUN.sub("*****", self.scrub.free(line, limit=4000))[:JOURNAL_LINE_MAX], 2)
         st.add("(MetaTrader's words. The password was taken out, the login is masked, and every run of 6 or more "
@@ -1866,7 +1879,7 @@ class Acceptance:
             pass
         if self.worker is not None and not self.worker.ended:
             self.worker.end("the acceptance run is over")
-        if self._login_refused and not self.sim and self.exe is not None:
+        if self._journal_step is not None and not self.sim and self.exe is not None:
             try:                                 # asked to close first: a terminal ended by force may not write
                 self._polite_asked = True        # its journal, and the journal is what says why
                 self._polite_left = self.polite_close(self.exe, self.tdir)
@@ -1876,11 +1889,12 @@ class Acceptance:
             self._end_terminal()
         except Exception:
             pass
-        if self._login_refused:
+        if self._journal_step is not None:
             try:
-                self._journal_into_r3()          # before the wipe below: the journal is removed with the copy
+                self._journal_into_report()      # before the wipe below: the journal is removed with the copy
             except Exception as exc:
-                self.steps[3].add(f"MetaTrader's own journal: {NOT_KNOWN} - reading it failed ({type(exc).__name__})")
+                self.steps[self._journal_step].add(
+                    f"MetaTrader's own journal: {NOT_KNOWN} - reading it failed ({type(exc).__name__})")
         reason = note or "the Worker never connected to this run's own terminal, so this step could not start"
         for n in sorted(self.steps):
             if n != 8 and self.steps[n].verdict is None:

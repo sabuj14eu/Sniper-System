@@ -1397,3 +1397,91 @@ def test_the_terminal_in_the_accounts_own_folder_is_accepted(env):
     w = env.connected()
     assert w.initialized is True
     assert os.path.normcase(fake.terminal_info().path) == os.path.normcase(str((env.tdir / "7").resolve()))
+
+
+# --- 5.308: after MetaTrader accepted the start, the account is read with a short wait, and a failure says which ------
+class _Account:
+    """The made-up broker with an `account_info` that answers nothing for its first reads, or answers as somebody
+    else. What a real terminal does in its first second after a login is NOT SEEN here: this is the stand-in for
+    the one real run (29 Dec 2026, 20:32 UTC) where `initialize` returned TRUE and the next read did not match."""
+
+    def __init__(self, silent_reads: int = 0, other_login: int | None = None) -> None:
+        self.silent_reads, self.other_login, self.reads, self.names = silent_reads, other_login, 0, []
+
+    def __getattr__(self, name: str):
+        self.names.append(name)
+        return getattr(fake, name)
+
+    def account_info(self):
+        self.reads += 1
+        info = fake.account_info()
+        if self.reads <= self.silent_reads or info is None:
+            return None
+        return info if self.other_login is None else info._replace(login=self.other_login)
+
+
+def _sleeper(env):
+    slept: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        slept.append(seconds)
+        env.clock.t += seconds
+
+    return slept, sleep
+
+
+def test_an_account_that_is_readable_at_once_costs_no_wait(env):
+    def never(_seconds):
+        raise AssertionError("the normal start must not wait")
+
+    mt5 = _Account()
+    w = env.make(mt5=mt5, sleep=never)
+    assert w.step() is not None and w.status == "connected" and w.detail == ""
+    assert w.account_reads == 1 and w.account_wait_s == 0.0
+
+
+def test_an_account_that_answers_a_moment_after_the_start_is_waited_for_and_the_wait_is_kept(env):
+    slept, sleep = _sleeper(env)
+    mt5 = _Account(silent_reads=3)
+    w = env.make(mt5=mt5, sleep=sleep)
+    assert w.step() is not None and w.status == "connected"
+    assert w.account_reads == 4 and slept == [core.ACCOUNT_POLL_S] * 3
+    assert w.account_wait_s == pytest.approx(3 * core.ACCOUNT_POLL_S)
+    assert fake.broker().shutdown_calls == 0 and len(fake.broker().init_calls) == 1
+
+
+def test_while_the_account_is_not_this_login_nothing_else_is_read_through_the_terminal(env):
+    slept, sleep = _sleeper(env)
+    mt5 = _Account(silent_reads=10 ** 9)
+    w = env.make(mt5=mt5, sleep=sleep)
+    w.step()
+    assert set(mt5.names) <= {"initialize", "last_error", "shutdown"}, mt5.names
+    assert all("account" not in s for s in env.plat.states())          # and nothing of an account was posted
+
+
+def test_an_account_that_never_answers_fails_with_its_own_words_after_a_bounded_wait(env):
+    slept, sleep = _sleeper(env)
+    mt5 = _Account(silent_reads=10 ** 9)
+    w = env.make(mt5=mt5, sleep=sleep)
+    w.step()
+    assert w.status == "error" and not w.initialized
+    assert w.detail.startswith("the terminal did not answer as this login: account_info gave no answer")
+    assert f"{mt5.reads} reads" in w.detail and "last_error" in w.detail and "(next try in 30 s)" in w.detail
+    assert core.ACCOUNT_WAIT_S <= sum(slept) <= core.ACCOUNT_WAIT_S + core.ACCOUNT_POLL_S      # bounded: never a hang
+    assert fake.broker().shutdown_calls == 1 and len(fake.broker().init_calls) == 1
+    w.step()                                                           # the next cycle waits its back-off out
+    assert len(fake.broker().init_calls) == 1
+
+
+@pytest.mark.parametrize("other,words", [(0, "no account is logged in (login 0)"), (None, "another account")])
+def test_a_terminal_on_another_login_after_the_start_says_so_and_names_no_number(env, other, words):
+    slept, sleep = _sleeper(env)
+    stranger = fake.broker().login + 1 if other is None else other
+    mt5 = _Account(other_login=stranger)
+    w = env.make(mt5=mt5, sleep=sleep)
+    w.step()
+    assert w.status == "error" and not w.initialized and fake.broker().shutdown_calls == 1
+    assert w.detail.startswith("the terminal did not answer as this login: ") and words in w.detail
+    assert "gave no answer" not in w.detail
+    assert str(fake.broker().login + 1) not in w.detail and str(fake.broker().login) not in w.detail
+    assert sum(slept) >= core.ACCOUNT_WAIT_S                           # it was given the same bounded time
