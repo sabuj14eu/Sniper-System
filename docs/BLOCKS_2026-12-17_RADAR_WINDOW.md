@@ -2207,3 +2207,137 @@ that a running terminal holds open, and the real `python`.
 ```
 "== W-TT10: the template MetaTrader gets the server list of the MetaTrader that works on this box, then the READ-ONLY test starts in this window (READS servers.dat in the data folder of the install in Program Files; WRITES that one file into C:\SignalMeshTerminal\mt5_template\Config and keeps the installer's own in C:\SignalMeshTerminal\kept; deletes nothing, stops nothing; the test asks for the login and the password here) =="; $t0=(Get-Date).ToUniversalTime(); $t0.ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $src='C:\Program Files\MetaTrader 5 IC Markets EU'; $t='C:\SignalMeshTerminal\mt5_template'; $b='C:\SignalMeshTerminal\bridge'; $k='C:\SignalMeshTerminal\kept'; $d='C:\SignalMeshTerminal\accept'; $root='c:\signalmeshterminal\'; $want='6d5520ed4558f75f2e3897b7ad4123bfd103a4c813f207be35f3fb5da056f310'; $ad=Join-Path (Join-Path $env:APPDATA 'MetaQuotes') 'Terminal'; function RB($p){ $fs=[IO.File]::Open($p,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite); try{ $ms=New-Object IO.MemoryStream; $fs.CopyTo($ms); ,$ms.ToArray() } finally { $fs.Close() } }; function HB($y){ $h=[Security.Cryptography.SHA256]::Create(); ([BitConverter]::ToString($h.ComputeHash($y))).Replace('-','').ToLower() }; function HF($p){ try{ HB (RB $p) }catch{ 'NOT-READABLE' } }; function LN($p){ $i=Get-Item $p; ''+$i.Length+' bytes   changed '+$i.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC   sha256 '+(HF $p).Substring(0,12)+'...' }; '-- 1 what must be true before anything is written --'; $bad=@(); $tc=Join-Path $t 'Config'; $td=Join-Path $tc 'servers.dat'; $kp=Join-Path $k 'servers.dat.installer'; if(-not (Test-Path (Join-Path $t 'terminal64.exe'))){ $bad+='the template is not there (no terminal64.exe in '+$t+')' }; function OT($p){ try{ $y=RB $p; $(if($y.Length -ge 2 -and (($y[0] -eq 255 -and $y[1] -eq 254) -or $y[1] -eq 0)){ [Text.Encoding]::Unicode.GetString($y) }else{ [Text.Encoding]::Default.GetString($y) }) }catch{ '' } }; $own=@(); foreach($f in @(Get-ChildItem $ad -Directory -Force -ErrorAction SilentlyContinue)){ $o=Join-Path $f.FullName 'origin.txt'; if((Test-Path $o) -and (((OT $o) -replace '[^\x20-\x7E]','').Trim().ToLower() -eq $src.ToLower())){ $own+=$f.FullName } }; '   data folders of the install in Program Files: '+$own.Count+' (must be 1)'; $sb=$null; $sd=$null; if($own.Count -ne 1){ $bad+='the data folder of the install in Program Files was not found exactly once' } else { $sd=Join-Path (Join-Path $own[0] 'config') 'servers.dat'; if(-not (Test-Path $sd)){ $bad+='that data folder holds no servers.dat' } else { try{ $sb=RB $sd; Start-Sleep -Seconds 1; if((HB $sb) -ne (HB (RB $sd))){ $sb=$null; $bad+='its servers.dat changed while it was read: run the block again' } elseif($sb.Length -lt 1024){ $sb=$null; $bad+='its servers.dat is under 1 KB' } }catch{ $sb=$null; $bad+='its servers.dat could not be read: '+$_.Exception.Message } } }; if($sb){ '   the server list that works: '+(LN $sd) }; if(Test-Path $td){ '   the template''s server list now: '+(LN $td) } else { '   the template has no servers.dat now' }; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count+' (must be 0)'; if($mine.Count){ $bad+='a MetaTrader runs from C:\SignalMeshTerminal' }; $ht=$(if(Test-Path (Join-Path $b 'tt_accept.py')){ HF (Join-Path $b 'tt_accept.py') }else{ 'NOT-THERE' }); '   tt_accept.py is the file of 5.307: '+($ht -eq $want); if($ht -ne $want){ $bad+='tt_accept.py in '+$b+' is not the file of 5.307 ('+$ht.Substring(0,9)+')' }; '   a terminal copy left by an earlier test: '+(Test-Path (Join-Path $d 'accounts'))+' (the tool removes its own)'; $done=$false; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 2 NOTHING WAS WRITTEN --' } else { $hs=HB $sb; if((Test-Path $td) -and ((HF $td) -eq $hs)){ $done=$true; '-- 2 the template already holds that server list: nothing was written --' } else { New-Item -ItemType Directory -Force $k -ErrorAction SilentlyContinue | Out-Null; if((Test-Path $td) -and -not (Test-Path $kp)){ try{ [IO.File]::WriteAllBytes($kp,(RB $td)) }catch{ '   keeping the installer''s list failed: '+$_.Exception.Message } }; if((Test-Path $td) -and ((-not (Test-Path $kp)) -or ((HF $kp) -eq 'NOT-READABLE'))){ '-- 2 NOT WRITTEN: the installer''s own list could not be kept first --' } else { try{ [IO.File]::WriteAllBytes($td,$sb) }catch{ '   the write failed: '+$_.Exception.Message }; $done=((Test-Path $td) -and ((HF $td) -eq $hs)); if((-not $done) -and (Test-Path $kp) -and ((-not (Test-Path $td)) -or ((HF $td) -ne (HF $kp)))){ try{ [IO.File]::WriteAllBytes($td,(RB $kp)); '   the installer''s list was put back' }catch{ '   the installer''s list could NOT be put back: '+$_.Exception.Message } }; '-- 2 the installer''s list is kept: '+(Test-Path $kp)+' ('+$kp+')   the template now holds the list that works: '+$done+' --' } } }; if(Test-Path $td){ '   the template''s server list after step 2: '+(LN $td) }; '   an account file in the template: '+(Test-Path (Join-Path $tc 'accounts.dat'))+' (must be False)'; if($done){ '-- 3 the test starts now: type the login 52901228, then the password with the RIGHT MOUSE BUTTON (not Ctrl+V), Enter. Do not click in the MetaTrader window that opens. --'; Set-Location $b; python tt_accept.py --server "ICMarketsEU-Demo"; $r=@(Get-ChildItem $d -Filter 'accept_report_*.txt' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTimeUtc -ge $t0 } | Sort-Object Name | Select-Object -Last 1); if(-not $r.Count){ '-- 4 NO REPORT FILE was written by this run in '+$d+' --' } else { $l=@(Get-Content $r[0].FullName -Encoding UTF8); '-- 4 steps R2 and R3 of this run''s report, word for word: '+$r[0].Name+'   '+$l.Count+' lines --'; $a=-1; $z=-1; for($i=0; $i -lt $l.Count; $i++){ if($a -lt 0 -and $l[$i] -match '^R2 '){ $a=$i }; if($a -ge 0 -and $z -lt 0 -and $l[$i] -match '^R4 '){ $z=$i } }; if($a -lt 0 -or $z -lt 0){ '   R2 or R4 NOT FOUND in it: the last 60 lines instead'; $part=@($l | Select-Object -Last 60) } else { $part=@($l[$a..($z-1)]) }; foreach($x in $part){ ((''+$x) -replace '[^\x20-\x7E]+','-') }; '   shown: '+$part.Count+' of '+$l.Count+' lines (characters outside plain ASCII are shown as -)' } } else { '-- 3 the test was NOT started: paste this output --' }; "== W-TT10 done =="
 ```
+
+### His W-TT10 paste (Windows box, 29 Dec 2026 20:31:27 UTC; the run 20:32:11 to 20:33:13 UTC) — WORD FOR WORD
+
+```
+== W-TT10: the template MetaTrader gets the server list of the MetaTrader that works on this box, then the READ-ONLY test starts in this window (READS servers.dat in the data folder of the install in Program Files; WRITES that one file into C:\SignalMeshTerminal\mt5_template\Config and keeps the installer's own in C:\SignalMeshTerminal\kept; deletes nothing, stops nothing; the test asks for the login and the password here) ==
+2026-12-29 20:31:27 UTC (this box)
+-- 1 what must be true before anything is written --
+   data folders of the install in Program Files: 1 (must be 1)
+   the server list that works: 39164 bytes   changed 2026-12-29 14:49 UTC   sha256 f048e4203402...
+   the template's server list now: 12424 bytes   changed 2026-04-14 12:42 UTC   sha256 6df4d1ebddfc...
+   terminals running: 4   from C:\SignalMeshTerminal: 0 (must be 0)
+   tt_accept.py is the file of 5.307: True
+   a terminal copy left by an earlier test: True (the tool removes its own)
+-- 2 the installer's list is kept: True (C:\SignalMeshTerminal\kept\servers.dat.installer)   the template now holds the list that works: True --
+   the template's server list after step 2: 39164 bytes   changed 2026-12-29 20:31 UTC   sha256 f048e4203402...
+   an account file in the template: False (must be False)
+-- 3 the test starts now: type the login 52901228, then the password with the RIGHT MOUSE BUTTON (not Ctrl+V), Enter. Do not click in the MetaTrader window that opens. --
+MT5 login (the account number): 52901228
+MT5 password (it is not shown and not stored):
+== ACCEPT start 2026-12-29 20:32:11 UTC — REAL MT5 ==
+
+R1 environment ...
+
+R2 own terminal ...
+   copying the template (this can take a minute) ...
+   starting the terminal copy and logging in (up to 60 s) ...
+
+R8 secrets ...
+SignalMesh Trading Terminal bridge 1.0.0 - acceptance run (tt_accept.py)
+This run: READ ONLY: no order may be sent. Login 52901228. Lifecycle symbol ETHUSD.
+Everything below was observed in this run, on this machine, beside a real MetaTrader 5 terminal that this tool
+  started from its own copy.
+PASS = seen and correct. FAIL = seen and wrong. NOT RUN = not tried, with the reason. NOT KNOWN = tried, and
+  it could not be told. NOT RUN and NOT KNOWN are answers; they are never a PASS.
+Order of work: R1 R2 R3 R4 R6 R7 R5 R8. Times are UTC from this PC's clock, unless a line says 'server clock'.
+
+R1 environment: PASS — Python 3.11.9, Windows, MetaTrader5 package 5.0.5735, mode REAL MT5
+    at 2026-12-29 20:32:11 UTC
+    Python 3.11.9 (64bit) on Windows 10
+    MetaTrader5 package: 5.0.5735
+    cryptography package: present
+    bridge code: tt_bridge_core 1.0.0; the Worker's max_lot in this run: 0.1
+    MODE: REAL MT5
+
+R2 own terminal: FAIL — the Worker is not connected: status error: the terminal did not answer as this login
+  (next try in 30 s)
+    at 2026-12-29 20:32:11 UTC
+    template: found (terminal64.exe is there); terminals running from it now: 0
+    copied by the supervisor's own code to <work>\accounts\1: 581 files, 267.5 MB, 4.4 s; marker file present:
+      yes
+    path guard (ensure_inside): passed for <work>\accounts\1\terminal64.exe
+    initialize (path = our copy, portable): 1 attempt(s); the last returned TRUE in 12.4 s
+
+R3 authentication: NOT RUN — the terminal is not connected
+    at 2026-12-29 20:32:29 UTC
+
+R4 market data: NOT RUN — the Worker never connected to this run's own terminal, so this step could not start
+
+R5 disconnect and automatic reconnection: NOT RUN — the Worker never connected to this run's own terminal, so
+  this step could not start
+
+R6 DEMO order lifecycle: NOT RUN — the Worker never connected to this run's own terminal, so this step could
+  not start
+
+R7 live account, monitoring only: NOT RUN — the Worker never connected to this run's own terminal, so this
+  step could not start
+
+R8 secrets: PASS — password hits: 0 (in 20 files under <work> and in the text of this report)
+    at 2026-12-29 20:32:31 UTC
+    files this tool and the Worker wrote under <work> (journal, worker log, reports, also of earlier runs): 20
+      searched, 0 not readable; files holding the password: 0
+    for information, not part of the verdict - MetaTrader's own files in the terminal copy: 1068 searched, 2
+      skipped (over 32 MB or in use); files holding the password as plain text: 0
+        searched as UTF-8 and as UTF-16 text. The password was typed at the keyboard; it was never an
+          argument, a variable of the environment or a file.
+    the text of this report: the password appears 0 times; before the last filter it appeared 0 times (both
+      must be 0)
+
+SUMMARY
+    R1 environment: PASS
+    R2 own terminal: FAIL
+    R3 authentication: NOT RUN
+    R4 market data: NOT RUN
+    R5 disconnect and automatic reconnection: NOT RUN
+    R6 DEMO order lifecycle: NOT RUN
+    R7 live account, monitoring only: NOT RUN
+    R8 secrets: PASS
+    initialize calls: 1; every one was for the terminal copy inside the work folder: yes
+    the terminal copy after the run: removed (the supervisor's own wipe: only a folder with this bridge's
+      marker)
+    order_check calls stopped by this tool's wall: 0
+    order_send calls stopped by this tool's wall: 0
+order_send calls that reached the terminal: 0
+finished 2026-12-29 20:33:13 UTC; report file: <work>\accept_report_20261229-203211.txt
+== ACCEPT done: 2 PASS, 1 FAIL, 5 NOT RUN, 0 NOT KNOWN — REAL MT5 ==
+
+report file: C:\SignalMeshTerminal\accept\accept_report_20261229-203211.txt
+-- 4 steps R2 and R3 of this run's report, word for word: accept_report_20261229-203211.txt   68 lines --
+R2 own terminal: FAIL - the Worker is not connected: status error: the terminal did not answer as this login
+  (next try in 30 s)
+    at 2026-12-29 20:32:11 UTC
+    template: found (terminal64.exe is there); terminals running from it now: 0
+    copied by the supervisor's own code to <work>\accounts\1: 581 files, 267.5 MB, 4.4 s; marker file present:
+      yes
+    path guard (ensure_inside): passed for <work>\accounts\1\terminal64.exe
+    initialize (path = our copy, portable): 1 attempt(s); the last returned TRUE in 12.4 s
+
+R3 authentication: NOT RUN - the terminal is not connected
+    at 2026-12-29 20:32:29 UTC
+
+   shown: 12 of 68 lines (characters outside plain ASCII are shown as -)
+== W-TT10 done ==
+```
+
+Read back (2026-12-29 20:43 UTC).
+- **SEEN — the block did what it said.** One data folder; the list that works 39164 bytes (`f048e4203402`), the
+  template's 12424 (`6df4d1ebddfc`); 4 terminals running, 0 from our folder; the installer's list is kept in
+  `C:\SignalMeshTerminal\kept\servers.dat.installer`; the template holds the 39164-byte list. Undo: copy the kept file back.
+- **SEEN — `initialize` returned TRUE, in 12.4 s. The first time.** Five earlier runs: FALSE, `-6`. ONE thing was
+  changed between the run of 19:49 and this one (the server list), and the answer changed. That the old list was the
+  cause of "Service is not available" is the reading that fits; a broker fault that ended by itself in those 43
+  minutes is not excluded.
+- **NOT SEEN — a login.** R3 is NOT RUN. The run stopped in the Worker, on the line after `initialize`: "the
+  terminal did not answer as this login". That sentence is written for TWO cases — `account_info()` gave nothing, or
+  it gave another login — and the report does not say which. MetaTrader's journal was read only after a REFUSED
+  login, so it was not read, and it went with the copy. **Which of the two it was: NOT KNOWN, and nothing on the box
+  can tell now.** R2 20:32:11 + copy 4.4 s + start 12.4 s = 20:32:28; R3 is stamped 20:32:29: the account was read
+  once, within a second of the start.
+- R1 PASS, R8 PASS (password in 0 files), 0 `order_check`, 0 `order_send`, the copy removed by the tool's own wipe.
+- **Both faults are the tool's, and 5.308 is the answer (a draft; CHANGELOG):** it reads the account for up to 15 s,
+  says which of the two cases it was, and puts ALL of MetaTrader's journal lines of the run into R2. Next: his
+  "merge", S0, an update block for the Linux box, then a Windows block that fetches the two changed files by hash
+  and runs the read-only test once more. Nothing of that is handed before its own witness.
+

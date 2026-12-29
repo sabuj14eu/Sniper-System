@@ -1,3 +1,35 @@
+## 5.308 — TRADING TERMINAL, the Windows side only: what the first REAL start that MetaTrader accepted found (29 Dec 2026) · no page, no table, no switch changes
+
+**MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting. Two files of `agents/terminal_bridge/` change, so
+their sha256 change: `tt_accept.py` `0a46610acb13d86fa8816e59aecfd7047314ec923c089900272467ffd222587a`, `tt_bridge_core.py` `efeeccae29874858d27e9dcd79cb8251cf35dea58752ecaac729622f524f83b3`. The Windows box
+holds the 5.307 files until it fetches again (a block of its own, after the Linux box is updated). Both switches stay OFF.
+**A DRAFT when this was written: not merged, not on any box. Nothing of it has run on Windows or beside a MetaTrader.**
+
+His W-TT10 run (20:32 UTC; record in the blocks file and in `docs/TRADING_TERMINAL_ACCEPTANCE.md` section 3): with the
+server list of the install that works in the template, `initialize` returned TRUE for the first time (12.4 s). The
+run then stopped one line later, in the Worker: "the terminal did not answer as this login". Two faults of OURS:
+
+1. **One sentence carried two facts.** `account_info()` giving NOTHING and `account_info()` answering as ANOTHER
+   login were one message, so the report cannot say which it was — and the two need different cures. The Worker now
+   says which: `account_info gave no answer in N reads over S s (last_error …)`, `no account is logged in (login 0)`,
+   or `the terminal answers as another account` (the other number is never written).
+2. **The account was read ONCE, at once.** A terminal that has only just logged in may not be readable in the same
+   instant; whether that is what happened is NOT KNOWN. The Worker now asks again for a BOUNDED time
+   (`ACCOUNT_WAIT_S` 15 s, every 0.5 s) and keeps what it took (`account_reads`, `account_wait_s`); R2 prints it, so a
+   start that needed the wait says so. Until the answer is this login nothing but `account_info` is read and nothing
+   is sent; after the time is up the terminal is shut down exactly as before. A start that matches at the first
+   read waits for nothing.
+3. **The reason was removed with the copy.** MetaTrader's journal went into the report only after a REFUSED login.
+   Now it also goes into R2 when the terminal started and the Worker did not connect (asked to close first, as in
+   5.307). And the owed item of 29 Dec: the report shows ALL new journal lines of the run (the last 40, and says how
+   many it left out) instead of the 8 that held one of six words — on 29 Dec that showed 3 of 13 lines, and a
+   "Windows Server" line passed as a "server" line. The password out, the login masked, runs of 6+ digits out, as before.
+
+Tests: 11 new in `tests/test_tt_bridge_5306.py` and `tests/test_tt_accept_5306.py` (they fail on the 5.307 code); two
+existing journal tests now expect all lines. NOT changed and named: the wait is not applied to a terminal that
+answers from another FOLDER (that stays an immediate stop); `_account_guard` before a trade is as it was.
+What this does NOT prove: that the next real run connects. It makes the next report say what happened.
+
 ## 5.307 — TRADING TERMINAL, the Windows side only: three faults the first REAL MetaTrader runs found (29 Dec 2026) · no page, no table, no switch changes
 
 **MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting. Two files of `agents/terminal_bridge/` change, so

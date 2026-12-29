@@ -938,13 +938,12 @@ def test_a_refused_login_puts_metatraders_own_journal_into_r3_without_a_secret(g
     assert len(fake.broker().init_calls) == 1                  # still one attempt: brokers lock accounts
     # MetaTrader's own words are there ...
     assert "MetaTrader's own journal in the terminal copy" in body and "read before the copy was removed" in body
-    assert "11 new line(s) since the copy was made; the last 8 that mention" in body
+    assert "11 new line(s) since the copy was made; all of them:" in body
     assert f"authorization on {REAL_SERVER} failed (Invalid account)" in body
     assert "no connection to the trade server" in body
-    # ... the LAST eight of the ten that mention one of the words, in the order they were written
-    assert "point number 01 failed" not in body and "point number 02 failed" not in body
-    assert body.index("point number 03 failed") < body.index("point number 07 failed") < body.index("Invalid account")
-    assert "started for a stand-in" not in r.out               # a line without one of the words is not shown
+    # ... ALL of them, in the order they were written (5.308: on 29 Dec the tool showed 3 of 13 and the rest was lost)
+    assert body.index("started for a stand-in") < body.index("point number 01 failed") < body.index(
+        "point number 07 failed") < body.index("Invalid account")
     assert "an earlier day" not in r.out                       # what the template held before the copy is not this run's
     # ... and nothing that must not be: the password, the login, any run of 6 or more digits, a path outside <work>
     assert PASSWORD not in r.out and login not in r.out and "900000777" not in r.out
@@ -974,13 +973,12 @@ def test_a_refused_login_with_no_journal_says_not_known_and_no_such_line_plainly
     # (c) a journal, but nothing new in it that says why
     (template / "logs" / DAY_LOG).write_bytes(_utf16(OLD_LINE, bom=True))
     r = _real_run(go, real_like)
-    assert "0 new line(s) since the copy was made; no such line" in r.body(3) and "an earlier day" not in r.out
+    assert "0 new line(s) since the copy was made; none" in r.body(3) and "an earlier day" not in r.out
     assert "Why the login was refused is NOT KNOWN from the journal" in r.body(3)
     _writes_a_journal(mod, ["LF\t0\t17:34:05.101\tTerminal\tMetaTrader 5 x64 build 4755 started"])
     r = _real_run(go, real_like)
-    assert "1 new line(s) since the copy was made; no such line" in r.body(3)
-    # none says why, so the last lines of ANY kind are shown: a journal that says nothing about the login is a fact too
-    assert "its last 1 new line(s) of any kind:" in r.body(3) and "build 4755 started" in r.body(3)
+    # a line that says nothing about the login is shown all the same: what the journal holds is a fact too
+    assert "1 new line(s) since the copy was made; all of them:" in r.body(3) and "build 4755 started" in r.body(3)
     # (d) the journal is there and cannot be read: tried again twice, then NOT KNOWN with the kind of the error
     def held(path, base):
         raise PermissionError(13, "in use")
@@ -1277,3 +1275,90 @@ def test_the_tool_holds_no_account_number_but_the_two_bots_and_no_machine_name()
     assert accept.BOT_LOGINS == {"52834417": "v7", "52901228": "v18"}
     assert accept.ACCEPT_MAX_LOT == 0.10 and accept.TYPED_WORDS == "DEMO ORDERS"
     assert bridge.DEFAULTS["max_lot"] >= accept.ACCEPT_MAX_LOT         # the run is never wider than production
+
+
+# --- 5.308: the terminal started, and then did not answer as the login (the real run of 29 Dec 2026, 20:32 UTC) -------
+START_LINES = ("LF\t0\t20:32:20.101\tTerminal\tMetaTrader 5 x64 build 5430 started for a stand-in",
+               "DG\t0\t20:32:20.200\tTerminal\tWindows Server 2025 build 26100 on a stand-in",
+               "MM\t0\t20:32:28.000\tNetwork\tterminal synchronized with a stand-in")
+
+
+def test_a_terminal_that_starts_and_does_not_answer_as_the_login_puts_the_whole_journal_into_r2(go, real_like):
+    mod, box, template = real_like
+    login = str(fake.broker().login)
+    mod.account_info = lambda: None                            # MetaTrader said yes to the start; the account is silent
+    _writes_a_journal(mod, [
+        *START_LINES,
+        f"KP\t0\t20:32:27.210\tNetwork\t'{login}': authorized on {REAL_SERVER} through Access Point EU 3 (ping: 12.05 ms)",
+        f"QD\t0\t20:32:27.300\tNetwork\t'{login}': a line that must never be, with {PASSWORD} and ticket 900000777",
+    ])
+    asked: list = []
+    r = _real_run(go, real_like, polite_close=lambda exe, base: asked.append(Path(exe)) or 0)
+    body = r.body(2)
+    assert r.code == 1 and r.step(2) == "FAIL" and r.step(3) == "NOT RUN" and r.lines[-1].endswith("— REAL MT5 ==")
+    # which of the two it was is SAID: no answer (not "another login"), how often it was asked, MetaTrader's own error
+    assert "the last returned TRUE" in body and "account_info gave no answer in" in body and "last_error" in body
+    assert "another account" not in body
+    assert len(fake.broker().init_calls) == 1                  # one start; the wait is a wait, not a second login
+    assert r.sim.slept >= core.ACCOUNT_WAIT_S                  # ... with the sleep that was handed in (never time.sleep)
+    # MetaTrader's own journal of this run is under R2, WHOLE: also the lines that hold none of the old filter's words
+    assert asked == [r.work / "accounts" / "1" / "terminal64.exe"]
+    assert "was asked to close before it was ended, so that it writes its journal: it closed by itself" in body
+    assert "5 new line(s) since the copy was made; all of them:" in body
+    assert body.index("build 5430 started") < body.index("terminal synchronized") < body.index("authorized on")
+    assert "Why the terminal did not answer is" not in body    # (that sentence is for an EMPTY journal only)
+    # nothing that must not be printed
+    assert PASSWORD not in r.out and login not in r.out and "900000777" not in r.out and not re.search(r"\d{6,}", body)
+    assert "with *** and ticket *****" in body and str(template) not in r.out
+    assert r.step(8) == "PASS" and not (r.work / "accounts" / "1").exists()
+
+
+def test_a_long_journal_shows_its_last_forty_lines_and_says_how_many_it_left_out(go, real_like):
+    mod, box, template = real_like
+    mod.account_info = lambda: None
+    _writes_a_journal(mod, [f"AA\t0\t20:32:{i:02d}.000\tNetwork\tline number {i:02d} of a stand-in" for i in range(50)])
+    r = _real_run(go, real_like)
+    body = r.body(2)
+    assert accept.JOURNAL_ALL_LINES == 40
+    assert "50 new line(s) since the copy was made; the last 40 of them (the first 10 are not shown):" in body
+    assert "line number 09 of" not in body and body.index("line number 10 of") < body.index("line number 49 of")
+
+
+def test_an_empty_journal_after_a_start_that_did_not_answer_says_not_known(go, real_like):
+    mod, box, template = real_like
+    mod.account_info = lambda: None
+    (template / "logs").mkdir()
+    (template / "logs" / DAY_LOG).write_bytes(_utf16(OLD_LINE, bom=True))
+    r = _real_run(go, real_like)
+    assert r.step(2) == "FAIL" and "0 new line(s) since the copy was made; none" in r.body(2)
+    assert "Why the terminal did not answer is NOT KNOWN from the journal" in r.body(2) and "an earlier day" not in r.out
+
+
+def test_a_terminal_that_answers_as_another_account_says_so_and_prints_no_number(go, real_like):
+    mod, box, template = real_like
+    login, inner = str(fake.broker().login), mod.account_info
+    mod.account_info = lambda: inner()._replace(login=fake.broker().login + 1)
+    r = _real_run(go, real_like)
+    body = r.body(2)
+    assert r.step(2) == "FAIL" and "the terminal answers as another account" in body and "gave no answer" not in body
+    assert login not in r.out and str(int(login) + 1) not in r.out and r.step(3) == "NOT RUN"
+
+
+def test_an_account_that_answers_late_passes_and_r2_says_how_late(go, real_like):
+    mod, box, template = real_like
+    inner, seen = mod.account_info, {"reads": 0}
+
+    def late():
+        seen["reads"] += 1
+        return None if seen["reads"] <= 4 else inner()
+
+    mod.account_info = late
+    asked: list = []
+    r = _real_run(go, real_like, polite_close=lambda exe, base: asked.append(exe) or 0)
+    assert r.step(2) == "PASS" and r.step(3) == "PASS" and asked == [] and "journal" not in r.body(2)
+    assert "the account answered as this login at read 5" in r.body(2) and f"{4 * core.ACCOUNT_POLL_S:.1f} s after" in r.body(2)
+    # and a start that needed no wait says that too
+    fake.reset(password=PASSWORD)
+    mod2 = named_like_the_real_package()
+    r = _real_run(go, (mod2, Box(mod2), template))
+    assert r.step(2) == "PASS" and "the account answered as this login at read 1 (no wait)" in r.body(2)
