@@ -2821,3 +2821,77 @@ bot's (counted, not touched); no Python (the error shows, nothing written).
 "== W-TT12: the execution service makes its settings file and its own key, and prints the key's fingerprint (WRITES config.json, bridge_key.pem and two empty folders in C:\SignalMeshTerminal\bridge; starts no service and no MetaTrader, stops nothing, sends nothing to the platform; no account, no password, no token) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $root='c:\signalmeshterminal\'; $list=@(@('tt_bridge.py','fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029'),@('tt_bridge_core.py','efeeccae29874858d27e9dcd79cb8251cf35dea58752ecaac729622f524f83b3')); '-- 1 what is there before anything is written --'; $bad=@(); foreach($e in $list){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of 5.308: '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of 5.308 ('+$g.Substring(0,9)+')' } }; $cf=Join-Path $b 'config.json'; $kf=Join-Path $b 'bridge_key.pem'; $tf=Join-Path $b 'token.txt'; '   config.json already there: '+(Test-Path $cf)+'   bridge_key.pem already there: '+(Test-Path $kf)+'   token.txt already there: '+(Test-Path $tf)+' (False False False on a first run; what is there is kept, never replaced)'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count; '   the stop file C:\brotherbot\GLOBAL_STOP: folder there '+(Test-Path 'C:\brotherbot')+'   file there '+(Test-Path 'C:\brotherbot\GLOBAL_STOP')+' (a file there = the service refuses every new order)'; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 2 NOTHING WAS WRITTEN --' } else { '-- 2 init (the program''s own words) --'; Set-Location $b; python tt_bridge.py init --platform https://app.signalmesh.dev --name windows-box-1; '   init ended with code '+$LASTEXITCODE; '-- 3 config.json as it is now (it holds no password, no token and no key) --'; if(Test-Path $cf){ Get-Content $cf | ForEach-Object { '   '+$_ } } else { '   config.json is NOT THERE' }; '-- 4 the fingerprint of this service''s key (not a secret: it is compared with the Account Manager page later) --'; python tt_bridge.py fingerprint; '   bridge_key.pem there: '+(Test-Path $kf)+'   token.txt there: '+(Test-Path $tf)+' (True, then False: no token yet)' }; "== W-TT12 done =="
 ```
 
+### His W-TT12 paste (Windows box, 29 Dec 2026 23:17:11 UTC) — WORD FOR WORD — the service has its settings and its key
+
+```
+== W-TT12: the execution service makes its settings file and its own key, and prints the key's fingerprint (WRITES config.json, bridge_key.pem and two empty folders in C:\SignalMeshTerminal\bridge; starts no service and no MetaTrader, stops nothing, sends nothing to the platform; no account, no password, no token) ==
+2026-12-29 23:17:11 UTC (this box)
+-- 1 what is there before anything is written --
+   tt_bridge.py is the file of 5.308: True
+   tt_bridge_core.py is the file of 5.308: True
+   config.json already there: False   bridge_key.pem already there: False   token.txt already there: False (False False False on a first run; what is there is kept, never replaced)
+   terminals running: 4   from C:\SignalMeshTerminal: 0
+   the stop file C:\brotherbot\GLOBAL_STOP: folder there True   file there False (a file there = the service refuses every new order)
+-- 2 init (the program's own words) --
+wrote C:\SignalMeshTerminal\bridge\config.json
+wrote C:\SignalMeshTerminal\bridge\bridge_key.pem: plain PEM; file permissions narrowed to Administrator with icacls (pywin32 is not installed, so no DPAPI)
+Bridge key fingerprint (compare with the Account Manager page before confirming):
+  3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+Token: set the environment variable TT_BRIDGE_TOKEN, or put the token alone in C:\SignalMeshTerminal\bridge\token.txt
+   init ended with code 0
+-- 3 config.json as it is now (it holds no password, no token and no key) --
+   {
+     "platform": "https://app.signalmesh.dev",
+     "name": "windows-box-1",
+     "terminals_dir": "C:\\SignalMeshTerminal\\accounts",
+     "template_dir": "C:\\SignalMeshTerminal\\mt5_template",
+     "max_lot": 1.0,
+     "global_stop_file": "C:\\brotherbot\\GLOBAL_STOP",
+     "wipe_terminal_on_disconnect": true
+   }
+-- 4 the fingerprint of this service's key (not a secret: it is compared with the Account Manager page later) --
+3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+(full: 3da08589f98c2dad1fa31b3901672838a9fad0ca76cfddbfc982111eeb827737)
+   bridge_key.pem there: True   token.txt there: False (True, then False: no token yet)
+== W-TT12 done ==
+```
+
+Read back:
+- Both program files are the files of 5.308. A first run: nothing was there before. `init ended with code 0`.
+- **The key's fingerprint, printed by the Windows box itself: `3da0 8589 f98c 2dad 1fa3 1b39 0167 2838`.** It is the
+  one the Account Manager page must show before "Confirm key". Not a secret.
+- **The key is a plain file, not DPAPI:** pywin32 is not installed, so `bridge_key.pem` IS the key; the program
+  narrowed it to the Windows user `Administrator`. Whoever can read as that user can read it. DPAPI needs
+  `pip install pywin32`, which needs his word. Told to him.
+- Four terminals run on the box, none from `C:\SignalMeshTerminal`: his own (which ones: NOT SEEN, not asked). Not
+  touched.
+- The stop file is NOT there, its folder is: the service will not refuse new orders for that reason. With order
+  sending OFF on the platform nothing is sent anyway.
+- NOT SEEN: whether the platform can be reached from the box by this program (it has not started).
+
+## BLOCK W-TT13 — Windows, ASKS FOR THE TOKEN AT A HIDDEN LINE, WRITES token.txt (filed 2026-12-29 23:19 UTC; against his W-TT12 paste)
+
+One paste, together with one thing done on the Account Manager page. Step 3 of the account login. On the page an
+admin presses "New execution service", names it `windows-box-1` and presses "Enrol and make a token": the token is
+shown ONCE, with a "Copy" button. The block waits at a hidden line for that token and writes it, alone, into
+`C:\SignalMeshTerminal\bridge\token.txt` (plain ASCII, no byte-order mark: the service reads the file as it is),
+then narrows who may read the file to the Windows user, as the program did with the key. It refuses, writing
+nothing, when W-TT12's two files are not there, when `token.txt` is already there (kept, never replaced), and when
+what was pasted is not shaped like a token (`ttb_`, 47 characters, letters, digits, `_` and `-` only). It prints no
+part of the token, never the token's own text in a refusal either. It starts no service and no MetaTrader, stops
+nothing, removes nothing, sends nothing.
+**Correct output:** `True True False`; the hidden line; `token.txt holds what was pasted: True   bytes: 47`;
+`only Administrator may read it now: True`.
+**What it hides:** it cannot know that the token is the RIGHT one (only the service's first start says: the
+platform answers it or refuses it); a shape check passes any text of that shape; leading and trailing blanks are
+cut off without a word; `icacls` printing nothing is read from its exit code only.
+**Tried on a stand-in** (PowerShell 7.4.6; the hidden line replaced by a stand-in that returns a SecureString;
+`icacls` replaced by a stub; Windows PowerShell 5.1 NOT tried): a good token (the file equals it byte for byte, 47
+bytes, the service's own way of reading gives it back); blanks around it; `token.txt` already there; the key
+missing; nothing pasted; the dialog's sentence pasted with the token; a cut-off token; a password-like text;
+`icacls` failing. In all nine: no part of the token in the output.
+
+```
+"== W-TT13: the token of the execution service goes into token.txt (ASKS for the token at a hidden line; WRITES token.txt in C:\SignalMeshTerminal\bridge and narrows who may read it; prints no part of the token; starts no service and no MetaTrader, stops nothing, sends nothing) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $cf=Join-Path $b 'config.json'; $kf=Join-Path $b 'bridge_key.pem'; $tf=Join-Path $b 'token.txt'; '-- 1 what is there --'; '   config.json there: '+(Test-Path $cf)+'   bridge_key.pem there: '+(Test-Path $kf)+'   token.txt already there: '+(Test-Path $tf)+' (True True False is correct)'; if(-not ((Test-Path $cf) -and (Test-Path $kf))){ '   REFUSED: block W-TT12 has not made the settings and the key here'; '-- 2 NOTHING WAS ASKED, NOTHING WAS WRITTEN --' } elseif(Test-Path $tf){ '   token.txt is already there: KEPT as it is, never replaced by this block ('+(Get-Item $tf).Length+' bytes)'; '-- 2 NOTHING WAS ASKED, NOTHING WAS WRITTEN --' } else { '-- 2 the token (it is not shown while you paste it) --'; $s=Read-Host -AsSecureString '   paste the token here, then press Enter'; $t=([System.Net.NetworkCredential]::new('',$s)).Password.Trim(); $why=@(); if($t.Length -eq 0){ $why+='nothing was pasted' } else { if(-not $t.StartsWith('ttb_')){ $why+='it does not begin with ttb_' }; if($t.Length -ne 47){ $why+='it is '+$t.Length+' characters long, a token is 47' }; if($t -notmatch '^[A-Za-z0-9_-]+$'){ $why+='it holds a character no token has (a space, a line break or other text)' } }; if($why.Count){ foreach($x in $why){ '   REFUSED: '+$x }; '-- 3 NOTHING WAS WRITTEN --' } else { [IO.File]::WriteAllText($tf,$t,(New-Object System.Text.ASCIIEncoding)); $back=[IO.File]::ReadAllText($tf); '-- 3 written --'; '   token.txt holds what was pasted: '+($back -ceq $t)+'   bytes: '+(Get-Item $tf).Length+' (True and 47)'; $null=icacls $tf /inheritance:r /grant:r ($env:USERNAME+':F'); '   only '+$env:USERNAME+' may read it now: '+($LASTEXITCODE -eq 0) }; $t=$null; $s=$null; $back=$null }; "== W-TT13 done =="
+```
+
