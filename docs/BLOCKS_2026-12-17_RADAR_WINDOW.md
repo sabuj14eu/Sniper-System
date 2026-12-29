@@ -1848,3 +1848,13 @@ the account's own data is the least likely. How the password was entered he did 
 leftover), then the same run with the password pasted by the RIGHT MOUSE BUTTON — one variable changed. If that run
 is refused too, the entry is ruled out and what is left is the fresh copy not knowing the server.
 
+### His second W-TT5 paste (Windows box clock 29 Dec 2026 17:43:47 UTC) — and "give direct command with that user id and password. easy"
+
+`running: 4   from C:\SignalMeshTerminal: 0` · `files left: 2` (`MetaEditor64.exe`, `metaeditor.log`) · `removed: True`.
+Read back (2026-12-29 17:45 UTC). The leftover of run 3 is gone; the same two files as after run 1, so the fault repeats as described.
+His request was declined, with the reasons: the tool takes no password as an argument (his own conditions of 29 Dec:
+credentials never in logs); a command holding it is saved by PowerShell in its history file on that box and is
+readable in the process list while it runs; and the report's line "the password was typed at the keyboard; it was
+never an argument" would then be false. The easy way that keeps all of that true: the printed command, the login
+typed, the password by the right mouse button.
+
