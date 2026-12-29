@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
-Repo version when this page was last checked: 5.305
-Last checked: 2026-12-27 13:13 UTC. Box runs 5.305 (his U16 paste, 27 Dec). Last window: docs/HANDOFF_2026-12-27_WINDOW.md. P1, P1c: 0 ROBUST; P1d NEGATIVE; holdout NOT read.
+Repo version when this page was last checked: 5.306
+Last checked: 2026-12-29 00:26 UTC. Box runs 5.305 (U16 paste, 27 Dec); 5.306 NOT on it. Last window: docs/HANDOFF_2026-12-29_WINDOW.md. P1, P1c: 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
