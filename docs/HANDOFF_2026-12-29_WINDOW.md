@@ -125,4 +125,8 @@ His words: "Sir half work not good. please finish professionally without errors.
 - NOT done: every REAL MetaTrader test; the main Terminal's TRADE button (draft 83, its own box); the two watchers
   that are not GREEN (`mt5_outside_witness` RED 3 series: which two are new is NOT SEEN); why NQ-EA posts an id twice.
 - This record is on `claude/gallant-newton-vv70jn` as a new DRAFT pull request (documents only). Merge on his word.
+- **2026-12-29 13:47 UTC: his W-TT0 paste read back; W-TT1 written against it, tried on a stand-in, handed to him.** The Windows
+  python already holds what the tool needs: install nothing. After his W-TT1 paste: the template terminal (by hand,
+  his), then `python tt_accept.py --server <name>` in a console window of his (it asks for the login and the
+  password itself: never in chat, never in a block).
 
