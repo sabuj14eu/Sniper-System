@@ -1427,6 +1427,38 @@ NOT tried: Postgres for part 2, a real build, a real restart. What it hides: `cu
 cd /srv/brotherbot && echo "== U17: update the box to 5.306 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the Trading Terminal stays OFF) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.305" ] || [ "$v" = "5.306" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.306"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| both OFF is correct after this update")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar(), "| 0 0 0 before the first use")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-330 | tail -n 22 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U17 done ==" ; }
 ```
 
+### His S0 paste before it (box clock 29 Dec 2026 13:21:31 UTC) and his word "merge"
+
+Branch `claude/quirky-davinci-8wvfxd`, head `2466bf0`, app and sweeper 5.305, six containers up, 18 of 20 watchers GREEN
+(`shared_signal_ids` AMBER, `mt5_outside_witness` RED 3 of 310), backup and receipt agree, **Traceback lines: app 16** =
+the 8 refused NQ-EA posts of that 24 hours in his L2 paste, two lines each. Pull request 233 was merged at 13:27 UTC
+(`8f02938`; the tree is the tree of `c3c6e3f`, the head the full run and the document tests were made on).
+
+### His U17 paste (29 Dec 2026, received about 13:37 UTC; its first lines with the box clock were not pasted) — 5.306 IS ON THE BOX
+
+```
+app 5.306  sweeper 5.306  head 8f02938
+app  Up 4 minutes (healthy)   cryptohunter  Up 2 days   db  Up 12 days (healthy)   redis  Up 12 days   stockhunter  Up 2 days   sweeper  Up 4 minutes
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal OFF | trading_terminal_execution OFF
+  rows: execution services 0 | accounts 0 | commands 0
+  /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302
+  tt-accept.py 7e6260f96942 | tt-bridge.py ee82f40059d8 | tt-bridge-core.py eab1288bf987 | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  web framework in this build: fastapi 0.170.2 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 108G free of 193G, 45% used
+== U17 done ==
+```
+
+Read back: every line is the one that was promised. The five hashes are the hashes of the files of this tree. Cryptohunter
+and stockhunter were not restarted. **The build took fastapi 0.170.2 and starlette 1.11.2; this tree was tested on
+0.170.1 and 1.7.0.** The four pages answering 302 says the routes are there on the newer pair; that
+`scripts/page_timing.py` sees every page there is NOT SEEN. Whether the mirror still refuses a post is NOT SEEN: six
+minutes are not a witness, the next S0 is. His words with the paste: "overall infrastructure health is not fully
+GREEN" (true: the same two watchers as before the update, neither made by it) and "terminal till now not updated is
+it?" (true: the main Terminal is DESKTOPINTERFACE draft 83, not merged, not on its box), then "real MetaTrader test on
+Windows come next". He was handed W-TT0.
+
 ## BLOCK L1 — Linux, READ-ONLY (filed 2026-12-29 11:23 UTC; his S0 paste of 29 Dec 11:03 UTC read "Traceback lines: app 14")
 
 Every paste before it read 0. An update makes a new `app` container and the old container's log goes with it, so the
@@ -1522,4 +1554,426 @@ PowerShell 5.1 and NOT tried on the box.
 ```
 "== W-TT0: the Windows box before the Trading Terminal test (READ-ONLY) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; 'PowerShell '+$PSVersionTable.PSVersion+'   administrator window: '+$(try{ ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) }catch{ 'NOT READ' }); '-- 1 Python --'; $py=Get-Command python -ErrorAction SilentlyContinue; if($py){ '   python on the PATH: '+$py.Source; '   '+((cmd /c 'python --version 2>&1' | Out-String).Trim()); foreach($m in 'MetaTrader5','cryptography','pywin32','numpy'){ $v=(cmd /c ('python -c "import importlib.metadata as m; print(m.version('''+$m+'''))" 2>nul') | Out-String).Trim(); '   '+$m+': '+$(if($v){ $v }else{ 'NOT INSTALLED for this python' }) } } else { '   python is not on the PATH of this window: NOT READ' }; $ra=$(try{ (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\BrotherBotReporter\Parameters' -Name Application -ErrorAction Stop).Application }catch{ 'NOT READ' }); '   python the reporter service runs: '+$ra; '-- 2 room --'; $d=Get-PSDrive C; '   C: free '+[math]::Floor($d.Free/1GB)+' GB of '+[math]::Floor(($d.Free+$d.Used)/1GB)+' GB'; $os=$(try{ Get-CimInstance Win32_OperatingSystem -ErrorAction Stop }catch{ $null }); if($os){ '   memory free '+[math]::Floor($os.FreePhysicalMemory/1024)+' MB of '+[math]::Floor($os.TotalVisibleMemorySize/1024)+' MB   processors '+$env:NUMBER_OF_PROCESSORS } else { '   memory: NOT READ' }; '-- 3 MetaTrader terminals running now (nothing is touched) --'; $ts=@(Get-Process terminal64 -ErrorAction SilentlyContinue); '   running: '+$ts.Count; foreach($t in $ts){ '   '+$(if($t.Path){ Split-Path $t.Path }else{ 'folder NOT READ (needs an administrator window)' })+'   '+[math]::Floor($t.WorkingSet64/1MB)+' MB' }; '-- 4 the folder C:\SignalMeshTerminal --'; $b='C:\SignalMeshTerminal'; if(Test-Path $b){ foreach($f in @(Get-ChildItem $b -Force)){ '   '+$f.Name+$(if($f.PSIsContainer){ '\' }else{ '   '+$f.Length+' bytes' }) }; '   clean template terminal is there: '+(Test-Path (Join-Path $b 'mt5_template\terminal64.exe')) } else { '   does not exist yet' }; '-- 5 services --'; $sv=@(Get-Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(Sniper|BrotherBot|SignalMesh)' }); if($sv.Count -eq 0){ '   none named Sniper*, BrotherBot* or SignalMesh*' }; foreach($s in $sv){ '   '+$s.Name+'   '+$s.Status }; '   nssm on the PATH: '+[bool](Get-Command nssm -ErrorAction SilentlyContinue); '-- 6 the platform as this box sees it --'; try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; foreach($n in 'mt5-reporter.py.sha256','tt-accept.py.sha256','tt-bridge.py.sha256'){ $u='https://app.signalmesh.dev/downloads/'+$n; try{ $r=Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 20; $x=(''+$r.Content).Trim(); '   '+$n+'   answer '+[int]$r.StatusCode+'   '+$(if($x -match '^[0-9a-f]{64}$'){ 'sha256 '+$x.Substring(0,12)+'...' }else{ 'NOT A HASH ('+$x.Length+' characters)' }) }catch{ $c=$(try{ [int]$_.Exception.Response.StatusCode }catch{ 0 }); '   '+$n+'   '+$(if($c){ 'answer '+$c }else{ 'NO ANSWER' }) } }; '-- 7 the stop file --'; '   C:\brotherbot\GLOBAL_STOP is there: '+(Test-Path 'C:\brotherbot\GLOBAL_STOP'); "== W-TT0 done =="
 ```
+
+### His W-TT0 paste (Windows box clock 29 Dec 2026 13:41:26 UTC)
+
+```
+PowerShell 5.1.26100.34029   administrator window: True
+   python on the PATH: C:\Program Files\Python311\python.exe   Python 3.11.9
+   MetaTrader5: 5.0.5735   cryptography: 48.0.0   pywin32: NOT INSTALLED for this python   numpy: 2.4.4
+   python the reporter service runs: C:\Program Files\Python311\python.exe
+   C: free 73 GB of 149 GB   memory free 4208 MB of 8186 MB   processors 4
+   running: 4 | C:\Program Files\MetaTrader 5 IC Markets EU 560 MB | C:\MT5_v18 217 MB | C:\MT5_sensor 51 MB | C:\MT5_real 276 MB
+   C:\SignalMeshTerminal: does not exist yet
+   BrotherBotReporter Running | BrotherBotReporterV18 Running | SniperExecutorV18 Running | SniperExecutorV7 Running | nssm on the PATH: True
+   mt5-reporter.py.sha256 200 0cbc25e14d0d... | tt-accept.py.sha256 200 7e6260f96942... | tt-bridge.py.sha256 200 ee82f40059d8...
+   C:\brotherbot\GLOBAL_STOP is there: False
+```
+
+Read back. The block ran in Windows PowerShell 5.1 as written. The python on the PATH is the SAME python the reporter
+service runs, and it already holds everything the acceptance tool needs (`MetaTrader5`, and `cryptography` for the
+service later): **nothing is to be installed, so nothing of the reporter's python changes.** `pywin32` is absent: the
+service's key would be a plain file with narrowed permissions (README); not needed for the acceptance run. Four
+terminals run, one of them `C:\MT5_real` (real money): the tool starts a FIFTH, from its own copy, and its own guard
+refuses any terminal that names another folder. 4.2 GB of memory is free; the largest terminal there holds 560 MB.
+Which account the terminal in `C:\Program Files\MetaTrader 5 IC Markets EU` is logged in to is NOT SEEN. The two
+hashes the Windows box read from the platform are this tree's.
+
+## BLOCK W-TT1 — Windows, WRITES TWO NEW FOLDERS (filed 2026-12-29 13:47 UTC; against his W-TT0 paste of 13:41 UTC)
+
+Makes `C:\SignalMeshTerminal\bridge`, fetches the five files from the platform into a side folder, and puts them in
+place only when ALL five match three ways: the file's own sha256, the hash the platform serves beside it, and the hash
+written in this block (the ones in his U17 paste). Then it runs `tt_accept.py --simulated` once: the tool on the
+MADE-UP broker, with this Windows and this python, about one minute. **It starts no MetaTrader, connects to none, and
+ends none** (in simulated mode the MetaTrader5 package is not even imported; the tool's process-ending call is by
+exact path inside its own folder, where nothing runs). It installs nothing. It writes `C:\SignalMeshTerminal\bridge`
+(five files and python's `__pycache__`) and `C:\SignalMeshTerminal\accept_sim` (the simulated report and log).
+Correct output: five `MATCH`, `all five match: in place`, R1 R2 R3 R4 R5 R8 `PASS`, R6 R7 `NOT RUN`,
+`== ACCEPT done: 6 PASS, 0 FAIL, 2 NOT RUN, 0 NOT KNOWN - SIMULATED BROKER - NOT REAL ==`, `exit code 0`,
+`terminals running now: 4` (the same four), `== W-TT1 done ==`.
+**What it hides:** of the tool's about 160 lines only the start line, the eight results, the two `order_send` counts and
+the end line are shown (the whole report is the newest `accept_report_*.txt` in `accept_sim`); characters outside
+plain ASCII are shown as `-`. **A PASS here says the tool runs on this box. It says nothing about a broker.**
+Tried in PowerShell 7 on a stand-in (the real app serving the files; good run; second run; one wrong hash and a
+platform that does not answer: nothing put in place, the tool not run). NOT tried in Windows PowerShell 5.1.
+
+```
+"== W-TT1: fetch the five Trading Terminal files, check every hash, try the tool on the MADE-UP broker (WRITES two new folders under C:\SignalMeshTerminal; starts no MetaTrader, touches no MetaTrader) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $root='C:\SignalMeshTerminal'; $b=Join-Path $root 'bridge'; $u='https://app.signalmesh.dev/downloads/'; $list=@(@('tt-accept.py','tt_accept.py','7e6260f9694269380de224f48d934a9f7d6234b89b9d06e42e62ac256f418d55'),@('tt-bridge.py','tt_bridge.py','ee82f40059d8c82156d9271834cd93fa252c1b1a74c70aca53d978cf0e112036'),@('tt-bridge-core.py','tt_bridge_core.py','eab1288bf987d12070e8008f918fac6eaa50c01e41df4c799c5ef73bf1f1442c'),@('tt-fake-mt5.py','fake_mt5.py','c4cf301ff761e8fc6001a66428ea6820ac40bbd133b653fe4dd3aaec754d1a17'),@('tt-requirements.txt','requirements.txt','0c33071a62c6802ad249bbeceb605002c49965119650b33d4bb4cc31897516ba')); try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; '-- 1 the folder --'; if(Test-Path $b){ '   '+$b+' was already there with '+@(Get-ChildItem $b -Force).Count+' item(s)' } else { New-Item -ItemType Directory -Force $b | Out-Null; '   made '+$b }; '-- 2 the five files: fetched beside the folder first, put in place only when ALL five match --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($w in $list){ $p=Join-Path $t $w[1]; try{ Invoke-WebRequest -Uri ($u+$w[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$w[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $w[2]) -and ($s -eq $w[2])); '   '+$w[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$w[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$w[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($w in $list){ Move-Item -Force (Join-Path $t $w[1]) (Join-Path $b $w[1]) }; Remove-Item -Recurse -Force $t; '   all five match: in place in '+$b; '-- 3 the tool on the MADE-UP broker (about one minute; no MetaTrader is started) --'; $work=Join-Path $root 'accept_sim'; $o=@(cmd /c ('python '+(Join-Path $b 'tt_accept.py')+' --simulated --server SIMULATED-Demo --work '+$work+' < NUL 2>&1')); $code=$LASTEXITCODE; $show=@($o | Where-Object { $_ -match '^== ACCEPT|^\s+R[1-8] .*: (PASS|FAIL|NOT RUN|NOT KNOWN)\s*$|order_send calls' }); if(@($o | Where-Object { $_ -match '^== ACCEPT done' }).Count -eq 0){ '   THE TOOL DID NOT FINISH. Its last lines:'; $show=@($o | Select-Object -Last 15) }; foreach($l in $show){ '   '+((''+$l) -replace '[^\x20-\x7E]+','-') }; '   exit code '+$code+' (0 = no FAIL)   lines printed by the tool: '+$o.Count; '   terminals running now: '+@(Get-Process terminal64 -ErrorAction SilentlyContinue).Count } else { Remove-Item -Recurse -Force $t; '   NOT ALL MATCH: nothing was put in place and the tool was not run' }; '-- 4 what is under '+$root+' now --'; foreach($f in @(Get-ChildItem $root -Force)){ '   '+$f.Name+$(if($f.PSIsContainer){ '\   '+@(Get-ChildItem $f.FullName -Force).Count+' item(s)' }else{ '   '+$f.Length+' bytes' }) }; "== W-TT1 done =="
+```
+
+### His W-TT1 paste (Windows box clock 29 Dec 2026 14:39:23 UTC) — THE FIVE FILES ARE ON THE WINDOWS BOX; THE TOOL RUNS THERE (MADE-UP BROKER)
+
+```
+   made C:\SignalMeshTerminal\bridge
+   tt_accept.py 106600 bytes 7e6260f96942... MATCH | tt_bridge.py 36365 bytes ee82f40059d8... MATCH | tt_bridge_core.py 73062 bytes eab1288bf987... MATCH
+   fake_mt5.py 40463 bytes c4cf301ff761... MATCH | requirements.txt 226 bytes 0c33071a62c6... MATCH | all five match: in place
+   == ACCEPT start 2026-12-29 14:39:28 UTC - SIMULATED BROKER - NOT REAL ==
+   R1 PASS | R2 PASS | R3 PASS | R4 PASS | R5 PASS | R6 NOT RUN | R7 NOT RUN | R8 PASS
+   order_send calls stopped by this tool's wall: 0 | order_send calls that reached the terminal: 0
+   == ACCEPT done: 6 PASS, 0 FAIL, 2 NOT RUN, 0 NOT KNOWN - SIMULATED BROKER - NOT REAL ==
+   exit code 0   lines printed by the tool: 163   terminals running now: 4
+   accept_sim\ 5 item(s) | bridge\ 6 item(s)
+```
+
+Read back: every line is the promised one; byte counts and hashes are this tree's; the same four terminals run. The
+block ran in Windows PowerShell 5.1 as written. **This is a SIMULATED run: it shows that the tool runs with that
+Windows and that python. It is evidence of no broker and fills nothing in section 3 of the acceptance record.**
+
+## BLOCK W-TT2 — Windows, READ-ONLY (filed 2026-12-29 16:08 UTC; the template MetaTrader, after he made it by hand)
+
+The template is made by HIM, by hand (the broker's installer, folder changed to `C:\SignalMeshTerminal\mt5_template`;
+started once with `/portable`; no login; "Allow algorithmic trading" ticked; closed). W-TT2 then reads: is
+`terminal64.exe` there, did a `/portable` start leave `Config\common.ini`, is a login remembered in it (yes / no; the
+number is never printed), its `[Experts]` lines, the size of `accounts.dat` (content not read), the server names
+beginning `ICMarkets` that can be read as text in `Config`, whether a terminal still runs from the template (must be
+0), the other terminals, the stop file. Correct output ends `== W-TT2 done ==`.
+**What it hides / cannot tell:** which `[Experts]` line is the tick "Allow algorithmic trading" is NOT KNOWN here (the
+lines are printed as they are; the tool's own R2 reads the terminal's answer `trade_allowed`, and that is the
+witness); server names may not be readable as text (`NONE READ` is then not a fault); only 20 names are shown.
+Tried in PowerShell 7 on a stand-in folder (clean; a remembered login with the option off; never started portable;
+no folder). NOT tried in Windows PowerShell 5.1 and never on a real MetaTrader folder: its file formats are ASSUMED
+(`common.ini` as UTF-16 text with `[Common] Login=` and `[Experts]`).
+
+```
+"== W-TT2: the template MetaTrader before the real test (READ-ONLY) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $t='C:\SignalMeshTerminal\mt5_template'; $exe=Join-Path $t 'terminal64.exe'; function RT($p){ $b=[IO.File]::ReadAllBytes($p); if($b.Length -ge 2 -and (($b[0] -eq 255 -and $b[1] -eq 254) -or $b[1] -eq 0)){ ([Text.Encoding]::Unicode.GetString($b)).TrimStart([char]65279) } else { [Text.Encoding]::Default.GetString($b) } }; '-- 1 the folder --'; if(-not (Test-Path $t)){ '   '+$t+' DOES NOT EXIST: the template is not made yet' } elseif(-not (Test-Path $exe)){ '   '+$t+' is there but terminal64.exe is NOT in it: '+@(Get-ChildItem $t -Force).Count+' item(s)' } else { $v=$(try{ (Get-Item $exe).VersionInfo }catch{ $null }); '   terminal64.exe is there   '+[math]::Floor((Get-Item $exe).Length/1MB)+' MB   version '+$(if($v -and $v.ProductVersion){ ''+$v.ProductVersion+'   '+$v.CompanyName }else{ 'NOT READ' }); '   folders in it: '+((@(Get-ChildItem $t -Directory -Force | ForEach-Object { $_.Name }) | Sort-Object) -join ' '); '-- 2 was it started once with /portable (then its own Config folder holds common.ini) --'; $ci=Join-Path $t 'Config\common.ini'; if(Test-Path $ci){ $x=RT $ci; $sec=''; $login='no line'; $srv='no line'; $ex=@(); foreach($l in ($x -split "`r?`n")){ $l=$l.Trim(); if($l -match '^\[(.+)\]$'){ $sec=$Matches[1] } elseif($sec -eq 'Common' -and $l -match '^Login=(.*)$'){ $login=$(if($Matches[1].Trim() -match '^[1-9]'){ 'YES, a login is remembered (the number is not printed)' }else{ 'no' }) } elseif($sec -eq 'Common' -and $l -match '^Server=(.*)$'){ $srv=$Matches[1].Trim() } elseif($sec -eq 'Experts' -and $l -match '^[A-Za-z]+=[-0-9]+$'){ $ex+=$l } }; '   common.ini is there   changed '+(Get-Item $ci).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC'; '   an account is remembered in it: '+$login+'   server line: '+$(if($srv){ $srv }else{ '(empty)' }); '   its [Experts] lines: '+$(if($ex.Count){ $ex -join '  ' }else{ 'NONE READ' }) } else { '   NO Config\common.ini inside the template: it was not started with /portable yet, or not closed since' }; $ad=Join-Path $t 'Config\accounts.dat'; '   Config\accounts.dat: '+$(if(Test-Path $ad){ ''+(Get-Item $ad).Length+' bytes (its content is not read)' }else{ 'not there' }); '-- 3 the broker server names the template knows (names beginning ICMarkets, read as text from Config) --'; $names=@(); foreach($f in @(Get-ChildItem (Join-Path $t 'Config') -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Length -lt 4000000 })){ $by=[IO.File]::ReadAllBytes($f.FullName); foreach($s in ([Text.Encoding]::Unicode.GetString($by)),$(if($by.Length -gt 1){ [Text.Encoding]::Unicode.GetString($by,1,$by.Length-1) }else{ '' }),([Text.Encoding]::Default.GetString($by))){ foreach($m in [regex]::Matches($s,'ICMarkets[A-Za-z0-9]{0,20}(-[A-Za-z0-9]{1,12}){1,3}')){ $names+=$m.Value } } }; $names=@($names | Sort-Object -Unique); '   '+$(if($names.Count){ ($names | Select-Object -First 20) -join '   ' }else{ 'NONE READ' }); '-- 4 is it closed --'; '   terminals running FROM THE TEMPLATE now: '+@(Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($t.ToLower()+'\') }).Count+' (must be 0)' }; '-- 5 the other terminals and the stop file --'; foreach($p in @(Get-Process terminal64 -ErrorAction SilentlyContinue)){ '   '+$(if($p.Path){ Split-Path $p.Path }else{ 'folder NOT READ' }) }; '   C:\brotherbot\GLOBAL_STOP is there: '+(Test-Path 'C:\brotherbot\GLOBAL_STOP'); "== W-TT2 done =="
+```
+
+### His W-TT2 paste (Windows box clock 29 Dec 2026 16:12:46 UTC) — THE TEMPLATE IS NOT MADE
+
+`C:\SignalMeshTerminal\mt5_template DOES NOT EXIST: the template is not made yet`; the same four terminals; no stop
+file. He pasted it with no word. WHY the six hand steps were not done is NOT KNOWN (not read, no installer at hand,
+or he wants a block: he works by one paste per step). He was given both ways: the hand steps again, or W-TT3 first.
+
+## BLOCK W-TT3 — Windows, READ-ONLY (filed 2026-12-29 16:14 UTC; only if he wants the template made by a block)
+
+A template could be COPIED from a MetaTrader already on the box instead of installed by hand. That must not be
+designed on a guess: a copy that takes `Profiles` along takes charts with their Expert Advisors along, and a copy
+that takes `Config` along takes a remembered account along. W-TT3 lists, for each folder a terminal runs from, the
+names of its folders and files and the names, sizes and dates in its own `Config`; the data folders under AppData
+with the install each belongs to (`origin.txt`, a path) and whether `servers.dat` is there; and installer files in
+Downloads and on the Desktop. Names and sizes only: no file is opened but `origin.txt`. Ends `== W-TT3 done ==`.
+Tried in PowerShell 7 on a stand-in. NOT tried in Windows PowerShell 5.1 or on a real MetaTrader folder.
+
+```
+"== W-TT3: what the MetaTrader folders on this box hold, names and sizes only (READ-ONLY; no file is opened except origin.txt, which holds a folder path) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; function RT0($p){ $y=[IO.File]::ReadAllBytes($p); if($y.Length -ge 2 -and $y[1] -eq 0 -or ($y.Length -ge 2 -and $y[0] -eq 255)){ [Text.Encoding]::Unicode.GetString($y) } else { [Text.Encoding]::Default.GetString($y) } }; $dirs=@(Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path } | ForEach-Object { Split-Path $_.Path } | Sort-Object -Unique); '-- 1 each folder a terminal runs from --'; foreach($d in $dirs){ '   '+$d; '      folders: '+((@(Get-ChildItem $d -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) | Sort-Object) -join ' '); '      files: '+((@(Get-ChildItem $d -File -Force -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { $_.Name+' '+[math]::Ceiling($_.Length/1KB)+'K' })) -join ' | '); $c=Join-Path $d 'Config'; '      its own Config: '+$(if(Test-Path $c){ (@(Get-ChildItem $c -File -Force -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { $_.Name+' '+[math]::Ceiling($_.Length/1KB)+'K '+$_.LastWriteTimeUtc.ToString('MM-dd') })) -join ' | ' }else{ 'no Config folder here (its data is elsewhere)' }) }; '-- 2 the data folders under AppData (each belongs to one install) --'; $a=Join-Path $env:APPDATA 'MetaQuotes\Terminal'; if(Test-Path $a){ foreach($f in @(Get-ChildItem $a -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^[0-9A-Fa-f]{32}$' })){ $o=Join-Path $f.FullName 'origin.txt'; $sd=Join-Path $f.FullName 'config\servers.dat'; '   '+$f.Name.Substring(0,8)+'...   belongs to: '+$(if(Test-Path $o){ ((RT0 $o) -replace '[^\x20-\x7E]','').Trim() }else{ 'no origin.txt' })+'   servers.dat: '+$(if(Test-Path $sd){ ''+[math]::Ceiling((Get-Item $sd).Length/1KB)+'K' }else{ 'not there' }) } } else { '   no folder '+$a }; '-- 3 MetaTrader installers in Downloads and on the Desktop (names only) --'; $n=0; foreach($w in 'Downloads','Desktop'){ foreach($f in @(Get-ChildItem (Join-Path $env:USERPROFILE $w) -File -Filter *.exe -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'mt5|metatrader|icmarkets' })){ $n++; '   '+$w+'\'+$f.Name+'   '+[math]::Ceiling($f.Length/1KB)+'K   '+$f.LastWriteTimeUtc.ToString('yyyy-MM-dd') } }; if($n -eq 0){ '   none found' }; "== W-TT3 done =="
+```
+
+### His W-TT3 paste (Windows box clock 29 Dec 2026 16:15:53 UTC) — and his words "i want completed sir."
+
+What the four folders hold (names only, shortened here; nothing of it is secret, no account number is in it):
+- `C:\Program Files\MetaTrader 5 IC Markets EU`: folders `Bases Config Profiles Sounds`; files `terminal64.exe` 118282K,
+  `MetaEditor64.exe`, `metatester64.exe`, `Terminal.ico`, `uninstall.exe`; its own Config: `servers.dat` 13K and
+  `terminal.lic` 13K, both of 04-14. No `accounts.dat`, no `common.ini`, no `MQL5`, no `logs`. **It is the installer's own
+  output, untouched since 14 April: its data lives under AppData (`4B1CE69F…`).**
+- `C:\MT5_real`, `C:\MT5_sensor`: used in place (`accounts.dat`, `common.ini`, `terminal.ini` of 28-29 Dec, `MQL5`, `logs`,
+  bot folders). `C:\MT5_v18`: `common.ini` of 06-02 in place, data under AppData (`A717D7A7…`).
+- All four `terminal64.exe` are the same size. Six data folders under AppData; installers of 14 April in Downloads.
+
+Read back: a template can be a COPY of the Program Files folder, and of that folder only. It holds no account, no
+settings, no Expert Advisor folder. Never copy from `C:\MT5_real`, `C:\MT5_sensor` or `C:\MT5_v18`.
+
+## BLOCK W-TT4 — Windows, WRITES ONE NEW FOLDER (filed 2026-12-29 16:19 UTC; against his W-TT3 paste)
+
+Makes `C:\SignalMeshTerminal\mt5_template` as a copy of `C:\Program Files\MetaTrader 5 IC Markets EU`. Before it copies
+it checks the source again and REFUSES (copies nothing) when: `terminal64.exe` is missing; the source's own Config
+holds `accounts.dat`, `common.ini` or `terminal.ini`; the source holds `MQL5`, `logs` or `Tester`; a chart file in its
+Profiles carries `<expert>`; the template already exists. The copy is `robocopy /E`: it never deletes and never
+writes to the source. It starts, stops and changes no MetaTrader.
+Then the option "Allow algorithmic trading": the block reads the `[Experts]` lines (numeric flags only: no login, no
+password, no address can pass the pattern) from the settings of THIS install under AppData — the terminal the v7
+executor trades through, so its flags are the ones that allow a program to trade — and writes them as the template's
+`Config\common.ini`. **Whether MetaTrader takes them from there is NOT KNOWN: the acceptance run's own R2 line
+(`trade_allowed yes / no`) is the witness. If it says no, the tick is made once by hand in the template.**
+Correct output: `clean: yes`, `robocopy answer` below 8, the template with the source's file count and size,
+`terminal64.exe … size of the source: True`, `written: …` (or `NOT WRITTEN`, which is not a failure of the copy),
+`an account file in it: False`, server names beginning `ICMarkets` (or `NONE READ`), `running: 4   from the
+template: 0`, `== W-TT4 done ==`.
+**What it hides:** file names of the copy; the settings file it reads is never printed except those flag lines.
+Tried in PowerShell 7 on a stand-in (good run; second run refused; an account file and an Expert Advisor chart in the
+source refused, nothing copied; no settings to read: NOT WRITTEN). NOT tried in Windows PowerShell 5.1; `robocopy`
+itself was a stand-in here.
+
+```
+"== W-TT4: make the template MetaTrader by COPY (WRITES one new folder, C:\SignalMeshTerminal\mt5_template; only READS the install in Program Files; starts, stops and changes no MetaTrader) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $src='C:\Program Files\MetaTrader 5 IC Markets EU'; $t='C:\SignalMeshTerminal\mt5_template'; $ad=Join-Path (Join-Path $env:APPDATA 'MetaQuotes') 'Terminal'; function RT($p){ $y=[IO.File]::ReadAllBytes($p); if($y.Length -ge 2 -and (($y[0] -eq 255 -and $y[1] -eq 254) -or $y[1] -eq 0)){ ([Text.Encoding]::Unicode.GetString($y)).TrimStart([char]65279) } else { [Text.Encoding]::Default.GetString($y) } }; function EX($p){ $o=@(); $sec=''; foreach($l in ((RT $p) -split "`r?`n")){ $l=$l.Trim(); if($l -match '^\[(.+)\]$'){ $sec=$Matches[1] } elseif($sec -eq 'Experts' -and $l -match '^[A-Za-z]+=[-0-9]+$'){ $o+=$l } }; $o }; function SZ($d){ $f=@(Get-ChildItem $d -Recurse -File -Force -ErrorAction SilentlyContinue); ''+$f.Count+' files, '+[math]::Round((($f | Measure-Object Length -Sum).Sum)/1MB)+' MB' }; '-- 1 the source must be a clean install (its own Config holds no account and no settings; no Expert Advisor on a chart) --'; $bad=@(); $sc=Join-Path $src 'Config'; if(-not (Test-Path (Join-Path $src 'terminal64.exe'))){ $bad+='terminal64.exe is not in the source folder' }; foreach($n in 'accounts.dat','common.ini','terminal.ini'){ if(Test-Path (Join-Path $sc $n)){ $bad+=('the source Config holds '+$n) } }; foreach($n in 'MQL5','logs','Tester'){ if(Test-Path (Join-Path $src $n)){ $bad+=('the source holds a folder '+$n) } }; $chr=@(Get-ChildItem (Join-Path $src 'Profiles') -Recurse -File -Filter *.chr -Force -ErrorAction SilentlyContinue); $ea=0; foreach($f in $chr){ if((RT $f.FullName) -match '<expert>'){ $ea++ } }; '   source: '+$src+'   '+(SZ $src); '   its Config: '+((@(Get-ChildItem $sc -File -Force -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { $_.Name })) -join ' '); '   chart files in its Profiles: '+$chr.Count+'   with an Expert Advisor attached: '+$ea; if($ea -gt 0){ $bad+='a chart with an Expert Advisor is in the source Profiles' }; if(Test-Path $t){ $bad+=($t+' already exists') }; if(-not (Test-Path (Split-Path $t))){ $bad+=((Split-Path $t)+' does not exist (run W-TT1 first)') }; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '   NOTHING WAS COPIED' } else { '   clean: yes'; '-- 2 the copy (the source is only read) --'; robocopy $src $t /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null; $rc=$LASTEXITCODE; '   robocopy answer '+$rc+' (below 8 = copied)   template: '+(SZ $t); $same=((Get-Item (Join-Path $src 'terminal64.exe')).Length -eq $(if(Test-Path (Join-Path $t 'terminal64.exe')){ (Get-Item (Join-Path $t 'terminal64.exe')).Length }else{ -1 })); '   terminal64.exe in the template has the size of the source: '+$same; '-- 3 the option "Allow algorithmic trading": the [Experts] lines of this install''s own settings are written into the template --'; $own=$null; foreach($f in @(Get-ChildItem $ad -Directory -Force -ErrorAction SilentlyContinue)){ $o=Join-Path $f.FullName 'origin.txt'; if((Test-Path $o) -and (((RT $o) -replace '[^\x20-\x7E]','').Trim().ToLower() -eq $src.ToLower())){ $own=Join-Path (Join-Path $f.FullName 'config') 'common.ini' } }; $ex=@(); if($own -and (Test-Path $own)){ $ex=@(EX $own) }; if($ex.Count){ [IO.File]::WriteAllText((Join-Path (Join-Path $t 'Config') 'common.ini'), "[Experts]`r`n"+($ex -join "`r`n")+"`r`n", [Text.Encoding]::Unicode); '   written: '+($ex -join '  ') } else { '   NOT WRITTEN: no [Experts] lines could be read from this install''s settings' }; '-- 4 the template as it is now --'; $tc=Join-Path $t 'Config'; '   folders: '+((@(Get-ChildItem $t -Directory -Force | ForEach-Object { $_.Name }) | Sort-Object) -join ' '); '   its Config: '+((@(Get-ChildItem $tc -File -Force -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { $_.Name+' '+[math]::Ceiling($_.Length/1KB)+'K' })) -join ' | '); '   an account file in it: '+(Test-Path (Join-Path $tc 'accounts.dat'))+' (must be False)'; $names=@(); foreach($f in @(Get-ChildItem $tc -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Length -lt 4000000 })){ $by=[IO.File]::ReadAllBytes($f.FullName); foreach($s in ([Text.Encoding]::Unicode.GetString($by)),$(if($by.Length -gt 1){ [Text.Encoding]::Unicode.GetString($by,1,$by.Length-1) }else{ '' }),([Text.Encoding]::Default.GetString($by))){ foreach($m in [regex]::Matches($s,'ICMarkets[A-Za-z0-9]{0,20}(-[A-Za-z0-9]{1,12}){1,3}')){ $names+=$m.Value } } }; $names=@($names | Sort-Object -Unique); '   server names readable in it: '+$(if($names.Count){ ($names | Select-Object -First 20) -join '   ' }else{ 'NONE READ' }) }; '-- 5 the terminals running now --'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); '   running: '+$all.Count+'   from the template: '+@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($t.ToLower()) }).Count+' (must be 0)'; "== W-TT4 done =="
+```
+
+### His W-TT4 paste (Windows box clock 29 Dec 2026 16:22:08 UTC) — THE TEMPLATE IS MADE
+
+With it his words: "If all done them make guard that another window not make mistake."
+
+```
+-- 1 --  source: C:\Program Files\MetaTrader 5 IC Markets EU   579 files, 255 MB
+         its Config: servers.dat terminal.lic
+         chart files in its Profiles: 16   with an Expert Advisor attached: 0
+         clean: yes
+-- 2 --  robocopy answer 1 (below 8 = copied)   template: 579 files, 255 MB
+         terminal64.exe in the template has the size of the source: True
+-- 3 --  written: AllowDllImport=0  Enabled=1  Account=0  Profile=0  Chart=0  Api=0  WebRequest=0
+-- 4 --  folders: Bases Config Profiles Sounds
+         its Config: common.ini 1K | servers.dat 13K | terminal.lic 13K
+         an account file in it: False (must be False)
+         server names readable in it: NONE READ
+-- 5 --  running: 4   from the template: 0 (must be 0)
+== W-TT4 done ==
+```
+
+Read back (2026-12-29 16:25 UTC). The copy is whole (579 of 579 files, the same size), holds no account file and no Expert Advisor
+chart; the four terminals were not touched. `Enabled=1` was written. **Two things it does not show:** whether
+MetaTrader reads that line as "Allow algorithmic trading" (NOT KNOWN: the real run's R2 line says it; W-TT2's
+part 3 printed nothing here because W-TT2 was not run again), and the broker's server names (`NONE READ`: the
+installer's `servers.dat` is not plain text) — so the server name is the one his own demo account shows, typed by
+him. It is not "all done": every REAL MetaTrader test is NOT RUN. The guard he asked for is
+`docs/TRADING_TERMINAL_GUARD.md` with `tests/test_tt_guard_5306.py`.
+
+### The next step — HIS OWN console window on the Windows box (not a block: the tool asks for a login and a password)
+
+`cd C:\SignalMeshTerminal\bridge` then `python tt_accept.py --server <the server name his demo account shows>`.
+Read-only: no `--orders`. The login and the password are typed into that window and never into chat. He pastes the
+report; section 3 of `docs/TRADING_TERMINAL_ACCEPTANCE.md` is filled from it.
+
+### His first REAL `tt_accept.py` report (Windows box, 29 Dec 2026 17:13:15 to 17:17:24 UTC) — R3 FAIL, AND WHY
+
+Before it he asked: "what i expect have one button login mt5 account ... not like command." Answered from the code: the
+Account Manager page (`/trading-terminal/accounts`) has that form and a Connect button; the command is the one-time
+proof. He then ran the command exactly as handed: `--server "SERVER-NAME"`. **The placeholder was this window's.**
+With the report his words: "i give username and password then mt5 terminal open and ask server and i also give -
+ICMarketsEU-Demo" (typed into the MetaTrader window that opened, not into the tool).
+
+```
+== ACCEPT start 2026-12-29 17:13:15 UTC — REAL MT5 ==      This run: READ ONLY. Login *****532.
+R1 environment: PASS — Python 3.11.9, Windows, MetaTrader5 package 5.0.5735, mode REAL MT5
+R2 own terminal: NOT KNOWN — the terminal started, but the login was refused, so the terminal could not be read
+    copied by the supervisor's own code to <work>\accounts\1: 581 files, 267.5 MB, 51.8 s; marker file present: yes
+    path guard (ensure_inside): passed
+    first start failed: initialize failed: (-10005, 'IPC timeout'). One more try after the Worker's own wait.
+    initialize (path = our copy, portable): 2 attempt(s); the last returned FALSE in 40.6 s
+R3 authentication: FAIL — login *****532 was REFUSED: initialize failed: (-6, 'Terminal: Authorization failed')
+R4 R5 R6 R7: NOT RUN — the Worker never connected to this run's own terminal
+R8 secrets: PASS — password hits: 0 (2 files under <work>; MetaTrader's own 1131 files: 0)
+initialize calls: 2; every one was for the terminal copy inside the work folder: yes
+the terminal copy after the run: NOT REMOVED (files in use?)
+order_check stopped by the wall: 0   order_send stopped by the wall: 0   order_send that reached the terminal: 0
+== ACCEPT done: 2 PASS, 1 FAIL, 4 NOT RUN, 1 NOT KNOWN — REAL MT5 ==
+```
+
+Read back (2026-12-29 17:20 UTC). The tool did what it is for: it started only its own copy, sent nothing, kept the password out of
+every file, and said FAIL where it failed. The FAIL is no finding about the broker: a server named `SERVER-NAME` does
+not exist. NOT KNOWN from this report: whether the login he typed by hand into the window went through; whether a
+terminal from the copy still runs (the tool's next run stops its own by exact path and wipes the copy before it
+copies again — `Supervisor._wipe`); whether "Allow algorithmic trading" took in the copy. The first start of a fresh
+copy took longer than the 60 s the Worker waits (`IPC timeout`), the second try answered: seen once, not a rule.
+The full login is in his paste and is NOT written here: only 52834417 and 52901228 are ever written.
+
+### The next step — the same run, with the server name he gave
+
+`cd C:\SignalMeshTerminal\bridge; python tt_accept.py --server "ICMarketsEU-Demo"` in his own window. Nothing is typed
+into the MetaTrader window that opens.
+
+### His second REAL report (Windows box, 29 Dec 2026 17:24:29 to 17:24:39 UTC) — R2 FAIL: THE TOOL'S OWN LEFTOVER
+
+Run with `--server "ICMarketsEU-Demo"`. He pasted it without a word.
+
+```
+R1 environment: PASS
+R2 own terminal: FAIL — the folder <work>\accounts\1 exists and was not made by this tool: nothing was touched
+R3 R4 R5 R6 R7: NOT RUN — the Worker never connected to this run's own terminal
+R8 secrets: PASS — password hits: 0 (4 files under <work>; MetaTrader's own files in the copy: 1 searched, 1 skipped)
+initialize calls: 0     order_check stopped: 0   order_send stopped: 0   order_send that reached the terminal: 0
+the terminal copy after the run: NOT REMOVED (files in use?)
+== ACCEPT done: 2 PASS, 1 FAIL, 5 NOT RUN, 0 NOT KNOWN — REAL MT5 ==
+```
+
+Read back (2026-12-29 17:29 UTC). **This window had told him "the tool's next run stops and removes its own copy by itself". That
+was wrong.** `Supervisor._wipe` returns at once when the marker is missing, and run 1's first removal had taken the
+marker and left what was locked (2 files; one over 32 MB or in use, most likely `terminal64.exe` itself: NOT SEEN).
+The refusal is the tool being right about a folder without its marker; the fault is how the folder got that way.
+Whether a terminal from the copy still runs: NOT KNOWN from the report — W-TT5 asks before it removes.
+
+## BLOCK W-TT5 — Windows, DELETES ONE FOLDER OF THE TOOL'S OWN (filed 2026-12-29 17:29 UTC; against his report of 17:24 UTC)
+
+Removes `C:\SignalMeshTerminal\accept\accounts` (the leftover of the test run; the tool's report itself says "delete
+<work>\accounts by hand"), and ONLY when no `terminal64.exe` runs from under `C:\SignalMeshTerminal`. It stops no
+process: if one runs from there it says so and deletes nothing. The reports beside the folder stay.
+Correct output: `running: 4   from C:\SignalMeshTerminal: 0`, `files left: 2` (or a few) with their names, `the marker
+of the tool in it: False`, `removed: True`, `terminals running: 4`, and the NEXT line with the test command.
+**What it hides:** digits runs of six or more in the names (a folder may be named after the login); names past twelve.
+Tried in PowerShell 7 on a stand-in: no folder; two leftover files (removed); a process of ours running (NOT REMOVED,
+nothing deleted). NOT tried in Windows PowerShell 5.1. The guard's test was widened for exactly this removal, by name.
+
+```
+"== W-TT5: remove the test run's leftover terminal copy (DELETES one folder of this tool's own, C:\SignalMeshTerminal\accept\accounts, and only when no MetaTrader runs from C:\SignalMeshTerminal; stops nothing) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $w='C:\SignalMeshTerminal\accept\accounts'; $root='c:\signalmeshterminal\'; '-- 1 the terminals running now --'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count; foreach($p in $mine){ '      '+$p.Path }; '-- 2 what is left in the folder --'; $gone=$false; if(-not (Test-Path $w)){ '   the folder is not there: nothing to remove'; $gone=$true } else { $f=@(Get-ChildItem $w -Recurse -File -Force -ErrorAction SilentlyContinue); '   files left: '+$f.Count+', '+[math]::Round((($f | Measure-Object Length -Sum).Sum)/1MB)+' MB'; foreach($x in @($f | Select-Object -First 12)){ '      '+(($x.FullName.Substring($w.Length)) -replace '\d{6,}','*****')+'   '+[math]::Ceiling($x.Length/1KB)+'K' }; '   the marker of the tool in it: '+(Test-Path (Join-Path (Join-Path $w '1') '.signalmesh_tt_account')); if($mine.Count){ '   NOT REMOVED: a MetaTrader still runs from this tool''s folder. Nothing was deleted.' } else { Remove-Item -Recurse -Force $w -ErrorAction SilentlyContinue; $gone=-not (Test-Path $w); '   removed: '+$gone; if(-not $gone){ foreach($x in @(Get-ChildItem $w -Recurse -File -Force -ErrorAction SilentlyContinue | Select-Object -First 5)){ '      still there (in use?): '+(($x.FullName.Substring($w.Length)) -replace '\d{6,}','*****') } } } }; '-- 3 after --'; '   terminals running: '+@(Get-Process terminal64 -ErrorAction SilentlyContinue).Count+' (the same number as in part 1)'; if($gone){ '   NEXT, in this window:   cd C:\SignalMeshTerminal\bridge; python tt_accept.py --server "ICMarketsEU-Demo"' } else { '   NEXT: paste this output; do not run the test yet' }; "== W-TT5 done =="
+```
+
+### His W-TT5 paste (Windows box clock 29 Dec 2026 17:30:51 UTC) — THE LEFTOVER IS REMOVED
+
+`running: 4   from C:\SignalMeshTerminal: 0` · `files left: 2, 67 MB`: `\1\MetaEditor64.exe 68864K`,
+`\1\logs\metaeditor.log 45K` · `the marker of the tool in it: False` · `removed: True` · `terminals running: 4`.
+Read back (2026-12-29 17:31 UTC). The block ran right in Windows PowerShell 5.1. **The window's guess was wrong again in one detail:**
+what had been locked was not `terminal64.exe` but `MetaEditor64.exe` — a fresh terminal starts MetaEditor from its own
+folder (its log is there), and `stop_terminal_process` ends `terminal64.exe` only. By 17:30 it had ended by itself.
+So the fix owed is: marker last, MetaEditor of our own folder ended too, the stop waited for. He ran the block and
+pasted it, one paste per step; the test command is the next step.
+
+### His third REAL report (Windows box, 29 Dec 2026 17:33:57 to 17:34:58 UTC) — LOGIN REFUSED, and "crazy sir"
+
+```
+R1 environment: PASS
+R2 own terminal: NOT KNOWN — the terminal started, but the login was refused, so the terminal could not be read
+    copied by the supervisor's own code to <work>\accounts\1: 581 files, 267.5 MB, 6.1 s; marker file present: yes
+    initialize (path = our copy, portable): 1 attempt(s); the last returned FALSE in 8.5 s
+R3 authentication: FAIL — login *****532 was REFUSED: initialize failed: (-6, 'Terminal: Authorization failed')
+R4 R5 R6 R7: NOT RUN          R8 secrets: PASS — password hits: 0
+initialize calls: 1; every one was for the terminal copy inside the work folder: yes
+the terminal copy after the run: NOT REMOVED (files in use?)       order_send that reached the terminal: 0
+== ACCEPT done: 2 PASS, 1 FAIL, 4 NOT RUN, 1 NOT KNOWN — REAL MT5 ==
+```
+
+Read back (2026-12-29 17:39 UTC). Three runs, three stops, and he is right to be angry: the first two were this window's and the
+tool's. This one is a refusal by the terminal, and the report cannot say why. Three causes fit and it is NOT KNOWN
+which (acceptance record): the password as it arrived (Ctrl+V does not paste into Python's hidden prompt on Windows:
+`getpass` reads with `msvcrt.getwch`, key by key), the account's own data, or a fresh copy that does not know the
+server. No fourth guess is handed as a fix. Asked of him: how the password was entered, and what the broker's own
+message for this account says (platform, server) — never the password. Owed in the tool: the copy's journal lines
+in the report on a refused login; a control character in a password asked again; the `_wipe` fault.
+
+### His answer (2026-12-29 17:42 UTC): the broker's data for the demo account — and the password, in chat
+
+He wrote the account's platform (MT5 Demo), the server (`ICMarketsEU-Demo`), the currency (USD) and the PASSWORD, with
+"do it it is demo account sir. do not worry this password." **The password is not written here or anywhere in this
+repository, and it is put into no block.** This window cannot log in from where it runs (no MetaTrader, no route to
+the broker or to his Windows box), so "do it" is not something it can do; he was told so plainly. He was advised that
+the password is now in a chat record and can be changed after the tests; a demo account, his choice.
+What the answer settles: the platform and the server name are the ones the runs used, so of the three causes of run 3
+the account's own data is the least likely. How the password was entered he did not say. Next: W-TT5 again (the
+leftover), then the same run with the password pasted by the RIGHT MOUSE BUTTON — one variable changed. If that run
+is refused too, the entry is ruled out and what is left is the fresh copy not knowing the server.
+
+### His second W-TT5 paste (Windows box clock 29 Dec 2026 17:43:47 UTC) — and "give direct command with that user id and password. easy"
+
+`running: 4   from C:\SignalMeshTerminal: 0` · `files left: 2` (`MetaEditor64.exe`, `metaeditor.log`) · `removed: True`.
+Read back (2026-12-29 17:45 UTC). The leftover of run 3 is gone; the same two files as after run 1, so the fault repeats as described.
+His request was declined, with the reasons: the tool takes no password as an argument (his own conditions of 29 Dec:
+credentials never in logs); a command holding it is saved by PowerShell in its history file on that box and is
+readable in the process list while it runs; and the report's line "the password was typed at the keyboard; it was
+never an argument" would then be false. The easy way that keeps all of that true: the printed command, the login
+typed, the password by the right mouse button.
+
+### His fourth REAL report, the SUMMARY only (Windows box, report of 17:54:19, finished 17:54:30 UTC) — "same so what will do?"
+
+`R1 PASS · R2 FAIL · R3 to R7 NOT RUN · R8 PASS · initialize calls: 0 · NOT REMOVED · 2 PASS, 1 FAIL, 5 NOT RUN`.
+Read back (2026-12-29 17:57 UTC). Ten seconds and no `initialize`: the run stopped in R2 before anything was started. The R2 line
+itself is not in his paste, so its reason is NOT SEEN; the shape is that of run 2 (the leftover folder). But W-TT5
+had removed the folder at 17:43:47 — so a run that he did not paste lies between 17:43 and 17:54, and what its R3
+said (the run with the password by the right mouse button?) is NOT KNOWN. The reports are on the box and say it.
+
+## BLOCK W-TT6 — Windows, READS THE REPORTS, DELETES ONE FOLDER OF THE TOOL'S OWN (filed 2026-12-29 17:57 UTC)
+
+Part 1 prints, for every `accept_report_*.txt` in `C:\SignalMeshTerminal\accept`, the lines of R2 and R3 (the tool wrote
+them scrubbed: no password, the login masked; runs of six or more digits are masked once more). Parts 2 to 4 are
+W-TT5: the leftover `accounts` folder goes only when no `terminal64.exe` runs from under `C:\SignalMeshTerminal`.
+It ends with "Do not run the test again yet": with the 5.306 tool every run leaves the folder behind.
+Correct output: `reports: 5` (or the number there is), each with its R2 and R3 lines; `running: 4   from
+C:\SignalMeshTerminal: 0`; `removed: True`; `== W-TT6 done ==`.
+**What it hides:** R1 and R4 to R8 of every report and the SUMMARY; file names past six in the leftover.
+Tried in PowerShell 7 on a stand-in (two reports and a leftover; then no folder). NOT tried in Windows PowerShell 5.1.
+
+```
+"== W-TT6: what every test report on this box says in R2 and R3, then remove the test run's leftover copy (READS the reports; DELETES one folder of this tool's own, C:\SignalMeshTerminal\accept\accounts, and only when no MetaTrader runs from C:\SignalMeshTerminal; stops nothing) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $a='C:\SignalMeshTerminal\accept'; $w='C:\SignalMeshTerminal\accept\accounts'; $root='c:\signalmeshterminal\'; '-- 1 the reports (the tool wrote them; the password is in none, the login is masked) --'; $reps=@(Get-ChildItem $a -File -Filter 'accept_report_*.txt' -ErrorAction SilentlyContinue | Sort-Object Name); '   reports: '+$reps.Count; foreach($r in $reps){ '   '+$r.Name; $on=$false; foreach($l in @(Get-Content $r.FullName -Encoding UTF8 -ErrorAction SilentlyContinue)){ if($l -match '^SUMMARY'){ break }; if($l -match '^R[1-8] '){ $on=($l -match '^R[23] ') }; if($on -and $l.Trim()){ '      '+(($l.TrimEnd() -replace '\d{6,}','*****')) } } }; '-- 2 the terminals running now --'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count; foreach($p in $mine){ '      '+$p.Path }; '-- 3 the leftover folder --'; $gone=$false; if(-not (Test-Path $w)){ '   the folder is not there: nothing to remove'; $gone=$true } else { $f=@(Get-ChildItem $w -Recurse -File -Force -ErrorAction SilentlyContinue); '   files left: '+$f.Count+', '+[math]::Round((($f | Measure-Object Length -Sum).Sum)/1MB)+' MB'; foreach($x in @($f | Select-Object -First 6)){ '      '+(($x.FullName.Substring($w.Length)) -replace '\d{6,}','*****')+'   '+[math]::Ceiling($x.Length/1KB)+'K' }; if($mine.Count){ '   NOT REMOVED: a MetaTrader still runs from this tool''s folder. Nothing was deleted.' } else { Remove-Item -Recurse -Force $w -ErrorAction SilentlyContinue; $gone=-not (Test-Path $w); '   removed: '+$gone } }; '-- 4 after --'; '   terminals running: '+@(Get-Process terminal64 -ErrorAction SilentlyContinue).Count+' (the same number as in part 2)'; '   NEXT: paste this output. Do not run the test again yet.'; "== W-TT6 done =="
+```
+
+### His W-TT6 paste (Windows box clock 29 Dec 2026 17:59:47 UTC) — FIVE REPORTS, THREE REFUSED LOGINS, and his own finding
+
+```
+reports: 5
+17:13:15  R2 NOT KNOWN (copy 51.8 s; IPC timeout, then FALSE in 40.6 s)   R3 FAIL  (-6 Authorization failed)   [placeholder server]
+17:24:29  R2 FAIL  the folder <work>\accounts\1 exists and was not made by this tool                         R3 NOT RUN
+17:33:57  R2 NOT KNOWN (copy 6.1 s; 1 attempt, FALSE in 8.5 s)            R3 FAIL  (-6 Authorization failed)
+17:51:20  R2 NOT KNOWN (copy 3.7 s; 1 attempt, FALSE in 9.2 s)            R3 FAIL  (-6 Authorization failed)
+17:54:19  R2 FAIL  the folder <work>\accounts\1 exists and was not made by this tool                         R3 NOT RUN
+running: 4   from C:\SignalMeshTerminal: 0      files left: 2 (MetaEditor64.exe, metaeditor.log)      removed: True
+```
+
+With it his words: "maybe this account problem because i locally loging but till now not show balance 200 usd so
+maybe open another new account."
+Read back (2026-12-29 18:01 UTC). The block ran right in Windows PowerShell 5.1. The run he had not pasted is 17:51:20: the login
+refused a third time, in 9.2 s (how the password was entered in it he did not say). **His own observation is the
+first evidence from OUTSIDE the tool:** his own MetaTrader, with the same account, does not show the balance either.
+Two independent places failing on one account points at the account, not at the tool or the copy — likely, not
+proven: NOT SEEN what his own MetaTrader printed. His proposal (a new demo account) is the cheapest test there is,
+and it was taken: a new MT5 demo account at IC Markets EU, FIRST seen working with its balance in his own MetaTrader
+on his own computer (never in a terminal of the Windows box), THEN one run of the tool. The leftover is cleared.
+
+### His word (2026-12-29 18:24 UTC): "52901228 can check. 3 demo account have so we can use this account for test."
+
+Taken, for the READ-ONLY run only. It is the better test: 52901228 is known to work (v18 trades it every day), so
+one run separates the two suspects — accepted: the tool and its copy are sound and the other demo account was the
+fault; refused: the fault is in the copy or the tool. What the tool does with a bot account, from its code
+(`BOT_LOGINS`): it logs in from ITS OWN terminal copy, R3 says "this is the account the v18 bot trades: this run only
+looks at it", and the wall refuses every order for it ("this account is traded by a bot") — also with `--orders`,
+which is not used. `C:\MT5_v18` and the service SniperExecutorV18 are not touched by anything in it.
+**Said to him as NOT SEEN on his box:** that the v18 terminal stays connected while a second terminal is logged into
+the same account. MetaTrader allows one account in several terminals; here it has not been watched. The server name
+`ICMarketsEU-Demo` for this account is from the record of 8 Dec ("same broker server"), not from a paste of today.
+The full suite of 5.307 alone: 3758 passed, 50 skipped, 0 failed (672 s); committed `41a14c2`, pushed, NOT merged.
+(The first full run of 5.307 was spoiled by this window starting a second pytest beside it; the second found one
+version pin in `tests/test_crypto_hunter_5185_investment_replay.py`, moved to 5.307; the third is the one counted.)
+
+### His report of 18:44:51 UTC (login 52901228, read-only) — R2 FAIL on the leftover again; then "maybe handsoff and try new window sir"
+
+`R1 PASS · R2 FAIL — the folder <work>\accounts\1 exists and was not made by this tool · R3 to R7 NOT RUN · R8 PASS ·
+initialize calls: 0 · 14 files under <work>`. Read back (2026-12-29 18:46 UTC). The login of 52901228 was NOT tried: the run stopped
+on the leftover of a run made after W-TT6 (14 files under `<work>` against 5 reports at 17:59: runs this window has
+NOT SEEN). So the question "the account or the copy" is still open. The loop (a run leaves a folder, the next run
+refuses it) is the 5.306 tool's and ends with 5.307; until then one paste does both steps: W-TT7.
+His wish for a new window is his to decide. What a new window needs is on the work branch only (draft 234, NOT
+merged): `docs/TRADING_TERMINAL_GUARD.md`, this record, 5.307.
+
+## BLOCK W-TT7 — Windows, DELETES ONE FOLDER OF THE TOOL'S OWN, THEN STARTS THE READ-ONLY TEST (filed 2026-12-29 18:46 UTC)
+
+W-TT5's clean-up and the test in ONE paste, so that no run meets a leftover: the folder
+`C:\SignalMeshTerminal\accept\accounts` goes only when no `terminal64.exe` runs from under `C:\SignalMeshTerminal`;
+only then `tt_accept.py --server "ICMarketsEU-Demo"` starts in the same window (read-only: no `--orders`). The tool
+asks for the login and the password there; neither is in the block.
+Correct output: `terminals running: 4   from C:\SignalMeshTerminal: 0`, `removed: True` (or "not there"), then the
+tool's own lines and its report, then `== W-TT7 done ==`.
+**What it hides:** the names of the leftover files (W-TT5 and W-TT6 showed them: `MetaEditor64.exe` and its log).
+Tried in PowerShell 7 on a stand-in with a stand-in for the tool (leftover present; no folder). NOT tried in Windows
+PowerShell 5.1.
+
+```
+"== W-TT7: clear the test run's leftover copy, then start the READ-ONLY test in this window (DELETES one folder of this tool's own, C:\SignalMeshTerminal\accept\accounts, and only when no MetaTrader runs from C:\SignalMeshTerminal; stops nothing; the test asks for the login and the password here) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $w='C:\SignalMeshTerminal\accept\accounts'; $root='c:\signalmeshterminal\'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '-- 1 terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count+' --'; $gone=$false; if(-not (Test-Path $w)){ '-- 2 the leftover folder is not there: nothing to remove --'; $gone=$true } else { $f=@(Get-ChildItem $w -Recurse -File -Force -ErrorAction SilentlyContinue); if($mine.Count){ '-- 2 NOT REMOVED: a MetaTrader still runs from this tool''s folder. Nothing was deleted. --' } else { Remove-Item -Recurse -Force $w -ErrorAction SilentlyContinue; $gone=-not (Test-Path $w); '-- 2 files left: '+$f.Count+'   removed: '+$gone+' --' } }; if($gone){ '-- 3 the test starts now: type the login, then the password with the RIGHT MOUSE BUTTON (not Ctrl+V), Enter --'; Set-Location 'C:\SignalMeshTerminal\bridge'; python tt_accept.py --server "ICMarketsEU-Demo" } else { '-- 3 the test was NOT started: paste this output --' }; "== W-TT7 done =="
+```
+
+### His W-TT7 paste (Windows box clock 29 Dec 2026 18:48:54 UTC) — the clean-up worked; the test refused at the password line
+
+`terminals running: 4   from C:\SignalMeshTerminal: 0` · `files left: 2   removed: True` · login 52901228 typed ·
+`MT5 password (...): tt_accept: REFUSED - no login or password was typed. Nothing was started and nothing was sent.`
+With it: "so problem solved? wow". Read back (2026-12-29 18:50 UTC): NOT solved, and said so. W-TT7 ran right in Windows PowerShell
+5.1 and the leftover is gone. The tool then stopped itself at the password line: that message is its answer to an
+end-of-input or to Ctrl+C at the prompt (`except (EOFError, KeyboardInterrupt)`); which of the two, and which key he
+pressed, is NOT KNOWN. Nothing was copied or started, so there is no new leftover. The login of 52901228 is still
+NOT tried. Next: W-TT7 again; the password by the right mouse button, or typed by hand if that does not paste.
+
+### His second W-TT7 paste (Windows box, 29 Dec 2026 18:50:31; the run 18:50:56 to 18:51:58 UTC) — 52901228 REFUSED TOO
+
+```
+-- 2 the leftover folder is not there: nothing to remove --
+R1 environment: PASS
+R2 own terminal: NOT KNOWN — copied ... 581 files, 267.5 MB, 3.7 s; initialize: 1 attempt(s); FALSE in 8.9 s
+R3 authentication: FAIL — login 52901228 was REFUSED: initialize failed: (-6, 'Terminal: Authorization failed')
+R4 R5 R6 R7: NOT RUN          R8 secrets: PASS — password hits: 0 (16 files)
+initialize calls: 1 (the copy)     NOT REMOVED (files in use?)     order_send that reached the terminal: 0
+== ACCEPT done: 2 PASS, 1 FAIL, 4 NOT RUN, 1 NOT KNOWN — REAL MT5 ==
+```
+
+With it: "Maybe need to think something else sir". Read back (2026-12-29 18:59 UTC). He is right. **An account that v18 trades every
+day is refused in 8.9 s exactly as the new one was in 8.5 and 9.2 s.** So "the other demo account is broken" does not
+explain it; what the two share is this tool's fresh terminal copy (or a password that did not arrive, twice: it
+cannot be excluded from here). What differs from a terminal that works: the copy has never been started before
+(every copy starts MetaEditor, his first run showed a window asking for a server), it is portable, and its
+`servers.dat` is the installer's of April. **Which of these it is, is NOT KNOWN, and no fix is handed on a guess.**
+MetaTrader's journal says it. 5.306 deletes the journal; 5.307 reads it — and, added now, asks the terminal to
+close first, because a terminal ended by force may never write it. This window's own shortcut is on the list of
+suspects: block W-TT4 made the template by copy and left out "start it once by hand", which the README asks for.
+Next: his "merge" for 234 (5.307), the Linux update, then ONE Windows paste that fetches 5.307 and runs the test.
 

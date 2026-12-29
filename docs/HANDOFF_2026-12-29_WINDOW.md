@@ -115,3 +115,80 @@ His words: "Sir half work not good. please finish professionally without errors.
   His words with it: "if done then give final update for box thanks". **That is NOT the word** (START_HERE, mistake 2:
   "if all done then" is not "merge"). He was asked for the word in one line, with S0 beside it; U17 only after both.
 
+## 9. Where it stands (2026-12-29 13:37 UTC)
+
+- He wrote **"merge"**. Pull request 233 merged 13:27 UTC (`8f02938`). His U17 paste: **5.306 is on the box**, both
+  switches OFF, rows 0 0 0, Traceback 0 and 0. Read back in the blocks file.
+- Handed to him: **W-TT0** (Windows, read-only). NEXT, against its paste: write **W-TT1** (fetch the five files by
+  sha256 into `C:\SignalMeshTerminal\bridge`; the hashes are in his U17 paste), then the template terminal by hand,
+  then `tt_accept.py`. Nothing is switched on before its report passes.
+- NOT done: every REAL MetaTrader test; the main Terminal's TRADE button (draft 83, its own box); the two watchers
+  that are not GREEN (`mt5_outside_witness` RED 3 series: which two are new is NOT SEEN); why NQ-EA posts an id twice.
+- This record is on `claude/gallant-newton-vv70jn` as a new DRAFT pull request (documents only). Merge on his word.
+- **2026-12-29 13:47 UTC: his W-TT0 paste read back; W-TT1 written against it, tried on a stand-in, handed to him.** The Windows
+  python already holds what the tool needs: install nothing. After his W-TT1 paste: the template terminal (by hand,
+  his), then `python tt_accept.py --server <name>` in a console window of his (it asks for the login and the
+  password itself: never in chat, never in a block).
+- **2026-12-29 16:08 UTC: his W-TT1 paste read back (five files MATCH, the simulated run 6 PASS on the Windows box).** Handed to him:
+  the hand steps for the template and block W-TT2 (read-only check of it). AFTER his W-TT2 paste: the real run, in
+  HIS console window: `cd C:\SignalMeshTerminal\bridge` then `python tt_accept.py --server <the name his demo account
+  shows>`; he pastes the report (login masked by the tool). `--orders` only on a NEW demo account of its own.
+  The danger named to him: the broker's installer proposes the folder of a terminal that is RUNNING.
+- **2026-12-29 16:14 UTC: his W-TT2 paste: the template does not exist** (pasted without a word; the hand steps were not done, why
+  is NOT KNOWN). Given to him: the choice — the six hand steps, or block W-TT3 (read-only, names only) so that a
+  COPY block can be written on facts. A copy must never take `Profiles` (charts with Expert Advisors) or an
+  account's `Config` along. Nothing is written until his W-TT3 paste is read.
+- **2026-12-29 16:19 UTC: his W-TT3 paste + "i want completed sir."** The Program Files install is the installer's untouched output
+  (no account, no settings, no MQL5): block **W-TT4** copies it to the template and seeds `[Experts]` from that
+  install's own settings; handed to him. AFTER its paste: the real run in HIS console (`cd C:\SignalMeshTerminal\bridge`,
+  `python tt_accept.py --server <name>`), read-only first. What only he can do: type a demo login and password into
+  that window; open a NEW demo account for `--orders`. Say it plainly each time: "completed" cannot mean that.
+- **2026-12-29 16:25 UTC: his W-TT4 paste: the template is made** (579 files, no account file, 0 Expert Advisor charts, 4 terminals
+  untouched). His word with it: "make guard that another window not make mistake" → `docs/TRADING_TERMINAL_GUARD.md`
+  (one page, named in `CLAUDE.md` and START_HERE) + `tests/test_tt_guard_5306.py` (8 tests). NEXT: he runs
+  `python tt_accept.py --server <name>` in his own window, read-only, and pastes the report. NOT all done.
+- **2026-12-29 17:20 UTC: the first REAL report: R1 PASS, R8 PASS, R3 FAIL, R2 NOT KNOWN, 0 orders.** He ran the command with the
+  placeholder `SERVER-NAME` as this window had handed it: the FAIL is ours. Section 3 of the acceptance record and the
+  guard are filled from the report. NEXT: the same run with `--server "ICMarketsEU-Demo"` (his word for the name).
+  He expects a Connect button, not a command: it exists (Account Manager page) and waits for the proof and the service.
+- **2026-12-29 17:29 UTC: the second REAL report: R2 FAIL on the leftover folder of run 1.** This window had said the tool would
+  clean it: wrong. FOUND: `Supervisor._wipe` loses its marker when `terminal64.exe` is still locked — the service's
+  code too, **owed before the service is installed** (a release: marker last, wait for the stop; new hashes, U-block,
+  W-TT1 again). Handed: block W-TT5 (removes the leftover only when no terminal of ours runs), then run 3.
+- **2026-12-29 17:31 UTC: his W-TT5 paste: leftover removed** (2 files: `MetaEditor64.exe` and its log — THAT was the locked file, not
+  `terminal64.exe`; the fix owed must end the copy's MetaEditor too). NEXT: run 3 in his window.
+- **2026-12-29 17:39 UTC: the third REAL report: login REFUSED in 8.5 s (`-6 Authorization failed`), why NOT KNOWN.** He wrote "crazy
+  sir". Three causes fit (password paste with Ctrl+V into `getpass`; the account's data; a fresh copy not knowing the
+  server). Asked him how the password was entered and what the broker's message says. OWED IN THE TOOL (a release):
+  journal lines of the copy in the report on a refused login; control characters in a password; `_wipe`.
+- **2026-12-29 17:54 UTC: 5.307 cut on the work branch (draft 234, NOT merged):** the three tool fixes (CHANGELOG 5.307). New hashes
+  of `tt_accept.py` and `tt_bridge.py`. To reach Windows: his "merge", a U-block for the Linux box after a fresh S0,
+  then a fetch block like W-TT1 with the NEW hashes (W-TT1 itself pins the 5.306 ones: do not reuse it).
+- **2026-12-29 17:57 UTC: his fourth report (SUMMARY only): R2 FAIL, 0 `initialize` — the leftover again; a run he did not paste lies
+  before it.** Handed W-TT6 (the R2 and R3 lines of every report on the box + the clean-up). The way out of the loop
+  is 5.307 on the Windows box; that needs his "merge", a U-block and a fetch block with the new hashes.
+- **2026-12-29 18:01 UTC: his W-TT6 paste: five reports, three refused logins (17:16, 17:34, 17:51), leftover cleared.** HIS finding:
+  his own MetaTrader shows no balance for that account either → the account is the suspect; he opens a NEW demo
+  account, checks it in his own MetaTrader, then one run. This window spoiled its own full-suite run of 5.307 by
+  starting a second pytest beside it (one database file): stopped, run again ALONE. 5.307 is committed only after it.
+- **2026-12-29 18:24 UTC: his word: the read-only run may use 52901228** (v18's demo account; known to work, so the run separates
+  "the account" from "the copy"). Never `--orders` there. 5.307: full suite alone 3758 passed; `41a14c2` pushed.
+
+## 10. IF ANOTHER WINDOW TAKES OVER (2026-12-29 18:46 UTC; his words: "maybe handsoff and try new window sir")
+
+- **Where the work is:** branch `claude/gallant-newton-vv70jn`, draft pull request 234, NOT merged: 5.307 (three
+  tool fixes, full suite 3758 passed), `docs/TRADING_TERMINAL_GUARD.md` and its test, the blocks W-TT0 to W-TT7 with
+  every paste. The box branch does not hold any of it. Read the guard first; it is one page.
+- **Where the test stands:** no REAL MetaTrader login has been accepted. A new demo account was refused three times
+  and shows no balance in his own MetaTrader either. He allowed the READ-ONLY run with 52901228; that login has not
+  been tried yet (the run of 18:44 stopped on the leftover). The next paste is W-TT7.
+- **Why he is tired, so that it is not repeated:** a placeholder in a command; a wrong promise that the tool cleans
+  up; six runs of which three stopped on the tool's own leftover. One paste per step, the value in the command,
+  nothing promised that was not read to the end.
+- **After a PASS of R1 to R5 and R8:** `--orders` needs a demo account of its OWN that works (not a bot account);
+  5.307 to both boxes on his "merge"; then the service, then the switches, each on his word. Pull request 83 last.
+- **2026-12-29 18:59 UTC: 52901228 REFUSED TOO (18:51 UTC, 8.9 s, `-6`).** The suspect is now the tool's fresh terminal copy (never
+  started, portable, April `servers.dat`) — or the password entry; NOT KNOWN. 5.307 gained a fourth change: the
+  terminal is asked to close before the journal is read. `tt_accept.py` has a new hash (CHANGELOG). Next is his
+  "merge", U-block, ONE Windows paste (fetch + run). No guess-fix before the journal lines are read.
+

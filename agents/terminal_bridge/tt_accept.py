@@ -71,6 +71,10 @@ QUOTE_WAIT_S = 20.0
 SETTLE_LIMIT_S = 45.0                 # how long an unanswered send is looked up at the broker (the Worker needs 20 s)
 WORK_MARKER = ".signalmesh_tt_accept"
 EXIT_REFUSED = 2
+JOURNAL_LINES = 8                     # how many of MetaTrader's own journal lines a refused login puts in the report
+JOURNAL_READ_MAX = 2_000_000          # bytes of one journal file that are read, counted from its end
+JOURNAL_LINE_MAX = 200                # characters of one journal line that are printed
+PASSWORD_TRIES = 3                    # how often the password is asked when it holds a control character
 
 PASS, FAIL, NOT_RUN, NOT_KNOWN = "PASS", "FAIL", "NOT RUN", "NOT KNOWN"
 STEP_NAMES = {1: "environment", 2: "own terminal", 3: "authentication", 4: "market data",
@@ -231,6 +235,112 @@ def readable_server_names(config_dir: Path, typed: str) -> list[str] | None:
                 if m.group(0).lower().startswith(stem):
                     found.add(m.group(0))
     return sorted(found)[:12]
+
+
+# --- asking OUR terminal to close (only after a refused login, so that it writes its journal) --------------------------
+POLITE_CLOSE_WAIT_S = 12
+POLITE_CLOSE_SCRIPT = (
+    "$p=@(Get-Process -Name terminal64 -ErrorAction SilentlyContinue | "
+    "Where-Object { $_.Path -and ($_.Path -eq $env:TT_ACCEPT_CLOSE_PATH) }); "
+    "foreach($x in $p){ [void]$x.CloseMainWindow() }; $n=0; "
+    "while($n -lt " + str(POLITE_CLOSE_WAIT_S * 2) + " -and @($p | Where-Object { -not $_.HasExited }).Count){ "
+    "Start-Sleep -Milliseconds 500; $n++ }; @($p | Where-Object { -not $_.HasExited }).Count")
+
+
+def close_terminal_politely(exe: Path, terminals_dir: Path, run: Callable[..., Any] = subprocess.run,
+                            windows: bool | None = None) -> int | None:
+    """Ask the terminal64.exe at EXACTLY `exe` to close itself and wait a little. Returns how many still run
+    (0 = it closed), or None = NOT KNOWN.
+
+    MetaTrader keeps its journal in memory and writes it to the file when it closes; a terminal that is ended by
+    force may never write why it refused a login (seen 29 Dec 2026: four refusals and not one reason). So after a
+    refused login it is ASKED first (a window message, as if its window were closed), and only then ended the
+    production way. The same rule as everywhere: only inside our own folder, matched on the whole path, the path in
+    an environment variable. A terminal that shows a dialog may not answer; the forced end follows in any case.
+    """
+    if not (os.name == "nt" if windows is None else windows):
+        return None
+    try:
+        real = ensure_inside(exe, terminals_dir)
+    except PathRefused:
+        return None
+    try:
+        done = run(["powershell", "-NoProfile", "-NonInteractive", "-Command", POLITE_CLOSE_SCRIPT],
+                   env={**os.environ, "TT_ACCEPT_CLOSE_PATH": str(real)}, capture_output=True,
+                   timeout=POLITE_CLOSE_WAIT_S + 30, text=True)
+        return int(str(done.stdout).strip().splitlines()[-1])
+    except Exception:
+        return None
+
+
+# --- MetaTrader's own journal (read only when a login was refused) ----------------------------------------------------
+_JOURNAL_NAME = re.compile(r"\d{8}\.log", re.IGNORECASE)                 # logs\YYYYMMDD.log, one file a day
+_JOURNAL_WORDS = re.compile(r"authoriz|login|connect|server|failed|invalid", re.IGNORECASE)
+_DIGIT_RUN = re.compile(r"\d{6,}")
+
+
+def journal_sizes(logs_dir: Path) -> dict[str, int]:
+    """How long each day journal in `logs_dir` is NOW. Taken right after the template was copied, so that only what
+    this run's own terminal wrote is ever read: the template may hold lines of another day and another start."""
+    sizes: dict[str, int] = {}
+    try:
+        for p in logs_dir.iterdir():
+            if _JOURNAL_NAME.fullmatch(p.name) and p.is_file():
+                sizes[p.name] = p.stat().st_size
+    except OSError:
+        pass
+    return sizes
+
+
+def _journal_new_text(path: Path, base: int) -> str:
+    """What was appended to one journal file after byte `base`, as text. MetaTrader writes UTF-16."""
+    with open(path, "rb") as fh:
+        head = fh.read(2)
+        size = fh.seek(0, os.SEEK_END)
+        start = base if 0 <= base <= size else 0
+        cut = size - start > JOURNAL_READ_MAX
+        if cut:
+            start = size - JOURNAL_READ_MAX
+        if head in (b"\xff\xfe", b"\xfe\xff") or b"\x00" in head:
+            encoding = "utf-16-be" if head == b"\xfe\xff" or head[:1] == b"\x00" else "utf-16-le"
+            start -= start % 2
+        else:
+            encoding = "utf-8"
+        fh.seek(start)
+        # (should a file that is still being written be longer on disk than its text, the rest reads as U+0000)
+        text = fh.read().decode(encoding, errors="replace").lstrip("\ufeff").replace("\x00", "")
+    return text.split("\n", 1)[1] if cut and "\n" in text else text
+
+
+def journal_lines(logs_dir: Path, base: dict[str, int], every: bool = False) -> tuple[list[str] | None, int, str]:
+    """(the last JOURNAL_LINES new lines that say why a login may have failed, how many new lines there were, a
+    reason). The list is None when it is NOT KNOWN: no journal file, or one that could not be read. The lines are
+    RAW here: the caller takes the password, the login and every long number out before one is printed."""
+    try:
+        files = sorted(p for p in logs_dir.iterdir() if _JOURNAL_NAME.fullmatch(p.name) and p.is_file())
+    except FileNotFoundError:
+        return None, 0, "there is no logs folder in the terminal copy"
+    except OSError as exc:
+        return None, 0, f"its logs folder could not be read ({type(exc).__name__})"
+    if not files:
+        return None, 0, "there is no journal file in its logs folder"
+    new: list[str] = []
+    for p in files:                                # the name is the day: by name is by time
+        try:
+            text = _journal_new_text(p, base.get(p.name, 0))
+        except OSError as exc:
+            return None, 0, f"the journal file could not be read ({type(exc).__name__})"
+        new.extend(line.strip() for line in text.splitlines() if line.strip())
+    return [line for line in new if every or _JOURNAL_WORDS.search(line)][-JOURNAL_LINES:], len(new), ""
+
+
+def has_control_character(text: str) -> bool:
+    """True when a typed password holds a control character: anything below U+0020, or U+007F.
+
+    On Windows `getpass` reads key by key (`msvcrt.getwch`). Ctrl+V does not paste there: it arrives as ONE
+    character, U+0016, and the password that goes to the broker is then not the one that was meant.
+    """
+    return any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text)
 
 
 # --- the last wall ----------------------------------------------------------------------------------------------------
@@ -471,6 +581,7 @@ class Acceptance:
                  wall: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep,
                  stop_terminal: Callable[[Path, Path], None] | None = None,
                  process_count: Callable[[Path, Path], int | None] | None = None,
+                 polite_close: Callable[[Path, Path], int | None] | None = None,
                  box_stop_file: str | os.PathLike | None = None, started: float | None = None,
                  first_line_printed: bool = False) -> None:
         self.args = args
@@ -486,6 +597,9 @@ class Acceptance:
         self.clock, self.wallclock, self.sleep = clock, wall, sleep
         self.stop_terminal = stop_terminal or bridge.stop_terminal_process
         self.process_count = process_count or terminal_process_count
+        self.polite_close = polite_close or close_terminal_politely
+        self._polite_left: int | None = None
+        self._polite_asked = False
         self.box_stop_file = str(box_stop_file or bridge.DEFAULTS["global_stop_file"])
         self.symbol = str(args.symbol)
         self.started = wall() if started is None else started
@@ -538,6 +652,8 @@ class Acceptance:
         self._r6_reached0 = 0
         self._r6_blocked0 = 0
         self._r8_own = (0, 0, 0)
+        self._login_refused = False
+        self._journal_base: dict[str, int] = {}
 
     # -- talking -----------------------------------------------------------------------------------------------------
     def say(self, text: str) -> None:
@@ -705,6 +821,8 @@ class Acceptance:
             st.done(FAIL, "the path guard refused the copy's own executable")
             return False
         st.add(f"path guard (ensure_inside): passed for {self._rel(exe)}")
+        if not self.sim:
+            self._journal_base = journal_sizes(folder / "logs")     # before the terminal is started
         self.exe = exe
         self.wall.expect(exe)
         return True
@@ -784,6 +902,7 @@ class Acceptance:
         if w.status != "connected":
             words = self.scrub.free(w.detail) or "(no words)"
             if w.status == "login_failed":
+                self._login_refused = True       # MetaTrader's own journal goes into R3 before the copy is removed
                 st2.done(NOT_KNOWN, "the terminal started, but the login was refused, so the terminal could not be read")
                 st3.done(FAIL, f"login {mask_login(self.login)} was REFUSED: {words}")
             else:
@@ -881,6 +1000,52 @@ class Acceptance:
                            f"{self.scrub.free(acc.get('server'), 40) or NOT_KNOWN}"
                            + ("; a random password was refused" if wrong_ok else ""))
         return True
+
+    def _journal_into_r3(self) -> None:
+        """A refused login: what MetaTrader itself wrote about it, while the copy (and its journal) still exists.
+
+        The broker's word through the package is one line ("Authorization failed"). The terminal's journal says
+        more (an invalid account, no connection to the server), and it is removed with the copy. Every line passes
+        the report's own filter first, and then every run of 6 or more digits goes too.
+        """
+        st = self.steps[3]
+        words = "authorization, login, connect, server, failed or invalid"
+        if self.sim:
+            st.add("MetaTrader's own journal: SIMULATED - there is no journal")
+            return
+        if self.exe is None:
+            st.add(f"MetaTrader's own journal: {NOT_KNOWN} - there is no terminal copy")
+            return
+        logs = self.exe.parent / "logs"
+        if self._polite_asked:
+            how = {0: "it closed by itself", None: f"whether it closed is {NOT_KNOWN}"}.get(
+                self._polite_left, "it did NOT close by itself (a dialog may have been open)")
+            st.add(f"the terminal copy was asked to close before it was ended, so that it writes its journal: {how}")
+        found, new, why = journal_lines(logs, self._journal_base)
+        for _ in range(2):                       # a terminal that was just ended may hold its file a moment longer
+            if found is not None or "could not be read" not in why:
+                break
+            self._pause(1.0)
+            found, new, why = journal_lines(logs, self._journal_base)
+        if found is None:
+            st.add(f"MetaTrader's own journal in the terminal copy: {NOT_KNOWN} - {why}")
+            return
+        head = (f"MetaTrader's own journal in the terminal copy ({self._rel(logs)}), read before the copy was "
+                f"removed: {new} new line(s) since the copy was made")
+        if not found:
+            st.add(f"{head}; no such line (none mentions {words}). Why the login was refused is {NOT_KNOWN} from the "
+                   f"journal. MetaTrader may write its journal file late, so this does not say that nothing happened.")
+            last, _, _ = journal_lines(logs, self._journal_base, every=True)
+            if last:
+                st.add(f"its last {len(last)} new line(s) of any kind:", 2)
+                for line in last:
+                    st.add(_DIGIT_RUN.sub("*****", self.scrub.free(line, limit=4000))[:JOURNAL_LINE_MAX], 3)
+            return
+        st.add(f"{head}; the last {len(found)} that mention {words}:")
+        for line in found:
+            st.add(_DIGIT_RUN.sub("*****", self.scrub.free(line, limit=4000))[:JOURNAL_LINE_MAX], 2)
+        st.add("(MetaTrader's words. The password was taken out, the login is masked, and every run of 6 or more "
+               "digits was taken out. The times in these lines are MetaTrader's own, not this tool's UTC.)", 2)
 
     @staticmethod
     def _yn(v: Any) -> str:
@@ -1701,10 +1866,21 @@ class Acceptance:
             pass
         if self.worker is not None and not self.worker.ended:
             self.worker.end("the acceptance run is over")
+        if self._login_refused and not self.sim and self.exe is not None:
+            try:                                 # asked to close first: a terminal ended by force may not write
+                self._polite_asked = True        # its journal, and the journal is what says why
+                self._polite_left = self.polite_close(self.exe, self.tdir)
+            except Exception:
+                self._polite_left = None
         try:
             self._end_terminal()
         except Exception:
             pass
+        if self._login_refused:
+            try:
+                self._journal_into_r3()          # before the wipe below: the journal is removed with the copy
+            except Exception as exc:
+                self.steps[3].add(f"MetaTrader's own journal: {NOT_KNOWN} - reading it failed ({type(exc).__name__})")
         reason = note or "the Worker never connected to this run's own terminal, so this step could not start"
         for n in sorted(self.steps):
             if n != 8 and self.steps[n].verdict is None:
@@ -1839,6 +2015,7 @@ def main(argv: list[str] | None = None, *, mt5: Any = None, ask: Callable[[str],
          clock: Callable[[], float] = time.monotonic, wall: Callable[[], float] = time.time,
          sleep: Callable[[float], None] = time.sleep, stop_terminal: Callable[[Path, Path], None] | None = None,
          process_count: Callable[[Path, Path], int | None] | None = None,
+         polite_close: Callable[[Path, Path], int | None] | None = None,
          box_stop_file: str | os.PathLike | None = None) -> int:
     out, err = out or sys.stdout, err or sys.stderr
     for stream in (out, err):
@@ -1857,6 +2034,13 @@ def main(argv: list[str] | None = None, *, mt5: Any = None, ask: Callable[[str],
         err.write(f"tt_accept: REFUSED - {text}\nNothing was started and nothing was sent.\n")
         err.flush()
         return EXIT_REFUSED
+
+    rejected: list[str] = []                            # typed passwords that were not used (a control character)
+
+    def forget_rejected() -> None:
+        for text in rejected:
+            SECRETS.discard(text)
+        rejected.clear()
 
     if args.orders and args.live_monitor:
         return refuse("--orders and --live-monitor are never used together. A live account is for looking only.")
@@ -1887,24 +2071,48 @@ def main(argv: list[str] | None = None, *, mt5: Any = None, ask: Callable[[str],
     else:
         try:
             login = str(ask("MT5 login (the account number): ")).strip()
-            password = (getpw or getpass.getpass)("MT5 password (it is not shown and not stored): ")
+            for attempt in range(1, PASSWORD_TRIES + 1):
+                password = (getpw or getpass.getpass)("MT5 password (it is not shown and not stored): ")
+                SECRETS.add(password)                   # at once, the ones that are not used too
+                if not has_control_character(password):
+                    break
+                # Nothing of it is printed: not the password, not its length, not which character it was.
+                rejected.append(password)
+                del password
+                if attempt == PASSWORD_TRIES:
+                    forget_rejected()
+                    return refuse(f"the password held a control character {PASSWORD_TRIES} times. Ctrl+V does not "
+                                  "paste into this prompt: type the password, or paste it with the right mouse button.")
+                err.write("tt_accept: that password holds a control character, so it was NOT used. Ctrl+V does not "
+                          "paste into this prompt: type the password, or paste it with the right mouse button. "
+                          f"It is asked again ({attempt + 1} of {PASSWORD_TRIES}).\n")
+                err.flush()
         except (EOFError, KeyboardInterrupt):
+            forget_rejected()
             return refuse("no login or password was typed.")
     SECRETS.add(password)                               # at once: from here on no log line can carry it
     if not login.isdigit():
         SECRETS.discard(password)
+        forget_rejected()
         return refuse("the login is not a number.")
     if not password:
+        forget_rejected()
         return refuse("no password was typed.")
     started = wall()
     out.write(f"== ACCEPT start {utc_text(started)} — {mode} ==\n")       # the first line of the report: the mode
     out.flush()
     run = Acceptance(args=args, mt5=mt5, login=login, password=password, template=template, work=work, ask=ask,
                      out=out, err=err, clock=clock, wall=wall, sleep=sleep, stop_terminal=stop_terminal,
-                     process_count=process_count, box_stop_file=box_stop_file, started=started,
+                     process_count=process_count, polite_close=polite_close, box_stop_file=box_stop_file,
+                     started=started,
                      first_line_printed=True)
     del password
-    return run.run()
+    for text in rejected:
+        run.scrub.secret(text)                          # the report's own filter knows them too
+    try:
+        return run.run()
+    finally:
+        forget_rejected()
 
 
 if __name__ == "__main__":

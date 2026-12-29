@@ -826,7 +826,12 @@ def test_real_mode_takes_no_login_or_password_from_the_command_line(go, real_lik
     options = {a for action in accept.build_parser()._actions for a in action.option_strings}
     assert not {o for o in options if "pass" in o or "login" in o} - {"--sim-login", "--sim-password", "--wrong-password"}
     source = (BRIDGE_DIR / "tt_accept.py").read_text(encoding="utf-8")
-    assert "os.environ.get(\"COMPUTERNAME\"" in source and source.count("os.environ") == 2     # never a credential
+    # The environment is touched in three places and none reads a credential: the PC's name (to hide it), and twice
+    # the environment handed on to PowerShell with ONE path of our own folder added (the process count, and since
+    # 5.307 the request to close our own terminal). A fourth use must be named here before it is written.
+    assert "os.environ.get(\"COMPUTERNAME\"" in source and source.count("os.environ") == 3
+    assert source.count("{**os.environ, \"TT_BRIDGE_KILL_PATH\": str(real)}") == 1
+    assert source.count("{**os.environ, \"TT_ACCEPT_CLOSE_PATH\": str(real)}") == 1
 
 
 def test_real_mode_refuses_a_template_that_is_running_or_missing(go, real_like, tmp_path):
@@ -864,6 +869,359 @@ def test_allow_algorithmic_trading_off_is_explained_and_no_order_is_tried(go):
     r = go("--orders")
     assert r.code == 1 and r.step(2) == "FAIL" and "10027" in r.body(2)
     assert r.step(6) == "NOT RUN" and "10027" in r.body(6) and fake.broker().send_log == []
+
+
+# --- 29 Dec 2026: the leftover copy, the refused login that explained nothing, the pasted password -------------------
+DAY_LOG = "2026" + "1229" + ".log"       # MetaTrader's journal: one file a day, named by the day, written as UTF-16
+OLD_LINE = "AA\t0\t09:00:00.000\tNetwork\tauthorization failed on an earlier day, in the template"
+
+
+def _utf16(*lines: str, bom: bool = False) -> bytes:
+    return (b"\xff\xfe" if bom else b"") + "".join(line + "\r\n" for line in lines).encode("utf-16-le")
+
+
+def _writes_a_journal(mod: types.ModuleType, lines: list[str]) -> None:
+    """The stand-in terminal appends `lines` to its own journal each time it is started (as MetaTrader does)."""
+    inner = mod.initialize
+
+    def initialize(path=None, **kw):
+        logs = Path(path).parent / "logs"
+        logs.mkdir(exist_ok=True)
+        with open(logs / DAY_LOG, "ab") as fh:
+            fh.write(_utf16(*lines))
+        return inner(path, **kw)
+
+    mod.initialize = initialize
+
+
+@pytest.fixture
+def in_use(monkeypatch):
+    """File names that are "in use": removing one fails, as it does on Windows while a program holds the file.
+    A stand-in. What Windows itself does with a locked file is NOT SEEN here."""
+    names: set[str] = set()
+    real = os.unlink
+
+    def unlink(path, *args, **kw):
+        if os.path.basename(os.fspath(path)) in names:
+            raise PermissionError(13, "The process cannot access the file because it is being used by another process")
+        return real(path, *args, **kw)
+
+    monkeypatch.setattr(os, "unlink", unlink)
+    monkeypatch.setattr(os, "remove", unlink)
+    return names
+
+
+def _real_run(go, real_like, **kw):
+    mod, box, template = real_like
+    kw.setdefault("getpw", lambda prompt: PASSWORD)
+    return go(mt5=mod, creds=False, typed=_typed(str(fake.broker().login)), server=REAL_SERVER, stop_terminal=box.stop,
+              process_count=box.count, **kw)
+
+
+def test_a_refused_login_puts_metatraders_own_journal_into_r3_without_a_secret(go, real_like):
+    mod, box, template = real_like
+    login = str(fake.broker().login)
+    (template / "logs").mkdir()
+    (template / "logs" / DAY_LOG).write_bytes(_utf16(OLD_LINE, bom=True))      # the template was started once before
+    scans = [f"SC\t0\t17:34:06.{i:03d}\tNetwork\tscanning access point number {i:02d} failed" for i in range(1, 8)]
+    _writes_a_journal(mod, [
+        "LF\t0\t17:34:05.101\tTerminal\tMetaTrader 5 x64 build 4755 started for a stand-in",
+        *scans,
+        f"KP\t0\t17:34:07.210\tNetwork\t'{login}': authorization on {REAL_SERVER} failed (Invalid account)",
+        f"QD\t0\t17:34:07.300\tNetwork\t'{login}': a line that must never be, with {PASSWORD} and ticket 900000777, failed",
+        "HH\t0\t17:34:07.400\tNetwork\tno connection to the trade server from " + str(template / "terminal64.exe"),
+    ])
+    fake.broker().password = "the-broker-has-another-one"
+    r = _real_run(go, real_like)
+    body = r.body(3)
+    assert r.code == 1 and r.step(3) == "FAIL" and "was REFUSED" in body and r.lines[-1].endswith("— REAL MT5 ==")
+    assert len(fake.broker().init_calls) == 1                  # still one attempt: brokers lock accounts
+    # MetaTrader's own words are there ...
+    assert "MetaTrader's own journal in the terminal copy" in body and "read before the copy was removed" in body
+    assert "11 new line(s) since the copy was made; the last 8 that mention" in body
+    assert f"authorization on {REAL_SERVER} failed (Invalid account)" in body
+    assert "no connection to the trade server" in body
+    # ... the LAST eight of the ten that mention one of the words, in the order they were written
+    assert "point number 01 failed" not in body and "point number 02 failed" not in body
+    assert body.index("point number 03 failed") < body.index("point number 07 failed") < body.index("Invalid account")
+    assert "started for a stand-in" not in r.out               # a line without one of the words is not shown
+    assert "an earlier day" not in r.out                       # what the template held before the copy is not this run's
+    # ... and nothing that must not be: the password, the login, any run of 6 or more digits, a path outside <work>
+    assert PASSWORD not in r.out and login not in r.out and "900000777" not in r.out
+    assert not re.search(r"\d{6,}", body) and "'*****" in body and "with *** and ticket *****, failed" in body
+    assert str(template) not in r.out and "times in these lines are MetaTrader's own" in body
+    assert r.step(8) == "PASS" and "before the last filter it appeared 0 times" in r.body(8)
+    # it was read BEFORE the copy went: the copy (with the login MetaTrader saved, and this journal) is gone
+    assert not (r.work / "accounts" / "1").exists() and "the terminal copy after the run: removed" in r.out
+    for path in files_under(r.work):
+        data = path.read_bytes()
+        assert PASSWORD.encode() not in data and PASSWORD.encode("utf-16-le") not in data, path
+    for text in (r.out, r.err):
+        assert PASSWORD not in text and login not in text
+
+
+def test_a_refused_login_with_no_journal_says_not_known_and_no_such_line_plainly(go, real_like, monkeypatch):
+    mod, box, template = real_like
+    fake.broker().password = "the-broker-has-another-one"
+    # (a) the copy has no logs folder at all
+    r = _real_run(go, real_like)
+    assert r.step(3) == "FAIL" and "MetaTrader's own journal in the terminal copy: NOT KNOWN - there is no logs folder" in r.body(3)
+    # (b) a logs folder without a day journal
+    (template / "logs").mkdir()
+    (template / "logs" / "metaeditor.log").write_bytes(_utf16("authorization failed, says the wrong file", bom=True))
+    r = _real_run(go, real_like)
+    assert "NOT KNOWN - there is no journal file in its logs folder" in r.body(3) and "the wrong file" not in r.out
+    # (c) a journal, but nothing new in it that says why
+    (template / "logs" / DAY_LOG).write_bytes(_utf16(OLD_LINE, bom=True))
+    r = _real_run(go, real_like)
+    assert "0 new line(s) since the copy was made; no such line" in r.body(3) and "an earlier day" not in r.out
+    assert "Why the login was refused is NOT KNOWN from the journal" in r.body(3)
+    _writes_a_journal(mod, ["LF\t0\t17:34:05.101\tTerminal\tMetaTrader 5 x64 build 4755 started"])
+    r = _real_run(go, real_like)
+    assert "1 new line(s) since the copy was made; no such line" in r.body(3)
+    # none says why, so the last lines of ANY kind are shown: a journal that says nothing about the login is a fact too
+    assert "its last 1 new line(s) of any kind:" in r.body(3) and "build 4755 started" in r.body(3)
+    # (d) the journal is there and cannot be read: tried again twice, then NOT KNOWN with the kind of the error
+    def held(path, base):
+        raise PermissionError(13, "in use")
+
+    monkeypatch.setattr(accept, "_journal_new_text", held)
+    r = _real_run(go, real_like)
+    assert "NOT KNOWN - the journal file could not be read (PermissionError)" in r.body(3)
+    assert r.step(3) == "FAIL" and r.step(2) == "NOT KNOWN" and r.code == 1
+    # an accepted login reads no journal at all
+    monkeypatch.undo()
+    fake.reset(password=PASSWORD)
+    mod2 = named_like_the_real_package()
+    r = _real_run(go, (mod2, Box(mod2), template))
+    assert r.step(3) == "PASS" and "journal" not in r.body(3)
+
+
+def test_after_a_refused_login_the_terminal_is_asked_to_close_before_it_is_ended_and_before_the_journal_is_read(
+        go, real_like):
+    """MetaTrader writes its journal when it closes. Ended by force it may write nothing (29 Dec 2026: four refusals,
+    no reason). So the order is: ask it to close, end it the production way, read the journal, remove the copy."""
+    mod, box, template = real_like
+    login = str(fake.broker().login)
+    order: list[str] = []
+    stop = box.stop
+
+    def polite(exe, base):
+        order.append("asked")
+        assert Path(exe) == Path(base) / "1" / "terminal64.exe"            # our own copy, nothing else
+        logs = Path(exe).parent / "logs"
+        logs.mkdir(exist_ok=True)
+        with open(logs / DAY_LOG, "ab") as fh:                             # the journal reaches the file only now
+            fh.write(_utf16(f"KP\t0\t18:51:09.000\tNetwork\t'{login}': authorization on {REAL_SERVER} failed (Invalid account)"))
+        return 0
+
+    def stopping(exe, base):
+        order.append("ended")
+        return stop(exe, base)
+
+    box.stop = stopping
+    fake.broker().password = "the-broker-has-another-one"
+    r = _real_run(go, real_like, polite_close=polite)
+    body = r.body(3)
+    assert r.step(3) == "FAIL" and order[0] == "asked" and "ended" in order[1:]
+    assert order.count("asked") == 1
+    assert "was asked to close before it was ended, so that it writes its journal: it closed by itself" in body
+    assert f"authorization on {REAL_SERVER} failed (Invalid account)" in body and login not in r.out
+    assert not (r.work / "accounts" / "1").exists()
+    # it did not close (a dialog was open), or it cannot be told: said as it is, and the forced end still follows
+    for answer, words in ((1, "it did NOT close by itself (a dialog may have been open)"),
+                          (None, "whether it closed is NOT KNOWN")):
+        order.clear()
+        r = _real_run(go, real_like, polite_close=lambda exe, base, a=answer: order.append("asked") or a)
+        assert words in r.body(3) and r.step(3) == "FAIL" and "ended" in order
+    # a polite close that raises changes nothing else
+    def broken(exe, base):
+        raise OSError("no powershell")
+
+    r = _real_run(go, real_like, polite_close=broken)
+    assert "whether it closed is NOT KNOWN" in r.body(3) and r.step(3) == "FAIL" and r.step(8) == "PASS"
+    # an accepted login asks nobody to close
+    fake.reset(password=PASSWORD)
+    mod2 = named_like_the_real_package()
+    order.clear()
+    r = _real_run(go, (mod2, Box(mod2), template), polite_close=lambda exe, base: order.append("asked") or 0)
+    assert r.step(3) == "PASS" and order == [] and "asked to close" not in r.out
+
+
+def test_the_polite_close_names_one_program_by_its_whole_path_and_only_inside_our_folder(tmp_path):
+    script = accept.POLITE_CLOSE_SCRIPT
+    assert "Get-Process -Name terminal64 " in script and "$_.Path -eq $env:TT_ACCEPT_CLOSE_PATH" in script
+    assert "CloseMainWindow()" in script and "Stop-Process" not in script and "Kill" not in script
+    assert ":\\" not in script and "SignalMesh" not in script and "MT5_" not in script      # no path in the text
+    base = tmp_path / "accounts"
+    exe = base / "1" / "terminal64.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_text("MZ")
+    calls: list = []
+
+    def run(argv, env=None, **kw):
+        calls.append((argv, env))
+        return types.SimpleNamespace(stdout="\n0\n")
+
+    assert accept.close_terminal_politely(exe, base, run=run, windows=False) is None and calls == []    # not Windows
+    assert accept.close_terminal_politely(exe, base, run=run, windows=True) == 0
+    argv, env = calls[0]
+    assert argv[:4] == ["powershell", "-NoProfile", "-NonInteractive", "-Command"] and argv[4] == script
+    assert env["TT_ACCEPT_CLOSE_PATH"] == str(exe.resolve())
+    outside = tmp_path / "MT5_other" / "terminal64.exe"
+    outside.parent.mkdir()
+    outside.write_text("MZ")
+    assert accept.close_terminal_politely(outside, base, run=run, windows=True) is None and len(calls) == 1
+    assert accept.close_terminal_politely(exe, base, windows=True,
+                                          run=lambda *a, **k: types.SimpleNamespace(stdout="not a number")) is None
+
+
+def test_a_refused_login_on_the_made_up_broker_says_there_is_no_journal(go):
+    fake.broker().password = "the-broker-has-another-one"
+    r = go()
+    assert r.step(3) == "FAIL" and "MetaTrader's own journal: SIMULATED - there is no journal" in r.body(3)
+    assert go("--wrong-password").code == 1                    # (the same refusal again; the probe changes nothing)
+    fake.reset(password=PASSWORD)
+    r = go("--wrong-password")                                 # a refused PROBE is not a refused login
+    assert r.step(3) == "PASS" and "journal" not in r.body(3)
+
+
+def test_the_journal_reader_takes_only_what_was_appended_and_only_the_day_files(tmp_path):
+    logs = tmp_path / "logs"
+    assert accept.journal_sizes(logs) == {} and accept.journal_lines(logs, {})[0] is None
+    logs.mkdir()
+    assert accept.journal_lines(logs, {}) == (None, 0, "there is no journal file in its logs folder")
+    day = logs / DAY_LOG
+    day.write_bytes(_utf16(OLD_LINE, bom=True))
+    (logs / "metaeditor.log").write_bytes(_utf16("login failed, says the editor"))
+    base = accept.journal_sizes(logs)
+    assert base == {DAY_LOG: day.stat().st_size}
+    assert accept.journal_lines(logs, base) == ([], 0, "")
+    with open(day, "ab") as fh:                                # (a file still being written: zeros after the text)
+        fh.write(_utf16("one\tServer said: Invalid account", "two\tnothing of interest", "three\tLOGIN refused")
+                 + b"\x00" * 64)
+    assert accept.journal_lines(logs, base) == (["one\tServer said: Invalid account", "three\tLOGIN refused"], 3, "")
+    # a file that is new since the copy is read from its start, without its byte order mark; the day orders the files
+    (logs / ("2026" + "1230" + ".log")).write_bytes(_utf16("four\tconnect", bom=True))
+    found, new, why = accept.journal_lines(logs, base)
+    assert found == ["one\tServer said: Invalid account", "three\tLOGIN refused", "four\tconnect"] and new == 4
+    # never more than the last JOURNAL_LINES; a file that is not UTF-16 is still read
+    day.write_bytes("".join(f"line {i:02d} failed\n" for i in range(30)).encode("utf-8"))
+    found, new, why = accept.journal_lines(logs, {})
+    assert len(found) == accept.JOURNAL_LINES == 8 and found[-2] == "line 29 failed" and new == 31
+
+
+def test_a_copy_that_could_not_be_removed_is_tried_again_and_the_next_run_removes_it(go, real_like, in_use):
+    """29 Dec 2026, runs 1 and 2 on the box: MetaEditor64.exe of the copy was still running. The marker went with
+    what could be removed, the ten later wipes were no wipes, and the next run refused the folder as not its own."""
+    mod, box, template = real_like
+    (template / "MetaEditor64.exe").write_text("MZ editor")
+    slot_marker = Path("accounts") / "1" / bridge.MARKER
+
+    class EditorEndsLater(Sim):
+        """The editor ends by itself during the third pause after a wipe that could not finish."""
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.pauses, self.stops = 0, []
+
+        def sleep(self, seconds: float) -> None:
+            super().sleep(seconds)
+            copy = template.parent / "accept" / "accounts" / "1"
+            if (copy / bridge.MARKER).is_file() and not (copy / "terminal64.exe").exists():      # a wipe has begun
+                self.pauses += 1
+                self.stops.append(len(box.stopped))
+                if self.pauses == 3:
+                    in_use.clear()
+
+    in_use.add("MetaEditor64.exe")
+    sim = EditorEndsLater()
+    r = _real_run(go, real_like, sim=sim)
+    exe = (r.work / "accounts" / "1" / "terminal64.exe").resolve()
+    assert sim.pauses == 3 and "the terminal copy after the run: removed" in r.out
+    assert not (r.work / "accounts" / "1").exists()
+    # every one of the four wipes was a real one, not a return at "no marker": each asked for the stop again
+    first = sim.stops[0]
+    assert sim.stops == [first, first + 1, first + 2] and len(box.stopped) == first + 3 and set(box.stopped) == {exe}
+
+    # the editor never ends: the copy is NOT removed, the report says so, and the folder is still this tool's own
+    in_use.add("MetaEditor64.exe")
+    r = _real_run(go, real_like)
+    assert "the terminal copy after the run: NOT REMOVED" in r.out
+    left = {p.name for p in files_under(r.work / "accounts" / "1")}
+    assert left == {bridge.MARKER, "MetaEditor64.exe"}          # the marker is still there; the saved login is not
+    # ... so the next run does not refuse it as "not made by this tool": it finishes the wipe and makes a new copy
+    in_use.clear()
+    r = _real_run(go, real_like)
+    assert r.step(2) == "PASS" and "the terminal copy of an earlier run was removed first (production wipe)" in r.body(2)
+    assert "was not made by this tool" not in r.out and not (r.work / "accounts" / "1").exists()
+    # and while it is still held, the next run fails plainly and touches nothing else
+    in_use.add("MetaEditor64.exe")
+    _real_run(go, real_like)
+    r = _real_run(go, real_like)
+    assert r.step(2) == "FAIL" and "could not be removed (files in use?)" in r.body(2)
+    assert (r.work / slot_marker).is_file()
+
+
+def test_a_password_with_a_control_character_is_not_used_and_is_asked_again(go, real_like):
+    mod, box, template = real_like
+    login = str(fake.broker().login)
+    pasted = "Kp4-typed-then" + "\x16" + "-pasted-TAIL"          # what Ctrl+V gives at this prompt: U+0016, not a paste
+    seen: list[str] = []
+
+    def getpw(prompt):
+        if seen:                                                # while the tool runs, the unused one is a known secret
+            assert core.SECRETS.scrub(f"a careless line: {seen[-1]}") == "a careless line: ***"
+        seen.append([pasted, PASSWORD][len(seen)])
+        return seen[-1]
+
+    r = _real_run(go, real_like, getpw=getpw)
+    assert r.code == 0 and seen == [pasted, PASSWORD]
+    assert r.step(3) == "PASS" and len(fake.broker().init_calls) == 2      # the login and the reconnect: no refused try
+    (said,) = [ln for ln in r.err.splitlines() if "control character" in ln]
+    assert "was NOT used" in said and "Ctrl+V does not paste into this prompt" in said
+    assert "type the password, or paste it with the right mouse button" in said and said.endswith("(2 of 3).")
+    assert not re.search(r"\d", said.replace("(2 of 3)", ""))    # no length, no position, no character code
+    for text in (r.out, r.err):
+        for part in (pasted, "Kp4-typed-then", "-pasted-TAIL", "\x16", PASSWORD, login):
+            assert part not in text
+    for path in files_under(r.work):
+        data = path.read_bytes()
+        assert b"Kp4-typed-then" not in data and b"-pasted-TAIL" not in data and PASSWORD.encode() not in data, path
+    assert core.SECRETS.scrub(pasted) == pasted                 # forgotten when the run is over, as the real one is
+
+
+def test_three_passwords_with_a_control_character_refuse_the_run_and_start_nothing(go, real_like):
+    mod, box, template = real_like
+    typed = ["\x16", "Zq8-almost" + "\x7f", "\tZq8-tabbed-in"]
+    seen: list[str] = []
+
+    def getpw(prompt):
+        seen.append(typed[len(seen)])
+        return seen[-1]
+
+    r = _real_run(go, real_like, getpw=getpw)
+    assert r.code == 2 and seen == typed and r.out == ""
+    assert "REFUSED - the password held a control character 3 times" in r.err and "right mouse button" in r.err
+    assert "Nothing was started and nothing was sent." in r.err and r.err.count("It is asked again") == 2
+    assert fake.broker().init_calls == [] and box.stopped == [] and not r.work.exists()
+    for part in ("Zq8-almost", "Zq8-tabbed-in", "\x16", "\x7f", "\t"):
+        assert part not in r.err
+    assert all(core.SECRETS.scrub(t) == t for t in typed)
+    # a password that is only odd is not a control character: it is used as it was typed
+    assert accept.has_control_character("\x16") and accept.has_control_character("a\x00b")
+    assert accept.has_control_character("a\x1fb") and accept.has_control_character("ab\x7f")
+    assert not accept.has_control_character("pä ss-wörd €~!\u00a0") and not accept.has_control_character("")
+    # Ctrl+C or a closed input at the second prompt: refused, and the unused one is forgotten
+    def gone(prompt):
+        if seen[-1] == "Zq8-first" + "\x16":
+            raise EOFError
+        seen.append("Zq8-first" + "\x16")
+        return seen[-1]
+
+    r = _real_run(go, real_like, getpw=gone)
+    assert r.code == 2 and "no login or password was typed" in r.err and "Zq8-first" not in r.err
+    assert core.SECRETS.scrub("Zq8-first" + "\x16") == "Zq8-first" + "\x16"
 
 
 # --- small parts ------------------------------------------------------------------------------------------------------

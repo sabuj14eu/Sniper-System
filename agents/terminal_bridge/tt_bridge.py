@@ -59,6 +59,15 @@ EXIT_UNAUTHORIZED = 41
 EXIT_REFUSED = 42
 MARKER = ".signalmesh_tt_account"   # written into every terminal folder this bridge made; only those are ever removed
 DPAPI_HEADER = b"SMTT-DPAPI1\n"
+# The programs a terminal starts from ITS OWN folder, beside terminal64.exe. They are ended with it, each by its whole
+# path (the environment variable that carries the path, the file name). A process whose path Windows does not tell
+# (`$_.Path` empty) is never matched.
+STOP_BESIDE = (("TT_BRIDGE_KILL_EDITOR", "MetaEditor64.exe"), ("TT_BRIDGE_KILL_TESTER", "metatester64.exe"))
+STOP_SCRIPT = ("Get-Process -Name terminal64,MetaEditor64,metatester64 -ErrorAction SilentlyContinue | "
+               "Where-Object { $_.Path -and (($_.Path -eq $env:TT_BRIDGE_KILL_PATH) -or "
+               "($_.Path -eq $env:TT_BRIDGE_KILL_EDITOR) -or ($_.Path -eq $env:TT_BRIDGE_KILL_TESTER)) } | "
+               "Stop-Process -Force")
+REMOVING = "removing"               # written into the marker when a wipe begins: what is left is not a terminal
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 
 DEFAULTS: dict[str, Any] = {
@@ -293,23 +302,29 @@ def account_key(account_id: Any) -> str:
     return str(int(text))
 
 
-def stop_terminal_process(exe: Path, terminals_dir: Path) -> None:
-    """Best effort (Windows only): end the terminal64.exe whose path is EXACTLY `exe`, and only inside our folder.
+def stop_terminal_process(exe: Path, terminals_dir: Path, run: Callable[..., Any] = subprocess.run,
+                          windows: bool | None = None) -> None:
+    """Best effort (Windows only): end the programs of ONE terminal folder of ours, each by its whole path.
 
-    `mt5.shutdown()` closes the Python link; it does not close the terminal, which would stay logged in. The match
-    is on the full executable path, so another MetaTrader on this box cannot be touched by it.
+    `mt5.shutdown()` closes the Python link; it does not close the terminal, which would stay logged in. A terminal
+    also starts `MetaEditor64.exe` from its own folder, and that one keeps the folder locked after the terminal is
+    gone (seen 29 Dec 2026: the wipe could not finish). So three programs are ended: `terminal64.exe` at EXACTLY
+    `exe`, and the editor and the tester that lie beside it in the same folder. The match is on the full executable
+    path, never on a name alone, so another MetaTrader on this box cannot be touched by it. The paths travel in
+    environment variables: nothing of a path is ever part of the script text.
     """
-    if os.name != "nt":
+    if not (os.name == "nt" if windows is None else windows):
         return
     try:
         real = ensure_inside(exe, terminals_dir)
     except PathRefused:
         return
-    script = ("Get-Process -Name terminal64 -ErrorAction SilentlyContinue | "
-              "Where-Object { $_.Path -eq $env:TT_BRIDGE_KILL_PATH } | Stop-Process -Force")
+    env = {**os.environ, "TT_BRIDGE_KILL_PATH": str(real)}
+    for variable, program in STOP_BESIDE:
+        env[variable] = str(real.parent / program)
     try:
-        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-                       env={**os.environ, "TT_BRIDGE_KILL_PATH": str(real)}, capture_output=True, timeout=30)
+        run(["powershell", "-NoProfile", "-NonInteractive", "-Command", STOP_SCRIPT], env=env, capture_output=True,
+            timeout=30)
     except Exception as exc:
         log.warning("could not stop the terminal at %s (%s)", real, type(exc).__name__)
 
@@ -435,6 +450,13 @@ class Supervisor:
         aid = account_key(account_id)
         folder = self.cfg.terminals_dir / aid
         exe = folder / TERMINAL_EXE
+        if self._half_removed(folder, aid):
+            # A wipe began here and could not finish (a file was in use). What is left is not a terminal, even when
+            # terminal64.exe is still in it: the wipe is finished first and the copy is made new, or nothing starts.
+            self._wipe(aid)
+            if folder.exists():
+                raise NoTerminal("the terminal folder of an earlier login is still being removed (files in use); "
+                                 "it is tried again")
         if not folder.exists():
             template_exe = self.cfg.template_dir / TERMINAL_EXE
             if not self.simulated and not template_exe.exists():
@@ -462,20 +484,90 @@ class Supervisor:
         except PathRefused as exc:
             raise NoTerminal(str(exc)) from None
 
+    @staticmethod
+    def _half_removed(folder: Path, aid: str) -> bool:
+        """True when the folder carries this bridge's marker and the marker does not say "whole".
+
+        `prepare_terminal` writes the account id into the marker; `_wipe` writes REMOVING beside it before it removes
+        the first file. A marker that cannot be read is NOT KNOWN, and NOT KNOWN is not "whole".
+        """
+        marker = folder / MARKER
+        if not marker.is_file():
+            return False
+        try:
+            return marker.read_text(encoding="utf-8", errors="replace").strip() != aid
+        except OSError:
+            return True
+
+    @staticmethod
+    def _mark_removing(marker: Path, aid: str) -> None:
+        """Say in the marker that a wipe has begun. Never through a link: a write must stay inside our folder."""
+        if marker.is_symlink():
+            return
+        try:
+            marker.write_text(f"{aid} {REMOVING}", encoding="utf-8")
+        except OSError:
+            pass                                 # the wipe still runs: a saved login must not stay for this
+
+    @staticmethod
+    def _remove_all_but_marker(folder: Path) -> list[str]:
+        """Remove everything in `folder` except the marker. Returns the names that are still there (the marker not
+        counted); an empty list means only the marker is left. A link is removed as a link, never followed."""
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            return ["(the folder cannot be listed)"]
+        for name in names:
+            if name == MARKER:
+                continue
+            path = os.path.join(folder, name)
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path, ignore_errors=True)
+            if os.path.lexists(path):
+                try:
+                    os.unlink(path)              # a file, a link, or what rmtree would not take as a tree
+                except OSError:
+                    pass
+        try:
+            return [name for name in sorted(os.listdir(folder)) if name != MARKER]
+        except OSError:
+            return ["(the folder cannot be listed)"]
+
     def _wipe(self, aid: str) -> None:
         """Remove a terminal folder THIS bridge made (it carries the marker). MetaTrader keeps the login it was
-        given inside its own data folder; a disconnected or revoked account must not leave that behind."""
+        given inside its own data folder; a disconnected or revoked account must not leave that behind.
+
+        THE MARKER GOES LAST. A file that is still in use cannot be removed on Windows. If the marker went with the
+        rest, the folder that is left would no longer be ours to remove: no later wipe would touch it, and it would
+        be taken for somebody else's or for a terminal (29 Dec 2026). So everything else is removed first; only when
+        nothing but the marker is left do the marker and the folder go. Until then the marker stays and says
+        REMOVING, and the next wipe goes on where this one stopped.
+        """
         folder = self.cfg.terminals_dir / aid
-        if not aid.isdigit() or not (folder / MARKER).is_file():
+        marker = folder / MARKER
+        if not aid.isdigit() or not marker.is_file():
             return
         try:
             ensure_inside(folder / TERMINAL_EXE, self.cfg.terminals_dir)
         except PathRefused:
             return
         self.stop_terminal(folder / TERMINAL_EXE, self.cfg.terminals_dir)
-        shutil.rmtree(folder, ignore_errors=True)
+        self._mark_removing(marker, aid)
+        left = self._remove_all_but_marker(folder)
+        if not left:
+            try:
+                marker.unlink()
+                folder.rmdir()
+            except OSError:
+                pass
+            if folder.exists() and not os.path.lexists(marker):
+                # The folder itself is still held (or something new appeared in it). It stays ours to remove.
+                self._mark_removing(marker, aid)
         if folder.exists():
-            log.warning("account %s: the terminal folder could not be removed yet (files in use); tried again later", aid)
+            # Names only, of what lies directly in OUR folder: which program holds it is the first thing asked.
+            still = ", ".join(left[:3]) + (" ..." if len(left) > 3 else "") if left else "the folder itself"
+            log.warning("account %s: the terminal folder could not be removed yet (files in use); tried again later"
+                        " - still there: %s", aid, still)
         else:
             log.info("account %s: terminal folder removed", aid)
 
