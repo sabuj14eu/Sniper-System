@@ -2763,3 +2763,61 @@ Read (2026-12-29 22:49 UTC), and what was done with it:
   words "both OFF is correct after this update" were true only because nobody had switched one on.
 - **Next: account login in the terminal, view only.** Step 1 is his click on the Account Manager page.
 
+### His paste of the Account Manager page after step 1 (29 Dec 2026, the page's own clock 23:04:20 UTC) — the page switch is ON
+
+Step 1 was a click, not a command: "Switch the terminal ON" on the Account Manager page. His paste, word for word:
+
+```
+Account Manager
+Connect a broker account to the SignalMesh Trading Terminal, and see what the broker and the execution service say about it.
+
+Trading Terminal ON
+Order sending OFF
+admin
+Switch the terminal OFF
+Switch order sending ON
+Read 23:04:20 UTC (server clock) · read again every 3 seconds
+Accounts
+BROKER SAYS is read from the broker after login. It, and not the label you chose, decides what the terminal allows.
+
+Account	Server · login	Broker says · you said	Connection	Last sync	Execution service · password	Actions
+No account is connected yet. Use "Connect an account" below.
+Connect an account
+The password is locked in this browser before anything is sent. This website never receives it in a form it can read.
+
+No execution service is enrolled and confirmed yet, so nothing can hold a password. An admin enrols one below.
+```
+
+Read back: **`Trading Terminal ON`, `Order sending OFF`**, read by the page at 23:04:20 UTC of the server's clock. No
+account, no execution service: correct, nothing has been enrolled. No `SIMULATED` mark in his paste: no simulated
+service is enrolled on the box. The audit-log row of the switch: NOT SEEN (not asked for). The paste ends at the
+line about the execution service; the rest of the page is NOT SEEN.
+
+## BLOCK W-TT12 — Windows, WRITES config.json AND bridge_key.pem (filed 2026-12-29 23:06 UTC; against his page paste of 23:04 UTC)
+
+One paste. Step 2 of the account login: the execution service makes its settings file and its OWN key and prints
+the key's fingerprint, which the Account Manager page will be compared with. (1) Looks: the two program files in
+`C:\SignalMeshTerminal\bridge` are the files of 5.308 (the hashes of his U19 paste), whether `config.json`,
+`bridge_key.pem` or `token.txt` are already there, how many terminals run, whether the stop file is there.
+(2) Only when both files match: `python tt_bridge.py init --platform https://app.signalmesh.dev --name windows-box-1`
+(the program's own command; it keeps a settings file or a key that is already there and never replaces one).
+(3) Prints `config.json`. (4) Prints the fingerprint. It starts no service and no MetaTrader, stops nothing,
+installs nothing, removes nothing, and sends nothing to the platform; it asks for no account, password or token.
+**Correct output:** two `True`; `False False False` on a first run; `wrote ...config.json`; `wrote
+...bridge_key.pem:` with HOW the key is protected (DPAPI, or plain with narrowed permissions when pywin32 is not
+there); a fingerprint of eight groups of four; `init ended with code 0`; the settings with the platform's address
+and `max_lot 1.0`; the same fingerprint again with its full form; `True`, then `False`.
+**What it hides:** it prints the fingerprint, never the key; it does not show who may read `bridge_key.pem` beyond
+the program's own sentence; it does not try whether the platform can be reached (the service does that when it
+starts); `Set-Location` leaves his window in the bridge folder; a Python package that is missing shows as Python's
+own error and `init ended with code 1`.
+**Tried on a stand-in** (PowerShell 7.4.6 with the real `tt_bridge.py`; Windows PowerShell 5.1 NOT tried; the
+key's protection on Windows NOT tried: the stand-in is not Windows): a first run (the two files and two empty
+folders appear, nothing else changes); a second run (both kept, the same fingerprint, nothing changes); a program
+file of another release and a missing program file (REFUSED, nothing written); a terminal of ours running beside a
+bot's (counted, not touched); no Python (the error shows, nothing written).
+
+```
+"== W-TT12: the execution service makes its settings file and its own key, and prints the key's fingerprint (WRITES config.json, bridge_key.pem and two empty folders in C:\SignalMeshTerminal\bridge; starts no service and no MetaTrader, stops nothing, sends nothing to the platform; no account, no password, no token) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $root='c:\signalmeshterminal\'; $list=@(@('tt_bridge.py','fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029'),@('tt_bridge_core.py','efeeccae29874858d27e9dcd79cb8251cf35dea58752ecaac729622f524f83b3')); '-- 1 what is there before anything is written --'; $bad=@(); foreach($e in $list){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of 5.308: '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of 5.308 ('+$g.Substring(0,9)+')' } }; $cf=Join-Path $b 'config.json'; $kf=Join-Path $b 'bridge_key.pem'; $tf=Join-Path $b 'token.txt'; '   config.json already there: '+(Test-Path $cf)+'   bridge_key.pem already there: '+(Test-Path $kf)+'   token.txt already there: '+(Test-Path $tf)+' (False False False on a first run; what is there is kept, never replaced)'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count; '   the stop file C:\brotherbot\GLOBAL_STOP: folder there '+(Test-Path 'C:\brotherbot')+'   file there '+(Test-Path 'C:\brotherbot\GLOBAL_STOP')+' (a file there = the service refuses every new order)'; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 2 NOTHING WAS WRITTEN --' } else { '-- 2 init (the program''s own words) --'; Set-Location $b; python tt_bridge.py init --platform https://app.signalmesh.dev --name windows-box-1; '   init ended with code '+$LASTEXITCODE; '-- 3 config.json as it is now (it holds no password, no token and no key) --'; if(Test-Path $cf){ Get-Content $cf | ForEach-Object { '   '+$_ } } else { '   config.json is NOT THERE' }; '-- 4 the fingerprint of this service''s key (not a secret: it is compared with the Account Manager page later) --'; python tt_bridge.py fingerprint; '   bridge_key.pem there: '+(Test-Path $kf)+'   token.txt there: '+(Test-Path $tf)+' (True, then False: no token yet)' }; "== W-TT12 done =="
+```
+
