@@ -1,7 +1,7 @@
 ## 5.307 — TRADING TERMINAL, the Windows side only: three faults the first REAL MetaTrader runs found (29 Dec 2026) · no page, no table, no switch changes
 
 **MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting. Two files of `agents/terminal_bridge/` change, so
-their sha256 change: `tt_accept.py` `72e3ec605185d5a5ef80a41c3ba9bafd1e589d3d6cd690254db633b94767f4e6`, `tt_bridge.py` `fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029`. The Windows box
+their sha256 change: `tt_accept.py` `6d5520ed4558f75f2e3897b7ad4123bfd103a4c813f207be35f3fb5da056f310`, `tt_bridge.py` `fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029`. The Windows box
 holds the 5.306 files until it fetches again (a block of its own, after the Linux box is updated). Both switches stay OFF.
 
 Found by his three REAL runs of `tt_accept.py` (records in `docs/TRADING_TERMINAL_ACCEPTANCE.md` section 3 and in the
@@ -23,7 +23,15 @@ blocks record). **None of the three fixes has run on Windows: the tests simulate
    character. A password holding a control character is not used and is asked again (three times, then the run is
    refused before anything is started). Nothing of it is printed: no length, no character.
 
-Tests: 13 new in `tests/test_tt_bridge_5306.py` and `tests/test_tt_accept_5306.py` (they fail on the 5.306 code).
+4. **Added after his run with 52901228 (18:50 UTC), before 5.307 went anywhere:** that login, known to work, was
+   refused exactly like the other account's, so the journal is the only witness left — and MetaTrader writes its
+   journal when it CLOSES; ended by force it may write nothing. After a refused login the tool now ASKS its own
+   terminal to close (a window message to the process at exactly our path, up to 12 s), then ends it the production
+   way, then reads the journal; R3 says whether it closed by itself. When no line names a reason, the last lines of
+   any kind are shown. A terminal with a dialog open may not close by itself: then the report says so.
+
+Tests: 15 new in `tests/test_tt_bridge_5306.py` and `tests/test_tt_accept_5306.py` (they fail on the 5.306 code). The
+two PowerShell texts were run in PowerShell 7 (they parse and run; no Windows, no MetaTrader there).
 NOT changed and named: the stop does not wait for the processes to end (the retries do); R5's process count still
 counts `terminal64.exe` only. Written by a second pass of this window and read line by line before it was taken in.
 

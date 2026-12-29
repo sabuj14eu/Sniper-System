@@ -1954,3 +1954,26 @@ end-of-input or to Ctrl+C at the prompt (`except (EOFError, KeyboardInterrupt)`)
 pressed, is NOT KNOWN. Nothing was copied or started, so there is no new leftover. The login of 52901228 is still
 NOT tried. Next: W-TT7 again; the password by the right mouse button, or typed by hand if that does not paste.
 
+### His second W-TT7 paste (Windows box, 29 Dec 2026 18:50:31; the run 18:50:56 to 18:51:58 UTC) — 52901228 REFUSED TOO
+
+```
+-- 2 the leftover folder is not there: nothing to remove --
+R1 environment: PASS
+R2 own terminal: NOT KNOWN — copied ... 581 files, 267.5 MB, 3.7 s; initialize: 1 attempt(s); FALSE in 8.9 s
+R3 authentication: FAIL — login 52901228 was REFUSED: initialize failed: (-6, 'Terminal: Authorization failed')
+R4 R5 R6 R7: NOT RUN          R8 secrets: PASS — password hits: 0 (16 files)
+initialize calls: 1 (the copy)     NOT REMOVED (files in use?)     order_send that reached the terminal: 0
+== ACCEPT done: 2 PASS, 1 FAIL, 4 NOT RUN, 1 NOT KNOWN — REAL MT5 ==
+```
+
+With it: "Maybe need to think something else sir". Read back (2026-12-29 18:59 UTC). He is right. **An account that v18 trades every
+day is refused in 8.9 s exactly as the new one was in 8.5 and 9.2 s.** So "the other demo account is broken" does not
+explain it; what the two share is this tool's fresh terminal copy (or a password that did not arrive, twice: it
+cannot be excluded from here). What differs from a terminal that works: the copy has never been started before
+(every copy starts MetaEditor, his first run showed a window asking for a server), it is portable, and its
+`servers.dat` is the installer's of April. **Which of these it is, is NOT KNOWN, and no fix is handed on a guess.**
+MetaTrader's journal says it. 5.306 deletes the journal; 5.307 reads it — and, added now, asks the terminal to
+close first, because a terminal ended by force may never write it. This window's own shortcut is on the list of
+suspects: block W-TT4 made the template by copy and left out "start it once by hand", which the README asks for.
+Next: his "merge" for 234 (5.307), the Linux update, then ONE Windows paste that fetches 5.307 and runs the test.
+

@@ -237,6 +237,42 @@ def readable_server_names(config_dir: Path, typed: str) -> list[str] | None:
     return sorted(found)[:12]
 
 
+# --- asking OUR terminal to close (only after a refused login, so that it writes its journal) --------------------------
+POLITE_CLOSE_WAIT_S = 12
+POLITE_CLOSE_SCRIPT = (
+    "$p=@(Get-Process -Name terminal64 -ErrorAction SilentlyContinue | "
+    "Where-Object { $_.Path -and ($_.Path -eq $env:TT_ACCEPT_CLOSE_PATH) }); "
+    "foreach($x in $p){ [void]$x.CloseMainWindow() }; $n=0; "
+    "while($n -lt " + str(POLITE_CLOSE_WAIT_S * 2) + " -and @($p | Where-Object { -not $_.HasExited }).Count){ "
+    "Start-Sleep -Milliseconds 500; $n++ }; @($p | Where-Object { -not $_.HasExited }).Count")
+
+
+def close_terminal_politely(exe: Path, terminals_dir: Path, run: Callable[..., Any] = subprocess.run,
+                            windows: bool | None = None) -> int | None:
+    """Ask the terminal64.exe at EXACTLY `exe` to close itself and wait a little. Returns how many still run
+    (0 = it closed), or None = NOT KNOWN.
+
+    MetaTrader keeps its journal in memory and writes it to the file when it closes; a terminal that is ended by
+    force may never write why it refused a login (seen 29 Dec 2026: four refusals and not one reason). So after a
+    refused login it is ASKED first (a window message, as if its window were closed), and only then ended the
+    production way. The same rule as everywhere: only inside our own folder, matched on the whole path, the path in
+    an environment variable. A terminal that shows a dialog may not answer; the forced end follows in any case.
+    """
+    if not (os.name == "nt" if windows is None else windows):
+        return None
+    try:
+        real = ensure_inside(exe, terminals_dir)
+    except PathRefused:
+        return None
+    try:
+        done = run(["powershell", "-NoProfile", "-NonInteractive", "-Command", POLITE_CLOSE_SCRIPT],
+                   env={**os.environ, "TT_ACCEPT_CLOSE_PATH": str(real)}, capture_output=True,
+                   timeout=POLITE_CLOSE_WAIT_S + 30, text=True)
+        return int(str(done.stdout).strip().splitlines()[-1])
+    except Exception:
+        return None
+
+
 # --- MetaTrader's own journal (read only when a login was refused) ----------------------------------------------------
 _JOURNAL_NAME = re.compile(r"\d{8}\.log", re.IGNORECASE)                 # logs\YYYYMMDD.log, one file a day
 _JOURNAL_WORDS = re.compile(r"authoriz|login|connect|server|failed|invalid", re.IGNORECASE)
@@ -276,7 +312,7 @@ def _journal_new_text(path: Path, base: int) -> str:
     return text.split("\n", 1)[1] if cut and "\n" in text else text
 
 
-def journal_lines(logs_dir: Path, base: dict[str, int]) -> tuple[list[str] | None, int, str]:
+def journal_lines(logs_dir: Path, base: dict[str, int], every: bool = False) -> tuple[list[str] | None, int, str]:
     """(the last JOURNAL_LINES new lines that say why a login may have failed, how many new lines there were, a
     reason). The list is None when it is NOT KNOWN: no journal file, or one that could not be read. The lines are
     RAW here: the caller takes the password, the login and every long number out before one is printed."""
@@ -295,7 +331,7 @@ def journal_lines(logs_dir: Path, base: dict[str, int]) -> tuple[list[str] | Non
         except OSError as exc:
             return None, 0, f"the journal file could not be read ({type(exc).__name__})"
         new.extend(line.strip() for line in text.splitlines() if line.strip())
-    return [line for line in new if _JOURNAL_WORDS.search(line)][-JOURNAL_LINES:], len(new), ""
+    return [line for line in new if every or _JOURNAL_WORDS.search(line)][-JOURNAL_LINES:], len(new), ""
 
 
 def has_control_character(text: str) -> bool:
@@ -545,6 +581,7 @@ class Acceptance:
                  wall: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep,
                  stop_terminal: Callable[[Path, Path], None] | None = None,
                  process_count: Callable[[Path, Path], int | None] | None = None,
+                 polite_close: Callable[[Path, Path], int | None] | None = None,
                  box_stop_file: str | os.PathLike | None = None, started: float | None = None,
                  first_line_printed: bool = False) -> None:
         self.args = args
@@ -560,6 +597,9 @@ class Acceptance:
         self.clock, self.wallclock, self.sleep = clock, wall, sleep
         self.stop_terminal = stop_terminal or bridge.stop_terminal_process
         self.process_count = process_count or terminal_process_count
+        self.polite_close = polite_close or close_terminal_politely
+        self._polite_left: int | None = None
+        self._polite_asked = False
         self.box_stop_file = str(box_stop_file or bridge.DEFAULTS["global_stop_file"])
         self.symbol = str(args.symbol)
         self.started = wall() if started is None else started
@@ -977,6 +1017,10 @@ class Acceptance:
             st.add(f"MetaTrader's own journal: {NOT_KNOWN} - there is no terminal copy")
             return
         logs = self.exe.parent / "logs"
+        if self._polite_asked:
+            how = {0: "it closed by itself", None: f"whether it closed is {NOT_KNOWN}"}.get(
+                self._polite_left, "it did NOT close by itself (a dialog may have been open)")
+            st.add(f"the terminal copy was asked to close before it was ended, so that it writes its journal: {how}")
         found, new, why = journal_lines(logs, self._journal_base)
         for _ in range(2):                       # a terminal that was just ended may hold its file a moment longer
             if found is not None or "could not be read" not in why:
@@ -991,6 +1035,11 @@ class Acceptance:
         if not found:
             st.add(f"{head}; no such line (none mentions {words}). Why the login was refused is {NOT_KNOWN} from the "
                    f"journal. MetaTrader may write its journal file late, so this does not say that nothing happened.")
+            last, _, _ = journal_lines(logs, self._journal_base, every=True)
+            if last:
+                st.add(f"its last {len(last)} new line(s) of any kind:", 2)
+                for line in last:
+                    st.add(_DIGIT_RUN.sub("*****", self.scrub.free(line, limit=4000))[:JOURNAL_LINE_MAX], 3)
             return
         st.add(f"{head}; the last {len(found)} that mention {words}:")
         for line in found:
@@ -1817,6 +1866,12 @@ class Acceptance:
             pass
         if self.worker is not None and not self.worker.ended:
             self.worker.end("the acceptance run is over")
+        if self._login_refused and not self.sim and self.exe is not None:
+            try:                                 # asked to close first: a terminal ended by force may not write
+                self._polite_asked = True        # its journal, and the journal is what says why
+                self._polite_left = self.polite_close(self.exe, self.tdir)
+            except Exception:
+                self._polite_left = None
         try:
             self._end_terminal()
         except Exception:
@@ -1960,6 +2015,7 @@ def main(argv: list[str] | None = None, *, mt5: Any = None, ask: Callable[[str],
          clock: Callable[[], float] = time.monotonic, wall: Callable[[], float] = time.time,
          sleep: Callable[[float], None] = time.sleep, stop_terminal: Callable[[Path, Path], None] | None = None,
          process_count: Callable[[Path, Path], int | None] | None = None,
+         polite_close: Callable[[Path, Path], int | None] | None = None,
          box_stop_file: str | os.PathLike | None = None) -> int:
     out, err = out or sys.stdout, err or sys.stderr
     for stream in (out, err):
@@ -2047,7 +2103,8 @@ def main(argv: list[str] | None = None, *, mt5: Any = None, ask: Callable[[str],
     out.flush()
     run = Acceptance(args=args, mt5=mt5, login=login, password=password, template=template, work=work, ask=ask,
                      out=out, err=err, clock=clock, wall=wall, sleep=sleep, stop_terminal=stop_terminal,
-                     process_count=process_count, box_stop_file=box_stop_file, started=started,
+                     process_count=process_count, polite_close=polite_close, box_stop_file=box_stop_file,
+                     started=started,
                      first_line_printed=True)
     del password
     for text in rejected:

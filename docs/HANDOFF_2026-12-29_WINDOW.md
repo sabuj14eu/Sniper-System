@@ -187,4 +187,8 @@ His words: "Sir half work not good. please finish professionally without errors.
   nothing promised that was not read to the end.
 - **After a PASS of R1 to R5 and R8:** `--orders` needs a demo account of its OWN that works (not a bot account);
   5.307 to both boxes on his "merge"; then the service, then the switches, each on his word. Pull request 83 last.
+- **2026-12-29 18:59 UTC: 52901228 REFUSED TOO (18:51 UTC, 8.9 s, `-6`).** The suspect is now the tool's fresh terminal copy (never
+  started, portable, April `servers.dat`) — or the password entry; NOT KNOWN. 5.307 gained a fourth change: the
+  terminal is asked to close before the journal is read. `tt_accept.py` has a new hash (CHANGELOG). Next is his
+  "merge", U-block, ONE Windows paste (fetch + run). No guess-fix before the journal lines are read.
 

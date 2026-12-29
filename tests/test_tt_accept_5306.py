@@ -826,7 +826,12 @@ def test_real_mode_takes_no_login_or_password_from_the_command_line(go, real_lik
     options = {a for action in accept.build_parser()._actions for a in action.option_strings}
     assert not {o for o in options if "pass" in o or "login" in o} - {"--sim-login", "--sim-password", "--wrong-password"}
     source = (BRIDGE_DIR / "tt_accept.py").read_text(encoding="utf-8")
-    assert "os.environ.get(\"COMPUTERNAME\"" in source and source.count("os.environ") == 2     # never a credential
+    # The environment is touched in three places and none reads a credential: the PC's name (to hide it), and twice
+    # the environment handed on to PowerShell with ONE path of our own folder added (the process count, and since
+    # 5.307 the request to close our own terminal). A fourth use must be named here before it is written.
+    assert "os.environ.get(\"COMPUTERNAME\"" in source and source.count("os.environ") == 3
+    assert source.count("{**os.environ, \"TT_BRIDGE_KILL_PATH\": str(real)}") == 1
+    assert source.count("{**os.environ, \"TT_ACCEPT_CLOSE_PATH\": str(real)}") == 1
 
 
 def test_real_mode_refuses_a_template_that_is_running_or_missing(go, real_like, tmp_path):
@@ -973,7 +978,9 @@ def test_a_refused_login_with_no_journal_says_not_known_and_no_such_line_plainly
     assert "Why the login was refused is NOT KNOWN from the journal" in r.body(3)
     _writes_a_journal(mod, ["LF\t0\t17:34:05.101\tTerminal\tMetaTrader 5 x64 build 4755 started"])
     r = _real_run(go, real_like)
-    assert "1 new line(s) since the copy was made; no such line" in r.body(3) and "build 4755" not in r.out
+    assert "1 new line(s) since the copy was made; no such line" in r.body(3)
+    # none says why, so the last lines of ANY kind are shown: a journal that says nothing about the login is a fact too
+    assert "its last 1 new line(s) of any kind:" in r.body(3) and "build 4755 started" in r.body(3)
     # (d) the journal is there and cannot be read: tried again twice, then NOT KNOWN with the kind of the error
     def held(path, base):
         raise PermissionError(13, "in use")
@@ -988,6 +995,85 @@ def test_a_refused_login_with_no_journal_says_not_known_and_no_such_line_plainly
     mod2 = named_like_the_real_package()
     r = _real_run(go, (mod2, Box(mod2), template))
     assert r.step(3) == "PASS" and "journal" not in r.body(3)
+
+
+def test_after_a_refused_login_the_terminal_is_asked_to_close_before_it_is_ended_and_before_the_journal_is_read(
+        go, real_like):
+    """MetaTrader writes its journal when it closes. Ended by force it may write nothing (29 Dec 2026: four refusals,
+    no reason). So the order is: ask it to close, end it the production way, read the journal, remove the copy."""
+    mod, box, template = real_like
+    login = str(fake.broker().login)
+    order: list[str] = []
+    stop = box.stop
+
+    def polite(exe, base):
+        order.append("asked")
+        assert Path(exe) == Path(base) / "1" / "terminal64.exe"            # our own copy, nothing else
+        logs = Path(exe).parent / "logs"
+        logs.mkdir(exist_ok=True)
+        with open(logs / DAY_LOG, "ab") as fh:                             # the journal reaches the file only now
+            fh.write(_utf16(f"KP\t0\t18:51:09.000\tNetwork\t'{login}': authorization on {REAL_SERVER} failed (Invalid account)"))
+        return 0
+
+    def stopping(exe, base):
+        order.append("ended")
+        return stop(exe, base)
+
+    box.stop = stopping
+    fake.broker().password = "the-broker-has-another-one"
+    r = _real_run(go, real_like, polite_close=polite)
+    body = r.body(3)
+    assert r.step(3) == "FAIL" and order[0] == "asked" and "ended" in order[1:]
+    assert order.count("asked") == 1
+    assert "was asked to close before it was ended, so that it writes its journal: it closed by itself" in body
+    assert f"authorization on {REAL_SERVER} failed (Invalid account)" in body and login not in r.out
+    assert not (r.work / "accounts" / "1").exists()
+    # it did not close (a dialog was open), or it cannot be told: said as it is, and the forced end still follows
+    for answer, words in ((1, "it did NOT close by itself (a dialog may have been open)"),
+                          (None, "whether it closed is NOT KNOWN")):
+        order.clear()
+        r = _real_run(go, real_like, polite_close=lambda exe, base, a=answer: order.append("asked") or a)
+        assert words in r.body(3) and r.step(3) == "FAIL" and "ended" in order
+    # a polite close that raises changes nothing else
+    def broken(exe, base):
+        raise OSError("no powershell")
+
+    r = _real_run(go, real_like, polite_close=broken)
+    assert "whether it closed is NOT KNOWN" in r.body(3) and r.step(3) == "FAIL" and r.step(8) == "PASS"
+    # an accepted login asks nobody to close
+    fake.reset(password=PASSWORD)
+    mod2 = named_like_the_real_package()
+    order.clear()
+    r = _real_run(go, (mod2, Box(mod2), template), polite_close=lambda exe, base: order.append("asked") or 0)
+    assert r.step(3) == "PASS" and order == [] and "asked to close" not in r.out
+
+
+def test_the_polite_close_names_one_program_by_its_whole_path_and_only_inside_our_folder(tmp_path):
+    script = accept.POLITE_CLOSE_SCRIPT
+    assert "Get-Process -Name terminal64 " in script and "$_.Path -eq $env:TT_ACCEPT_CLOSE_PATH" in script
+    assert "CloseMainWindow()" in script and "Stop-Process" not in script and "Kill" not in script
+    assert ":\\" not in script and "SignalMesh" not in script and "MT5_" not in script      # no path in the text
+    base = tmp_path / "accounts"
+    exe = base / "1" / "terminal64.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_text("MZ")
+    calls: list = []
+
+    def run(argv, env=None, **kw):
+        calls.append((argv, env))
+        return types.SimpleNamespace(stdout="\n0\n")
+
+    assert accept.close_terminal_politely(exe, base, run=run, windows=False) is None and calls == []    # not Windows
+    assert accept.close_terminal_politely(exe, base, run=run, windows=True) == 0
+    argv, env = calls[0]
+    assert argv[:4] == ["powershell", "-NoProfile", "-NonInteractive", "-Command"] and argv[4] == script
+    assert env["TT_ACCEPT_CLOSE_PATH"] == str(exe.resolve())
+    outside = tmp_path / "MT5_other" / "terminal64.exe"
+    outside.parent.mkdir()
+    outside.write_text("MZ")
+    assert accept.close_terminal_politely(outside, base, run=run, windows=True) is None and len(calls) == 1
+    assert accept.close_terminal_politely(exe, base, windows=True,
+                                          run=lambda *a, **k: types.SimpleNamespace(stdout="not a number")) is None
 
 
 def test_a_refused_login_on_the_made_up_broker_says_there_is_no_journal(go):

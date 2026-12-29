@@ -1,7 +1,7 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-29 18:46 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-29 18:59 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
@@ -13,8 +13,8 @@ A document says what was true when it was written; only a paste of the same hour
 - Windows box: `C:\SignalMeshTerminal\mt5_template` is a copy of the untouched install in
   `C:\Program Files\MetaTrader 5 IC Markets EU` (W-TT4 paste: 579 files, no account file, no Expert Advisor chart).
   Its `[Experts]` lines were written from that install's settings; whether MetaTrader takes them is NOT KNOWN.
-- **REAL runs, 29 Dec (read-only):** no login accepted. 3 refused on a new demo account (`-6`; his own MetaTrader
-  shows no balance for it either), the others stopped on the leftover — also the one with 52901228: NOT tried yet.
+- **REAL runs, 29 Dec (read-only):** NO login accepted. Four refused in about 9 s (`-6`): three on a new demo
+  account, one on 52901228, which v18 trades daily. So the suspect is the tool's FRESH COPY, not an account.
 - No service is installed on Windows. Nothing of the Trading Terminal can trade.
 
 ## 2. What is NOT done
@@ -30,9 +30,9 @@ A document says what was true when it was written; only a paste of the same hour
 
 ## 3. The next step, and the order after it
 
-1. HE pastes block W-TT7 (blocks record) on the Windows box: it clears the leftover and starts the READ-ONLY test;
-   he types login 52901228 (his word, 29 Dec) and the password by the right mouse button. Never `--orders` on a bot
-   account. With the 5.306 tool EVERY run needs this clean-up first. You fill section 3 from the report only.
+1. 5.307 to the boxes (his "merge", a U-block after a fresh S0, a Windows fetch block with the NEW hashes), then
+   ONE read-only run with 52901228 (his word): on a refusal R3 now carries MetaTrader's own journal lines. Do NOT
+   hand a fix before those lines are read. With the 5.306 tool every run needs W-TT7's clean-up first.
 2. If R2 says `trade_allowed no`: the tick "Allow algorithmic trading" is made once by hand in the TEMPLATE
    (`terminal64.exe /portable`, no login, Tools > Options > Expert Advisors, close), then step 1 again.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.
