@@ -1836,3 +1836,15 @@ server. No fourth guess is handed as a fix. Asked of him: how the password was e
 message for this account says (platform, server) — never the password. Owed in the tool: the copy's journal lines
 in the report on a refused login; a control character in a password asked again; the `_wipe` fault.
 
+### His answer (2026-12-29 17:42 UTC): the broker's data for the demo account — and the password, in chat
+
+He wrote the account's platform (MT5 Demo), the server (`ICMarketsEU-Demo`), the currency (USD) and the PASSWORD, with
+"do it it is demo account sir. do not worry this password." **The password is not written here or anywhere in this
+repository, and it is put into no block.** This window cannot log in from where it runs (no MetaTrader, no route to
+the broker or to his Windows box), so "do it" is not something it can do; he was told so plainly. He was advised that
+the password is now in a chat record and can be changed after the tests; a demo account, his choice.
+What the answer settles: the platform and the server name are the ones the runs used, so of the three causes of run 3
+the account's own data is the least likely. How the password was entered he did not say. Next: W-TT5 again (the
+leftover), then the same run with the password pasted by the RIGHT MOUSE BUTTON — one variable changed. If that run
+is refused too, the entry is ruled out and what is left is the fresh copy not knowing the server.
+
