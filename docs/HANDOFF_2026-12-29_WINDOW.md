@@ -138,4 +138,9 @@ His words: "Sir half work not good. please finish professionally without errors.
   is NOT KNOWN). Given to him: the choice — the six hand steps, or block W-TT3 (read-only, names only) so that a
   COPY block can be written on facts. A copy must never take `Profiles` (charts with Expert Advisors) or an
   account's `Config` along. Nothing is written until his W-TT3 paste is read.
+- **2026-12-29 16:19 UTC: his W-TT3 paste + "i want completed sir."** The Program Files install is the installer's untouched output
+  (no account, no settings, no MQL5): block **W-TT4** copies it to the template and seeds `[Experts]` from that
+  install's own settings; handed to him. AFTER its paste: the real run in HIS console (`cd C:\SignalMeshTerminal\bridge`,
+  `python tt_accept.py --server <name>`), read-only first. What only he can do: type a demo login and password into
+  that window; open a NEW demo account for `--orders`. Say it plainly each time: "completed" cannot mean that.
 
