@@ -1,7 +1,7 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Written 2026-12-29 16:24 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-29 17:20 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
@@ -13,11 +13,15 @@ A document says what was true when it was written; only a paste of the same hour
 - Windows box: `C:\SignalMeshTerminal\mt5_template` is a copy of the untouched install in
   `C:\Program Files\MetaTrader 5 IC Markets EU` (W-TT4 paste: 579 files, no account file, no Expert Advisor chart).
   Its `[Experts]` lines were written from that install's settings; whether MetaTrader takes them is NOT KNOWN.
+- **First REAL run, 29 Dec 17:13 UTC (read-only, a new demo account):** R1 PASS, R8 PASS, R3 FAIL, R2 NOT KNOWN, the
+  rest NOT RUN, 0 orders. It was run with the placeholder `SERVER-NAME`: the FAIL is this window's, not the broker's.
+  The copy under `C:\SignalMeshTerminal\accept\accounts\1` was left; the tool's next run stops and wipes its own.
 - No service is installed on Windows. Nothing of the Trading Terminal can trade.
 
 ## 2. What is NOT done
 
-- **Every REAL MetaTrader test is NOT RUN** until section 3 of `docs/TRADING_TERMINAL_ACCEPTANCE.md` holds a report.
+- **No REAL MetaTrader login has been seen yet.** Section 3 of `docs/TRADING_TERMINAL_ACCEPTANCE.md` is the record;
+  a row that reads NOT RUN, FAIL or NOT KNOWN is not done.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
 - The record of this day: draft pull request 234 (documents and this guard). Not merged.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
@@ -26,8 +30,8 @@ A document says what was true when it was written; only a paste of the same hour
 ## 3. The next step, and the order after it
 
 1. HE runs, in his own console window on the Windows box (the tool asks for the login and the password there):
-   `cd C:\SignalMeshTerminal\bridge` then `python tt_accept.py --server <the server name his demo account shows>`.
-   Read-only. He pastes the report. You fill section 3 of the acceptance record from the report and from nothing else.
+   `cd C:\SignalMeshTerminal\bridge; python tt_accept.py --server "ICMarketsEU-Demo"` (the name HE gave, 29 Dec).
+   Read-only. He types nothing into the MetaTrader window that opens. You fill section 3 from the report only.
 2. If R2 says `trade_allowed no`: the tick "Allow algorithmic trading" is made once by hand in the TEMPLATE
    (`terminal64.exe /portable`, no login, Tools > Options > Expert Advisors, close), then step 1 again.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.
@@ -63,6 +67,8 @@ A document says what was true when it was written; only a paste of the same hour
 4. It handed six hand steps and a check block in one message; he ran the block. One step per message.
 5. It wrote "he only has to make the template by hand" before looking: one read-only block (W-TT3) showed a clean
    install to copy. Look first, then say what he must do.
+6. It handed a command with the placeholder `SERVER-NAME`; he ran it as written and the first real run failed on
+   it. Never a placeholder in a command: ask for the value first, then hand the command whole.
 
 ## 6. What holds this page
 

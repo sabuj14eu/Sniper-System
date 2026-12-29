@@ -147,4 +147,8 @@ His words: "Sir half work not good. please finish professionally without errors.
   untouched). His word with it: "make guard that another window not make mistake" → `docs/TRADING_TERMINAL_GUARD.md`
   (one page, named in `CLAUDE.md` and START_HERE) + `tests/test_tt_guard_5306.py` (8 tests). NEXT: he runs
   `python tt_accept.py --server <name>` in his own window, read-only, and pastes the report. NOT all done.
+- **2026-12-29 17:20 UTC: the first REAL report: R1 PASS, R8 PASS, R3 FAIL, R2 NOT KNOWN, 0 orders.** He ran the command with the
+  placeholder `SERVER-NAME` as this window had handed it: the FAIL is ours. Section 3 of the acceptance record and the
+  guard are filled from the report. NEXT: the same run with `--server "ICMarketsEU-Demo"` (his word for the name).
+  He expects a Connect button, not a command: it exists (Account Manager page) and waits for the proof and the service.
 

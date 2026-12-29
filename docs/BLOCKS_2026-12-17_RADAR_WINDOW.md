@@ -1731,3 +1731,41 @@ him. It is not "all done": every REAL MetaTrader test is NOT RUN. The guard he a
 Read-only: no `--orders`. The login and the password are typed into that window and never into chat. He pastes the
 report; section 3 of `docs/TRADING_TERMINAL_ACCEPTANCE.md` is filled from it.
 
+### His first REAL `tt_accept.py` report (Windows box, 29 Dec 2026 17:13:15 to 17:17:24 UTC) — R3 FAIL, AND WHY
+
+Before it he asked: "what i expect have one button login mt5 account ... not like command." Answered from the code: the
+Account Manager page (`/trading-terminal/accounts`) has that form and a Connect button; the command is the one-time
+proof. He then ran the command exactly as handed: `--server "SERVER-NAME"`. **The placeholder was this window's.**
+With the report his words: "i give username and password then mt5 terminal open and ask server and i also give -
+ICMarketsEU-Demo" (typed into the MetaTrader window that opened, not into the tool).
+
+```
+== ACCEPT start 2026-12-29 17:13:15 UTC — REAL MT5 ==      This run: READ ONLY. Login *****532.
+R1 environment: PASS — Python 3.11.9, Windows, MetaTrader5 package 5.0.5735, mode REAL MT5
+R2 own terminal: NOT KNOWN — the terminal started, but the login was refused, so the terminal could not be read
+    copied by the supervisor's own code to <work>\accounts\1: 581 files, 267.5 MB, 51.8 s; marker file present: yes
+    path guard (ensure_inside): passed
+    first start failed: initialize failed: (-10005, 'IPC timeout'). One more try after the Worker's own wait.
+    initialize (path = our copy, portable): 2 attempt(s); the last returned FALSE in 40.6 s
+R3 authentication: FAIL — login *****532 was REFUSED: initialize failed: (-6, 'Terminal: Authorization failed')
+R4 R5 R6 R7: NOT RUN — the Worker never connected to this run's own terminal
+R8 secrets: PASS — password hits: 0 (2 files under <work>; MetaTrader's own 1131 files: 0)
+initialize calls: 2; every one was for the terminal copy inside the work folder: yes
+the terminal copy after the run: NOT REMOVED (files in use?)
+order_check stopped by the wall: 0   order_send stopped by the wall: 0   order_send that reached the terminal: 0
+== ACCEPT done: 2 PASS, 1 FAIL, 4 NOT RUN, 1 NOT KNOWN — REAL MT5 ==
+```
+
+Read back (2026-12-29 17:20 UTC). The tool did what it is for: it started only its own copy, sent nothing, kept the password out of
+every file, and said FAIL where it failed. The FAIL is no finding about the broker: a server named `SERVER-NAME` does
+not exist. NOT KNOWN from this report: whether the login he typed by hand into the window went through; whether a
+terminal from the copy still runs (the tool's next run stops its own by exact path and wipes the copy before it
+copies again — `Supervisor._wipe`); whether "Allow algorithmic trading" took in the copy. The first start of a fresh
+copy took longer than the 60 s the Worker waits (`IPC timeout`), the second try answered: seen once, not a rule.
+The full login is in his paste and is NOT written here: only 52834417 and 52901228 are ever written.
+
+### The next step — the same run, with the server name he gave
+
+`cd C:\SignalMeshTerminal\bridge; python tt_accept.py --server "ICMarketsEU-Demo"` in his own window. Nothing is typed
+into the MetaTrader window that opens.
+
