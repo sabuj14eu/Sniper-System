@@ -1,7 +1,7 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-29 18:01 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-29 18:24 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
@@ -30,9 +30,9 @@ A document says what was true when it was written; only a paste of the same hour
 
 ## 3. The next step, and the order after it
 
-1. HE opens another MT5 demo account at IC Markets EU and sees its balance in his OWN MetaTrader first. Then, in
-   his console on the Windows box: `cd C:\SignalMeshTerminal\bridge; python tt_accept.py --server "<its server>"`.
-   Read-only; the password by the right mouse button, never Ctrl+V. You fill section 3 from the report only.
+1. HE runs the READ-ONLY test with 52901228 (his word, 29 Dec: "we can use this account for test"), in his console:
+   `cd C:\SignalMeshTerminal\bridge; python tt_accept.py --server "ICMarketsEU-Demo"`. Never `--orders` on a bot
+   account. The password by the right mouse button, never Ctrl+V. You fill section 3 from the report only.
 2. If R2 says `trade_allowed no`: the tick "Allow algorithmic trading" is made once by hand in the TEMPLATE
    (`terminal64.exe /portable`, no login, Tools > Options > Expert Advisors, close), then step 1 again.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.

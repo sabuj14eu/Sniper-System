@@ -171,4 +171,6 @@ His words: "Sir half work not good. please finish professionally without errors.
   his own MetaTrader shows no balance for that account either → the account is the suspect; he opens a NEW demo
   account, checks it in his own MetaTrader, then one run. This window spoiled its own full-suite run of 5.307 by
   starting a second pytest beside it (one database file): stopped, run again ALONE. 5.307 is committed only after it.
+- **2026-12-29 18:24 UTC: his word: the read-only run may use 52901228** (v18's demo account; known to work, so the run separates
+  "the account" from "the copy"). Never `--orders` there. 5.307: full suite alone 3758 passed; `41a14c2` pushed.
 

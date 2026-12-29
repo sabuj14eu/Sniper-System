@@ -1903,3 +1903,18 @@ proven: NOT SEEN what his own MetaTrader printed. His proposal (a new demo accou
 and it was taken: a new MT5 demo account at IC Markets EU, FIRST seen working with its balance in his own MetaTrader
 on his own computer (never in a terminal of the Windows box), THEN one run of the tool. The leftover is cleared.
 
+### His word (2026-12-29 18:24 UTC): "52901228 can check. 3 demo account have so we can use this account for test."
+
+Taken, for the READ-ONLY run only. It is the better test: 52901228 is known to work (v18 trades it every day), so
+one run separates the two suspects — accepted: the tool and its copy are sound and the other demo account was the
+fault; refused: the fault is in the copy or the tool. What the tool does with a bot account, from its code
+(`BOT_LOGINS`): it logs in from ITS OWN terminal copy, R3 says "this is the account the v18 bot trades: this run only
+looks at it", and the wall refuses every order for it ("this account is traded by a bot") — also with `--orders`,
+which is not used. `C:\MT5_v18` and the service SniperExecutorV18 are not touched by anything in it.
+**Said to him as NOT SEEN on his box:** that the v18 terminal stays connected while a second terminal is logged into
+the same account. MetaTrader allows one account in several terminals; here it has not been watched. The server name
+`ICMarketsEU-Demo` for this account is from the record of 8 Dec ("same broker server"), not from a paste of today.
+The full suite of 5.307 alone: 3758 passed, 50 skipped, 0 failed (672 s); committed `41a14c2`, pushed, NOT merged.
+(The first full run of 5.307 was spoiled by this window starting a second pytest beside it; the second found one
+version pin in `tests/test_crypto_hunter_5185_investment_replay.py`, moved to 5.307; the third is the one counted.)
+
