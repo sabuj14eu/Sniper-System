@@ -239,6 +239,34 @@ async def brain_signal(
     _check_secret(x_brain_secret)
     payload = await request.json()
     payload = _redact_secret(payload)
+    # 5.306 — TWO POSTS UNDER ONE NEW ID AT THE SAME MOMENT. The app runs four workers. Both read "this id is not
+    # stored", both insert, the UNIQUE index lets one through; the other was answered 500 and its payload was kept
+    # nowhere, not even in the door log (seen on the box: block L1, 29 Dec 2026, nine times in 36 hours). The post
+    # that lost reads again — the winner's row is committed by then, that is what the database waited for — and is
+    # stored as it would have been a moment later: the same signal updated, or its own row for another arm or
+    # symbol (identity-v1). Three tries, then the error is raised as before: a read that stays wrong is another fault.
+    for attempt in (1, 2, 3):
+        try:
+            return await _mirror_signal(db, payload)
+        except _LostTheInsert as lost:
+            db.rollback()                        # nothing of this post was committed; it is stored whole or not at all
+            if attempt == 3:
+                raise lost.error
+            # WARNING, not info: the web workers print nothing below it, and a lost insert must be countable on the box
+            log.warning("brain signal %r: another worker stored this id first; reading again (try %d of 3)",
+                        str(payload.get("signal_id", ""))[:64], attempt + 1)
+
+
+class _LostTheInsert(Exception):
+    """This post's INSERT of a new signal row met a row another worker had just stored under the same key."""
+
+    def __init__(self, error):
+        super().__init__("lost the insert of a new signal row")
+        self.error = error
+
+
+async def _mirror_signal(db: Session, payload: dict):
+    from sqlalchemy.exc import IntegrityError
 
     def num(key):
         try:
@@ -352,7 +380,12 @@ async def brain_signal(
     sig.raw_payload = payload  # verbatim, append-only
 
     db.add(WebhookLog(source="brain", endpoint="/webhooks/brain/signal", payload=payload))
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as e:
+        if created:
+            raise _LostTheInsert(e) from e       # 5.306: the caller rolls back and reads again
+        raise
     # v5.34 — if this mirror row names the executor's ticket, it is a
     # mapping too (same append-only contract as /brain/decision).
     if created and shares_with is not None:

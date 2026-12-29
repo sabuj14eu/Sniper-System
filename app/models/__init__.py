@@ -71,3 +71,5 @@ import cryptohunter.models  # noqa: E402,F401
 # v5.188 — TURNING POINT tables (tp_calls, tp_config): created here, written by the turning_point
 # service (its own container; torch never enters this image). The app only READS them.
 import turning_point.models  # noqa: E402,F401
+# v5.306 — TRADING TERMINAL tables (tt_*): written by the app itself (the browser's intents, the bridge's reports).
+import app.models.tt  # noqa: E402,F401

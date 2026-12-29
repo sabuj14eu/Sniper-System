@@ -3,7 +3,8 @@
 Read this before touching anything. This repository is the multi-tenant SaaS
 platform (public site, user dashboard, admin) for the Brother Sniper trading
 system. The trading brain (v18 council) and the v7 bot live elsewhere; this
-platform observes and manages — it never trades.
+platform observes and manages — it never trades (ONE named exception since
+5.306: the Trading Terminal, DEMO only, under the Iron Rules below).
 
 **Two kinds of sentence live in this file.** LAWS (the locked sections) change only on
 Shyam's decision. STATE sentences (versions, what is open, what runs where) go stale; they
@@ -35,6 +36,26 @@ where they and the box disagree, the box wins.
 6. Every schema change ships with a migration note in docs/CHANGELOG.md.
    Deploys follow: backup -> migrate -> restart -> verify logs.
 
+### THE ONE EXCEPTION TO RULE 1 — THE TRADING TERMINAL (Shyam, 28 Dec 2026, 5.306)
+He sent the specification of a trading workspace and wrote "do not worry about old rules sir". The window read that as
+his decision that Rule 1 does not stop THIS module, and built it; the reading is his to confirm or take back at the
+merge. Rule 1 stands for everything else in this repository, word for word.
+- **Where order code may live, and nowhere else:** `app/services/tt/`, `app/routers/trade_terminal.py`,
+  `app/models/tt.py`, `agents/terminal_bridge/` (a Windows service of its own; the reporter stays read-only).
+- **DEMO only.** The account's mode is what the BROKER reports. Anything but demo is refused on the platform and again
+  in the service. Live trading is NOT BUILT and no setting enables it.
+- **Two switches, both OFF after an update:** `trading_terminal` (the pages) and `trading_terminal_execution` (order
+  sending). Each change is in the audit log with its actor.
+- **The platform never connects to a broker.** It writes an intent; the service fetches it, sends it and reports the
+  broker's answer. A page says "confirmed" only from that answer. UNKNOWN is never sent a second time.
+- **Nothing blocks a way out** (close, cancel, modify). **Volume is never raised.** NOT KNOWN refuses.
+- **Algo OFF stops new strategy orders and nothing else.** No strategy is connected to the gate in 5.306
+  (`tests/test_tt_terminal_5306.py` fails when something calls it), and no LLM ever may be.
+- The service never touches an MT5 it did not start: `C:\MT5_real`, v7 and v18 are out of its reach by construction.
+Read `docs/TRADING_TERMINAL_FEASIBILITY.md` and `docs/TRADING_TERMINAL_CONTRACT.md` before changing any of it.
+`docs/TRADING_TERMINAL_ACCEPTANCE.md` keeps SIMULATED-broker proof and REAL-MetaTrader proof apart: nothing is
+"verified with the broker" until its section 3 is filled from a report of `agents/terminal_bridge/tt_accept.py`.
+
 ## LAYOUT
 - `app/main.py` — FastAPI app factory; all routers mounted here.
 - `app/models/` — SQLAlchemy models (user, trading, billing, platform).
@@ -45,6 +66,9 @@ where they and the box disagree, the box wins.
 - `app/templates/` — Jinja2: `public/`, `dash/`, `admin/` on shared bases.
 - `agents/mt5_reporter/` — the files the Windows box runs (reporter, compare,
   fill, repair). Served by sha256; never edited on the box.
+- `agents/terminal_bridge/` — the Trading Terminal's execution service for the
+  Windows box (5.306; the one exception to Rule 1, see above). Not installed
+  anywhere until Shyam says so.
 - `cryptohunter/`, `stockhunter/`, `turning_point/` — separate containers /
   studies with their own images. `pine/` — the TradingView sensor (see below).
 - `scripts/seed.py` — seed plans, symbols, demo admin + demo data. It REFUSES

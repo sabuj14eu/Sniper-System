@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<title>Trading Terminal — {{ app_name | default('SignalMesh') }}</title>
+{# TRADING TERMINAL (v5.306) — its OWN screen (it does not extend the dashboard base). The wire it speaks is section 3 of
+   docs/TRADING_TERMINAL_CONTRACT.md. This page never talks to a broker: it asks the platform to store an INTENT, and it
+   shows an order as placed only when the command reads CONFIRMED or PARTIAL — the broker's own answer, carried by the
+   bridge. A number that is not known is drawn as "—". Indicators and drawings are computed and kept in THIS BROWSER
+   (localStorage). One script file is loaded: the chart library served from this server. No other address is loaded. #}
+<style>
+  :root { --bg:#0b0e14; --card:#131722; --line:#2a3040; --line2:#1a2030; --rise:#1a2030; --deep:#0f1420; --ink:#d1d4dc; --dim:#8b93a5; --up:#26a69a; --down:#ef5350; --blue:#5b9cf6; --amber:#eab308; --violet:#a78bfa; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 12px/1.35 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased;
+         display: flex; flex-direction: column; height: 100dvh; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+  button, input, select { font: inherit; color: inherit; }
+  a { color: var(--blue); text-decoration: none; } a:hover { text-decoration: underline; }
+  button { background: var(--rise); border: 1px solid var(--line); border-radius: 4px; padding: 0 9px; height: 26px; cursor: pointer; white-space: nowrap; transition: opacity .2s, background .12s, border-color .12s; }
+  button:hover:not(:disabled) { border-color: #3b4560; background: #202840; }
+  button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+  button:disabled { opacity: .42; cursor: not-allowed; }
+  button.muted { opacity: .45; filter: saturate(.35); }      /* an order cannot be sent now; the button still opens the ticket to show the calculation */
+  button.on { background: #24314d; border-color: var(--blue); color: #fff; }
+  button.ghost { background: transparent; }
+  button.mini { height: 20px; padding: 0 6px; font-size: 11px; border-radius: 3px; }
+  input, select { background: var(--deep); border: 1px solid var(--line); border-radius: 4px; height: 26px; padding: 0 7px; min-width: 0; }
+  input.bad { border-color: var(--down); } input.armed { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber) inset; }
+  .hide { display: none !important; }
+  .dim { color: var(--dim); } .up { color: var(--up); } .down { color: var(--down); } .amber { color: var(--amber); } .blue { color: var(--blue); }
+  .num, .v, #tabbody td { font-variant-numeric: tabular-nums; }
+  .fine { font-size: 10.5px; color: var(--dim); line-height: 1.25; }
+  .sp { flex: 1; }
+
+  /* ── banners: what is true of this screen right now, before anything else ── */
+  .bn { display: flex; align-items: center; gap: 10px; padding: 5px 10px; font-size: 12px; border-bottom: 1px solid var(--line); flex: none; }
+  .bn-emg { background: #7f1d1d; color: #fff; font-weight: 600; border-bottom-color: #ef4444; }
+  .bn-emg button { background: #fff; color: #7f1d1d; border-color: #fff; font-weight: 700; margin-left: auto; flex: none; }
+  .bn-emg span { font-weight: 400; opacity: .9; }
+  .bn-sim { background: repeating-linear-gradient(45deg, #3a2f06 0 14px, #1d1905 14px 28px); color: #fde68a; font-weight: 700; letter-spacing: .2px; border-bottom-color: #a16207; }
+  .bn-exec { background: #172033; color: #bfdbfe; }
+  .bn-link { background: #2a2206; color: #fde68a; } .bn-link.bad { background: #2b1111; color: #fecaca; }
+  .bn-net { background: #2b1111; color: #fecaca; font-weight: 600; }
+
+  /* ── toolbar ── */
+  #tb { flex: none; border-bottom: 1px solid var(--line); background: var(--bg); }
+  .tb-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; flex-wrap: wrap; }
+  #tb2 { border-top: 1px solid var(--line2); padding-top: 4px; padding-bottom: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #tb2::-webkit-scrollbar { display: none; } #tb2 > * { flex: none; } #tb2 > .sp { flex: 1; }
+  .grp { display: flex; align-items: center; gap: 6px; }
+  .sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 2px; flex: none; }
+  .brand { font-weight: 700; letter-spacing: .3px; white-space: nowrap; } .brand i { font-style: normal; color: var(--blue); }
+  #acct-sel { max-width: 230px; font-weight: 600; }
+  .tag { font-size: 10.5px; font-weight: 700; letter-spacing: .5px; padding: 2px 6px; border-radius: 3px; border: 1px solid var(--line); white-space: nowrap; }
+  .tag.demo { color: var(--up); border-color: var(--up); } .tag.real { color: #fff; background: #b91c1c; border-color: #ef4444; } .tag.unk { color: var(--amber); border-color: var(--amber); }
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; min-width: 74px; justify-content: center; }
+  .pill.live { color: var(--up); border-color: var(--up); } .pill.stale { color: var(--amber); border-color: var(--amber); } .pill.off { color: var(--down); border-color: var(--down); } .pill.none { color: var(--dim); }
+  #algo-btn { height: 30px; min-width: 96px; font-weight: 700; letter-spacing: .4px; border-radius: 5px; background: #20242e; color: #aab1c0; border-color: #3a4152; }
+  #algo-btn.is-on { background: #0f5132; border-color: #22c55e; color: #eafff2; }
+  #g-algo { flex: 0 1 auto; min-width: 0; } #algo-note { flex: 0 1 250px; min-width: 150px; }
+  #q-buy, #q-sell, #q-new { height: 30px; font-weight: 700; min-width: 58px; }
+  #q-buy { background: #0f3d38; border-color: var(--up); color: #d5fff8; } #q-sell { background: #4a1c1b; border-color: var(--down); color: #ffe3e2; }
+  #emg-btn { height: 30px; background: transparent; border: 2px solid #ef4444; color: #fca5a5; font-weight: 700; letter-spacing: .4px; margin-left: 14px; }
+  #emg-btn.is-on { background: #7f1d1d; color: #fff; }
+  #g-links, #g-links2 { gap: 14px; font-size: 11.5px; white-space: nowrap; padding: 0 4px; }
+  #sym-btn { font-weight: 700; font-size: 13px; min-width: 96px; text-align: left; }
+  #tfs { display: flex; gap: 2px; } #tfs button { padding: 0 7px; min-width: 32px; }
+  #draw-tools { display: flex; gap: 2px; align-items: center; }
+
+  /* ── account bar ── */
+  #acctbar { flex: none; display: flex; align-items: center; gap: 0; padding: 0 8px; border-bottom: 1px solid var(--line); background: var(--card); overflow-x: auto; scrollbar-width: none; white-space: nowrap; min-height: 30px; }
+  #acctbar::-webkit-scrollbar { display: none; }
+  .ac { display: flex; flex-direction: column; padding: 3px 14px 3px 0; margin-right: 14px; border-right: 1px solid var(--line2); flex: none; }
+  .ac i { font-style: normal; font-size: 9.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--dim); }
+  .ac b { font-weight: 600; font-size: 12.5px; min-width: 76px; }
+  #stats { flex: none; font-size: 11px; color: var(--dim); padding: 3px 8px; border-bottom: 1px solid var(--line); background: var(--bg); overflow-x: auto; scrollbar-width: none; white-space: nowrap; min-height: 22px; } #stats b { color: var(--ink); font-weight: 600; }
+  #stats::-webkit-scrollbar { display: none; }
+
+  /* ── work area ── */
+  #work { flex: 1; min-height: 0; display: flex; position: relative; }
+  #mw { width: 328px; flex: none; border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+  #mw.shut { display: none; }
+  .ph { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-bottom: 1px solid var(--line); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--dim); flex: none; min-height: 30px; }
+  .ph b { color: var(--ink); font-weight: 600; }
+  #mw-rows { flex: 1; overflow: auto; min-height: 0; } #mw-rows.asof .mwr:not(.mwh) { opacity: .6; }
+  .mwr { display: grid; grid-template-columns: minmax(66px, 1fr) 62px 62px 24px 64px 16px; gap: 4px; padding: 4px 4px 4px 8px; align-items: center; border-bottom: 1px solid var(--line2); cursor: pointer; }
+  .mwr > span { text-align: right; overflow: hidden; white-space: nowrap; } .mwr > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .mwr.cur { background: #172033; } .mwr:hover { background: #141b2b; } .mwr.cur:hover { background: #1a2640; }
+  .mwh { cursor: default; font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .4px; position: sticky; top: 0; background: var(--bg); z-index: 1; } .mwh:hover { background: var(--bg); } .mwh b { font-weight: 400; }
+  .mwr .x { background: transparent; border: 0; padding: 0; height: 18px; width: 16px; color: var(--dim); font-size: 13px; line-height: 1; } .mwr .x:hover { color: var(--down); background: transparent; }
+  .mwr .age { font-size: 10.5px; display: flex; align-items: center; justify-content: flex-end; gap: 3px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #4b5563; display: inline-block; flex: none; } .dot.ok { background: var(--up); } .dot.old { background: var(--amber); border-radius: 1px; }
+  #mw-add { flex: none; border-top: 1px solid var(--line); padding: 6px 8px; position: relative; }
+  #mw-q { width: 100%; }
+  .results { position: absolute; left: 8px; right: 8px; bottom: 36px; max-height: 240px; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 4px; z-index: 12; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  .results button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: transparent; border-bottom: 1px solid var(--line2); height: 28px; }
+  .results .fine { padding: 6px 8px; }
+  #mw-msg { padding: 4px 8px; }
+  #center { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+  #chartwrap { position: relative; flex: 1; min-height: 150px; background: var(--card); isolation: isolate; }   /* the chart library's own z-indexes (its pane handle is 50) stay inside */
+  #chart { position: absolute; inset: 0; }
+  #legend { position: absolute; left: 8px; top: 5px; z-index: 3; font-size: 11px; pointer-events: none; max-width: calc(100% - 90px); line-height: 1.5; text-shadow: 0 0 3px #131722, 0 0 3px #131722; }
+  #legend .chip { pointer-events: auto; cursor: help; border-bottom: 1px dotted var(--dim); margin-right: 8px; }
+  #srvtime { position: absolute; left: 56px; bottom: 33px; z-index: 3; font-size: 10.5px; color: var(--dim); pointer-events: none; text-shadow: 0 0 3px #131722, 0 0 3px #131722; }
+  #auto { position: absolute; right: 3px; bottom: 2px; z-index: 5; height: 20px; padding: 0 7px; font-size: 11px; opacity: .9; }
+  #drawpad { position: absolute; inset: 0; z-index: 4; display: none; cursor: crosshair; touch-action: none; } #drawpad.on { display: block; }
+  #veil { position: absolute; inset: 0; z-index: 6; background: rgba(11,14,20,.84); display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; font-size: 13px; }
+  #veil div { max-width: 440px; }
+  #split { height: 7px; flex: none; cursor: row-resize; background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line2); touch-action: none; position: relative; }
+  #split::after { content: ""; position: absolute; left: 50%; top: 2px; width: 34px; height: 1px; margin-left: -17px; background: #4b5565; box-shadow: 0 2px 0 #4b5565; }
+  #split:hover, #split.drag { background: #172033; }
+  #bottom { height: 236px; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+  #tabs { display: flex; flex: none; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); } #tabs::-webkit-scrollbar { display: none; }
+  #tabs button { border: 0; border-radius: 0; background: transparent; height: 28px; padding: 0 11px; color: var(--dim); border-bottom: 2px solid transparent; flex: none; }
+  #tabs button.on { color: #fff; border-bottom-color: var(--blue); background: var(--card); }
+  #tabs .n { font-size: 10.5px; color: var(--dim); margin-left: 4px; }
+  #tabbar { display: flex; align-items: center; gap: 8px; padding: 3px 8px; flex: none; min-height: 27px; border-bottom: 1px solid var(--line2); overflow-x: auto; scrollbar-width: none; white-space: nowrap; } #tabbar::-webkit-scrollbar { display: none; }
+  #tabbar > * { flex: none; } #tabbar > .sp { flex: 1; }
+  #tabbody { flex: 1; overflow: auto; min-height: 0; }
+  /* scoped to the panel: the chart library builds its own table, and a bare td rule would bend it */
+  #tabbody table { border-collapse: collapse; width: 100%; }
+  #tabbody th { position: sticky; top: 0; background: var(--bg); font-weight: 500; color: var(--dim); text-align: right; padding: 4px 8px; white-space: nowrap; font-size: 10.5px; text-transform: uppercase; letter-spacing: .4px; border-bottom: 1px solid var(--line); z-index: 1; }
+  #tabbody td { padding: 3px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line2); height: 25px; }
+  #tabbody th.l, #tabbody td.l { text-align: left; } #tabbody td.wrap { white-space: normal; min-width: 220px; max-width: 520px; }
+  #tabbody tr:hover td { background: #121827; }
+  #tabbody td.acts { text-align: right; position: sticky; right: 0; background: var(--bg); box-shadow: -8px 0 8px -6px rgba(0,0,0,.6); } #tabbody td.acts button { margin-left: 3px; }
+  #tabbody td.none { text-align: left; color: var(--dim); padding: 12px 10px; white-space: normal; }
+  .totals { position: sticky; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 5px 8px; display: flex; gap: 16px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+  .totals i { font-style: normal; color: var(--dim); margin-right: 4px; } .totals .pl { margin-left: auto; font-weight: 700; }
+  .bdg { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .3px; padding: 1px 6px; border-radius: 3px; border: 1px solid var(--line); }
+  .bdg.QUEUED { color: #cbd5e1; border-color: #64748b; } .bdg.SENT { color: var(--blue); border-color: var(--blue); }
+  .bdg.CONFIRMED { color: #04130f; background: var(--up); border-color: var(--up); } .bdg.PARTIAL { color: #1a1300; background: #d9c04a; border-color: #d9c04a; }
+  .bdg.REJECTED { color: #fff; background: #b91c1c; border-color: #ef4444; } .bdg.REFUSED { color: var(--down); border-color: var(--down); }
+  .bdg.EXPIRED { color: var(--dim); border-style: dashed; } .bdg.NOT_EXECUTED { color: #fca5a5; border-color: #7f1d1d; border-style: dashed; } .bdg.UNKNOWN { color: var(--amber); border-color: var(--amber); }
+  button.danger { border-color: #7f1d1d; color: #fca5a5; background: transparent; } button.danger:hover:not(:disabled) { background: #2b1111; border-color: #ef4444; }
+
+  /* ── order ticket and dialogs ── */
+  #ticket { width: 308px; flex: none; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+  .tk-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; border-bottom: 1px solid var(--line); flex: none; } .tk-head b { font-size: 13px; flex: 1; }
+  .tk-body { flex: 1; overflow: auto; padding: 8px 10px; min-height: 0; }
+  .tk-foot { flex: none; padding: 8px 10px; border-top: 1px solid var(--line); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .f { display: grid; grid-template-columns: 104px 1fr; gap: 6px; align-items: center; margin-bottom: 5px; } .f > span { color: var(--dim); }
+  .f .row { display: flex; gap: 4px; min-width: 0; } .f .row input, .f .row select { flex: 1; width: 100%; } .f .row button { flex: none; width: 26px; padding: 0; }
+  .f input, .f select { width: 100%; } .f input { text-align: right; font-variant-numeric: tabular-nums; }
+  .seg { display: flex; margin-bottom: 6px; } .seg button { flex: 1; border-radius: 0; height: 28px; font-weight: 600; } .seg button:first-child { border-radius: 4px 0 0 4px; } .seg button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+  .seg button.on[data-side="BUY"] { background: #0f3d38; border-color: var(--up); color: #d5fff8; } .seg button.on[data-side="SELL"] { background: #4a1c1b; border-color: var(--down); color: #ffe3e2; }
+  .tkq { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 6px; padding: 5px 8px; margin-bottom: 7px; background: var(--card); border: 1px solid var(--line2); border-radius: 4px; font-variant-numeric: tabular-nums; }
+  .tkq b { font-size: 16px; font-weight: 600; } .tkq .a { text-align: right; } .tkq i { font-style: normal; font-size: 9.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .5px; display: block; }
+  .calc { margin-top: 8px; border: 1px solid var(--line2); border-radius: 4px; background: var(--card); padding: 4px 8px; }
+  .calc div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--line2); } .calc div:last-child { border-bottom: 0; }
+  .calc i { font-style: normal; color: var(--dim); } .calc b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  .calc.busy { opacity: .6; } .calc:empty { display: none; }
+  .reasons { list-style: none; margin: 6px 0 0; padding: 0; } .reasons li { padding: 3px 0 3px 18px; position: relative; line-height: 1.3; }
+  .reasons li::before { position: absolute; left: 0; top: 3px; } .reasons li.block { color: #fca5a5; } .reasons li.block::before { content: "✖"; } .reasons li.warn { color: #fde68a; } .reasons li.warn::before { content: "⚠"; }
+  .reasons li.ok { color: var(--up); } .reasons li.ok::before { content: "✓"; }
+  .msg { padding: 6px 8px; border-radius: 4px; border: 1px solid var(--line); margin-bottom: 7px; line-height: 1.3; } .msg.warn { border-color: #a16207; color: #fde68a; background: #231c05; } .msg.err { border-color: #7f1d1d; color: #fecaca; background: #2b1111; }
+  .status { margin-top: 8px; padding: 7px 9px; border-radius: 4px; border: 1px solid var(--line); line-height: 1.35; } .status b { display: block; }
+  .status.wait { border-color: var(--blue); background: #111a2c; } .status.good { border-color: var(--up); background: #0c2421; color: #d5fff8; } .status.bad { border-color: #ef4444; background: #2b1111; color: #fecaca; } .status.unk { border-color: var(--amber); background: #231c05; color: #fde68a; }
+  .status .row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  button.submit { width: 100%; height: 38px; font-weight: 700; font-size: 12.5px; white-space: normal; line-height: 1.15; background: #24314d; border-color: var(--blue); color: #fff; }
+  button.submit.buy { background: #0f5132; border-color: #22c55e; } button.submit.sell { background: #7f1d1d; border-color: #ef4444; }
+  #modal { position: fixed; inset: 0; z-index: 40; background: rgba(5,7,11,.66); display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .dlg { width: 420px; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; background: var(--bg); border: 1px solid #3b4560; border-radius: 6px; box-shadow: 0 16px 60px rgba(0,0,0,.6); }
+  .dlg .tk-body p { margin: 0 0 8px; line-height: 1.4; }
+  .dlg .tk-foot { display: flex; gap: 8px; } .dlg .tk-foot button { height: 34px; } .dlg .tk-foot .submit { flex: 1; }
+  .pop { position: fixed; z-index: 30; background: var(--bg); border: 1px solid #3b4560; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,.6); display: flex; flex-direction: column; max-height: min(78dvh, 640px); width: 340px; max-width: calc(100vw - 12px); }
+  .pop .tk-body { padding: 6px 10px 10px; }
+  .opt { display: flex; align-items: center; gap: 7px; padding: 4px 0; border-bottom: 1px solid var(--line2); flex-wrap: wrap; }
+  .opt input[type=checkbox] { width: 15px; height: 15px; flex: none; padding: 0; } .opt label { flex: 1; cursor: pointer; min-width: 90px; }
+  .opt input[type=text] { width: 44px; height: 22px; text-align: right; padding: 0 4px; } .opt .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+  .opt .def { flex-basis: 100%; padding-left: 22px; }
+  h5 { margin: 10px 0 3px; font-size: 10.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .6px; font-weight: 600; }
+  #sym-list button { display: flex; width: 100%; justify-content: space-between; border: 0; border-radius: 0; background: transparent; border-bottom: 1px solid var(--line2); height: 28px; }
+  #sym-list button.cur { background: #172033; }
+  .blank { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 30px; }
+  .blank div { max-width: 460px; } .blank h1 { font-size: 18px; margin: 0 0 10px; } .blank p { color: var(--dim); font-size: 13px; line-height: 1.5; }
+  body.off > *:not(.blank) { display: none !important; }
+  .blank .go { display: inline-block; margin-top: 8px; padding: 9px 16px; border: 1px solid var(--blue); border-radius: 5px; font-weight: 600; }
+  .only-phone { display: none; }
+  @media (pointer: coarse) { button { height: 32px; } button.mini { height: 28px; } input, select { height: 32px; font-size: 16px; } #tabs button { height: 34px; } #tabbody td { height: 32px; } .mwr { padding-top: 7px; padding-bottom: 7px; } }
+  @media (max-width: 1279px) { .brand { display: none; } }
+  @media (max-width: 899px) {
+    .only-phone { display: inline-flex; } .only-wide { display: none !important; }
+    #mw { position: absolute; left: 0; top: 0; bottom: 0; z-index: 20; width: min(320px, 90vw); box-shadow: 8px 0 30px rgba(0,0,0,.6); }
+    #ticket { position: fixed; inset: 0; z-index: 30; width: auto; border: 0; }
+    #algo-note { max-width: none; flex: 1; min-width: 150px; }
+    #emg-btn { margin-left: auto; } #g-links { order: 9; width: 100%; }
+    #bottom { height: 216px; } .brand { display: none; }
+    #g-acct { flex: 1; min-width: 0; } #acct-sel { flex: 1; min-width: 0; max-width: none; }
+    .totals { position: static; gap: 4px 14px; font-size: 11px; } #tabbody td.acts { position: static; box-shadow: none; }
+    .bn { padding: 4px 8px; font-size: 11.5px; line-height: 1.25; }
+    #modal { align-items: flex-end; padding: 0; } .dlg { width: 100%; border-radius: 10px 10px 0 0; max-height: 94dvh; }
+    .pop { left: 6px !important; right: 6px; width: auto; top: 60px !important; }
+  }
+</style>
+</head>
+<body>
+{% if not flags.module %}
+<div class="blank"><div>
+  <h1>The Trading Terminal is switched off on this server.</h1>
+  <p><a href="/dashboard">‹ Back to the dashboard</a></p>
+</div></div>
+{% elif not accounts %}
+<header id="tb"><div class="tb-row">
+  <span class="brand" style="display:inline">SignalMesh <i>Terminal</i></span><span class="sp"></span>
+  <span class="grp" id="g-links"><a href="{{ prefix }}/accounts">Account Manager</a><a href="{{ prefix }}/strategies">Strategy Manager</a><a href="/terminal/" title="The main SignalMesh Terminal: signals, strategies, the engine's decision">‹ Main Terminal</a><a href="/dashboard">‹ Dashboard</a></span>
+</div></header>
+{% if flags.simulated %}<div class="bn bn-sim" id="b-sim">SIMULATED BROKER — these prices and this account are made up. Not a market.</div>{% endif %}
+{% if not flags.execution %}<div class="bn bn-exec" id="b-exec">Order sending is switched off on this server. You can watch; nothing can be placed.</div>{% endif %}
+<div class="blank" id="no-account"><div>
+  <h1>No broker account is connected yet.</h1>
+  <p>The terminal shows prices, positions and orders of a broker account you connect. Nothing is shown here until one exists — no sample numbers, no demo figures.</p>
+  <a class="go" href="{{ prefix }}/accounts">Open the Account Manager →</a>
+  <p class="fine" style="margin-top:14px">{{ app_name | default('SignalMesh') }} · v{{ version }}</p>
+</div></div>
+{% else %}
+<div class="bn bn-emg hide" id="b-emg" role="alert"><div>EMERGENCY STOP IS ON — no new order can be placed. Closing, cancelling and changing stops still work. <span id="b-emg-why"></span></div><button type="button" id="b-emg-release">Release</button></div>
+<div class="bn bn-sim hide" id="b-sim">SIMULATED BROKER — these prices and this account are made up. Not a market.</div>
+<div class="bn bn-exec hide" id="b-exec">Order sending is switched off on this server. You can watch; nothing can be placed.</div>
+<div class="bn bn-net hide" id="b-net" role="status"></div>
+<div class="bn bn-link hide" id="b-link" role="status"></div>
+
+<header id="tb">
+  <div class="tb-row" id="tb1">
+    <button type="button" id="mw-toggle" title="show or hide Market Watch" aria-label="Market Watch">☰</button>
+    <span class="brand only-wide">SignalMesh <i>Terminal</i></span>
+    <span class="grp" id="g-acct">
+      <select id="acct-sel" title="broker account" aria-label="broker account"></select>
+      <span id="acct-mode" class="tag unk" title="what the BROKER says this account is — never what was typed">NOT KNOWN</span>
+      <span id="link-pill" class="pill none" title="the link from this platform to the broker, by the bridge's own reports">—</span>
+    </span>
+    <span class="sep only-wide"></span>
+    <span class="grp" id="g-algo">
+      <button type="button" id="algo-btn" aria-pressed="false" title="the master switch for automated orders on this account">ALGO OFF</button>
+      <span id="algo-note" class="fine">Algo OFF stops new automated orders only. It closes nothing, cancels nothing and changes no stop.</span>
+    </span>
+    <span class="sep only-wide"></span>
+    <span class="grp" id="g-trade">
+      <button type="button" id="q-sell" title="open the order ticket: SELL at market, chart symbol">Sell</button>
+      <button type="button" id="q-buy" title="open the order ticket: BUY at market, chart symbol">Buy</button>
+      <button type="button" id="q-new" title="open the order ticket">New Order</button>
+    </span>
+    <span class="sp only-wide"></span>
+    <span class="grp only-phone" id="g-links"><a href="{{ prefix }}/accounts">Account Manager</a><a href="{{ prefix }}/strategies">Strategy Manager</a><a href="/terminal/" title="The main SignalMesh Terminal: signals, strategies, the engine's decision">‹ Main Terminal</a><a href="/dashboard">‹ Dashboard</a></span>
+    <button type="button" id="emg-btn">EMERGENCY STOP</button>
+  </div>
+  <div class="tb-row" id="tb2">
+    <button type="button" id="sym-btn" title="the chart's symbol" aria-haspopup="dialog">— ▾</button>
+    <span id="tfs" role="group" aria-label="timeframe"></span>
+    <span class="sep"></span>
+    <button type="button" id="ind-btn" aria-haspopup="dialog">Indicators</button>
+    <span class="sep"></span>
+    <span id="draw-tools" role="group" aria-label="drawing tools">
+      <button type="button" data-tool="" class="on" title="pointer: select a drawing, move the chart">↖</button>
+      <button type="button" data-tool="h" title="horizontal line: one click">― Line</button>
+      <button type="button" data-tool="t" title="trend line: two clicks, or drag">╱ Trend</button>
+      <button type="button" data-tool="r" title="rectangle: two clicks, or drag">▭ Box</button>
+      <button type="button" id="draw-del" disabled title="delete the selected drawing (Delete key)">Delete</button>
+      <button type="button" id="draw-clear" title="remove every drawing on this symbol">Clear all</button>
+    </span>
+    <span class="sp"></span>
+    <span id="chart-info" class="fine amber"></span>
+    <span class="grp only-wide" id="g-links2"><a href="{{ prefix }}/accounts">Account Manager</a><a href="{{ prefix }}/strategies">Strategy Manager</a><a href="/terminal/" title="The main SignalMesh Terminal: signals, strategies, the engine's decision">‹ Main Terminal</a><a href="/dashboard">‹ Dashboard</a></span>
+  </div>
+</header>
+
+<div id="acctbar" aria-label="account">
+  <span class="ac"><i>Balance</i><b class="v" id="ac-balance">—</b></span>
+  <span class="ac"><i>Equity</i><b class="v" id="ac-equity">—</b></span>
+  <span class="ac"><i>Margin</i><b class="v" id="ac-margin">—</b></span>
+  <span class="ac"><i>Free margin</i><b class="v" id="ac-free">—</b></span>
+  <span class="ac"><i>Margin level</i><b class="v" id="ac-level">—</b></span>
+  <span class="ac"><i>Floating P/L</i><b class="v" id="ac-float">—</b></span>
+  <span class="ac"><i id="ac-day-l">Today P/L</i><b class="v" id="ac-day">—</b></span>
+  <span class="ac"><i>As of</i><b class="v" id="ac-age" style="min-width:48px">—</b></span>
+</div>
+<div id="stats" title="closed trades of this account, from the broker's own deal history"></div>
+
+<div id="work">
+  <aside id="mw" aria-label="Market Watch">
+    <div class="ph"><b>Market Watch</b><span id="mw-as" class="fine" style="text-transform:none;letter-spacing:0"></span><span class="sp"></span><button type="button" class="mini only-phone" id="mw-close" aria-label="close Market Watch">✕</button></div>
+    <div id="mw-rows"></div>
+    <div id="mw-msg" class="fine hide"></div>
+    <div id="mw-add"><div id="mw-res" class="results hide"></div><input id="mw-q" type="search" placeholder="+ add a symbol (the broker's own list)" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="add a symbol"></div>
+  </aside>
+  <main id="center">
+    <div id="chartwrap">
+      <div id="chart"></div><div id="legend"></div><div id="srvtime">server time</div><div id="drawpad"></div>
+      <button type="button" id="auto" title="automatic price scale again, and back to the newest bars">Auto</button>
+      <div id="veil"><div id="veil-text">reading…</div></div>
+    </div>
+    <div id="split" role="separator" aria-orientation="horizontal" aria-label="resize the bottom panel" tabindex="0" title="drag to resize"></div>
+    <section id="bottom" aria-label="trading panel">
+      <div id="tabs" role="tablist"></div>
+      <div id="tabbar"></div>
+      <div id="tabbody" role="tabpanel"></div>
+    </section>
+  </main>
+  <aside id="ticket" class="hide" role="dialog" aria-label="New Order">
+    <div class="tk-head"><b>New Order</b><button type="button" id="tk-close" class="mini" aria-label="close the order ticket (Esc)">✕</button></div>
+    <div class="tk-body">
+      <div id="tk-why" class="msg warn hide"></div>
+      <label class="f"><span>Symbol</span><select id="tk-sym"></select></label>
+      <div class="tkq"><div><i>Bid</i><b id="tk-bid" class="down">—</b></div><div class="fine" id="tk-spread">—</div><div class="a"><i>Ask</i><b id="tk-ask" class="up">—</b></div></div>
+      <label class="f"><span>Type</span><select id="tk-type">
+        <option value="MARKET">Market</option><option value="BUY_LIMIT">Buy Limit</option><option value="SELL_LIMIT">Sell Limit</option><option value="BUY_STOP">Buy Stop</option>
+        <option value="SELL_STOP">Sell Stop</option><option value="BUY_STOP_LIMIT">Buy Stop Limit</option><option value="SELL_STOP_LIMIT">Sell Stop Limit</option></select></label>
+      <div class="seg" id="tk-side" role="group" aria-label="side"><button type="button" data-side="SELL">SELL</button><button type="button" data-side="BUY">BUY</button></div>
+      <div class="seg" id="tk-vmode" role="group" aria-label="how the size is given"><button type="button" data-m="vol">Volume</button><button type="button" data-m="risk">Size by risk %</button></div>
+      <div class="f" id="tk-f-vol"><span>Volume (lots)</span><div class="row"><button type="button" id="tk-vdn" aria-label="less volume">−</button><input id="tk-vol" type="text" inputmode="decimal" autocomplete="off" aria-label="volume in lots"><button type="button" id="tk-vup" aria-label="more volume">+</button></div></div>
+      <label class="f" id="tk-f-risk"><span>Risk % of balance</span><input id="tk-risk" type="text" inputmode="decimal" autocomplete="off"></label>
+      <label class="f" id="tk-f-price"><span id="tk-l-price">Entry price</span><input id="tk-price" data-px="entry" type="text" inputmode="decimal" autocomplete="off"></label>
+      <label class="f" id="tk-f-stl"><span>Stop-limit price</span><input id="tk-stl" data-px="stop-limit" type="text" inputmode="decimal" autocomplete="off"></label>
+      <label class="f"><span>Stop Loss</span><input id="tk-sl" data-px="Stop Loss" type="text" inputmode="decimal" autocomplete="off" placeholder="none"></label>
+      <label class="f"><span>Take Profit</span><input id="tk-tp" data-px="Take Profit" type="text" inputmode="decimal" autocomplete="off" placeholder="none"></label>
+      <div class="f" id="tk-f-exp"><span>Expiration</span><div class="row"><select id="tk-exp"><option value="">Good till cancelled</option><option value="60">60 min</option><option value="240">240 min</option><option value="1440">1440 min</option><option value="c">Custom minutes</option></select><input id="tk-expmin" class="hide" type="text" inputmode="numeric" autocomplete="off" placeholder="minutes" aria-label="minutes until the order expires" style="max-width:78px"></div></div>
+      <label class="f" id="tk-f-dev"><span>Deviation (points)</span><input id="tk-dev" type="text" inputmode="numeric" autocomplete="off"></label>
+      <div id="tk-hint" class="fine">Click a price field, then click the chart to put that price in it.</div>
+      <div id="tk-calc" class="calc"></div>
+      <ul id="tk-reasons" class="reasons"></ul>
+      <div id="tk-status" class="status hide" role="status" aria-live="polite"></div>
+    </div>
+    <div class="tk-foot"><button type="button" id="tk-submit" class="submit" disabled>—</button></div>
+  </aside>
+</div>
+
+<div id="pop-sym" class="pop hide" role="dialog" aria-label="choose the chart symbol">
+  <div class="tk-head"><b>Chart symbol</b><button type="button" class="mini" data-close="pop-sym" aria-label="close">✕</button></div>
+  <div class="tk-body"><input id="sym-q" type="search" placeholder="search the broker's symbols" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:100%;margin:6px 0" aria-label="search symbols"><div id="sym-list"></div></div>
+</div>
+<div id="pop-ind" class="pop hide" role="dialog" aria-label="Indicators">
+  <div class="tk-head"><b>Indicators</b><button type="button" class="mini" data-close="pop-ind" aria-label="close">Done</button></div>
+  <div class="tk-body" id="ind-body"></div>
+</div>
+<div id="modal" class="hide"></div>
+
+<script type="application/json" id="cfg">{{ {"prefix": prefix, "accounts": accounts, "account_id": account_id, "flags": flags, "is_admin": is_admin, "uid": (user.id if user and user.id is defined else 0), "version": version} | tojson }}</script>
+<script src="/static/vendor/lightweight-charts-5.4.0.standalone.production.js"></script>
+<script>
+(function () {
+  'use strict';
+{% include "dash/tt/_tt_core.js" %}
+{% include "dash/tt/_tt_indicators.js" %}
+{% include "dash/tt/_tt_chart.js" %}
+{% include "dash/tt/_tt_draw.js" %}
+{% include "dash/tt/_tt_ticket.js" %}
+{% include "dash/tt/_tt_panels.js" %}
+{% include "dash/tt/_tt_tabs.js" %}
+  start();
+})();
+</script>
+{% endif %}
+</body>
+</html>

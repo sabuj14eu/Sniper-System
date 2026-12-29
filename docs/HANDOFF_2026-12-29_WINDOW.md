@@ -1,0 +1,117 @@
+# HANDOFF — the window of 28-29 Dec 2026 (the Trading Terminal, 5.306)
+
+Written 2026-12-29 00:27 UTC. A document: it says what was true then. Only the box says what is true now.
+
+## 1. What he asked, in his words
+
+He sent the specification "SIGNALMESH TRADING TERMINAL — MT5-inspired integrated trading workspace" (14 sections),
+then: "this information for your understand only. i expect better. do not worry about old rules sir", then: "after
+finish give update command for server for firster work you can use agent maybe."
+
+## 2. How it was read — the one thing to confirm with him
+
+"Do not worry about old rules" was read as: Iron Rule 1 (nothing here dispatches) does not stop THIS module. The window
+did not ask first; it built, wrote the exception into `CLAUDE.md` with its borders, and left the merge to his word.
+If he meant something narrower, the answer is to not merge: nothing of 5.306 is on any box.
+
+## 3. What exists (all in one DRAFT pull request of `claude/gallant-newton-vv70jn` against the box's branch)
+
+- Platform: `app/models/tt.py` (nine tables), `app/services/tt/` (risk, orders, the service's door, history, algo
+  gate), `app/routers/trade_terminal.py`, `app/templates/dash/tt/`. Three menu entries under EXECUTION.
+- Windows service: `agents/terminal_bridge/` (`tt_bridge.py`, `tt_bridge_core.py`, `fake_mt5.py`, README).
+- Documents: `docs/TRADING_TERMINAL_FEASIBILITY.md` (why this way; what is and is not built; rollback),
+  `docs/TRADING_TERMINAL_CONTRACT.md` (the wire), CHANGELOG 5.306, block U17 in
+  `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`.
+- Tests: `tests/test_tt_terminal_5306.py`, `tests/test_tt_bridge_5306.py`.
+
+## 4. What was SEEN, and what was NOT
+
+SEEN in the build container: both test files; the real app with the real service in SIMULATED mode (a made-up broker):
+enrol, fingerprint refused when wrong and accepted when right, a password sealed in a real browser and opened by the
+service, login, LIVE, market order CONFIRMED, modify, partial close, pending, cancel, the emergency stop refusing an open
+and letting a close and a cancel through, history, numbers; the password and the token searched for in every file of
+the run and not found; block U17 on a stand-in. The full suite: see the CHANGELOG entry.
+**NOT SEEN: any real MetaTrader 5, any broker, the Windows box, the Linux box.** The README of the service lists 13
+things the first DEMO run must witness. Until then every sentence about a real terminal is from documentation.
+
+## 5. The order of the next steps (each needs its own word from him)
+
+1. His "merge". Then a fresh S0 paste, read back; then block U17 (Linux box). After it both switches are OFF.
+2. An admin switches `trading_terminal` on (Terminal Accounts page) and enrols an execution service (token shown once).
+3. The Windows service. **That box runs `C:\MT5_real` with real money.** Witness the box first (read-only), then the
+   README's steps one block at a time: a clean MT5 as the template, the service in a console first, the fingerprint.
+4. One DEMO account, watch only. Then `trading_terminal_execution` on and the smallest order by hand.
+
+## 6. Mistakes of this window and things a next window will trip on
+
+- This platform's database sessions do NOT autoflush. An expired command was handed out because the change was not
+  flushed before the next query; a test caught it. In `app/services/tt/` flush before a query that must see a change.
+- On the service's wire 404 means "module off, ask again later". A door that answers 404 for anything else makes the
+  service wait for ever. The result door answers 200 with `final: true` for a command that is not that service's.
+- The simulated broker knows ONE login (90001234). Any other login reads "login failed" — that is the stand-in being
+  honest, not a fault.
+- `docs/START_HERE.md` has 14 bytes of room and "OPEN TODAY" 23. Replace text; measure before writing.
+- Nothing calls `algo.propose`. Connecting a strategy to it is a NEW decision of his (and never an LLM).
+- Sub-agents were used for the three screens and the service; each one's work was run again here before it was kept.
+
+## 7. The second pass, same day (written 2026-12-29 12:01 UTC) — READ THIS BEFORE SECTION 5
+
+He answered with an approval and a list. His words: "I approve the small Trade button in the main SignalMesh
+Terminal", then "IMPORTANT — Before merging:" A broker connectivity, B DEMO safety, C Algo controls, D security,
+E testing ("Investigate the existing test_platform_5128 failure. Do not hide or silently skip it."), F acceptance
+("Clearly separate SIMULATED BROKER TESTS from REAL MT5 TESTS"), "Do not enable live trading. After these checks,
+provide your merge recommendation. you think better sir." With it an S0 paste (box clock 29 Dec 11:03:41 UTC): branch
+`claude/quirky-davinci-8wvfxd`, head `2466bf0`, app and sweeper 5.305, 18 of 20 watchers GREEN
+(`mt5_outside_witness` RED: 3 of 310 series, 10 bars; `shared_signal_ids` AMBER), the backup and its receipt agree,
+**Traceback lines: app 14** (every earlier paste read 0; NOT READ what they are: block L1).
+
+What was done: section "Added on 29 Dec" of the CHANGELOG entry, and `docs/TRADING_TERMINAL_ACCEPTANCE.md`.
+
+**The one thing that could not be done: A.** The build container reaches no Windows machine, so no real MetaTrader
+was tested. `tt_accept.py` is the test, and it has run only on the made-up broker. The Windows box gets files only
+from the platform's `/downloads/`, so the real test cannot start before the Linux box runs 5.306. That is why the
+recommendation given to him was: merge and update FIRST (dark: both switches OFF, nothing installed, nothing can
+trade), real-MetaTrader acceptance SECOND, switching anything on LAST. **If he does not agree, nothing is merged.**
+
+The steps after his "merge", one block each, each against a paste of the same hour:
+1. L1 (Linux, read-only) — the 14 Traceback lines, before the update takes that log away.
+2. U17 (Linux, restarts app and sweeper).
+3. W-TT0 (Windows, read-only). **W-TT1 is NOT written**: the block that fetches the five files into
+   `C:\SignalMeshTerminal\bridge` by sha256. Write it against the W-TT0 paste (which python, is `cryptography` there).
+   Do NOT `pip install` into the python the reporter runs without his word; `tt_accept.py` needs only `MetaTrader5`.
+4. By hand, by him: a clean MetaTrader 5 from IC Markets' installer into `C:\SignalMeshTerminal\mt5_template`, started
+   once as `terminal64.exe /portable`, NOT logged in, "Allow algorithmic trading" on, closed.
+5. `python tt_accept.py --server <name>` read-only → he pastes the report → section 3 of the acceptance record.
+6. `--orders` on a NEW demo account (never 52834417 or 52901228: the tool refuses them). `--live-monitor` is his choice.
+7. The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83 (2.43.0, base
+   `claude/vibrant-albattani-kxhfwv`). It belongs after the Trading Terminal is switched on; before that the button
+   lands on a 404. Its box has its own update pair (T-blocks in that repository's `docs/BLOCKS_2026-12-17_RADAR.md`).
+
+More things a next window will trip on:
+- `requirements.txt` pins no web framework and every update builds `--no-cache`: the box takes the newest FastAPI each
+  time. That is how `scripts/page_timing.py` went blind. Pinning is his decision; U17 now prints the version.
+- A sub-agent's worktree folder (`.claude/worktrees/…`) was once staged as an embedded repository. Check
+  `git status` for `.claude/` before `git add -A`.
+- The stand-in broker's login is 90001234; no made-up login in tests may look like a real account (5xxxxxxx).
+- The emergency stop does NOT cancel pending orders at the broker; they can still fill. The page and the record say so.
+
+## 8. The third pass, same day (written 2026-12-29 12:52 UTC) — his L1 paste, and "half work not good"
+
+His words: "Sir half work not good. please finish professionally without errors." With them the L1 paste (box clock
+12:18:09 UTC): 9 errors in 36 hours, all `duplicate key … "ix_signals_signal_id"`.
+- **Cause:** two posts under one NEW signal id at the same moment on two of the four web workers. The loser was
+  answered 500 and its payload was kept nowhere. Reproduced on a scratch PostgreSQL with four workers, fixed in
+  `webhooks.brain_signal` (the loser reads again and is stored), proven by the same run: CHANGELOG, and
+  `tests/test_signal_race_5306.py`.
+- **Block L1 had a fault of its own** ("(no file of ours)": wrong folder). Said to him, written in the blocks file.
+- **Block L2** (read-only) is filed and was handed to him: which posts were refused, does each have a row today.
+  It must run BEFORE U17. A signal with NO ROW is the bot side's to send again, on his word. Not this window's.
+- **The order now:** L2 → his "merge" → U17 → W-TT0 → (W-TT1, still not written) → template terminal → `tt_accept.py`.
+- **Lesson kept:** a "Traceback" count that is not zero is read the same hour, before any recommendation is written.
+  The first report of this day recommended a merge with 14 unread error lines on the box.
+- A scratch PostgreSQL can be run here: `initdb` as the `postgres` user in a folder under `/var/lib/postgresql`, with
+  `-E UTF8` (the default encoding makes psycopg return bytes), then the app with `--workers 4`. Remove it afterwards.
+- **His L2 paste (2026-12-29 13:20 UTC written; box clock 13:11:06):** 11 refused, all NQ-EA, all have their row. No signal missing.
+  His words with it: "if done then give final update for box thanks". **That is NOT the word** (START_HERE, mistake 2:
+  "if all done then" is not "merge"). He was asked for the word in one line, with S0 beside it; U17 only after both.
+

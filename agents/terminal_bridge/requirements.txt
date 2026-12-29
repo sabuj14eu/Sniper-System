@@ -1,0 +1,5 @@
+# SignalMesh Trading Terminal bridge (Windows box, Python 3.10+)
+MetaTrader5>=5.0.45
+requests>=2.31
+cryptography>=42.0
+# optional: pywin32>=306  -> the bridge key is then protected by Windows DPAPI instead of file permissions

@@ -1,3 +1,162 @@
+## 5.306 — TRADING TERMINAL: an MT5-style workspace of its own (accounts, chart, manual orders, Algo switch, strategy permissions, risk engine) · DEMO only · both switches OFF after the update
+
+**MIGRATION NOTE: NINE NEW TABLES, made by `create_all` at the start of `app`: `tt_bridges`, `tt_accounts`, `tt_state`,
+`tt_bars`, `tt_commands`, `tt_deals`, `tt_hist_orders`, `tt_strategies`, `tt_events`. No column of an existing table
+changes, so no hand `ALTER`. Two new rows appear in `feature_flags` when an admin first uses the switches
+(`trading_terminal`, `trading_terminal_execution`); until then both read OFF. No setting, no new address asked by the
+platform. ONE new line in `requirements.txt`: `cryptography` — used only by the tests of the Windows service (the app does
+not import it; it is there so those tests FAIL instead of being skipped where it is missing). `app` and `sweeper` are rebuilt and restarted (block U17); cryptohunter and
+stockhunter are not touched. The Windows side is a NEW service (`agents/terminal_bridge/`) that is installed NOWHERE by
+this release: that is a separate step and needs his word.**
+
+Shyam, 28 Dec 2026: the specification "SIGNALMESH TRADING TERMINAL — MT5-inspired integrated trading workspace"
+(14 sections), then "this information for your understand only. i expect better. do not worry about old rules sir",
+then "after finish give update command for server for firster work you can use agent maybe".
+
+**How his words were read (the window's reading, his to confirm or take back at the merge).** "Do not worry about old
+rules" = Iron Rule 1 ("nothing here dispatches") does not stop THIS module. It is written into `CLAUDE.md` as ONE named
+exception with its borders; the rule stands for the rest of the repository. The specification's own restrictions were
+kept as law: isolated, feature-flagged, demo first, live never automatic, Strategies 1-6 / V1 / V2 / Pine untouched.
+
+**Why it is built this way** (`docs/TRADING_TERMINAL_FEASIBILITY.md`, the review his section 14 asked for):
+- The only supported way for a private client to trade an MT5 account by program is MetaQuotes' `MetaTrader5` Python
+  package beside a terminal on Windows. So the platform NEVER connects to a broker. It stores an INTENT; a small
+  service on the Windows box asks for work over HTTPS (outbound only — no port is opened to that box), sends the order
+  through its OWN terminal, and reports the broker's answer. A page says "confirmed" only from that answer.
+- **The password never reaches the platform in a form it can read.** The browser seals it to the service's public key
+  (ECDH P-256 + HKDF-SHA256 + AES-256-GCM). The key is trusted only after an admin types the fingerprint that the
+  service printed on the Windows screen. A copy of the database, a log, an admin: none can open it.
+- **The service touches only what it made**: one portable terminal folder per account inside its own directory, a path
+  outside it is refused, and it never attaches to a terminal that is already running. `C:\MT5_real` (REAL money), the
+  v7 and the v18 installs are out of its reach by construction.
+
+**What is in it.**
+- **Terminal Accounts** (`/trading-terminal/accounts`): broker, server (a known list or typed), login, password
+  (sealed), demo/live as CLAIMED — and next to it what the BROKER reports, which is the one that counts. Connect,
+  disconnect, new password, revoke (deletes the sealed text here and the session there), remove (history stays).
+  Status, last sync, reconnects, several accounts. Admin: enrol an execution service (token shown once, stored
+  hashed), confirm its key, revoke it; the two switches.
+- **Trading Terminal** (`/trading-terminal`): toolbar (account, link status, DEMO / REAL tag, Algo ON/OFF, Buy, Sell,
+  New Order, symbol, timeframes M1 to MN1), chart from the BROKER's own bars (indicators and drawings computed in the
+  browser; lines for positions, orders, SL, TP), Market Watch (his nine symbols by default; add / remove), order ticket
+  (market and the six pending kinds; volume or risk money or risk %; SL / TP; expiry; the calculated risk, RR, margin
+  and every limit shown BEFORE sending, from the same judge that decides), tabs: Positions, Pending Orders, Order
+  History, Deals, Account History, Exposure, Journal. Modify, close, partial close, cancel; Close all / Cancel all
+  behind a typed phrase.
+- **Strategy Manager** (`/trading-terminal/strategies`): per account, seven example rows (his list) that are
+  PERMISSION RECORDS and nothing else: BUY / SELL allowed, max risk, max trades a day, max open positions, max daily
+  loss, on / off, and their own numbers from the broker's deals with the Evidence Law label. The account's risk limits
+  are edited here; every change is in the audit log with its actor, old value and new value.
+- **The rules in code, each with a test:** DEMO only by the broker's own word, on the platform and again in the
+  service · a command is handed out ONCE, expires after 10 s if not taken, and is never sent a second time · UNKNOWN is
+  looked up at the broker by its tag (`SM<id>`) until known · nothing blocks a way out (close / cancel / modify pass
+  the emergency stop and every limit) · volume is never raised (size-by-risk rounds DOWN, refuses under the broker's
+  minimum) · NOT KNOWN refuses (no quote, an old quote, no symbol rules, no account numbers) · Algo OFF stops new
+  strategy orders and NOTHING else · an admin cannot see or trade another user's account.
+
+**What is NOT in it — said plainly.**
+- **LIVE TRADING IS NOT BUILT.** A live account can be connected and watched; every order on it is refused twice.
+  `ICMarketsEU-MT5-5` (the server in his example) is a REAL-money server: such an account is watch-only here.
+- **NOTHING TRADES BY ITSELF.** The gate a strategy would pass (`algo.propose`) is built and tested, and nothing calls
+  it; a test fails when something does. Strategies 1-6, the lanes, v7, v18 and Pine are not connected and not changed.
+- No AI proposals (an LLM is never in the decision path), no trailing stop, no one-click trading.
+
+**The main Terminal.** His word of 29 Dec: "https://app.signalmesh.dev/terminal/ this is main sir". The main Terminal
+(its own repository, another window's work) is NOT changed by this release. The trading screen is on the same site with
+the same login and carries "‹ Main Terminal" back to it. A way IN from the main Terminal (a Trade button there, or the
+trading panels inside its own screen) is his decision and that repository's release.
+
+**Verified in the build container (29 Dec 2026).**
+- `tests/test_tt_terminal_5306.py` (91) and `tests/test_tt_bridge_5306.py` (79): 170 passed. The service's guards were
+  each switched off by hand once (22 mutations) and a test failed every time.
+- **The real app with the real service in SIMULATED mode** (`fake_mt5.py`, a made-up broker; a real browser): enrol,
+  a wrong fingerprint refused and the right one accepted; a password sealed IN THE BROWSER and opened by the service;
+  login, LIVE in 3 s; a wrong login shown as "login failed" with the terminal's words; market order CONFIRMED with its
+  slippage; modify; partial close; buy limit; Algo ON / OFF with the position and the pending order untouched; the
+  emergency stop refusing a new order and letting "cancel all" and a close through; the seven tabs; a phone-size screen
+  without sideways scroll; no console error, no request to another address. The password and the service's token were
+  searched for in every file of the run (database, logs, journal) and found in none.
+- **Three faults found by those runs and fixed before the commit**, each with a test: an expired command was handed out
+  (this platform's sessions do not autoflush); the service reported every 15 s when nobody was looking while LIVE lasts
+  10 s, so a fresh page read STALE (now 4 s); "Margin level 0.0%" with no position (now "—").
+- Block U17 on a stand-in: the good path, five wrong cases in which nothing was started, a second run.
+- Full suite, one process, on the tree of that hour: **3646 passed, 51 skipped, 1 failed** — the standing
+  `test_platform_5128::test_every_page_is_measured_where_the_data_is`. The skips: 50 for the `talib` package, 1 for the
+  first 90 minutes of a UTC day; none is a test of this release.
+- **NOT SEEN: any real MetaTrader 5, any broker, the Windows box, the Linux box, his phone.** The service's README
+  lists 13 things the first DEMO run must witness. GitHub's checks do not start on this repository.
+
+**Added on 29 Dec 2026, after his checks A to F ("Before merging: …").** His S0 paste of 11:03 UTC was read back.
+- **`agents/terminal_bridge/tt_accept.py` — the acceptance run on a REAL MetaTrader 5.** One console program for the
+  Windows box; it needs no platform and no token. It drives the production `Worker` against a terminal copy of its own
+  and prints an evidence report: R1 environment, R2 our own terminal, R3 login and the broker's own word DEMO / REAL,
+  R4 market data, R5 disconnect and automatic reconnection, R6 the DEMO order lifecycle, R7 a live account read-only,
+  R8 the password in no file. **Read-only by construction:** the MetaTrader module is wrapped, and `order_send` RAISES
+  unless the broker reports DEMO, the login is not one of the two bot accounts, and the words `DEMO ORDERS` were
+  typed; even then one symbol, 2 × the broker's minimum volume, only tickets the run made. 77 tests; 52 mutations, each
+  caught. **Run only on the made-up broker so far.**
+- **`docs/TRADING_TERMINAL_ACCEPTANCE.md`** — SIMULATED BROKER TESTS and REAL MT5 TESTS kept apart; the six stop
+  controls in one table; his points A to F each with its proof. **Every REAL MT5 TEST reads NOT RUN.**
+- **The service asks WHICH terminal answered.** After a login it reads `terminal_info().path`; any folder but the
+  account's own, or no answer, disconnects and nothing is read or sent. Before, the login was the only witness.
+- **The emergency stop, one sentence that was not true.** An order clicked a second before the stop was still handed to
+  the service after it. Now it is dropped unsent ("never sent"); a close, a cancel and a stop change still go out.
+- **The locked password leaves the platform by one door to one bridge** — pinned by a test that was also made to fail
+  once (the locked text put into a JSON on purpose).
+- **`/downloads/tt-*.py`** — the five files the Windows box fetches, each beside its sha256, as the reporter's are. No
+  secret is in them: the token, the key and the password are typed or made on that box.
+- **`tests/test_platform_5128` — the "standing" failure, investigated.** It was never about a page. FastAPI 0.170 hands
+  back an included router's routes as CANDIDATES; `scripts/page_timing.py` read them as routes, found no path, and
+  dropped them WITHOUT A WORD: the tool timed 14 addresses of about 200. Fixed, and pinned by a count. `requirements.txt`
+  does not pin the framework and every update builds with `--no-cache`, so **the box very likely has the same tool
+  fault since some earlier update: NOT SEEN.** No page was ever affected.
+- **Blocks:** L1 (Linux, read-only: the 14 Traceback lines his S0 showed, which an update would take away), W-TT0
+  (Windows, read-only), U17 now also prints the five hashes and the framework's version. Each tried on a stand-in.
+- **The main Terminal:** a TRADE link, as its own draft release 2.43.0 in its own repository. Not this release.
+
+**Added on 29 Dec 2026 after his L1 paste (box clock 12:18:09 UTC): the mirror refused a post, nine times in 36 hours.**
+His words with it: "Sir half work not good. please finish professionally without errors."
+- **What the paste showed:** 18 Traceback lines = 9 errors, every one `duplicate key value violates unique constraint
+  "ix_signals_signal_id"`. "(no file of ours)" in it was block L1's own fault (it looked under `/app/`; the container
+  keeps the code under `/srv/brotherbot/`), said in the blocks file.
+- **The cause, reproduced, not guessed:** `signals.signal_id` is inserted in one place (`webhooks.brain_signal`). The
+  app runs four workers. Two posts under an id that is not stored yet both read "not there", both insert; the UNIQUE
+  index lets one through. The other was answered **500** and its payload was kept **nowhere**: the door-log row is
+  rolled back with it. When the two posts were two arms or two symbols under one id (identity-v1, 5.257), that is a
+  signal with no row of its own. Old code on a scratch PostgreSQL 16, four workers: 183 of 420 simultaneous posts
+  refused with this same line.
+- **The fix (`app/routers/webhooks.py`, a storing rule, not a gate):** the post that lost rolls back, reads again and is
+  stored as it would have been a moment later: the same signal updated, or its own row for another arm or symbol.
+  Three tries, then the error is raised as before. A lost insert is one WARNING line (the web workers print nothing
+  below it), so the box can count them. Same run with the fix: **1,050 of 1,050 answered 200, 1,050 door-log rows,
+  every row present, 453 posts took the second read, no error line.** `tests/test_signal_race_5306.py`, 5 tests.
+  No payload field changes, no answer changes, no schema change; nothing is sent anywhere (Iron Rule 1).
+- **NOT fixed here, named:** two deliveries of one Pine signal under two DIFFERENT ids at the same moment can still
+  make twin rows (the 48-hour `pine_signal_id` match reads before either is stored). No error, not seen on the box.
+- **What it cost on the box (his L2 paste, box clock 13:11:06 UTC):** 11 refused posts in 72 hours, every one from the
+  arm NQ-EA, every one with its row today: **no signal is missing, nothing is to be sent again.** The same sender
+  posted the same id twice at once and the second copy was refused. Lost: that copy's door-log line (11 lines) and
+  whatever it carried beyond the first: NOT KNOWN. One of the eleven is of 13:00:09 today: it goes on until this
+  release is on the box. Why the EA's sender posts twice is NOT KNOWN and belongs to the bot / Windows side.
+
+**Verified in the build container (29 Dec 2026, third pass, after the mirror fix).**
+- Full suite, one process, on the tree with the fix: **3737 passed, 50 skipped (`talib`), 0 failed** (885 s). After it only
+  this note, the handoff and the state lines were written; the document tests and the Trading Terminal files were run again.
+- The scratch-PostgreSQL run above (four workers, simultaneous posts), before and after the fix.
+- Block L2 on a stand-in, then on the box by him (above).
+
+**Verified in the build container (29 Dec 2026, second pass).**
+- The three Trading Terminal test files: `test_tt_terminal_5306.py` 95, `test_tt_bridge_5306.py` 82, `test_tt_accept_5306.py` 77 — 254 passed.
+- The real app with the real service in SIMULATED mode and a real browser, run again after the new guard: wire run
+  (confirmed, modify, partial close, pending, emergency stop refusing an open and letting a close and a cancel through)
+  and the browser run of 18 checks: all passed.
+- `tt_accept.py` from the command line on the made-up broker with `--orders --wrong-password`: 7 PASS, 0 FAIL,
+  1 NOT RUN (R7 was not asked); 7 sends; the account left flat; password hits 0.
+- Full suite, one process, on the final tree: **3732 passed, 50 skipped, 0 failed.** The 50 skips are the `talib` package
+  (not installed here); `test_platform_5128` passes. The first pass, before these additions, read 3646 / 51 / 1.**
+- **NOT SEEN, still: any real MetaTrader 5, any broker, the Windows box, the Linux box, his phone.**
+
+
 ## 5.305 — ANY ASSET CHART: the price scale finds the next pair by itself; an Auto button; a button from the Crypto Terminal and one back · ZIGZAG: an ended plan's lines stay 48 hours
 
 **MIGRATION NOTE: no table, no column, no setting, no new address asked. Three templates changed

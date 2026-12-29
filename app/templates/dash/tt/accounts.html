@@ -1,0 +1,763 @@
+{% extends "dash/_base.html" %}
+{# TRADING TERMINAL — ACCOUNT MANAGER (v5.306). Wire: docs/TRADING_TERMINAL_CONTRACT.md, sections 1 and 3.
+   The page draws only what /trading-terminal/accounts.json says, every 3 seconds. A value that is null is shown as
+   "—" or NOT KNOWN; nothing is filled in. The broker password is locked in THIS browser to the key of the execution
+   service (dash/tt/_tt_seal.js) before anything is sent: the plain password is never posted, never stored in the
+   browser, never put in a URL and never logged. Every server string is written with textContent. #}
+{% block title %}{{ app_name }} — Trading Terminal · Account Manager{% endblock %}
+{% block content %}
+<div id="tt-root" data-prefix="{{ prefix }}" data-admin="{{ '1' if is_admin else '0' }}" data-flags='{{ flags|tojson }}'>
+
+<div class="tt-when-on {{ '' if flags.module else 'hidden' }} flex flex-wrap items-center gap-2 mb-4 text-sm">
+  <a href="{{ prefix }}" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white">Terminal</a>
+  <a href="{{ prefix }}/accounts" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" aria-current="page">Account Manager</a>
+  <a href="{{ prefix }}/strategies" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white">Strategy Manager</a>
+</div>
+
+<h1 class="text-2xl font-bold text-white mb-1">Account Manager</h1>
+<p class="tt-when-on {{ '' if flags.module else 'hidden' }} text-sm text-slate-500 mb-4">Connect a broker account to the SignalMesh Trading Terminal, and see what the broker and the execution service say about it.</p>
+
+<div id="tt-off" class="{{ 'hidden' if flags.module else '' }} mt-3 mb-4 bg-slate-900 border border-dashed border-slate-700 rounded-xl p-10 text-center text-slate-300">
+  The Trading Terminal is switched off on this server.</div>
+
+{# 1 — the three module facts. Drawn here by the server, then kept current by the 3-second read. When the module is
+   OFF nothing of this line is shown but the admin's switch that turns it on. #}
+<div id="tt-facts" class="{{ '' if (flags.module or is_admin) else 'hidden' }} flex flex-wrap items-center gap-x-4 gap-y-2 mb-6 px-4 py-3 bg-slate-900 border border-slate-800 rounded-xl text-sm">
+  <span class="tt-when-on {{ '' if flags.module else 'hidden' }} whitespace-nowrap">Trading Terminal
+    <b id="tt-f-module" class="ml-1 px-2 py-0.5 rounded-full text-xs font-medium {{ 'bg-emerald-500/15 text-emerald-400' if flags.module else 'bg-slate-500/15 text-slate-400' }}">{{ 'ON' if flags.module else 'OFF' }}</b></span>
+  <span class="tt-when-on {{ '' if flags.module else 'hidden' }} whitespace-nowrap">Order sending
+    <b id="tt-f-exec" class="ml-1 px-2 py-0.5 rounded-full text-xs font-medium {{ 'bg-amber-500/15 text-amber-400' if flags.execution else 'bg-slate-500/15 text-slate-400' }}">{{ 'ON' if flags.execution else 'OFF' }}</b></span>
+  <span class="tt-when-on {{ '' if flags.module else 'hidden' }}"><span id="tt-f-sim" class="{{ '' if flags.simulated else 'hidden' }} px-2 py-0.5 rounded-full text-xs font-medium bg-sky-500/15 text-sky-400 whitespace-nowrap"
+        title="A made-up broker is in use on this server. What it shows is not a real market.">SIMULATED</span></span>
+  {% if is_admin %}
+  <span class="flex flex-wrap items-center gap-2 sm:ml-auto">
+    <span class="text-[11px] uppercase tracking-wide text-slate-500">admin</span>
+    <button type="button" id="tt-sw-module" role="switch" aria-checked="{{ 'true' if flags.module else 'false' }}" data-key="trading_terminal"
+            class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs whitespace-nowrap">{{ 'Switch the terminal OFF' if flags.module else 'Switch the terminal ON' }}</button>
+    <button type="button" id="tt-sw-exec" role="switch" aria-checked="{{ 'true' if flags.execution else 'false' }}" data-key="trading_terminal_execution"
+            class="{{ '' if flags.module else 'hidden' }} px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs whitespace-nowrap">{{ 'Switch order sending OFF' if flags.execution else 'Switch order sending ON' }}</button>
+  </span>
+  {% endif %}
+</div>
+
+{% if flags.module %}
+<div id="tt-on" class="tt-when-on">
+
+<div id="tt-read" class="text-xs text-slate-500 mb-2" role="status">reading…</div>
+
+{# 4 — the accounts #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6">
+  <h2 class="font-semibold text-white mb-1">Accounts</h2>
+  <p class="text-xs text-slate-500 mb-3">BROKER SAYS is read from the broker after login. It, and not the label you chose, decides what the terminal allows.</p>
+  <div class="overflow-x-auto">
+    <table class="data w-full min-w-[60rem]">
+      <thead><tr>
+        <th>Account</th><th>Server · login</th><th>Broker says · you said</th><th>Connection</th>
+        <th>Last sync</th><th>Execution service · password</th><th>Actions</th>
+      </tr></thead>
+      <tbody id="tt-acc-body"><tr data-empty="1"><td colspan="7" class="text-slate-500">reading…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+{# 3 — connect an account #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6">
+  <h2 class="font-semibold text-white mb-1">Connect an account</h2>
+  <p class="text-xs text-slate-500 mb-4">The password is locked in this browser before anything is sent. This website never receives it in a form it can read.</p>
+  <div id="tt-nobridge" class="hidden bg-amber-500/10 border border-amber-500/40 text-amber-300 rounded-xl p-3 mb-4 text-sm">
+    No execution service is enrolled and confirmed yet, so nothing can hold a password. An admin enrols one below.</div>
+  <form id="tt-add" autocomplete="off" novalidate>
+    <fieldset id="tt-add-set" disabled class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-3 disabled:opacity-50">
+      <label class="block"><span class="text-sm text-slate-400">Broker</span>
+        <input id="tt-broker" value="IC Markets EU" maxlength="80" required
+               class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></label>
+      <label class="block"><span class="text-sm text-slate-400">Platform</span>
+        <input value="MT5 (MetaTrader 5)" readonly tabindex="-1" aria-readonly="true"
+               class="mt-1 w-full bg-slate-800/50 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-400"></label>
+      <label class="block"><span class="text-sm text-slate-400">Account ID / Login</span>
+        <input id="tt-login" inputmode="numeric" pattern="[0-9]+" maxlength="32" required placeholder="digits only" autocomplete="off"
+               class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono"></label>
+      <label class="block"><span class="text-sm text-slate-400">Password</span>
+        <input id="tt-password" type="password" required autocomplete="off" autocapitalize="off" spellcheck="false"
+               class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+        <span class="block text-xs text-slate-500 mt-1">Locked to the execution service's key in this browser. Not kept on this page after you press Connect.</span></label>
+      <label class="block"><span class="text-sm text-slate-400">Server</span>
+        <input id="tt-server" list="tt-server-list" maxlength="80" required placeholder="ICMarketsEU-MT5-5" autocomplete="off" autocapitalize="off" spellcheck="false"
+               class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono">
+        <datalist id="tt-server-list"></datalist>
+        <span id="tt-server-note" class="block text-xs text-slate-500 mt-1"></span></label>
+      <label class="block"><span class="text-sm text-slate-400">Label</span>
+        <input id="tt-label" maxlength="80" placeholder="a name you will recognise"
+               class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></label>
+      <div class="block">
+        <span class="text-sm text-slate-400">Account type claimed</span>
+        <div class="mt-1 flex items-center gap-4 text-sm py-2" role="radiogroup" aria-label="Account type claimed">
+          <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="tt-claimed" value="demo" checked class="accent-emerald-500 w-4 h-4"> Demo</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="tt-claimed" value="live" class="accent-emerald-500 w-4 h-4"> Live</label>
+        </div>
+        <span class="block text-xs text-slate-500">This is your own label. Whether the account is DEMO or REAL is read from the broker after login, and only that decides what the terminal allows.</span>
+        <span id="tt-live-note" class="hidden block text-xs text-amber-300 mt-1">Live accounts can be connected and watched. Placing orders on a REAL account is not built in this version.</span>
+      </div>
+      <label class="block"><span class="text-sm text-slate-400">Execution service</span>
+        <select id="tt-bridge" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+        <span id="tt-bridge-note" class="block text-xs text-slate-500 mt-1"></span></label>
+      <div class="flex items-end">
+        <button id="tt-add-btn" class="w-full bg-brand hover:bg-brand-dark text-slate-950 font-bold py-2 rounded-xl disabled:opacity-50">Connect</button>
+      </div>
+    </fieldset>
+    <div id="tt-add-msg" class="hidden mt-4 rounded-xl p-3 text-sm" role="alert"></div>
+  </form>
+</div>
+
+{# 2 — the execution services (bridges) #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+    <h2 class="font-semibold text-white">Execution services (bridges)</h2>
+    {% if is_admin %}<button type="button" id="tt-bridge-new" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs">New execution service</button>{% endif %}
+  </div>
+  <p class="text-sm text-slate-400 mb-3">Your broker password is locked in this browser to the key of the execution service — a Windows program that runs MetaTrader 5. This website stores only the locked form and cannot open it.</p>
+  <div class="overflow-x-auto">
+    <table class="data w-full min-w-[52rem]">
+      <thead><tr>
+        <th>Name</th><th>Online</th><th>Version · host</th><th>Key fingerprint</th><th>Key status</th><th>Accounts</th>
+        {% if is_admin %}<th>Admin</th>{% endif %}
+      </tr></thead>
+      <tbody id="tt-br-body"><tr data-empty="1"><td colspan="7" class="text-slate-500">reading…</td></tr></tbody>
+    </table>
+  </div>
+  <p class="text-xs text-slate-500 mt-3">The fingerprint is the first 32 characters of the SHA-256 of the service's public key. A key is used only after an admin has compared it with the one the service printed on its own screen.</p>
+</div>
+
+{# 5 — how it works, and what is not built #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-sm text-slate-400">
+  <h2 class="font-semibold text-white mb-2">How it works · what is not built</h2>
+  <ul class="list-disc pl-5 space-y-1.5">
+    <li><b class="text-slate-200">Where MetaTrader 5 runs.</b> On the execution service's Windows machine, not in this browser and not on this website's server. Only that program talks to the broker; this page talks only to this website.</li>
+    <li><b class="text-slate-200">Your own PC.</b> The desktop MetaTrader 5 on your computer is not needed and does not have to be open.</li>
+    <li><b class="text-slate-200">Orders.</b> In this version an order can be placed on accounts the broker itself reports as DEMO, and only while order sending is ON. A REAL account can be connected and watched; no order can be placed on it.</li>
+    <li><b class="text-slate-200">Servers.</b> A server name is validated by a real login attempt. A wrong server, login or password shows in the Connection column as <span class="text-rose-400">login failed</span>, with the broker's own words.</li>
+    <li><b class="text-slate-200">Status.</b> Connection and BROKER SAYS are what the execution service last reported, with its age. When nothing has been reported, the page says NOT KNOWN — it does not guess.</li>
+  </ul>
+</div>
+
+</div>
+{% endif %}
+</div>
+
+<div id="tt-dialog"></div>
+
+<script>
+{% include "dash/tt/_tt_seal.js" %}
+{% raw %}
+(function () {
+  var root = document.getElementById('tt-root');
+  var P = root.dataset.prefix || '/trading-terminal';
+  var IS_ADMIN = root.dataset.admin === '1';
+  var FLAGS = {};
+  try { FLAGS = JSON.parse(root.dataset.flags || '{}') || {}; } catch (e) { FLAGS = {}; }
+  var S = {data: null, readAt: null, serverMs: null, timer: null, reading: false};
+
+  // ── small tools ───────────────────────────────────────────────────────────────────────────────────────────
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {                       // text is ALWAYS written as text, never as HTML
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+  function known(v) { return v !== null && v !== undefined && v !== ''; }
+  function dash(v) { return known(v) ? String(v) : '—'; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function parseAt(iso) {                             // *_at is the platform's UTC clock (ISO 8601)
+    if (!known(iso)) return null;
+    var s = String(iso);
+    if (!/(Z|[+-]\d\d:?\d\d)$/.test(s)) s += 'Z';
+    var t = Date.parse(s);
+    return isNaN(t) ? null : t;
+  }
+  function fmtAt(iso) {
+    if (!known(iso)) return '—';
+    var t = parseAt(iso);
+    if (t === null) return String(iso);
+    var d = new Date(t);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) + ' ' +
+      pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()) + ' UTC';
+  }
+  function ageWords(s) {
+    if (!known(s) || isNaN(s)) return null;
+    s = Math.max(0, Math.round(Number(s)));
+    if (s < 90) return s + ' s';
+    if (s < 5400) return Math.round(s / 60) + ' min';
+    if (s < 172800) return Math.round(s / 3600) + ' h';
+    return Math.round(s / 86400) + ' d';
+  }
+  function agoByServer(iso) {                         // measured against the SERVER's clock (its Date header), never the device's
+    var t = parseAt(iso);
+    if (t === null || !S.serverMs) return null;
+    return ageWords((S.serverMs - t) / 1000);
+  }
+  function fpGroups(fp) {                             // the first 32 hex characters, in groups of 4
+    if (!known(fp)) return '—';
+    return String(fp).slice(0, 32).replace(/(.{4})(?=.)/g, '$1 ');
+  }
+  var TONE = {green: 'bg-emerald-500/15 text-emerald-400', red: 'bg-rose-500/15 text-rose-400', yellow: 'bg-amber-500/15 text-amber-400',
+              blue: 'bg-sky-500/15 text-sky-400', slate: 'bg-slate-500/15 text-slate-400'};
+  function badge(text, tone) { return el('span', 'px-2 py-0.5 rounded-full text-xs font-medium ' + (TONE[tone] || TONE.slate), text); }
+  var BTN = 'px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed';
+  var BTN_RED = 'px-3 py-1.5 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 rounded-lg text-xs whitespace-nowrap disabled:opacity-40';
+  var BTN_GO = 'px-4 py-2 bg-brand hover:bg-brand-dark text-slate-950 font-bold rounded-xl text-sm disabled:opacity-50';
+  var BTN_STOP = 'px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-sm disabled:opacity-50';
+  var BTN_QUIET = 'px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-sm';
+  var INPUT = 'mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm';
+
+  // ── the one way to POST (contract 3: JSON, X-TT: 1; a refusal is {ok:false, error}) ──────────────────────
+  function post(path, body) {
+    return fetch(P + path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-TT': '1'},
+                            body: JSON.stringify(body || {}), credentials: 'same-origin'})
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var d = null;
+          try { d = JSON.parse(t); } catch (e) { d = null; }
+          if (d && d.ok === true) return d;
+          if (d && typeof d.error === 'string' && d.error) throw new Error(d.error);
+          if (r.status === 404) throw new Error('HTTP 404 — the Trading Terminal is switched off on this server, or this no longer exists. Nothing was changed.');
+          if (r.status === 403) throw new Error('HTTP 403 — this is not yours, or it needs an admin. Nothing was changed.');
+          throw new Error('HTTP ' + r.status + ' — the server did not say it was done, so it is not taken as done.');
+        });
+      }, function () { throw new Error('No answer from the server (network). It is NOT KNOWN whether anything was changed: read the list before trying again.'); });
+  }
+
+  // ── dialogs ───────────────────────────────────────────────────────────────────────────────────────────────
+  // openDialog({title, body: Node, okLabel, tone: 'go'|'stop', cancelLabel (null = none), onOk, onClose}) -> Promise
+  // onOk may return a Promise; when it rejects, the dialog stays open and shows the words.
+  function openDialog(o) {
+    return new Promise(function (resolve) {
+      var prev = document.activeElement, busy = false;
+      var back = el('div', 'fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/70 p-3 overflow-y-auto');
+      var box = el('div', 'w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-xl my-6');
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'tt-dlg-title');
+      var h = el('h3', 'text-lg font-bold text-white mb-3', o.title); h.id = 'tt-dlg-title';
+      var err = el('div', 'hidden mt-3 text-sm text-rose-300 bg-rose-500/10 border border-rose-500/40 rounded-lg p-2'); err.setAttribute('role', 'alert');
+      var bar = el('div', 'flex flex-wrap justify-end gap-2 mt-4');
+      var cancel = o.cancelLabel === null ? null : el('button', BTN_QUIET, o.cancelLabel || 'Cancel');
+      var ok = el('button', o.tone === 'stop' ? BTN_STOP : BTN_GO, o.okLabel || 'OK');
+      ok.type = 'button'; ok.id = 'tt-dlg-ok';
+      if (cancel) { cancel.type = 'button'; cancel.id = 'tt-dlg-cancel'; bar.appendChild(cancel); }
+      bar.appendChild(ok);
+      box.appendChild(h); box.appendChild(o.body); box.appendChild(err); box.appendChild(bar); back.appendChild(box);
+      function close(v) {
+        document.removeEventListener('keydown', onKey, true);
+        if (o.onClose) { try { o.onClose(); } catch (e) {} }
+        back.remove();
+        if (prev && prev.focus && document.contains(prev)) prev.focus();
+        resolve(v);
+      }
+      function fail(e) { busy = false; ok.disabled = false; err.textContent = (e && e.message) ? e.message : String(e); err.classList.remove('hidden'); }
+      function go() {
+        if (busy) return;
+        err.classList.add('hidden');
+        var p;
+        try { p = o.onOk ? o.onOk() : true; } catch (e) { fail(e); return; }
+        busy = true; ok.disabled = true;
+        Promise.resolve(p).then(function (v) { busy = false; close(v === undefined ? true : v); }, fail);
+      }
+      function onKey(e) {
+        if (e.key === 'Escape' && !busy && cancel) { e.preventDefault(); close(false); }
+        else if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && box.contains(e.target)) { e.preventDefault(); go(); }
+      }
+      ok.addEventListener('click', go);
+      if (cancel) cancel.addEventListener('click', function () { if (!busy) close(false); });
+      document.addEventListener('keydown', onKey, true);
+      $('tt-dialog').appendChild(back);
+      var first = box.querySelector('input:not([readonly]), select, textarea');
+      (first || cancel || ok).focus();
+    });
+  }
+  function words(lines) {
+    var d = el('div', 'space-y-2 text-sm text-slate-300');
+    lines.forEach(function (t) { d.appendChild(typeof t === 'string' ? el('p', '', t) : t); });
+    return d;
+  }
+
+  // ── 1 · the module facts and the admin switches ───────────────────────────────────────────────────────────
+  function drawFacts() {
+    var m = $('tt-f-module'), x = $('tt-f-exec'), sim = $('tt-f-sim');
+    m.textContent = FLAGS.module ? 'ON' : 'OFF';
+    m.className = 'ml-1 px-2 py-0.5 rounded-full text-xs font-medium ' + (FLAGS.module ? TONE.green : TONE.slate);
+    x.textContent = FLAGS.execution ? 'ON' : 'OFF';
+    x.className = 'ml-1 px-2 py-0.5 rounded-full text-xs font-medium ' + (FLAGS.execution ? TONE.yellow : TONE.slate);
+    sim.classList.toggle('hidden', !FLAGS.simulated);
+    Array.prototype.forEach.call(document.querySelectorAll('.tt-when-on'), function (n) { n.classList.toggle('hidden', !FLAGS.module); });
+    $('tt-off').classList.toggle('hidden', !!FLAGS.module);
+    $('tt-facts').classList.toggle('hidden', !FLAGS.module && !IS_ADMIN);
+    var sm = $('tt-sw-module'), sx = $('tt-sw-exec');
+    if (sm) { sm.textContent = FLAGS.module ? 'Switch the terminal OFF' : 'Switch the terminal ON'; sm.setAttribute('aria-checked', FLAGS.module ? 'true' : 'false'); }
+    if (sx) { sx.textContent = FLAGS.execution ? 'Switch order sending OFF' : 'Switch order sending ON'; sx.setAttribute('aria-checked', FLAGS.execution ? 'true' : 'false');
+              sx.classList.toggle('hidden', !FLAGS.module); }
+  }
+  var SWITCH_WORDS = {
+    'trading_terminal': {
+      on: ['Switch the Trading Terminal ON for this server?',
+           ['Its pages open for the users who may see them, and the execution services are answered again.',
+            'This switch alone sends no order. Order sending is a separate switch and stays as it is.']],
+      off: ['Switch the Trading Terminal OFF for this server?',
+            ['Its pages say "switched off" to everyone. The execution services keep what they hold, send nothing, and ask again later.',
+             'Nothing at any broker is closed, cancelled or changed: open positions and pending orders stay exactly as they are, and nobody can manage them from here while it is off.']]},
+    'trading_terminal_execution': {
+      on: ['Switch order sending ON?',
+           ['From then on, an order a user confirms in the terminal — after the risk checks — is handed to the execution service and sent to the broker.',
+            'Only on accounts the broker itself reports as DEMO. No order can be placed on a REAL account in this version.']],
+      off: ['Switch order sending OFF?',
+            ['New orders are refused on this platform; the terminal still shows prices, positions and history.',
+             'Nothing at any broker is closed, cancelled or changed: open positions and pending orders stay exactly as they are.']]}
+  };
+  function wireSwitch(btn) {
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var key = btn.dataset.key, isOn = key === 'trading_terminal' ? !!FLAGS.module : !!FLAGS.execution;
+      var w = SWITCH_WORDS[key][isOn ? 'off' : 'on'];
+      openDialog({title: w[0], body: words(w[1].concat(['The change is written to the audit log with your name.'])),
+                  okLabel: isOn ? 'Switch OFF' : 'Switch ON', tone: isOn ? 'stop' : 'go',
+                  onOk: function () { return post('/flags', {key: key, on: !isOn}); }})
+        .then(function (res) {
+          if (!res) return;
+          var wasModule = !!FLAGS.module;
+          if (res.flags) FLAGS = res.flags;
+          if (!!FLAGS.module !== wasModule) { location.reload(); return; }   // the page itself is a different page then
+          drawFacts(); read();
+        });
+    });
+  }
+  wireSwitch($('tt-sw-module')); wireSwitch($('tt-sw-exec'));
+
+  if (!$('tt-on')) return;                            // the module is OFF: only the sentence (and the admin's switch) is on the page
+
+  // ── a table whose rows stay the same elements between reads (a button is never replaced under a finger) ──
+  function keyedTable(tbody, cols, emptyText) {
+    var rows = {};
+    return function (list) {
+      var seen = {}, i = 0;
+      Array.prototype.slice.call(tbody.querySelectorAll('tr[data-empty]')).forEach(function (r) { r.remove(); });
+      (list || []).forEach(function (item) {
+        var r = rows[item.id];
+        if (!r) {
+          r = rows[item.id] = {tr: document.createElement('tr'), td: [], sig: []};
+          cols.forEach(function () { var td = document.createElement('td'); td.className = 'align-top'; r.td.push(td); r.tr.appendChild(td); });
+        }
+        cols.forEach(function (c, n) {
+          var sig = JSON.stringify(c.sig(item));
+          if (r.sig[n] !== sig) { r.sig[n] = sig; r.td[n].textContent = ''; c.draw(r.td[n], item); }
+        });
+        seen[item.id] = 1;
+        if (tbody.children[i] !== r.tr) tbody.insertBefore(r.tr, tbody.children[i] || null);
+        i++;
+      });
+      Object.keys(rows).forEach(function (id) { if (!seen[id]) { rows[id].tr.remove(); delete rows[id]; } });
+      if (!i) {
+        var tr = document.createElement('tr'); tr.setAttribute('data-empty', '1');
+        var td = el('td', 'text-slate-500', emptyText); td.colSpan = cols.length; tr.appendChild(td); tbody.appendChild(tr);
+      }
+    };
+  }
+  function act(td, label, name, id, cls, title, disabled) {
+    var b = el('button', cls || BTN, label);
+    b.type = 'button'; b.dataset.act = name; b.dataset.id = id;
+    if (title) b.title = title;
+    if (disabled) b.disabled = true;
+    td.appendChild(b);
+    return b;
+  }
+
+  // ── 2 · the execution services ────────────────────────────────────────────────────────────────────────────
+  function bridgeStatus(b) {
+    if (b.revoked) return ['REVOKED', 'red'];
+    if (known(b.pending_fingerprint)) return ['KEY CHANGED — AWAITING CONFIRMATION', 'yellow'];
+    if (b.key_confirmed) return ['CONFIRMED', 'green'];
+    if (known(b.fingerprint)) return ['AWAITING CONFIRMATION', 'yellow'];
+    return ['NO KEY RECEIVED YET', 'slate'];
+  }
+  function bridgeUsable(b) {                          // a password may be locked to it: confirmed key, not changed since, not revoked
+    return !!(b && !b.revoked && b.key_confirmed && known(b.public_key) && known(b.fingerprint) && !known(b.pending_fingerprint));
+  }
+  function fpLines(td, fp, cls) {                      // 32 hex characters as two lines of four groups
+    var g = fpGroups(fp);
+    if (g === '—') { td.appendChild(el('div', 'font-mono text-xs text-slate-500', '—')); return; }
+    td.appendChild(el('div', 'font-mono text-xs whitespace-nowrap ' + cls, g.slice(0, 19)));
+    td.appendChild(el('div', 'font-mono text-xs whitespace-nowrap ' + cls, g.slice(20)));
+  }
+  var BR_COLS = [
+    {sig: function (b) { return [b.name, b.simulated]; }, draw: function (td, b) {
+      td.appendChild(el('b', 'text-white', dash(b.name)));
+      if (b.simulated) { var s = badge('SIMULATED', 'blue'); s.title = 'A made-up broker: tests or a developer\'s desk. Not a real market.'; var w = el('div', 'mt-1'); w.appendChild(s); td.appendChild(w); }
+    }},
+    {sig: function (b) { return [b.online, b.last_seen_at, agoByServer(b.last_seen_at)]; }, draw: function (td, b) {
+      var line = el('div', 'flex items-center gap-2 whitespace-nowrap');
+      line.appendChild(el('span', 'inline-block w-2.5 h-2.5 rounded-full ' + (b.online === true ? 'bg-emerald-400' : b.online === false ? 'bg-rose-500' : 'bg-slate-600')));
+      line.appendChild(el('span', b.online === true ? 'text-emerald-400' : b.online === false ? 'text-rose-400' : 'text-slate-400',
+                          b.online === true ? 'online' : b.online === false ? 'offline' : 'NOT KNOWN'));
+      td.appendChild(line);
+      var ago = agoByServer(b.last_seen_at);
+      if (!known(b.last_seen_at)) { td.appendChild(el('div', 'text-xs text-slate-500', 'never seen')); return; }
+      td.appendChild(el('div', 'text-xs text-slate-500 whitespace-nowrap', 'last seen' + (ago ? ' ' + ago + ' ago' : '')));
+      td.appendChild(el('div', 'text-xs text-slate-600 whitespace-nowrap', fmtAt(b.last_seen_at)));
+    }},
+    {sig: function (b) { return [b.version, b.host]; }, draw: function (td, b) {
+      td.appendChild(el('div', 'font-mono text-xs text-slate-200', dash(b.version)));
+      td.appendChild(el('div', 'font-mono text-xs text-slate-500', dash(b.host)));
+    }},
+    {sig: function (b) { return [b.fingerprint, b.pending_fingerprint]; }, draw: function (td, b) {
+      fpLines(td, b.fingerprint, 'text-slate-200');
+      if (known(b.pending_fingerprint)) {
+        td.appendChild(el('div', 'text-[11px] text-amber-400 mt-1', 'a different key arrived — not used until confirmed:'));
+        fpLines(td, b.pending_fingerprint, 'text-amber-300');
+      }
+    }},
+    {sig: function (b) { return bridgeStatus(b); }, draw: function (td, b) {
+      var s = bridgeStatus(b);
+      td.appendChild(el('span', 'inline-block px-2 py-0.5 rounded-lg text-xs font-medium ' + TONE[s[1]], s[0]));
+      if (s[0] === 'NO KEY RECEIVED YET') td.appendChild(el('div', 'text-xs text-slate-500 mt-1', 'the service has not started with its token yet'));
+    }},
+    {sig: function (b) { return b.accounts; }, draw: function (td, b) { td.textContent = dash(b.accounts); }}
+  ];
+  if (IS_ADMIN) BR_COLS.push({sig: function (b) { return [bridgeStatus(b)[0], b.revoked]; }, draw: function (td, b) {
+    var box = el('div', 'flex flex-wrap gap-2'), st = bridgeStatus(b)[0];
+    if (st === 'AWAITING CONFIRMATION' || st === 'KEY CHANGED — AWAITING CONFIRMATION') act(box, 'Confirm key', 'br-confirm', b.id);
+    if (!b.revoked) act(box, 'Revoke', 'br-revoke', b.id, BTN_RED);
+    if (!box.children.length) box.appendChild(el('span', 'text-slate-600', '—'));
+    td.appendChild(box);
+  }});
+  var drawBridges = keyedTable($('tt-br-body'), BR_COLS, 'No execution service is enrolled yet.');
+  function bridgeById(id) { return ((S.data && S.data.bridges) || []).filter(function (b) { return String(b.id) === String(id); })[0] || null; }
+
+  function newBridge() {
+    var body = el('div', 'text-sm text-slate-300 space-y-3');
+    body.appendChild(el('p', '', 'An execution service is the Windows program that runs MetaTrader 5 and is the only thing that talks to a broker. Enrolling one makes a token for it.'));
+    var lab = el('label', 'block'); lab.appendChild(el('span', 'text-sm text-slate-400', 'Name (for example the machine it runs on)'));
+    var name = el('input', INPUT); name.maxLength = 80; name.id = 'tt-br-name'; lab.appendChild(name); body.appendChild(lab);
+    openDialog({title: 'New execution service', body: body, okLabel: 'Enrol and make a token',
+                onOk: function () {
+                  var n = name.value.trim();
+                  if (!n) throw new Error('Give it a name.');
+                  return post('/bridges/new', {name: n});
+                }}).then(function (res) { if (res) { read(); showToken(res); } });
+  }
+  function showToken(res) {
+    var token = known(res.token) ? String(res.token) : null;
+    var body = el('div', 'text-sm text-slate-300 space-y-3');
+    body.appendChild(el('p', '', 'Token for "' + dash(res.bridge && res.bridge.name) + '":'));
+    var boxEl = el('div', 'font-mono text-xs break-all select-all bg-slate-950 border border-slate-700 rounded-lg p-3 text-emerald-300', token === null ? 'NOT RECEIVED — the server sent no token.' : token);
+    boxEl.id = 'tt-token';
+    body.appendChild(boxEl);
+    var row = el('div', 'flex flex-wrap items-center gap-3');
+    var copy = el('button', BTN, 'Copy'); copy.type = 'button'; copy.id = 'tt-token-copy';
+    var said = el('span', 'text-xs text-slate-400', '');
+    copy.addEventListener('click', function () {
+      if (token === null) return;
+      function fallback() {
+        var r = document.createRange(); r.selectNodeContents(boxEl);
+        var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        var done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; }
+        said.textContent = done ? 'copied' : 'not copied — it is selected: copy it by hand';
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(token).then(function () { said.textContent = 'copied'; }, fallback);
+      else fallback();
+    });
+    row.appendChild(copy); row.appendChild(said); body.appendChild(row);
+    body.appendChild(el('p', 'text-amber-300 font-semibold', 'This is shown once. It is stored only as a hash.'));
+    body.appendChild(el('p', 'text-slate-400', 'Put it in the configuration of the execution service on the Windows machine. When the service starts it prints its key fingerprint on its own screen: come back here and press "Confirm key".'));
+    openDialog({title: 'The token of the new execution service', body: body, okLabel: 'I have copied it — close', cancelLabel: null,
+                onClose: function () { token = null; boxEl.textContent = ''; }});
+  }
+  function confirmKey(b) {
+    var body = el('div', 'text-sm text-slate-300 space-y-3');
+    body.appendChild(el('p', '', 'Look at the screen of the execution service "' + dash(b.name) + '" (the Windows machine). It printed the fingerprint of its key there.'));
+    body.appendChild(el('p', '', 'Type or paste that fingerprint here. This page does not fill it in: the point is two witnesses — that screen and this server — naming the same key.'));
+    var lab = el('label', 'block'); lab.appendChild(el('span', 'text-sm text-slate-400', 'Fingerprint printed by the execution service'));
+    var fp = el('input', INPUT + ' font-mono'); fp.id = 'tt-fp-typed'; fp.autocomplete = 'off'; fp.spellcheck = false; fp.setAttribute('autocapitalize', 'off');
+    fp.placeholder = 'xxxx xxxx xxxx xxxx xxxx xxxx xxxx xxxx';
+    lab.appendChild(fp); body.appendChild(lab);
+    body.appendChild(el('p', 'text-xs text-slate-500', 'Once confirmed, passwords can be locked to this key. If the two do not match, the server refuses and nothing changes.'));
+    openDialog({title: 'Confirm the key of this execution service', body: body, okLabel: 'Confirm key',
+                onOk: function () {
+                  var typed = fp.value.toLowerCase().replace(/[\s:\-]/g, '');
+                  if (!/^[0-9a-f]+$/.test(typed) || (typed.length !== 32 && typed.length !== 64))
+                    throw new Error('A fingerprint is 32 characters (or the full 64) of 0-9 and a-f. Type it as the execution service printed it.');
+                  return post('/bridges/' + encodeURIComponent(b.id) + '/confirm', {fingerprint: typed});
+                }}).then(function (res) { if (res) read(); });
+  }
+  function revokeBridge(b) {
+    openDialog({title: 'Revoke the execution service "' + dash(b.name) + '"?', tone: 'stop', okLabel: 'Revoke',
+                body: words(['Its token stops working. At its next call the service stops every worker and forgets every password it holds.',
+                             'Accounts that use it (' + dash(b.accounts) + ') can no longer connect through it.',
+                             'Open positions and orders at the broker are not touched. There is no un-revoke: a new service is enrolled with a new token.']),
+                onOk: function () { return post('/bridges/' + encodeURIComponent(b.id) + '/revoke', {}); }})
+      .then(function (res) { if (res) read(); });
+  }
+  var newBtn = $('tt-bridge-new'); if (newBtn) newBtn.addEventListener('click', newBridge);
+  $('tt-br-body').addEventListener('click', function (ev) {
+    var t = ev.target.closest ? ev.target.closest('button[data-act]') : null; if (!t) return;
+    var b = bridgeById(t.dataset.id); if (!b) return;
+    if (t.dataset.act === 'br-confirm') confirmKey(b);
+    else if (t.dataset.act === 'br-revoke') revokeBridge(b);
+  });
+
+  // ── 4 · the accounts ──────────────────────────────────────────────────────────────────────────────────────
+  var MODE_TONE = {'DEMO': 'green', 'REAL': 'red', 'CONTEST': 'yellow'};
+  var LINK_TONE = {'LIVE': 'green', 'STALE': 'yellow', 'OFFLINE': 'red', 'DISCONNECTED': 'slate', 'NEVER': 'slate'};
+  var CONN_TONE = {'connected': 'text-emerald-400', 'connecting': 'text-sky-400', 'login_failed': 'text-rose-400', 'lost': 'text-rose-400',
+                   'error': 'text-rose-400', 'no_terminal': 'text-rose-400', 'seal_failed': 'text-rose-400'};
+  var ACC_COLS = [
+    {sig: function (a) { return [a.label, a.broker, a.simulated]; }, draw: function (td, a) {
+      td.appendChild(el('b', 'text-white break-words', known(a.label) ? a.label : '(no label)'));
+      td.appendChild(el('div', 'text-xs text-slate-500', dash(a.broker)));
+      if (a.simulated) { var w = el('div', 'mt-1'); w.appendChild(badge('SIMULATED', 'blue')); td.appendChild(w); }
+    }},
+    {sig: function (a) { return [a.server, a.login]; }, draw: function (td, a) {
+      td.appendChild(el('div', 'font-mono text-xs text-slate-200 whitespace-nowrap', dash(a.server)));
+      td.appendChild(el('div', 'font-mono text-xs text-slate-500 whitespace-nowrap', 'login ' + dash(a.login)));
+    }},
+    {sig: function (a) { return [a.mode, a.can_trade, a.cannot_trade_reason, a.currency, a.claimed_type]; }, draw: function (td, a) {
+      var mode = known(a.mode) ? String(a.mode) : 'NOT KNOWN';
+      var line = el('div', 'whitespace-nowrap');
+      var b = badge(mode, MODE_TONE[mode] || 'slate'); b.classList.add('font-bold'); b.setAttribute('data-mode', mode); line.appendChild(b);
+      if (known(a.currency)) line.appendChild(el('span', 'ml-2 text-xs text-slate-500', a.currency));
+      td.appendChild(line);
+      td.appendChild(el('div', 'text-xs text-slate-500 mt-1', 'you said: ' + (known(a.claimed_type) ? String(a.claimed_type).toLowerCase() : '—')));
+      td.appendChild(el('div', 'text-xs mt-1 ' + (a.can_trade === true ? 'text-emerald-400' : 'text-slate-500'),
+                        a.can_trade === true ? 'orders can be placed' : 'no orders' + (known(a.cannot_trade_reason) ? ': ' + a.cannot_trade_reason : '')));
+    }},
+    {sig: function (a) { return [a.conn_status, a.conn_detail, a.link, a.link_age_s, a.desired, a.needs_reconcile, a.emergency_stop]; }, draw: function (td, a) {
+      var line = el('div', 'flex flex-wrap items-center gap-2');
+      line.appendChild(badge(known(a.link) ? a.link : 'NOT KNOWN', LINK_TONE[a.link] || 'slate'));
+      line.appendChild(el('span', 'font-semibold whitespace-nowrap ' + (CONN_TONE[a.conn_status] || 'text-slate-400'),
+                          known(a.conn_status) ? String(a.conn_status).replace(/_/g, ' ') : 'NOT KNOWN'));
+      td.appendChild(line);
+      if (known(a.conn_detail)) td.appendChild(el('div', 'text-xs text-slate-400 mt-1', a.conn_detail));
+      var age = ageWords(a.link_age_s);
+      td.appendChild(el('div', 'text-xs text-slate-500 mt-1', age ? 'last report ' + age + ' ago' : 'no report yet'));
+      if (known(a.desired)) td.appendChild(el('div', 'text-xs text-slate-500', 'wanted: ' + a.desired));
+      if (a.emergency_stop) td.appendChild(el('div', 'text-xs text-rose-400', 'emergency stop is ON'));
+      if (a.needs_reconcile && a.link === 'LIVE') td.appendChild(el('div', 'text-xs text-amber-400', 'waiting for one full state after a lost link'));
+    }},
+    {sig: function (a) { return a.last_sync_at; }, draw: function (td, a) {
+      if (!known(a.last_sync_at)) { td.appendChild(el('span', 'font-mono text-xs text-slate-500', 'never')); return; }
+      var t = fmtAt(a.last_sync_at);
+      td.appendChild(el('div', 'font-mono text-xs text-slate-300 whitespace-nowrap', t.slice(11)));
+      td.appendChild(el('div', 'font-mono text-xs text-slate-500 whitespace-nowrap', t.slice(0, 10)));
+    }},
+    {sig: function (a) { return [a.bridge_id, a.bridge_name, a.bridge_online, a.has_secret]; }, draw: function (td, a) {
+      if (!known(a.bridge_id)) td.appendChild(el('div', 'text-slate-500', 'none'));
+      else {
+        var line = el('div', 'flex items-center gap-2');
+        line.appendChild(el('span', 'flex-none inline-block w-2.5 h-2.5 rounded-full ' + (a.bridge_online === true ? 'bg-emerald-400' : a.bridge_online === false ? 'bg-rose-500' : 'bg-slate-600')));
+        line.appendChild(el('span', 'break-words', dash(a.bridge_name)));
+        td.appendChild(line);
+        td.appendChild(el('div', 'text-xs text-slate-500', a.bridge_online === true ? 'online' : a.bridge_online === false ? 'offline' : 'NOT KNOWN'));
+      }
+      var pw = el('div', 'mt-1 text-xs whitespace-nowrap'); pw.appendChild(el('span', 'text-slate-500', 'password held: '));
+      var held = el('b', a.has_secret === true ? 'text-emerald-400' : 'text-slate-300', a.has_secret === true ? 'yes · locked' : a.has_secret === false ? 'no' : 'NOT KNOWN');
+      held.setAttribute('data-held', String(a.has_secret)); pw.appendChild(held); td.appendChild(pw);
+    }},
+    {sig: function (a) { return [a.desired, a.has_secret]; }, draw: function (td, a) {
+      var box = el('div', 'flex flex-wrap gap-2 min-w-[13rem]');
+      var open = el('a', BTN + ' text-sky-300 whitespace-nowrap', 'Open terminal'); open.href = P + '?account=' + encodeURIComponent(a.id); box.appendChild(open);
+      if (a.desired === 'connected') act(box, 'Disconnect', 'disconnect', a.id);
+      else act(box, 'Connect', 'connect', a.id, BTN, a.has_secret ? '' : 'No password is held for this account: give a new password first.', !a.has_secret);
+      act(box, 'New password', 'secret', a.id);
+      if (a.has_secret) act(box, 'Revoke credential', 'revoke', a.id, BTN_RED);
+      act(box, 'Remove', 'archive', a.id, BTN_RED);
+      td.appendChild(box);
+    }}
+  ];
+  var drawAccounts = keyedTable($('tt-acc-body'), ACC_COLS, 'No account is connected yet. Use "Connect an account" below.');
+  function accountById(id) { return ((S.data && S.data.accounts) || []).filter(function (a) { return String(a.id) === String(id); })[0] || null; }
+  function accName(a) { return (known(a.label) ? a.label : 'login ' + dash(a.login)) + ' (' + dash(a.server) + ')'; }
+  function tableSay(text, bad) {
+    var m = $('tt-add-msg');
+    m.textContent = text; m.classList.remove('hidden');
+    m.className = 'mt-4 rounded-xl p-3 text-sm border ' + (bad ? 'bg-rose-500/10 border-rose-500/40 text-rose-300' : 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300');
+  }
+
+  // Lock a password to a bridge's key, after checking in THIS browser that the key is the one its fingerprint names.
+  function lockTo(bridge, login, server, password) {
+    if (!ttSeal.available()) return Promise.reject(new Error(ttSeal.CANNOT));
+    if (!bridgeUsable(bridge)) return Promise.reject(new Error('This execution service has no confirmed key, so nothing can be locked to it. Nothing was sent.'));
+    return ttSeal.fingerprint(bridge.public_key).then(function (fp) {
+      if (fp !== String(bridge.fingerprint).toLowerCase())
+        throw new Error('The key this page received is not the key its fingerprint names, so the password was not locked. Nothing was sent.');
+      return ttSeal.seal(bridge.public_key, login, server, password);
+    });
+  }
+  function newPassword(a) {
+    var bridge = bridgeById(a.bridge_id);
+    var body = el('div', 'text-sm text-slate-300 space-y-3');
+    body.appendChild(el('p', '', 'A new password for ' + accName(a) + '. It is locked in this browser to the key of "' + dash(a.bridge_name) + '" and replaces the stored one.'));
+    var lab = el('label', 'block'); lab.appendChild(el('span', 'text-sm text-slate-400', 'Password'));
+    var pw = el('input', INPUT); pw.type = 'password'; pw.id = 'tt-newpw'; pw.autocomplete = 'off'; pw.spellcheck = false; pw.setAttribute('autocapitalize', 'off');
+    lab.appendChild(pw); body.appendChild(lab);
+    if (!bridgeUsable(bridge)) body.appendChild(el('p', 'text-amber-300', 'Its execution service has no confirmed key right now (revoked, changed or never confirmed), so a password cannot be locked for it.'));
+    openDialog({title: 'New password', body: body, okLabel: 'Lock and store',
+                onClose: function () { pw.value = ''; },
+                onOk: function () {
+                  var password = pw.value; pw.value = '';                       // off the page before anything else happens
+                  if (!password) throw new Error('Type the password.');
+                  return lockTo(bridge, String(a.login), String(a.server), password).then(function (sealed) {
+                    password = null;
+                    return post('/account/' + encodeURIComponent(a.id) + '/secret', {sealed: sealed, fp: bridge.fingerprint});
+                  });
+                }}).then(function (res) { if (res) read(); });
+  }
+  function accountAct(name, a) {
+    var path = '/account/' + encodeURIComponent(a.id) + '/' + name;
+    if (name === 'connect') {
+      post(path, {}).then(function () { read(); }, function (e) { tableSay('Connect ' + accName(a) + ': ' + e.message, true); $('tt-add-msg').scrollIntoView({block: 'nearest'}); });
+      return;
+    }
+    if (name === 'secret') { newPassword(a); return; }
+    var o = name === 'disconnect' ? {title: 'Disconnect ' + accName(a) + '?', okLabel: 'Disconnect', tone: 'go',
+        lines: ['The execution service logs out of this account, and the terminal stops seeing its prices, positions and orders.',
+                'Open positions and orders at the broker are not touched. The stored locked password is kept, so Connect logs in again.']}
+      : name === 'revoke' ? {title: 'Revoke the credential of ' + accName(a) + '?', okLabel: 'Revoke credential', tone: 'stop',
+        lines: ['The stored locked password is deleted and the execution service forgets it. Open positions and orders at the broker are not touched.',
+                'To connect again you will have to give the password again.']}
+      : {title: 'Remove ' + accName(a) + ' from the list?', okLabel: 'Remove', tone: 'stop',
+        lines: ['The account leaves this list and the terminal, the execution service logs out of it, and the stored locked password is deleted. Its history rows are kept on the platform.',
+                'Open positions and orders at the broker are not touched: nothing is closed or cancelled by removing it.']};
+    openDialog({title: o.title, body: words(o.lines), okLabel: o.okLabel, tone: o.tone, onOk: function () { return post(path, {}); }})
+      .then(function (res) { if (res) read(); });
+  }
+  $('tt-acc-body').addEventListener('click', function (ev) {
+    var t = ev.target.closest ? ev.target.closest('button[data-act]') : null; if (!t) return;
+    var a = accountById(t.dataset.id); if (!a) return;
+    accountAct(t.dataset.act, a);
+  });
+
+  // ── 3 · connect an account ────────────────────────────────────────────────────────────────────────────────
+  var bridgeSig = null;
+  function drawBridgeChoice() {
+    var sel = $('tt-bridge'), list = (S.data && S.data.bridges) || [];
+    var usable = list.filter(bridgeUsable);
+    var sig = JSON.stringify(list.map(function (b) { return [b.id, b.name, bridgeUsable(b), b.online, bridgeStatus(b)[0], b.simulated]; }));
+    if (sig !== bridgeSig) {
+      bridgeSig = sig;
+      var keep = sel.value;
+      sel.textContent = '';
+      if (usable.length !== 1) { var o0 = el('option', '', usable.length ? 'choose…' : 'none available'); o0.value = ''; sel.appendChild(o0); }
+      list.forEach(function (b) {
+        if (b.revoked) return;
+        var ok = bridgeUsable(b);
+        var o = el('option', '', dash(b.name) + (b.simulated ? ' · SIMULATED' : '') + (ok ? (b.online === true ? ' · online' : ' · offline') : ' · ' + bridgeStatus(b)[0].toLowerCase()));
+        o.value = String(b.id); o.disabled = !ok; sel.appendChild(o);
+      });
+      if (keep && usable.some(function (b) { return String(b.id) === keep; })) sel.value = keep;
+    }
+    $('tt-add-set').disabled = !usable.length;
+    $('tt-nobridge').classList.toggle('hidden', !!usable.length);
+    var chosen = bridgeById(sel.value);
+    $('tt-bridge-note').textContent = !chosen ? '' :
+      'key ' + fpGroups(chosen.fingerprint) + (chosen.online === true ? '' : ' · offline now: the password is stored locked and used when the service is back');
+  }
+  $('tt-bridge').addEventListener('change', drawBridgeChoice);
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="tt-claimed"]'), function (r) {
+    r.addEventListener('change', function () { $('tt-live-note').classList.toggle('hidden', claimed() !== 'live'); });
+  });
+  function claimed() { var c = document.querySelector('input[name="tt-claimed"]:checked'); return c ? c.value : 'demo'; }
+
+  var serversFor = null;
+  function loadServers() {
+    var broker = $('tt-broker').value.trim(), note = $('tt-server-note'), dl = $('tt-server-list');
+    if (broker === serversFor) return;
+    serversFor = broker; dl.textContent = ''; note.textContent = '';
+    if (!broker) return;
+    fetch(P + '/servers.json?broker=' + encodeURIComponent(broker), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        if (serversFor !== broker) return;
+        (Array.isArray(d.servers) ? d.servers : []).forEach(function (s) { var o = document.createElement('option'); o.value = String(s); dl.appendChild(o); });
+        note.textContent = known(d.note) ? String(d.note) : '';
+      })
+      .catch(function (e) { if (serversFor === broker) note.textContent = 'Server list NOT READ (' + e.message + '). Type the server name exactly as your broker gives it.'; });
+  }
+  $('tt-broker').addEventListener('change', loadServers);
+  $('tt-broker').addEventListener('blur', loadServers);
+
+  $('tt-add').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var pwEl = $('tt-password'), btn = $('tt-add-btn');
+    function refuse(text, focus) { tableSay(text, true); if (focus) focus.focus(); }
+    if (!ttSeal.available()) { pwEl.value = ''; refuse(ttSeal.CANNOT); return; }
+    var broker = $('tt-broker').value.trim(), login = $('tt-login').value.trim(), server = $('tt-server').value.trim();
+    var label = $('tt-label').value.trim(), bridge = bridgeById($('tt-bridge').value);
+    if (!broker) return refuse('Give the broker\'s name. Nothing was sent.', $('tt-broker'));
+    if (!/^[0-9]+$/.test(login)) return refuse('The account ID / login is digits only. Nothing was sent.', $('tt-login'));
+    if (!server) return refuse('Give the server name exactly as your broker gives it. Nothing was sent.', $('tt-server'));
+    if (!pwEl.value) return refuse('Type the password. Nothing was sent.', pwEl);
+    if (!bridgeUsable(bridge)) return refuse('Choose an execution service with a confirmed key. Nothing was sent.', $('tt-bridge'));
+    var password = pwEl.value;
+    pwEl.value = '';                                  // off the page at once; from here only the locked form exists outside this function
+    btn.disabled = true; btn.textContent = 'Locking…';
+    lockTo(bridge, login, server, password).then(function (sealed) {
+      password = null;
+      btn.textContent = 'Sending the locked form…';
+      return post('/accounts/add', {label: label, broker: broker, server: server, login: login, claimed_type: claimed(),
+                                    bridge_id: bridge.id, sealed: sealed, fp: bridge.fingerprint});
+    }).then(function (res) {
+      var a = res.account || {};
+      tableSay('Account added: ' + (known(a.label) ? a.label : 'login ' + login) + '. The locked password is stored. ' +
+               (a.desired === 'connected' ? 'The execution service logs in now — watch the Connection column. A wrong server or password shows there as "login failed".'
+                                          : 'Press Connect in the table to log in.'), false);
+      $('tt-login').value = ''; $('tt-label').value = ''; $('tt-server').value = '';
+      read();
+    }).catch(function (e) {
+      password = null;
+      tableSay((e && e.message) ? e.message : String(e), true);
+    }).then(function () { btn.disabled = false; btn.textContent = 'Connect'; });
+  });
+
+  // ── the 3-second read ─────────────────────────────────────────────────────────────────────────────────────
+  function drawAll() {
+    var d = S.data; if (!d) return;
+    if (d.flags) FLAGS = d.flags;
+    drawFacts(); drawBridges(d.bridges || []); drawAccounts(d.accounts || []); drawBridgeChoice();
+  }
+  function readNote(text, bad) {
+    var n = $('tt-read'); n.textContent = text;
+    n.className = 'text-xs mb-2 ' + (bad ? 'text-amber-400' : 'text-slate-500');
+    $('tt-acc-body').parentNode.classList.toggle('opacity-50', !!bad);
+    $('tt-br-body').parentNode.classList.toggle('opacity-50', !!bad);
+  }
+  function hms(ms) { var d = new Date(ms); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()) + ' UTC'; }
+  function read() {
+    if (S.reading) return;
+    S.reading = true;
+    fetch(P + '/accounts.json', {credentials: 'same-origin', headers: {'Accept': 'application/json'}, cache: 'no-store'})
+      .then(function (r) {
+        if (r.status === 404) { var off = new Error('off'); off.off = true; throw off; }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var sd = Date.parse(r.headers.get('Date') || '');
+        return r.json().then(function (d) { return [d, isNaN(sd) ? null : sd]; }, function () { throw new Error('the answer was not JSON — signed out?'); });
+      })
+      .then(function (x) {
+        S.reading = false;
+        if (!x[0] || !Array.isArray(x[0].accounts) || !Array.isArray(x[0].bridges)) throw new Error('the answer has no accounts or no bridges list');
+        S.data = x[0]; S.serverMs = x[1]; S.readAt = x[1] || Date.now();
+        drawAll();
+        readNote('Read ' + hms(S.readAt) + (x[1] ? ' (server clock)' : ' (this device\'s clock)') + ' · read again every 3 seconds', false);
+      })
+      .catch(function (e) {
+        S.reading = false;
+        if (e && e.off) {                              // switched off while this page was open
+          clearInterval(S.timer); FLAGS.module = false; drawFacts();
+          return;
+        }
+        readNote('NOT READ (' + ((e && e.message) || e) + ')' + (S.readAt ? ' — what is shown below was read at ' + hms(S.readAt) + ' and may no longer be true' : ' — nothing is shown'), true);
+      });
+  }
+  loadServers();
+  read();
+  S.timer = setInterval(function () { if (!document.hidden) read(); }, 3000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) read(); });
+})();
+{% endraw %}
+</script>
+{% endblock %}

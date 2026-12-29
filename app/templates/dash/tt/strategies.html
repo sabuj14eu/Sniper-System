@@ -1,0 +1,666 @@
+{% extends "dash/_base.html" %}
+{# TRADING TERMINAL — STRATEGY MANAGER (v5.306). Wire: docs/TRADING_TERMINAL_CONTRACT.md, section 3.
+   Two things are kept apart on this page: INDICATORS (they draw; they can never be given a permission to trade) and
+   STRATEGIES (permission rows a user owns). Every number shown comes from /trading-terminal/strategies.json or
+   /trading-terminal/state.json; null is "—". Nothing is saved before a dialog has shown old → new for every changed
+   field. Every server string is written with textContent. #}
+{% block title %}{{ app_name }} — Trading Terminal · Strategy Manager{% endblock %}
+{% block content %}
+<div id="tt-root" data-prefix="{{ prefix }}">
+
+{% if not flags.module %}
+<h1 class="text-2xl font-bold text-white mb-1">Strategy Manager</h1>
+<div id="tt-off" class="mt-3 bg-slate-900 border border-dashed border-slate-700 rounded-xl p-10 text-center text-slate-300">
+  The Trading Terminal is switched off on this server.</div>
+{% else %}
+<div id="tt-on">
+<div class="flex flex-wrap items-center gap-2 mb-4 text-sm">
+  <a href="{{ prefix }}" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white">Terminal</a>
+  <a href="{{ prefix }}/accounts" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white">Account Manager</a>
+  <a href="{{ prefix }}/strategies" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" aria-current="page">Strategy Manager</a>
+</div>
+
+<h1 class="text-2xl font-bold text-white mb-1">Strategy Manager</h1>
+<p class="text-sm text-slate-500 mb-4">What may analyse, what may trade, on which account, and within which limits.
+  Order sending on this server is <b class="{{ 'text-amber-400' if flags.execution else 'text-slate-300' }}">{{ 'ON' if flags.execution else 'OFF' }}</b>.</p>
+
+{# 3 — the server's own sentence about which strategies are wired to execution #}
+<div id="tt-note" class="hidden mb-6 bg-amber-500/10 border border-amber-500/50 text-amber-200 rounded-xl p-4 text-sm font-semibold" role="status"></div>
+<div id="tt-read" class="text-xs text-slate-500 mb-4" role="status">reading…</div>
+
+{# 4 — trading modes #}
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6 text-sm">
+  <h2 class="font-semibold text-white mb-3">Trading mode</h2>
+  <dl class="grid sm:grid-cols-[11rem_1fr] gap-x-4 gap-y-2 text-slate-400">
+    <dt class="text-slate-200 font-semibold">Manual only</dt>
+    <dd>You place every order yourself in the terminal. Nothing places an order for you.</dd>
+    <dt class="text-slate-200 font-semibold">Indicator-based</dt>
+    <dd>Indicators draw on the chart and you decide from what you see. The order is still yours, by hand.</dd>
+    <dt class="text-slate-200 font-semibold">Strategy-based</dt>
+    <dd>A strategy set to "May trade" below, with its Algo switch ON, on an account you ticked, may send orders inside its own limits.</dd>
+    <dt class="text-slate-200 font-semibold">SignalMesh rule-based</dt>
+    <dd>A fixed, versioned SignalMesh rule makes the plan. It trades only as a strategy row you have authorised here.</dd>
+    <dt class="text-slate-200 font-semibold">AI-assisted</dt>
+    <dd>An AI writes a proposal with its reasons. An AI proposal is a proposal. It becomes an order only through a strategy you have authorised, and through the same risk checks as every other order.</dd>
+  </dl>
+</div>
+
+{# 1 — INDICATORS #}
+<h2 class="text-xl font-bold text-white mb-1">Indicators</h2>
+<p class="text-sm text-slate-300 mb-3">Indicators analyse the market and draw on the chart. An indicator can never place an order.</p>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-8 text-sm">
+  <dl class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3 text-slate-400">
+    {% for name, what in [
+      ('EMA', 'Exponential moving average: the average price, weighted to the newest bars.'),
+      ('RSI', 'Relative strength index: how strong the recent rises were against the recent falls, 0 to 100.'),
+      ('MACD', 'The gap between a fast and a slow EMA, with its own signal line.'),
+      ('Bollinger Bands', 'A moving average with a band of standard deviations above and below it.'),
+      ('ATR', 'Average true range: how far price has been moving per bar.'),
+      ('VWAP', 'Volume-weighted average price of the session.'),
+      ('Supertrend', 'A trailing line built from ATR that flips side when price crosses it.'),
+      ('FVG', 'Fair value gap: three bars that leave a price range untraded between the first and the third.'),
+      ('Order Blocks', 'The last opposite candle before a strong move away.'),
+      ('BOS', 'Break of structure: price closes beyond the last swing in the direction of the trend.'),
+      ('CHoCH', 'Change of character: the first break of structure against the trend.'),
+      ('Liquidity Sweep', 'Price runs past a swing high or low and closes back inside.'),
+      ('HH/HL and LH/LL', 'Swing labels: higher high and higher low, lower high and lower low.'),
+    ] %}
+    <div><dt class="text-slate-200 font-semibold">{{ name }}</dt><dd>{{ what }}</dd></div>
+    {% endfor %}
+  </dl>
+  <p class="text-xs text-slate-500 mt-4">An indicator is never a row in the list below, and it cannot be given a permission to trade.</p>
+</div>
+
+{# 2 — STRATEGIES #}
+<div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+  <h2 class="text-xl font-bold text-white">Strategies</h2>
+  <button type="button" id="tt-add-strategy" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs">Add strategy</button>
+</div>
+<p class="text-sm text-slate-400 mb-3">A row here is a set of permissions, and a row authorises nothing by existing: it starts as "Analysis only" with every permission off.
+  Each account also has its own Algo Trading switch in the terminal.</p>
+<div id="tt-strategies" class="space-y-4 mb-8"><div class="text-sm text-slate-500">reading…</div></div>
+
+{# 5 — risk settings per account #}
+<h2 class="text-xl font-bold text-white mb-1">Risk settings</h2>
+<p class="text-sm text-slate-400 mb-3">The limits every order on an account is checked against before it can be sent — a manual order and a strategy's order alike.</p>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6">
+  <label class="block max-w-sm mb-4"><span class="text-sm text-slate-400">Account</span>
+    <select id="tt-risk-account" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select></label>
+  <div id="tt-risk-body" class="text-sm text-slate-500">Choose an account.</div>
+</div>
+</div>
+{% endif %}
+</div>
+
+<div id="tt-dialog"></div>
+
+{% if flags.module %}
+<script>
+{% raw %}
+(function () {
+  var root = document.getElementById('tt-root');
+  var P = root.dataset.prefix || '/trading-terminal';
+  var TFS = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1'];
+  var S = {strategies: [], accounts: [], note: null, risk: null, riskAccount: null};
+
+  // ── small tools ───────────────────────────────────────────────────────────────────────────────────────────
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {                       // text is ALWAYS written as text, never as HTML
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+  function known(v) { return v !== null && v !== undefined && v !== ''; }
+  function dash(v) { return known(v) ? String(v) : '—'; }
+  function num(v, places) { return (typeof v === 'number' && isFinite(v)) ? v.toFixed(places) : '—'; }
+  var TONE = {green: 'bg-emerald-500/15 text-emerald-400', red: 'bg-rose-500/15 text-rose-400', yellow: 'bg-amber-500/15 text-amber-400',
+              blue: 'bg-sky-500/15 text-sky-400', slate: 'bg-slate-500/15 text-slate-400'};
+  function badge(text, tone) { return el('span', 'px-2 py-0.5 rounded-full text-xs font-medium ' + (TONE[tone] || TONE.slate), text); }
+  var MODE_TONE = {'DEMO': 'green', 'REAL': 'red', 'CONTEST': 'yellow'};
+  function modeBadge(mode) { var m = known(mode) ? String(mode) : 'NOT KNOWN'; return badge(m, MODE_TONE[m] || 'slate'); }
+  var BTN = 'px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs disabled:opacity-40 disabled:cursor-not-allowed';
+  var BTN_GO = 'px-4 py-2 bg-brand hover:bg-brand-dark text-slate-950 font-bold rounded-xl text-sm disabled:opacity-50';
+  var BTN_QUIET = 'px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-sm';
+  var INPUT = 'mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm';
+  var KIND = {strategy: 'strategy', rule: 'SignalMesh rule', ai: 'AI-assisted'};
+  var MODE = {analysis: 'Analysis only', trade: 'May trade'};
+
+  function post(path, body) {                         // contract 3: JSON, X-TT: 1; a refusal is {ok:false, error}
+    return fetch(P + path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-TT': '1'},
+                            body: JSON.stringify(body || {}), credentials: 'same-origin'})
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var d = null;
+          try { d = JSON.parse(t); } catch (e) { d = null; }
+          if (d && d.ok === true) return d;
+          if (d && typeof d.error === 'string' && d.error) throw new Error(d.error);
+          if (r.status === 404) throw new Error('HTTP 404 — the Trading Terminal is switched off on this server, or this no longer exists. Nothing was changed.');
+          if (r.status === 403) throw new Error('HTTP 403 — this is not yours. Nothing was changed.');
+          throw new Error('HTTP ' + r.status + ' — the server did not say it was saved, so it is not taken as saved.');
+        });
+      }, function () { throw new Error('No answer from the server (network). It is NOT KNOWN whether it was saved: reload the page before trying again.'); });
+  }
+  function getJSON(path) {
+    return fetch(P + path, {credentials: 'same-origin', headers: {'Accept': 'application/json'}, cache: 'no-store'}).then(function (r) {
+      if (r.status === 404) throw new Error('HTTP 404 — the Trading Terminal is switched off on this server, or this does not exist');
+      if (r.status === 403) throw new Error('HTTP 403 — this is not yours');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json().then(null, function () { throw new Error('the answer was not JSON — signed out?'); });
+    });
+  }
+
+  // openDialog({title, body: Node, okLabel, cancelLabel (null = none), onOk}) -> Promise. onOk may return a Promise;
+  // when it rejects the dialog stays open and shows the words.
+  function openDialog(o) {
+    return new Promise(function (resolve) {
+      var prev = document.activeElement, busy = false;
+      var back = el('div', 'fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/70 p-3 overflow-y-auto');
+      var box = el('div', 'w-full max-w-xl bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-xl my-6');
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'tt-dlg-title');
+      var h = el('h3', 'text-lg font-bold text-white mb-3', o.title); h.id = 'tt-dlg-title';
+      var err = el('div', 'hidden mt-3 text-sm text-rose-300 bg-rose-500/10 border border-rose-500/40 rounded-lg p-2'); err.setAttribute('role', 'alert');
+      var bar = el('div', 'flex flex-wrap justify-end gap-2 mt-4');
+      var cancel = o.cancelLabel === null ? null : el('button', BTN_QUIET, o.cancelLabel || 'Cancel');
+      var ok = el('button', BTN_GO, o.okLabel || 'OK');
+      ok.type = 'button'; ok.id = 'tt-dlg-ok';
+      if (cancel) { cancel.type = 'button'; cancel.id = 'tt-dlg-cancel'; bar.appendChild(cancel); }
+      bar.appendChild(ok);
+      box.appendChild(h); box.appendChild(o.body); box.appendChild(err); box.appendChild(bar); back.appendChild(box);
+      function close(v) {
+        document.removeEventListener('keydown', onKey, true);
+        back.remove();
+        if (prev && prev.focus && document.contains(prev)) prev.focus();
+        resolve(v);
+      }
+      function fail(e) { busy = false; ok.disabled = false; err.textContent = (e && e.message) ? e.message : String(e); err.classList.remove('hidden'); }
+      function go() {
+        if (busy) return;
+        err.classList.add('hidden');
+        var p;
+        try { p = o.onOk ? o.onOk() : true; } catch (e) { fail(e); return; }
+        busy = true; ok.disabled = true;
+        Promise.resolve(p).then(function (v) { busy = false; close(v === undefined ? true : v); }, fail);
+      }
+      function onKey(e) {
+        if (e.key === 'Escape' && !busy && cancel) { e.preventDefault(); close(false); }
+        else if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && box.contains(e.target)) { e.preventDefault(); go(); }
+      }
+      ok.addEventListener('click', go);
+      if (cancel) cancel.addEventListener('click', function () { if (!busy) close(false); });
+      document.addEventListener('keydown', onKey, true);
+      $('tt-dialog').appendChild(back);
+      var first = box.querySelector('input:not([readonly]), select, textarea');
+      (first || cancel || ok).focus();
+    });
+  }
+  // The table every save shows first: one row per changed field, old → new.
+  function changeTable(changes) {
+    var wrap = el('div', 'overflow-x-auto');
+    var t = el('table', 'data w-full'), tb = document.createElement('tbody');
+    var hr = document.createElement('tr');
+    ['What', 'Now', '', 'After saving'].forEach(function (x) { hr.appendChild(el('th', '', x)); });
+    var th = document.createElement('thead'); th.appendChild(hr); t.appendChild(th);
+    changes.forEach(function (c) {
+      var tr = document.createElement('tr'); tr.setAttribute('data-change', c.key);
+      var what = el('td', 'text-slate-200', c.label);
+      if (c.looser) { what.appendChild(document.createTextNode(' ')); what.appendChild(badge(c.looser, 'yellow')); }
+      tr.appendChild(what);
+      tr.appendChild(el('td', 'text-slate-400', c.old));
+      tr.appendChild(el('td', 'text-slate-600', '→'));
+      tr.appendChild(el('td', 'text-white font-semibold', c.now));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); wrap.appendChild(t);
+    return wrap;
+  }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function accLabel(id) {
+    var a = S.accounts.filter(function (x) { return String(x.id) === String(id); })[0];
+    return a ? (known(a.label) ? a.label : 'account ' + a.id) + ' (' + (known(a.mode) ? a.mode : 'NOT KNOWN') + ')' : 'account ' + id + ' (not in your list)';
+  }
+
+  // ── 2 · STRATEGIES ────────────────────────────────────────────────────────────────────────────────────────
+  var S_FIELDS = [
+    {key: 'symbols', label: 'Instruments', say: function (v) { return v && v.length ? v.join(', ') : 'none'; }},
+    {key: 'timeframes', label: 'Timeframes', say: function (v) { return v && v.length ? v.join(' ') : 'none'; }},
+    {key: 'account_ids', label: 'Accounts it may trade', say: function (v) { return v && v.length ? v.map(accLabel).join(', ') : 'none'; },
+     looser: function (o, n) { return n.some(function (x) { return o.indexOf(x) < 0; }) ? 'more accounts' : ''; }},
+    {key: 'mode', label: 'Mode', say: function (v) { return MODE[v] || dash(v); }, looser: function (o, n) { return n === 'trade' ? 'may trade' : ''; }},
+    {key: 'algo_on', label: 'Algo for this strategy', say: function (v) { return v ? 'ON' : 'OFF'; }, looser: function (o, n) { return n ? 'switches on' : ''; }},
+    {key: 'allow_buy', label: 'BUY permission', say: yesNo, looser: grants},
+    {key: 'allow_sell', label: 'SELL permission', say: yesNo, looser: grants},
+    {key: 'allow_demo', label: 'Demo accounts', say: yesNo, looser: grants},
+    {key: 'allow_live', label: 'Live accounts (recorded only)', say: yesNo, looser: grants},
+    {key: 'max_risk_pct', label: 'Max risk per trade %', say: plain, looser: higher},
+    {key: 'max_daily_trades', label: 'Max trades per day', say: plain, looser: higher},
+    {key: 'max_open_positions', label: 'Max open positions', say: plain, looser: higher},
+    {key: 'max_daily_loss_pct', label: 'Max daily loss %', say: plain, looser: higher}
+  ];
+  function yesNo(v) { return v === true ? 'allowed' : v === false ? 'not allowed' : '—'; }
+  function plain(v) { return dash(v); }
+  function grants(o, n) { return n === true ? 'grants' : ''; }
+  function higher(o, n) { return (typeof o === 'number' && typeof n === 'number' && n > o) ? 'wider' : ''; }
+
+  function editOf(s) {                                // the working copy a card edits; the row from the server is not touched
+    var e = {};
+    S_FIELDS.forEach(function (f) { e[f.key] = Array.isArray(s[f.key]) ? s[f.key].slice() : s[f.key]; });
+    return e;
+  }
+  function strategyChanges(s, e) {
+    var out = [];
+    S_FIELDS.forEach(function (f) {
+      var o = s[f.key], n = e[f.key];
+      if (f.key === 'account_ids') { o = (o || []).slice().sort(); n = (n || []).slice().sort(); }
+      if (same(o, n)) return;
+      out.push({key: f.key, label: f.label, old: f.say(s[f.key]), now: f.say(e[f.key]), looser: f.looser ? f.looser(s[f.key], e[f.key]) : ''});
+    });
+    return out;
+  }
+  function check(label, checked, onChange, note) {
+    var l = el('label', 'flex items-start gap-2 cursor-pointer');
+    var c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!checked; c.className = 'accent-emerald-500 w-4 h-4 mt-0.5 flex-none';
+    c.addEventListener('change', function () { onChange(c.checked); });
+    var t = el('span', 'text-sm text-slate-200', label);
+    if (note) t.appendChild(el('span', 'block text-xs text-slate-500', note));
+    l.appendChild(c); l.appendChild(t);
+    return l;
+  }
+  function numberField(label, value, step, onChange, meaning) {
+    var l = el('label', 'block'); l.appendChild(el('span', 'text-xs text-slate-400', label));
+    var i = document.createElement('input'); i.type = 'number'; i.step = step; i.min = '0'; i.className = INPUT; i.value = known(value) ? value : '';
+    i.addEventListener('input', function () { onChange(i.value === '' ? null : Number(i.value)); });
+    l.appendChild(i);
+    if (meaning) l.appendChild(el('span', 'block text-xs text-slate-500 mt-1', meaning));
+    return l;
+  }
+  function block(title) { var b = el('div', ''); b.appendChild(el('div', 'text-xs uppercase tracking-wide text-slate-500 mb-1.5', title)); return b; }
+
+  function strategyCard(s) {
+    var e = editOf(s);
+    var card = el('div', 'bg-slate-900 border border-slate-800 rounded-xl p-5'); card.setAttribute('data-strategy', s.key);
+    var head = el('div', 'flex flex-wrap items-center gap-x-3 gap-y-1 mb-1');
+    head.appendChild(el('b', 'text-white text-base', known(s.name) ? s.name : '(no name)'));
+    head.appendChild(el('span', 'font-mono text-xs text-slate-400', dash(s.key)));
+    head.appendChild(el('span', 'text-xs text-slate-500', 'version ' + dash(s.version)));
+    head.appendChild(badge(KIND[s.kind] || dash(s.kind), s.kind === 'ai' ? 'blue' : 'slate'));
+    var st = el('span', 'text-xs font-semibold text-slate-300 sm:ml-auto', known(s.status) ? s.status : 'status NOT KNOWN'); st.setAttribute('data-status', '1');
+    head.appendChild(st);
+    card.appendChild(head);
+    card.appendChild(el('p', 'text-sm text-slate-400 mb-4', known(s.description) ? s.description : 'No description.'));
+
+    var grid = el('div', 'grid md:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-5');
+
+    // instruments — chips that can be added and removed
+    var bSym = block('Supported instruments'), chips = el('div', 'flex flex-wrap gap-1.5 mb-2');
+    function drawChips() {
+      chips.textContent = '';
+      if (!e.symbols.length) chips.appendChild(el('span', 'text-xs text-slate-500', 'none'));
+      e.symbols.forEach(function (sym, n) {
+        var c = el('span', 'inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono text-slate-200', sym);
+        var x = el('button', 'px-1 text-slate-400 hover:text-rose-400', '×'); x.type = 'button'; x.title = 'remove ' + sym; x.setAttribute('aria-label', 'remove ' + sym);
+        x.addEventListener('click', function () { e.symbols.splice(n, 1); drawChips(); touched(); });
+        c.appendChild(x); chips.appendChild(c);
+      });
+    }
+    var addRow = el('div', 'flex gap-2');
+    var symIn = el('input', 'w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono'); symIn.placeholder = 'XAUUSD'; symIn.maxLength = 32;
+    symIn.setAttribute('aria-label', 'add an instrument'); symIn.setAttribute('autocapitalize', 'characters'); symIn.spellcheck = false;
+    var symBtn = el('button', BTN, 'Add'); symBtn.type = 'button';
+    function addSym() {
+      symIn.value.split(/[\s,]+/).forEach(function (v) { v = v.trim(); if (v && e.symbols.indexOf(v) < 0) e.symbols.push(v); });
+      symIn.value = ''; drawChips(); touched();
+    }
+    symBtn.addEventListener('click', addSym);
+    symIn.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); addSym(); } });
+    addRow.appendChild(symIn); addRow.appendChild(symBtn);
+    bSym.appendChild(chips); bSym.appendChild(addRow);
+    bSym.appendChild(el('div', 'text-xs text-slate-500 mt-1', 'Write the name exactly as the broker spells it.'));
+    grid.appendChild(bSym);
+
+    // timeframes — chips that switch on and off
+    var bTf = block('Timeframes'), tfBox = el('div', 'flex flex-wrap gap-1.5');
+    var tfAll = TFS.concat(e.timeframes.filter(function (t) { return TFS.indexOf(t) < 0; }));
+    tfAll.forEach(function (tf) {
+      var b = el('button', '', tf); b.type = 'button';
+      function paint() {
+        var on = e.timeframes.indexOf(tf) >= 0;
+        b.className = 'px-2 py-0.5 rounded-lg border text-xs font-mono ' + (on ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-500');
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      b.addEventListener('click', function () {
+        var at = e.timeframes.indexOf(tf);
+        if (at >= 0) e.timeframes.splice(at, 1); else e.timeframes.push(tf);
+        e.timeframes.sort(function (a, c) { return tfAll.indexOf(a) - tfAll.indexOf(c); });
+        paint(); touched();
+      });
+      paint(); tfBox.appendChild(b);
+    });
+    bTf.appendChild(tfBox); grid.appendChild(bTf);
+
+    // accounts it may trade
+    var bAcc = block('Accounts it may trade'), accBox = el('div', 'space-y-1.5');
+    if (!S.accounts.length) accBox.appendChild(el('div', 'text-xs text-slate-500', 'You have no account yet. Connect one in the Account Manager.'));
+    S.accounts.forEach(function (a) {
+      var l = el('label', 'flex items-center gap-2 cursor-pointer text-sm');
+      var c = document.createElement('input'); c.type = 'checkbox'; c.className = 'accent-emerald-500 w-4 h-4 flex-none';
+      c.checked = e.account_ids.some(function (x) { return String(x) === String(a.id); });
+      c.addEventListener('change', function () {
+        e.account_ids = e.account_ids.filter(function (x) { return String(x) !== String(a.id); });
+        if (c.checked) e.account_ids.push(a.id);
+        touched();
+      });
+      l.appendChild(c); l.appendChild(el('span', 'text-slate-200', known(a.label) ? a.label : 'account ' + a.id)); l.appendChild(modeBadge(a.mode));
+      accBox.appendChild(l);
+    });
+    e.account_ids.forEach(function (id) {             // an id the row holds that is no longer in the list is shown, never dropped in silence
+      if (!S.accounts.some(function (a) { return String(a.id) === String(id); })) accBox.appendChild(el('div', 'text-xs text-amber-400', 'account ' + id + ' — not in your list any more'));
+    });
+    bAcc.appendChild(accBox);
+    bAcc.appendChild(el('div', 'text-xs text-slate-500 mt-1', 'None ticked = it may trade no account. The mode beside each is the broker\'s own word.'));
+    grid.appendChild(bAcc);
+
+    // mode and the switches
+    var bMode = block('Mode and permissions'), modeSel = document.createElement('select');
+    modeSel.className = 'w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm mb-2'; modeSel.setAttribute('aria-label', 'Mode');
+    ['analysis', 'trade'].forEach(function (m) { var o = el('option', '', MODE[m]); o.value = m; modeSel.appendChild(o); });
+    if (known(e.mode) && !MODE[e.mode]) { var ox = el('option', '', String(e.mode)); ox.value = e.mode; modeSel.appendChild(ox); }
+    modeSel.value = e.mode;
+    modeSel.addEventListener('change', function () { e.mode = modeSel.value; touched(); });
+    bMode.appendChild(modeSel);
+    var sw = el('div', 'grid grid-cols-2 gap-x-4 gap-y-2');
+    sw.appendChild(check('Algo ON for this strategy', e.algo_on, function (v) { e.algo_on = v; touched(); }));
+    sw.appendChild(check('BUY permission', e.allow_buy, function (v) { e.allow_buy = v; touched(); }));
+    sw.appendChild(check('SELL permission', e.allow_sell, function (v) { e.allow_sell = v; touched(); }));
+    sw.appendChild(check('Demo permission', e.allow_demo, function (v) { e.allow_demo = v; touched(); }));
+    var live = check('Live permission', e.allow_live, function (v) { e.allow_live = v; touched(); }, 'recorded only — no live order can be placed in this version');
+    live.classList.add('col-span-2');
+    sw.appendChild(live);
+    bMode.appendChild(sw); grid.appendChild(bMode);
+
+    // its own limits
+    var bLim = block('Its own limits'), lim = el('div', 'grid grid-cols-2 gap-3');
+    lim.appendChild(numberField('Max risk % per trade', e.max_risk_pct, '0.01', function (v) { e.max_risk_pct = v; touched(); }));
+    lim.appendChild(numberField('Max daily trades', e.max_daily_trades, '1', function (v) { e.max_daily_trades = v; touched(); }));
+    lim.appendChild(numberField('Max open positions', e.max_open_positions, '1', function (v) { e.max_open_positions = v; touched(); }));
+    lim.appendChild(numberField('Max daily loss %', e.max_daily_loss_pct, '0.1', function (v) { e.max_daily_loss_pct = v; touched(); }));
+    bLim.appendChild(lim);
+    bLim.appendChild(el('div', 'text-xs text-slate-500 mt-1', 'These sit inside the account\'s own risk settings below, never above them.'));
+    grid.appendChild(bLim);
+
+    // performance, as the server computed it
+    var bPerf = block('Performance'), stats = s.stats || {};
+    var perf = el('div', 'grid grid-cols-2 gap-x-4 gap-y-1 text-sm');
+    [['Closed trades', known(stats.closed) ? String(stats.closed) : '—'],
+     ['Win rate', typeof stats.win_rate === 'number' ? num(stats.win_rate, 1) + ' %' : '—'],
+     ['Profit factor', num(stats.profit_factor, 2)],
+     ['Net', num(stats.net, 2)]].forEach(function (r) {
+      perf.appendChild(el('span', 'text-slate-500', r[0])); perf.appendChild(el('span', 'text-slate-200 font-mono', r[1]));
+    });
+    bPerf.appendChild(perf);
+    bPerf.appendChild(el('div', 'text-xs text-amber-300 mt-1', known(stats.label) ? stats.label : ''));
+    bPerf.appendChild(el('div', 'text-xs text-slate-500 mt-1', 'From the broker\'s own closed deals that carry this strategy\'s number. Net is in each account\'s own currency.'));
+    grid.appendChild(bPerf);
+
+    card.appendChild(grid);
+
+    var foot = el('div', 'flex flex-wrap items-center gap-3 mt-5 pt-4 border-t border-slate-800');
+    var save = el('button', BTN_GO, 'Save'); save.type = 'button'; save.disabled = true; save.setAttribute('data-save', '1');
+    var said = el('span', 'text-xs text-slate-500', 'no unsaved change'); said.setAttribute('role', 'status');
+    foot.appendChild(save); foot.appendChild(said); card.appendChild(foot);
+
+    function touched() {
+      var n = strategyChanges(s, e).length;
+      save.disabled = !n;
+      said.className = 'text-xs ' + (n ? 'text-amber-400' : 'text-slate-500');
+      said.textContent = n ? n + ' unsaved change' + (n > 1 ? 's' : '') + ' — nothing is sent until you confirm' : 'no unsaved change';
+    }
+    save.addEventListener('click', function () {
+      var changes = strategyChanges(s, e), bad = null;
+      if (!changes.length) return;
+      ['max_risk_pct', 'max_daily_trades', 'max_open_positions', 'max_daily_loss_pct'].forEach(function (k) {
+        if (typeof e[k] !== 'number' || !isFinite(e[k]) || e[k] < 0) bad = k;
+      });
+      if (bad) { said.className = 'text-xs text-rose-400'; said.textContent = 'Give a number for "' + S_FIELDS.filter(function (f) { return f.key === bad; })[0].label + '". Nothing was sent.'; return; }
+      var body = el('div', 'space-y-3 text-sm text-slate-300');
+      body.appendChild(el('p', '', 'This is exactly what changes for "' + (known(s.name) ? s.name : s.key) + '". Nothing else on the row is touched.'));
+      body.appendChild(changeTable(changes));
+      if (known(S.note)) body.appendChild(el('p', 'text-amber-200', S.note));
+      body.appendChild(el('p', 'text-xs text-slate-500', 'Permissions and limits are your decision. Saving sends no order and touches nothing at the broker.'));
+      var send = {id: s.id, key: s.key, name: s.name, version: s.version, description: s.description, kind: s.kind};
+      S_FIELDS.forEach(function (f) { send[f.key] = e[f.key]; });
+      openDialog({title: 'Save these changes?', body: body, okLabel: 'Save ' + changes.length + ' change' + (changes.length > 1 ? 's' : ''),
+                  onOk: function () { return post('/strategies/save', send); }})
+        .then(function (res) {
+          if (!res) return;
+          var fresh = res.strategy;
+          if (!fresh || !known(fresh.id)) { load(); return; }                 // the answer carries no row: read everything again
+          S.strategies = S.strategies.map(function (x) { return String(x.id) === String(fresh.id) ? fresh : x; });
+          var next = strategyCard(fresh);
+          card.parentNode.replaceChild(next, card);
+          var ok = next.querySelector('[role="status"]'); ok.className = 'text-xs text-emerald-400'; ok.textContent = 'saved — this is what the server holds now';
+        });
+    });
+    drawChips();
+    return card;
+  }
+  function drawStrategies() {
+    var box = $('tt-strategies'); box.textContent = '';
+    if (!S.strategies.length) { box.appendChild(el('div', 'bg-slate-900 border border-dashed border-slate-700 rounded-xl p-8 text-center text-slate-500', 'No strategy row yet. "Add strategy" makes one — analysis only, every permission off.')); return; }
+    S.strategies.forEach(function (s) { box.appendChild(strategyCard(s)); });
+  }
+  function addStrategy() {
+    var body = el('div', 'space-y-3 text-sm text-slate-300');
+    body.appendChild(el('p', '', 'A new row starts as "Analysis only" with every permission off and no account ticked. Adding it connects nothing to order sending.'));
+    function field(label, id, ph, max) {
+      var l = el('label', 'block'); l.appendChild(el('span', 'text-sm text-slate-400', label));
+      var i = el('input', INPUT); i.id = id; i.placeholder = ph || ''; i.maxLength = max; i.autocomplete = 'off'; l.appendChild(i); body.appendChild(l); return i;
+    }
+    var key = field('Key (small letters, digits, dashes)', 'tt-new-key', 'asia-sweep', 39); key.classList.add('font-mono'); key.spellcheck = false; key.setAttribute('autocapitalize', 'off');
+    var name = field('Name', 'tt-new-name', 'Asia Sweep', 80);
+    var version = field('Version', 'tt-new-version', '1', 24);
+    var kl = el('label', 'block'); kl.appendChild(el('span', 'text-sm text-slate-400', 'Kind'));
+    var kind = document.createElement('select'); kind.className = INPUT; kind.id = 'tt-new-kind';
+    ['strategy', 'rule', 'ai'].forEach(function (k) { var o = el('option', '', KIND[k]); o.value = k; kind.appendChild(o); });
+    kl.appendChild(kind); body.appendChild(kl);
+    openDialog({title: 'Add strategy', body: body, okLabel: 'Add — analysis only',
+                onOk: function () {
+                  var k = key.value.trim().toLowerCase(), n = name.value.trim(), v = version.value.trim();
+                  if (!/^[a-z0-9][a-z0-9-]{1,38}$/.test(k)) throw new Error('The key is 2 to 39 small letters, digits or dashes, and begins with a letter or a digit.');
+                  if (!n) throw new Error('Give it a name.');
+                  if (!v) throw new Error('Give it a version, so that a later change of its logic can be told from this one.');
+                  // The limits are left out on purpose: the server gives a new row its own defaults.
+                  return post('/strategies/save', {id: null, key: k, name: n, version: v, kind: kind.value, description: '', symbols: [], timeframes: [],
+                                                   account_ids: [], mode: 'analysis', algo_on: false, allow_buy: false, allow_sell: false, allow_demo: false, allow_live: false});
+                }}).then(function (res) {
+                  if (!res) return;
+                  var fresh = res.strategy;
+                  if (!fresh || !known(fresh.id) || !S.strategies.length) { load(); return; }
+                  S.strategies.push(fresh);                                   // the other cards keep what is being edited in them
+                  var card = strategyCard(fresh); $('tt-strategies').appendChild(card); card.scrollIntoView({block: 'nearest'});
+                });
+  }
+  $('tt-add-strategy').addEventListener('click', addStrategy);
+
+  // ── 5 · RISK SETTINGS of one account ──────────────────────────────────────────────────────────────────────
+  var R_FIELDS = [
+    {key: 'risk_pct_default', label: 'Default risk per trade %', kind: 'num', step: '0.01', wider: 'up',
+     meaning: 'What "size by risk" starts at when you give no volume. A new account starts at 0.5 %.'},
+    {key: 'max_risk_pct', label: 'Max risk per order %', kind: 'num', step: '0.01', wider: 'up',
+     meaning: 'No single order may risk more of the equity than this. The default risk cannot be above it.'},
+    {key: 'require_sl', label: 'A stop loss is required', kind: 'bool', wider: 'off',
+     meaning: 'An order without a stop loss has no measurable risk, and is refused.'},
+    {key: 'max_daily_loss_pct', label: 'Max daily loss %', kind: 'num', step: '0.1', wider: 'up',
+     meaning: 'Closed plus floating loss of the day, as a share of the balance the day started with. At the limit, new orders are refused.'},
+    {key: 'max_open_positions', label: 'Max open positions', kind: 'int', step: '1', wider: 'up',
+     meaning: 'Open positions plus resting pending orders. At the limit, new orders are refused.'},
+    {key: 'max_trades_per_day', label: 'Max trades per day', kind: 'int', step: '1', wider: 'up',
+     meaning: 'Trades opened in one day of the broker\'s own calendar, counting orders on the way. At the limit, new orders are refused.'},
+    {key: 'max_margin_pct', label: 'Max margin in use %', kind: 'num', step: '0.5', wider: 'up',
+     meaning: 'Margin in use after the order, as a share of equity. An order that would go above it is refused.'},
+    {key: 'max_spread_pct', label: 'Max spread % of price', kind: 'num', step: '0.001', wider: 'up',
+     meaning: 'The spread as a share of the price. A wider spread refuses a new order — unless the symbol has its own limit in points below.'},
+    {key: 'max_deviation_points', label: 'Max slippage, points', kind: 'int', step: '1', wider: 'up',
+     meaning: 'The largest slippage allowance a market order may carry to the broker.'},
+    {key: 'max_quote_age_s', label: 'Max quote age, seconds', kind: 'int', step: '1', wider: 'up',
+     meaning: 'Measured by the execution service since the quote last moved. An older quote refuses the order.'},
+    {key: 'duplicate_window_s', label: 'Duplicate window, seconds', kind: 'int', step: '1', wider: 'down',
+     meaning: 'The same order twice within this time is refused as a duplicate.'}
+  ];
+  function sayRisk(f, v) { return f.kind === 'bool' ? (v === true ? 'yes' : v === false ? 'no' : '—') : dash(v); }
+  function widerWord(f, o, n) {
+    if (f.wider === 'off') return (o === true && n === false) ? 'looser' : '';
+    if (typeof o !== 'number' || typeof n !== 'number') return '';
+    return ((f.wider === 'up' && n > o) || (f.wider === 'down' && n < o)) ? 'looser' : '';
+  }
+  function drawRiskAccounts() {
+    var sel = $('tt-risk-account'), keep = sel.value;
+    sel.textContent = '';
+    var o0 = el('option', '', S.accounts.length ? 'choose an account…' : 'you have no account yet'); o0.value = ''; sel.appendChild(o0);
+    S.accounts.forEach(function (a) {
+      var o = el('option', '', (known(a.label) ? a.label : 'account ' + a.id) + ' · ' + (known(a.mode) ? a.mode : 'NOT KNOWN')); o.value = String(a.id); sel.appendChild(o);
+    });
+    if (keep && S.accounts.some(function (a) { return String(a.id) === keep; })) sel.value = keep;
+  }
+  function loadRisk() {
+    var id = $('tt-risk-account').value, body = $('tt-risk-body');
+    S.risk = null; S.riskAccount = id || null;
+    if (!id) { body.className = 'text-sm text-slate-500'; body.textContent = 'Choose an account.'; return; }
+    body.className = 'text-sm text-slate-500'; body.textContent = 'reading…';
+    getJSON('/state.json?account=' + encodeURIComponent(id)).then(function (d) {
+      if (S.riskAccount !== id) return;
+      if (!d || !d.risk || typeof d.risk !== 'object') throw new Error('the answer carries no risk settings');
+      S.risk = d.risk; drawRisk(d.account || null);
+    }).catch(function (e) {
+      if (S.riskAccount !== id) return;
+      body.className = 'text-sm text-amber-400'; body.textContent = 'Risk settings NOT READ (' + ((e && e.message) || e) + '). Nothing is shown, and nothing can be saved.';
+    });
+  }
+  function drawRisk(account, savedWords) {
+    var body = $('tt-risk-body'), cur = S.risk, id = S.riskAccount;
+    body.className = ''; body.textContent = '';
+    var e = {}, pts = [];
+    R_FIELDS.forEach(function (f) { e[f.key] = cur[f.key]; });
+    var curPts = (cur.max_spread_points && typeof cur.max_spread_points === 'object') ? cur.max_spread_points : {};
+    Object.keys(curPts).sort().forEach(function (sym) { pts.push({symbol: sym, points: curPts[sym]}); });
+
+    var grid = el('div', 'grid sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-4');
+    R_FIELDS.forEach(function (f) {
+      var cell;
+      if (f.kind === 'bool') {
+        cell = el('div', '');
+        cell.appendChild(check(f.label, e[f.key] === true, function (v) { e[f.key] = v; touched(); }, f.meaning));
+      } else {
+        cell = numberField(f.label, e[f.key], f.step, function (v) { e[f.key] = v; touched(); }, f.meaning);
+      }
+      cell.setAttribute('data-risk', f.key);
+      grid.appendChild(cell);
+    });
+    body.appendChild(grid);
+
+    // per-symbol spread limits, in points
+    var pb = el('div', 'mt-5 pt-4 border-t border-slate-800');
+    pb.appendChild(el('div', 'text-sm text-slate-200 font-semibold', 'Max spread per symbol, points'));
+    pb.appendChild(el('div', 'text-xs text-slate-500 mb-2', 'A symbol named here uses this limit, in the broker\'s points, instead of the share of price above.'));
+    var rows = el('div', 'space-y-2');
+    function drawPts() {
+      rows.textContent = '';
+      if (!pts.length) rows.appendChild(el('div', 'text-xs text-slate-500', 'no symbol has its own limit'));
+      pts.forEach(function (p, n) {
+        var r = el('div', 'flex items-center gap-2');
+        var s = el('input', 'w-32 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono'); s.value = p.symbol; s.placeholder = 'symbol'; s.maxLength = 32; s.setAttribute('aria-label', 'symbol');
+        var v = el('input', 'w-28 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs'); v.type = 'number'; v.min = '0'; v.step = '1'; v.value = known(p.points) ? p.points : ''; v.placeholder = 'points'; v.setAttribute('aria-label', 'points');
+        var x = el('button', BTN, 'Remove'); x.type = 'button';
+        s.addEventListener('input', function () { p.symbol = s.value.trim(); touched(); });
+        v.addEventListener('input', function () { p.points = v.value === '' ? null : Number(v.value); touched(); });
+        x.addEventListener('click', function () { pts.splice(n, 1); drawPts(); touched(); });
+        r.appendChild(s); r.appendChild(v); r.appendChild(x); rows.appendChild(r);
+      });
+    }
+    var addPt = el('button', BTN + ' mt-2', 'Add a symbol'); addPt.type = 'button'; addPt.id = 'tt-risk-addpt';
+    addPt.addEventListener('click', function () { pts.push({symbol: '', points: null}); drawPts(); touched(); });
+    pb.appendChild(rows); pb.appendChild(addPt); body.appendChild(pb);
+    drawPts();
+
+    var foot = el('div', 'flex flex-wrap items-center gap-3 mt-5 pt-4 border-t border-slate-800');
+    var save = el('button', BTN_GO, 'Save risk settings'); save.type = 'button'; save.disabled = true; save.id = 'tt-risk-save';
+    var said = el('span', 'text-xs ' + (savedWords ? 'text-emerald-400' : 'text-slate-500'), savedWords || 'no unsaved change'); said.id = 'tt-risk-said'; said.setAttribute('role', 'status');
+    foot.appendChild(save); foot.appendChild(said); body.appendChild(foot);
+    body.appendChild(el('p', 'text-xs text-slate-500 mt-3', 'Risk limits are your decision; every change is written to the audit log with your name. These limits stop NEW orders only: closing a position, cancelling an order and moving a stop are never blocked by them.'));
+
+    function ptsMap() { var m = {}; pts.forEach(function (p) { if (p.symbol) m[p.symbol] = p.points; }); return m; }
+    function changes() {
+      var out = [];
+      R_FIELDS.forEach(function (f) {
+        if (same(cur[f.key], e[f.key])) return;
+        out.push({key: f.key, label: f.label, old: sayRisk(f, cur[f.key]), now: sayRisk(f, e[f.key]), looser: widerWord(f, cur[f.key], e[f.key])});
+      });
+      var m = ptsMap(), seen = {};
+      Object.keys(curPts).concat(Object.keys(m)).forEach(function (sym) {
+        if (seen[sym]) return; seen[sym] = 1;
+        var o = curPts[sym], n = m[sym];
+        if (same(o, n)) return;
+        var has = Object.prototype.hasOwnProperty.call(m, sym);
+        out.push({key: 'max_spread_points.' + sym, label: 'Max spread ' + sym + ', points', old: known(o) ? String(o) : 'no own limit',
+                  now: has ? dash(n) : 'no own limit', looser: (typeof o === 'number' && typeof n === 'number' && n > o) ? 'looser' : ''});
+      });
+      return out;
+    }
+    function touched() {
+      var n = changes().length;
+      save.disabled = !n;
+      said.className = 'text-xs ' + (n ? 'text-amber-400' : 'text-slate-500');
+      said.textContent = n ? n + ' unsaved change' + (n > 1 ? 's' : '') + ' — nothing is sent until you confirm' : 'no unsaved change';
+    }
+    save.addEventListener('click', function () {
+      var ch = changes(), bad = null, names = {};
+      if (!ch.length) return;
+      R_FIELDS.forEach(function (f) { if (f.kind !== 'bool' && (typeof e[f.key] !== 'number' || !isFinite(e[f.key]) || e[f.key] < 0)) bad = bad || 'Give a number for "' + f.label + '".'; });
+      pts.forEach(function (p) {
+        if (!p.symbol) bad = bad || 'A spread limit has no symbol: name it or remove the row.';
+        else if (names[p.symbol]) bad = bad || 'The symbol ' + p.symbol + ' is named twice.';
+        else if (typeof p.points !== 'number' || !isFinite(p.points) || p.points <= 0) bad = bad || 'Give the points for ' + p.symbol + ' (above 0), or remove the row.';
+        names[p.symbol] = 1;
+      });
+      if (bad) { said.className = 'text-xs text-rose-400'; said.textContent = bad + ' Nothing was sent.'; return; }
+      var dl = el('div', 'space-y-3 text-sm text-slate-300');
+      dl.appendChild(el('p', '', 'Risk settings of ' + accLabel(id) + '. This is every field that changes:'));
+      dl.appendChild(changeTable(ch));
+      dl.appendChild(el('p', 'text-amber-200', 'Risk limits are your decision; every change is written to the audit log with your name.'));
+      var send = {};
+      R_FIELDS.forEach(function (f) { send[f.key] = e[f.key]; });
+      send.max_spread_points = ptsMap();
+      openDialog({title: 'Save these risk settings?', body: dl, okLabel: 'Save ' + ch.length + ' change' + (ch.length > 1 ? 's' : ''),
+                  onOk: function () { return post('/account/' + encodeURIComponent(id) + '/risk', send); }})
+        .then(function (res) {
+          if (!res) return;
+          if (S.riskAccount !== id) return;
+          if (res.risk && typeof res.risk === 'object') { S.risk = res.risk; drawRisk(account, 'saved — this is what the server holds now'); }
+          else loadRisk();
+        });
+    });
+  }
+  $('tt-risk-account').addEventListener('change', loadRisk);
+
+  // ── the read ──────────────────────────────────────────────────────────────────────────────────────────────
+  function load() {
+    var note = $('tt-note'), rd = $('tt-read');
+    getJSON('/strategies.json').then(function (d) {
+      if (!d || !Array.isArray(d.strategies)) throw new Error('the answer has no strategies list');
+      S.strategies = d.strategies; S.accounts = Array.isArray(d.accounts) ? d.accounts : []; S.note = known(d.note) ? String(d.note) : null;
+      note.textContent = S.note || ''; note.classList.toggle('hidden', !S.note);
+      rd.className = 'hidden';
+      drawStrategies(); drawRiskAccounts();
+      if (!$('tt-risk-account').value && S.accounts.length === 1) { $('tt-risk-account').value = String(S.accounts[0].id); loadRisk(); }
+    }).catch(function (e) {
+      rd.className = 'text-sm text-amber-400 mb-4';
+      rd.textContent = 'Strategies NOT READ (' + ((e && e.message) || e) + '). Nothing is shown below, and nothing can be saved.';
+      $('tt-strategies').textContent = '';
+    });
+  }
+  load();
+})();
+{% endraw %}
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,130 @@
+{% raw %}
+  // ── TRADING TERMINAL · indicators: pure arithmetic on the chart's bars ───────────────────────────────────────
+  // Every function takes arrays and gives arrays of the same length (null where a value does not exist yet).
+  // Nothing here reads the network, nothing here is a signal, and nothing here can place an order.
+  var TA = {
+    sma: function (v, p) {
+      var out = new Array(v.length).fill(null), s = 0;
+      for (var i = 0; i < v.length; i++) { s += v[i]; if (i >= p) s -= v[i - p]; if (i >= p - 1) out[i] = s / p; }
+      return out;
+    },
+    // EMA seeded with the simple average of its first p values.
+    ema: function (v, p) {
+      var out = new Array(v.length).fill(null), k = 2 / (p + 1), s = 0, e = null;
+      for (var i = 0; i < v.length; i++) {
+        if (i < p) { s += v[i]; if (i === p - 1) { e = s / p; out[i] = e; } }
+        else { e = v[i] * k + e * (1 - k); out[i] = e; }
+      }
+      return out;
+    },
+    bb: function (v, p, k) {
+      var mid = TA.sma(v, p), up = new Array(v.length).fill(null), lo = new Array(v.length).fill(null);
+      for (var i = p - 1; i < v.length; i++) { var s = 0; for (var j = i - p + 1; j <= i; j++) s += (v[j] - mid[i]) * (v[j] - mid[i]); var sd = Math.sqrt(s / p); up[i] = mid[i] + k * sd; lo[i] = mid[i] - k * sd; }
+      return {mid: mid, up: up, lo: lo};
+    },
+    // True range, smoothed the way Wilder did (the first value is a simple average).
+    atr: function (b, p) {
+      var out = new Array(b.length).fill(null), s = 0, a = null;
+      for (var i = 0; i < b.length; i++) {
+        var tr = i ? Math.max(b[i].high - b[i].low, Math.abs(b[i].high - b[i - 1].close), Math.abs(b[i].low - b[i - 1].close)) : b[i].high - b[i].low;
+        if (i < p) { s += tr; if (i === p - 1) { a = s / p; out[i] = a; } } else { a = (a * (p - 1) + tr) / p; out[i] = a; }
+      }
+      return out;
+    },
+    rsi: function (v, p) {
+      var out = new Array(v.length).fill(null), g = 0, l = 0;
+      for (var i = 1; i < v.length; i++) {
+        var d = v[i] - v[i - 1], u = d > 0 ? d : 0, dn = d < 0 ? -d : 0;
+        if (i <= p) { g += u; l += dn; if (i === p) { g /= p; l /= p; out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } }
+        else { g = (g * (p - 1) + u) / p; l = (l * (p - 1) + dn) / p; out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); }
+      }
+      return out;
+    },
+    macd: function (v, f, s, g) {
+      var ef = TA.ema(v, f), es = TA.ema(v, s), n = v.length, m = new Array(n).fill(null), first = -1, vals = [];
+      for (var i = 0; i < n; i++) if (ef[i] != null && es[i] != null) { m[i] = ef[i] - es[i]; if (first < 0) first = i; vals.push(m[i]); }
+      var sg = TA.ema(vals, g), sig = new Array(n).fill(null), hist = new Array(n).fill(null);
+      for (var j = 0; j < vals.length; j++) if (sg[j] != null) { sig[first + j] = sg[j]; hist[first + j] = vals[j] - sg[j]; }
+      return {macd: m, signal: sig, hist: hist};
+    },
+    // VWAP of the typical price, weighted by TICK volume (the only volume the broker gives), started again at
+    // every server midnight (the bar's server time divided by 86400). Not drawn on D1 / W1.
+    vwap: function (b) {
+      var out = new Array(b.length).fill(null), day = null, pv = 0, vv = 0;
+      for (var i = 0; i < b.length; i++) {
+        var d = Math.floor(b[i].time / 86400); if (d !== day) { day = d; pv = 0; vv = 0; }
+        var vol = b[i].volume > 0 ? b[i].volume : 0; pv += (b[i].high + b[i].low + b[i].close) / 3 * vol; vv += vol;
+        out[i] = vv > 0 ? pv / vv : null;
+      }
+      return out;
+    },
+    supertrend: function (b, p, k) {
+      var atr = TA.atr(b, p), n = b.length, line = new Array(n).fill(null), up = new Array(n).fill(null), fu = null, fl = null, dir = 1;
+      for (var i = 0; i < n; i++) {
+        if (atr[i] == null) continue;
+        var mid = (b[i].high + b[i].low) / 2, ub = mid + k * atr[i], lb = mid - k * atr[i];
+        if (fu == null) { fu = ub; fl = lb; dir = b[i].close >= mid ? 1 : -1; }
+        else {
+          var pc = b[i - 1].close, nfu = (ub < fu || pc > fu) ? ub : fu, nfl = (lb > fl || pc < fl) ? lb : fl;
+          if (dir === 1 && b[i].close < nfl) dir = -1; else if (dir === -1 && b[i].close > nfu) dir = 1;
+          fu = nfu; fl = nfl;
+        }
+        line[i] = dir === 1 ? fl : fu; up[i] = dir === 1;
+      }
+      return {line: line, up: up};
+    },
+    // STRUCTURE, on CLOSED bars only (the newest bar is still forming and is left out). The definitions are the
+    // ones printed beside each study in the Indicators menu (STUDY_DEFS): this code and those words must agree.
+    structure: function (b, n) {
+      var m = b.length - 1, swings = [], breaks = [], sweeps = [], fvg = [], ob = [];
+      var lastH = null, lastL = null, prevH = null, prevL = null, trend = 0, i, j, k;
+      function pivot(i, hi) {
+        for (var q = i - n; q <= i + n; q++) { if (q === i) continue; if (hi ? b[q].high >= b[i].high : b[q].low <= b[i].low) return false; }
+        return true;
+      }
+      for (j = 0; j < m; j++) {
+        var c = b[j].close;
+        if (lastH && !lastH.broken) {
+          if (c > lastH.price) { lastH.broken = true; breaks.push({i: j, time: b[j].time, dir: 1, type: trend === -1 ? 'CHoCH' : 'BOS', level: lastH.price}); trend = 1; }
+          else if (!lastH.swept && b[j].high > lastH.price) { lastH.swept = true; sweeps.push({i: j, time: b[j].time, dir: 1, level: lastH.price}); }
+        }
+        if (lastL && !lastL.broken) {
+          if (c < lastL.price) { lastL.broken = true; breaks.push({i: j, time: b[j].time, dir: -1, type: trend === 1 ? 'CHoCH' : 'BOS', level: lastL.price}); trend = -1; }
+          else if (!lastL.swept && b[j].low < lastL.price) { lastL.swept = true; sweeps.push({i: j, time: b[j].time, dir: -1, level: lastL.price}); }
+        }
+        i = j - n;                                    // the bar that bar j confirms as a swing, when it is one
+        if (i >= n) {
+          if (pivot(i, true)) { prevH = lastH; lastH = {i: i, price: b[i].high, broken: false, swept: false}; swings.push({i: i, time: b[i].time, hi: true, price: b[i].high, label: prevH ? (b[i].high > prevH.price ? 'HH' : 'LH') : 'H'}); }
+          if (pivot(i, false)) { prevL = lastL; lastL = {i: i, price: b[i].low, broken: false, swept: false}; swings.push({i: i, time: b[i].time, hi: false, price: b[i].low, label: prevL ? (b[i].low < prevL.price ? 'LL' : 'HL') : 'L'}); }
+        }
+      }
+      for (i = 2; i < m; i++) {
+        var z = null;
+        if (b[i].low > b[i - 2].high) z = {dir: 1, top: b[i].low, bottom: b[i - 2].high};
+        else if (b[i].high < b[i - 2].low) z = {dir: -1, top: b[i - 2].low, bottom: b[i].high};
+        if (!z) continue;
+        z.time = b[i - 1].time; z.filled = false;
+        for (k = i + 1; k < m; k++) if (z.dir === 1 ? b[k].low <= z.bottom : b[k].high >= z.top) { z.filled = true; break; }
+        fvg.push(z);
+      }
+      breaks.forEach(function (br) {
+        for (var q = br.i - 1; q >= Math.max(0, br.i - 20); q--) {
+          if (br.dir === 1 ? b[q].close < b[q].open : b[q].close > b[q].open) {
+            var z = {dir: br.dir, top: b[q].high, bottom: b[q].low, time: b[q].time, broken: false};
+            for (var w = br.i + 1; w < m; w++) if (br.dir === 1 ? b[w].close < z.bottom : b[w].close > z.top) { z.broken = true; break; }
+            ob.push(z); break;
+          }
+        }
+      });
+      return {swings: swings, breaks: breaks, sweeps: sweeps, fvg: fvg, ob: ob};
+    }
+  };
+  // The exact definition of every structure study, as the code above computes it. {n} is the swing width.
+  var STUDY_DEFS = {
+    sw: 'Swing high: a closed bar whose high is above the highs of the {n} bars before it and the {n} bars after it (so it is known only {n} bars late). Swing low: the mirror. HH / LH: a swing high above / not above the swing high before it. HL / LL: a swing low not below / below the swing low before it.',
+    bos: 'A closed bar that CLOSES beyond the newest swing high or low (each swing counts once). BOS: the break goes the same way as the break before it, or it is the first one. CHoCH: it goes the other way.',
+    fvg: 'Fair value gap: three closed bars in a row where the low of the third is above the high of the first (bullish) or the high of the third is below the low of the first (bearish). The box is the gap between them. Only gaps no later bar has traded all the way through are drawn.',
+    ob: 'Order block (simple): for every BOS / CHoCH, the last candle that closed against the break, at most 20 bars before the breaking bar; the box is that candle\'s high and low. It is removed when a later bar closes through its far side.',
+    lq: 'Liquidity sweep: the first bar whose wick goes beyond the newest swing high or low and which CLOSES back inside it (a close beyond is a break, not a sweep).'
+  };
+{% endraw %}

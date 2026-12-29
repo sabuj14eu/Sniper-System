@@ -1403,3 +1403,123 @@ written and 1 not worth the cost. BTCUSDT had no live setup before the HH confir
 after his screenshot of 11:48 — and the replay on real bars from this window named the same pivot and the same four
 prices. The webhook log's first clean-up is done (45 rows is a few minutes of receipts crossing the 30-day line).
 What it does NOT show: the lines on his screen, the grey lines of an ended plan (no plan had ended yet), his phone.
+
+## BLOCK U17 — WRITES (filed 2026-12-29 00:26 UTC; for 5.306, to be given only after his "merge" and a paste of the same hour)
+
+Linux box `vmi3221804`. Updates the box to 5.306 (the Trading Terminal): pulls, builds `app` and `sweeper`, starts both,
+waits four minutes, then reads. It does NOT touch cryptohunter, stockhunter, the database's existing tables, the Windows
+box or any MetaTrader. Nine new `tt_` tables are made by `app` at its start. It stops before anything is built when the
+branch is not `claude/quirky-davinci-8wvfxd`, when the running version is neither 5.305 nor 5.306, or when the pull does
+not bring 5.306. Part 2 is read-only: the nine tables, the two switches (both OFF is correct), the row counts (0 0 0),
+and what the three pages answer without a login (302 or 303; a 404 would mean the route is not there).
+Since 29 Dec 11:48 UTC it also prints the hash of each of the five files the Windows box will fetch (`NOT SERVED` would
+mean the Windows step cannot start) and the web framework's version in the new build (`requirements.txt` does not pin
+it, so every `--no-cache` build takes the newest; here it was fastapi 0.170.1). The stand-in cases were run again.
+**After this block the Trading Terminal is OFF and nothing on the box behaves differently.** Switching it on is an admin's
+click on the Terminal Accounts page; the Windows service is a separate step that needs his word.
+Tried on a stand-in (fake docker / git / sleep; part 2 for real against this tree on a sqlite file, with the real app
+answering on port 8000): the good path, a wrong branch, a box on 5.303, a pull that did not bring 5.306, a pull that
+fails, a build that fails — in the five wrong cases nothing was started — and a second run on a box already on 5.306.
+NOT tried: Postgres for part 2, a real build, a real restart. What it hides: `cut -c1-330` shortens a long line, and
+`2>&1 | tail -n 20` would show only the last 20 lines of a Python error. Correct output ends `== U17 done ==`.
+
+```bash
+cd /srv/brotherbot && echo "== U17: update the box to 5.306 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the Trading Terminal stays OFF) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.305" ] || [ "$v" = "5.306" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.306"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| both OFF is correct after this update")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar(), "| 0 0 0 before the first use")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-330 | tail -n 22 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U17 done ==" ; }
+```
+
+## BLOCK L1 — Linux, READ-ONLY (filed 2026-12-29 11:23 UTC; his S0 paste of 29 Dec 11:03 UTC read "Traceback lines: app 14")
+
+Every paste before it read 0. An update makes a new `app` container and the old container's log goes with it, so the
+14 lines are read BEFORE block U17 or not at all. It prints, per kind of error: how many, the error's own last line
+(150 characters), and the last file of ours it passed. Correct output ends `== L1 done ==`.
+**What it hides:** anything after 150 characters of an error line; kinds beyond the twelve most frequent; a bot token,
+a password inside an address and any unbroken run of 28 or more letters and digits are replaced by `<hidden>` (so a
+long harmless name is hidden too). Tried on a stand-in (a made-up log holding a Telegram token and a database
+password: neither was printed). NOT tried on the box.
+
+```
+cd /srv/brotherbot && echo "== L1: the Traceback lines of the app, last 36 hours (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; L="$(docker compose logs --since 36h --no-log-prefix -t app 2>&1 < /dev/null)" ; echo "log lines read: $(printf '%s\n' "$L" | grep -ac '')   Traceback lines: $(printf '%s\n' "$L" | grep -acF Traceback)" ; echo "-- 1 each kind: how many, its last line, the last file of ours it passed --" ; printf '%s\n' "$L" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z? //' | awk '/Traceback \(most recent call last\)/{t=1;f="(no file of ours)";next} t&&/^ +File "\/app\//{f=$2" "$3" "$4" "$5" "$6;next} t&&/^[A-Za-z_][A-Za-z0-9_.]*(:|$)/{print substr($0,1,150)"   <=   "f;t=0}' | sed -E 's#(bot)[0-9]+:[A-Za-z0-9_-]+#\1<hidden>#g; s#[A-Za-z0-9_-]{28,}#<hidden>#g; s#(://)[^/@ ]+@#\1<hidden>@#g' | sort | uniq -c | sort -rn | head -n 12 | cut -c1-260 ; echo "-- 2 when: the hour (UTC) of each Traceback line --" ; printf '%s\n' "$L" | grep -aF Traceback | grep -aoE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}' | sort | uniq -c | tr '\n' ';' ; echo ; echo "== L1 done =="
+```
+
+### His L1 paste (box clock 29 Dec 2026 12:18:09 UTC) — ONE FAULT, NINE TIMES: TWO POSTS UNDER ONE NEW ID AT THE SAME MOMENT
+
+```
+log lines read: 935633   Traceback lines: 18
+      9 sqlalchemy.exc.IntegrityError: (psycopg.errors.UniqueViolation) duplicate key value violates unique constraint "ix_signals_signal_id"   <=   (no file of ours)
+      9 psycopg.errors.UniqueViolation: duplicate key value violates unique constraint "ix_signals_signal_id"   <=   (no file of ours)
+      2 2026-12-28T02;      2 2026-12-28T10;      4 2026-12-28T19;      4 2026-12-28T20;      2 2026-12-28T22;      2 2026-12-29T05;      2 2026-12-29T06;
+```
+
+Read back: 18 lines are 9 errors (each error prints two "Traceback" lines, the database's and the library's), in seven
+hours of two days. 14 at 11:03, 18 at 12:18 over a window 12 hours longer: NOT KNOWN whether any is new since 11:03.
+**"(no file of ours)" is THIS BLOCK'S FAULT, not a fact:** it looked for files under `/app/` and the container keeps the
+code under `/srv/brotherbot/`. The block above is left as it was run; a next one must look for `/srv/brotherbot/`.
+The cause was found in the code and REPRODUCED here, not read from the paste: `signals.signal_id` is written in one
+place (`webhooks.brain_signal`), the app runs four workers, and two posts under an id not stored yet both read "not
+there" and both insert. On a scratch PostgreSQL 16 with four workers the code of this branch before the fix answered
+183 of 420 simultaneous posts with this same error, kept none of their payloads, and left signals with no row of
+their own. With the fix: 1,050 of 1,050 answered 200, 1,050 door-log rows, every row there, 453 posts took the second
+read, no error line. What the nine cost ON THE BOX is NOT KNOWN: block L2.
+
+## BLOCK L2 — Linux, READ-ONLY (filed 2026-12-29 12:51 UTC; which posts were refused, and does each have a row today)
+
+The error line names the post it refused: id, arm, symbol, side, status, time. L2 reads those from the app's log of
+the last 72 hours and asks the table, read-only (`default_transaction_read_only=on`), whether a row holds that id for
+that arm and symbol today. **`row …`** = that signal has its row (the refused post was a second delivery; what it
+would have changed, a status for instance, is shown beside what the row says today). **`NO ROW for this arm and
+symbol`** = a signal the platform never stored: only its sender still has it (the bot side; re-sending is that
+window's and his decision). Run it BEFORE block U17: the update takes this log away. Correct output ends `== L2 done ==`.
+**What it hides:** a post whose id, arm or symbol holds a character outside letters, digits and `_ . : ~ + -` is only
+counted ("lines this block could not read"); a line cut at 240 characters; a row whose key was cut at 64 characters
+is not found (never seen on the box). It prints signal ids, arms, symbols, sides and statuses: no price, no payload,
+no account. Tried on a stand-in (PostgreSQL 16, refused posts made with the old code: 25 found, 6 with a row, 19
+without; an empty log; a hostile line: counted, not run; a DELETE through its door: refused). NOT tried on the box.
+
+```
+cd /srv/brotherbot && echo "== L2: the posts the mirror refused as a duplicate id, and whether each has a row today (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; R="$(docker compose logs --since 72h --no-log-prefix app 2>&1 < /dev/null | grep -a "^\[parameters: {.signal_id.: " | awk 'function g(k,   r){ if (match($0, "\047" k "\047: \047[^\047]*\047")) { r=substr($0,RSTART,RLENGTH); sub("^\047" k "\047: \047","",r); sub("\047$","",r); return r } return "?" } function t(   r,a,n){ if (!match($0, "\047created_at\047: datetime[.]datetime[(][0-9, ]+")) return "?"; r=substr($0,RSTART,RLENGTH); sub("^.*[(]","",r); n=split(r,a,/, */); return sprintf("%02d-%02d %02d:%02d:%02d", a[2], a[3], a[4], (n>4?a[5]:0), (n>5?a[6]:0)) } { i=g("signal_id"); a=g("system"); s=g("symbol"); d=g("direction"); st=g("status"); if (i !~ /^[A-Za-z0-9_.:~+-]+$/ || a !~ /^[A-Za-z0-9_.-]*$/ || s !~ /^[A-Za-z0-9_.!#-]*$/ || d !~ /^[A-Za-z]*$/ || st !~ /^[A-Za-z_]*$/) { print "UNREAD" ; next } printf "(\047%s\047,\047%s\047,\047%s\047,\047%s\047,\047%s\047,\047%s\047)\n", i, a, s, d, st, t() }' | sort -u)" ; N="$(printf '%s\n' "$R" | grep -c '^(')" ; echo "refused posts found in the log of the last 72 hours: $N   lines this block could not read: $(printf '%s\n' "$R" | grep -c '^UNREAD')" ; echo "-- each: when · id as sent · arm · symbol · side · status as sent  =>  what the table holds today --" ; if [ "$N" -gt 0 ]; then V="$(printf '%s\n' "$R" | grep '^(' | paste -sd, -)" ; P -Atc "select v.t || ' · ' || v.id || ' · ' || v.arm || ' · ' || v.sym || ' · ' || v.dir || ' · ' || v.st || '  =>  ' || case when n.own = 0 then 'NO ROW for this arm and symbol (rows under this id: ' || n.allr || ')' else 'row ' || n.k || ' · status today ' || n.st || ' · stored ' || n.at end from (values $V) v(id,arm,sym,dir,st,t) cross join lateral (select count(*) filter (where s.system = v.arm and s.symbol = v.sym) own, count(*) allr, min(s.signal_id) filter (where s.system = v.arm and s.symbol = v.sym) k, min(s.status) filter (where s.system = v.arm and s.symbol = v.sym) st, to_char(min(s.created_at) filter (where s.system = v.arm and s.symbol = v.sym) at time zone 'UTC', 'MM-DD HH24:MI:SS') at from signals s where s.signal_id = v.id or left(s.signal_id, length(v.id) + 1) = v.id || '~') n order by v.t, v.id, v.arm, v.sym" 2>&1 | cut -c1-240 ; echo "-- in all --" ; P -Atc "select 'with a row today: ' || count(*) filter (where n.own > 0) || '   with NO row for their arm and symbol: ' || count(*) filter (where n.own = 0) from (values $V) v(id,arm,sym,dir,st,t) cross join lateral (select count(*) filter (where s.system = v.arm and s.symbol = v.sym) own from signals s where s.signal_id = v.id or left(s.signal_id, length(v.id) + 1) = v.id || '~') n" 2>&1 | cut -c1-200 ; else echo "(none)" ; fi ; echo "== L2 done =="
+```
+
+### His L2 paste (box clock 29 Dec 2026 13:11:06 UTC) — 11 REFUSED, ALL ONE ARM (NQ-EA), EVERY ONE HAS ITS ROW: NO SIGNAL IS MISSING
+
+```
+refused posts found in the log of the last 72 hours: 11   lines this block could not read: 0
+12-27 21:50:05 · NQ:SOLUSD:NQ-R1798415100 · NQ-EA · SOL · SELL · pending  =>  row NQ:SOLUSD:NQ-R1798415100 · status today closed · stored 12-27 21:50:05
+12-28 02:31:06 · NQ:XAUUSD:NQ-S1798432200 · NQ-EA · GOLD · SELL · pending  =>  row NQ:XAUUSD:NQ-S1798432200 · status today closed · stored 12-28 02:31:06
+12-28 10:17:07 · NQ:BNBUSD:NQ-S1798460160 · NQ-EA · BNB · BUY · pending  =>  row NQ:BNBUSD:NQ-S1798460160 · status today closed · stored 12-28 10:17:05
+12-28 19:15:07 · NQ:ETHUSD:NQ-P1798491300 · NQ-EA · ETH · SELL · pending  =>  row NQ:ETHUSD:NQ-P1798491300 · status today closed · stored 12-28 19:15:07
+12-28 19:15:09 · NQ:XAGUSD:NQ-R1798492200 · NQ-EA · SILVER · BUY · pending  =>  row NQ:XAGUSD:NQ-R1798492200 · status today closed · stored 12-28 19:15:09
+12-28 20:20:06 · NQ:BTCUSD:NQ-P1798495200 · NQ-EA · BTC · BUY · pending  =>  row NQ:BTCUSD:NQ-P1798495200 · status today closed · stored 12-28 20:20:06
+12-28 20:24:05 · NQ:USDCAD:NQ-S1798496580 · NQ-EA · USDCAD · SELL · pending  =>  row NQ:USDCAD:NQ-S1798496580 · status today cancelled · stored 12-28 20:24:05
+12-28 22:25:07 · NQ:LTCUSD:NQ-S1798503840 · NQ-EA · LTC · BUY · pending  =>  row NQ:LTCUSD:NQ-S1798503840 · status today closed · stored 12-28 22:25:07
+12-29 05:00:09 · NQ:XAGUSD:NQ-L1798524000 · NQ-EA · SILVER · BUY · pending  =>  row NQ:XAGUSD:NQ-L1798524000 · status today closed · stored 12-29 05:00:09
+12-29 06:55:05 · NQ:LTCUSD:NQ-Q1798530900 · NQ-EA · LTC · BUY · pending  =>  row NQ:LTCUSD:NQ-Q1798530900 · status today closed · stored 12-29 06:55:05
+12-29 13:00:09 · NQ:XAGUSD:NQ-S1798556340 · NQ-EA · SILVER · SELL · pending  =>  row NQ:XAGUSD:NQ-S1798556340 · status today closed · stored 12-29 13:00:09
+with a row today: 11   with NO row for their arm and symbol: 0
+```
+
+Read back. 11, not 9: one is older than L1's 36 hours (27 Dec 21:50) and one is NEW (29 Dec 13:00:09, after L1): the
+fault goes on until 5.306 is on the box. **Every one is the arm NQ-EA and every one has its row, same arm, same
+symbol: no signal is missing and nothing is to be sent again.** Each time the SAME sender posted the SAME id twice at
+the same moment; the second copy was refused. What was lost is that second copy's line in the door log (11 lines)
+and whatever it carried that the first did not: **NOT KNOWN**, its payload was kept nowhere. `ea_performance` reads
+that door log for NQ-EA: whether a count there is short by these lines is NOT KNOWN. WHY the EA's sender posts an id
+twice at once is NOT KNOWN and is not this repository's (the EA and its sender are the bot / Windows side).
+One line is not "the same instant": BNB, refused 10:17:07, stored 10:17:05. The first post's transaction was still
+open two seconds later. NOT KNOWN why it took that long. The fix covers it all the same (the loser waits for the
+winner's commit, then reads again). No v7 and no v18 post is among the eleven.
+
+## BLOCK W-TT0 — Windows, READ-ONLY (filed 2026-12-29 11:23 UTC; for the Trading Terminal's real-MetaTrader test, given only after the update)
+
+What is on the Windows box before anything of the Trading Terminal goes there: Python and its packages, room, the
+MetaTrader terminals running now (listed, not touched), the folder `C:\SignalMeshTerminal`, the services, whether the
+platform's `/downloads/tt-accept.py.sha256` answers from there (404 until the box runs 5.306), the stop file.
+Correct output ends `== W-TT0 done ==`. It changes nothing; the one setting it makes (TLS 1.2) lasts for that window.
+**What it hides:** the reporter service's parameters and environment are NOT read (keys live there), only the path of
+its python; a terminal started by another Windows user shows no folder without an administrator window.
+Tried in PowerShell 7 on a stand-in with made-up answers for the Windows-only commands. NOT tried in Windows
+PowerShell 5.1 and NOT tried on the box.
+
+```
+"== W-TT0: the Windows box before the Trading Terminal test (READ-ONLY) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; 'PowerShell '+$PSVersionTable.PSVersion+'   administrator window: '+$(try{ ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) }catch{ 'NOT READ' }); '-- 1 Python --'; $py=Get-Command python -ErrorAction SilentlyContinue; if($py){ '   python on the PATH: '+$py.Source; '   '+((cmd /c 'python --version 2>&1' | Out-String).Trim()); foreach($m in 'MetaTrader5','cryptography','pywin32','numpy'){ $v=(cmd /c ('python -c "import importlib.metadata as m; print(m.version('''+$m+'''))" 2>nul') | Out-String).Trim(); '   '+$m+': '+$(if($v){ $v }else{ 'NOT INSTALLED for this python' }) } } else { '   python is not on the PATH of this window: NOT READ' }; $ra=$(try{ (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\BrotherBotReporter\Parameters' -Name Application -ErrorAction Stop).Application }catch{ 'NOT READ' }); '   python the reporter service runs: '+$ra; '-- 2 room --'; $d=Get-PSDrive C; '   C: free '+[math]::Floor($d.Free/1GB)+' GB of '+[math]::Floor(($d.Free+$d.Used)/1GB)+' GB'; $os=$(try{ Get-CimInstance Win32_OperatingSystem -ErrorAction Stop }catch{ $null }); if($os){ '   memory free '+[math]::Floor($os.FreePhysicalMemory/1024)+' MB of '+[math]::Floor($os.TotalVisibleMemorySize/1024)+' MB   processors '+$env:NUMBER_OF_PROCESSORS } else { '   memory: NOT READ' }; '-- 3 MetaTrader terminals running now (nothing is touched) --'; $ts=@(Get-Process terminal64 -ErrorAction SilentlyContinue); '   running: '+$ts.Count; foreach($t in $ts){ '   '+$(if($t.Path){ Split-Path $t.Path }else{ 'folder NOT READ (needs an administrator window)' })+'   '+[math]::Floor($t.WorkingSet64/1MB)+' MB' }; '-- 4 the folder C:\SignalMeshTerminal --'; $b='C:\SignalMeshTerminal'; if(Test-Path $b){ foreach($f in @(Get-ChildItem $b -Force)){ '   '+$f.Name+$(if($f.PSIsContainer){ '\' }else{ '   '+$f.Length+' bytes' }) }; '   clean template terminal is there: '+(Test-Path (Join-Path $b 'mt5_template\terminal64.exe')) } else { '   does not exist yet' }; '-- 5 services --'; $sv=@(Get-Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(Sniper|BrotherBot|SignalMesh)' }); if($sv.Count -eq 0){ '   none named Sniper*, BrotherBot* or SignalMesh*' }; foreach($s in $sv){ '   '+$s.Name+'   '+$s.Status }; '   nssm on the PATH: '+[bool](Get-Command nssm -ErrorAction SilentlyContinue); '-- 6 the platform as this box sees it --'; try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; foreach($n in 'mt5-reporter.py.sha256','tt-accept.py.sha256','tt-bridge.py.sha256'){ $u='https://app.signalmesh.dev/downloads/'+$n; try{ $r=Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 20; $x=(''+$r.Content).Trim(); '   '+$n+'   answer '+[int]$r.StatusCode+'   '+$(if($x -match '^[0-9a-f]{64}$'){ 'sha256 '+$x.Substring(0,12)+'...' }else{ 'NOT A HASH ('+$x.Length+' characters)' }) }catch{ $c=$(try{ [int]$_.Exception.Response.StatusCode }catch{ 0 }); '   '+$n+'   '+$(if($c){ 'answer '+$c }else{ 'NO ANSWER' }) } }; '-- 7 the stop file --'; '   C:\brotherbot\GLOBAL_STOP is there: '+(Test-Path 'C:\brotherbot\GLOBAL_STOP'); "== W-TT0 done =="
+```
+
