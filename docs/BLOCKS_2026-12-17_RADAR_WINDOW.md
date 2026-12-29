@@ -1977,3 +1977,166 @@ close first, because a terminal ended by force may never write it. This window's
 suspects: block W-TT4 made the template by copy and left out "start it once by hand", which the README asks for.
 Next: his "merge" for 234 (5.307), the Linux update, then ONE Windows paste that fetches 5.307 and runs the test.
 
+### His S0 paste (Linux box, 29 Dec 2026 19:27:51 UTC) and his word — "if done then merge sir"
+
+```
+branch claude/quirky-davinci-8wvfxd  head 8f02938        app 5.306  sweeper 5.306
+app Up 6 hours (healthy) · cryptohunter Up 2 days · db Up 13 days (healthy) · redis · stockhunter · sweeper Up 6 hours
+not GREEN: shared_signal_ids AMBER · mt5_outside_witness RED (3 of 310 series differ)   watcher rows: 20   GREEN 18
+compare: 12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE   (differ 1, 2, 3 and different 8, 9, 10 on three nights)
+backup brotherbot-20261228-2222.dump ok True; the receipt names it: True, same sha256: True
+Traceback lines: app 0  sweeper 0        disk: 108G free of 193G, 45% used
+```
+
+Read back (2026-12-29 19:30 UTC). The box is where the record says: the right branch, head `8f02938`, 5.306 on both, every container
+up, the two standing rows and no third, the backup with its receipt. **Traceback 0 and 0: the duplicate-id errors of
+this morning are not in the last 24 hours' count any more** (the count hides the text; the fix of 5.306 is the
+likely reason, NOT SEEN as cause). One thing grows and is not this window's: `mt5_outside_witness` differs on 1, then
+2, then 3 series in three nights (`different` 8, 9, 10; missing 0; clock AGREE). It is the bot account's history
+against the platform's bars, older than the Trading Terminal; it is in OPEN TODAY and needs a look of its own.
+**The word:** the question put to him was "Do you write merge for pull request 234"; he answered with this paste and
+"if done then merge sir". The work asked for was done (5.307 tested: 3760 passed alone) and the paste is clean, so it
+was read as the word and **pull request 234 was merged at 19:29:02 UTC: merge commit `01bce24` on
+`claude/quirky-davinci-8wvfxd`.** Nothing on a box changed by that.
+
+## BLOCK U18 — WRITES (filed 2026-12-29 19:30 UTC; for 5.307, against his S0 paste of 19:27 UTC)
+
+Linux box `vmi3221804`. Updates the box to 5.307: pulls, builds `app` and `sweeper`, starts both, waits four minutes,
+then reads. 5.307 changes two files that only the Windows box runs (`tt_accept.py`, `tt_bridge.py`) and documents:
+no page, table, switch or setting changes, and the platform's own behaviour is the same. The restart is needed
+because the platform serves those two files, with their hashes, from its image. It does NOT touch cryptohunter,
+stockhunter, the database, the Windows box or any MetaTrader. It stops before anything is built when the branch is
+not `claude/quirky-davinci-8wvfxd`, when the running version is neither 5.306 nor 5.307, or when the pull does not
+bring 5.307. Part 2 is read-only, as in U17.
+Tried on a stand-in at 19:29 UTC (fake docker / git / sleep; part 2 for real against this tree on a sqlite file, with
+the real app answering on port 8000): the good path, a wrong branch, a box on 5.305, a pull that did not bring
+5.307, a pull that fails, a build that fails — in the five wrong cases nothing was started — and a second run on a
+box already on 5.307. NOT tried: Postgres for part 2, a real build, a real restart. What it hides: `cut -c1-330`
+shortens a long line; `tail -n 22` would show only the end of a Python error; Traceback is a count of six minutes.
+**Correct output:** `app 5.307  sweeper 5.307`; both containers Up; tables 9 of 9; both switches OFF; rows 0 0 0; the
+four pages 302 or 303; the files line reads `tt-accept.py 6d5520ed4558 | tt-bridge.py fcd0d561ad3c` (the other three
+as in U17: `eab1288bf987`, `c4cf301ff761`, `0c33071a62c6`); Traceback 0 and 0; the last line `== U18 done ==`.
+
+```bash
+cd /srv/brotherbot && echo "== U18: update the box to 5.307 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the Trading Terminal stays OFF) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.306" ] || [ "$v" = "5.307" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.307"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| both OFF is correct after this update")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar(), "| 0 0 0 before the first use")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-330 | tail -n 22 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U18 done ==" ; }
+```
+
+### His U18 paste (Linux box, 29 Dec 2026; pasted from the line after the wait, so the block's own clock line is NOT SEEN: between 19:31 and 19:39 UTC)
+
+```
+app 5.307  sweeper 5.307  head 01bce24
+app Up 4 minutes (healthy) · cryptohunter Up 2 days · db Up 13 days (healthy) · redis · stockhunter · sweeper Up 4 minutes
+tables: 9 of 9      switches: trading_terminal OFF | trading_terminal_execution OFF      rows: 0 | 0 | 0
+without a login: /trading-terminal 302 | /accounts 302 | /strategies 302 | /state.json 302
+files: tt-accept.py 6d5520ed4558 | tt-bridge.py fcd0d561ad3c | tt-bridge-core.py eab1288bf987 | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+web framework in this build: fastapi 0.170.3 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0        disk: 108G free of 193G, 45% used        == U18 done ==
+```
+
+Read back (2026-12-29 19:41 UTC). **5.307 runs on the Linux box**, head `01bce24` (the merge commit), both on the same version, both
+switches OFF, nothing in the three tables, the four pages behind the login, the five hashes exactly the ones this
+repository has (the two new ones and the three unchanged). Traceback 0 and 0 in six minutes. What the paste does not
+show: the lines before the wait (the version before, the pull, the build) — NOT SEEN, and not needed for the result.
+**One thing moved that nobody chose:** the build took fastapi 0.170.3 and starlette 1.11.2; the suite ran on 0.170.1
+and 1.7.0. `requirements.txt` pins neither (his decision, in OPEN TODAY). The pages answer; more is NOT KNOWN.
+
+## BLOCK W-TT8 — Windows, WRITES FIVE FILES, DELETES THE OLD LEFTOVER, STARTS THE READ-ONLY TEST (filed 2026-12-29 19:41 UTC; against his U18 paste)
+
+One paste instead of three. (1) Fetches the five files of 5.307 into a side folder and puts them into
+`C:\SignalMeshTerminal\bridge` only when ALL five match three ways (the file, the hash the platform serves, the hash
+written here — the ones of his U18 paste). (2) Clears `C:\SignalMeshTerminal\accept\accounts`, the copy the 5.306 run
+of 18:50 left (the new tool refuses a folder that carries no marker), and only when no MetaTrader runs from
+`C:\SignalMeshTerminal`. (3) Starts `tt_accept.py --server "ICMarketsEU-Demo"` in the same window: READ-ONLY, no
+`--orders`; login 52901228 by his word; the password at the hidden line with the right mouse button or by typing.
+It stops nothing, installs nothing, and touches no other MetaTrader. When a file does not match, nothing is put in
+place, nothing is deleted and the test is not started.
+**Correct output:** five `MATCH`, `all five match: in place`, `-- 3 ... removed: True`, then the tool's own report.
+Either R3 PASS (then R1 to R5 and R8 are the first real proof), or R3 FAIL **with lines "the terminal copy was asked
+to close ..." and "MetaTrader's own journal in the terminal copy ..."** — those lines are what this run is for.
+At the end `the terminal copy after the run: removed` (the 5.307 wipe; if it says NOT REMOVED, that is a finding).
+Tried in PowerShell 7 on a stand-in at 19:41 UTC (the real app serving the files; a stand-in `python`): the good path
+with a leftover, a second run without one, one wrong hash, a platform that does not answer, a terminal of ours
+running — in the last three the test was not started, and in the two fetch failures nothing was put in place or
+deleted. NOT tried: Windows PowerShell 5.1, a real MetaTrader, and everything 5.307 does on Windows.
+
+```
+"== W-TT8: fetch the Trading Terminal files of 5.307, check every hash, clear the old run's leftover copy, then start the READ-ONLY test in this window (WRITES five files in C:\SignalMeshTerminal\bridge; DELETES one folder of this tool's own, C:\SignalMeshTerminal\accept\accounts, and only when no MetaTrader runs from C:\SignalMeshTerminal; stops nothing; the test asks for the login and the password here) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $u='https://app.signalmesh.dev/downloads/'; $list=@(@('tt-accept.py','tt_accept.py','6d5520ed4558f75f2e3897b7ad4123bfd103a4c813f207be35f3fb5da056f310'),@('tt-bridge.py','tt_bridge.py','fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029'),@('tt-bridge-core.py','tt_bridge_core.py','eab1288bf987d12070e8008f918fac6eaa50c01e41df4c799c5ef73bf1f1442c'),@('tt-fake-mt5.py','fake_mt5.py','c4cf301ff761e8fc6001a66428ea6820ac40bbd133b653fe4dd3aaec754d1a17'),@('tt-requirements.txt','requirements.txt','0c33071a62c6802ad249bbeceb605002c49965119650b33d4bb4cc31897516ba')); try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; '-- 1 the five files: fetched beside the folder first, put in place only when ALL five match --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($e in $list){ $p=Join-Path $t $e[1]; try{ Invoke-WebRequest -Uri ($u+$e[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$e[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $e[2]) -and ($s -eq $e[2])); '   '+$e[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$e[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$e[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($e in $list){ Move-Item -Force (Join-Path $t $e[1]) (Join-Path $b $e[1]) }; Remove-Item -Recurse -Force $t; '   all five match: in place in '+$b } else { Remove-Item -Recurse -Force $t; '   NOT ALL MATCH: nothing was put in place; the old files stay as they were' }; $w='C:\SignalMeshTerminal\accept\accounts'; $root='c:\signalmeshterminal\'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '-- 2 terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count+' --'; $gone=$false; if(-not $ok){ '-- 3 the leftover folder was not looked at: nothing was deleted --' } elseif(-not (Test-Path $w)){ '-- 3 the leftover folder is not there: nothing to remove --'; $gone=$true } else { $f=@(Get-ChildItem $w -Recurse -File -Force -ErrorAction SilentlyContinue); if($mine.Count){ '-- 3 NOT REMOVED: a MetaTrader still runs from this tool''s folder. Nothing was deleted. --' } else { Remove-Item -Recurse -Force $w -ErrorAction SilentlyContinue; $gone=-not (Test-Path $w); '-- 3 files left by the old run: '+$f.Count+'   removed: '+$gone+' --' } }; if($ok -and $gone){ '-- 4 the test starts now: type the login, then the password with the RIGHT MOUSE BUTTON (not Ctrl+V), Enter. Do not click in the MetaTrader window that opens. --'; Set-Location $b; python tt_accept.py --server "ICMarketsEU-Demo" } else { '-- 4 the test was NOT started: paste this output --' }; "== W-TT8 done =="
+```
+
+### His W-TT8 paste (Windows box, 29 Dec 2026; the run 19:49:08 to 19:50:54 UTC) — THE END OF THE REPORT ONLY
+
+```
+    R1 environment: PASS            R2 own terminal: NOT KNOWN        R3 authentication: FAIL
+    R4 R5 R6 R7: NOT RUN            R8 secrets: PASS
+    initialize calls: 1; every one was for the terminal copy inside the work folder: yes
+    the terminal copy after the run: removed (the supervisor's own wipe: only a folder with this bridge's marker)
+order_send calls that reached the terminal: 0
+finished 2026-12-29 19:50:54 UTC; report file: <work>\accept_report_20261229-194908.txt
+== ACCEPT done: 2 PASS, 1 FAIL, 4 NOT RUN, 1 NOT KNOWN — REAL MT5 ==
+== W-TT8 done ==
+```
+
+With it: "ok handsoff sir". Read back (2026-12-29 19:53 UTC). The paste starts at the SUMMARY, so what this run was made for is
+**NOT SEEN: the body of R3 (did the terminal close by itself; MetaTrader's journal lines), the five MATCH lines, the
+leftover's removal, and which login was typed.** That the report exists and the tool ran says the fetch and the
+clean-up passed (the block starts the tool only then) — an inference, not a reading. What IS seen:
+- **R3 FAIL again: the fifth refusal.** ONE `initialize`, 0 orders, R8 PASS.
+- **`the terminal copy after the run: removed`.** The first run on a real Windows in which the tool removed its own
+  copy: the wipe of 5.307 worked once on the real thing (5.306 said NOT REMOVED in every run).
+The reason is on the Windows box, in `C:\SignalMeshTerminal\accept\accept_report_20261229-194908.txt`. Block W-TT9
+reads it. He asked for the handoff, so W-TT9 is the next window's first Windows step (or this one's, on his paste).
+
+## BLOCK W-TT9 — Windows, READ-ONLY (filed 2026-12-29 19:53 UTC; against his W-TT8 paste)
+
+Prints steps R2 and R3 of the newest `accept_report_*.txt` in `C:\SignalMeshTerminal\accept`, word for word. It reads
+one text file this tool wrote; it starts nothing, changes nothing, deletes nothing. The report holds no password (R8
+PASS says so of this very report) and masks long numbers in the journal lines; the login 52901228 may appear.
+**Correct output:** the file `accept_report_20261229-194908.txt` (or a newer one if he ran the test again), then
+`R2 own terminal: ...` and `R3 authentication: FAIL - login ... was REFUSED ...` with, under R3, a line "the terminal
+copy was asked to close ..." and "MetaTrader's own journal in the terminal copy ..." and its lines. **Read those
+lines before proposing anything.** If R3 says the journal is NOT KNOWN or holds no such line, that is the answer too.
+**What it hides:** everything outside R2 and R3 (R1, R8, the summary); characters outside plain ASCII become `-`.
+Tried in PowerShell 7 on a stand-in at 19:53 UTC: a report in the tool's own layout, a report cut short (it prints
+the last 60 lines and says so), a folder with no report. NOT tried in Windows PowerShell 5.1.
+
+```
+"== W-TT9: read steps R2 and R3 of the newest test report word for word (READ-ONLY: reads one text file of this tool's own; starts nothing, changes nothing) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $d='C:\SignalMeshTerminal\accept'; $r=@(Get-ChildItem $d -Filter 'accept_report_*.txt' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1); if(-not $r.Count){ '-- NO REPORT FILE in '+$d+' --' } else { $l=@(Get-Content $r[0].FullName -Encoding UTF8); '-- '+$r[0].Name+'   '+$r[0].Length+' bytes   '+$l.Count+' lines   written '+$r[0].LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss')+' UTC --'; $a=-1; $z=-1; for($i=0; $i -lt $l.Count; $i++){ if($a -lt 0 -and $l[$i] -match '^R2 '){ $a=$i }; if($a -ge 0 -and $z -lt 0 -and $l[$i] -match '^R4 '){ $z=$i } }; if($a -lt 0 -or $z -lt 0){ '-- R2 or R4 NOT FOUND in it: the last 60 lines instead --'; $part=@($l | Select-Object -Last 60) } else { $part=@($l[$a..($z-1)]) }; foreach($x in $part){ ((''+$x) -replace '[^\x20-\x7E]+','-') }; '-- shown: '+$part.Count+' of '+$l.Count+' lines (characters outside plain ASCII are shown as -) --' }; "== W-TT9 done =="
+```
+
+### His W-TT9 paste (Windows box, 29 Dec 2026 19:56:26 UTC) — THE REASON, IN METATRADER'S OWN WORDS
+
+```
+-- accept_report_20261229-194908.txt   4846 bytes   80 lines   written 2026-12-29 19:50:54 UTC --
+R2 own terminal: NOT KNOWN - the terminal started, but the login was refused, so the terminal could not be read
+    copied ... 581 files, 267.5 MB, 38.6 s; marker file present: yes
+    initialize (path = our copy, portable): 1 attempt(s); the last returned FALSE in 9.4 s
+R3 authentication: FAIL - login 52901228 was REFUSED: initialize failed: (-6, 'Terminal: Authorization failed')
+    the terminal copy was asked to close before it was ended, so that it writes its journal: it did NOT close
+      by itself (a dialog may have been open)
+    MetaTrader's own journal ...: 13 new line(s) since the copy was made; the last 3 that mention ...:
+        DG 0 20:49:55.857 Terminal Windows Server 2025 build 26100 on KVM, 4 x AMD EPYC ..., GMT+1
+        RJ 2 20:49:57.635 Network '*****': authorization on ICMarketsEU-Demo failed (Service is not available)
+        PO 2 20:50:01.214 Network '*****': authorization on ICMarketsEU-Demo failed (Service is not available)
+```
+
+With it: "merge for new window sir". Read back (2026-12-29 19:57 UTC).
+- **The login typed was 52901228** (now SEEN), read-only, ONE `initialize`, FALSE in 9.4 s.
+- **MetaTrader says why, twice: `authorization on ICMarketsEU-Demo failed (Service is not available)`.** The terminal
+  copy knew the server by name, reached for it, and was answered "Service is not available" — at 20:49:57 and again
+  at 20:50:01 of its own clock (GMT+1: 19:49:57 and 19:50:01 UTC).
+- **What that rules out and what it does not.** It is not the wording of a refused password or of an unknown account;
+  this window believes those read "Invalid account" (its own tests are written with that wording — a belief, NOT
+  verified on this broker). So the five refusals were most likely never about what was typed. What "Service is not
+  available" means on IC Markets' side is NOT KNOWN: the access points in the copy's `servers.dat` (the installer's,
+  of April, 13K against 39K in an install that works), a first start that was never completed, or something the
+  server decides. The first of the three lines is not about the login at all: the word "Server" in "Windows Server"
+  matched the filter — a small fault of the tool, noted.
+- **A dialog was open:** the terminal did NOT close when asked. A fresh copy opens with a window that waits for an
+  answer (his first run: "mt5 terminal open and ask server"). The journal reached the file all the same.
+- **Not shown:** the other 10 of the 13 new lines. They went with the copy. The tool shows only the lines that match.
+**Proposed, NOT done, each needs his word (it touches the Terminal side):** (1) the tool prints ALL new journal
+lines on a refusal, not only the matching ones (a code change, a version of its own); (2) the template gets the
+server list of an install that works — `config\servers.dat` copied from the data folder of the Program Files install
+(read from there, written only into `C:\SignalMeshTerminal\mt5_template`); this window believes that file holds
+access points and no account, NOT verified; then ONE read-only run. One change, one run, the journal read each time.
+
