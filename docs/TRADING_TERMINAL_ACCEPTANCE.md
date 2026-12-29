@@ -72,7 +72,11 @@ by the terminal, and the broker's own name comes back. The tool says so and gues
 1. Merge and update the Linux box (both switches stay OFF; nothing is installed on Windows; nothing can trade).
    Only then can the Windows box fetch the files, because it gets them from the platform's `/downloads/` by sha256.
 2. Windows, read-only block: what is on the box.
-3. A clean MetaTrader 5 from IC Markets' installer into its OWN folder. Never `C:\MT5_real`, never the bots' folders.
+3. A clean MetaTrader 5 in its OWN folder. Never `C:\MT5_real`, never the bots' folders. (Done 29 Dec by block W-TT4:
+   a copy of the untouched install in Program Files, checked for an account file and for Expert Advisor charts.)
 4. `tt_accept.py`, read-only run → the report is pasted → section 3 is filled.
 5. `tt_accept.py --orders` on a NEW demo account → section 3, R6.
 6. Only after that: the service, an admin switches the module on, and — as a separate decision — order sending.
+
+Steps 1 to 3 are done (his pastes of 29 Dec 2026, in the blocks record). Steps 4 to 6 are not.
+`docs/TRADING_TERMINAL_GUARD.md` says where it stands for the next window.

@@ -55,6 +55,9 @@ merge. Rule 1 stands for everything else in this repository, word for word.
 Read `docs/TRADING_TERMINAL_FEASIBILITY.md` and `docs/TRADING_TERMINAL_CONTRACT.md` before changing any of it.
 `docs/TRADING_TERMINAL_ACCEPTANCE.md` keeps SIMULATED-broker proof and REAL-MetaTrader proof apart: nothing is
 "verified with the broker" until its section 3 is filled from a report of `agents/terminal_bridge/tt_accept.py`.
+**`docs/TRADING_TERMINAL_GUARD.md` is read FIRST by any window that touches this module** (his word, 29 Dec 2026: "make
+guard that another window not make mistake"): where it stands, the next step, the NEVER list. Neither switch goes on,
+and nothing is called tested on MetaTrader, while a row of that section 3 reads NOT RUN.
 
 ## LAYOUT
 - `app/main.py` — FastAPI app factory; all routers mounted here.

@@ -1697,3 +1697,37 @@ itself was a stand-in here.
 "== W-TT4: make the template MetaTrader by COPY (WRITES one new folder, C:\SignalMeshTerminal\mt5_template; only READS the install in Program Files; starts, stops and changes no MetaTrader) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $src='C:\Program Files\MetaTrader 5 IC Markets EU'; $t='C:\SignalMeshTerminal\mt5_template'; $ad=Join-Path (Join-Path $env:APPDATA 'MetaQuotes') 'Terminal'; function RT($p){ $y=[IO.File]::ReadAllBytes($p); if($y.Length -ge 2 -and (($y[0] -eq 255 -and $y[1] -eq 254) -or $y[1] -eq 0)){ ([Text.Encoding]::Unicode.GetString($y)).TrimStart([char]65279) } else { [Text.Encoding]::Default.GetString($y) } }; function EX($p){ $o=@(); $sec=''; foreach($l in ((RT $p) -split "`r?`n")){ $l=$l.Trim(); if($l -match '^\[(.+)\]$'){ $sec=$Matches[1] } elseif($sec -eq 'Experts' -and $l -match '^[A-Za-z]+=[-0-9]+$'){ $o+=$l } }; $o }; function SZ($d){ $f=@(Get-ChildItem $d -Recurse -File -Force -ErrorAction SilentlyContinue); ''+$f.Count+' files, '+[math]::Round((($f | Measure-Object Length -Sum).Sum)/1MB)+' MB' }; '-- 1 the source must be a clean install (its own Config holds no account and no settings; no Expert Advisor on a chart) --'; $bad=@(); $sc=Join-Path $src 'Config'; if(-not (Test-Path (Join-Path $src 'terminal64.exe'))){ $bad+='terminal64.exe is not in the source folder' }; foreach($n in 'accounts.dat','common.ini','terminal.ini'){ if(Test-Path (Join-Path $sc $n)){ $bad+=('the source Config holds '+$n) } }; foreach($n in 'MQL5','logs','Tester'){ if(Test-Path (Join-Path $src $n)){ $bad+=('the source holds a folder '+$n) } }; $chr=@(Get-ChildItem (Join-Path $src 'Profiles') -Recurse -File -Filter *.chr -Force -ErrorAction SilentlyContinue); $ea=0; foreach($f in $chr){ if((RT $f.FullName) -match '<expert>'){ $ea++ } }; '   source: '+$src+'   '+(SZ $src); '   its Config: '+((@(Get-ChildItem $sc -File -Force -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { $_.Name })) -join ' '); '   chart files in its Profiles: '+$chr.Count+'   with an Expert Advisor attached: '+$ea; if($ea -gt 0){ $bad+='a chart with an Expert Advisor is in the source Profiles' }; if(Test-Path $t){ $bad+=($t+' already exists') }; if(-not (Test-Path (Split-Path $t))){ $bad+=((Split-Path $t)+' does not exist (run W-TT1 first)') }; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '   NOTHING WAS COPIED' } else { '   clean: yes'; '-- 2 the copy (the source is only read) --'; robocopy $src $t /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null; $rc=$LASTEXITCODE; '   robocopy answer '+$rc+' (below 8 = copied)   template: '+(SZ $t); $same=((Get-Item (Join-Path $src 'terminal64.exe')).Length -eq $(if(Test-Path (Join-Path $t 'terminal64.exe')){ (Get-Item (Join-Path $t 'terminal64.exe')).Length }else{ -1 })); '   terminal64.exe in the template has the size of the source: '+$same; '-- 3 the option "Allow algorithmic trading": the [Experts] lines of this install''s own settings are written into the template --'; $own=$null; foreach($f in @(Get-ChildItem $ad -Directory -Force -ErrorAction SilentlyContinue)){ $o=Join-Path $f.FullName 'origin.txt'; if((Test-Path $o) -and (((RT $o) -replace '[^\x20-\x7E]','').Trim().ToLower() -eq $src.ToLower())){ $own=Join-Path (Join-Path $f.FullName 'config') 'common.ini' } }; $ex=@(); if($own -and (Test-Path $own)){ $ex=@(EX $own) }; if($ex.Count){ [IO.File]::WriteAllText((Join-Path (Join-Path $t 'Config') 'common.ini'), "[Experts]`r`n"+($ex -join "`r`n")+"`r`n", [Text.Encoding]::Unicode); '   written: '+($ex -join '  ') } else { '   NOT WRITTEN: no [Experts] lines could be read from this install''s settings' }; '-- 4 the template as it is now --'; $tc=Join-Path $t 'Config'; '   folders: '+((@(Get-ChildItem $t -Directory -Force | ForEach-Object { $_.Name }) | Sort-Object) -join ' '); '   its Config: '+((@(Get-ChildItem $tc -File -Force -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { $_.Name+' '+[math]::Ceiling($_.Length/1KB)+'K' })) -join ' | '); '   an account file in it: '+(Test-Path (Join-Path $tc 'accounts.dat'))+' (must be False)'; $names=@(); foreach($f in @(Get-ChildItem $tc -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Length -lt 4000000 })){ $by=[IO.File]::ReadAllBytes($f.FullName); foreach($s in ([Text.Encoding]::Unicode.GetString($by)),$(if($by.Length -gt 1){ [Text.Encoding]::Unicode.GetString($by,1,$by.Length-1) }else{ '' }),([Text.Encoding]::Default.GetString($by))){ foreach($m in [regex]::Matches($s,'ICMarkets[A-Za-z0-9]{0,20}(-[A-Za-z0-9]{1,12}){1,3}')){ $names+=$m.Value } } }; $names=@($names | Sort-Object -Unique); '   server names readable in it: '+$(if($names.Count){ ($names | Select-Object -First 20) -join '   ' }else{ 'NONE READ' }) }; '-- 5 the terminals running now --'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); '   running: '+$all.Count+'   from the template: '+@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($t.ToLower()) }).Count+' (must be 0)'; "== W-TT4 done =="
 ```
 
+### His W-TT4 paste (Windows box clock 29 Dec 2026 16:22:08 UTC) — THE TEMPLATE IS MADE
+
+With it his words: "If all done them make guard that another window not make mistake."
+
+```
+-- 1 --  source: C:\Program Files\MetaTrader 5 IC Markets EU   579 files, 255 MB
+         its Config: servers.dat terminal.lic
+         chart files in its Profiles: 16   with an Expert Advisor attached: 0
+         clean: yes
+-- 2 --  robocopy answer 1 (below 8 = copied)   template: 579 files, 255 MB
+         terminal64.exe in the template has the size of the source: True
+-- 3 --  written: AllowDllImport=0  Enabled=1  Account=0  Profile=0  Chart=0  Api=0  WebRequest=0
+-- 4 --  folders: Bases Config Profiles Sounds
+         its Config: common.ini 1K | servers.dat 13K | terminal.lic 13K
+         an account file in it: False (must be False)
+         server names readable in it: NONE READ
+-- 5 --  running: 4   from the template: 0 (must be 0)
+== W-TT4 done ==
+```
+
+Read back (2026-12-29 16:25 UTC). The copy is whole (579 of 579 files, the same size), holds no account file and no Expert Advisor
+chart; the four terminals were not touched. `Enabled=1` was written. **Two things it does not show:** whether
+MetaTrader reads that line as "Allow algorithmic trading" (NOT KNOWN: the real run's R2 line says it; W-TT2's
+part 3 printed nothing here because W-TT2 was not run again), and the broker's server names (`NONE READ`: the
+installer's `servers.dat` is not plain text) — so the server name is the one his own demo account shows, typed by
+him. It is not "all done": every REAL MetaTrader test is NOT RUN. The guard he asked for is
+`docs/TRADING_TERMINAL_GUARD.md` with `tests/test_tt_guard_5306.py`.
+
+### The next step — HIS OWN console window on the Windows box (not a block: the tool asks for a login and a password)
+
+`cd C:\SignalMeshTerminal\bridge` then `python tt_accept.py --server <the server name his demo account shows>`.
+Read-only: no `--orders`. The login and the password are typed into that window and never into chat. He pastes the
+report; section 3 of `docs/TRADING_TERMINAL_ACCEPTANCE.md` is filled from it.
+

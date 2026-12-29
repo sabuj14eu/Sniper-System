@@ -143,4 +143,8 @@ His words: "Sir half work not good. please finish professionally without errors.
   install's own settings; handed to him. AFTER its paste: the real run in HIS console (`cd C:\SignalMeshTerminal\bridge`,
   `python tt_accept.py --server <name>`), read-only first. What only he can do: type a demo login and password into
   that window; open a NEW demo account for `--orders`. Say it plainly each time: "completed" cannot mean that.
+- **2026-12-29 16:25 UTC: his W-TT4 paste: the template is made** (579 files, no account file, 0 Expert Advisor charts, 4 terminals
+  untouched). His word with it: "make guard that another window not make mistake" → `docs/TRADING_TERMINAL_GUARD.md`
+  (one page, named in `CLAUDE.md` and START_HERE) + `tests/test_tt_guard_5306.py` (8 tests). NEXT: he runs
+  `python tt_accept.py --server <name>` in his own window, read-only, and pastes the report. NOT all done.
 
