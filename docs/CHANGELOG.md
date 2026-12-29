@@ -1,3 +1,32 @@
+## 5.307 — TRADING TERMINAL, the Windows side only: three faults the first REAL MetaTrader runs found (29 Dec 2026) · no page, no table, no switch changes
+
+**MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting. Two files of `agents/terminal_bridge/` change, so
+their sha256 change: `tt_accept.py` `72e3ec605185d5a5ef80a41c3ba9bafd1e589d3d6cd690254db633b94767f4e6`, `tt_bridge.py` `fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029`. The Windows box
+holds the 5.306 files until it fetches again (a block of its own, after the Linux box is updated). Both switches stay OFF.
+
+Found by his three REAL runs of `tt_accept.py` (records in `docs/TRADING_TERMINAL_ACCEPTANCE.md` section 3 and in the
+blocks record). **None of the three fixes has run on Windows: the tests simulate a locked file and a journal.**
+
+1. **The wipe lost its own marker.** A fresh terminal starts `MetaEditor64.exe` from its own folder; the stop ended
+   `terminal64.exe` only, the editor kept two files locked, `rmtree` removed the rest — the marker with it — and from
+   then on the folder was nobody's: the tool's retries returned at "no marker", and its next run refused the folder.
+   In the service the same leftover would have been taken for a terminal. Now: `stop_terminal_process` also ends
+   `MetaEditor64.exe` and `metatester64.exe` OF THE SAME FOLDER, each by its whole path (never by name, the paths in
+   environment variables, the script a constant); `_wipe` removes the marker LAST and writes `removing` into it when
+   it begins; `prepare_terminal` finishes a half-removed folder or raises `NoTerminal`, and never starts one.
+2. **A refused login explained nothing.** `(-6, 'Terminal: Authorization failed')` fits a wrong password, a wrong
+   account and an unknown server alike. On a refused login R3 now carries up to 8 of the last lines MetaTrader's own
+   journal wrote in THIS run (read before the copy is removed; the password out, the login masked, every run of six
+   or more digits out), or says `NOT KNOWN` with the reason. MetaTrader may write its journal late: "no such line" is
+   an honest answer and the cause then stays NOT KNOWN.
+3. **Ctrl+V into the hidden prompt.** Python's `getpass` on Windows reads key by key; Ctrl+V arrives as one control
+   character. A password holding a control character is not used and is asked again (three times, then the run is
+   refused before anything is started). Nothing of it is printed: no length, no character.
+
+Tests: 13 new in `tests/test_tt_bridge_5306.py` and `tests/test_tt_accept_5306.py` (they fail on the 5.306 code).
+NOT changed and named: the stop does not wait for the processes to end (the retries do); R5's process count still
+counts `terminal64.exe` only. Written by a second pass of this window and read line by line before it was taken in.
+
 ## 5.306 — TRADING TERMINAL: an MT5-style workspace of its own (accounts, chart, manual orders, Algo switch, strategy permissions, risk engine) · DEMO only · both switches OFF after the update
 
 **MIGRATION NOTE: NINE NEW TABLES, made by `create_all` at the start of `app`: `tt_bridges`, `tt_accounts`, `tt_state`,

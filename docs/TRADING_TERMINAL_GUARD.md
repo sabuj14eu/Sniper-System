@@ -1,7 +1,7 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-29 17:39 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-29 18:01 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
@@ -13,16 +13,16 @@ A document says what was true when it was written; only a paste of the same hour
 - Windows box: `C:\SignalMeshTerminal\mt5_template` is a copy of the untouched install in
   `C:\Program Files\MetaTrader 5 IC Markets EU` (W-TT4 paste: 579 files, no account file, no Expert Advisor chart).
   Its `[Experts]` lines were written from that install's settings; whether MetaTrader takes them is NOT KNOWN.
-- **Three REAL runs, 29 Dec (read-only, a new demo account):** 1 our placeholder; 2 the leftover folder; 3 the login
-  REFUSED in 8.5 s with the server name he gave: why is NOT KNOWN (acceptance record). R1, R8 PASS; 0 orders.
+- **Five REAL runs, 29 Dec (read-only, a new demo account):** no login accepted. 3 refused (`-6`, about 9 s), 2
+  stopped on the leftover. His own MetaTrader shows no balance for that account either: the account is the suspect.
 - No service is installed on Windows. Nothing of the Trading Terminal can trade.
 
 ## 2. What is NOT done
 
 - **No REAL MetaTrader login has been seen yet.** Section 3 of `docs/TRADING_TERMINAL_ACCEPTANCE.md` is the record;
   a row that reads NOT RUN, FAIL or NOT KNOWN is not done.
-- **A fault of the tool, owed BEFORE the service is installed:** `Supervisor._wipe` removes the marker while
-  `MetaEditor64.exe` of the copy still runs. And a refused login must put the copy's journal in the report.
+- **5.307 (this branch, NOT merged, NOT on any box, NOT tried on Windows)** fixes what the runs found: the wipe
+  keeps its marker to the end and ends the copy's MetaEditor; a refused login puts MetaTrader's journal in R3.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
 - The record of this day: draft pull request 234 (documents and this guard). Not merged.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
@@ -30,9 +30,9 @@ A document says what was true when it was written; only a paste of the same hour
 
 ## 3. The next step, and the order after it
 
-1. HE runs, in his own console window on the Windows box (the tool asks for the login and the password there):
-   `cd C:\SignalMeshTerminal\bridge; python tt_accept.py --server "ICMarketsEU-Demo"` (the name HE gave, 29 Dec).
-   Read-only. He types nothing into the MetaTrader window that opens. You fill section 3 from the report only.
+1. HE opens another MT5 demo account at IC Markets EU and sees its balance in his OWN MetaTrader first. Then, in
+   his console on the Windows box: `cd C:\SignalMeshTerminal\bridge; python tt_accept.py --server "<its server>"`.
+   Read-only; the password by the right mouse button, never Ctrl+V. You fill section 3 from the report only.
 2. If R2 says `trade_allowed no`: the tick "Allow algorithmic trading" is made once by hand in the TEMPLATE
    (`terminal64.exe /portable`, no login, Tools > Options > Expert Advisors, close), then step 1 again.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.

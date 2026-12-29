@@ -1858,3 +1858,48 @@ readable in the process list while it runs; and the report's line "the password 
 never an argument" would then be false. The easy way that keeps all of that true: the printed command, the login
 typed, the password by the right mouse button.
 
+### His fourth REAL report, the SUMMARY only (Windows box, report of 17:54:19, finished 17:54:30 UTC) — "same so what will do?"
+
+`R1 PASS · R2 FAIL · R3 to R7 NOT RUN · R8 PASS · initialize calls: 0 · NOT REMOVED · 2 PASS, 1 FAIL, 5 NOT RUN`.
+Read back (2026-12-29 17:57 UTC). Ten seconds and no `initialize`: the run stopped in R2 before anything was started. The R2 line
+itself is not in his paste, so its reason is NOT SEEN; the shape is that of run 2 (the leftover folder). But W-TT5
+had removed the folder at 17:43:47 — so a run that he did not paste lies between 17:43 and 17:54, and what its R3
+said (the run with the password by the right mouse button?) is NOT KNOWN. The reports are on the box and say it.
+
+## BLOCK W-TT6 — Windows, READS THE REPORTS, DELETES ONE FOLDER OF THE TOOL'S OWN (filed 2026-12-29 17:57 UTC)
+
+Part 1 prints, for every `accept_report_*.txt` in `C:\SignalMeshTerminal\accept`, the lines of R2 and R3 (the tool wrote
+them scrubbed: no password, the login masked; runs of six or more digits are masked once more). Parts 2 to 4 are
+W-TT5: the leftover `accounts` folder goes only when no `terminal64.exe` runs from under `C:\SignalMeshTerminal`.
+It ends with "Do not run the test again yet": with the 5.306 tool every run leaves the folder behind.
+Correct output: `reports: 5` (or the number there is), each with its R2 and R3 lines; `running: 4   from
+C:\SignalMeshTerminal: 0`; `removed: True`; `== W-TT6 done ==`.
+**What it hides:** R1 and R4 to R8 of every report and the SUMMARY; file names past six in the leftover.
+Tried in PowerShell 7 on a stand-in (two reports and a leftover; then no folder). NOT tried in Windows PowerShell 5.1.
+
+```
+"== W-TT6: what every test report on this box says in R2 and R3, then remove the test run's leftover copy (READS the reports; DELETES one folder of this tool's own, C:\SignalMeshTerminal\accept\accounts, and only when no MetaTrader runs from C:\SignalMeshTerminal; stops nothing) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $a='C:\SignalMeshTerminal\accept'; $w='C:\SignalMeshTerminal\accept\accounts'; $root='c:\signalmeshterminal\'; '-- 1 the reports (the tool wrote them; the password is in none, the login is masked) --'; $reps=@(Get-ChildItem $a -File -Filter 'accept_report_*.txt' -ErrorAction SilentlyContinue | Sort-Object Name); '   reports: '+$reps.Count; foreach($r in $reps){ '   '+$r.Name; $on=$false; foreach($l in @(Get-Content $r.FullName -Encoding UTF8 -ErrorAction SilentlyContinue)){ if($l -match '^SUMMARY'){ break }; if($l -match '^R[1-8] '){ $on=($l -match '^R[23] ') }; if($on -and $l.Trim()){ '      '+(($l.TrimEnd() -replace '\d{6,}','*****')) } } }; '-- 2 the terminals running now --'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count; foreach($p in $mine){ '      '+$p.Path }; '-- 3 the leftover folder --'; $gone=$false; if(-not (Test-Path $w)){ '   the folder is not there: nothing to remove'; $gone=$true } else { $f=@(Get-ChildItem $w -Recurse -File -Force -ErrorAction SilentlyContinue); '   files left: '+$f.Count+', '+[math]::Round((($f | Measure-Object Length -Sum).Sum)/1MB)+' MB'; foreach($x in @($f | Select-Object -First 6)){ '      '+(($x.FullName.Substring($w.Length)) -replace '\d{6,}','*****')+'   '+[math]::Ceiling($x.Length/1KB)+'K' }; if($mine.Count){ '   NOT REMOVED: a MetaTrader still runs from this tool''s folder. Nothing was deleted.' } else { Remove-Item -Recurse -Force $w -ErrorAction SilentlyContinue; $gone=-not (Test-Path $w); '   removed: '+$gone } }; '-- 4 after --'; '   terminals running: '+@(Get-Process terminal64 -ErrorAction SilentlyContinue).Count+' (the same number as in part 2)'; '   NEXT: paste this output. Do not run the test again yet.'; "== W-TT6 done =="
+```
+
+### His W-TT6 paste (Windows box clock 29 Dec 2026 17:59:47 UTC) — FIVE REPORTS, THREE REFUSED LOGINS, and his own finding
+
+```
+reports: 5
+17:13:15  R2 NOT KNOWN (copy 51.8 s; IPC timeout, then FALSE in 40.6 s)   R3 FAIL  (-6 Authorization failed)   [placeholder server]
+17:24:29  R2 FAIL  the folder <work>\accounts\1 exists and was not made by this tool                         R3 NOT RUN
+17:33:57  R2 NOT KNOWN (copy 6.1 s; 1 attempt, FALSE in 8.5 s)            R3 FAIL  (-6 Authorization failed)
+17:51:20  R2 NOT KNOWN (copy 3.7 s; 1 attempt, FALSE in 9.2 s)            R3 FAIL  (-6 Authorization failed)
+17:54:19  R2 FAIL  the folder <work>\accounts\1 exists and was not made by this tool                         R3 NOT RUN
+running: 4   from C:\SignalMeshTerminal: 0      files left: 2 (MetaEditor64.exe, metaeditor.log)      removed: True
+```
+
+With it his words: "maybe this account problem because i locally loging but till now not show balance 200 usd so
+maybe open another new account."
+Read back (2026-12-29 18:01 UTC). The block ran right in Windows PowerShell 5.1. The run he had not pasted is 17:51:20: the login
+refused a third time, in 9.2 s (how the password was entered in it he did not say). **His own observation is the
+first evidence from OUTSIDE the tool:** his own MetaTrader, with the same account, does not show the balance either.
+Two independent places failing on one account points at the account, not at the tool or the copy — likely, not
+proven: NOT SEEN what his own MetaTrader printed. His proposal (a new demo account) is the cheapest test there is,
+and it was taken: a new MT5 demo account at IC Markets EU, FIRST seen working with its balance in his own MetaTrader
+on his own computer (never in a terminal of the Windows box), THEN one run of the tool. The leftover is cleared.
+

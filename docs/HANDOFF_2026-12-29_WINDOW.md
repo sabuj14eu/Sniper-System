@@ -161,4 +161,14 @@ His words: "Sir half work not good. please finish professionally without errors.
   sir". Three causes fit (password paste with Ctrl+V into `getpass`; the account's data; a fresh copy not knowing the
   server). Asked him how the password was entered and what the broker's message says. OWED IN THE TOOL (a release):
   journal lines of the copy in the report on a refused login; control characters in a password; `_wipe`.
+- **2026-12-29 17:54 UTC: 5.307 cut on the work branch (draft 234, NOT merged):** the three tool fixes (CHANGELOG 5.307). New hashes
+  of `tt_accept.py` and `tt_bridge.py`. To reach Windows: his "merge", a U-block for the Linux box after a fresh S0,
+  then a fetch block like W-TT1 with the NEW hashes (W-TT1 itself pins the 5.306 ones: do not reuse it).
+- **2026-12-29 17:57 UTC: his fourth report (SUMMARY only): R2 FAIL, 0 `initialize` — the leftover again; a run he did not paste lies
+  before it.** Handed W-TT6 (the R2 and R3 lines of every report on the box + the clean-up). The way out of the loop
+  is 5.307 on the Windows box; that needs his "merge", a U-block and a fetch block with the new hashes.
+- **2026-12-29 18:01 UTC: his W-TT6 paste: five reports, three refused logins (17:16, 17:34, 17:51), leftover cleared.** HIS finding:
+  his own MetaTrader shows no balance for that account either → the account is the suspect; he opens a NEW demo
+  account, checks it in his own MetaTrader, then one run. This window spoiled its own full-suite run of 5.307 by
+  starting a second pytest beside it (one database file): stopped, run again ALONE. 5.307 is committed only after it.
 

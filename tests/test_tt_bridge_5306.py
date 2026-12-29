@@ -1129,6 +1129,227 @@ def test_a_sync_answer_that_is_not_the_contract_stops_nothing(sup_env):
     assert handle.stopped == 0 and handle.killed == 0 and "7" in sup.slots
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# the wipe (29 Dec 2026): MetaEditor64.exe of the copy kept two files locked, the marker went with the rest, and from
+# then on the folder was nobody's: no later wipe touched it and the next run refused it
+# ---------------------------------------------------------------------------------------------------------------------
+@pytest.fixture
+def in_use(monkeypatch):
+    """File names that are "in use": removing one fails, as it does on Windows while a program holds the file.
+    A stand-in. What Windows itself does with a locked file is NOT SEEN here."""
+    names: set[str] = set()
+    real = os.unlink
+
+    def unlink(path, *args, **kw):
+        if os.path.basename(os.fspath(path)) in names:
+            raise PermissionError(13, "The process cannot access the file because it is being used by another process")
+        return real(path, *args, **kw)
+
+    monkeypatch.setattr(os, "unlink", unlink)
+    monkeypatch.setattr(os, "remove", unlink)
+    return names
+
+
+def _a_template(cfg) -> None:
+    (cfg.template_dir / "config").mkdir(parents=True)
+    (cfg.template_dir / "terminal64.exe").write_text("MZ")
+    (cfg.template_dir / "MetaEditor64.exe").write_text("MZ editor")
+    (cfg.template_dir / "config" / "common.ini").write_text("[Common]")
+
+
+def _a_started_copy(sup_env, sup, aid: str = "7") -> Path:
+    """The account's own copy, with what a started terminal leaves in it: a saved login and the editor's log."""
+    sup.prepare_terminal(aid)
+    folder = sup_env.cfg.terminals_dir / aid
+    (folder / "config" / "accounts.dat").write_text("the login MetaTrader saved")
+    (folder / "logs").mkdir()
+    (folder / "logs" / "metaeditor.log").write_text("editor log")
+    return folder
+
+
+def _names(folder: Path) -> set[str]:
+    return {str(p.relative_to(folder)).replace(os.sep, "/") for p in folder.rglob("*") if p.is_file()}
+
+
+def test_a_wipe_that_cannot_finish_keeps_the_marker_and_the_next_wipe_finishes_it(sup_env, in_use):
+    sup = sup_env.make(is_simulated=False)
+    _a_template(sup_env.cfg)
+    folder = _a_started_copy(sup_env, sup)
+    assert (folder / bridge.MARKER).read_text() == "7"
+    in_use.update({"MetaEditor64.exe", "metaeditor.log"})      # what was locked on the box
+    sup._wipe("7")
+    # everything that could go is gone, the saved login first of all; the marker is still there
+    assert _names(folder) == {bridge.MARKER, "MetaEditor64.exe", "logs/metaeditor.log"}
+    assert (folder / bridge.MARKER).is_file() and bridge.REMOVING in (folder / bridge.MARKER).read_text()
+    stops = len(sup_env.killed_terminals)
+    sup._wipe("7")                                              # a later wipe is a real one, not a return at "no marker"
+    assert len(sup_env.killed_terminals) == stops + 1 and (folder / bridge.MARKER).is_file()
+    assert _names(folder) == {bridge.MARKER, "MetaEditor64.exe", "logs/metaeditor.log"}
+    in_use.clear()                                              # the editor has ended
+    sup._wipe("7")
+    assert not folder.exists()
+    assert sup_env.killed_terminals == [folder / "terminal64.exe"] * 3     # asked for by the terminal's own path only
+
+
+def test_the_sweep_of_a_disconnected_account_tries_again_at_every_sync(sup_env, in_use):
+    sup = sup_env.make(is_simulated=False)
+    _a_template(sup_env.cfg)
+    folder = _a_started_copy(sup_env, sup)
+    foreign = sup_env.cfg.terminals_dir / "55"                 # not made by this bridge: no marker
+    foreign.mkdir()
+    (foreign / "MetaEditor64.exe").write_text("somebody's")
+    in_use.add("metaeditor.log")
+    sup.sync()                                                  # the platform wants no account: the folder is swept
+    sup.sync()
+    assert _names(folder) == {bridge.MARKER, "logs/metaeditor.log"}
+    in_use.clear()
+    sup.sync()
+    assert not folder.exists()
+    assert _names(foreign) == {"MetaEditor64.exe"}              # and a folder without the marker is never removed
+
+
+def test_the_folder_itself_still_held_keeps_the_marker(sup_env, monkeypatch):
+    """Everything in it could be removed, but the folder could not (a program still stands in it): it stays ours."""
+    sup = sup_env.make(is_simulated=False)
+    _a_template(sup_env.cfg)
+    folder = _a_started_copy(sup_env, sup)
+    real, held = os.rmdir, [str(folder)]
+
+    def rmdir(path, *args, **kw):
+        if os.fspath(path) in held:
+            raise PermissionError(13, "in use")
+        return real(path, *args, **kw)
+
+    monkeypatch.setattr(os, "rmdir", rmdir)
+    sup._wipe("7")
+    assert _names(folder) == {bridge.MARKER} and bridge.REMOVING in (folder / bridge.MARKER).read_text()
+    with pytest.raises(bridge.NoTerminal, match="still being removed"):
+        sup.prepare_terminal("7")
+    held.clear()
+    sup._wipe("7")
+    assert not folder.exists()
+
+
+def test_a_half_removed_folder_is_never_started_as_a_terminal(sup_env, in_use):
+    sup = sup_env.make(is_simulated=False)
+    _a_template(sup_env.cfg)
+    folder = _a_started_copy(sup_env, sup)
+    # (a) the marker is there, terminal64.exe is not
+    in_use.add("MetaEditor64.exe")
+    sup._wipe("7")
+    assert (folder / bridge.MARKER).is_file() and not (folder / "terminal64.exe").exists()
+    with pytest.raises(bridge.NoTerminal, match="still being removed"):
+        sup.prepare_terminal("7")
+    # ... and the platform is told so; no worker is started on it
+    sup_env.accounts = [sup_env.account(7)]
+    sup.sync()
+    sup.sync()
+    report = sup_env.calls[-1][1]["workers"]
+    assert report["7"]["status"] == "no_terminal" and "still being removed" in report["7"]["detail"]
+    assert sup_env.spawned == [] and PASSWORD not in json.dumps(sup_env.calls)
+    # when the file is free the same call finishes the wipe and makes the copy NEW: nothing of the old one is kept
+    in_use.clear()
+    (folder / "old_login.dat").write_text("left over")
+    exe = sup.prepare_terminal("7")
+    assert exe == (folder / "terminal64.exe").resolve() and (folder / bridge.MARKER).read_text() == "7"
+    assert _names(folder) == {bridge.MARKER, "terminal64.exe", "MetaEditor64.exe", "config/common.ini"}
+
+    # (b) terminal64.exe ITSELF could not be removed: the folder looks like a terminal and is not one
+    (folder / "config" / "accounts.dat").write_text("the login MetaTrader saved")
+    in_use.add("terminal64.exe")
+    sup._wipe("7")
+    assert _names(folder) == {bridge.MARKER, "terminal64.exe"}
+    with pytest.raises(bridge.NoTerminal, match="still being removed"):
+        sup.prepare_terminal("7")
+    in_use.clear()
+    sup.prepare_terminal("7")
+    assert _names(folder) == {bridge.MARKER, "terminal64.exe", "MetaEditor64.exe", "config/common.ini"}
+
+    # a whole folder is used as it is (a service restart must not log every account out and in again)
+    (folder / "config" / "accounts.dat").write_text("kept")
+    sup.prepare_terminal("7")
+    assert (folder / "config" / "accounts.dat").read_text() == "kept"
+    # and a folder of ours whose terminal64.exe is simply missing is still NoTerminal, as it was
+    (folder / "terminal64.exe").unlink()
+    with pytest.raises(bridge.NoTerminal, match="does not exist"):
+        sup.prepare_terminal("7")
+    assert (folder / "config" / "accounts.dat").read_text() == "kept"
+
+
+def test_the_wipe_never_follows_a_link_out_of_the_folder(sup_env, tmp_path):
+    sup = sup_env.make(is_simulated=False)
+    _a_template(sup_env.cfg)
+    folder = _a_started_copy(sup_env, sup)
+    outside = tmp_path / "MT5_real"
+    (outside / "config").mkdir(parents=True)
+    (outside / "config" / "accounts.dat").write_text("real money")
+    try:
+        os.symlink(outside, folder / "link_to_dir", target_is_directory=True)
+        os.symlink(outside / "config" / "accounts.dat", folder / "link_to_file")
+    except (OSError, NotImplementedError):
+        pytest.skip("this machine cannot make a link")
+    sup._wipe("7")
+    assert not folder.exists()
+    assert (outside / "config" / "accounts.dat").read_text() == "real money"
+    # a marker that is itself a link is never written through
+    folder = _a_started_copy(sup_env, sup, "8")
+    target = outside / "not_ours.txt"
+    target.write_text("8")
+    (folder / bridge.MARKER).unlink()
+    os.symlink(target, folder / bridge.MARKER)
+    sup._wipe("8")
+    assert target.read_text() == "8"
+
+
+def test_the_stop_ends_three_programs_of_one_terminal_folder_each_by_its_whole_path(tmp_path, caplog):
+    base = tmp_path / "accounts"
+    exe = base / "7" / "terminal64.exe"
+    calls = []
+
+    def run(cmd, **kw):
+        calls.append((cmd, kw))
+
+    if os.name != "nt":
+        bridge.stop_terminal_process(exe, base, run=run)       # not Windows: nothing is run
+        bridge.stop_terminal_process(exe, base)                # ... also as the supervisor calls it, with two arguments
+        assert calls == []
+    bridge.stop_terminal_process(exe, base, run=run, windows=True)
+    ((cmd, kw),) = calls                                        # ONE PowerShell call
+    assert cmd[:4] == ["powershell", "-NoProfile", "-NonInteractive", "-Command"] and len(cmd) == 5
+    script = cmd[4]
+    assert script is bridge.STOP_SCRIPT
+    # the three program names, and no other
+    assert "Get-Process -Name terminal64,MetaEditor64,metatester64 -ErrorAction SilentlyContinue | " in script
+    # never by a name alone: what is ended is what passed a comparison of its WHOLE path, and there is one way out
+    variables = ("TT_BRIDGE_KILL_PATH", "TT_BRIDGE_KILL_EDITOR", "TT_BRIDGE_KILL_TESTER")
+    for variable in variables:
+        assert f"($_.Path -eq $env:{variable})" in script
+    assert script.count("-eq") == 3 and script.count("$env:") == 3 and "-like" not in script and "-match" not in script
+    assert script.count("Stop-Process") == 1 and script.endswith("} | Stop-Process -Force")
+    assert script.index("Get-Process") < script.index("Where-Object { $_.Path -and (") < script.index("Stop-Process")
+    # the paths travel in the environment; the script text holds no path at all
+    assert "\\" not in script and "/" not in script and ".exe" not in script and str(tmp_path) not in script
+    assert "accounts" not in script and ":" not in script.replace("$env:", "")
+    folder = exe.resolve().parent
+    assert kw["env"]["TT_BRIDGE_KILL_PATH"] == str(folder / "terminal64.exe")
+    assert kw["env"]["TT_BRIDGE_KILL_EDITOR"] == str(folder / "MetaEditor64.exe")
+    assert kw["env"]["TT_BRIDGE_KILL_TESTER"] == str(folder / "metatester64.exe")
+    assert all(Path(kw["env"][v]).parent == folder for v in variables)     # the SAME terminal folder, nothing beside it
+    assert {name for _, name in bridge.STOP_BESIDE} == {"MetaEditor64.exe", "metatester64.exe"}
+    # a path outside our folder, or a program that is not terminal64.exe, is refused before anything is run
+    for other in (tmp_path / "MT5_real" / "terminal64.exe", base / "7" / "MetaEditor64.exe",
+                  base / ".." / "MT5_real" / "terminal64.exe", base):
+        bridge.stop_terminal_process(other, base, run=run, windows=True)
+    assert len(calls) == 1
+
+    def broken(cmd, **kw):
+        raise OSError("no powershell")
+
+    with caplog.at_level(logging.WARNING, logger="tt_bridge"):
+        bridge.stop_terminal_process(exe, base, run=broken, windows=True)      # best effort: it does not raise
+    assert "could not stop the terminal" in caplog.text
+
+
 def test_the_made_up_broker_cannot_be_mistaken_for_a_real_one():
     fake.reset()
     assert fake.initialize(path="x", login=fake.broker().login, password="any", server="SIMULATED", portable=True)
