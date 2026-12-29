@@ -1769,3 +1769,38 @@ The full login is in his paste and is NOT written here: only 52834417 and 529012
 `cd C:\SignalMeshTerminal\bridge; python tt_accept.py --server "ICMarketsEU-Demo"` in his own window. Nothing is typed
 into the MetaTrader window that opens.
 
+### His second REAL report (Windows box, 29 Dec 2026 17:24:29 to 17:24:39 UTC) — R2 FAIL: THE TOOL'S OWN LEFTOVER
+
+Run with `--server "ICMarketsEU-Demo"`. He pasted it without a word.
+
+```
+R1 environment: PASS
+R2 own terminal: FAIL — the folder <work>\accounts\1 exists and was not made by this tool: nothing was touched
+R3 R4 R5 R6 R7: NOT RUN — the Worker never connected to this run's own terminal
+R8 secrets: PASS — password hits: 0 (4 files under <work>; MetaTrader's own files in the copy: 1 searched, 1 skipped)
+initialize calls: 0     order_check stopped: 0   order_send stopped: 0   order_send that reached the terminal: 0
+the terminal copy after the run: NOT REMOVED (files in use?)
+== ACCEPT done: 2 PASS, 1 FAIL, 5 NOT RUN, 0 NOT KNOWN — REAL MT5 ==
+```
+
+Read back (2026-12-29 17:29 UTC). **This window had told him "the tool's next run stops and removes its own copy by itself". That
+was wrong.** `Supervisor._wipe` returns at once when the marker is missing, and run 1's first removal had taken the
+marker and left what was locked (2 files; one over 32 MB or in use, most likely `terminal64.exe` itself: NOT SEEN).
+The refusal is the tool being right about a folder without its marker; the fault is how the folder got that way.
+Whether a terminal from the copy still runs: NOT KNOWN from the report — W-TT5 asks before it removes.
+
+## BLOCK W-TT5 — Windows, DELETES ONE FOLDER OF THE TOOL'S OWN (filed 2026-12-29 17:29 UTC; against his report of 17:24 UTC)
+
+Removes `C:\SignalMeshTerminal\accept\accounts` (the leftover of the test run; the tool's report itself says "delete
+<work>\accounts by hand"), and ONLY when no `terminal64.exe` runs from under `C:\SignalMeshTerminal`. It stops no
+process: if one runs from there it says so and deletes nothing. The reports beside the folder stay.
+Correct output: `running: 4   from C:\SignalMeshTerminal: 0`, `files left: 2` (or a few) with their names, `the marker
+of the tool in it: False`, `removed: True`, `terminals running: 4`, and the NEXT line with the test command.
+**What it hides:** digits runs of six or more in the names (a folder may be named after the login); names past twelve.
+Tried in PowerShell 7 on a stand-in: no folder; two leftover files (removed); a process of ours running (NOT REMOVED,
+nothing deleted). NOT tried in Windows PowerShell 5.1. The guard's test was widened for exactly this removal, by name.
+
+```
+"== W-TT5: remove the test run's leftover terminal copy (DELETES one folder of this tool's own, C:\SignalMeshTerminal\accept\accounts, and only when no MetaTrader runs from C:\SignalMeshTerminal; stops nothing) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $w='C:\SignalMeshTerminal\accept\accounts'; $root='c:\signalmeshterminal\'; '-- 1 the terminals running now --'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count; foreach($p in $mine){ '      '+$p.Path }; '-- 2 what is left in the folder --'; $gone=$false; if(-not (Test-Path $w)){ '   the folder is not there: nothing to remove'; $gone=$true } else { $f=@(Get-ChildItem $w -Recurse -File -Force -ErrorAction SilentlyContinue); '   files left: '+$f.Count+', '+[math]::Round((($f | Measure-Object Length -Sum).Sum)/1MB)+' MB'; foreach($x in @($f | Select-Object -First 12)){ '      '+(($x.FullName.Substring($w.Length)) -replace '\d{6,}','*****')+'   '+[math]::Ceiling($x.Length/1KB)+'K' }; '   the marker of the tool in it: '+(Test-Path (Join-Path (Join-Path $w '1') '.signalmesh_tt_account')); if($mine.Count){ '   NOT REMOVED: a MetaTrader still runs from this tool''s folder. Nothing was deleted.' } else { Remove-Item -Recurse -Force $w -ErrorAction SilentlyContinue; $gone=-not (Test-Path $w); '   removed: '+$gone; if(-not $gone){ foreach($x in @(Get-ChildItem $w -Recurse -File -Force -ErrorAction SilentlyContinue | Select-Object -First 5)){ '      still there (in use?): '+(($x.FullName.Substring($w.Length)) -replace '\d{6,}','*****') } } } }; '-- 3 after --'; '   terminals running: '+@(Get-Process terminal64 -ErrorAction SilentlyContinue).Count+' (the same number as in part 1)'; if($gone){ '   NEXT, in this window:   cd C:\SignalMeshTerminal\bridge; python tt_accept.py --server "ICMarketsEU-Demo"' } else { '   NEXT: paste this output; do not run the test yet' }; "== W-TT5 done =="
+```
+

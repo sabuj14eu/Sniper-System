@@ -151,4 +151,8 @@ His words: "Sir half work not good. please finish professionally without errors.
   placeholder `SERVER-NAME` as this window had handed it: the FAIL is ours. Section 3 of the acceptance record and the
   guard are filled from the report. NEXT: the same run with `--server "ICMarketsEU-Demo"` (his word for the name).
   He expects a Connect button, not a command: it exists (Account Manager page) and waits for the proof and the service.
+- **2026-12-29 17:29 UTC: the second REAL report: R2 FAIL on the leftover folder of run 1.** This window had said the tool would
+  clean it: wrong. FOUND: `Supervisor._wipe` loses its marker when `terminal64.exe` is still locked — the service's
+  code too, **owed before the service is installed** (a release: marker last, wait for the stop; new hashes, U-block,
+  W-TT1 again). Handed: block W-TT5 (removes the leftover only when no terminal of ours runs), then run 3.
 

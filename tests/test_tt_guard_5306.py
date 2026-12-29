@@ -92,11 +92,24 @@ def test_every_windows_block_is_one_line_and_keeps_its_hands_off():
         assert low.rstrip().endswith(f'"== {name.lower()} done =="'), f"{name} must end with its own done line"
 
 
-def test_a_block_removes_only_its_own_incoming_folder():
+def test_a_block_removes_only_what_this_module_made():
+    """Two removals exist and no third: the download's own `_incoming` folder (W-TT1), and the acceptance run's
+    leftover terminal copy (W-TT5; the tool's own report says "delete <work>\\accounts by hand"), which goes only
+    when no MetaTrader runs from C:\\SignalMeshTerminal."""
     for name, cmd in _wtt_blocks().items():
         for m in re.finditer(r"Remove-Item([^;}]*)", cmd):
-            assert m.group(1).strip() == "-Recurse -Force $t", f"{name} removes something else: {m.group(1)!r}"
-            assert "$t=Join-Path $b '_incoming'" in cmd
+            what = m.group(1).strip()
+            if what == "-Recurse -Force $t":
+                assert "$t=Join-Path $b '_incoming'" in cmd, name
+            elif what == "-Recurse -Force $w -ErrorAction SilentlyContinue":
+                assert "$w='C:\\SignalMeshTerminal\\accept\\accounts'" in cmd, name
+                assert cmd.count("$w=") == 1, f"{name} sets its folder twice"
+                assert "$root='c:\\signalmeshterminal\\'" in cmd and "$_.Path.ToLower().StartsWith($root)" in cmd, name
+                guard = cmd.index("if($mine.Count){")
+                assert guard < m.start() and "} else { Remove-Item" in cmd[guard:m.end()], \
+                    f"{name} removes without first asking whether a terminal of ours runs"
+            else:
+                raise AssertionError(f"{name} removes something else: {what!r}")
 
 
 def test_the_template_block_copies_from_the_clean_install_only():

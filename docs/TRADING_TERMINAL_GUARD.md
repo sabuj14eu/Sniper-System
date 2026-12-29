@@ -1,7 +1,7 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-29 17:20 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-29 17:29 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
@@ -13,15 +13,16 @@ A document says what was true when it was written; only a paste of the same hour
 - Windows box: `C:\SignalMeshTerminal\mt5_template` is a copy of the untouched install in
   `C:\Program Files\MetaTrader 5 IC Markets EU` (W-TT4 paste: 579 files, no account file, no Expert Advisor chart).
   Its `[Experts]` lines were written from that install's settings; whether MetaTrader takes them is NOT KNOWN.
-- **First REAL run, 29 Dec 17:13 UTC (read-only, a new demo account):** R1 PASS, R8 PASS, R3 FAIL, R2 NOT KNOWN, the
-  rest NOT RUN, 0 orders. It was run with the placeholder `SERVER-NAME`: the FAIL is this window's, not the broker's.
-  The copy under `C:\SignalMeshTerminal\accept\accounts\1` was left; the tool's next run stops and wipes its own.
+- **Two REAL runs, 29 Dec (read-only, a new demo account):** run 1 R3 FAIL on OUR placeholder server name; run 2 R2
+  FAIL on the leftover folder of run 1. R1 and R8 PASS, 0 orders, no login seen yet. Block W-TT5 removes the leftover.
 - No service is installed on Windows. Nothing of the Trading Terminal can trade.
 
 ## 2. What is NOT done
 
 - **No REAL MetaTrader login has been seen yet.** Section 3 of `docs/TRADING_TERMINAL_ACCEPTANCE.md` is the record;
   a row that reads NOT RUN, FAIL or NOT KNOWN is not done.
+- **A fault of the tool, owed BEFORE the service is installed:** `Supervisor._wipe` removes the marker while
+  `terminal64.exe` is still locked and leaves a folder it then refuses (acceptance record, run 2). New release, new hashes.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
 - The record of this day: draft pull request 234 (documents and this guard). Not merged.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
@@ -53,7 +54,8 @@ A document says what was true when it was written; only a paste of the same hour
 - **A file reaches the Windows box only from the platform's `/downloads/` and only when three hashes agree** (the file,
   the platform, the block). A changed file means a new release, a new update block and new hashes.
 - **Every Windows block is filed in the blocks record under `## BLOCK W-TT<n>`, one line, tried on a stand-in first,**
-  with what it hides. The test reads them: no stop, no kill, no service command, no install, no bot folder.
+  with what it hides. The test reads them: no stop, no kill, no service command, no install, no bot folder;
+  it removes only `_incoming` or the test run's own leftover, and that only when no terminal runs from our folder.
 - **"If done then" is not "merge".** The word is "merge". One block per step. Read every paste back before the next.
 - **Rule 1 stands for the rest of the repository.** Order code lives only where `CLAUDE.md` says.
 
@@ -69,6 +71,7 @@ A document says what was true when it was written; only a paste of the same hour
    install to copy. Look first, then say what he must do.
 6. It handed a command with the placeholder `SERVER-NAME`; he ran it as written and the first real run failed on
    it. Never a placeholder in a command: ask for the value first, then hand the command whole.
+7. It told him "the next run removes its own copy by itself" after reading half of `_wipe`. Read to the end.
 
 ## 6. What holds this page
 
