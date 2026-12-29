@@ -1944,3 +1944,13 @@ PowerShell 5.1.
 "== W-TT7: clear the test run's leftover copy, then start the READ-ONLY test in this window (DELETES one folder of this tool's own, C:\SignalMeshTerminal\accept\accounts, and only when no MetaTrader runs from C:\SignalMeshTerminal; stops nothing; the test asks for the login and the password here) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $w='C:\SignalMeshTerminal\accept\accounts'; $root='c:\signalmeshterminal\'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '-- 1 terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count+' --'; $gone=$false; if(-not (Test-Path $w)){ '-- 2 the leftover folder is not there: nothing to remove --'; $gone=$true } else { $f=@(Get-ChildItem $w -Recurse -File -Force -ErrorAction SilentlyContinue); if($mine.Count){ '-- 2 NOT REMOVED: a MetaTrader still runs from this tool''s folder. Nothing was deleted. --' } else { Remove-Item -Recurse -Force $w -ErrorAction SilentlyContinue; $gone=-not (Test-Path $w); '-- 2 files left: '+$f.Count+'   removed: '+$gone+' --' } }; if($gone){ '-- 3 the test starts now: type the login, then the password with the RIGHT MOUSE BUTTON (not Ctrl+V), Enter --'; Set-Location 'C:\SignalMeshTerminal\bridge'; python tt_accept.py --server "ICMarketsEU-Demo" } else { '-- 3 the test was NOT started: paste this output --' }; "== W-TT7 done =="
 ```
 
+### His W-TT7 paste (Windows box clock 29 Dec 2026 18:48:54 UTC) — the clean-up worked; the test refused at the password line
+
+`terminals running: 4   from C:\SignalMeshTerminal: 0` · `files left: 2   removed: True` · login 52901228 typed ·
+`MT5 password (...): tt_accept: REFUSED - no login or password was typed. Nothing was started and nothing was sent.`
+With it: "so problem solved? wow". Read back (2026-12-29 18:50 UTC): NOT solved, and said so. W-TT7 ran right in Windows PowerShell
+5.1 and the leftover is gone. The tool then stopped itself at the password line: that message is its answer to an
+end-of-input or to Ctrl+C at the prompt (`except (EOFError, KeyboardInterrupt)`); which of the two, and which key he
+pressed, is NOT KNOWN. Nothing was copied or started, so there is no new leftover. The login of 52901228 is still
+NOT tried. Next: W-TT7 again; the password by the right mouse button, or typed by hand if that does not paste.
+
