@@ -1427,6 +1427,38 @@ NOT tried: Postgres for part 2, a real build, a real restart. What it hides: `cu
 cd /srv/brotherbot && echo "== U17: update the box to 5.306 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the Trading Terminal stays OFF) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.305" ] || [ "$v" = "5.306" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.306"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| both OFF is correct after this update")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar(), "| 0 0 0 before the first use")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-330 | tail -n 22 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U17 done ==" ; }
 ```
 
+### His S0 paste before it (box clock 29 Dec 2026 13:21:31 UTC) and his word "merge"
+
+Branch `claude/quirky-davinci-8wvfxd`, head `2466bf0`, app and sweeper 5.305, six containers up, 18 of 20 watchers GREEN
+(`shared_signal_ids` AMBER, `mt5_outside_witness` RED 3 of 310), backup and receipt agree, **Traceback lines: app 16** =
+the 8 refused NQ-EA posts of that 24 hours in his L2 paste, two lines each. Pull request 233 was merged at 13:27 UTC
+(`8f02938`; the tree is the tree of `c3c6e3f`, the head the full run and the document tests were made on).
+
+### His U17 paste (29 Dec 2026, received about 13:37 UTC; its first lines with the box clock were not pasted) — 5.306 IS ON THE BOX
+
+```
+app 5.306  sweeper 5.306  head 8f02938
+app  Up 4 minutes (healthy)   cryptohunter  Up 2 days   db  Up 12 days (healthy)   redis  Up 12 days   stockhunter  Up 2 days   sweeper  Up 4 minutes
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal OFF | trading_terminal_execution OFF
+  rows: execution services 0 | accounts 0 | commands 0
+  /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302
+  tt-accept.py 7e6260f96942 | tt-bridge.py ee82f40059d8 | tt-bridge-core.py eab1288bf987 | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  web framework in this build: fastapi 0.170.2 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 108G free of 193G, 45% used
+== U17 done ==
+```
+
+Read back: every line is the one that was promised. The five hashes are the hashes of the files of this tree. Cryptohunter
+and stockhunter were not restarted. **The build took fastapi 0.170.2 and starlette 1.11.2; this tree was tested on
+0.170.1 and 1.7.0.** The four pages answering 302 says the routes are there on the newer pair; that
+`scripts/page_timing.py` sees every page there is NOT SEEN. Whether the mirror still refuses a post is NOT SEEN: six
+minutes are not a witness, the next S0 is. His words with the paste: "overall infrastructure health is not fully
+GREEN" (true: the same two watchers as before the update, neither made by it) and "terminal till now not updated is
+it?" (true: the main Terminal is DESKTOPINTERFACE draft 83, not merged, not on its box), then "real MetaTrader test on
+Windows come next". He was handed W-TT0.
+
 ## BLOCK L1 — Linux, READ-ONLY (filed 2026-12-29 11:23 UTC; his S0 paste of 29 Dec 11:03 UTC read "Traceback lines: app 14")
 
 Every paste before it read 0. An update makes a new `app` container and the old container's log goes with it, so the

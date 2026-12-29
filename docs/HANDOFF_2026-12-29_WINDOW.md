@@ -115,3 +115,14 @@ His words: "Sir half work not good. please finish professionally without errors.
   His words with it: "if done then give final update for box thanks". **That is NOT the word** (START_HERE, mistake 2:
   "if all done then" is not "merge"). He was asked for the word in one line, with S0 beside it; U17 only after both.
 
+## 9. Where it stands (2026-12-29 13:37 UTC)
+
+- He wrote **"merge"**. Pull request 233 merged 13:27 UTC (`8f02938`). His U17 paste: **5.306 is on the box**, both
+  switches OFF, rows 0 0 0, Traceback 0 and 0. Read back in the blocks file.
+- Handed to him: **W-TT0** (Windows, read-only). NEXT, against its paste: write **W-TT1** (fetch the five files by
+  sha256 into `C:\SignalMeshTerminal\bridge`; the hashes are in his U17 paste), then the template terminal by hand,
+  then `tt_accept.py`. Nothing is switched on before its report passes.
+- NOT done: every REAL MetaTrader test; the main Terminal's TRADE button (draft 83, its own box); the two watchers
+  that are not GREEN (`mt5_outside_witness` RED 3 series: which two are new is NOT SEEN); why NQ-EA posts an id twice.
+- This record is on `claude/gallant-newton-vv70jn` as a new DRAFT pull request (documents only). Merge on his word.
+
