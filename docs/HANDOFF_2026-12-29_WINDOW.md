@@ -95,3 +95,20 @@ More things a next window will trip on:
 - The stand-in broker's login is 90001234; no made-up login in tests may look like a real account (5xxxxxxx).
 - The emergency stop does NOT cancel pending orders at the broker; they can still fill. The page and the record say so.
 
+## 8. The third pass, same day (written 2026-12-29 12:52 UTC) — his L1 paste, and "half work not good"
+
+His words: "Sir half work not good. please finish professionally without errors." With them the L1 paste (box clock
+12:18:09 UTC): 9 errors in 36 hours, all `duplicate key … "ix_signals_signal_id"`.
+- **Cause:** two posts under one NEW signal id at the same moment on two of the four web workers. The loser was
+  answered 500 and its payload was kept nowhere. Reproduced on a scratch PostgreSQL with four workers, fixed in
+  `webhooks.brain_signal` (the loser reads again and is stored), proven by the same run: CHANGELOG, and
+  `tests/test_signal_race_5306.py`.
+- **Block L1 had a fault of its own** ("(no file of ours)": wrong folder). Said to him, written in the blocks file.
+- **Block L2** (read-only) is filed and was handed to him: which posts were refused, does each have a row today.
+  It must run BEFORE U17. A signal with NO ROW is the bot side's to send again, on his word. Not this window's.
+- **The order now:** L2 → his "merge" → U17 → W-TT0 → (W-TT1, still not written) → template terminal → `tt_accept.py`.
+- **Lesson kept:** a "Traceback" count that is not zero is read the same hour, before any recommendation is written.
+  The first report of this day recommended a merge with 14 unread error lines on the box.
+- A scratch PostgreSQL can be run here: `initdb` as the `postgres` user in a folder under `/var/lib/postgresql`, with
+  `-E UTF8` (the default encoding makes psycopg return bytes), then the app with `--workers 4`. Remove it afterwards.
+

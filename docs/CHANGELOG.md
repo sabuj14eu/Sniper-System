@@ -114,6 +114,35 @@ trading panels inside its own screen) is his decision and that repository's rele
   (Windows, read-only), U17 now also prints the five hashes and the framework's version. Each tried on a stand-in.
 - **The main Terminal:** a TRADE link, as its own draft release 2.43.0 in its own repository. Not this release.
 
+**Added on 29 Dec 2026 after his L1 paste (box clock 12:18:09 UTC): the mirror refused a post, nine times in 36 hours.**
+His words with it: "Sir half work not good. please finish professionally without errors."
+- **What the paste showed:** 18 Traceback lines = 9 errors, every one `duplicate key value violates unique constraint
+  "ix_signals_signal_id"`. "(no file of ours)" in it was block L1's own fault (it looked under `/app/`; the container
+  keeps the code under `/srv/brotherbot/`), said in the blocks file.
+- **The cause, reproduced, not guessed:** `signals.signal_id` is inserted in one place (`webhooks.brain_signal`). The
+  app runs four workers. Two posts under an id that is not stored yet both read "not there", both insert; the UNIQUE
+  index lets one through. The other was answered **500** and its payload was kept **nowhere**: the door-log row is
+  rolled back with it. When the two posts were two arms or two symbols under one id (identity-v1, 5.257), that is a
+  signal with no row of its own. Old code on a scratch PostgreSQL 16, four workers: 183 of 420 simultaneous posts
+  refused with this same line.
+- **The fix (`app/routers/webhooks.py`, a storing rule, not a gate):** the post that lost rolls back, reads again and is
+  stored as it would have been a moment later: the same signal updated, or its own row for another arm or symbol.
+  Three tries, then the error is raised as before. A lost insert is one WARNING line (the web workers print nothing
+  below it), so the box can count them. Same run with the fix: **1,050 of 1,050 answered 200, 1,050 door-log rows,
+  every row present, 453 posts took the second read, no error line.** `tests/test_signal_race_5306.py`, 5 tests.
+  No payload field changes, no answer changes, no schema change; nothing is sent anywhere (Iron Rule 1).
+- **NOT fixed here, named:** two deliveries of one Pine signal under two DIFFERENT ids at the same moment can still
+  make twin rows (the 48-hour `pine_signal_id` match reads before either is stored). No error, not seen on the box.
+- **NOT KNOWN: what the nine cost on the box** — whether each sender sent again. Block **L2** (Linux, read-only) prints
+  each refused post and whether a row holds it today. It must run BEFORE U17 (the update takes the log away).
+  Re-sending a missing signal is the bot side's and his decision; nothing here does it.
+
+**Verified in the build container (29 Dec 2026, third pass, after the mirror fix).**
+- Full suite, one process, on the tree with the fix: **3737 passed, 50 skipped (`talib`), 0 failed** (885 s). After it only
+  this note, the handoff and the state lines were written; the document tests and the Trading Terminal files were run again.
+- The scratch-PostgreSQL run above (four workers, simultaneous posts), before and after the fix.
+- Block L2 on a stand-in. **NOT SEEN: the box.** What the nine refused posts cost there is NOT KNOWN until L2 is pasted.
+
 **Verified in the build container (29 Dec 2026, second pass).**
 - The three Trading Terminal test files: `test_tt_terminal_5306.py` 95, `test_tt_bridge_5306.py` 82, `test_tt_accept_5306.py` 77 — 254 passed.
 - The real app with the real service in SIMULATED mode and a real browser, run again after the new guard: wire run

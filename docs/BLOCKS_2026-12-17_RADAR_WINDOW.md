@@ -1441,6 +1441,44 @@ password: neither was printed). NOT tried on the box.
 cd /srv/brotherbot && echo "== L1: the Traceback lines of the app, last 36 hours (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; L="$(docker compose logs --since 36h --no-log-prefix -t app 2>&1 < /dev/null)" ; echo "log lines read: $(printf '%s\n' "$L" | grep -ac '')   Traceback lines: $(printf '%s\n' "$L" | grep -acF Traceback)" ; echo "-- 1 each kind: how many, its last line, the last file of ours it passed --" ; printf '%s\n' "$L" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z? //' | awk '/Traceback \(most recent call last\)/{t=1;f="(no file of ours)";next} t&&/^ +File "\/app\//{f=$2" "$3" "$4" "$5" "$6;next} t&&/^[A-Za-z_][A-Za-z0-9_.]*(:|$)/{print substr($0,1,150)"   <=   "f;t=0}' | sed -E 's#(bot)[0-9]+:[A-Za-z0-9_-]+#\1<hidden>#g; s#[A-Za-z0-9_-]{28,}#<hidden>#g; s#(://)[^/@ ]+@#\1<hidden>@#g' | sort | uniq -c | sort -rn | head -n 12 | cut -c1-260 ; echo "-- 2 when: the hour (UTC) of each Traceback line --" ; printf '%s\n' "$L" | grep -aF Traceback | grep -aoE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}' | sort | uniq -c | tr '\n' ';' ; echo ; echo "== L1 done =="
 ```
 
+### His L1 paste (box clock 29 Dec 2026 12:18:09 UTC) — ONE FAULT, NINE TIMES: TWO POSTS UNDER ONE NEW ID AT THE SAME MOMENT
+
+```
+log lines read: 935633   Traceback lines: 18
+      9 sqlalchemy.exc.IntegrityError: (psycopg.errors.UniqueViolation) duplicate key value violates unique constraint "ix_signals_signal_id"   <=   (no file of ours)
+      9 psycopg.errors.UniqueViolation: duplicate key value violates unique constraint "ix_signals_signal_id"   <=   (no file of ours)
+      2 2026-12-28T02;      2 2026-12-28T10;      4 2026-12-28T19;      4 2026-12-28T20;      2 2026-12-28T22;      2 2026-12-29T05;      2 2026-12-29T06;
+```
+
+Read back: 18 lines are 9 errors (each error prints two "Traceback" lines, the database's and the library's), in seven
+hours of two days. 14 at 11:03, 18 at 12:18 over a window 12 hours longer: NOT KNOWN whether any is new since 11:03.
+**"(no file of ours)" is THIS BLOCK'S FAULT, not a fact:** it looked for files under `/app/` and the container keeps the
+code under `/srv/brotherbot/`. The block above is left as it was run; a next one must look for `/srv/brotherbot/`.
+The cause was found in the code and REPRODUCED here, not read from the paste: `signals.signal_id` is written in one
+place (`webhooks.brain_signal`), the app runs four workers, and two posts under an id not stored yet both read "not
+there" and both insert. On a scratch PostgreSQL 16 with four workers the code of this branch before the fix answered
+183 of 420 simultaneous posts with this same error, kept none of their payloads, and left signals with no row of
+their own. With the fix: 1,050 of 1,050 answered 200, 1,050 door-log rows, every row there, 453 posts took the second
+read, no error line. What the nine cost ON THE BOX is NOT KNOWN: block L2.
+
+## BLOCK L2 — Linux, READ-ONLY (filed 2026-12-29 12:51 UTC; which posts were refused, and does each have a row today)
+
+The error line names the post it refused: id, arm, symbol, side, status, time. L2 reads those from the app's log of
+the last 72 hours and asks the table, read-only (`default_transaction_read_only=on`), whether a row holds that id for
+that arm and symbol today. **`row …`** = that signal has its row (the refused post was a second delivery; what it
+would have changed, a status for instance, is shown beside what the row says today). **`NO ROW for this arm and
+symbol`** = a signal the platform never stored: only its sender still has it (the bot side; re-sending is that
+window's and his decision). Run it BEFORE block U17: the update takes this log away. Correct output ends `== L2 done ==`.
+**What it hides:** a post whose id, arm or symbol holds a character outside letters, digits and `_ . : ~ + -` is only
+counted ("lines this block could not read"); a line cut at 240 characters; a row whose key was cut at 64 characters
+is not found (never seen on the box). It prints signal ids, arms, symbols, sides and statuses: no price, no payload,
+no account. Tried on a stand-in (PostgreSQL 16, refused posts made with the old code: 25 found, 6 with a row, 19
+without; an empty log; a hostile line: counted, not run; a DELETE through its door: refused). NOT tried on the box.
+
+```
+cd /srv/brotherbot && echo "== L2: the posts the mirror refused as a duplicate id, and whether each has a row today (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; R="$(docker compose logs --since 72h --no-log-prefix app 2>&1 < /dev/null | grep -a "^\[parameters: {.signal_id.: " | awk 'function g(k,   r){ if (match($0, "\047" k "\047: \047[^\047]*\047")) { r=substr($0,RSTART,RLENGTH); sub("^\047" k "\047: \047","",r); sub("\047$","",r); return r } return "?" } function t(   r,a,n){ if (!match($0, "\047created_at\047: datetime[.]datetime[(][0-9, ]+")) return "?"; r=substr($0,RSTART,RLENGTH); sub("^.*[(]","",r); n=split(r,a,/, */); return sprintf("%02d-%02d %02d:%02d:%02d", a[2], a[3], a[4], (n>4?a[5]:0), (n>5?a[6]:0)) } { i=g("signal_id"); a=g("system"); s=g("symbol"); d=g("direction"); st=g("status"); if (i !~ /^[A-Za-z0-9_.:~+-]+$/ || a !~ /^[A-Za-z0-9_.-]*$/ || s !~ /^[A-Za-z0-9_.!#-]*$/ || d !~ /^[A-Za-z]*$/ || st !~ /^[A-Za-z_]*$/) { print "UNREAD" ; next } printf "(\047%s\047,\047%s\047,\047%s\047,\047%s\047,\047%s\047,\047%s\047)\n", i, a, s, d, st, t() }' | sort -u)" ; N="$(printf '%s\n' "$R" | grep -c '^(')" ; echo "refused posts found in the log of the last 72 hours: $N   lines this block could not read: $(printf '%s\n' "$R" | grep -c '^UNREAD')" ; echo "-- each: when · id as sent · arm · symbol · side · status as sent  =>  what the table holds today --" ; if [ "$N" -gt 0 ]; then V="$(printf '%s\n' "$R" | grep '^(' | paste -sd, -)" ; P -Atc "select v.t || ' · ' || v.id || ' · ' || v.arm || ' · ' || v.sym || ' · ' || v.dir || ' · ' || v.st || '  =>  ' || case when n.own = 0 then 'NO ROW for this arm and symbol (rows under this id: ' || n.allr || ')' else 'row ' || n.k || ' · status today ' || n.st || ' · stored ' || n.at end from (values $V) v(id,arm,sym,dir,st,t) cross join lateral (select count(*) filter (where s.system = v.arm and s.symbol = v.sym) own, count(*) allr, min(s.signal_id) filter (where s.system = v.arm and s.symbol = v.sym) k, min(s.status) filter (where s.system = v.arm and s.symbol = v.sym) st, to_char(min(s.created_at) filter (where s.system = v.arm and s.symbol = v.sym) at time zone 'UTC', 'MM-DD HH24:MI:SS') at from signals s where s.signal_id = v.id or left(s.signal_id, length(v.id) + 1) = v.id || '~') n order by v.t, v.id, v.arm, v.sym" 2>&1 | cut -c1-240 ; echo "-- in all --" ; P -Atc "select 'with a row today: ' || count(*) filter (where n.own > 0) || '   with NO row for their arm and symbol: ' || count(*) filter (where n.own = 0) from (values $V) v(id,arm,sym,dir,st,t) cross join lateral (select count(*) filter (where s.system = v.arm and s.symbol = v.sym) own from signals s where s.signal_id = v.id or left(s.signal_id, length(v.id) + 1) = v.id || '~') n" 2>&1 | cut -c1-200 ; else echo "(none)" ; fi ; echo "== L2 done =="
+```
+
 ## BLOCK W-TT0 — Windows, READ-ONLY (filed 2026-12-29 11:23 UTC; for the Trading Terminal's real-MetaTrader test, given only after the update)
 
 What is on the Windows box before anything of the Trading Terminal goes there: Python and its packages, room, the
