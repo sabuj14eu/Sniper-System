@@ -133,15 +133,17 @@ His words with it: "Sir half work not good. please finish professionally without
   No payload field changes, no answer changes, no schema change; nothing is sent anywhere (Iron Rule 1).
 - **NOT fixed here, named:** two deliveries of one Pine signal under two DIFFERENT ids at the same moment can still
   make twin rows (the 48-hour `pine_signal_id` match reads before either is stored). No error, not seen on the box.
-- **NOT KNOWN: what the nine cost on the box** — whether each sender sent again. Block **L2** (Linux, read-only) prints
-  each refused post and whether a row holds it today. It must run BEFORE U17 (the update takes the log away).
-  Re-sending a missing signal is the bot side's and his decision; nothing here does it.
+- **What it cost on the box (his L2 paste, box clock 13:11:06 UTC):** 11 refused posts in 72 hours, every one from the
+  arm NQ-EA, every one with its row today: **no signal is missing, nothing is to be sent again.** The same sender
+  posted the same id twice at once and the second copy was refused. Lost: that copy's door-log line (11 lines) and
+  whatever it carried beyond the first: NOT KNOWN. One of the eleven is of 13:00:09 today: it goes on until this
+  release is on the box. Why the EA's sender posts twice is NOT KNOWN and belongs to the bot / Windows side.
 
 **Verified in the build container (29 Dec 2026, third pass, after the mirror fix).**
 - Full suite, one process, on the tree with the fix: **3737 passed, 50 skipped (`talib`), 0 failed** (885 s). After it only
   this note, the handoff and the state lines were written; the document tests and the Trading Terminal files were run again.
 - The scratch-PostgreSQL run above (four workers, simultaneous posts), before and after the fix.
-- Block L2 on a stand-in. **NOT SEEN: the box.** What the nine refused posts cost there is NOT KNOWN until L2 is pasted.
+- Block L2 on a stand-in, then on the box by him (above).
 
 **Verified in the build container (29 Dec 2026, second pass).**
 - The three Trading Terminal test files: `test_tt_terminal_5306.py` 95, `test_tt_bridge_5306.py` 82, `test_tt_accept_5306.py` 77 — 254 passed.

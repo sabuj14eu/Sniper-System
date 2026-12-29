@@ -111,4 +111,7 @@ His words: "Sir half work not good. please finish professionally without errors.
   The first report of this day recommended a merge with 14 unread error lines on the box.
 - A scratch PostgreSQL can be run here: `initdb` as the `postgres` user in a folder under `/var/lib/postgresql`, with
   `-E UTF8` (the default encoding makes psycopg return bytes), then the app with `--workers 4`. Remove it afterwards.
+- **His L2 paste (2026-12-29 13:20 UTC written; box clock 13:11:06):** 11 refused, all NQ-EA, all have their row. No signal missing.
+  His words with it: "if done then give final update for box thanks". **That is NOT the word** (START_HERE, mistake 2:
+  "if all done then" is not "merge"). He was asked for the word in one line, with S0 beside it; U17 only after both.
 

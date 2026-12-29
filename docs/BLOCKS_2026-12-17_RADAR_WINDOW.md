@@ -1479,6 +1479,35 @@ without; an empty log; a hostile line: counted, not run; a DELETE through its do
 cd /srv/brotherbot && echo "== L2: the posts the mirror refused as a duplicate id, and whether each has a row today (READ-ONLY) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; P() { docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=120000" db psql -U brotherbot -d brotherbot -X -q -P pager=off "$@" < /dev/null ; } ; R="$(docker compose logs --since 72h --no-log-prefix app 2>&1 < /dev/null | grep -a "^\[parameters: {.signal_id.: " | awk 'function g(k,   r){ if (match($0, "\047" k "\047: \047[^\047]*\047")) { r=substr($0,RSTART,RLENGTH); sub("^\047" k "\047: \047","",r); sub("\047$","",r); return r } return "?" } function t(   r,a,n){ if (!match($0, "\047created_at\047: datetime[.]datetime[(][0-9, ]+")) return "?"; r=substr($0,RSTART,RLENGTH); sub("^.*[(]","",r); n=split(r,a,/, */); return sprintf("%02d-%02d %02d:%02d:%02d", a[2], a[3], a[4], (n>4?a[5]:0), (n>5?a[6]:0)) } { i=g("signal_id"); a=g("system"); s=g("symbol"); d=g("direction"); st=g("status"); if (i !~ /^[A-Za-z0-9_.:~+-]+$/ || a !~ /^[A-Za-z0-9_.-]*$/ || s !~ /^[A-Za-z0-9_.!#-]*$/ || d !~ /^[A-Za-z]*$/ || st !~ /^[A-Za-z_]*$/) { print "UNREAD" ; next } printf "(\047%s\047,\047%s\047,\047%s\047,\047%s\047,\047%s\047,\047%s\047)\n", i, a, s, d, st, t() }' | sort -u)" ; N="$(printf '%s\n' "$R" | grep -c '^(')" ; echo "refused posts found in the log of the last 72 hours: $N   lines this block could not read: $(printf '%s\n' "$R" | grep -c '^UNREAD')" ; echo "-- each: when · id as sent · arm · symbol · side · status as sent  =>  what the table holds today --" ; if [ "$N" -gt 0 ]; then V="$(printf '%s\n' "$R" | grep '^(' | paste -sd, -)" ; P -Atc "select v.t || ' · ' || v.id || ' · ' || v.arm || ' · ' || v.sym || ' · ' || v.dir || ' · ' || v.st || '  =>  ' || case when n.own = 0 then 'NO ROW for this arm and symbol (rows under this id: ' || n.allr || ')' else 'row ' || n.k || ' · status today ' || n.st || ' · stored ' || n.at end from (values $V) v(id,arm,sym,dir,st,t) cross join lateral (select count(*) filter (where s.system = v.arm and s.symbol = v.sym) own, count(*) allr, min(s.signal_id) filter (where s.system = v.arm and s.symbol = v.sym) k, min(s.status) filter (where s.system = v.arm and s.symbol = v.sym) st, to_char(min(s.created_at) filter (where s.system = v.arm and s.symbol = v.sym) at time zone 'UTC', 'MM-DD HH24:MI:SS') at from signals s where s.signal_id = v.id or left(s.signal_id, length(v.id) + 1) = v.id || '~') n order by v.t, v.id, v.arm, v.sym" 2>&1 | cut -c1-240 ; echo "-- in all --" ; P -Atc "select 'with a row today: ' || count(*) filter (where n.own > 0) || '   with NO row for their arm and symbol: ' || count(*) filter (where n.own = 0) from (values $V) v(id,arm,sym,dir,st,t) cross join lateral (select count(*) filter (where s.system = v.arm and s.symbol = v.sym) own from signals s where s.signal_id = v.id or left(s.signal_id, length(v.id) + 1) = v.id || '~') n" 2>&1 | cut -c1-200 ; else echo "(none)" ; fi ; echo "== L2 done =="
 ```
 
+### His L2 paste (box clock 29 Dec 2026 13:11:06 UTC) — 11 REFUSED, ALL ONE ARM (NQ-EA), EVERY ONE HAS ITS ROW: NO SIGNAL IS MISSING
+
+```
+refused posts found in the log of the last 72 hours: 11   lines this block could not read: 0
+12-27 21:50:05 · NQ:SOLUSD:NQ-R1798415100 · NQ-EA · SOL · SELL · pending  =>  row NQ:SOLUSD:NQ-R1798415100 · status today closed · stored 12-27 21:50:05
+12-28 02:31:06 · NQ:XAUUSD:NQ-S1798432200 · NQ-EA · GOLD · SELL · pending  =>  row NQ:XAUUSD:NQ-S1798432200 · status today closed · stored 12-28 02:31:06
+12-28 10:17:07 · NQ:BNBUSD:NQ-S1798460160 · NQ-EA · BNB · BUY · pending  =>  row NQ:BNBUSD:NQ-S1798460160 · status today closed · stored 12-28 10:17:05
+12-28 19:15:07 · NQ:ETHUSD:NQ-P1798491300 · NQ-EA · ETH · SELL · pending  =>  row NQ:ETHUSD:NQ-P1798491300 · status today closed · stored 12-28 19:15:07
+12-28 19:15:09 · NQ:XAGUSD:NQ-R1798492200 · NQ-EA · SILVER · BUY · pending  =>  row NQ:XAGUSD:NQ-R1798492200 · status today closed · stored 12-28 19:15:09
+12-28 20:20:06 · NQ:BTCUSD:NQ-P1798495200 · NQ-EA · BTC · BUY · pending  =>  row NQ:BTCUSD:NQ-P1798495200 · status today closed · stored 12-28 20:20:06
+12-28 20:24:05 · NQ:USDCAD:NQ-S1798496580 · NQ-EA · USDCAD · SELL · pending  =>  row NQ:USDCAD:NQ-S1798496580 · status today cancelled · stored 12-28 20:24:05
+12-28 22:25:07 · NQ:LTCUSD:NQ-S1798503840 · NQ-EA · LTC · BUY · pending  =>  row NQ:LTCUSD:NQ-S1798503840 · status today closed · stored 12-28 22:25:07
+12-29 05:00:09 · NQ:XAGUSD:NQ-L1798524000 · NQ-EA · SILVER · BUY · pending  =>  row NQ:XAGUSD:NQ-L1798524000 · status today closed · stored 12-29 05:00:09
+12-29 06:55:05 · NQ:LTCUSD:NQ-Q1798530900 · NQ-EA · LTC · BUY · pending  =>  row NQ:LTCUSD:NQ-Q1798530900 · status today closed · stored 12-29 06:55:05
+12-29 13:00:09 · NQ:XAGUSD:NQ-S1798556340 · NQ-EA · SILVER · SELL · pending  =>  row NQ:XAGUSD:NQ-S1798556340 · status today closed · stored 12-29 13:00:09
+with a row today: 11   with NO row for their arm and symbol: 0
+```
+
+Read back. 11, not 9: one is older than L1's 36 hours (27 Dec 21:50) and one is NEW (29 Dec 13:00:09, after L1): the
+fault goes on until 5.306 is on the box. **Every one is the arm NQ-EA and every one has its row, same arm, same
+symbol: no signal is missing and nothing is to be sent again.** Each time the SAME sender posted the SAME id twice at
+the same moment; the second copy was refused. What was lost is that second copy's line in the door log (11 lines)
+and whatever it carried that the first did not: **NOT KNOWN**, its payload was kept nowhere. `ea_performance` reads
+that door log for NQ-EA: whether a count there is short by these lines is NOT KNOWN. WHY the EA's sender posts an id
+twice at once is NOT KNOWN and is not this repository's (the EA and its sender are the bot / Windows side).
+One line is not "the same instant": BNB, refused 10:17:07, stored 10:17:05. The first post's transaction was still
+open two seconds later. NOT KNOWN why it took that long. The fix covers it all the same (the loser waits for the
+winner's commit, then reads again). No v7 and no v18 post is among the eleven.
+
 ## BLOCK W-TT0 — Windows, READ-ONLY (filed 2026-12-29 11:23 UTC; for the Trading Terminal's real-MetaTrader test, given only after the update)
 
 What is on the Windows box before anything of the Trading Terminal goes there: Python and its packages, room, the
