@@ -75,9 +75,11 @@ second answered in 40.6 s. R3 FAIL: `(-6, 'Terminal: Authorization failed')`. R8
 **The second real run (report `accept_report_20261229-172429.txt`, 10 seconds, the right server name):** R2 FAIL:
 "the folder <work>\accounts\1 exists and was not made by this tool: nothing was touched". 0 `initialize` calls, 0
 orders; R8 PASS. **A fault of the tool, found by this run:** `Supervisor._wipe` stops the terminal and removes the
-folder at once; `terminal64.exe` was still locked, everything else went — the marker with it — and every later try
+folder at once; a file was still locked, everything else went — the marker with it — and every later try
 returned at "no marker". What was left (2 files) is then a folder the tool rightly refuses. The same code is the
-service's. **It is fixed before the service is installed** (the marker goes last; the stop is waited for). Until then
+service's. **What was locked (W-TT5 paste, 17:30 UTC): `MetaEditor64.exe` and its log** — a fresh terminal starts
+MetaEditor from its own folder, and the stop ends `terminal64.exe` only. **It is fixed before the service is installed**
+(the marker goes last; MetaEditor of our folder is ended too, and the stop is waited for). Until then
 the leftover is removed by block W-TT5 before a run. The table above holds the latest run of each step.
 
 MetaTrader gives a program no list of a broker's servers. "Discovery" is therefore: the server name typed is accepted

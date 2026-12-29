@@ -155,4 +155,6 @@ His words: "Sir half work not good. please finish professionally without errors.
   clean it: wrong. FOUND: `Supervisor._wipe` loses its marker when `terminal64.exe` is still locked — the service's
   code too, **owed before the service is installed** (a release: marker last, wait for the stop; new hashes, U-block,
   W-TT1 again). Handed: block W-TT5 (removes the leftover only when no terminal of ours runs), then run 3.
+- **2026-12-29 17:31 UTC: his W-TT5 paste: leftover removed** (2 files: `MetaEditor64.exe` and its log — THAT was the locked file, not
+  `terminal64.exe`; the fix owed must end the copy's MetaEditor too). NEXT: run 3 in his window.
 

@@ -1,7 +1,7 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-29 17:29 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-29 17:31 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
@@ -22,7 +22,7 @@ A document says what was true when it was written; only a paste of the same hour
 - **No REAL MetaTrader login has been seen yet.** Section 3 of `docs/TRADING_TERMINAL_ACCEPTANCE.md` is the record;
   a row that reads NOT RUN, FAIL or NOT KNOWN is not done.
 - **A fault of the tool, owed BEFORE the service is installed:** `Supervisor._wipe` removes the marker while
-  `terminal64.exe` is still locked and leaves a folder it then refuses (acceptance record, run 2). New release, new hashes.
+  `MetaEditor64.exe` of the copy still runs, and leaves a folder it then refuses (acceptance record). New release.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
 - The record of this day: draft pull request 234 (documents and this guard). Not merged.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
