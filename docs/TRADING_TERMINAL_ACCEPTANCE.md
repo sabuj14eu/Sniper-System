@@ -151,5 +151,13 @@ by the terminal, and the broker's own name comes back. The tool says so and gues
 Steps 1 to 3 are done (his pastes of 29 Dec 2026, in the blocks record). Steps 4 to 6 are not.
 `docs/TRADING_TERMINAL_GUARD.md` says where it stands for the next window.
 
+**30 Dec 2026, the SERVICE (not this tool), on his word that the page switch may be ON for watching:** set up
+and started by hand (blocks W-TT12 to W-TT14), its key confirmed, account 52901228 added on the page. **No state
+arrived: the service's worker stood still before MetaTrader was started** (W-TT15). The cause was proven on the box
+(W-TT16): a thread waiting in a read on the worker's STDIN blocks `import numpy` on Windows. This tool has no such
+thread, so R1 to R5 and R8 above stand as they are and say nothing about the service's worker. 5.309 replaces the
+read by a question (`PeekNamedPipe`); the watcher alone passed on the box (W-TT17). **The whole worker beside a
+real MetaTrader: NOT RUN.** It is seen when the account shows its state on the page.
+
 **5.307** holds the fixes named above (the marker last, MetaEditor ended, the journal in R3, a control character in a
 password). They are tested on simulated locks and a simulated journal only; on Windows they are NOT RUN.

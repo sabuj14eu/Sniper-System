@@ -1485,3 +1485,85 @@ def test_a_terminal_on_another_login_after_the_start_says_so_and_names_no_number
     assert "gave no answer" not in w.detail
     assert str(fake.broker().login + 1) not in w.detail and str(fake.broker().login) not in w.detail
     assert sum(slept) >= core.ACCOUNT_WAIT_S                           # it was given the same bounded time
+
+
+# --- 5.309: the worker never waits in a READ on its STDIN on Windows --------------------------------------------------
+# Found on the Windows box, 30 Dec 2026 (blocks W-TT15 to W-TT17): the worker started a thread in `sys.stdin.read()` and
+# THEN imported MetaTrader5. On Windows a read pending on the STDIN pipe makes every load of compiled code wait for
+# ever, so `import numpy` never returned: a worker alive for 15 minutes, an empty log, MetaTrader never started.
+class _NeverRead:
+    """A STDIN that fails the test when it is read."""
+
+    def read(self):
+        raise AssertionError("STDIN was READ on the Windows branch")
+
+    def readline(self):
+        raise AssertionError("STDIN was READ on the Windows branch")
+
+    def fileno(self) -> int:
+        return 0
+
+
+def _watch(**kw):
+    import threading
+    stop, errors = threading.Event(), []
+    th = threading.Thread(target=bridge.watch_supervisor, args=(stop, kw.pop("stdin", _NeverRead())),
+                          kwargs={"on_error": errors.append, "poll_s": 0.01, **kw}, daemon=True)
+    th.start()
+    return stop, errors, th
+
+
+def test_on_windows_the_worker_asks_about_the_pipe_and_never_reads_it():
+    asks = []
+    stop, errors, th = _watch(windows=True, peek=lambda: asks.append(1))
+    assert not stop.wait(0.2), "an open pipe must not stop the worker"
+    assert len(asks) >= 3, "the pipe is asked about again and again"
+    stop.set()                                   # the worker ends for another reason: the watcher must end too
+    th.join(2)
+    assert not th.is_alive() and errors == []
+
+
+@pytest.mark.parametrize("gone", [BrokenPipeError(), type("WinErr", (OSError,), {"winerror": 109})()])
+def test_a_closed_pipe_stops_the_worker_and_is_not_an_error(gone):
+    asks = []
+
+    def peek():
+        asks.append(1)
+        if len(asks) >= 3:
+            raise gone
+
+    stop, errors, th = _watch(windows=True, peek=peek)
+    assert stop.wait(2), "the supervisor closed the pipe (or died): the worker must stop"
+    th.join(2)
+    assert errors == [] and len(asks) == 3
+
+
+def test_a_pipe_that_cannot_be_asked_about_stops_the_worker_and_says_why():
+    """A worker that cannot see its supervisor go must not run on: it stops, and the reason reaches its log."""
+    def peek():
+        raise OSError("the handle is not a pipe")
+
+    stop, errors, th = _watch(windows=True, peek=peek)
+    assert stop.wait(2)
+    th.join(2)
+    assert len(errors) == 1 and "not a pipe" in str(errors[0])
+
+
+def test_off_windows_the_worker_still_waits_for_its_stdin_to_close():
+    r, w = os.pipe()
+    with os.fdopen(r) as stdin:
+        stop, errors, th = _watch(windows=False, stdin=stdin)
+        assert not stop.wait(0.2)
+        os.close(w)
+        assert stop.wait(2)
+        th.join(2)
+    assert errors == []
+
+
+def test_the_worker_process_has_no_blocking_read_of_stdin_left():
+    """The words of the fault itself: nothing in `run_worker` may wait in `sys.stdin.read()` any more, and the
+    watcher is started through `watch_supervisor`."""
+    import inspect
+    src = inspect.getsource(bridge.run_worker)
+    assert "sys.stdin.read()" not in src
+    assert "watch_supervisor" in src

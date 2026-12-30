@@ -55,6 +55,7 @@ RESPAWN_MIN_S = 30.0          # a worker that keeps dying is not restarted faste
 STOP_GRACE_S = 25.0           # a worker asked to stop gets this long to log out by itself
 HALTED_RETRY_S = 300.0        # after a 401: how often the token is read again
 MODULE_OFF_RETRY_S = 60.0
+PARENT_POLL_S = 0.5           # Windows: how often a worker asks whether its supervisor's pipe is still open
 EXIT_UNAUTHORIZED = 41
 EXIT_REFUSED = 42
 MARKER = ".signalmesh_tt_account"   # written into every terminal folder this bridge made; only those are ever removed
@@ -760,6 +761,49 @@ def _lock_account(journal_dir: Path, account_id: str) -> Any:
     return fh
 
 
+def _pipe_peek(stdin: Any) -> Callable[[], Any]:
+    """Ask Windows about the pipe WITHOUT reading it: PeekNamedPipe returns at once and leaves nothing pending."""
+    import _winapi
+    import msvcrt
+    handle = msvcrt.get_osfhandle(stdin.fileno())
+    return lambda: _winapi.PeekNamedPipe(handle, 0)
+
+
+def watch_supervisor(stop: threading.Event, stdin: Any, *, windows: bool | None = None,
+                     peek: Callable[[], Any] | None = None, poll_s: float = PARENT_POLL_S,
+                     on_error: Callable[[BaseException], None] | None = None) -> None:
+    """Set `stop` when the supervisor closes this worker's STDIN - or dies: the pipe closes by itself then, so a
+    worker never outlives the process that is responsible for it.
+
+    On Windows NO thread may wait in a read on STDIN. While a read is pending on that pipe, every other call on the
+    same handle waits behind it, and a package that sets up its own C runtime as it loads asks about the standard
+    handles: `import numpy` never returned (the Windows box, 30 Dec 2026: a worker alive for 15 minutes, its log
+    empty, MetaTrader never started). So Windows is ASKED about the pipe twice a second instead. A pipe that cannot
+    be asked about ends the worker: one that cannot see its supervisor go must not run.
+    """
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows:
+        try:
+            stdin.read()
+        except Exception:
+            pass
+        stop.set()
+        return
+    try:
+        if peek is None:
+            peek = _pipe_peek(stdin)
+        while not stop.is_set():
+            peek()
+            stop.wait(poll_s)
+    except BrokenPipeError:
+        pass                                    # the supervisor closed its end, or is gone
+    except Exception as exc:
+        if getattr(exc, "winerror", None) != 109 and on_error is not None:     # 109 = ERROR_BROKEN_PIPE
+            on_error(exc)
+    stop.set()
+
+
 def run_worker(cfg: Config) -> int:
     """Body of a worker subprocess. Reads its credentials from STDIN, then loops `Worker.step()`."""
     line = sys.stdin.readline()
@@ -782,16 +826,10 @@ def run_worker(cfg: Config) -> int:
 
     stop = threading.Event()
 
-    def watch_stdin() -> None:
-        # The supervisor closes this pipe to say "log out" — and the pipe closes by itself if the supervisor dies,
-        # so a worker never outlives the process that is responsible for it.
-        try:
-            sys.stdin.read()
-        except Exception:
-            pass
-        stop.set()
-
-    threading.Thread(target=watch_stdin, daemon=True).start()
+    # The supervisor closes this pipe to say "log out". How that is noticed differs on Windows: `watch_supervisor`.
+    threading.Thread(target=watch_supervisor, args=(stop, sys.stdin), daemon=True, kwargs={
+        "on_error": lambda exc: wlog.error("account %s: the supervisor's pipe cannot be watched (%s): this worker "
+                                           "ends", aid, type(exc).__name__)}).start()
 
     def on_status(status: str, detail: str) -> None:
         sys.stdout.write(json.dumps({"status": status, "detail": detail}) + "\n")

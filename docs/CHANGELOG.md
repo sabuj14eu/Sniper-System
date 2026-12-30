@@ -1,3 +1,52 @@
+## 5.309 — TRADING TERMINAL, the Windows service only: its worker stood still for ever before MetaTrader was started (30 Dec 2026) · no page, no table, no switch changes
+
+**MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting. One file of `agents/terminal_bridge/` changes,
+so its sha256 changes: `tt_bridge.py` `01aad078bee76872393cb6a1090c83d393a5741f860edb0b3c0951a9a6285622`. The other four are the files of 5.308
+(`tt_accept.py` `0a46610acb13…`, `tt_bridge_core.py` `efeeccae2987…`). The Windows box holds the 5.308 file until it
+fetches again. The platform's own behaviour is the same; it is restarted only because it serves that file with its hash.
+**A DRAFT when this was written: not merged, not on any box.**
+
+**What happened (the record is in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`, blocks W-TT12 to W-TT17).** On his word
+the page switch went ON for watching, the execution service was set up on the Windows box (its own key, its token,
+the key confirmed on the page) and started by hand, and account 52901228 was added on the Account Manager page. The
+service made the terminal copy and started a worker. **No state ever arrived.** Fifteen minutes later (W-TT15): the
+worker alive, its log empty, no terminal running from our folder, the copy without a journal. MetaTrader had never
+been started.
+
+**The cause, proven on the box by a probe (W-TT16), not guessed.** A worker began by starting a thread that waits in
+`sys.stdin.read()` for the supervisor to close the pipe, and THEN imported MetaTrader5. On Windows, while a read is
+pending on the pipe that is the process's STDIN, a load of compiled code never returns: the probe's child with such
+a thread stood in `import numpy` (Python's `create_module`) until it was ended, and the same child without the
+thread loaded numpy and MetaTrader5 in 0.9 s. The acceptance tool has no such thread, which is why R1 to R5 and R8
+passed on 29 Dec while the service could not start one account.
+
+**Why no test saw it.** Every test of the service runs on Linux, where a pending read blocks nothing, and none
+started the worker as a process. The README's list of things never tried on Windows named this thread (item 12).
+
+**The fix.** `tt_bridge.watch_supervisor`: on Windows the worker never waits in a read on STDIN. It ASKS about the
+pipe twice a second (`PeekNamedPipe`, which returns at once and leaves nothing pending) and stops when the pipe is
+closed. A pipe that cannot be asked about ends the worker and says why in its log: a worker that cannot see its
+supervisor go must not run on. Off Windows nothing changes.
+
+**Proof, each kind on its own line.**
+- REAL Windows, the watcher alone (W-TT17, 30 Dec 00:42 UTC, the function word for word): numpy and MetaTrader5
+  loaded in 1.3 s with the watcher running; "stop" was not seen while the pipe was open; the closed pipe was noticed
+  0.4 s after it was closed; the child ended by itself.
+- Tests (Linux): six new ones in `tests/test_tt_bridge_5306.py` — STDIN is never read on the Windows branch; an open
+  pipe does not stop the worker; a closed pipe stops it without an error (both forms Windows reports it in); a pipe
+  that cannot be asked about stops it and reports; off Windows the read still works; `run_worker` holds no
+  `sys.stdin.read()`. They failed before the change (6 failed) and pass after it.
+- A stand-in, end to end (Linux; the real platform application, the real service, a worker PROCESS, a made-up
+  broker): the worker started, its status reached the platform, and it ended 0.2 s after the supervisor was stopped,
+  none left behind. The made-up broker refused the made-up login; that is its limit, not this release's subject.
+- **NOT SEEN: the whole worker on Windows beside a real MetaTrader.** That is seen when the account shows its state
+  on the page after the box has fetched this file.
+
+**Also found, not changed here:** the service reports itself as `1.0.0` in every release (the file's hash, not that
+number, says which program runs); the key on the Windows box is a plain file narrowed to the Windows user (pywin32
+is not installed); the service runs by hand in a window and does not come back after a restart of the box (his word
+of 29 Dec: to be solved; a terminal started from a Windows service was never tried).
+
 ## 5.308 — TRADING TERMINAL, the Windows side only: what the first REAL start that MetaTrader accepted found (29 Dec 2026) · no page, no table, no switch changes
 
 **MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting. Two files of `agents/terminal_bridge/` change, so

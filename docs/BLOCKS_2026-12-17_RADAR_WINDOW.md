@@ -3409,3 +3409,72 @@ good = "END" in seen and any(w.startswith("the closed pipe was noticed: True") f
 print("      run C RESULT: %s" % ("THE FIX WORKS HERE: went through, and the closed pipe was noticed" if good else "NOT GOOD: after: " + last)); sys.stdout.flush()
 ```
 
+### His W-TT17 paste (Windows box, 30 Dec 2026 00:42:16 UTC) — WORD FOR WORD — THE FIX WORKS ON THE BOX
+
+```
+== W-TT17: a PROBE of the FIX on this box's Python (starts one small Python program of its own, ended within 45 s; it imports the MetaTrader5 package and asks it for a terminal at a path that does not exist; no MetaTrader is started, no account, no password, no platform; writes nothing, stops nothing but its own program) ==
+2026-12-30 00:42:16 UTC (this box)
+-- 1 the probe (its text is in the record of the repository, word for word) --
+   python 3.11.9 at C:\Program Files\Python311\python.exe
+   --- run C (the fix: the worker's thread asks about stdin and never reads it) ---
+        0.7 s  a thread now ASKS about stdin twice a second and reads nothing (the fix)
+        1.3 s  numpy imported 2.4.4
+        1.3 s  MetaTrader5 imported 5.0.5735
+        1.3 s  initialize on a path that does not exist returned False (-10003, "IPC initialize failed, Process create failed 'C:\\SignalMeshTerminal\\accept\\no_such_copy\\terminal64.exe'")
+        1.3 s  stop seen while the supervisor's pipe is still open: False (False is correct)
+        1.3 s  READY
+        4.3 s  (the probe closes the pipe now, as the supervisor does to stop a worker)
+        4.7 s  the closed pipe was noticed: True (True is correct)
+      noticed 0.4 s after the pipe was closed
+        4.7 s  END
+      run C ended by itself after 4.8 s with code 0; its last word: END
+      run C RESULT: THE FIX WORKS HERE: went through, and the closed pipe was noticed
+   the probe ended with code 0
+-- 2 afterwards --
+   service processes: 1 supervisor, 1 worker (not touched)
+   terminals running: 4   from C:\SignalMeshTerminal: 0
+== W-TT17 done ==
+```
+
+His words after it: "that is our target thanks" — quoting this window's sentence "The same account data can be shown
+inside the main Terminal, so you work in one place. That is the direction I recommend." — "Noted for plan."
+
+Read back:
+- With the new watcher running, numpy and MetaTrader5 loaded in 1.3 s (run A of W-TT16 never got past numpy);
+  "stop" was not seen while the pipe was open; the closed pipe was noticed 0.4 s after it was closed; the child
+  ended by itself with code 0. **The watcher is proven on the box. The whole worker beside a real MetaTrader is
+  NOT.**
+- The standing worker of the 5.308 service is still there (1 supervisor, 1 worker), untouched.
+- **His decision, recorded:** the account data inside the MAIN Terminal, one place to work, is the target. NOT
+  built. It is in the guard's section 3.
+- Done on this: release 5.309 (`tt_bridge.watch_supervisor`, six tests, the changelog). A draft, in pull request
+  237 with the records since 5.308. Nothing merged, nothing on a box.
+
+## BLOCK U20 — WRITES (filed 2026-12-30 00:51 UTC; for 5.309; NOT to be handed before an S0 paste of the same hour and his word "merge")
+
+Linux box `vmi3221804`. Updates the box to 5.309: pulls, builds `app` and `sweeper`, starts both, waits four minutes,
+then reads. 5.309 changes ONE file that only the Windows box runs (`tt_bridge.py`) and documents: no page, table,
+switch or setting changes, and the platform's own behaviour is the same. The restart is needed because the platform
+serves that file, with its hash, from its image. It does NOT touch cryptohunter, stockhunter, the database, the
+Windows box or any MetaTrader. **While app restarts, the execution service on the Windows box cannot reach the
+platform; it waits and asks again by itself** (its window shows `platform: ...` lines for that time). It stops
+before anything is built when the branch is not `claude/quirky-davinci-8wvfxd`, when the running version is neither
+5.308 nor 5.309, or when the pull does not bring 5.309 (so: run before the merge, it changes nothing). Part 2 is
+read-only. It is U19's line with the two version numbers moved and two phrases of part 2 changed, because the box
+is no longer as it was: the page switch is ON by his click and there is one service and one account, and an update
+changes none of that (`CLAUDE.md` said "both OFF after an update" until 29 Dec; that was never what the code does).
+Tried on a stand-in at 00:51 UTC (fake docker / git / sleep / df; part 2 for real against the 5.309 tree on a
+sqlite file with the page switch ON, one service and one account, the real app answering on port 8000): the good
+path, a wrong branch, a box on 5.307, a pull that did not bring 5.309, a pull that fails, a build that fails — in
+the five wrong cases nothing was started — and a second run on a box already on 5.309. NOT tried: Postgres for
+part 2, a real build, a real restart. What it hides: `cut -c1-330` shortens a long line; `tail -n 22` would show
+only the end of a Python error; Traceback is a count of six minutes.
+**Correct output:** `app 5.309  sweeper 5.309`; both containers Up; tables 9 of 9; `trading_terminal ON`,
+`trading_terminal_execution OFF`; rows 1 1 0; the four pages 302 or 303; the files line reads
+`tt-bridge.py 01aad078bee7` (the other four as in U19: `0a46610acb13`, `efeeccae2987`, `c4cf301ff761`,
+`0c33071a62c6`); Traceback 0 and 0; the last line `== U20 done ==`.
+
+```bash
+cd /srv/brotherbot && echo "== U20: update the box to 5.309 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.308" ] || [ "$v" = "5.309" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.309"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| the pages ON and order sending OFF is correct: an update changes neither")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar(), "| 1 1 0 is correct today")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-330 | tail -n 22 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U20 done ==" ; }
+```
+
