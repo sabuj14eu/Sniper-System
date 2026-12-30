@@ -1,3 +1,62 @@
+## 5.315 — TRADING TERMINAL, the page only: A SETUP FOR EVERY STUDY (entry, state, SL, TP) · the ZigZag says what is confirmed · the three ATR multiples per symbol (30 Dec 2026)
+
+**A DRAFT: pull request 243. NOT merged, NOT on the box.** Asked by Shyam on 30 Dec 2026, word for word in
+`docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`: "All those indicator when select then should show entry (Valid, waiting,)
+sl, tp sir other wishe this will nothing help me also need zigzag line confirmation every line try to advance if
+possible" and, with his S0 paste of 22:18 UTC, "I think rule should different as different asset is it sir."
+
+**Migration note: none.** No table, no column, no switch, no setting, no route. No file for the Windows box changes
+(the five hashes stay). Five page files change (`app/templates/dash/tt/`); no Python file but `app/version.py`.
+No order code changed: `orders.py`, `risk.py`, `algo.py`, `bridge_door.py` and `agents/terminal_bridge/` are untouched.
+**Nothing here is connected to Algo, to the strategy gate or to an order.** A setup is a line on the page.
+
+### 1. The "Setups" tab (`_tt_tabs.js`, `_tt_plan.js`, `_tt_indicators.js`)
+- One line for each study that is switched on and can give an entry: **the Plan** (structure break, its two sides,
+  unchanged from 5.313), **Fair Value Gaps**, **Order Blocks**, **Liquidity Sweeps**, **Fibonacci**. Each line: side,
+  state, entry, S / L, TP1, TP2, how far the last close is from the entry, when the level was formed.
+- **ONE rule shape for the four new ones, and it is the Plan's own** (`TA.walk`, checked against `TA.plan` on every
+  prefix of six random walks): the entry is a RETEST of the study's level (gap: the edge of the newest gap; block: the
+  edge of the newest block; sweep: the swept level, traded the other way; Fibonacci: the 0.618 level of the last
+  ZigZag leg, traded with the leg); stop 1.5 x ATR(14) beyond the entry, targets 1.0 and 1.8 x ATR(14), fixed at the
+  bar the level was formed on. The three numbers are the Plan's: the sizes the brain's record calls validated for ITS
+  pullback engine (stop 1.5 x ATR, targets 1.0 / 1.8). **For these four entries they are borrowed, not validated.**
+- **The states, in his words where he gave them:** WAITING (the entry has not been reached) · VALID (it was reached,
+  and neither the stop nor TP1 since) · TP1 · TP2 · STOPPED. A stop and a target in one bar count as the stop; no
+  target is counted in the bar of the retest. The Plan's side that waits for a close reads NOT CONFIRMED.
+- **VALID says the rule's condition is met. It does NOT say the trade wins.** The tab says so in a sentence above
+  its rows, and every rule is marked UNTESTED: no result of any of them has been counted (n = 0).
+- A setup stands on the NEWEST level of its study; a gap that was traded through or a block a bar closed through
+  says so in its note. The Fibonacci line MOVES with the last ZigZag point and says when its entry was reached
+  before the swing was even confirmed (such an entry could not have been taken).
+- **"Show"** draws one setup's entry, stop and targets on the chart. **"Ticket"** is offered only while the state
+  is WAITING and the bars are current: it fills the ordinary ticket with a LIMIT order at the entry, the stop and
+  TP1. The volume is not touched and nothing is sent; the ticket's own checks and Send button are the only way out.
+- Closed bars only; nothing is shown from bars that are not current (older than 60 s, or the link not live).
+  Support / Resistance gives NO setup: its levels can change later.
+- On the chart's legend: one SETUPS line (those not over, and a count of those that are); a click opens the tab.
+
+### 2. The ZigZag says what is confirmed (`TA.zigzagLive`)
+- Every CONFIRMED point carries a tick. A DASHED leg with a question mark runs from the last confirmed point to the
+  most extreme price of the closed bars since: it is NOT confirmed and moves with every bar. The legend says both,
+  and says when price has traded past the last point (that point will then move).
+
+### 3. "Rule should different as different asset" — what is built and what is not
+- **Built:** the distances already differ by asset, because each is that asset's own ATR; and the three multiples
+  can now be a symbol's OWN (three boxes in the Setups tab, kept in the browser per symbol; "Default" takes them away).
+- **NOT built:** numbers chosen per asset by this window, and rules different in KIND per asset. No evidence here
+  says which number or rule suits which asset; a number typed in by me would be an opinion shown as a setting.
+  It needs a study per asset (Quant Lab law: it may end in NO ROBUST STRATEGY) and his word.
+
+### Tests and the stand-in
+- `tests/test_tt_setups_5315.py`: 35 tests. Sixteen deliberate breakages of the new code each made tests fail.
+- Full suite on the lockfile environment: 3926 passed, 50 skipped, 0 failed (657 s), before this one line was written.
+- Browser on the stand-in (real app on the lock packages, real service, a MADE-UP broker), desktop 1440 x 860 and the
+  iPhone 13 profile: six lines for five studies; "Show" and "Hide"; SL 3 typed for XAUUSD moved every stop of that
+  symbol and left EURUSD on the default; "Default" took it away; "Ticket" on a WAITING sweep filled BUY LIMIT with
+  its entry, stop and TP1 at volume 0.01, and the only request that was not a read was the ticket's own preview;
+  a study switched off left the list; 0 console errors.
+- NOT tried: his MetaTrader's bars, a real phone, an order from a ticket filled by a setup on a real broker.
+
 ## 5.314 — TRADING TERMINAL, the page only: THE TICKET FOLLOWS THE CHART (a fault he found) · Stop Loss and Take Profit as a distance · ZigZag · Fibonacci · a click on a news circle · Market Watch groups (30 Dec 2026)
 
 **Merged on his word on 30 Dec 2026, 22:11 UTC (pull request 242, merge `154154a`). On the box since 30 Dec, between 23:00 and 23:09 UTC, by block U25 (his paste: app 5.314, sweeper 5.314, head `154154a`). The page in his browser: NOT SEEN.** Asked by Shyam on 30 Dec 2026, word for word in

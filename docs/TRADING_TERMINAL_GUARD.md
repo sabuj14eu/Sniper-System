@@ -28,7 +28,8 @@ A document says what was true THEN; only a paste of the same hour says what is t
 - History from before our copy's first login does not come (why NOT KNOWN); a trade of 30 Dec did.
 - **Found by the real run, not fixed:** `ping_last` is not a ping; the clock offset has one witness.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
-- Pull requests 234 to 242 (5.314): merged. The PLAN is DISPLAY, untested; never wire it to Algo.
+- Pull requests 234 to 242: merged; 243 (5.315) a DRAFT. PLAN and setups are DISPLAY, untested; never
+  wire one to Algo.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
 - NOT KNOWN: why the NQ-EA sender posts one id twice (bot side).
 
