@@ -3478,3 +3478,115 @@ only the end of a Python error; Traceback is a count of six minutes.
 cd /srv/brotherbot && echo "== U20: update the box to 5.309 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.308" ] || [ "$v" = "5.309" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.309"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| the pages ON and order sending OFF is correct: an update changes neither")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar(), "| 1 1 0 is correct today")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-330 | tail -n 22 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U20 done ==" ; }
 ```
 
+### His S0 paste before the merge (Linux box, 30 Dec 2026 01:08:32 UTC) — WORD FOR WORD
+
+He pasted it twice: the first time without its first three lines, the second time whole. The whole one:
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-30 01:08:32 UTC
+branch claude/quirky-davinci-8wvfxd  head c893296
+app 5.308  sweeper 5.308
+-- 1 the containers --
+app  Up 4 hours (healthy)
+cryptohunter  Up 2 days
+db  Up 13 days (healthy)
+redis  Up 13 days
+stockhunter  Up 3 days
+sweeper  Up 4 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-30 01:08 UTC · last 7 days: 3 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-BUY-20261227133000, PB-SELL-20261228194500, SS-SELL-20261228103
+mt5_outside_witness · RED · 12-30 01:08 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 3 of 310 series differ · 310 series (307 MATCH, 3 DIFFERENCES, 0 NOT COMPARED), 265088 bars compared, 265078 identical, MISSING
+watcher rows: 20   GREEN 18   newest run 12-30 01:08 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+12-28 02:22 | 52834417 | 310 | 2 | 265015 | 0 | 0 | 9 | 0 | AGREE
+12-27 02:20 | 52834417 | 310 | 1 | 265052 | 0 | 0 | 8 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261229-2222.dump  bytes 1409825706  ok True  finished 2026-12-29T22:40:59Z  reason
+off-server receipt: file brotherbot-20261229-2222.dump  host VMI3230873  at 2026-12-29T23:20:22Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 108G free of 193G, 45% used
+== S0 done ==
+```
+
+Read back: the branch the update block expects, head `c893296`, app and sweeper 5.308, six containers Up. Not
+GREEN: the same two rows as on 29 Dec (`shared_signal_ids` AMBER, `mt5_outside_witness` RED at 3 of 310 series),
+neither made by this work. Last night's backup ok, and its off-server receipt names the same file and sha256.
+Traceback 0 and 0.
+
+### The merge of pull request 237 (5.309) — his words, WORD FOR WORD
+
+"Asked the bridge for XAUUSD M1 bars. Nothing has arrived yet. do if done then merge"
+
+This window had asked twice for the word "merge" and not merged on the two pastes alone. Read here as: the work is
+done, merge. Pull request 237 merged at 01:12 UTC, 30 Dec 2026: merge commit `5e6b7a6`, its tree identical to the
+tested head `6494c9f` (`git diff` empty). The first sentence is the chart's own message on the page: nothing
+arrives while the worker stands still.
+
+### His U20 paste (Linux box, 30 Dec 2026, between 01:13 and 01:24 UTC) — WORD FOR WORD — THE BOX IS ON 5.309
+
+The lines before these (the heading, the clock, the versions before, the pull, the build) were NOT pasted.
+
+```
+app 5.309  sweeper 5.309  head 5e6b7a6
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 2 days
+db  Up 13 days (healthy)
+redis  Up 13 days
+stockhunter  Up 3 days
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution OFF | the pages ON and order sending OFF is correct: an update changes neither
+  rows: execution services 1 | accounts 1 | commands 0 | 1 1 0 is correct today
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py efeeccae2987 | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  web framework in this build: fastapi 0.170.4 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 108G free of 193G, 45% used
+== U20 done ==
+```
+
+Read back:
+- `app 5.309  sweeper 5.309  head 5e6b7a6`: the merge commit. Both containers Up 4 minutes; the other four untouched.
+- 9 of 9 tables; `trading_terminal ON`, `trading_terminal_execution OFF`; 1 service, 1 account, 0 commands: an
+  update changed neither switch, as written.
+- `tt-bridge.py 01aad078bee7`: the platform serves the new file. The other four hashes are those of 5.308.
+- Traceback 0 and 0.
+- NOT SEEN: the time of the run and the versions before it (those lines were not pasted).
+- Noticed, not changed: `fastapi 0.170.4` here, `0.170.3` in U19 the evening before. `requirements.txt` says
+  `fastapi>=0.111`, so each build without a cache takes the newest one. Nothing failed; it is a release that
+  nobody chose.
+
+## BLOCK W-TT18 — WRITES (filed 2026-12-30 01:26 UTC; needs U20 on the box: DONE)
+
+Windows box `VMI3230873`, a PowerShell window. Fetches `tt_bridge.py` of 5.309 from the platform and puts it in
+`C:\SignalMeshTerminal\bridge` only when the file, the platform's hash and the hash written in this block are the
+same; checks that `tt_bridge_core.py` is the unchanged file of 5.308 and that `config.json`, the key and `token.txt`
+are there; then starts the service in this window, as W-TT14 did. **It stops nothing: he presses Ctrl+C in the
+window of the OLD service first** and waits for its line `stopping` (the supervisor then gives its worker 10 s and
+ends it; the stuck worker of 5.308 is expected to need that). While a service process is still seen the block
+refuses and fetches nothing. The service itself starts MetaTrader, as OUR copy `C:\SignalMeshTerminal\accounts\1`,
+for the account on the page; order sending is OFF on the platform, so nothing can be placed.
+Tried on a stand-in (PowerShell 7.4.6 on Linux; the real service files, made-up `Get-CimInstance` and
+`Invoke-WebRequest`, the 5.308 file in the folder first): the good path (file replaced, service started, ended by
+the stand-in after 4 s); the old service still running (refused, nothing fetched); the file changed on the way; the
+platform's hash different; no connection; no `token.txt` — in the last four nothing was started, and in the three
+fetch cases the old file stayed. NOT tried: Windows PowerShell 5.1; the real download; the real worker beside a
+real MetaTrader (that is what this step is for).
+What it hides: only `python.exe` processes whose command line names `tt_bridge.py` are counted; a hash is shown by
+its first 12 characters; after `-- 4` the words are the service's own.
+**Correct output:** `service processes still running: 0`; `tt_bridge.py ... sha256 01aad078bee7...   MATCH`; five
+lines `True`; then the service: `starting. Key fingerprint: 3da0 8589 f98c 2dad 1fa3 1b39 0167 2838`,
+`hello: bridge windows-box-1, key confirmed`, `account 1: worker started (credential revision 1)`, and NO line
+`worker ended`. The window stays open. The proof is on the page: the account shows its state (LIVE, DEMO).
+
+```powershell
+"== W-TT18: fetch tt_bridge.py of 5.309 by its hash, then START the execution service again in THIS window (press Ctrl+C in the service's window FIRST and wait for its line 'stopping'; WRITES one file in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; the service starts MetaTrader only as OUR copy for the account on the page; order sending is OFF on the platform) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $u='https://app.signalmesh.dev/downloads/'; $list=@(,@('tt-bridge.py','tt_bridge.py','01aad078bee76872393cb6a1090c83d393a5741f860edb0b3c0951a9a6285622')); $core='efeeccae29874858d27e9dcd79cb8251cf35dea58752ecaac729622f524f83b3'; try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; '-- 1 the old service must have ended --'; $run=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes still running: '+$run.Count+' (0 is correct)'; if($run.Count){ '   REFUSED: the old service still runs. Press Ctrl+C in ITS window, wait for its line stopping (up to 15 s), then paste this block again.'; '-- 2 NOTHING WAS FETCHED, NOTHING WAS STARTED --' } else { '-- 2 the file: fetched beside the folder first, put in place only when it matches three ways --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($e in $list){ $p=Join-Path $t $e[1]; try{ Invoke-WebRequest -Uri ($u+$e[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$e[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $e[2]) -and ($s -eq $e[2])); '   '+$e[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$e[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$e[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($e in $list){ Move-Item -Force (Join-Path $t $e[1]) (Join-Path $b $e[1]) }; Remove-Item -Recurse -Force $t; '   it matches: in place in '+$b } else { Remove-Item -Recurse -Force $t; '   NO MATCH: nothing was put in place; the old file stays as it was' }; '-- 3 what is there now --'; $bad=@(); foreach($e in @(@('tt_bridge.py',$list[0][2],'5.309'),@('tt_bridge_core.py',$core,'5.308, unchanged'))){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of '+$e[2]+': '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of '+$e[2] } }; foreach($n in @('config.json','bridge_key.pem','token.txt')){ $there=Test-Path (Join-Path $b $n); '   '+$n+' there: '+$there; if(-not $there){ $bad+=$n+' is not there' } }; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 4 NOTHING WAS STARTED --' } else { '-- 4 the service''s own words from here on; LEAVE THIS WINDOW OPEN (Ctrl+C or closing it ends the service) --'; Set-Location $b; python tt_bridge.py run; '   the service ended with code '+$LASTEXITCODE } }; "== W-TT18 done =="
+```
+

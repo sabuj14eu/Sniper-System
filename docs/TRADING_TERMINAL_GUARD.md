@@ -1,12 +1,12 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-30 00:49 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-30 01:26 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
 
-- Linux box: 5.308 runs (U19). `trading_terminal` ON since 29 Dec 23:04 UTC (his click);
+- Linux box: 5.309 runs (U20). `trading_terminal` ON since 29 Dec 23:04 UTC (his click);
   `trading_terminal_execution` OFF. One service enrolled, key confirmed; one account (52901228).
 - Windows box: `C:\SignalMeshTerminal\bridge` holds the five files of 5.308 by sha256, `config.json`, the key
   (a plain file, no DPAPI) and `token.txt`. The service runs BY HAND in a window (W-TT14), not as a service.
@@ -26,15 +26,15 @@ A document says what was true when it was written; only a paste of the same hour
 - **Found by the real run, not fixed:** `US100` is `USTEC` at this broker (his word: do not touch it now);
   `ping_last` is not a ping; the clock offset has one witness.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
-- Pull requests 234 to 236 are merged on his word. 237 (5.309) is a draft.
+- Pull requests 234 to 237 are merged on his word. Later work: a new draft.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
 - NOT KNOWN: why the NQ-EA sender posts one id twice at once (bot / Windows side).
 
 ## 3. The next step, and the order after it
 
 1. DONE 29 Dec 22:09 UTC: the read-only run (W-TT11). `trade_allowed yes`: no tick by hand was needed.
-2. NOW: 5.309 on his word "merge", the Linux update (S0 first), the Windows box fetches `tt_bridge.py`,
-   the service is started again by hand, the account shows its state. Then auto start (his word): a Windows
+2. NOW: block W-TT18 (after his Ctrl+C in the old service's window): the Windows box fetches
+   `tt_bridge.py`, the service is started again by hand, the account shows state. Then auto start (his word): a Windows
    service; a terminal started from one was never tried. Order sending stays OFF. No real-money account
    before R7.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.
