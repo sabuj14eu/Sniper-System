@@ -45,6 +45,7 @@ when one appears.
 | D server-side access | The locked text is read out in ONE place (the service's `sync` door), only to the bridge whose confirmed key it was locked to; another bridge and a made-up token get nothing; no page, JSON, journal or audit row carries it. Revoke deletes it and makes the service forget. | `test_the_locked_password_leaves_the_platform_by_one_door_and_to_one_bridge`, `test_revoking_deletes_the_credential_and_makes_the_bridge_forget` |
 | E order lifecycle | Market order → the broker's confirmation with slippage → change SL/TP → partial close → close; buy limit → cancel; a lost answer is looked up, never sent twice; a late order is never sent. Through the browser and over the wire. | wire run and browser run (18 checks); tests §orders |
 | E the same, from a PHONE page (5.312, 30 Dec) | New market order, new pending order, modify SL / TP, modify a pending order, cancel, close, partial close, each from the phone page's own buttons and confirmed by the MADE-UP broker; three presses of Send made one order; emergency stop and the order-sending switch on each of the four views; the link lost and back. Chromium given four phone screens: NOT a phone, NOT Safari. | browser run on the stand-in, recorded in the blocks file (30 Dec); `tests/test_tt_phone_5312.py` |
+| G the ticket follows the chart; a level as a distance; ZigZag, Fibonacci, a news click, groups (5.314, 30 Dec) | His fault (the ticket on gold, the chart on silver) reproduced in a browser and gone after the fix; distances on BUY, SELL and a pending order; the two studies, the news dialog by click and by tap, the groups; 0 console errors. A MADE-UP broker: NOT his MetaTrader's bars or folders, NOT a real phone. | browser runs on the stand-in, recorded in the blocks file (30 Dec); `tests/test_tt_ticket_5314.py` |
 | F the PLAN study, the note, the news circles (5.313, 30 Dec) | The plan line, its price lines, the note and the calendar circles on a MADE-UP broker's bars, Chromium desktop and an iPhone 13 profile, 0 console errors; the plan's rules by node tests bar by bar. NOT his MetaTrader's bars, NOT a phone, and NO result of any plan: the study is UNTESTED. | browser run on the stand-in, recorded in the blocks file (30 Dec); `tests/test_tt_plan_5313.py` |
 
 A SIMULATED account says SIMULATED on every page, and a production platform refuses a simulated service
@@ -178,6 +179,14 @@ dictionary beside the request, and the package refuses that (read from its own p
 (`tt_bridge_core.py` v1.0.1), **proved against a stand-in only (a real built-in function that refuses the same way);
 on his MetaTrader: NOT RUN.** R6 stays NOT RUN: one order from the page is not the complete lifecycle on an account
 of its own.
+
+**30 Dec 2026, 21:37:34 UTC (server 23:37:34), THE FIRST ORDER FROM THE PAGE CONFIRMED BY THE BROKER, by him:**
+BUY 0.01 XAGUSD at 40.474, Stop Loss 38.000, Take Profit 43.000, the page's order #37 (the broker's ticket and
+deal numbers are in his paste, not on this page: its test allows no number but the two bots' logins),
+"no slippage against the price you saw". **Seen in his paste of the PAGE** (the Positions row and the ticket's
+line), word for word in the blocks file; MetaTrader's own window and the service's journal: NOT SEEN. It shows the
+fix of 5.310 works on his MetaTrader for a market order with a stop and a target. **It is not R6**: no modify, no
+partial close, no close, no pending order, no cancel was seen, and the account is the v18 bot's, not one of its own.
 
 **30 Dec 2026, 15:42 UTC, the service v1.0.1 (the fix) on the box, started by its task behind a hidden window
 (W-TT22):** `SignalMesh TT bridge 1.0.1 starting`, `key confirmed`, `account 1: connected` 20 seconds later, read from

@@ -1,3 +1,67 @@
+## 5.314 — TRADING TERMINAL, the page only: THE TICKET FOLLOWS THE CHART (a fault he found) · Stop Loss and Take Profit as a distance · ZigZag · Fibonacci · a click on a news circle · Market Watch groups (30 Dec 2026)
+
+**A DRAFT when this was written: not merged, not on any box.** Asked by Shyam on 30 Dec 2026, word for word in
+`docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`: "But how to set SL , TP did you have plan update rej, Fib and ZigZag line
+or swing and elite wave ... News ball come but no news show how in tradingview news ball click. Market Watch can make
+group." and "New Order this order should automatic slect current asset page deffalt is it? i am silver chart but new
+order show gold".
+
+**Migration note: none.** No table, no column, no switch, no setting, no route. No file for the Windows box changes
+(the five hashes stay). Six page files change (`app/templates/dash/tt/`); no Python file but `app/version.py`.
+No order code changed: `orders.py`, `risk.py`, `algo.py`, `bridge_door.py` and `agents/terminal_bridge/` are untouched;
+what the ticket SENDS is built by the same `ticketBody` as before, and the server's preview and rules decide as before.
+
+### 1. THE FAULT: an open ticket kept its symbol when the chart went to another one (`_tt_ticket.js`, `_tt_chart.js`)
+- **What he met:** the ticket open on XAUUSD, the chart taken to silver, silver's 41 and 43 typed as Stop Loss and Take
+  Profit. The ticket priced them as gold: "Stop distance 3482.34 · Risk 6,964.68 USD · 131.20%". **The server refused
+  it** (the 1 % limit, and "For a BUY the take profit must be above 3523.29"). Nothing was sent.
+- **Root cause:** `setSymbol` never told the ticket. Reproduced in a browser on the stand-in before the fix, with the
+  same pattern of numbers; the same run after the fix shows the ticket on the chart's symbol.
+- **The fix:** `setSymbol` calls `ticketFollow()`: an open ticket goes to the chart's symbol, its price fields are
+  EMPTIED (no price of another symbol stays), its volume goes to the new symbol's minimum as on any symbol change.
+  A ticket that is being SENT is not touched; it then says "This ticket is for X. The chart shows Y". Choosing a
+  symbol in the ticket takes the chart to it. A click on the chart never fills another symbol's ticket.
+- **A far level is said aloud:** a Stop Loss or Take Profit more than a fifth of the price away from the entry gets
+  one amber sentence ("... is 98.8% away from the entry ... These fields are PRICES"). It is a sentence, never a
+  refusal by the page. The fifth is this window's choice, not a measured number.
+
+### 2. Stop Loss and Take Profit as a DISTANCE
+- A second box beside each price: the distance from the entry IN PRICE (15 = 15.00 away; not points, not pips).
+  `levelAt` puts it on the right side: a BUY's stop and a SELL's target below the entry, the other two above.
+- A level typed as a distance is worked out again when the side or a pending order's entry changes; a level typed as
+  a price keeps its price and only shows its distance. With no entry known, nothing is worked out.
+- **Limit:** for a MARKET order the price is worked out from the quote of the moment it is typed and does not follow
+  the quote afterwards. The ticket's own calculation and the server's preview show the true distance.
+
+### 3. ZigZag and Fibonacci (`_tt_indicators.js`), both OFF until he switches them on
+- **ZigZag:** one line through the CONFIRMED swings in turn; of two highs with no low between them the higher is kept.
+  Its last point can move to a newer, more extreme swing of the same kind; the points before it never move (tested on
+  every prefix of four random walks).
+- **Fibonacci:** the levels 0.236 to 0.786 of the LAST ZigZag leg, drawn only while the link is live. Arithmetic on
+  two swing prices: nothing says price will turn at one of them.
+- **NOT built, and why:** an automatic ELLIOTT WAVE count ("elite wave"). There is no one agreed rule that gives one
+  count from the bars; a program that prints "wave 3" would be this window's opinion shown as a fact. The ZigZag is the
+  line a person counts waves on. "rej" (rejection): the Sweeps study already marks a bar whose wick goes beyond a
+  swing level and closes back inside; a rejection mark at Support / Resistance needs a written rule first.
+
+### 4. A click on a news circle
+- A click or a tap on a circle opens the events of that bar: time, currency, title, impact, actual, expected,
+  previous, as the calendar holds them. It asks the server for nothing new.
+
+### 5. Market Watch groups (`_tt_panels.js`, `_tt_plan.js`)
+- The rows stand under the BROKER'S OWN folders (the symbol's `path`), each group opens and closes, and a "Groups"
+  button switches the grouping off. No group is invented: a symbol with no folder is under "Other", and with no
+  folder at all the list is flat. The choice is kept in the browser.
+- **NOT SEEN:** what folders his broker gives. Block U25 prints them.
+
+### Tests and the stand-in
+- `tests/test_tt_ticket_5314.py`: 29 tests. Ten deliberate breakages of the new code each made tests fail.
+- Full suite on the lockfile environment: 3891 passed, 50 skipped, 0 failed (715 s), before this one line was written.
+- Browser on the stand-in (real app on the lock packages, real service, a MADE-UP broker): his fault reproduced, then
+  gone; distances on BUY, SELL and a pending order; ZigZag and Fibonacci drawn; a news circle opened by a click
+  (desktop) and by a tap (iPhone 13 profile); groups opened, closed and switched off; 0 console errors.
+- NOT tried: his MetaTrader's bars and folders, a real phone, an order with a distance-typed stop on a real broker.
+
 ## 5.313 — TRADING TERMINAL: the broker's dated contract names (DXY_H7, VIX_F7) · a PLAN study (BUY and SELL with entry, SL, TP and a state) · the note in words · news circles (30 Dec 2026)
 
 **Merged on his word on 30 Dec 2026, 21:06 UTC (pull request 241, merge `0090e61`). On the box since 30 Dec, before 21:18 UTC, by block U24 (his paste: app 5.313, sweeper 5.313, head `0090e61`; his broker lists `DXY_H7` and `VIX_F7`). The page in his browser: NOT SEEN.** Asked by Shyam on 30 Dec 2026, word for word in

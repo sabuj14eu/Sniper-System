@@ -57,7 +57,7 @@
     var d = digitsOf(CH.sym);
     dlgClose(true); ticketOpen({symbol: CH.sym, type: p.side + '_LIMIT', side: p.side});
     $('tk-price').value = fPrice(p.entry, d).replace(/,/g, ''); $('tk-sl').value = fPrice(p.sl, d).replace(/,/g, ''); $('tk-tp').value = fPrice(p.tp1, d).replace(/,/g, '');
-    TK.flow.changed(); tradeLines();
+    ticketLevels(null); TK.flow.changed(); tradeLines();
   }
 
   // ── the calendar's events (read-only route) ────────────────────────────────────────────────────────────────
@@ -88,18 +88,76 @@
   function newsBar(e) { var i = barIndex(e.server); return i == null ? null : Math.floor(i + 1e-9); }
   function newsAt(i) { return newsDrawn().filter(function (e) { return newsBar(e) === i; }); }
   function newsPaint(ctx, w, h) {
+    NEWS.hits = [];
     var by = {}, ts = CH.chart.timeScale(), y0 = h - 12 - (($('srvtime') && $('srvtime').offsetHeight) || 0);   // above the clock line, never under it
     newsDrawn().forEach(function (e) { var i = newsBar(e); if (i != null) (by[i] = by[i] || []).push(e); });
     Object.keys(by).forEach(function (i) {
       var x = ts.logicalToCoordinate(Number(i)), list = by[i]; if (x == null || x < 0 || x > w) return;
       var rank = {high: 0, medium: 1, low: 2};
       list.sort(function (a, b) { return (rank[a.impact] == null ? 3 : rank[a.impact]) - (rank[b.impact] == null ? 3 : rank[b.impact]); });
+      NEWS.hits.push({x: x, top: y0 - (Math.min(list.length, 3) - 1) * 14, bottom: y0, i: Number(i)});
       list.slice(0, 3).forEach(function (e, k) {
         ctx.beginPath(); ctx.arc(x, y0 - k * 14, 5.5, 0, 2 * Math.PI); ctx.fillStyle = IMPACT_COL[e.impact] || GREY; ctx.fill();
         ctx.lineWidth = 1.5; ctx.strokeStyle = '#e2e8f0'; ctx.stroke();
       });
       if (list.length > 3) { ctx.fillStyle = 'rgba(209,212,220,0.8)'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('+' + (list.length - 3), x, y0 - 3 * 14 + 3); ctx.textAlign = 'left'; }
     });
+  }
+  // 5.314: a click (or a tap) on a circle opens the events of that bar. The places are the ones last painted.
+  function newsHit(x, y) {
+    var best = null;
+    (NEWS.hits || []).forEach(function (h) { var dx = Math.abs(x - h.x); if (dx <= 12 && y >= h.top - 12 && y <= h.bottom + 12 && (!best || dx < best.dx)) best = {dx: dx, i: h.i}; });
+    return best ? best.i : null;
+  }
+  function newsClick(x, y) {
+    var i = newsHit(x, y); if (i === null) return false;
+    var list = newsAt(i); if (!list.length) return false;
+    var dg = dlgOpen('News · ' + CH.sym, 'News'), c = newsClock();
+    list.forEach(function (e) {
+      var row = el('div'); row.style.margin = '6px 0'; row.style.whiteSpace = 'normal';
+      var dot = el('span', null, '● '); dot.style.color = IMPACT_COL[e.impact] || GREY; row.appendChild(dot); row.appendChild(el('span', null, newsWords(e))); dg.body.appendChild(row);
+    });
+    var f = el('div', 'fine', 'From the platform\u2019s calendar. Placed on the chart by the clock rule ' + NEWS.data.clock + (c === 'agree' ? ' (a live quote agrees).' : '.') + ' Missing values were not in the feed.'); f.style.whiteSpace = 'normal'; dg.body.appendChild(f);
+    dg.foot.appendChild(btn('Close', 'mini', function () { dlgClose(); }));
+    return true;
+  }
+  // 5.314: THE TICKET. A Stop Loss or Take Profit can be typed as a DISTANCE from the entry, in price (15 = 15.00
+  // away). levelAt gives the price of it: a BUY's stop and a SELL's target are below the entry, the other two above.
+  // null when it cannot be a price (no entry, no side, a distance that is not above 0, a result at or under 0).
+  function levelAt(side, kind, entry, dist, digits) {
+    if (!isNum(entry) || !isNum(dist) || !(entry > 0) || !(dist > 0) || (side !== 'BUY' && side !== 'SELL') || (kind !== 'sl' && kind !== 'tp')) return null;
+    var p = Number(((side === 'BUY') === (kind === 'sl') ? entry - dist : entry + dist).toFixed(digits));
+    return p > 0 ? p : null;
+  }
+  // A level more than a fifth of the price away from the entry is said aloud: it is most often a distance, or another
+  // symbol's price, typed into a PRICE field. It is a sentence on the ticket, never a refusal: the server's rules decide.
+  var FAR_SHARE = 0.2;
+  function levelFar(entry, price) { return isNum(entry) && isNum(price) && entry > 0 && price > 0 && Math.abs(price - entry) / entry > FAR_SHARE; }
+  // 5.314: the Fibonacci levels of the last ZigZag leg, as thin dotted lines. Drawn only from current bars.
+  function fibLines(put) {
+    if (!IND.fib.on || !CH.fib || !linkLive()) return;
+    CH.fib.levels.forEach(function (l, k) { put('fb' + k, l.price, 'rgba(245,158,11,0.8)', 1, 'fib ' + l.r); });
+  }
+  // 5.314: MARKET WATCH GROUPS. The group of a symbol is the BROKER'S OWN folder for it (the symbol's `path`, without
+  // the symbol's name when the path ends in it). No group is invented: a symbol whose folder the broker did not give
+  // is under "Other".
+  function mwGroup(path, sym) {
+    var p = typeof path === 'string' ? path.split(/[\\/]/).filter(function (s) { return s.trim(); }) : [];
+    if (p.length && p[p.length - 1] === sym) p.pop();
+    return p.join(' › ');
+  }
+  // list: the watch list in its own order; pathOf(sym); on: grouping wanted; closed: {group: true}. Gives the rows to
+  // draw, in order: {g, n, closed} for a group's head, {sym, hide} for a symbol. With no folder known at all: flat.
+  function mwOrder(list, pathOf, on, closed) {
+    var names = [], by = {};
+    list.forEach(function (s) { var g = mwGroup(pathOf(s), s); if (!by[g]) { by[g] = []; names.push(g); } by[g].push(s); });
+    if (!on || (names.length === 1 && names[0] === '')) return list.map(function (s) { return {sym: s, hide: false}; });
+    var out = [];
+    names.forEach(function (g) {
+      var name = g || 'Other', shut = !!(closed && closed[name]);
+      out.push({g: name, n: by[g].length, closed: shut}); by[g].forEach(function (s) { out.push({sym: s, hide: shut}); });
+    });
+    return out;
   }
   function newsWords(e) {
     var t = new Date(e.utc * 1000).toISOString(), v = function (name, x) { return x == null || x === '' ? '' : ' · ' + name + ' ' + x; };

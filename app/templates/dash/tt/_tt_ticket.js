@@ -120,14 +120,62 @@
   }
 
   // ── the order ticket ────────────────────────────────────────────────────────────────────────────────────────
-  var TK = {open: false, side: 'BUY', vmode: 'vol', armed: null, flow: null, back: null};
+  var TK = {open: false, side: 'BUY', vmode: 'vol', armed: null, flow: null, back: null, dist: {}};
+  var TK_D = {'tk-sld': 'tk-sl', 'tk-tpd': 'tk-tp'};                   // 5.314: the distance box of each level
+  var TK_HINT = 'Stop Loss and Take Profit are PRICES. Type a price, or a distance in the box beside it';
   var TK_PX = ['tk-price', 'tk-stl', 'tk-sl', 'tk-tp'];
   function ticketIsOpen() { return TK.open; }
   function ticketArmed() { return TK.open && TK.armed && !$('ticket').classList.contains('hide') ? TK.armed : null; }
-  function ticketDisarm() { if (TK.armed) TK.armed.classList.remove('armed'); TK.armed = null; setText($('tk-hint'), 'Click a price field, then click the chart to put that price in it.'); $('tk-hint').className = 'fine'; }
+  function ticketDisarm() { if (TK.armed) TK.armed.classList.remove('armed'); TK.armed = null; setText($('tk-hint'), TK_HINT + (wide.matches ? ', or click a price field and then the chart.' : '.')); $('tk-hint').className = 'fine'; }
   function ticketFill(price) {
     var inp = TK.armed; if (!inp) return;
-    inp.value = price.toFixed(digitsOf($('tk-sym').value)); ticketDisarm(); TK.flow.changed(); tradeLines();
+    if ($('tk-sym').value !== CH.sym) { ticketDisarm(); return; }       // 5.314: the chart's price is never put on another symbol's ticket
+    inp.value = price.toFixed(digitsOf($('tk-sym').value)); ticketDisarm(); ticketLevels(inp.id); TK.flow.changed(); tradeLines();
+  }
+  // 5.314: THE TICKET FOLLOWS THE CHART. An open ticket kept its symbol when the chart went to another one, so the
+  // prices read off the new chart were typed onto the old symbol (his report of 30 Dec: silver's 41 and 43 on a gold
+  // order; the server refused it). A ticket that is being SENT is not touched: it says which symbol it is for.
+  function ticketFollow() {
+    if (!TK.open || !CH.sym) return;
+    if ($('tk-sym').value !== CH.sym && !TK.flow.sending && !TK.flow.frozen) { ticketSymbols(CH.sym); ticketWipe(); ticketDefaults(true); ticketOnState(); TK.flow.changed(); }
+    ticketLevels(null);
+  }
+  function ticketWipe() { ['tk-price', 'tk-stl', 'tk-sl', 'tk-tp', 'tk-sld', 'tk-tpd'].forEach(function (id) { $(id).value = ''; $(id).classList.remove('bad'); }); TK.dist = {}; }
+  function ticketSide() { var t = ticketType(); return t === 'MARKET' ? TK.side : t.split('_')[0]; }
+  // The price a distance is measured from: a pending order's own entry (its limit price when it has two), else the
+  // quote of this moment on the side the order would fill. Not known: null, and nothing is worked out from it.
+  function ticketEntry() {
+    var t = ticketType(), x;
+    if (t !== 'MARKET') x = parseNum($(/STOP_LIMIT/.test(t) ? 'tk-stl' : 'tk-price').value);
+    else { var q = quote($('tk-sym').value); x = q ? (TK.side === 'BUY' ? q.ask : q.bid) : null; }
+    return isNum(x) && x > 0 ? x : null;
+  }
+  // src: the field just changed ('tk-sld', 'tk-tpd', 'tk-sl', 'tk-tp'), or null when the entry or the side changed.
+  // A level typed as a distance is worked out again from the new entry or side; a level typed as a price keeps its
+  // price and only its distance box is rewritten. Then the two sentences of the ticket: far levels, another symbol.
+  function ticketLevels(src) {
+    var e = ticketEntry(), side = ticketSide(), dg = digitsOf($('tk-sym').value);
+    Object.keys(TK_D).forEach(function (did) {
+      var pid = TK_D[did], kind = pid === 'tk-sl' ? 'sl' : 'tp', dbox = $(did), pbox = $(pid);
+      if (src === pid) TK.dist[did] = false;
+      if (src === did) TK.dist[did] = dbox.value.trim() !== '';
+      if (TK.dist[did]) {
+        var d = parseNum(dbox.value), p = levelAt(side, kind, e, d, dg);
+        dbox.classList.toggle('bad', !(isNum(d) && d > 0)); pbox.value = p == null ? '' : p.toFixed(dg);
+      } else {
+        var pv = parseNum(pbox.value); dbox.classList.remove('bad');
+        if (src === did) pbox.value = '';                               // the distance was emptied: the price it gave goes with it
+        else dbox.value = isNum(pv) && pv > 0 && e != null && pv !== e ? Math.abs(pv - e).toFixed(dg) : '';
+      }
+    });
+    var far = [], f = $('tk-far'), o = $('tk-other');
+    [['tk-sl', 'Stop Loss'], ['tk-tp', 'Take Profit']].forEach(function (x) {
+      var v = parseNum($(x[0]).value);
+      if (levelFar(e, v)) far.push(x[1] + ' ' + fPrice(v, dg) + ' is ' + (Math.abs(v - e) / e * 100).toFixed(1) + '% away from the entry ' + fPrice(e, dg));
+    });
+    setText(f, far.length ? far.join(' · ') + '. These fields are PRICES of ' + $('tk-sym').value + '. For a distance, use the box beside the price.' : ''); f.classList.toggle('hide', !far.length);
+    var other = TK.open && CH.sym && $('tk-sym').value && $('tk-sym').value !== CH.sym;
+    setText(o, other ? 'This ticket is for ' + $('tk-sym').value + '. The chart shows ' + CH.sym + ': its prices are not this ticket\u2019s.' : ''); o.classList.toggle('hide', !other);
   }
   function ticketType() { return $('tk-type').value; }
   function ticketLayout() {
@@ -183,8 +231,8 @@
     if (!TK.open) TK.back = document.activeElement;
     TK.open = true; $('ticket').classList.remove('hide'); popsClose();
     ticketSymbols(sym); $('tk-type').value = o.type || 'MARKET'; if (o.side) TK.side = o.side;
-    ['tk-price', 'tk-stl', 'tk-sl', 'tk-tp'].forEach(function (id) { $(id).value = ''; $(id).classList.remove('bad'); });
-    ticketDefaults(false); ticketDisarm(); ticketLayout(); TK.flow.reset(); ticketOnState(); TK.flow.changed(); tradeLines();
+    ticketWipe();
+    ticketDefaults(false); ticketDisarm(); ticketLayout(); TK.flow.reset(); ticketOnState(); ticketLevels(null); TK.flow.changed(); tradeLines();
     if (wide.matches) { try { $(TK.vmode === 'vol' ? 'tk-vol' : 'tk-risk').focus(); } catch (e) {} }
   }
   // Defaults come from the broker's own rules and the account's risk settings; a number this page does not know stays empty.
@@ -213,17 +261,18 @@
     FLOWS.push(TK.flow);
     $('tk-submit').addEventListener('click', function () { TK.flow.submit(); });
     $('tk-close').addEventListener('click', function () { ticketClose(); });
-    ['tk-vol', 'tk-risk', 'tk-price', 'tk-stl', 'tk-sl', 'tk-tp', 'tk-expmin', 'tk-dev'].forEach(function (id) {
-      $(id).addEventListener('input', function () { TK.flow.changed(); tradeLines(); });
+    ['tk-vol', 'tk-risk', 'tk-price', 'tk-stl', 'tk-sl', 'tk-tp', 'tk-sld', 'tk-tpd', 'tk-expmin', 'tk-dev'].forEach(function (id) {
+      $(id).addEventListener('input', function () { if (TK_D[id] || TK_PX.indexOf(id) >= 0) ticketLevels(TK_D[id] || id === 'tk-sl' || id === 'tk-tp' ? id : null); TK.flow.changed(); tradeLines(); });
       $(id).addEventListener('focus', function () {
         ticketDisarm();
         if (TK_PX.indexOf(id) >= 0 && wide.matches) { TK.armed = $(id); TK.armed.classList.add('armed'); setText($('tk-hint'), 'Now click the chart to set the ' + $(id).dataset.px + ' price (or type it).'); $('tk-hint').className = 'fine amber'; }
       });
     });
-    $('tk-type').addEventListener('change', function () { ticketLayout(); TK.flow.changed(); tradeLines(); });
+    $('tk-type').addEventListener('change', function () { ticketLayout(); ticketLevels(null); TK.flow.changed(); tradeLines(); });
     $('tk-exp').addEventListener('change', function () { ticketLayout(); TK.flow.changed(); });
-    $('tk-sym').addEventListener('change', function () { ['tk-price', 'tk-stl', 'tk-sl', 'tk-tp'].forEach(function (id) { $(id).value = ''; }); ticketDefaults(true); ticketOnState(); TK.flow.changed(); tradeLines(); });
-    document.querySelectorAll('#tk-side button').forEach(function (b) { b.addEventListener('click', function () { TK.side = b.dataset.side; ticketLayout(); TK.flow.changed(); tradeLines(); }); });
+    // 5.314: one symbol on the page. Choosing a symbol in the ticket takes the chart to it too.
+    $('tk-sym').addEventListener('change', function () { ticketWipe(); ticketDefaults(true); ticketOnState(); if ($('tk-sym').value && $('tk-sym').value !== CH.sym) setSymbol($('tk-sym').value); ticketLevels(null); TK.flow.changed(); tradeLines(); });
+    document.querySelectorAll('#tk-side button').forEach(function (b) { b.addEventListener('click', function () { TK.side = b.dataset.side; ticketLayout(); ticketLevels(null); TK.flow.changed(); tradeLines(); }); });
     document.querySelectorAll('#tk-vmode button').forEach(function (b) { b.addEventListener('click', function () { TK.vmode = b.dataset.m; ticketDefaults(false); ticketLayout(); TK.flow.changed(); }); });
     $('tk-vdn').addEventListener('click', function () { ticketStep(-1); }); $('tk-vup').addEventListener('click', function () { ticketStep(1); });
     ticketLayout();

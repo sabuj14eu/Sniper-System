@@ -53,6 +53,7 @@
     $('q-new').addEventListener('click', function () { ticketOpen({type: 'MARKET'}); });
     $('mw-toggle').addEventListener('click', function () { mwShow($('mw').classList.contains('shut')); });
     $('mw-close').addEventListener('click', function () { mwShow(false); });
+    $('mw-grp').addEventListener('click', function () { UI.mwg = UI.mwg === false; keepUI(); watchRender(); });   // 5.314: groups on or off
     if (!wide.matches || !UI.mw) $('mw').classList.add('shut');
     if (wide.addEventListener) wide.addEventListener('change', function () { $('mw').classList.toggle('shut', !wide.matches || !UI.mw); mview('chart'); });
     Array.prototype.forEach.call($('mnav').children, function (b) { b.addEventListener('click', function () { mview(b.getAttribute('data-mv')); }); });
@@ -181,7 +182,7 @@
   }
 
   // ── Market Watch ────────────────────────────────────────────────────────────────────────────────────────────
-  var MW = {rows: {}, last: {}, head: null, busy: false};
+  var MW = {rows: {}, last: {}, groups: {}, head: null, busy: false};
   function watchSet(list) {
     if (MW.busy || A.id == null) return;
     MW.busy = true; var msg = $('mw-msg'); msg.classList.add('hide');
@@ -208,7 +209,8 @@
     var qa = ST && isNum(ST.quotes_age_s) ? ST.quotes_age_s : null;
     setText($('mw-as'), ST && qa != null && (qa > 5 || !linkLive()) ? 'quotes as of ' + fAge(qa + (POLL.okAt != null ? (now() - POLL.okAt) / 1000 : 0)) + ' ago' : '');
     box.classList.toggle('asof', !!ST && !linkLive());                 // not live: the quotes are dimmed, with their age in the head
-    var seen = {};
+    var seen = {}, grp = UI.mwg !== false, gb = $('mw-grp');
+    if (gb) { gb.classList.toggle('on', grp); gb.setAttribute('aria-pressed', grp ? 'true' : 'false'); }
     list.forEach(function (sym, idx) {
       seen[sym] = 1; var r = MW.rows[sym];
       if (!r) {
@@ -233,8 +235,25 @@
       setCls(r.dot, 'dot' + (!isNum(ag) ? '' : old ? ' old' : ' ok')); setText(r.at, !isNum(ag) ? '—' : old ? 'stale ' + fAge(ag) : fAge(ag)); setCls(r.age, 'age' + (old ? ' amber' : !isNum(ag) ? ' dim' : ''));
       r.age.title = !isNum(ag) ? 'the age of this quote is not known' : old ? 'older than the ' + maxAge + ' s this account allows for an order' : 'the bridge saw this quote change ' + fAge(ag) + ' ago';
       r.el.classList.toggle('cur', sym === CH.sym);
-      if (box.children[idx + 2] !== r.el) box.insertBefore(r.el, box.children[idx + 2] || null);
     });
     Object.keys(MW.rows).forEach(function (s) { if (!seen[s]) { MW.rows[s].el.remove(); delete MW.rows[s]; delete MW.last[s]; } });
+    // 5.314: the rows in their order, under the broker's own folders when grouping is on (mwOrder, _tt_plan.js)
+    var used = {}, k = 0;
+    mwOrder(list, function (s) { var sp = spec(s); return sp ? sp.path : null; }, grp, UI.mwc || {}).forEach(function (it) {
+      var e;
+      if (it.sym) { e = MW.rows[it.sym].el; e.classList.toggle('hide', it.hide); }
+      else {
+        var g = MW.groups[it.g];
+        if (!g) {
+          g = MW.groups[it.g] = {el: el('div', 'mwr mwg')}; g.el.tabIndex = 0; g.el.setAttribute('role', 'button');
+          var flip = function () { UI.mwc = UI.mwc || {}; UI.mwc[it.g] = !UI.mwc[it.g]; keepUI(); watchRender(); };
+          g.el.addEventListener('click', flip); g.el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') flip(); });
+        }
+        used[it.g] = 1; e = g.el; setText(e, (it.closed ? '▸ ' : '▾ ') + it.g + ' (' + it.n + ')'); e.setAttribute('aria-expanded', it.closed ? 'false' : 'true');
+      }
+      if (box.children[k + 2] !== e) box.insertBefore(e, box.children[k + 2] || null);
+      k++;
+    });
+    Object.keys(MW.groups).forEach(function (g) { if (!used[g]) { MW.groups[g].el.remove(); delete MW.groups[g]; } });
   }
 {% endraw %}

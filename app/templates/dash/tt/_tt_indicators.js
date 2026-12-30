@@ -139,6 +139,28 @@
       flush();
       return out;
     },
+    // ZIGZAG (5.314): the swings of `structure`, in turn. Of two highs with no low between them the higher is kept (of
+    // two lows the lower), so the LAST point can still move to a newer, more extreme swing of its own kind; every point
+    // before the last is final. A bar that is both a swing high and a swing low counts as the high.
+    zigzag: function (swings) {
+      var out = [];
+      (swings || []).slice().sort(function (a, c) { return a.i - c.i || (a.hi ? -1 : 1); }).forEach(function (w) {
+        var last = out[out.length - 1], p = {i: w.i, time: w.time, hi: w.hi, price: w.price};
+        if (!last) { out.push(p); return; }
+        if (last.hi === w.hi) { if (w.hi ? w.price > last.price : w.price < last.price) out[out.length - 1] = p; return; }
+        if (w.i === last.i) return;
+        out.push(p);
+      });
+      return out;
+    },
+    // FIBONACCI (5.314): the retracement levels of the LAST ZigZag leg, from its end (0) back to its start (1).
+    fib: function (zz) {
+      if (!zz || zz.length < 2) return null;
+      var a = zz[zz.length - 2], b = zz[zz.length - 1];
+      if (!(a.price !== b.price)) return null;
+      return {from: a, to: b, up: b.price > a.price,
+              levels: [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1].map(function (r) { return {r: r, price: b.price + r * (a.price - b.price)}; })};
+    },
     // THE PLAN (5.313), on CLOSED bars only: one BUY plan and one SELL plan, by fixed rules. It is DISPLAY: nothing
     // here sends, sizes or decides an order, and nothing here has been tested on results. STUDY_DEFS.plan says in
     // words what this computes: the two must agree. k = {sl, tp1, tp2}, distances in ATR(14).
@@ -206,6 +228,8 @@
     fvg: 'Fair value gap: three closed bars in a row where the low of the third is above the high of the first (bullish) or the high of the third is below the low of the first (bearish). The box is the gap between them. Only gaps no later bar has traded all the way through are drawn.',
     ob: 'Order block (simple): for every BOS / CHoCH, the last candle that closed against the break, at most 20 bars before the breaking bar; the box is that candle\'s high and low. It is removed when a later bar closes through its far side.',
     lq: 'Liquidity sweep: the first bar whose wick goes beyond the newest swing high or low and which CLOSES back inside it (a close beyond is a break, not a sweep).',
+    zz: 'ZigZag: one line through the swing highs and lows above (width {n}), in turn. Of two swing highs with no swing low between them the higher is kept; of two lows the lower. Every point is a CONFIRMED swing, so the line ends {n} bars or more before the newest bar. Its last point can still move to a newer, more extreme swing of the same kind; the points before it never move.',
+    fib: 'Fibonacci: the retracement levels 0.236, 0.382, 0.5, 0.618 and 0.786 of the LAST ZigZag leg, measured from the end of the leg (0) back to its start (1). The levels move when a new swing is confirmed. They are arithmetic on two swing prices: nothing here says price will turn at one of them.',
     plan: 'Plan: two conditional plans, never an order. The side of the last BOS / CHoCH is CONFIRMED by that closed bar: entry at the broken level (a retest), stop {sl} x ATR(14) beyond it, targets {tp1} and {tp2} x ATR(14), all fixed at the breaking bar. After that the bars only move its state: CONFIRMED (no retest yet), IN PLAY (price came back to the entry), TP1, TP2, STOPPED, or MISSED (the first target was reached with no retest). A bar that touches the stop and a target counts as the stop; in the bar of the retest no target is counted. The other side WAITS for a bar to CLOSE beyond the newest swing high (BUY) or swing low (SELL) that no bar has closed beyond; a wick is not enough. A waiting plan\'s numbers are a preview with the newest ATR and change until the break fixes them. Fixed rules, no AI. UNTESTED: nobody has counted whether these plans win.',
     news: 'News: the events the platform\'s calendar holds for this asset, drawn as a circle under the bar of their time (red: high impact, orange: medium, grey: low). The calendar is in UTC and the chart is in the broker\'s clock: an event is placed by the rule "New York + 7 hours", and only for a broker that rule was measured on. An event that is still to come is placed by counting bars from the last one, so a market break in between puts it too far right; its exact time is in the note. No circle does not mean no news: when the calendar holds nothing after now, what is coming is UNKNOWN.',
     sr: 'Support / resistance: the swing highs and lows above (width {n}), grouped when the next one is within 0.3 x ATR(14) of the one before it. One swing: weak. Two: normal. Three or more: strong. A level below the close of the last closed bar is support, above it resistance. Up to 8 are drawn: most touches first, then nearest to the price. THESE LEVELS CAN CHANGE LATER: a new swing can join a level or merge two, the ATR moves the distance, and a level changes side when price closes through it.'
