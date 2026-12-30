@@ -1,0 +1,117 @@
+# HANDOFF — the window of 29-30 Dec 2026 (Trading Terminal: 5.309, 5.310, the first account, the first order attempt)
+
+Written 2026-12-30 16:19 UTC. His words: "Ok then make handsoff sir and write for new window."
+Read first: `docs/START_HERE.md`, the first section of `docs/OPEN_ITEMS.md`, `docs/TRADING_TERMINAL_GUARD.md`. Then
+this page. Every line here has its paste in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md` (search the block's name).
+A document says what was true when it was written: begin with the read-only block S0 and read the paste back.
+
+## 1. What he asked in this window, in his words
+
+- "then show all account information to signalmash and then can trade from signalmash." His reason: he watches
+  SignalMesh all day and his own computer's MetaTrader sometimes freezes.
+- "I do not know so make what is better professional and no error sir."
+- "if windows vps restarts then this service will auto start next time this also need to solve"
+- "if you update USTEC then can update. before i think automatic come all signalmash asset here."
+- "need to fix this cmd will run inside system do not need to cmd screen in deshktop."
+- Direction, NOT built, each needs his word: the account inside the MAIN Terminal ("that is our target"); his REAL
+  account; a menu of strategies with Algo ON/OFF each; chart candles from the platform's own candle store.
+
+## 2. Where it stands (30 Dec 2026, 16:00 UTC)
+
+- **Linux box `vmi3221804`: 5.310**, head `45ee8f7` (U21, his paste of about 14:35 UTC). Page switch
+  `trading_terminal` ON. **Order sending `trading_terminal_execution` ON, by HIS OWN click of 30 Dec**, before R6.
+  `CLAUDE.md` still says it stays OFF until R6: the law and the box disagree, and both are his. Touch neither.
+- **Windows box `VMI3230873`:** `C:\SignalMeshTerminal\bridge` holds `tt_bridge_core.py` of 5.310 (service v1.0.1,
+  sha256 `024bb9ae973f…`), `tt_bridge.py` of 5.309 (`01aad078bee7…`), three files of 5.308. **The service runs from
+  the scheduled task `SignalMesh TT Bridge` (at logon of Administrator, 30 s wait), behind a hidden window**
+  (W-TT22). Its words are in `logs\supervisor.log` and `logs\worker_1.log`. One account: 52901228, DEMO, the v18
+  bot's own. Connected 15:42:42 UTC.
+- **The page** shows balance, quotes, chart bars, and deals from 30 Dec on. The Market Watch follows the platform's
+  assets by the broker's names (28 names; `USTEC` for `US100`). Five assets have no known name at this broker:
+  DXY, US02Y, US10Y, UST10Y, VIX.
+- **Pull requests:** 237 (5.309) and 238 (5.310) merged on his word. **239 is a DRAFT, documents only** (the
+  record after 5.310 and this page); it waits for his "merge"; no box needs it.
+
+## 3. What was SEEN, and what was NOT
+
+SEEN on his boxes: the first real login (29 Dec, R1 to R5 and R8); the service connected for 8.5 hours beside the
+v18 bot on one login; a trade made by hand arrived on the page with the right numbers; the service coming back by
+its task after a restart nobody planned; the service starting hidden and connecting in 20 s.
+
+NOT SEEN, and nobody may call it done:
+- **An order passing the check on a real MetaTrader.** His first try (30 Dec) was refused by our own service:
+  `(-2, 'Unnamed arguments not allowed')`. Fixed in 5.310 and proven against a stand-in only. Four attempts are in
+  `tt_commands`, all from before the fix reached the Windows box. What the broker answers after the check
+  (filling mode, stops, volume) has never been seen.
+- **R6** (`tt_accept.py --orders` on a demo account of its own) and **R7** (a live account, read-only): NOT RUN.
+- Whether a black window is really gone from his desktop: he wrote "open suceccfully maybe".
+- Which logon started the task after the restart: the automatic one, or his remote-desktop login. If it was his,
+  the service waits for a person after every restart. A read-only look at the task's history would tell.
+- A polite stop of the hidden service. NOT BUILT: Task Scheduler's End stops it hard.
+- History from before our MetaTrader copy's first login: the broker gives that copy none. Why: NOT KNOWN.
+
+## 4. The next steps (each needs his own word)
+
+1. His first order from the page that reaches the broker: read the page's words and the service's log. Smallest
+   volume. It is the v18 bot's account: a hand order there mixes with the bot's trades.
+2. R6 on a NEW demo account of its own. Never ask for its login or password in chat: the tool asks in his window.
+3. Then, on his word: the TRADE button of the main Terminal (DESKTOPINTERFACE draft 83, another window's).
+4. Later, his decisions: pin `fastapi` (each build takes a newer one: 0.170.6 on 30 Dec, the suite ran on
+   0.170.3); a stop for the hidden service; names for the five assets; the worker's false word "pip install
+   MetaTrader5" on any failed import; `ping_last`; the clock offset's second witness.
+
+## 5. Things that happened on 30 Dec and are NOT explained
+
+- **Both machines stopped by themselves.** Linux at about 12:17 UTC, a minute into U21's build: the system log
+  simply ends, no shutdown record, no memory-killer or kernel line (S2). Windows was up again at 13:37:34 UTC
+  and he did not restart it. Both have host names of the form `vmi...`. It points to the provider; that is a
+  pointer, not a finding. Only he can read the provider's panel.
+- **The Linux machine holds everything:** this platform, the v18 brain, the v7 bot, the main Terminal, `care`,
+  `taksunuspa`, `lokaldowoz`, `balispa`. A build there is not free, and a stop there stops all of it. An hour
+  after the stop it stood at load 6 on 6 processors; why was not found.
+
+## 6. Mistakes of this window, and what a next window will trip on
+
+- **Two faults reached his box because the made-up MetaTrader is too kind.** The worker stood still for ever in
+  `import numpy` (a thread reading STDIN on Windows; 5.309). Every order was refused by the check (an EMPTY
+  keywords dictionary handed to `order_check`; 5.310). Both passed every test. A fake written in Python cannot
+  show what a real built-in function or a real Windows pipe does: the tests of 5.309 and 5.310 use the real thing
+  (`PeekNamedPipe` by injection; a built-in made with `ctypes`). Expect a third of this kind at the first order.
+- The first draft of 5.310 imported the module that reads the live chart feed (a guard test caught it) and
+  dropped a default symbol in silence (found on re-reading). Read your own diff before the long suite.
+- W-TT22 was handed before it was filed, and S1, S2 and four pastes were filed two hours late. He was told.
+- A number in a filed paste was once typed wrong (TT-L1; put right before the commit). Take a paste from the
+  session's transcript by a script; never type it again.
+- "About half an hour" was said for 5.310; it took more than an hour. Do not promise a time.
+- **The service has no window now.** A block of the form of W-TT18 or W-TT21 (`python tt_bridge.py run` in the
+  window) would start a SECOND service beside the task's. Start it only with its task. Every block refuses
+  while a service process runs; keep that.
+- **`pythonw.exe` is not a way to hide it:** the worker's log lines would go into the pipe that carries its
+  status. A Windows service is not a way either until a MetaTrader without a desktop has been tried.
+- A file for the Windows box changes only with a release, and reaches it only from `/downloads/` when three
+  hashes agree. To put one in place the service must be stopped first, by him, in Task Scheduler.
+- Both boxes' clocks are UTC+1. The service's log lines and `journalctl` are in that clock; blocks print UTC.
+- The three state pages are full to the byte (START_HERE 16000, OPEN TODAY 70000, the guard 7000). To add a
+  sentence, take one out.
+- The full suite takes 10 to 11 minutes, one process, before every commit. The harness subscribes to each new
+  pull request by itself: unsubscribe after every push. GitHub Actions do not run (billing, his side).
+- The stand-ins were in this window's scratch folder and are gone: fake `docker`, `git`, `sleep`, `df` on the
+  PATH with the real app on a sqlite file for U blocks; PowerShell 7 with made-up cmdlets (process list, fetch,
+  scheduled task) for W-TT blocks. Each block's own section in the record says what was tried and what was not.
+
+## 6b. After this page was written, the same day: 5.311 (a DRAFT, the page only)
+
+He sent a list (times, BOS / CHoCH, swings, gaps, sweeps, timeframes, live price), "here not show supoort registent
+indicator" and "screen sometime dancing", with a screenshot of the Trading Terminal page. Done in 5.311, not merged:
+the passing notices no longer push the page (reproduced in a browser, then 0 shifts); a Support / Resistance study;
+three clocks under the chart; the studies checked on real candles of another market (no repainting in 35,652 chart
+states). **TT-L2 (read-only) ran on his box at 17:05 UTC:** the broker's clock is UTC + 2 h (26 quotes; and 3992 of 3992
+bars equal the platform's candles at that shift only); timeframes agree, 1333 of 1333. Not seen: the live quote
+against MetaTrader's window; 5.311 on his box. CHANGELOG 5.311 says what the studies do not have.
+
+## 7. How he works (the short form; `docs/START_HERE.md` has his words)
+
+One paste per step. Name the box. One physical line. Say what correct output looks like and what the command
+hides. Read every paste back. NOT SEEN and NOT KNOWN are answers. Short messages: "why write lot here sir". Merge
+only when he writes "merge". No subscription, no check-in. Never a password, a token or the Windows box's
+address in chat or in a file. Nothing restarts, stops or deletes without his word.

@@ -1,3 +1,74 @@
+## 5.311 — TRADING TERMINAL, the page only: the screen no longer jumps, Support / Resistance, three clocks under the chart; the structure studies checked on real candles (30 Dec 2026)
+
+**MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting, no switch. **No file of the Windows box
+changes** (the five served files keep their sha256). No order code is touched: four template files of the page and
+one new test file. **A DRAFT when this was written: not merged, not on any box.**
+
+His words (30 Dec 2026, with a screenshot of the page): verify broker time, browser time, candle timestamps and the
+latest closed bar; BOS / CHoCH, swings without repainting, FVG, liquidity sweeps, the chart when switching
+timeframes, live price against the broker; "need to final also here not show supoort registent indicator"; "Also
+screen sometime dancing".
+
+### 1. The screen jumped (`terminal.html`, `_tt_panels.js`)
+
+**SYMPTOM:** "screen sometime dancing". **REPRODUCED** in a real browser on the stand-in (the real app, the real
+service, a made-up MetaTrader; his indicators on): when the link went STALE the notice "Link to the broker is STALE"
+came in as a NEW LINE above the toolbar. Everything below moved down 27 pixels, the chart was made 28 pixels lower
+and drew itself again, and the link pill grew from "LIVE" to "STALE 21 s" and pushed the buttons beside it 5 pixels.
+It all moved back when the link was live again. **ROOT CAUSE:** two notices that come and go by themselves (`b-link`:
+link stale / offline, and with order sending ON also "Orders cannot be sent: …"; `b-net`: no answer from the server
+for 4 s) were lines of their own in the page's column. **WHY NO TEST SAW IT:** no test opens the page in a browser
+and waits. **FIX:** both are drawn OVER the statistics line (`#statrow`), in its place and height; the sentence is
+cut to one line and is whole in its tooltip; the pill keeps 104 pixels. The three states that change only on a
+decision (emergency stop, SIMULATED, order sending off) keep their own lines. **PROOF:** the same run after the
+change: 0 layout shifts, and the chart, the toolbar and the pill did not move by one pixel while the link went stale.
+**RISK:** while a notice shows, the 30-day statistics line is covered. **NOT PROVEN: that this was the only thing
+that moved on HIS screen.** Not looked at: a stale chip in the Market Watch's AGE column, and a spread of four digits
+that is cut in that table.
+
+### 2. Support / Resistance was not on this page (`_tt_indicators.js`, `_tt_chart.js`)
+
+A new study in the Indicators menu, OFF until ticked: the swing highs and lows of the Swing study, grouped when the
+next is within 0.3 x ATR(14) of the one before; 1 swing weak, 2 normal, 3 or more strong; below the close of the
+last closed bar support, above it resistance; up to 8 drawn, most touches first, then nearest to the price. **It is
+said on the chart and in the menu that these levels CAN CHANGE LATER** (a new swing joins or merges groups, the ATR
+moves the distance, a level changes side when price closes through it): unlike a swing or a break, this is not a
+no-repaint study and it does not pretend to be. Closed bars only: the forming bar moves nothing (tested).
+Untested as a signal, display only, like every study of this page.
+
+### 3. The clock (`_tt_chart.js`)
+
+**What he saw:** the chart's time is not his clock. **Why:** the time axis is the BROKER'S clock, unchanged, as in
+MetaTrader; the corner said "server time" and nothing else. **Change:** the corner now prints three clocks side by
+side: the time of the newest quote of the account (broker's clock), UTC, and this computer. **Nothing is inferred and
+no offset is stored or applied** (one quote cannot tell a clock from an old quote; CLAUDE.md, two witnesses). What
+the broker's clock IS on his account is measured by block TT-L2 on the box, not by this page.
+**Found, not changed:** the newest bar is always called "forming" and left out of the studies, also when the market
+is shut and it is in truth closed. That is one bar late, never one bar early.
+
+### 4. The structure studies, checked (no code of them changed)
+
+On REAL candles (public Binance klines: BTCUSDT, ETHUSDT, PAXGUSDT on 5m, 15m, 1h, 4h; 12 files of 1000 bars; NOT
+his broker's bars), with the page's own code run by node:
+- **against an independent reading** of the printed definitions, at swing widths 2, 3, 5, 10: 0 differences (at
+  width 3: 2279 swings, 837 BOS / CHoCH, 525 sweeps, 2725 gaps, 837 order blocks).
+- **no repainting:** every prefix of every file (35,652 chart states): nothing drawn ever vanished or changed, every
+  new mark was made by the one bar that had just closed, no gap went back to unfilled, and a wildly changed forming
+  bar changed nothing. The checker was shown a broken copy first (forming bar counted as closed) and caught it.
+- **What this page's studies do NOT have** (he asked "mitigation and invalidation"): a gap is drawn until a bar
+  trades all the way through it, then it is gone; "partly filled" is not shown and there is no invalidation by a
+  close. A sweep is the FIRST wick beyond the newest swing only. The main Terminal's own study (smc-v1, another
+  repository) has the fuller states. Not changed here: a new definition is a decision.
+`tests/test_tt_view_5311.py` (11 tests) runs the page's code by node on bars with known answers and on every prefix
+of a random walk; 9 of the 11 fail on the page as it was.
+
+**ON HIS BOX, block TT-L2 (read-only), 30 Dec 2026 17:05 UTC, the box on 5.310:** the broker's clock is UTC + 2 h by
+26 quotes that agree, and by a second witness: 3992 of 3992 of the broker's bars equal the platform's own candles at
++ 2 h and at no other shift (on H4, back to September: 249 at + 3 h, the summer hour). Bars: on the grid, in order,
+no impossible high or low. Timeframes against each other: 1333 of 1333 equal (XAGUSD, seven timeframes).
+**NOT SEEN:** the live bid and ask against MetaTrader's window in the same second; 5.311 itself on his box. The
+paste, its read-back and the block's own four faults are in the blocks record.
+
 ## 5.310 — TRADING TERMINAL: the first order on a real MetaTrader was refused by the check itself, fixed (the Windows service); the Market Watch speaks the broker's names (30 Dec 2026)
 
 **MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting, no switch. **ONE file of the Windows box

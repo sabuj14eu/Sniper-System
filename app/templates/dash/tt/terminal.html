@@ -56,6 +56,7 @@
   .tag { font-size: 10.5px; font-weight: 700; letter-spacing: .5px; padding: 2px 6px; border-radius: 3px; border: 1px solid var(--line); white-space: nowrap; }
   .tag.demo { color: var(--up); border-color: var(--up); } .tag.real { color: #fff; background: #b91c1c; border-color: #ef4444; } .tag.unk { color: var(--amber); border-color: var(--amber); }
   .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; min-width: 74px; justify-content: center; }
+  #link-pill { min-width: 104px; }   /* 5.311: LIVE and STALE 12 s take the same room, so the bar beside it stands still */
   .pill.live { color: var(--up); border-color: var(--up); } .pill.stale { color: var(--amber); border-color: var(--amber); } .pill.off { color: var(--down); border-color: var(--down); } .pill.none { color: var(--dim); }
   #algo-btn { height: 30px; min-width: 96px; font-weight: 700; letter-spacing: .4px; border-radius: 5px; background: #20242e; color: #aab1c0; border-color: #3a4152; }
   #algo-btn.is-on { background: #0f5132; border-color: #22c55e; color: #eafff2; }
@@ -77,6 +78,11 @@
   .ac b { font-weight: 600; font-size: 12.5px; min-width: 76px; }
   #stats { flex: none; font-size: 11px; color: var(--dim); padding: 3px 8px; border-bottom: 1px solid var(--line); background: var(--bg); overflow-x: auto; scrollbar-width: none; white-space: nowrap; min-height: 22px; } #stats b { color: var(--ink); font-weight: 600; }
   #stats::-webkit-scrollbar { display: none; }
+  /* 5.311: a notice that comes and goes (link stale, no answer) is drawn OVER the statistics line, in the same place and
+     height, so nothing below it moves. One line; the whole sentence is in its tooltip. */
+  #statrow { position: relative; flex: none; }
+  #statrow > .bn { position: absolute; inset: 0; z-index: 4; display: block; padding: 0 10px; line-height: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #statrow > .bn-net { background: #2b1111; color: #fecaca; z-index: 5; }
 
   /* ── work area ── */
   #work { flex: 1; min-height: 0; display: flex; position: relative; }
@@ -219,8 +225,6 @@
 <div class="bn bn-emg hide" id="b-emg" role="alert"><div>EMERGENCY STOP IS ON — no new order can be placed. Closing, cancelling and changing stops still work. <span id="b-emg-why"></span></div><button type="button" id="b-emg-release">Release</button></div>
 <div class="bn bn-sim hide" id="b-sim">SIMULATED BROKER — these prices and this account are made up. Not a market.</div>
 <div class="bn bn-exec hide" id="b-exec">Order sending is switched off on this server. You can watch; nothing can be placed.</div>
-<div class="bn bn-net hide" id="b-net" role="status"></div>
-<div class="bn bn-link hide" id="b-link" role="status"></div>
 
 <header id="tb">
   <div class="tb-row" id="tb1">
@@ -276,7 +280,9 @@
   <span class="ac"><i id="ac-day-l">Today P/L</i><b class="v" id="ac-day">—</b></span>
   <span class="ac"><i>As of</i><b class="v" id="ac-age" style="min-width:48px">—</b></span>
 </div>
-<div id="stats" title="closed trades of this account, from the broker's own deal history"></div>
+<div id="statrow"><div id="stats" title="closed trades of this account, from the broker's own deal history"></div>
+<div class="bn bn-net hide" id="b-net" role="status"></div>
+<div class="bn bn-link hide" id="b-link" role="status"></div></div>
 
 <div id="work">
   <aside id="mw" aria-label="Market Watch">

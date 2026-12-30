@@ -177,5 +177,12 @@ dictionary beside the request, and the package refuses that (read from its own p
 on his MetaTrader: NOT RUN.** R6 stays NOT RUN: one order from the page is not the complete lifecycle on an account
 of its own.
 
+**30 Dec 2026, 15:42 UTC, the service v1.0.1 (the fix) on the box, started by its task behind a hidden window
+(W-TT22):** `SignalMesh TT bridge 1.0.1 starting`, `key confirmed`, `account 1: connected` 20 seconds later, read from
+its log files. **Auto start SEEN that day:** Windows restarted by itself (up again 13:37:34 UTC; he did not restart
+it) and the task brought the service back at 13:45:53 UTC. Which logon started it, the automatic one or his
+remote-desktop login: NOT KNOWN. NOT SEEN: an order passing the check; a polite stop without a window (NOT BUILT:
+Task Scheduler's End stops it hard).
+
 **5.307** holds the fixes named above (the marker last, MetaEditor ended, the journal in R3, a control character in a
 password). They are tested on simulated locks and a simulated journal only; on Windows they are NOT RUN.

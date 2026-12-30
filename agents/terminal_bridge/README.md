@@ -179,6 +179,8 @@ two accounts side by side are not in it. Tests: `python -m pytest tests/test_tt_
     reading STDIN, made every worker stand still for ever in `import numpy`; since 5.309 it asks with
     `PeekNamedPipe`. Seen on the box, 30 Dec 2026: the watcher alone, then a worker that connected in 14 s. Its stop: NOT SEEN.)
 13. Running as a service at all: a terminal started from a service has no desktop. Run it in a console first.
+    (On his box since 30 Dec 2026: a scheduled task at logon, `powershell -WindowStyle Hidden` in front of
+    `python tt_bridge.py run`; seen to connect. `pythonw.exe` is NOT a way: the worker's log would go into its status pipe.)
 14. An order passing `order_check`. The first order ever tried on a real MetaTrader (30 Dec 2026) was refused by
     the check itself: (-2, 'Unnamed arguments not allowed'). The package takes the request unnamed OR by names, and
     refuses an unnamed request that comes with a keywords dictionary, an EMPTY one too; `_safe` handed one over.
