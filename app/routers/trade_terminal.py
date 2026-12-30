@@ -26,7 +26,7 @@ from app.deps import current_user
 from app.models.tt import TTAccount, TTBars, TTBridge, TTCommand, TTState, TTStrategy
 from app.models.user import User
 from app.services.audit import audit
-from app.services.tt import algo, bridge_door, core, history, orders, risk as risk_mod, watch as watch_mod
+from app.services.tt import algo, bridge_door, core, history, news as tt_news, orders, risk as risk_mod, watch as watch_mod
 from app.templating import templates
 from app.version import VERSION
 
@@ -239,6 +239,20 @@ def stats_json(request: Request, user: User = Depends(current_user), db: Session
     if acc is None:
         return _j({"detail": "not your account"}, 403)
     return _j(history.stats(db, acc, _days(request.query_params.get("days") or 90)))
+
+
+@router.get(PREFIX + "/news.json")
+def news_json(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """5.313 — the calendar's events for the symbol on the chart. Read-only: the platform's own table."""
+    if not core.flags(db)["module"]:
+        return _off()
+    acc = core.user_account(db, user, request.query_params.get("account"))
+    if acc is None:
+        return _j({"detail": "not your account"}, 403)
+    symbol = (request.query_params.get("symbol") or "").strip()[:32]
+    if not symbol:
+        return _j({"detail": "no symbol"}, 400)
+    return _j(tt_news.for_symbol(db, acc, symbol))
 
 
 @router.get(PREFIX + "/servers.json")

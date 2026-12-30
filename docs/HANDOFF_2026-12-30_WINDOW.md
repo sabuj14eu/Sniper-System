@@ -141,6 +141,21 @@ He asked for seven things "before merging". What is true of each is the table in
   (structure by timeframe, levels, two conditional set-ups, "wait for a 15-minute close above …" shown as a state).
   No LLM may write it (law): fixed rules over numbers the Terminal already computes. Filed in the blocks record.
 
+## 6e. After 5.312 was on the box: 5.313 (a DRAFT when this was written; filed 2026-12-30 20:25 UTC)
+
+He sent a picture of his iPhone (the page of 5.312 on real Safari, upright: SEEN) and asked, in one message, for the
+broker's names `DXY_H7` / `VIX_F7`, for the "helping note", and for "one SMC indicator buy or sell all time show
+with sl , tp and entry"; then for news circles. His words and the read-back are at the end of
+`docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`; what was built is the 5.313 entry of `docs/CHANGELOG.md`.
+- **The PLAN study does not say buy or sell at every moment**: with no confirmed break it says WAIT. He was told.
+  If he asks again for "always a side", the answer is the same: it would be false.
+- **The plan is UNTESTED and is DISPLAY.** Do not connect it to Algo, the strategy gate or an order. Counting its
+  results (does it win?) is a study of its own and needs his word.
+- Dated contracts come from the broker's OWN list; "the 15th" as the day to prefer the next month is a rule of
+  thumb. What his broker's list holds: NOT SEEN until U24's contract line is pasted.
+- News circles are drawn only for a server whose name starts with `ICMarkets` (the clock rule's own broker).
+- Update block: U24, tried on the stand-in, NOT handed (no merge word).
+
 ## 7. How he works (the short form; `docs/START_HERE.md` has his words)
 
 One paste per step. Name the box. One physical line. Say what correct output looks like and what the command

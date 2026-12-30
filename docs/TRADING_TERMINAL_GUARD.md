@@ -2,7 +2,7 @@
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
 Rewritten 2026-12-30 15:46 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
-A document says what was true when it was written; only a paste of the same hour says what is true now.
+A document says what was true THEN; only a paste of the same hour says what is true NOW.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
 
@@ -28,9 +28,9 @@ A document says what was true when it was written; only a paste of the same hour
 - History from before our copy's first login does not come (why NOT KNOWN); a trade of 30 Dec did.
 - **Found by the real run, not fixed:** `ping_last` is not a ping; the clock offset has one witness.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
-- Pull requests 234 to 240 (5.312) are merged on his word.
+- Pull requests 234 to 240 (5.312): merged. 5.313 a DRAFT: its PLAN is DISPLAY, untested; never wire it to Algo.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
-- NOT KNOWN: why the NQ-EA sender posts one id twice at once (bot / Windows side).
+- NOT KNOWN: why the NQ-EA sender posts one id twice (bot side).
 
 ## 3. The next step, and the order after it
 

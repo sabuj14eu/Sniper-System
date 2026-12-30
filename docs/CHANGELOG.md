@@ -1,3 +1,85 @@
+## 5.313 — TRADING TERMINAL: the broker's dated contract names (DXY_H7, VIX_F7) · a PLAN study (BUY and SELL with entry, SL, TP and a state) · the note in words · news circles (30 Dec 2026)
+
+**A DRAFT when this was written: not merged, not on any box.** Asked by Shyam on 30 Dec 2026, word for word in
+`docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`: "will you update DXY_H7, VIX _F7 but you did not update what i wrote last
+massage for helping note and if possible to make one SMC indicator buy or sell all time show with sl , tp and entry
+and it should update every time so anytime possble to trade" and "Also do not see tradingview style News circle."
+
+**Migration note: none.** No table, no column, no switch, no setting. No file for the Windows box changes (the five
+hashes stay): nothing to do on the Windows box. One new READ-ONLY route, `GET /trading-terminal/news.json`.
+No order code changed: `orders.py`, `risk.py`, `algo.py`, `bridge_door.py` and `agents/terminal_bridge/` are untouched.
+
+### 1. The broker's dated contract names (`app/services/tt/watch.py`)
+
+IC Markets offers the dollar index and the VIX as futures contracts named by their month (`DXY_H7` = March 2027,
+`VIX_F7` = January 2027). The Market Watch named DXY and VIX as "not offered". Now: when the broker offers no plain
+name and no known alias for an asset, a dated contract of that asset **in the broker's own symbol list** is taken,
+by the month-code rule the ingest already uses (`webhooks._FUTURES_SUFFIX`; no second rule). With several months on
+the list: the nearest not yet past, and from the 15th day of a contract's own month a later one when the list holds
+it. Nothing is made up: no contract on the list, no name (`US02Y`, `US10Y` stay named as not offered; `UST10Y_H7` is
+the T-note PRICE and is not put under the YIELD `US10Y`).
+**What is NOT known:** a contract's real last trading day. "The 15th" is a rule of thumb, not the exchange's
+calendar. A row can name a contract that has stopped trading (its quote's age then says so) or the next month a few
+days early. An edited list is the user's and is never changed. **NOT SEEN on his broker's list:** that it holds
+exactly `DXY_H7` and `VIX_F7`; block U24 prints what it holds.
+
+### 2. The PLAN study (`TA.plan` in `_tt_indicators.js`, drawn by `_tt_plan.js`)
+
+Two CONDITIONAL plans, one BUY and one SELL, by fixed rules on CLOSED bars. No AI. ON until switched off in the
+Indicators menu.
+- The side of the last BOS / CHoCH is **CONFIRMED** by that closed bar: entry at the broken level (a retest), stop
+  1.5 x ATR(14) beyond it, targets 1.0 and 1.8 x ATR(14) (three numbers that can be changed in the menu). These are
+  fixed at the breaking bar and never change. The bars after it only move the state forward: CONFIRMED (no retest
+  yet), IN PLAY, TP1, TP2, STOPPED, or MISSED (the first target was reached with no retest). A bar that touches the
+  stop and a target counts as the stop; in the bar of the retest no target is counted.
+- Every other plan **WAITS** for a bar to CLOSE beyond the newest swing no bar has closed beyond. A wick is not
+  enough. Its numbers are a preview and change until the break fixes them.
+- **It does NOT say "buy" or "sell" at every moment, and that is on purpose.** With no confirmed break the line
+  says `WAIT · BUY if a bar closes above X · SELL if a bar closes below Y`. He asked for "buy or sell all time
+  show": a plan that always names a side would be false whenever the bars have confirmed nothing.
+- On the chart: one line in the legend, and price lines (a waiting side: one dotted line at its level; a confirmed
+  side: entry, SL, TP1, TP2). **Shown only while the bars are current** (link LIVE, bars at most 60 s old);
+  otherwise the legend says NOT CURRENT and no plan line is drawn.
+- **UNTESTED. n = 0.** Nobody has counted whether these plans win. The multiples 1.5 / 1.0 / 1.8 were chosen by this
+  window, not found by a test. It is display: it is not connected to Algo, to the strategy gate or to any order.
+- One button in the note, only for a CONFIRMED and current plan: it opens the ordinary order ticket as a LIMIT
+  order with the plan's entry, SL and TP1 filled in. Nothing is sent; the volume is not touched; the ticket, its
+  checks and its Send button are the same as for an order typed by hand.
+
+### 3. The note ("Plan and reading")
+
+Opened from PLAN in the legend or from the Indicators menu. In words, for the symbol and timeframe on the chart:
+what the bars say (last closed bar, last break, last swings, last sweep), the levels near the price (support,
+resistance, open fair value gaps, order blocks, ATR), the two plans with what "confirmed" and "retest" mean, and the
+calendar. It is rewritten when the bars change. **Not in it** (in his example, not built): several timeframes side
+by side, RSI / MACD lines, overnight high / low, a daily forecast, Fibonacci, "buy conditions n of 6".
+
+### 4. News circles (`app/services/tt/news.py`, `GET /trading-terminal/news.json`)
+
+The events the platform's calendar (`economic_events`) holds for the asset on the chart, 14 days back and 7 ahead,
+as circles above the clock line (red high, orange medium, grey low); the crosshair on a bar lists that bar's events.
+- The calendar is UTC and the chart is the broker's clock. An event is placed by `broker_clock` (New York + 7
+  hours, the measured rule) and **only for a server whose name starts with `ICMarkets`**, as the BROKER reports it.
+  Any other server: clock NOT KNOWN, no circle, the events are listed in the note with their UTC time.
+- **Second witness:** a quote that changed in the last 15 seconds carries the broker's own time; when it is more
+  than ten minutes from the rule, no circle is drawn and the note says so.
+- An empty answer is not "no news": when the calendar holds nothing after now, the note says UNKNOWN.
+- An event still to come is placed by counting bars from the last one: a market break in between puts it too far
+  right. Its exact time is in the note.
+
+### 5. Proof, and what is NOT proven
+
+- `tests/test_tt_plan_5313.py`, 36 tests. The plan and the page file are run by node: known answers bar by bar (ten
+  paths through the states), every prefix of four random walks (the forming bar changes nothing; a confirmed plan's
+  numbers never move; a state never goes back), stale bars, the clock's second witness. Nine deliberate breakages
+  of the code: eight made a test fail; the ninth (ATR read with the forming bar in the list) changes no result.
+- Full suite on the lockfile environment (Python 3.12.3, the 40 packages of `requirements.lock`): **3862 passed, 50
+  skipped, 0 failed** (783 s), before this one line was written.
+- Stand-in (the real app, the real service, a MADE-UP broker; Chromium, desktop and an iPhone 13 profile): the plan
+  line, the lines, the note and the circles were looked at; 0 console errors.
+- **NOT SEEN:** his MetaTrader's bars, his broker's symbol list, the real calendar's rows for his symbols, a real
+  phone. **The plan has no result behind it at all.**
+
 ## 5.312 — TRADING TERMINAL page on a phone (one view at a time · every list as cards · the broker's bid and ask on Sell and Buy · E-STOP) · THE IMAGE INSTALLS A LOCKFILE: fastapi and starlette pinned (30 Dec 2026)
 
 **MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting, no switch, no route. **No file of the Windows

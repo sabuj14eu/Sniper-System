@@ -1,0 +1,168 @@
+{% raw %}
+  // ── 5.313: THE PLAN, THE NOTE and THE NEWS CIRCLES. DISPLAY ONLY: nothing in this file sends an order. ─────────
+  // The numbers come from TA.plan (closed bars, fixed rules, no AI); the words of the rules are STUDY_DEFS.plan.
+  // A plan is drawn as CURRENT only while the bars it was computed from are current (Freshness Law).
+  var NEWS = {key: '', at: null, data: null, err: '', busy: false, timer: null}, NOTE = {open: false, body: null};
+  var IMPACT_COL = {high: '#ef5350', medium: '#fb923c', low: '#6b7280'};
+  function planDef() { return STUDY_DEFS.plan.replace('{sl}', IND.plan.sl).replace('{tp1}', IND.plan.tp1).replace('{tp2}', IND.plan.tp2); }
+  function barsAge() { return CH.age == null || CH.gotAt == null ? null : CH.age + (now() - CH.gotAt) / 1000; }
+  function planCurrent() { var a = barsAge(); return !!(CH.plan && linkLive() && a !== null && a <= 60); }
+  function planNums(p, d, pre) {
+    return 'entry ' + fPrice(p.entry, d) + ' · SL ' + fPrice(p.sl, d) + ' · TP1 ' + fPrice(p.tp1, d) + ' · TP2 ' + fPrice(p.tp2, d) + (pre ? ' (preview: fixed only at the break)' : '');
+  }
+  // One plan in words. `tf` is the chart's timeframe; every price is the broker's, as on the chart.
+  function planWords(p, tf, d) {
+    var up = p.dir === 1, beyond = up ? 'above' : 'below', arrow = up ? '↑' : '↓', swing = up ? 'swing high' : 'swing low', was = p.before ? ' The plan before it: ' + p.before + '.' : '';
+    if (p.state === 'NO LEVEL') return p.side + ' — NO LEVEL. No ' + swing + ' stands that no bar has closed ' + beyond + ': wait for a new swing.' + was;
+    if (p.state === 'WAIT') return p.side + ' — WAIT. Only after a ' + tf + ' bar CLOSES ' + beyond + ' ' + fPrice(p.level, d) + ' (a wick is not enough). Then: ' + planNums(p, d, true) + '.' + was;
+    var conf = 'confirmed by the ' + p.type + ' ' + arrow + ' of ' + fSrv(p.since, true) + ' server: a ' + tf + ' bar closed ' + beyond + ' ' + fPrice(p.level, d);
+    if (p.state === 'CONFIRMED') return p.side + ' — CONFIRMED (' + conf + '). Price has not come back to the entry yet: ' + planNums(p, d) + '.';
+    if (p.state === 'IN PLAY') return p.side + ' — IN PLAY (' + conf + '). Price came back to the entry at ' + fSrv(p.touched, true) + ': ' + planNums(p, d) + '.';
+    if (p.state === 'TP1') return p.side + ' — TP1 REACHED (' + conf + '). ' + planNums(p, d) + '. TP2 and the stop are still open.';
+    if (p.state === 'TP2') return p.side + ' — OVER: TP2 reached at ' + fSrv(p.over, true) + ' (' + conf + '). ' + planNums(p, d) + '.';
+    if (p.state === 'STOPPED') return p.side + ' — OVER: the stop was reached at ' + fSrv(p.over, true) + ' (' + conf + '). ' + planNums(p, d) + '.';
+    return p.side + ' — MISSED: TP1 was reached at ' + fSrv(p.over, true) + ' with no retest of the entry (' + conf + '). No entry is given after that.';
+  }
+  function planHead(pl, d) {
+    if (pl.head === 'WAIT') {
+      var b = pl.buy.state === 'WAIT' ? 'BUY if a bar closes above ' + fPrice(pl.buy.level, d) : 'BUY: no level', s = pl.sell.state === 'WAIT' ? 'SELL if a bar closes below ' + fPrice(pl.sell.level, d) : 'SELL: no level';
+      return 'WAIT · ' + b + ' · ' + s;
+    }
+    var p = pl.head === 'BUY' ? pl.buy : pl.sell;
+    return p.side + ' ' + (p.state === 'TP1' ? 'TP1 REACHED' : p.state) + ' · ' + planNums(p, d);
+  }
+  function planLegend() {
+    if (!IND.plan.on) return '';
+    var d = digitsOf(CH.sym), pl = CH.plan, a = barsAge();
+    if (!pl) return '<div class="dim"><span class="chip" data-note="1">PLAN</span>too few closed bars for a plan</div>';
+    if (!planCurrent()) return '<div class="amber"><span class="chip" data-note="1">PLAN</span>NOT CURRENT: ' + (linkLive() ? 'the bars are ' + (a === null ? 'of unknown age' : fAge(a) + ' old') : 'the link to the broker is not live') + '</div>';
+    return '<div><span class="chip" data-note="1" title="' + esc(planDef()) + '">PLAN</span><span class="' + (pl.head === 'BUY' ? 'up' : pl.head === 'SELL' ? 'down' : 'dim') + '">' + esc(planHead(pl, d)) + '</span> <span class="dim">· untested</span></div>';
+  }
+  // The plan's lines on the chart. A waiting side draws ONE dotted line (the level a bar must close beyond).
+  function planLines(put) {
+    if (!IND.plan.on || !planCurrent()) return;
+    var pl = CH.plan, live = {CONFIRMED: 1, 'IN PLAY': 1, TP1: 1};
+    [pl.buy, pl.sell].forEach(function (p) {
+      var k = p.dir === 1 ? 'b' : 's', col = p.dir === 1 ? UP : DOWN;
+      if (p.state === 'WAIT') put('plw' + k, p.level, col, 1, p.side + ' if close ' + (p.dir === 1 ? 'above' : 'below'));
+      else if (live[p.state]) {
+        put('ple' + k, p.entry, '#e2e8f0', 2, 'plan ' + p.side + ' entry');
+        put('pls' + k, p.sl, DOWN, 2, 'plan SL'); put('plt' + k, p.tp1, UP, 2, 'plan TP1'); put('plu' + k, p.tp2, UP, 2, 'plan TP2');
+      }
+    });
+  }
+  // The numbers of a CONFIRMED plan, put into the ordinary order ticket as a LIMIT order at the entry. Nothing is
+  // sent: the ticket, its checks, its preview and its Send button are the same as for any order typed by hand.
+  function planToTicket(p) {
+    var d = digitsOf(CH.sym);
+    dlgClose(true); ticketOpen({symbol: CH.sym, type: p.side + '_LIMIT', side: p.side});
+    $('tk-price').value = fPrice(p.entry, d).replace(/,/g, ''); $('tk-sl').value = fPrice(p.sl, d).replace(/,/g, ''); $('tk-tp').value = fPrice(p.tp1, d).replace(/,/g, '');
+    TK.flow.changed(); tradeLines();
+  }
+
+  // ── the calendar's events (read-only route) ────────────────────────────────────────────────────────────────
+  function newsLoad(force) {
+    clearTimeout(NEWS.timer);
+    if (!IND.news.on && !NOTE.open) return;
+    var key = A.id + '|' + CH.sym;
+    if (!A.id || !CH.sym) return;
+    if (!force && NEWS.key === key && NEWS.at !== null && now() - NEWS.at < 600000) { NEWS.timer = setTimeout(newsLoad, 600000); return; }
+    if (NEWS.busy) return;
+    if (NEWS.key !== key) { NEWS.data = null; NEWS.err = ''; }
+    NEWS.busy = true; NEWS.key = key;
+    getJSON(P + '/news.json?account=' + encodeURIComponent(A.id) + '&symbol=' + encodeURIComponent(CH.sym)).then(function (d) {
+      if (NEWS.key !== key) return; NEWS.data = d; NEWS.err = ''; NEWS.at = now();
+    }).catch(function (e) { if (NEWS.key === key) { NEWS.err = String((e && e.message) || e || 'not read'); NEWS.at = now() - 540000; } })
+      .then(function () { NEWS.busy = false; if (NEWS.key !== key) { newsLoad(true); return; } NEWS.timer = setTimeout(newsLoad, 60000); CH.redraw(); legend(null); noteRender(); });
+  }
+  // The second witness of the clock: a quote that changed in the last seconds carries the broker's own time. When
+  // it is more than ten minutes away from what the rule gives, no circle is drawn. With no fresh quote the rule stands alone.
+  function newsClock() {
+    var d = NEWS.data; if (!d || !d.clock || !isNum(d.server_now) || NEWS.at === null) return 'unknown';
+    var want = d.server_now + (now() - NEWS.at) / 1000, q = (ST && ST.quotes) || {}, seen = null;
+    Object.keys(q).forEach(function (s) { if (q[s] && isNum(q[s].age_s) && q[s].age_s < 15 && isNum(q[s].time) && (seen === null || q[s].time > seen)) seen = q[s].time; });
+    if (seen === null || !linkLive()) return 'rule';
+    return Math.abs(seen - want) > 600 ? 'disagree' : 'agree';
+  }
+  function newsDrawn() { var c = newsClock(); return IND.news.on && NEWS.data && (c === 'rule' || c === 'agree') ? NEWS.data.events.filter(function (e) { return isNum(e.server); }) : []; }
+  function newsBar(e) { var i = barIndex(e.server); return i == null ? null : Math.floor(i + 1e-9); }
+  function newsAt(i) { return newsDrawn().filter(function (e) { return newsBar(e) === i; }); }
+  function newsPaint(ctx, w, h) {
+    var by = {}, ts = CH.chart.timeScale(), y0 = h - 12 - (($('srvtime') && $('srvtime').offsetHeight) || 0);   // above the clock line, never under it
+    newsDrawn().forEach(function (e) { var i = newsBar(e); if (i != null) (by[i] = by[i] || []).push(e); });
+    Object.keys(by).forEach(function (i) {
+      var x = ts.logicalToCoordinate(Number(i)), list = by[i]; if (x == null || x < 0 || x > w) return;
+      var rank = {high: 0, medium: 1, low: 2};
+      list.sort(function (a, b) { return (rank[a.impact] == null ? 3 : rank[a.impact]) - (rank[b.impact] == null ? 3 : rank[b.impact]); });
+      list.slice(0, 3).forEach(function (e, k) {
+        ctx.beginPath(); ctx.arc(x, y0 - k * 14, 5.5, 0, 2 * Math.PI); ctx.fillStyle = IMPACT_COL[e.impact] || GREY; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = '#e2e8f0'; ctx.stroke();
+      });
+      if (list.length > 3) { ctx.fillStyle = 'rgba(209,212,220,0.8)'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('+' + (list.length - 3), x, y0 - 3 * 14 + 3); ctx.textAlign = 'left'; }
+    });
+  }
+  function newsWords(e) {
+    var t = new Date(e.utc * 1000).toISOString(), v = function (name, x) { return x == null || x === '' ? '' : ' · ' + name + ' ' + x; };
+    return t.slice(5, 10) + ' ' + t.slice(11, 16) + ' UTC · ' + (e.currency || '—') + ' · ' + e.title + ' · ' + (e.impact || 'impact —') + v('actual', e.actual) + v('expected', e.expected) + v('previous', e.previous);
+  }
+  function newsLegend(i) {
+    var h = ''; newsAt(i).slice(0, 4).forEach(function (e) { h += '<div><span style="color:' + esc(IMPACT_COL[e.impact] || GREY) + '">●</span> ' + esc(newsWords(e)) + '</div>'; });
+    return h;
+  }
+
+  // ── the note: what the closed bars of this chart say, in words. Opened from PLAN in the legend or the menu. ──
+  function noteOpen() {
+    var dg = dlgOpen('Plan and reading', 'Plan and reading'); NOTE.open = true; NOTE.body = dg.body; dg.onClose = function () { NOTE.open = false; NOTE.body = null; };
+    dg.foot.appendChild(btn('Close', 'mini', function () { dlgClose(); }));
+    noteRender(); newsLoad(false);
+  }
+  function noteRender() {
+    if (!NOTE.open || !NOTE.body) return;
+    var box = NOTE.body, d = digitsOf(CH.sym), tf = CH.tf, b = CH.bars, n = Math.max(2, Math.min(10, IND.sw.n | 0)), pl = CH.plan, q = quote(CH.sym), a = barsAge();
+    box.textContent = '';
+    function h(t) { box.appendChild(el('h5', null, t)); }
+    function p(t, cls) { var e = el('div', cls || null, t); e.style.margin = '3px 0'; e.style.whiteSpace = 'normal'; box.appendChild(e); return e; }
+    p(CH.sym + ' · ' + tf + ' · fixed rules on CLOSED bars · no AI · UNTESTED · not an order, nothing is sent', 'fine');
+    if (!b.length || b.length <= 2 * n + 16) { p('Too few closed bars on the chart for a reading.', 'amber'); return; }
+    if (!planCurrent()) p('NOT CURRENT: ' + (linkLive() ? 'the bars are ' + (a === null ? 'of unknown age' : fAge(a) + ' old') : 'the link to the broker is not live') + '. What follows is what the last bars read said, not what the market says now.', 'amber');
+    var s = TA.structure(b, n), last = b[b.length - 2];
+    h('1. What the bars say');
+    var hs = s.swings.filter(function (w) { return w.hi; }).slice(-1)[0], ls = s.swings.filter(function (w) { return !w.hi; }).slice(-1)[0], br = s.breaks.slice(-1)[0], sw = s.sweeps.slice(-1)[0];
+    p('Last closed bar: ' + fSrv(last.time, true) + ' server, close ' + fPrice(last.close, d) + '.' + (q ? ' Now: bid ' + fPrice(q.bid, d) + ' · ask ' + fPrice(q.ask, d) + (isNum(q.age_s) ? ' · quote ' + fAge(q.age_s) + ' old' : ' · quote age not known') + '.' : ' No quote.'));
+    p('Structure: ' + (br ? 'the last break is a ' + br.type + (br.dir === 1 ? ' ↑ (a bar closed above ' : ' ↓ (a bar closed below ') + fPrice(br.level, d) + ') at ' + fSrv(br.time, true) + ' server: ' + (br.dir === 1 ? 'the last word is UP' : 'the last word is DOWN') + '.' : 'no break yet on these bars: NO direction.'));
+    p('Swings: ' + (hs ? 'last swing high ' + fPrice(hs.price, d) + ' (' + hs.label + ')' : 'no swing high') + ' · ' + (ls ? 'last swing low ' + fPrice(ls.price, d) + ' (' + ls.label + ')' : 'no swing low') + '.' + (sw ? ' Last sweep: of the ' + (sw.dir === 1 ? 'high ' : 'low ') + fPrice(sw.level, d) + ' at ' + fSrv(sw.time, true) + '.' : ''));
+    h('2. Levels near the price');
+    var lv = TA.sr(b, n, s.swings), res = lv.filter(function (z) { return z.kind === 'resistance'; }).sort(function (x, y) { return x.level - y.level; })[0], sup = lv.filter(function (z) { return z.kind === 'support'; }).sort(function (x, y) { return y.level - x.level; })[0];
+    function z1(name, z) { return name + ': ' + (z ? fPrice(z.low, d) + (z.high !== z.low ? ' – ' + fPrice(z.high, d) : '') + ' (' + z.touches + (z.touches === 1 ? ' swing, weak' : ' swings') + ')' : 'none on these bars'); }
+    p(z1('Nearest resistance', res) + ' · ' + z1('nearest support', sup) + '. A level can change when a new swing forms.');
+    var fv = s.fvg.filter(function (z) { return !z.filled; }).slice(-2), obs = s.ob.filter(function (z) { return !z.broken; }).slice(-2);
+    p('Open fair value gaps: ' + (fv.length ? fv.map(function (z) { return (z.dir === 1 ? 'bullish ' : 'bearish ') + fPrice(z.bottom, d) + ' – ' + fPrice(z.top, d); }).join(' · ') : 'none') + '. Order blocks: ' + (obs.length ? obs.map(function (z) { return (z.dir === 1 ? 'bullish ' : 'bearish ') + fPrice(z.bottom, d) + ' – ' + fPrice(z.top, d); }).join(' · ') : 'none') + '.');
+    p('ATR(14) of the last closed bar: ' + (pl && isNum(pl.atr) ? fPrice(pl.atr, d) : '—') + '.', 'fine');
+    h('3. The two plans');
+    if (!pl) p('No plan: too few closed bars.', 'amber');
+    else {
+      p('Now: ' + planHead(pl, d) + '.', pl.head === 'BUY' ? 'up' : pl.head === 'SELL' ? 'down' : null).style.fontWeight = '600';
+      [pl.buy, pl.sell].forEach(function (x) {
+        p(planWords(x, tf, d));
+        if (x.state === 'CONFIRMED' && planCurrent()) box.appendChild(btn('Put the ' + x.side + ' numbers in an order ticket (' + x.side + ' LIMIT — nothing is sent)', 'mini', function () { planToTicket(x); }));
+      });
+      p('"Confirmed" means one ' + tf + ' bar has CLOSED beyond the level. "Retest" means price comes back to that level afterwards. Stop ' + IND.plan.sl + ' × ATR, targets ' + IND.plan.tp1 + ' and ' + IND.plan.tp2 + ' × ATR. These rules are fixed and UNTESTED: nobody has counted whether they win.', 'fine');
+    }
+    h('4. Calendar');
+    var nd = NEWS.data, nowS = nd ? nd.now_utc + (NEWS.at !== null ? (now() - NEWS.at) / 1000 : 0) : null;
+    if (!nd) p(NEWS.err ? 'The calendar could not be read: ' + NEWS.err + '. News: UNKNOWN.' : 'Reading the calendar …', NEWS.err ? 'amber' : 'fine');
+    else {
+      var next = nd.events.filter(function (e) { return e.utc >= nowS; }).slice(0, 6), past = nd.events.filter(function (e) { return e.utc < nowS; }).slice(-3);
+      if (!isNum(nd.stored_until) || nd.stored_until < nowS) p('The calendar holds no event after now for any asset: what is coming is UNKNOWN, not "no news".', 'amber');
+      else if (!next.length) p('No event stored for ' + nd.asset + ' in the next ' + nd.ahead_days + ' days (the calendar reaches to ' + new Date(nd.stored_until * 1000).toISOString().slice(0, 10) + ').');
+      next.forEach(function (e) { p('Next: ' + newsWords(e)); });
+      past.reverse().forEach(function (e) { p('Before: ' + newsWords(e), 'fine'); });
+      var c = newsClock();
+      p(c === 'unknown' ? 'Circles on the chart: none. The clock of this broker\'s server is NOT KNOWN here, so an event has no place on the time axis.' : c === 'disagree' ? 'Circles on the chart: none. The broker\'s live quotes and the clock rule disagree by more than ten minutes.' : 'Circles on the chart are placed by the clock rule ' + nd.clock + (c === 'agree' ? ' (a live quote agrees).' : ' (no live quote to check it against now).'), c === 'rule' || c === 'agree' ? 'fine' : 'amber');
+    }
+  }
+  function planOnBars() { noteRender(); }
+  // A plan is shown as current only while its bars are: the moment that changes (fresh bars arrive, the link goes),
+  // the legend, the plan's lines and the open note are drawn again. Called after every read of the bars and of the state.
+  function planTick() { var pc = planCurrent(); if (pc === CH.planCur) return; CH.planCur = pc; legend(null); tradeLines(); noteRender(); }
+{% endraw %}
