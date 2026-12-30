@@ -4130,3 +4130,386 @@ What it hides: nothing of the service's own lines. Correct output: `MATCH`, five
 "== W-TT21: fetch tt_bridge_core.py of 5.310 by its hash, then START the execution service again in THIS window (press Ctrl+C in the service's window FIRST and wait for its line 'stopping'; WRITES one file in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; the service starts MetaTrader only as OUR copy for the account on the page; it does not read or change the order switch of the platform) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $u='https://app.signalmesh.dev/downloads/'; $list=@(,@('tt-bridge-core.py','tt_bridge_core.py','024bb9ae973f232ffb5a104e5174a00ddd4e84769a9742d937a0e661dff39cb0')); $main='01aad078bee76872393cb6a1090c83d393a5741f860edb0b3c0951a9a6285622'; try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; '-- 1 the old service must have ended --'; $run=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes still running: '+$run.Count+' (0 is correct)'; if($run.Count){ '   REFUSED: the old service still runs. Press Ctrl+C in ITS window, wait for its line stopping (up to 15 s), then paste this block again.'; '-- 2 NOTHING WAS FETCHED, NOTHING WAS STARTED --' } else { '-- 2 the file: fetched beside the folder first, put in place only when it matches three ways --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($e in $list){ $p=Join-Path $t $e[1]; try{ Invoke-WebRequest -Uri ($u+$e[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$e[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $e[2]) -and ($s -eq $e[2])); '   '+$e[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$e[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$e[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($e in $list){ Move-Item -Force (Join-Path $t $e[1]) (Join-Path $b $e[1]) }; Remove-Item -Recurse -Force $t; '   it matches: in place in '+$b } else { Remove-Item -Recurse -Force $t; '   NO MATCH: nothing was put in place; the old file stays as it was' }; '-- 3 what is there now --'; $bad=@(); foreach($e in @(@('tt_bridge_core.py',$list[0][2],'5.310'),@('tt_bridge.py',$main,'5.309, unchanged'))){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of '+$e[2]+': '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of '+$e[2] } }; foreach($n in @('config.json','bridge_key.pem','token.txt')){ $there=Test-Path (Join-Path $b $n); '   '+$n+' there: '+$there; if(-not $there){ $bad+=$n+' is not there' } }; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 4 NOTHING WAS STARTED --' } else { '-- 4 the service''s own words from here on; LEAVE THIS WINDOW OPEN (Ctrl+C or closing it ends the service) --'; Set-Location $b; python tt_bridge.py run; '   the service ended with code '+$LASTEXITCODE } }; "== W-TT21 done =="
 ```
 
+### His two questions while 5.310 was tested (30 Dec 2026, about 11:40 UTC) — WORD FOR WORD
+
+```
+Why it is very hard synchronized real data to terminal. this terminal should not store data in signalmash is it?
+So 2 times copy history so signalmash spece will dead quick
+```
+
+Answered: the Trading Terminal keeps a MIRROR (the browser cannot reach MetaTrader: MetaTrader -> our service ->
+the platform -> the browser). `tt_state` is one row per account, overwritten; `tt_bars` one row per account, symbol
+and timeframe (the last 500 bars), overwritten; `tt_deals` and `tt_hist_orders` one row per ticket, never twice.
+Quotes are not kept as history. Disk on his paste of that day: 108G free of 193G.
+
+### His S0 paste (Linux box, 30 Dec 2026 11:59:38 UTC) and the merge of pull request 238 — WORD FOR WORD
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-30 11:59:38 UTC
+branch claude/quirky-davinci-8wvfxd  head 5e6b7a6
+app 5.309  sweeper 5.309
+-- 1 the containers --
+app  Up 11 hours (healthy)
+cryptohunter  Up 2 days
+db  Up 13 days (healthy)
+redis  Up 13 days
+stockhunter  Up 3 days
+sweeper  Up 11 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-30 11:57 UTC · last 7 days: 4 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL--98605000, PB-SELL-20261228194500, SS-SELL-20261228103000
+mt5_outside_witness · RED · 12-30 11:57 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 2 of 310 series differ · 310 series (308 MATCH, 2 DIFFERENCES, 0 NOT COMPARED), 264740 bars compared, 264738 identical, MISSING
+watcher rows: 20   GREEN 18   newest run 12-30 11:57 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+12-28 02:22 | 52834417 | 310 | 2 | 265015 | 0 | 0 | 9 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261229-2222.dump  bytes 1409825706  ok True  finished 2026-12-29T22:40:59Z  reason
+off-server receipt: file brotherbot-20261229-2222.dump  host VMI3230873  at 2026-12-29T23:20:22Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 108G free of 193G, 45% used
+== S0 done == if all done then merge and give update command for box sir
+```
+
+Read back:
+- Branch `claude/quirky-davinci-8wvfxd`, head `5e6b7a6`, app and sweeper 5.309, six containers Up, the two standing
+  rows only (`mt5_outside_witness` RED, now 2 of 310 series; `shared_signal_ids` AMBER), the backup of 29 Dec with
+  its off-server receipt (True, True), Traceback 0 and 0, disk 108G free.
+- **His word, in the same message: "if all done then merge and give update command for box sir".** Pull request
+  238 was marked ready and merged at 12:12 UTC with the tested head `11d0b6a` named in the call: merge commit
+  `45ee8f7`, its tree identical to the tested one (`8ecf237`). U21 was handed at 12:13 UTC.
+
+### U21, the FIRST run (30 Dec 2026, started about 12:15 UTC) — his paste, WORD FOR WORD — IT NEVER FINISHED
+
+```
+=> [ 4/16] RUN pip install --no-cache-dir -r requirements.txt                                                    54.2s
+ => => # Downloading pycparser-3.12-py3-none-any.whl (62 kB)
+ => => # Installing collected packages: websockets, uvloop, tzdata, typing-extensions, pyyaml, python-multipart, python
+ => => # -dotenv, PyJWT, pygments, pycparser, psycopg-binary, pluggy, packaging, MarkupSafe, iniconfig, idna, httptools
+ => => # , h11, click, certifi, annotated-types, annotated-doc, uvicorn, typing-inspection, sqlalchemy, pytest, pydanti
+ => => # c-core, psycopg, opentelemetry-api, jinja2, httpcore, cffi, anyio, watchfiles, starlette, pydantic, httpx, cry
+ => => # ptography, pydantic-settings, fastapi
+
+30 min till now no response
+```
+
+Read back: the build stood at its package step after 54 seconds. Whether it still ran or the window had frozen
+could not be told from this. S1 below was written for a second window.
+
+## BLOCK S1 — Linux, READ-ONLY (filed 2026-12-30 15:46 UTC; handed 12:58 UTC against the paste above)
+
+Linux box `vmi3221804`, a SECOND window. Reads the branch, the head, the version in the files, the version that
+runs, the containers, any build process with its running time, load, memory and disk. Tried on a stand-in (fake
+docker and git; the process line checked against a real process). NOT tried: the box. What it hides: lines cut
+at 150 characters; part 2 lists only build, pip and wait processes.
+
+```bash
+cd /srv/brotherbot && echo "== S1: is the build still running? (READ-ONLY; run it in a SECOND window and leave the first window as it is) ==" ; date -u "+%Y-%m-%d %H:%M:%S UTC" ; echo "branch $(git rev-parse --abbrev-ref HEAD)  head $(git rev-parse --short HEAD)  the files say $(grep -o 'VERSION = "[0-9.]*"' app/version.py)" ; echo "running now: app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)" ; echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 build processes: pid, running for, cpu %, memory %, command (no line = no build is running) --" ; ps -eo pid,etime,pcpu,pmem,args | grep -E "compose (build|up)|buildx|pip install|sleep 240" | grep -v grep | cut -c1-150 ; echo "-- 3 the machine --" ; uptime ; free -m | sed -n 1,3p ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== S1 done =="
+```
+
+### His S1 paste (30 Dec 2026 13:20:43 UTC) — WORD FOR WORD — THE WHOLE MACHINE HAD RESTARTED
+
+```
+== S1: is the build still running? (READ-ONLY; run it in a SECOND window and leave the first window as it is) ==
+2026-12-30 13:20:43 UTC
+branch claude/quirky-davinci-8wvfxd  head 45ee8f7  the files say VERSION = "5.310"
+running now: app 5.309  sweeper 5.309
+-- 1 the containers --
+app  Up About an hour (healthy)
+cryptohunter  Up About an hour
+db  Up About an hour (healthy)
+redis  Up About an hour
+stockhunter  Up About an hour
+sweeper  Up About an hour
+-- 2 build processes: pid, running for, cpu %, memory %, command (no line = no build is running) --
+-- 3 the machine --
+ 14:20:49 up  1:03,  1 user,  load average: 6.03, 5.42, 4.64
+               total        used        free      shared  buff/cache   available
+Mem:           11960        4652        4626         251        3225        7308
+Swap:           4095           0        4095
+disk: 108G free of 193G, 45% used
+== S1 done == another window till now runing
+```
+
+Read back:
+- **The machine is "up 1:03" and EVERY container reads "Up About an hour"**, the database and redis too (13 days
+  in the S0 of 11:59). The Linux machine restarted at about 12:17 UTC, about a minute into the build. The first
+  window showed a frozen picture: its connection died with the machine.
+- No build process. The files are 5.310, the running code is 5.309: **the update did not happen.**
+- Load 6.03, 5.42, 4.64. Memory 7.3 GB available of 11.9, no swap in use.
+
+## BLOCK S2 — Linux, READ-ONLY (filed 2026-12-30 15:46 UTC; handed 13:25 UTC against the S1 paste)
+
+Linux box. Reads when the machine started, the starts it remembers, the last lines of the system log before the
+restart, any memory-killer or kernel-fault line, the restarts on record, and what is busy now. Login lines and any
+line with "password", "token" or "secret" are left out on purpose; part 5 shows program names, not arguments.
+Tried on a stand-in with made-up system logs and once with none. NOT tried: the box. Lines are cut at 220.
+
+```bash
+cd /srv/brotherbot && echo "== S2: why did the box restart, and what is busy now? (READ-ONLY) ==" ; date -u "+%Y-%m-%d %H:%M:%S UTC" ; echo "up since $(uptime -s) (the box's own clock)   processors: $(nproc)" ; echo "-- 1 the starts this machine remembers (newest last) --" ; journalctl --list-boots --no-pager 2>&1 | tail -n 4 | cut -c1-160 ; echo "-- 2 the last 25 lines written BEFORE the restart (login lines are left out) --" ; journalctl -b -1 -n 60 --no-pager -o short-iso 2>&1 | grep -viE "sshd|password|token|secret" | tail -n 25 | cut -c1-220 ; echo "-- 3 memory killer or kernel fault before the restart (no line = none was written) --" ; journalctl -b -1 -k --no-pager -o short-iso 2>&1 | grep -iE "out of memory|oom-kill|killed process|panic|hung task|soft lockup|I/O error" | tail -n 8 | cut -c1-220 ; echo "-- 4 restarts and shutdowns on record (newest first) --" ; last -x -F 2>&1 | grep -E "^(reboot|shutdown)" | head -n 4 | cut -c1-120 ; echo "-- 5 what is busy now: containers, then processes (cpu %, memory %, running for, user, program) --" ; docker stats --no-stream --format '{{.Name}}  cpu {{.CPUPerc}}  memory {{.MemUsage}}' < /dev/null 2>&1 | cut -c1-120 ; ps -eo pcpu,pmem,etime,user,comm --sort=-pcpu | head -n 9 ; echo "== S2 done =="
+```
+
+### His S2 paste (30 Dec 2026 13:31:44 UTC) — WORD FOR WORD — THE MACHINE STOPPED DEAD; WHY IS NOT KNOWN
+
+```
+== S2: why did the box restart, and what is busy now? (READ-ONLY) ==
+2026-12-30 13:31:44 UTC
+up since 2026-12-30 13:17:16 (the box's own clock)   processors: 6
+-- 1 the starts this machine remembers (newest last) --
+ -3 e1def75fb2db4d5ba11354454688be8c Wed 2026-09-23 05:48:05 CEST Sun 2026-10-18 14:38:58 CEST
+ -2 7d23b5ba217d4e8895f7bdc3ce0db7fe Sun 2026-10-18 15:01:50 CEST Wed 2026-12-16 19:55:22 CET
+ -1 e9491a8f74af41218e9319e1b869bc5d Wed 2026-12-16 19:55:51 CET  Wed 2026-12-30 13:16:25 CET
+  0 ade6e9bcc050427aafdad088cd8ad264 Wed 2026-12-30 13:18:26 CET  Wed 2026-12-30 14:31:20 CET
+-- 2 the last 25 lines written BEFORE the restart (login lines are left out) --
+2026-12-30T13:09:58+01:00 vmi3221804 python3[1292028]:   [shadow    ] US30|?|NEW_YORK|TREND            n=  1 sep=  -15.42 lift=  -15.42 trust=0.222
+2026-12-30T13:09:58+01:00 vmi3221804 python3[1292028]:   [shadow    ] EURUSD|?|LONDON|TREND            n=  1 sep=  -18.26 lift=  -18.26 trust=0.213
+2026-12-30T13:09:58+01:00 vmi3221804 python3[1292028]:   [shadow    ] USTEC|?|LONDON|TREND             n=  2 sep=  -13.22 lift=  -26.44 trust=0.2
+2026-12-30T13:09:58+01:00 vmi3221804 python3[1292028]:   [shadow    ] US30|?|ASIAN|RANGE               n=  2 sep=  -15.43 lift=  -30.86 trust=0.189
+2026-12-30T13:09:58+01:00 vmi3221804 python3[1292028]:   [shadow    ] USTEC|?|ASIAN|TREND              n=  1 sep=  -32.02 lift=  -32.02 trust=0.201
+2026-12-30T13:09:58+01:00 vmi3221804 python3[1292028]:   [shadow    ] BITCOIN|?|NEW_YORK|TREND         n=  2 sep=  -17.33 lift=  -34.66 trust=0.265
+2026-12-30T13:09:58+01:00 vmi3221804 python3[1292028]:   [shadow    ] US30|?|ASIAN|TREND               n=  1 sep=  -37.62 lift=  -37.62 trust=0.2
+2026-12-30T13:09:58+01:00 vmi3221804 python3[1292028]:   [shadow    ] USDJPY|?|NEW_YORK|TREND          n=  3 sep=  -42.77 lift=  -46.95 trust=0.167
+2026-12-30T13:09:58+01:00 vmi3221804 python3[1292028]: wrote /home/shyam/brother_sniper_v7/learning/brain_scorecard.json
+2026-12-30T13:10:22+01:00 vmi3221804 brother-brain[927667]: INFO:     127.0.0.1:44112 - "GET /health HTTP/1.1" 200 OK
+2026-12-30T13:10:52+01:00 vmi3221804 brother-brain[927667]: INFO:     127.0.0.1:44320 - "GET /health HTTP/1.1" 200 OK
+2026-12-30T13:11:22+01:00 vmi3221804 brother-brain[927667]: INFO:     127.0.0.1:51900 - "GET /health HTTP/1.1" 200 OK
+2026-12-30T13:11:52+01:00 vmi3221804 brother-brain[927667]: INFO:     127.0.0.1:55284 - "GET /health HTTP/1.1" 200 OK
+2026-12-30T13:12:22+01:00 vmi3221804 brother-brain[927667]: INFO:     127.0.0.1:49102 - "GET /health HTTP/1.1" 200 OK
+2026-12-30T13:12:47+01:00 vmi3221804 gunicorn[927736]: 2026-12-30 13:12:47,896 [INFO] [MON] alive — 0 open trades
+2026-12-30T13:12:52+01:00 vmi3221804 brother-brain[927667]: INFO:     127.0.0.1:60540 - "GET /health HTTP/1.1" 200 OK
+2026-12-30T13:13:23+01:00 vmi3221804 brother-brain[927667]: INFO:     127.0.0.1:48896 - "GET /health HTTP/1.1" 200 OK
+2026-12-30T13:13:54+01:00 vmi3221804 brother-brain[927667]: INFO:     127.0.0.1:59826 - "GET /health HTTP/1.1" 200 OK
+2026-12-30T13:14:25+01:00 vmi3221804 brother-brain[927667]: INFO:     127.0.0.1:57084 - "GET /health HTTP/1.1" 200 OK
+2026-12-30T13:14:55+01:00 vmi3221804 brother-brain[927667]: INFO:     127.0.0.1:55476 - "GET /health HTTP/1.1" 200 OK
+2026-12-30T13:15:14+01:00 vmi3221804 python3[927640]: 2026-12-30T12:15:13.980903+00:00 ETHUSD BUY score=10 posted=False
+2026-12-30T13:15:14+01:00 vmi3221804 python[927638]: [2026-12-30T12:15:14.639683+00:00] cycle done: analyzed=12 skipped_full_slot=0 equity=$11203
+2026-12-30T13:15:25+01:00 vmi3221804 brother-brain[927667]: INFO:     127.0.0.1:45938 - "GET /health HTTP/1.1" 200 OK
+2026-12-30T13:15:55+01:00 vmi3221804 brother-brain[927667]: INFO:     127.0.0.1:50558 - "GET /health HTTP/1.1" 200 OK
+2026-12-30T13:16:25+01:00 vmi3221804 brother-brain[927667]: INFO:     127.0.0.1:54614 - "GET /health HTTP/1.1" 200 OK
+-- 3 memory killer or kernel fault before the restart (no line = none was written) --
+-- 4 restarts and shutdowns on record (newest first) --
+reboot   system boot  6.8.0-155-generi Wed Dec 30 13:17:35 2026   still running
+reboot   system boot  6.8.0-155-generi Wed Dec 16 19:55:45 2026   still running
+shutdown system down  6.8.0-147-generi Wed Dec 16 19:55:22 2026 - Wed Dec 16 19:55:45 2026  (00:00)
+reboot   system boot  6.8.0-147-generi Sun Oct 18 15:01:47 2026 - Wed Dec 16 19:55:22 2026 (59+05:53)
+-- 5 what is busy now: containers, then processes (cpu %, memory %, running for, user, program) --
+brotherbot-app-1  cpu 89.80%  memory 873.3MiB / 11.68GiB
+brotherbot-sweeper-1  cpu 109.75%  memory 796.4MiB / 3GiB
+brotherbot-cryptohunter-1  cpu 3.71%  memory 154.5MiB / 11.68GiB
+brotherbot-stockhunter-1  cpu 0.00%  memory 347.9MiB / 11.68GiB
+care-worker-1  cpu 0.00%  memory 78.83MiB / 11.68GiB
+care-web-1  cpu 1.28%  memory 77.82MiB / 11.68GiB
+care-backup-1  cpu 0.00%  memory 740KiB / 11.68GiB
+care-db-1  cpu 6.64%  memory 25.35MiB / 11.68GiB
+care-redis-1  cpu 11.08%  memory 8.039MiB / 11.68GiB
+signalmesh-terminal  cpu 123.50%  memory 385.2MiB / 2GiB
+taksunuspa-app-1  cpu 0.07%  memory 218MiB / 11.68GiB
+taksunuspa-db-1  cpu 0.00%  memory 37.83MiB / 11.68GiB
+lokaldowoz-app-1  cpu 0.01%  memory 199.8MiB / 512MiB
+lokaldowoz-db-1  cpu 0.00%  memory 36.96MiB / 512MiB
+lokaldowoz-redis-1  cpu 24.13%  memory 3.578MiB / 128MiB
+balispa-balispa-1  cpu 0.01%  memory 106.6MiB / 256MiB
+brotherbot-db-1  cpu 51.66%  memory 372.3MiB / 11.68GiB
+brotherbot-redis-1  cpu 2.55%  memory 6.648MiB / 11.68GiB
+%CPU %MEM     ELAPSED USER     COMMAND
+88.2  0.0       00:00 shyam    head
+64.7  0.0       00:00 shyam    ps
+53.3  6.8    01:10:41 shyam    python
+44.0  3.2    01:11:05 shyam    uvicorn
+27.4  1.6       00:39 70       postgres
+20.7  1.9    01:10:31 shyam    python3.12
+18.7  2.0    01:10:31 shyam    python3.12
+12.7  2.0    01:10:31 shyam    python3.12
+== S2 done ==
+```
+
+Read back:
+- **No shutdown was written.** The system log of the run before ends at 13:16:25 (box clock, UTC+1) with an
+  ordinary line; the next start is 13:17:35. `last -x` has no shutdown record for today (16 Dec has one: that was
+  a restart on purpose, with a new kernel). No memory-killer and no kernel-fault line; a machine that dies hard
+  often cannot write one, so this does not clear the build.
+- **Why: NOT KNOWN.** The same build ran on 29 Dec and at 01:20 UTC this day without it.
+- This machine also holds the v18 brain, the v7 bot (its own line at 12:12:47 UTC: `0 open trades`), `care`,
+  `taksunuspa`, `lokaldowoz`, `balispa` and the main Terminal. All of them stopped with it. Whether the brain and
+  the bot came back correctly: NOT LOOKED AT from here (their own windows).
+- Busy 70 minutes after the start: app 90%, sweeper 110%, the main Terminal 123%, the database 52%, on 6
+  processors. Whether that is catch-up: NOT KNOWN.
+- He was told: wait, and look in the provider's panel. He was asked whether to run U21 again.
+
+### The first window, at last (his paste after S2) — WORD FOR WORD
+
+```
+=> [ 4/16] RUN pip install --no-cache-dir -r requirements.txt                                                    54.2s
+ => => # Downloading pycparser-3.12-py3-none-any.whl (62 kB)
+ => => # Installing collected packages: websockets, uvloop, tzdata, typing-extensions, pyyaml, python-multipart, python
+ => => # -dotenv, PyJWT, pygments, pycparser, psycopg-binary, pluggy, packaging, MarkupSafe, iniconfig, idna, httptools
+ => => # , h11, click, certifi, annotated-types, annotated-doc, uvicorn, typing-inspection, sqlalchemy, pytest, pydanti
+ => => # c-core, psycopg, opentelemetry-api, jinja2, httpcore, cffi, anyio, watchfiles, starlette, pydantic, httpx, cry
+ => => # ptography, pydantic-settings, fastapi
+client_loop: send disconnect: Connection reset
+
+C:\Users\sabuj>
+```
+
+Read back: `Connection reset`: the line to the machine was cut, which fits the stop at 12:17 UTC.
+
+### U21, the SECOND run, by his own choice (his paste of about 14:35 UTC) — WORD FOR WORD — THE BOX IS ON 5.310
+
+```
+app 5.310  sweeper 5.310  head 45ee8f7
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 2 hours
+db  Up 2 hours (healthy)
+redis  Up 2 hours
+stockhunter  Up 2 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 4
+  Market Watch of account 1 (5.310): 28 names, automatic True | XAUUSD XAGUSD EURUSD GBPUSD USDJPY USTEC US500 US30 ETHUSD AAPL.NAS-24 ADAUSD ANT.NAS-24 AUDUSD BNBUSD BTCUSD DOTUSD EURGBP EURJPY GBPJPY DE40 LTCUSD NVDA.NAS-24 NZDUSD XTIUSD SOLUSD USDCAD USDCHF XRPUSD
+    platform assets this broker offers under no known name: DXY US02Y US10Y UST10Y VIX
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py 024bb9ae973f | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  web framework in this build: fastapi 0.170.6 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 108G free of 193G, 45% used
+== U21 done ==
+```
+
+Read back:
+- The first lines (the date, the pull, the build) are NOT in the paste: NOT SEEN. When he started it: NOT SAID.
+- `app 5.310  sweeper 5.310  head 45ee8f7`; app and sweeper "Up 4 minutes", the others "Up 2 hours" (since the stop
+  of 12:17); tables 9 of 9; **`trading_terminal ON | trading_terminal_execution ON`**; rows 1, 1, **commands 4**
+  (four order attempts, all before the fix reached the Windows box; what became of each: NOT SEEN).
+- **The Market Watch as 5.310 makes it: 28 names, automatic, `USTEC` and no `US100`.** Platform assets this broker
+  offers under no known name: DXY, US02Y, US10Y, UST10Y, VIX.
+- Pages 302; `tt-bridge-core.py 024bb9ae973f`; Traceback 0 and 0.
+- **This build took fastapi 0.170.6 and starlette 1.11.2** (`requirements.txt` does not pin them; the suite ran
+  on 0.170.3). Noticed, not changed.
+
+### His W-TT21 paste (Windows box, 30 Dec 2026 15:21:52 UTC), with the service's lines before it — WORD FOR WORD — REFUSED, NOTHING CHANGED
+
+```
+2026-12-30 15:30:03,264 WARNING tt_bridge.worker account 1: state not delivered (PlatformError)
+2026-12-30 15:30:07,423 WARNING tt_bridge.worker account 1: state not delivered (PlatformError)
+2026-12-30 15:30:07,501 WARNING tt_bridge platform: sync: HTTP 502
+2026-12-30 15:30:11,567 WARNING tt_bridge.worker account 1: state not delivered (PlatformError)
+2026-12-30 15:30:12,738 WARNING tt_bridge platform: sync: HTTP 502
+2026-12-30 15:30:15,719 WARNING tt_bridge.worker account 1: state not delivered (PlatformError)
+2026-12-30 15:30:17,774 WARNING tt_bridge platform: hello: HTTP 502
+2026-12-30 15:30:20,029 WARNING tt_bridge.worker account 1: state not delivered (PlatformError)
+2026-12-30 15:30:22,802 WARNING tt_bridge platform: hello: HTTP 502
+2026-12-30 15:30:24,192 WARNING tt_bridge.worker account 1: state not delivered (PlatformError)
+2026-12-30 15:30:27,817 WARNING tt_bridge platform: hello: HTTP 502
+2026-12-30 15:30:28,225 WARNING tt_bridge.worker account 1: state not delivered (PlatformError)
+2026-12-30 15:30:32,286 WARNING tt_bridge.worker account 1: state not delivered (PlatformError)
+2026-12-30 15:30:32,841 WARNING tt_bridge platform: hello: HTTP 502
+2026-12-30 15:30:36,496 WARNING tt_bridge.worker account 1: state not delivered (PlatformError)
+2026-12-30 15:30:37,883 WARNING tt_bridge platform: hello: HTTP 502
+2026-12-30 15:30:40,530 WARNING tt_bridge.worker account 1: state not delivered (PlatformError)
+2026-12-30 15:30:42,928 WARNING tt_bridge platform: hello: HTTP 502
+2026-12-30 15:30:44,611 WARNING tt_bridge.worker account 1: state not delivered (PlatformError)
+2026-12-30 15:30:47,942 WARNING tt_bridge platform: hello: HTTP 502
+2026-12-30 15:30:48,648 WARNING tt_bridge.worker account 1: state not delivered (PlatformError) . windows vps restarted. == W-TT21: fetch tt_bridge_core.py of 5.310 by its hash, then START the execution service again in THIS window (press Ctrl+C in the service's window FIRST and wait for its line 'stopping'; WRITES one file in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; the service starts MetaTrader only as OUR copy for the account on the page; it does not read or change the order switch of the platform) ==
+2026-12-30 15:21:52 UTC (this box)
+-- 1 the old service must have ended --
+   service processes still running: 2 (0 is correct)
+   REFUSED: the old service still runs. Press Ctrl+C in ITS window, wait for its line stopping (up to 15 s), then paste this block again.
+-- 2 NOTHING WAS FETCHED, NOTHING WAS STARTED --
+== W-TT21 done == need to fix this cmd will run inside system do not need to cmd screen in deshktop.
+```
+
+Read back:
+- The lines of 15:30 (the box's clock, 14:30 UTC) are the service while the Linux box restarted for U21: HTTP 502,
+  state not delivered. It kept asking, as it should.
+- **"windows vps restarted."** The Windows box had restarted too (W-TT22 below reads when).
+- W-TT21 found 2 service processes and refused: nothing fetched, nothing started. Correct. Nobody had started
+  that service by hand after the restart: the task of W-TT20 had.
+- **His word: "need to fix this cmd will run inside system do not need to cmd screen in deshktop."** The service
+  is to run without a console window on the desktop.
+
+## BLOCK W-TT22 — Windows, WRITES ONE FILE, CHANGES THE TASK'S ACTION, STARTS THE TASK (filed 2026-12-30 15:46 UTC; handed 15:30 UTC on his word above, BEFORE it was filed here, and he was told so)
+
+Windows box `VMI3230873`, after Ctrl+C in the service's window. W-TT21's fetch, word for word (the file is put in
+place only when three hashes agree), then: the task `SignalMesh TT Bridge` keeps its trigger, its user and its
+settings and gets a new action, `powershell.exe -NoProfile -WindowStyle Hidden -Command "& '<python>' tt_bridge.py
+run"` in the same folder; the task is started; the service's words are read from `logs\supervisor.log` and
+`logs\worker_1.log` (only lines written after the start), for up to 60 s.
+**Why a hidden PowerShell and not `pythonw.exe` or a Windows service:** the service is a console program that was
+only ever seen to work with a console and in his desktop session. Under `pythonw.exe` the worker has no error
+stream and its log lines would go into the pipe that carries its status to the supervisor (`setup_logging`:
+`console or sys.stdout`); that needs a change of code and a Windows test. A Windows service has no desktop for
+MetaTrader (never tried). A hidden console changes nothing the service can see.
+It refuses and changes nothing while a service process runs. If the task cannot be changed, it says so and starts
+the task as it was (with its window), so the service is not left down.
+Tried on a stand-in (PowerShell 7.4.6, made-up task, process and fetch commands): good; the service still running;
+the platform not reachable; no task; the task cannot be changed; the task starts nothing; the worker does not
+connect. NOT tried: the real task commands, a real hidden window, Windows PowerShell 5.1.
+What it hides: log lines over 200 characters are cut; the last 6 new lines of each log only.
+**To stop the service now there is no window: Task Scheduler, `SignalMesh TT Bridge`, End.** That ends it hard; a
+polite stop without a window is NOT BUILT.
+
+```powershell
+"== W-TT22: the order fix AND the service WITHOUT a window (press Ctrl+C in the black window where the service runs FIRST and wait for its line stopping; WRITES one file in C:\SignalMeshTerminal\bridge; CHANGES what the task SignalMesh TT Bridge runs: the same service, behind a hidden window; STARTS that task; removes only its own side folder _incoming; stops nothing; it does not read or change the order switch of the platform) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $u='https://app.signalmesh.dev/downloads/'; $tn='SignalMesh TT Bridge'; $list=@(,@('tt-bridge-core.py','tt_bridge_core.py','024bb9ae973f232ffb5a104e5174a00ddd4e84769a9742d937a0e661dff39cb0')); $main='01aad078bee76872393cb6a1090c83d393a5741f860edb0b3c0951a9a6285622'; try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; function Svc { @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }) }; '-- 1 this box and the task, as they are --'; try{ '   Windows started: '+(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC' }catch{ '   Windows started: NOT READ' }; try{ $ti=Get-ScheduledTaskInfo -TaskName $tn -ErrorAction Stop; '   the task last ran: '+$ti.LastRunTime+' (this box''s clock)   its result code: '+$ti.LastTaskResult+' (267009 = it is running, 0 = it ended well, 267011 = it never ran)' }catch{ '   the task: NOT READ: '+$_.Exception.Message }; $run=Svc; '   service processes running: '+$run.Count+' (0 is correct)'; if($run.Count){ '   REFUSED: the service still runs. Press Ctrl+C in the black window where its lines run, wait for its line stopping (up to 15 s), then paste this block again.'; '-- 2 NOTHING WAS FETCHED, NOTHING WAS CHANGED, NOTHING WAS STARTED --' } else { '-- 2 the file: fetched beside the folder first, put in place only when it matches three ways --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($e in $list){ $p=Join-Path $t $e[1]; try{ Invoke-WebRequest -Uri ($u+$e[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$e[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $e[2]) -and ($s -eq $e[2])); '   '+$e[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$e[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$e[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($e in $list){ Move-Item -Force (Join-Path $t $e[1]) (Join-Path $b $e[1]) }; Remove-Item -Recurse -Force $t; '   it matches: in place in '+$b } else { Remove-Item -Recurse -Force $t; '   NO MATCH: nothing was put in place; the old file stays as it was' }; '-- 3 what is there now --'; $bad=@(); $c=Get-Command python -ErrorAction SilentlyContinue; $py=$(if($c){ ''+$c.Source }else{ '' }); '   python: '+$(if($py){ $py }else{ 'NOT FOUND' }); if(-not $py){ $bad+='python is not found' }; foreach($e in @(@('tt_bridge_core.py',$list[0][2],'5.310'),@('tt_bridge.py',$main,'5.309, unchanged'))){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of '+$e[2]+': '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of '+$e[2] } }; foreach($n in @('config.json','bridge_key.pem','token.txt')){ $there=Test-Path (Join-Path $b $n); '   '+$n+' there: '+$there; if(-not $there){ $bad+=$n+' is not there' } }; try{ $k=Get-ScheduledTask -TaskName $tn -ErrorAction Stop; '   the task is there: True' }catch{ $k=$null; '   the task is there: False'; $bad+='the task '+$tn+' is not there (block W-TT20 writes it)' }; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 4 NOTHING WAS CHANGED, NOTHING WAS STARTED: THE SERVICE IS NOT RUNNING --' } else { '-- 4 the task: the same service behind a hidden window --'; try{ $a=New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -WindowStyle Hidden -Command "& '''+$py+''' tt_bridge.py run"') -WorkingDirectory $b; Set-ScheduledTask -TaskName $tn -Action $a -ErrorAction Stop | Out-Null; '   changed' }catch{ '   NOT CHANGED: '+$_.Exception.Message+' (the task stays as it was: the service will start WITH its window)' }; try{ $ka=@((Get-ScheduledTask -TaskName $tn -ErrorAction Stop).Actions)[0]; '   it runs: '+$ka.Execute+' '+$ka.Arguments+'   in: '+$ka.WorkingDirectory }catch{ '   NOT READ BACK: '+$_.Exception.Message }; '-- 5 the service is started by its task; its words are read from its log files (up to 60 s) --'; $lf=@{}; foreach($f in @('supervisor.log','worker_1.log')){ $lp=Join-Path $b ('logs\'+$f); $lf[$f]=$(if(Test-Path $lp){ @(Get-Content -Path $lp -ErrorAction SilentlyContinue).Count }else{ 0 }) }; function Fresh($f){ $lp=Join-Path $b ('logs\'+$f); if(Test-Path $lp){ $all=@(Get-Content -Path $lp -ErrorAction SilentlyContinue); if($all.Count -ge $lf[$f]){ @($all | Select-Object -Skip $lf[$f]) }else{ $all } }else{ @() } }; try{ Start-ScheduledTask -TaskName $tn -ErrorAction Stop; '   the task was asked to start' }catch{ '   NOT STARTED: '+$_.Exception.Message }; $n=0; $seen=$false; while($n -lt 20 -and -not $seen){ Start-Sleep -Seconds 3; $n++; $seen=[bool](@(Fresh 'worker_1.log') -match ': connected') }; '   service processes running: '+(Svc).Count+' (2 is correct: the service and one worker)'; foreach($f in @('supervisor.log','worker_1.log')){ $nl=@(Fresh $f); '   -- '+$f+': '+$nl.Count+' new lines since the start; the last 6 --'; $nl | Select-Object -Last 6 | ForEach-Object { '   '+$(if($_.Length -gt 200){ $_.Substring(0,200) }else{ $_ }) } }; '   the worker said connected: '+$seen } }; "== W-TT22 done =="
+```
+
+### His W-TT22 paste (Windows box, 30 Dec 2026 15:42:12 UTC) — WORD FOR WORD — THE FIX IS ON THE BOX; THE SERVICE RUNS WITHOUT A WINDOW
+
+```
+I did not restart vps. i try to loging but not loging Croma then i try to login remote desktop then it work.  after ctrl+c cmd exit. after w-tt22 all closed then open suceccfully maybe. == W-TT22: the order fix AND the service WITHOUT a window (press Ctrl+C in the black window where the service runs FIRST and wait for its line stopping; WRITES one file in C:\SignalMeshTerminal\bridge; CHANGES what the task SignalMesh TT Bridge runs: the same service, behind a hidden window; STARTS that task; removes only its own side folder _incoming; stops nothing; it does not read or change the order switch of the platform) ==
+2026-12-30 15:42:12 UTC (this box)
+-- 1 this box and the task, as they are --
+   Windows started: 2026-12-30 13:37:34 UTC
+   the task last ran: 12/30/2026 14:45:53 (this box's clock)   its result code: 0 (267009 = it is running, 0 = it ended well, 267011 = it never ran)
+   service processes running: 0 (0 is correct)
+-- 2 the file: fetched beside the folder first, put in place only when it matches three ways --
+   tt_bridge_core.py   76515 bytes   sha256 024bb9ae973f...   MATCH
+   it matches: in place in C:\SignalMeshTerminal\bridge
+-- 3 what is there now --
+   python: C:\Program Files\Python311\python.exe
+   tt_bridge_core.py is the file of 5.310: True
+   tt_bridge.py is the file of 5.309, unchanged: True
+   config.json there: True
+   bridge_key.pem there: True
+   token.txt there: True
+   the task is there: True
+-- 4 the task: the same service behind a hidden window --
+   changed
+   it runs: powershell.exe -NoProfile -WindowStyle Hidden -Command "& 'C:\Program Files\Python311\python.exe' tt_bridge.py run"   in: C:\SignalMeshTerminal\bridge
+-- 5 the service is started by its task; its words are read from its log files (up to 60 s) --
+   the task was asked to start
+   service processes running: 2 (2 is correct: the service and one worker)
+   -- supervisor.log: 3 new lines since the start; the last 6 --
+   2026-12-30 16:42:22,930 INFO tt_bridge SignalMesh TT bridge 1.0.1 starting. Key fingerprint: 3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+   2026-12-30 16:42:25,227 INFO tt_bridge hello: bridge windows-box-1, key confirmed
+   2026-12-30 16:42:25,298 INFO tt_bridge account 1: worker started (credential revision 1)
+   -- worker_1.log: 1 new lines since the start; the last 6 --
+   2026-12-30 16:42:42,396 INFO tt_bridge.worker account 1: connected
+   the worker said connected: True
+== W-TT22 done ==
+```
+
+Read back:
+- **"I did not restart vps."** `Windows started: 2026-12-30 13:37:34 UTC`. So on 30 Dec BOTH machines stopped by
+  themselves: the Linux box at about 12:17 UTC (no shutdown written) and the Windows box before 13:37 UTC. Both
+  carry host names of the same form (`vmi...`). **Why: NOT KNOWN; it points to the provider, and that is a pointer,
+  not a finding.**
+- The task last ran at 14:45:53 (the box's clock; 13:45:53 UTC), eight minutes after Windows started, and ended
+  with code 0 when he pressed Ctrl+C. **AUTO START IS SEEN: after an unplanned restart the service came back by its
+  task.** Which logon started it, the box's own automatic one or his remote-desktop login (he could not get in
+  by the browser and then did by remote desktop): NOT KNOWN. If it was his login, the service waits for a person.
+- `tt_bridge_core.py` of 5.310 in place: MATCH, then all True. The task: `changed`, and it reads back as the hidden
+  PowerShell line.
+- Started by the task: 2 processes; `SignalMesh TT bridge 1.0.1 starting` at 15:42:22 UTC, `key confirmed`,
+  `account 1: worker started`, **`account 1: connected` 20 seconds later.**
+- His words on what he saw: after Ctrl+C the window closed; after W-TT22 "all closed then open suceccfully maybe".
+  Whether a black window stays on the desktop: NOT SAID.
+- **NOT SEEN: an order passing the check on his MetaTrader.** Order sending is ON; the next order from the page
+  goes to the broker.
+

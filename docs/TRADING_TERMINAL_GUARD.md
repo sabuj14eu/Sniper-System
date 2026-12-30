@@ -1,42 +1,42 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-30 11:33 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-30 15:46 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
 
-- Linux box: 5.309 runs (U20). `trading_terminal` ON since 29 Dec 23:04 UTC (his click).
+- Linux box: 5.310 runs (U21). `trading_terminal` ON since 29 Dec 23:04 UTC (his click).
   **`trading_terminal_execution` ON since 30 Dec, HIS OWN click ("i make on"), before R6.** One service, key
   confirmed; one account (52901228).
-- Windows box: `C:\SignalMeshTerminal\bridge` holds `tt_bridge.py` of 5.309, four files of 5.308, `config.json`,
-  the key (a plain file, no DPAPI) and `token.txt`. The service runs BY HAND in a window (W-TT18).
-- Windows box: `C:\SignalMeshTerminal\mt5_template` is a copy of the untouched install in
-  `C:\Program Files\MetaTrader 5 IC Markets EU` (W-TT4 paste: 579 files, no account file, no Expert Advisor chart).
-  Its `[Experts]` lines were written from that install's settings; whether MetaTrader takes them is NOT KNOWN.
-- **REAL runs, 29 Dec (read-only):** W-TT10 put the working install's `servers.dat` into the template (the old
-  one is in `kept`). **22:09 UTC, W-TT11: THE FIRST REAL LOGIN, on 52901228 — R1 to R5 and R8 PASS**: DEMO by
-  the broker's word, our own folder, quotes and bars read, reconnected by itself, 0 orders sent.
-- **30 Dec 01:40 UTC: 52901228 CONNECTED through the service; the page shows its balance** (W-TT18, 5.309).
+- Windows box: `C:\SignalMeshTerminal\bridge` holds `tt_bridge_core.py` of 5.310 (v1.0.1), `tt_bridge.py` of
+  5.309, three files of 5.308, `config.json`, the key (a plain file) and `token.txt`. **The service runs from the
+  task `SignalMesh TT Bridge` (at logon), hidden (W-TT22). To stop it: Task Scheduler, End.**
+- Windows box: `C:\SignalMeshTerminal\mt5_template` is a copy of the untouched install in Program Files
+  (W-TT4: 579 files, no account file, no Expert Advisor chart).
+- **REAL run, 29 Dec 22:09 UTC, W-TT11: THE FIRST REAL LOGIN, on 52901228 — R1 to R5 and R8 PASS** (read-only):
+  DEMO by the broker's word, our own folder, quotes and bars read, reconnected by itself, 0 orders sent.
+- **30 Dec: 52901228 CONNECTED through the service** (01:40 UTC, W-TT18; again 15:42 UTC, W-TT22, v1.0.1).
+- **30 Dec: BOTH boxes stopped by themselves** (Linux 12:17 UTC, no shutdown written; Windows up again 13:37).
+  Why: NOT KNOWN. The service came back by its task; by which logon is NOT KNOWN.
 
 ## 2. What is NOT done
 
 - **R6 (orders) and R7 (a live account, read-only) are NOT RUN: no order has ever been sent.** His first
-  order from the page (30 Dec) was refused by the service's check, our fault: fixed in 5.310
-  (`tt_bridge_core.py` v1.0.1), NOT on the box yet. `docs/TRADING_TERMINAL_ACCEPTANCE.md` section 3 is the record.
+  order from the page (30 Dec) was refused by the service's check, our fault: fixed in 5.310, on the box
+  since W-TT22. **An order passing on his MetaTrader: NOT SEEN.** `docs/TRADING_TERMINAL_ACCEPTANCE.md` section 3.
 - History from before our copy's first login does not come (why NOT KNOWN); a trade of 30 Dec did.
-- **Found by the real run, not fixed:** `US100` is `USTEC` here (5.310 puts it right); `ping_last` is not a
-  ping; the clock offset has one witness.
+- **Found by the real run, not fixed:** `ping_last` is not a ping; the clock offset has one witness.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
-- Pull requests 234 to 237 are merged on his word. 238 (records, 5.310) is a draft.
+- Pull requests 234 to 238 are merged on his word. Later records: a new draft.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
 - NOT KNOWN: why the NQ-EA sender posts one id twice at once (bot / Windows side).
 
 ## 3. The next step, and the order after it
 
 1. DONE 29 Dec 22:09 UTC: the read-only run (W-TT11). `trade_allowed yes`: no tick by hand was needed.
-2. NOW: 5.310 on his word "merge" (S0 first), then U21, then W-TT21 (the service file). Auto start: the task
-   `SignalMesh TT Bridge` is written (W-TT20) and has NEVER RUN. No real-money account before R7.
+2. NOW: his first order from the page that reaches the broker (order sending is ON; DEMO; the v18 bot's
+   account). Read its result from the page and the service's log. No real-money account before R7.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.
 4. On his word each time: the TRADE button (pull request 83). Order sending: he switched it ON. His goal: the
    account inside the main Terminal, his REAL account, strategies with Algo ON/OFF each. NOT BUILT.
