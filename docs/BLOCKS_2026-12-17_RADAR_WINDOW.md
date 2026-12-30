@@ -5207,7 +5207,7 @@ the stand-in's table by hand, named STAND-IN.
   made-up prices while it was looked at; the state is covered by the node tests, the button by reading its code);
   a real phone; a quote that disagrees with the clock rule in a browser (covered by a node test).
 
-## BLOCK U24 — WRITES (filed 2026-12-30 20:25 UTC; for 5.313; NOT handed: there is no merge word, and no S0 of the same hour)
+## BLOCK U24 — WRITES (filed 2026-12-30 20:25 UTC; for 5.313; NOT handed: there is no merge word, and no S0 of the same hour; HANDED 21:07 UTC after his word and his S0 paste of 21:01 UTC, see the end of this file)
 
 Linux box `vmi3221804`. Updates the box to 5.313: pulls, builds `app` and `sweeper`, starts both, waits four minutes,
 then reads. 5.313 changes the Trading Terminal only: its page (four files changed and one new under
@@ -5293,4 +5293,52 @@ Read back:
   is, and its plan has not yet been seen on his real bars; the look comes after that, as a small release of its own
   (tags `E` / `SL` / `TP`, the shaded box, the trend badge, the previous day's high and low from the bars on the
   chart). A "Real Move" mark and a pivot ladder need a written rule first: none is in this repository.
+
+### His S0 paste and his word to merge 5.313 (30 Dec 2026, 21:01 UTC; filed 2026-12-30 21:07 UTC) — WORD FOR WORD
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-30 21:01:32 UTC
+branch claude/quirky-davinci-8wvfxd  head 18e6022
+app 5.312  sweeper 5.312
+-- 1 the containers --
+app  Up About an hour (healthy)
+cryptohunter  Up 9 hours
+db  Up 9 hours (healthy)
+redis  Up 9 hours
+stockhunter  Up 9 hours
+sweeper  Up About an hour
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-30 21:01 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+mt5_outside_witness · RED · 12-30 21:01 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 2 of 310 series differ · 310 series (308 MATCH, 2 DIFFERENCES, 0 NOT COMPARED), 264740 bars compared, 264738 identical, MISSING
+watcher rows: 20   GREEN 18   newest run 12-30 21:01 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+12-28 02:22 | 52834417 | 310 | 2 | 265015 | 0 | 0 | 9 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261229-2222.dump  bytes 1409825706  ok True  finished 2026-12-29T22:40:59Z  reason
+off-server receipt: file brotherbot-20261229-2222.dump  host VMI3230873  at 2026-12-29T23:20:22Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 107G free of 193G, 45% used
+== S0 done == you have permition merge sir
+```
+
+Read back:
+- **"you have permition merge sir": the word.** Pull request 241 was merged at 21:06 UTC, merge commit `0090e61`
+  (parents `18e6022` and `d3d51a6`). The tree of the merge is the tree of `d3d51a6`, the commit the full suite ran
+  on a second time just before: 3862 passed, 50 skipped, 0 failed (750 s, lockfile environment).
+- Box clock 21:01:32 UTC. Branch `claude/quirky-davinci-8wvfxd`, head `18e6022`, app 5.312, sweeper 5.312: what
+  U24 expects to find.
+- Six containers Up; app and sweeper "About an hour" (U23), the other four 9 hours.
+- Watchers 20, GREEN 18. The two that are not GREEN are the standing ones: `shared_signal_ids` AMBER,
+  `mt5_outside_witness` RED (2 of 310 series differ, 264738 of 264740 bars identical). Neither is of this release.
+- The newest comparison is of 30 Dec 02:21 UTC, clock AGREE.
+- Backup of 29 Dec 22:22 ok True, the off-server receipt names it, same sha256. **The backup of 30 Dec is not due
+  yet at 21:01 (it runs after 22:00): the newest backup is 22 hours old. U24 changes no table and no row.**
+- Traceback 0 and 0 in 24 hours; 107G free.
+- Block U24 was handed at 21:07 UTC, word for word from this file. Its result: NOT SEEN until he pastes it.
 
