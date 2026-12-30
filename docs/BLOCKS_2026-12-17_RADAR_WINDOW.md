@@ -5706,3 +5706,17 @@ Read back:
 - What stands in the way, said to him: CLAUDE.md does not allow it yet (his word changes that); every setup is
   UNTESTED (n = 0); the one connected account is the v18 bot's DEMO account; R6 is NOT RUN; and the brain's council
   holds language models, which the law keeps out of the Terminal's gate for good.
+
+### His merge word for 5.315 (30 Dec 2026, before 23:52 UTC; filed 2026-12-30 23:53 UTC) — WORD FOR WORD
+
+```
+Merge 5.315
+```
+
+Read back:
+- **The merge word, for 5.315 and nothing else.** It came as the answer to "Shall I merge 5.315 first and then build
+  the results counter, sir?"; it names the merge only, so the results counter is NOT taken as ordered.
+- Done: pull request 243 made ready and merged at its tested head `95e549a` at 23:52:54 UTC by this window's clock,
+  merge `4239e59`; the merged tree equals the tested tree (checked). The box's branch
+  `claude/quirky-davinci-8wvfxd` now holds 5.315; **the box itself still runs 5.314.**
+- Block U26 is NOT handed with this: his last S0 paste is of 22:18 UTC. He is given S0 first.

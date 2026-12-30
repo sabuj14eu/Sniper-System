@@ -174,7 +174,7 @@ with sl , tp and entry"; then for news circles. His words and the read-back are 
 - **His next ask (5.315):** an entry with a state (valid, waiting), SL and TP for every selected
   indicator, and a ZigZag that marks each line confirmed. Each entry is a rule of this window, UNTESTED; display only.
 
-## 6g. 5.315: the Setups tab (a DRAFT, pull request 243; filed 2026-12-30 23:29 UTC)
+## 6g. 5.315: the Setups tab (merged 23:52 UTC, pull request 243, `4239e59`; NOT on the box; filed 2026-12-30 23:29 UTC)
 
 - Built on his "yes sir" to "merge 5.314 now ... and then build 5.315". A tab "Setups": one line for each
   switched-on study that can give an entry (Plan, Fair Value Gaps, Order Blocks, Liquidity Sweeps, Fibonacci) with
@@ -186,8 +186,13 @@ with sl , tp and entry"; then for news circles. His words and the read-back are 
 - His remark "rule should different as different asset": the distances are each asset's own ATR, and the three
   multiples can be a symbol's own (kept in the browser). Numbers or rules chosen per asset by a window: NOT
   built; that needs a study per asset and his word.
-- NOT merged, NOT on the box. Block U26 is filed and tried on the stand-in; it is handed only after his word
-  "merge" and an S0 paste of the same hour.
+- Merged on his word "Merge 5.315". NOT on the box: block U26 is filed and tried on the stand-in; it is handed
+  only against an S0 paste of the same hour.
+- **His question after it, answered, NOT built:** a list where each setup has its own Algo ON / OFF. Said to him:
+  possible and the right design, but CLAUDE.md does not allow it yet (his word), every setup has n = 0, Algo needs
+  a demo account of its own with R6 passed, and the brain (language models in its council) stays out of the
+  Terminal's gate. Recommended first: a counter of each setup's results with no orders. It needs his word; his
+  "Merge 5.315" was a merge word and is not read as that word.
 
 ## 7. How he works (the short form; `docs/START_HERE.md` has his words)
 
