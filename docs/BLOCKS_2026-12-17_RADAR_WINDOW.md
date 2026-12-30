@@ -3590,3 +3590,87 @@ lines `True`; then the service: `starting. Key fingerprint: 3da0 8589 f98c 2dad 
 "== W-TT18: fetch tt_bridge.py of 5.309 by its hash, then START the execution service again in THIS window (press Ctrl+C in the service's window FIRST and wait for its line 'stopping'; WRITES one file in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; the service starts MetaTrader only as OUR copy for the account on the page; order sending is OFF on the platform) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $u='https://app.signalmesh.dev/downloads/'; $list=@(,@('tt-bridge.py','tt_bridge.py','01aad078bee76872393cb6a1090c83d393a5741f860edb0b3c0951a9a6285622')); $core='efeeccae29874858d27e9dcd79cb8251cf35dea58752ecaac729622f524f83b3'; try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; '-- 1 the old service must have ended --'; $run=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes still running: '+$run.Count+' (0 is correct)'; if($run.Count){ '   REFUSED: the old service still runs. Press Ctrl+C in ITS window, wait for its line stopping (up to 15 s), then paste this block again.'; '-- 2 NOTHING WAS FETCHED, NOTHING WAS STARTED --' } else { '-- 2 the file: fetched beside the folder first, put in place only when it matches three ways --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($e in $list){ $p=Join-Path $t $e[1]; try{ Invoke-WebRequest -Uri ($u+$e[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$e[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $e[2]) -and ($s -eq $e[2])); '   '+$e[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$e[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$e[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($e in $list){ Move-Item -Force (Join-Path $t $e[1]) (Join-Path $b $e[1]) }; Remove-Item -Recurse -Force $t; '   it matches: in place in '+$b } else { Remove-Item -Recurse -Force $t; '   NO MATCH: nothing was put in place; the old file stays as it was' }; '-- 3 what is there now --'; $bad=@(); foreach($e in @(@('tt_bridge.py',$list[0][2],'5.309'),@('tt_bridge_core.py',$core,'5.308, unchanged'))){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of '+$e[2]+': '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of '+$e[2] } }; foreach($n in @('config.json','bridge_key.pem','token.txt')){ $there=Test-Path (Join-Path $b $n); '   '+$n+' there: '+$there; if(-not $there){ $bad+=$n+' is not there' } }; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 4 NOTHING WAS STARTED --' } else { '-- 4 the service''s own words from here on; LEAVE THIS WINDOW OPEN (Ctrl+C or closing it ends the service) --'; Set-Location $b; python tt_bridge.py run; '   the service ended with code '+$LASTEXITCODE } }; "== W-TT18 done =="
 ```
 
+### His first W-TT18 paste (Windows box, 30 Dec 2026 01:37:47 UTC) — WORD FOR WORD — REFUSED, as it should
+
+```
+== W-TT18: fetch tt_bridge.py of 5.309 by its hash, then START the execution service again in THIS window (press Ctrl+C in the service's window FIRST and wait for its line 'stopping'; WRITES one file in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; the service starts MetaTrader only as OUR copy for the account on the page; order sending is OFF on the platform) ==
+2026-12-30 01:37:47 UTC (this box)
+-- 1 the old service must have ended --
+   service processes still running: 2 (0 is correct)
+   REFUSED: the old service still runs. Press Ctrl+C in ITS window, wait for its line stopping (up to 15 s), then paste this block again.
+-- 2 NOTHING WAS FETCHED, NOTHING WAS STARTED --
+== W-TT18 done ==
+```
+
+Read back: the old service (supervisor and its worker) was still there, so nothing was fetched or started.
+
+### The last lines of the OLD service's window, pasted after his Ctrl+C — WORD FOR WORD (the box's clock is UTC+1)
+
+```
+2026-12-30 02:19:01,478 WARNING tt_bridge platform: sync: HTTP 502
+2026-12-30 02:19:06,487 WARNING tt_bridge platform: sync: HTTP 502
+2026-12-30 02:19:11,501 WARNING tt_bridge platform: sync: HTTP 502
+2026-12-30 02:19:16,520 WARNING tt_bridge platform: sync: HTTP 502
+2026-12-30 02:19:21,545 WARNING tt_bridge platform: hello: HTTP 502
+2026-12-30 02:19:26,560 WARNING tt_bridge platform: hello: HTTP 502
+2026-12-30 02:38:50,431 INFO tt_bridge stopping
+Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\__init__.py", line 125, in <module>
+    from numpy.__config__ import show_config
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\__config__.py", line 4, in <module>
+    from numpy._core._multiarray_umath import (
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\_core\__init__.py", line 24, in <module>
+    from . import multiarray
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\_core\multiarray.py", line 11, in <module>
+    from . import _multiarray_umath, overrides
+KeyboardInterrupt
+2026-12-30 02:38:50,666 ERROR tt_bridge.worker account 1: pip install MetaTrader5  (the bridge runs on the Windows box beside the terminals)
+PS C:\SignalMeshTerminal\bridge>
+```
+
+Read back:
+- 02:19 on the box is 01:19 UTC: the platform restarting in U20. The service said so and asked again, as written.
+- 02:38:50 (01:38:50 UTC): `stopping`. **The REAL worker of 5.308 was standing in `numpy\_core\multiarray.py`
+  line 11 after 101 minutes, the line the probe of W-TT16 named.** The cause is now seen in the worker itself.
+- **A wrong word of the program, noticed, NOT changed:** the worker answers ANY failed import of MetaTrader5 with
+  "pip install MetaTrader5", here an import that was interrupted. The package is installed (W-TT16: 5.0.5735).
+  He was told not to run that command.
+
+### His second W-TT18 paste (Windows box, 30 Dec 2026 01:40:19 UTC) — WORD FOR WORD — THE ACCOUNT IS CONNECTED THROUGH THE SERVICE
+
+```
+== W-TT18: fetch tt_bridge.py of 5.309 by its hash, then START the execution service again in THIS window (press Ctrl+C in the service's window FIRST and wait for its line 'stopping'; WRITES one file in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; the service starts MetaTrader only as OUR copy for the account on the page; order sending is OFF on the platform) ==
+2026-12-30 01:40:19 UTC (this box)
+-- 1 the old service must have ended --
+   service processes still running: 0 (0 is correct)
+-- 2 the file: fetched beside the folder first, put in place only when it matches three ways --
+   tt_bridge.py   43697 bytes   sha256 01aad078bee7...   MATCH
+   it matches: in place in C:\SignalMeshTerminal\bridge
+-- 3 what is there now --
+   tt_bridge.py is the file of 5.309: True
+   tt_bridge_core.py is the file of 5.308, unchanged: True
+   config.json there: True
+   bridge_key.pem there: True
+   token.txt there: True
+-- 4 the service's own words from here on; LEAVE THIS WINDOW OPEN (Ctrl+C or closing it ends the service) --
+2026-12-30 02:40:21,618 INFO tt_bridge SignalMesh TT bridge 1.0.0 starting. Key fingerprint: 3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+2026-12-30 02:40:23,514 INFO tt_bridge hello: bridge windows-box-1, key confirmed
+2026-12-30 02:40:23,721 INFO tt_bridge account 1: worker started (credential revision 1)
+2026-12-30 02:40:37,126 INFO tt_bridge.worker account 1: connected. yes terminal active. Balance:5,308.50 USD
+Equity:5,308.50 USD
+Margin:0.00 USD
+Free margin:5,308.50 USD
+Margin level:—
+```
+
+Read back:
+- The file of 5.309 is in place by three matching hashes; the core file is the unchanged one of 5.308.
+- The worker was started at 02:40:23 and said `account 1: connected` at 02:40:37 (01:40:37 UTC): **14 seconds.
+  The whole worker beside a real MetaTrader, first time.** Under 5.308 it never got that far in 101 minutes.
+- After `connected.` the words are his ("yes terminal active.") and what the page shows him: balance 5,308.50 USD,
+  equity the same, margin 0.00, free margin the same, margin level a dash (no position).
+- **NOT SEEN in this paste:** the page's own badges (LIVE, DEMO), the positions and orders tables, the chart's
+  bars, the terminal count on the box, the polite stop of the new worker, a reconnect, hours of running beside
+  the v18 bot on the same account.
+- The service runs BY HAND in that window. Closing it, or a restart of the box, ends it. Auto start: owed.
+

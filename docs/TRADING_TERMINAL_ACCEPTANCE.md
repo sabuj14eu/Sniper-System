@@ -159,5 +159,9 @@ thread, so R1 to R5 and R8 above stand as they are and say nothing about the ser
 read by a question (`PeekNamedPipe`); the watcher alone passed on the box (W-TT17). **The whole worker beside a
 real MetaTrader: NOT RUN.** It is seen when the account shows its state on the page.
 
+**30 Dec 2026 01:40 UTC, the service with the 5.309 file (W-TT18):** the worker said `account 1: connected` 14
+seconds after it was started, and the page showed him the balance. That is the whole worker beside a real
+MetaTrader, once. NOT SEEN: its polite stop, a reconnect, hours of running. No order was sent: order sending is OFF.
+
 **5.307** holds the fixes named above (the marker last, MetaEditor ended, the journal in R3, a control character in a
 password). They are tested on simulated locks and a simulated journal only; on Windows they are NOT RUN.

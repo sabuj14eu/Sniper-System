@@ -1,23 +1,23 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-30 01:26 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-30 01:43 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
 
 - Linux box: 5.309 runs (U20). `trading_terminal` ON since 29 Dec 23:04 UTC (his click);
   `trading_terminal_execution` OFF. One service enrolled, key confirmed; one account (52901228).
-- Windows box: `C:\SignalMeshTerminal\bridge` holds the five files of 5.308 by sha256, `config.json`, the key
-  (a plain file, no DPAPI) and `token.txt`. The service runs BY HAND in a window (W-TT14), not as a service.
+- Windows box: `C:\SignalMeshTerminal\bridge` holds `tt_bridge.py` of 5.309, four files of 5.308, `config.json`,
+  the key (a plain file, no DPAPI) and `token.txt`. The service runs BY HAND in a window (W-TT18).
 - Windows box: `C:\SignalMeshTerminal\mt5_template` is a copy of the untouched install in
   `C:\Program Files\MetaTrader 5 IC Markets EU` (W-TT4 paste: 579 files, no account file, no Expert Advisor chart).
   Its `[Experts]` lines were written from that install's settings; whether MetaTrader takes them is NOT KNOWN.
 - **REAL runs, 29 Dec (read-only):** W-TT10 put the working install's `servers.dat` into the template (the old
   one is in `kept`). **22:09 UTC, W-TT11: THE FIRST REAL LOGIN, on 52901228 — R1 to R5 and R8 PASS**: DEMO by
   the broker's word, our own folder, quotes and bars read, reconnected by itself, 0 orders sent.
-- **30 Dec: the account shows NO state.** The service's worker stood still in `import numpy` (a thread
-  reading STDIN blocks it on Windows: W-TT16). 5.309 fixes it; the watcher alone is proven (W-TT17).
+- **30 Dec 01:40 UTC: 52901228 CONNECTED through the service; the page shows its balance** (W-TT18, 5.309).
+  Under 5.308 the worker stood still in `import numpy` (a thread reading STDIN: W-TT16).
 
 ## 2. What is NOT done
 
@@ -33,8 +33,7 @@ A document says what was true when it was written; only a paste of the same hour
 ## 3. The next step, and the order after it
 
 1. DONE 29 Dec 22:09 UTC: the read-only run (W-TT11). `trade_allowed yes`: no tick by hand was needed.
-2. NOW: block W-TT18 (after his Ctrl+C in the old service's window): the Windows box fetches
-   `tt_bridge.py`, the service is started again by hand, the account shows state. Then auto start (his word): a Windows
+2. NOW: auto start after a restart of the box (his word): a Windows
    service; a terminal started from one was never tried. Order sending stays OFF. No real-money account
    before R7.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.
