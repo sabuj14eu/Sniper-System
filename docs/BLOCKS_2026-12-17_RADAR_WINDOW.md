@@ -3674,3 +3674,282 @@ Read back:
   the v18 bot on the same account.
 - The service runs BY HAND in that window. Closing it, or a restart of the box, ends it. Auto start: owed.
 
+### His words after the account showed (30 Dec 2026, about 01:52 and 01:55 UTC) — WORD FOR WORD
+
+To the question whether the look at the box for auto start may be given:
+
+```
+auto start and only show balance but not Positions0
+Pending Orders0
+Order History
+Deals
+Account History
+Exposure
+Journal
+Orders sent
+```
+
+Then the Market Watch of the page, ending in his words "this only market watch":
+
+```
+Market Watch
+Symbol
+Bid
+Ask
+Sprd
+Age
+XAUUSD ▲
+3555.93
+3555.98
+5
+0 s
+×
+XAGUSD ▲
+41.342
+41.347
+5
+0 s
+×
+EURUSD ▼
+1.06271
+1.06272
+1
+1 s
+×
+GBPUSD ▲
+1.27278
+1.27280
+2
+0 s
+×
+USDJPY ▲
+162.733
+162.734
+1
+0 s
+×
+US100
+—
+—
+—
+—
+×
+US500 ▲
+7402.80
+7403.50
+70
+7 s
+×
+US30 ▲
+50504.10
+50505.80
+170
+3 s
+×
+ETHUSD ▲
+1538.63
+1541.53
+290
+ this only market watch
+```
+
+Read back: "auto start" is his word to go on with it. Quotes arrive (age 0 to 7 s). `US100` has no quote: the broker
+names it `USTEC` (known since W-TT11). The lower tabs he names show him nothing; why was NOT KNOWN from here.
+
+## BLOCK TT-L1 — Linux, READ-ONLY (filed 2026-12-30 10:25 UTC; handed 01:56 UTC against his words above)
+
+Linux box `vmi3221804`. Prints what the platform holds for each Trading Terminal account: the link, when each part
+of the state last arrived, how many rows of deals, history orders, chart bars, commands and journal there are, and
+the lines of the app's log for the service's door that are not 200. It reads through the app's own models in the
+`app` container and never commits. No password, token or ticket number is printed.
+Tried on a stand-in (the 5.309 tree, a sqlite file, fake docker): an account with no state row; an account with
+state, one deal, bars and a journal row. NOT tried: Postgres. What it hides: `cut -c1-300`; the newest 8 journal
+rows only; a deal's time as a day.
+
+```bash
+cd /srv/brotherbot && echo "== TT-L1: what the platform holds for the Trading Terminal account (READ-ONLY; writes nothing; no password, no token, no ticket number is printed) ==" ; date -u "+%Y-%m-%d %H:%M:%S UTC" ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-40)" ; docker compose exec -T app python -c $'from datetime import datetime, timezone\nfrom sqlalchemy import func\nfrom app.database import SessionLocal\nfrom app.models.tt import TTAccount, TTBars, TTCommand, TTDeal, TTEvent, TTHistOrder, TTState\nfrom app.services.tt import core\nnow = datetime.now(timezone.utc)\ndef age(t):\n    if t is None:\n        return "NEVER"\n    if t.tzinfo is None:\n        t = t.replace(tzinfo=timezone.utc)\n    return str(int((now - t).total_seconds())) + " s ago"\ndef n(x):\n    return "NONE" if x is None else str(len(x))\ndef day(s):\n    return "-" if not s else datetime.fromtimestamp(int(s), tz=timezone.utc).strftime("%Y-%m-%d")\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: pages", "ON" if f["module"] else "OFF", "| order sending", "ON" if f["execution"] else "OFF")\n    for a in db.query(TTAccount).order_by(TTAccount.id):\n        print("  account", a.id, "login", a.login, "| wanted", a.desired, "| link", a.conn_status, ("(" + a.conn_detail[:80] + ")") if a.conn_detail else "", "| broker says trade_mode", a.broker_trade_mode, "(0 = DEMO) | newest state", age(a.last_sync_at), "| a browser looked", age(a.viewed_at))\n        s = db.get(TTState, a.id)\n        if s is None:\n            print("    tt_state: NO ROW (no state ever arrived)")\n            continue\n        acc = s.account or {}\n        print("    account part", age(s.account_at), "| balance", acc.get("balance"), acc.get("currency"), "| equity", acc.get("equity"), "| margin", acc.get("margin"))\n        print("    positions", n(s.positions), "arrived", age(s.positions_at), "| pending orders", n(s.orders), "arrived", age(s.orders_at))\n        print("    quotes", n(s.quotes), "arrived", age(s.quotes_at), "| symbol rules", n(s.symbols), "| names the broker offers", n(s.all_symbols), "| terminal", {k: (s.terminal or {}).get(k) for k in ("connected", "trade_allowed")})\n        print("    history last ARRIVED", age(s.history_at), "(NEVER = the history of the broker was never read)")\n        for label, m, col in (("deals", TTDeal, TTDeal.time), ("history orders", TTHistOrder, TTHistOrder.time_setup)):\n            c, lo, hi = db.query(func.count(m.id), func.min(col), func.max(col)).filter(m.account_id == a.id).one()\n            print("    rows of", label + ":", c, "| oldest", day(lo), "| newest", day(hi))\n        bars = db.query(TTBars).filter_by(account_id=a.id).all()\n        print("    chart bars:", " | ".join(b.symbol + " " + b.tf + " " + str(len(b.bars or [])) + " bars, " + age(b.updated_at) for b in bars) or "NO ROW (no bars ever arrived)")\n        print("    commands (orders sent from the page):", db.query(func.count(TTCommand.id)).filter(TTCommand.account_id == a.id).scalar())\n        ev = db.query(TTEvent).filter(TTEvent.account_id == a.id).order_by(TTEvent.id.desc()).limit(8).all()\n        print("    journal rows:", db.query(func.count(TTEvent.id)).filter(TTEvent.account_id == a.id).scalar(), "| the newest 8:")\n        for e in ev:\n            print("     ", e.at.strftime("%m-%d %H:%M:%S"), e.kind, "|", (e.detail or "")[:110])\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-300 | tail -n 40 ; echo "-- the log of app, last 20 minutes: lines of the door of the service that are not 200 --" ; docker compose logs --since 20m app 2>&1 < /dev/null | grep -a "webhooks/tt/bridge" | grep -av " 200" | tail -n 6 | cut -c1-220 ; echo "Traceback lines in 20 minutes: app $(docker compose logs --since 20m app 2>&1 < /dev/null | grep -acF Traceback)" ; echo "== TT-L1 done =="
+```
+
+### His TT-L1 paste (Linux box, 30 Dec 2026 10:09:57 UTC) — WORD FOR WORD (the heading line was not pasted)
+
+```
+2026-12-30 10:09:57 UTC
+app 5.309
+  switches: pages ON | order sending OFF
+  account 1 login 52901228 | wanted connected | link connected  | broker says trade_mode 0 (0 = DEMO) | newest state 0 s ago | a browser looked 29632 s ago
+    account part 0 s ago | balance 5308.5 USD | equity 5308.5 | margin 0.0
+    positions 0 arrived 0 s ago | pending orders 0 arrived 0 s ago
+    quotes 8 arrived 0 s ago | symbol rules 8 | names the broker offers 7682 | terminal {'connected': None, 'trade_allowed': True}
+    history last ARRIVED 4 s ago (NEVER = the history of the broker was never read)
+    rows of deals: 0 | oldest - | newest -
+    rows of history orders: 0 | oldest - | newest -
+    chart bars: XAUUSD M1 500 bars, 30381 s ago | XAGUSD M5 500 bars, 29599 s ago | XAGUSD M1 500 bars, 30354 s ago | XAGUSD M15 500 bars, 30345 s ago | XAUUSD M5 500 bars, 29671 s ago
+    commands (orders sent from the page): 0
+    journal rows: 4 | the newest 8:
+      12-30 01:40:38 link.reconciled | account, 0 position(s) and 0 pending order(s) read together from the broker
+      12-30 01:40:38 account.mode | the broker says this account is DEMO
+      12-30 01:40:38 link.connected |
+      12-29 23:56:59 account.added | IC Markets EU 52901228 on ICMarketsEU-Demo, said to be demo; the password is stored locked to execution servic
+-- the log of app, last 20 minutes: lines of the door of the service that are not 200 --
+Traceback lines in 20 minutes: app 0
+== TT-L1 done ==
+```
+
+Read back:
+- **Connected since 01:40:38 UTC and still connected at 10:09:57: eight and a half hours beside the v18 bot on the
+  same account**, with no second `link.connected` row. DEMO by the broker's word. State 0 s old.
+- Positions 0 and pending orders 0 agree with margin 0.0. Quotes for 8 of the 9 watched names (the ninth is US100).
+- The chart worked: 500 bars each for five series, last while a browser looked (about 01:43 to 01:56 UTC). Bars
+  are fetched only while a page is open.
+- **THE FAULT: history ARRIVES (4 s ago) and holds 0 deals and 0 history orders.** MetaTrader answered with an
+  empty list, not with an error. An account with a balance of 5,308.50 has at least the deal that put money on it.
+- Noticed: `terminal connected: None` (the page's word for that field is NOT KNOWN); `trade_allowed: True` is the
+  terminal's own Algo Trading button, and order sending is OFF on the platform.
+
+## BLOCK W-TT19 — Windows, READ-ONLY: a PROBE of the history, and a look for auto start (filed 2026-12-30 10:25 UTC; handed 10:13 UTC against his TT-L1 paste)
+
+Windows box `VMI3230873`, a NEW PowerShell window (not the service's). Part 2 runs one small Python program that
+JOINS the MetaTrader already running in `C:\SignalMeshTerminal\accounts\1` (no login and no password are given: it
+is refused unless exactly one such terminal and one worker run, so it can start nothing), checks that the program
+that answered lies in our folder and is the account on the page, counts deals and history orders four ways, and
+lets go. Parts 4 and 5 read which services, startup items and scheduled tasks bring programs back after a restart;
+of a service only its program and folder are read, never its arguments.
+Tried on a stand-in: the probe against a made-up MetaTrader5 package in five situations (rows every way; no rows;
+rows only without UTC-marked times; no join; a terminal outside our folder), the whole block on PowerShell 7.4.6
+with made-up process, service, registry and task lists in two (terminal and worker there; neither there: NOT RUN).
+NOT tried: Windows PowerShell 5.1; a second program joined to a MetaTrader that the worker is joined to.
+What it hides: no ticket; a deal's time as a day; a service's program path cut at 90 characters.
+
+```powershell
+"== W-TT19: READ-ONLY. (1) a PROBE of the account's HISTORY: one small Python program joins the MetaTrader that already runs in OUR folder, counts its deals and history orders four ways and lets go (no login, no password, no order; it starts no terminal and closes none). (2) a look at how programs come back after a restart of this box (services, startup folders, tasks). Writes nothing, stops nothing but its own program =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $root='c:\signalmeshterminal\'; $exe='c:\signalmeshterminal\accounts\1\terminal64.exe'; function PY { @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }) }; function TM { @(Get-Process terminal64 -ErrorAction SilentlyContinue) }; '-- 1 before --'; $py=PY; $sup=@($py | Where-Object { $_.CommandLine -like '* run*' }).Count; $wrk=@($py | Where-Object { $_.CommandLine -like '* worker *' }).Count; $all=TM; $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower() -eq $exe }).Count; '   service processes: '+$sup+' supervisor, '+$wrk+' worker   terminals running: '+$all.Count+'   the one of account 1 in our folder: '+$mine; '-- 2 the history probe (its text is in the record of the repository, word for word) --'; if(($mine -eq 1) -and ($wrk -eq 1)){ python -c "import base64,zlib;exec(zlib.decompress(base64.b64decode('eNqdVm1vGjkQ/s6vGFmK5E3ICmjSNpw4KSVId1JepIRIrUKEDGvAh9dGtgklbf/7zXiXlz2itjqEWDO2Z555e2ZVvrAugF/7OgSVyzpkIkhagfCQhVrvcw864Fi3PXhQUyP0jfSzvnS5wvVAjMd2aYIfNAehlL0/S+VXyWp3j/cPeJON24OBjzdzvLk5NdhdHTRZLZMT8GLNj0XSrgF+Fk6ZwBktgdXhWNRhopd+1um7pUxqwa2Lc6rAfyOD6DuRSXdOuPNwXpNfx3IRoBcfyhqSy+ISWWL7VxCJzsDYACNZqpRZG+2G9UJymaTDoRG5HA6TPyhU6KAK/F1Ss3P0EI2lyqighFavki9EmHUwanUgNWKkZcRchNcuQ6fVwE9SiyD+scrIDMJMwiYy+EcEENpJka3BLY0HZcAuHUysRrQEa2St5nae1IExUBNAHFJ7GaFo4cNQOmcdT5IabpJbdl56vgF/thfDoOogVOnJBsZQmYnlaIGEZa5KWZEgdBOv+OD4FCMZ8El6GMkZ4UrAOnqk2q6kK2+hGx5v0aHUB+GCX6kw41QrSZkarLwOwVE+Ir+1BkvRZBVLgixpO1WmMJVAByvtvHXRaLZaH9kuyRTYhbNTJ/IyrsYjGgy5VvKNwBI+1PgdVCAAdL30HbCCojYxlXSSgMaTgWpomNtMorQCsLJDflC+eAPdu+rd3CWs8LjMEI+hiY6i5rILtn7c3vUBgwT93v3N37eX1xRbkvX/6sFlt3v3eNtvk5qZMlPIrZOEniqI7VfseWHR2BVioHJM6adMzTKMUZqFKHtFtClK4s4Vyj++P2s04j8nzFRSEp+2EDm7BLhoIHVEGsEorcQ6Pr10L2pMXDL3wB/73dNcuDlVPBrxCcYFDW4YJ504m8eNIPIFJ5inpPYYrlDrawfxJL+6cALvKueT+h7KT3soF1pg9rUdU8eRit/G8rsYqra7mEllMBStRvP8l+Z5caqJ3/9n7qpqDrlvNbOaEjK2JiNrzTMkog8NTGsdiGvfUPUcf1cqQ2uYcCrhKJlg9WkxkhoVIxlRGxVVsataJDoqkeetgO4Qh9JhzmbKB+vWw0wK7YfBBqGpk6tibKZ9oXXYpG8cLuV0eq9tIrFtGG7/4xDXpk2R2+oRVcLJkeTg8AtNsEhBDIPjiytViqUGdtRu8VikYe5IqDABmCVMAncxxEmxq6XhLjm0RUQQ2a/zViAiNbhDdyoZcpXtn0zAAx+dUB7bkrz878yrXMC8pmKxkCbjtJs6iZWMHm4Rl9x/gqo2IXvZc5bYLJYOnSAeZfAdWEpzEBkwJFtOLHzaoQ1EOT4OZk7luklhRkSL/YCqGnHk4C/VWkaFVijZWcfWRy1a5KNMgG//pLH8lkFwTrlJ7El29OX0KD89ythO41xhN6HObz8qlb5nvRpwemH41mgD+/T4hZoQVw+962tctkh4eX152+2xHym6V3URk7I3Re6Q+O9ZtYYilKf5M1qIy6hjHsNyAs3tUWUuaAT5Zc6bEWscgxheDLqHPztQ4brqGIrUXhQbDZdipE7FiwRnV57SScUdPEGMpYvJpdnqqZEx+Lj11HhO4tw0clWRnzbLDVUMWmqyDV2zeoRN27iM3hXIqKEORmWBLcISxIJT5D1Cg/Ga0KuNLlmBWtnPliGzK8OTg5eGEbUqumfBTqpvaLzyTwUv9WTzvjLWFhuJhvu/N/Fbcg==')))"; '   the probe ended with code '+$LASTEXITCODE } else { '   NOT RUN: it joins only a terminal that already runs for account 1 with its worker (wanted 1 and 1). Nothing was started.' }; '-- 3 afterwards --'; $py=PY; $all=TM; '   service processes: '+@($py | Where-Object { $_.CommandLine -like '* run*' }).Count+' supervisor, '+@($py | Where-Object { $_.CommandLine -like '* worker *' }).Count+' worker (not touched)   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }).Count; '-- 4 services that look like ours or the bots'' (name | state | start | runs as | program) --'; try{ $sv=@(Get-CimInstance Win32_Service -ErrorAction Stop | Where-Object { (''+$_.Name+' '+$_.PathName) -match 'nssm|python|sniper|signalmesh|brother' }); if(-not $sv.Count){ '   none found' }; foreach($s in $sv){ $pn=''+$s.PathName; '   '+$s.Name+' | '+$s.State+' | '+$s.StartMode+' | '+$s.StartName+' | '+$pn.Substring(0,[Math]::Min(90,$pn.Length)); $k='HKLM:\SYSTEM\CurrentControlSet\Services\'+$s.Name+'\Parameters'; $q=Get-ItemProperty -Path $k -ErrorAction SilentlyContinue; if($q -and $q.Application){ '      it runs: '+$q.Application+'   in: '+$q.AppDirectory } } }catch{ '   NOT READABLE: '+$_.Exception.Message }; $n=Get-Command nssm -ErrorAction SilentlyContinue; '   nssm on the PATH: '+$(if($n){ ''+$n.Source }else{ 'no' }); '-- 5 what starts when Windows starts or a user logs on --'; try{ $w=Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -ErrorAction Stop; '   Windows logs a user on by itself after a restart (AutoAdminLogon): '+$(if(''+$w.AutoAdminLogon -eq '1'){ 'YES, as '+$w.DefaultUserName }else{ 'no' }) }catch{ '   AutoAdminLogon NOT READABLE' }; foreach($f in @('Startup','CommonStartup')){ $d=[Environment]::GetFolderPath($f); if($d -and (Test-Path $d)){ $it=@(Get-ChildItem $d -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' }); '   '+$f+' folder: '+$it.Count+' item(s)'+$(if($it.Count){ ': '+(($it | ForEach-Object { $_.Name }) -join ' | ') }else{ '' }) } else { '   '+$f+' folder: not there' } }; try{ $tk=@(Get-ScheduledTask -ErrorAction Stop | Where-Object { $_.TaskPath -notlike '\Microsoft\*' }); '   scheduled tasks outside \Microsoft\: '+$tk.Count; foreach($t in $tk){ $tr=(@($t.Triggers | ForEach-Object { $_.CimClass.CimClassName -replace 'MSFT_Task','' -replace 'Trigger','' }) -join ','); $ex=@($t.Actions | ForEach-Object { ''+$_.Execute })[0]; '      '+$t.TaskName+' | '+$t.State+' | when: '+$tr+' | as '+$t.Principal.UserId+' | '+$(if($ex){ Split-Path -Leaf $ex }else{ '-' }) } }catch{ '   scheduled tasks NOT READABLE: '+$_.Exception.Message }; "== W-TT19 done =="
+```
+
+### The probe of block W-TT19, word for word
+
+```python
+import sys, time, datetime as dt
+EXE = r"C:\SignalMeshTerminal\accounts\1\terminal64.exe"
+OURS = "c:\\signalmeshterminal\\accounts\\1"
+def say(*a):
+    print("     ", *a, flush=True)
+try:
+    import MetaTrader5 as mt5
+except Exception as e:
+    say("MetaTrader5 could not be imported:", type(e).__name__); sys.exit(3)
+ok = mt5.initialize(path=EXE, portable=True, timeout=20000)
+say("joined the terminal that already runs in our folder:", bool(ok), "" if ok else mt5.last_error())
+if not ok:
+    sys.exit(4)
+try:
+    ti, ai = mt5.terminal_info(), mt5.account_info()
+    path = str(getattr(ti, "path", "") or "").lower()
+    ours = path.startswith(OURS)
+    same = ai is not None and str(getattr(ai, "login", "")) == "52901228"
+    say("the program that answered lies in our folder:", ours, "| it is the account on the page:", same, "| trade_mode", getattr(ai, "trade_mode", None), "(0 = DEMO)")
+    if not (ours and same):
+        say("NOT OUR TERMINAL or NOT THE ACCOUNT: nothing more is read"); sys.exit(5)
+    now = time.time()
+    utc = dt.timezone.utc
+    D = 86400
+    ranges = [
+        ("A  90 days, the way the service asks (UTC-marked times)", dt.datetime.fromtimestamp(now - 90 * D, tz=utc), dt.datetime.fromtimestamp(now + 3 * D, tz=utc)),
+        ("B  90 days, plain local times", dt.datetime.fromtimestamp(now - 90 * D), dt.datetime.fromtimestamp(now + 3 * D)),
+        ("C  since 2015, plain local times", dt.datetime(2015, 1, 1), dt.datetime.fromtimestamp(now + 3 * D)),
+        ("D  since 2015, as whole seconds", 1420070400, int(now + 3 * D)),
+    ]
+    widest = None
+    for label, a, b in ranges:
+        out = []
+        for name in ("history_deals_total", "history_deals_get", "history_orders_total", "history_orders_get"):
+            try:
+                r = getattr(mt5, name)(a, b)
+                v = "None " + str(mt5.last_error()) if r is None else (r if isinstance(r, int) else len(r))
+                if name == "history_deals_get" and r:
+                    widest = r
+            except Exception as e:
+                v = "raised " + type(e).__name__
+            out.append(name.replace("history_", "") + " " + str(v))
+        say(label + ":", " | ".join(out))
+    if widest:
+        ts = sorted(int(getattr(d, "time", 0) or 0) for d in widest)
+        day = lambda s: dt.datetime.fromtimestamp(s, tz=utc).strftime("%Y-%m-%d")
+        kinds = {}
+        for d in widest:
+            k = {0: "BUY", 1: "SELL", 2: "BALANCE"}.get(getattr(d, "type", None), "OTHER")
+            kinds[k] = kinds.get(k, 0) + 1
+        in90 = sum(1 for s in ts if s >= now - 90 * D)
+        say("the widest read that gave rows:", len(ts), "deals | oldest", day(ts[0]), "| newest", day(ts[-1]), "| in the last 90 days", in90, "|", kinds)
+    else:
+        say("NO read gave a single deal")
+finally:
+    mt5.shutdown()
+    say("the probe let go of the terminal (the terminal itself is not closed)")
+```
+
+### His W-TT19 paste (Windows box, 30 Dec 2026 10:21:55 UTC) — WORD FOR WORD
+
+```
+== W-TT19: READ-ONLY. (1) a PROBE of the account's HISTORY: one small Python program joins the MetaTrader that already runs in OUR folder, counts its deals and history orders four ways and lets go (no login, no password, no order; it starts no terminal and closes none). (2) a look at how programs come back after a restart of this box (services, startup folders, tasks). Writes nothing, stops nothing but its own program ==
+2026-12-30 10:21:55 UTC (this box)
+-- 1 before --
+   service processes: 1 supervisor, 1 worker   terminals running: 5   the one of account 1 in our folder: 1
+-- 2 the history probe (its text is in the record of the repository, word for word) --
+      joined the terminal that already runs in our folder: True
+      the program that answered lies in our folder: True | it is the account on the page: True | trade_mode 0 (0 = DEMO)
+      A  90 days, the way the service asks (UTC-marked times): deals_total 0 | deals_get 0 | orders_total 0 | orders_get 0
+      B  90 days, plain local times: deals_total 0 | deals_get 0 | orders_total 0 | orders_get 0
+      C  since 2015, plain local times: deals_total 0 | deals_get 0 | orders_total 0 | orders_get 0
+      D  since 2015, as whole seconds: deals_total 0 | deals_get 0 | orders_total 0 | orders_get 0
+      NO read gave a single deal
+      the probe let go of the terminal (the terminal itself is not closed)
+   the probe ended with code 0
+-- 3 afterwards --
+   service processes: 1 supervisor, 1 worker (not touched)   terminals running: 5   from C:\SignalMeshTerminal: 1
+-- 4 services that look like ours or the bots' (name | state | start | runs as | program) --
+   BrotherBotReporter | Running | Auto | .\Administrator | C:\windows\system32\nssm.exe
+      it runs: C:\Program Files\Python311\python.exe   in: C:\brotherbot
+   BrotherBotReporterV18 | Running | Auto | .\Administrator | C:\windows\system32\nssm.exe
+      it runs: C:\Program Files\Python311\python.exe   in: C:\brotherbot
+   cloudbase-init | Stopped | Auto | .\cloudbase-init | "C:\Program Files\Cloudbase Solutions\Cloudbase-Init\bin\OpenStackService.exe" cloudbase-i
+   SniperExecutorV18 | Running | Auto | .\Administrator | C:\nssm-2.24\win64\nssm.exe
+      it runs: C:\Program Files\Python311\python.exe   in: C:\brother_v18\executor_ic_markets
+   SniperExecutorV7 | Running | Auto | .\Administrator | C:\nssm-2.24\win64\nssm.exe
+      it runs: C:\Program Files\Python311\python.exe   in: C:\Users\Administrator
+   nssm on the PATH: C:\windows\system32\nssm.exe
+-- 5 what starts when Windows starts or a user logs on --
+   Windows logs a user on by itself after a restart (AutoAdminLogon): YES, as Administrator
+   Startup folder: 1 item(s): start_executor.bat
+   CommonStartup folder: 0 item(s)
+   scheduled tasks outside \Microsoft\: 13
+      BBCompareDaily | Ready | when: Daily | as Administrator | compare_daily.cmd
+      BBRepair | Ready | when: Time | as Administrator | repair_run.cmd
+      BrotherBotReporter | Disabled | when: Logon | as Administrator | run_reporter.bat
+      BrotherV18Executor | Disabled | when: Logon | as Administrator | start_v18_cold.bat
+      MicrosoftEdgeUpdateTaskMachineCore{DC669CDB-D9F9-4903-89DD-129E401151E1} | Ready | when: Logon,Daily | as SYSTEM | MicrosoftEdgeUpdate.exe
+      MicrosoftEdgeUpdateTaskMachineUA{1BF6AE57-B527-48AC-971A-EC609EF554C7} | Ready | when: Daily | as SYSTEM | MicrosoftEdgeUpdate.exe
+      MT5_real keepalive | Ready | when: Logon,Time | as Administrator | powershell.exe
+      MT5_sensor keepalive | Ready | when: Boot,Time | as Administrator | powershell.exe
+      SignalMesh off-server backup pull | Ready | when: Daily | as Administrator | powershell.exe
+      SniperExecutor | Disabled | when: Boot | as SYSTEM | py.exe
+      GoogleUpdaterTaskSystem160.0.8193.0{0F3BADB7-A82F-4155-AA5C-14629DE20066} | Ready | when: Logon,Daily | as SYSTEM | updater.exe"
+      RunPlatformExperienceHelper_Daily | Ready | when: Daily | as Administrator | platform_experience_helper.exe"
+      RunPlatformExperienceHelper_Metrics | Ready | when: Time | as Administrator | platform_experience_helper.exe"
+== W-TT19 done == if you update USTEC then can update. before i think automatic come all signalmash asset here.
+```
+
+His words are the end of the last line: "if you update USTEC then can update. before i think automatic come all
+signalmash asset here."
+
+Read back:
+- **History: 0 every way, since 2015 too, totals too.** The terminal that answered is ours and the account is the
+  one on the page. So it is not the form of the dates and not the 90 days: OUR MetaTrader copy gives the package no
+  history at all. **Why: NOT KNOWN.** One thing read on the MetaQuotes forum (not proven here): what the package
+  gets can depend on the period chosen in the terminal's History tab. The service's read is not the fault's place.
+- A second program joined the terminal while the worker was joined: worker and terminal were still there after it.
+- **Auto start, what this box already does:** four NSSM services (two reporters, two executors), all Automatic,
+  all as `.\Administrator`, all the same Python. Windows logs Administrator on by itself after a restart. Tasks at
+  logon and at boot keep two of his MetaTraders running. So both ways exist here: a service as Administrator, and a
+  task at the logon of Administrator. Ours has only ever run in his desktop session (by hand, 8.5 hours).
+- **His word on USTEC:** the name may be put right now ("if you update USTEC then can update"), and he had expected
+  all assets of SignalMesh in the Market Watch by themselves. NOT built yet.
+

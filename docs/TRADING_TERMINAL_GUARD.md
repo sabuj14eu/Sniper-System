@@ -1,7 +1,7 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-30 01:43 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-30 10:25 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
@@ -23,7 +23,8 @@ A document says what was true when it was written; only a paste of the same hour
 
 - **R6 (orders) and R7 (a live account, read-only) are NOT RUN: no order has ever been sent.** Section 3 of
   `docs/TRADING_TERMINAL_ACCEPTANCE.md` is the record; a row that reads NOT RUN, FAIL or NOT KNOWN is not done.
-- **Found by the real run, not fixed:** `US100` is `USTEC` at this broker (his word: do not touch it now);
+- **History (deals, orders) comes EMPTY from our copy, since 2015 too (W-TT19). Why: NOT KNOWN.**
+- **Found by the real run, not fixed:** `US100` is `USTEC` at this broker (his word 30 Dec: may be put right);
   `ping_last` is not a ping; the clock offset has one witness.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
 - Pull requests 234 to 237 are merged on his word. Later work: a new draft.

@@ -161,7 +161,9 @@ real MetaTrader: NOT RUN.** It is seen when the account shows its state on the p
 
 **30 Dec 2026 01:40 UTC, the service with the 5.309 file (W-TT18):** the worker said `account 1: connected` 14
 seconds after it was started, and the page showed him the balance. That is the whole worker beside a real
-MetaTrader, once. NOT SEEN: its polite stop, a reconnect, hours of running. No order was sent: order sending is OFF.
+MetaTrader, once. At 10:09 UTC it was still connected (TT-L1): 8.5 hours beside the v18 bot, one login. **The
+account's history comes EMPTY through our copy (W-TT19: 0 deals since 2015); why is NOT KNOWN.** NOT SEEN: its
+polite stop, a reconnect. No order was sent: order sending is OFF.
 
 **5.307** holds the fixes named above (the marker last, MetaEditor ended, the journal in R3, a control character in a
 password). They are tested on simulated locks and a simulated journal only; on Windows they are NOT RUN.
