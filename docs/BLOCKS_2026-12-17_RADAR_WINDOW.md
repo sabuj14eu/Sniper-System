@@ -4575,3 +4575,96 @@ another feed; equal bars prove the same prices and the clock shift; unequal bars
 cd /srv/brotherbot && echo "== TT-L2: the Trading Terminal chart against the clock and against the platform candles (READ-ONLY; writes nothing; no password, no token, no login is printed) ==" ; date -u "+%Y-%m-%d %H:%M:%S UTC" ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-40)" ; docker compose exec -T app python -c $'from datetime import datetime, timezone\nfrom app.database import SessionLocal\nfrom app.models.tt import TTAccount, TTBars, TTState\nfrom app.models.trading import Candle\nfrom app.routers.webhooks import SYMBOL_ALIASES\nSEC = {"M1": 60, "M5": 300, "M15": 900, "M30": 1800, "H1": 3600, "H4": 14400, "D1": 86400}\nPTF = {"M1": "1m", "M5": "5m", "M15": "15m", "M30": "30m", "H1": "1h", "H4": "4h", "D1": "1d"}\nALWAYS = ("BTC", "ETH", "SOL", "XRP", "LTC", "ADA", "BNB", "DOT")\nnow = datetime.now(timezone.utc)\ndef ts(t):\n    if t is None:\n        return None\n    if t.tzinfo is None:\n        t = t.replace(tzinfo=timezone.utc)\n    return t.timestamp()\ndef hm(sec):\n    return datetime.fromtimestamp(sec, timezone.utc).strftime("%m-%d %H:%M")\ndef same(a, b):\n    return all(abs(x - y) <= 1e-9 * max(1.0, abs(x)) for x, y in zip(a, b))\ndb = SessionLocal()\ntry:\n    accs = db.query(TTAccount).order_by(TTAccount.id).all()\n    print("accounts:", len(accs))\n    for acc in accs:\n        print("-- account id", acc.id, "--")\n        st = db.query(TTState).filter_by(account_id=acc.id).first()\n        quotes = (st.quotes or {}) if st else {}\n        qat = ts(st.quotes_at) if st else None\n        print("1 THE BROKER CLOCK, by the quotes (a witness = a quote that changed 5 s ago or less)")\n        print("   quotes stored:", len(quotes), "  arrived:", "NEVER" if qat is None else str(int(now.timestamp() - qat)) + " s ago")\n        votes = {}\n        newest = None\n        for sym, q in sorted(quotes.items()):\n            t, age = q.get("time"), q.get("age_s")\n            if isinstance(t, (int, float)) and (newest is None or t > newest):\n                newest = t\n            if qat is None or not isinstance(t, (int, float)) or not isinstance(age, (int, float)) or age > 5:\n                continue\n            half = round((t - (qat - age)) / 1800.0) / 2.0\n            votes.setdefault(half, []).append(sym)\n        for half in sorted(votes):\n            names = votes[half]\n            print("   broker clock = UTC %+.1f h: %d witnesses, %d of them trade all week (%s)" % (half, len(names), len([s for s in names if s.upper().startswith(ALWAYS)]), " ".join(names[:6])))\n        fresh = sum(len(v) for v in votes.values())\n        if fresh < 2 or len(votes) != 1:\n            print("   VERDICT: NOT KNOWN (" + ("fewer than two fresh witnesses" if fresh < 2 else "the witnesses disagree") + ")")\n        else:\n            print("   VERDICT: UTC %+.1f h by %d witnesses that agree" % (list(votes)[0], fresh))\n        rows = db.query(TTBars).filter_by(account_id=acc.id).order_by(TTBars.symbol, TTBars.tf).all()\n        print("2 THE BARS AS STORED (times are the broker clock; one row per symbol and timeframe)")\n        store = {}\n        for r in rows:\n            b = [x for x in (r.bars or []) if isinstance(x, list) and len(x) >= 5]\n            step = SEC.get(r.tf)\n            if not b or not step:\n                print("   %-12s %-3s no bars" % (r.symbol, r.tf))\n                continue\n            t = [int(x[0]) for x in b]\n            offgrid = len([x for x in t if x % step]) if r.tf != "W1" else 0\n            order = len([i for i in range(1, len(t)) if t[i] <= t[i - 1]])\n            holes = len([i for i in range(1, len(t)) if t[i] - t[i - 1] != step])\n            bad = len([x for x in b if not (x[3] <= min(x[1], x[4]) and x[2] >= max(x[1], x[4]))])\n            last = "NOT KNOWN (no quote time)" if newest is None else ("FORMING" if newest - t[-1] < step else "CLOSED %d s ago by the newest quote" % (newest - t[-1] - step))\n            print("   %-12s %-3s %3d bars  %s .. %s  off the grid %d  out of order %d  steps that are not one bar %d  high/low wrong %d  stored %s s ago  last bar: %s" % (r.symbol, r.tf, len(b), hm(t[0]), hm(t[-1]), offgrid, order, holes, bad, "?" if ts(r.updated_at) is None else int(now.timestamp() - ts(r.updated_at)), last))\n            store.setdefault(r.symbol, {})[r.tf] = b\n        print("3 TIMEFRAMES AGAINST EACH OTHER (small bars added up = the big bar; whole closed bars only)")\n        pairs = 0\n        for sym in sorted(store):\n            tfs = sorted(store[sym], key=lambda k: SEC[k])\n            for i in range(len(tfs)):\n                for j in range(i + 1, len(tfs)):\n                    lo, hi = tfs[i], tfs[j]\n                    n = SEC[hi] // SEC[lo]\n                    groups = {}\n                    for x in store[sym][lo][:-1]:\n                        groups.setdefault(int(x[0]) - int(x[0]) % SEC[hi], []).append(x)\n                    eq, ne, first = 0, 0, ""\n                    for big in store[sym][hi][:-1]:\n                        g = groups.get(int(big[0]))\n                        if not g or len(g) != n:\n                            continue\n                        made = (g[0][1], max(x[2] for x in g), min(x[3] for x in g), g[-1][4])\n                        if same(made, big[1:5]):\n                            eq += 1\n                        else:\n                            ne += 1\n                            first = first or " first: %s %s made %s stored %s" % (hi, hm(int(big[0])), made, tuple(big[1:5]))\n                    pairs += 1\n                    print("   %-12s %s into %s: %d bars compared, %d equal, %d DIFFERENT%s" % (sym, lo, hi, eq + ne, eq, ne, first[:150]))\n        if not pairs:\n            print("   NOTHING TO COMPARE: no symbol has two timeframes stored (open a second timeframe of one symbol on the page, then run this again)")\n        print("4 AGAINST THE PLATFORM CANDLES OF THE SAME SYMBOL (stored in UTC by another program): which clock shift makes them equal")\n        done = 0\n        for sym in sorted(store):\n            canon = SYMBOL_ALIASES.get(sym.upper(), sym.upper())\n            for tf in sorted(store[sym], key=lambda k: SEC[k]):\n                if tf not in PTF or tf == "D1":\n                    continue\n                b = store[sym][tf][:-1]\n                lo = datetime.fromtimestamp(int(b[0][0]) - 6 * 3600, timezone.utc) if b else now\n                cs = {}\n                for c in db.query(Candle).filter(Candle.symbol == canon, Candle.tf == PTF[tf], Candle.ts >= lo).all():\n                    cs[int(ts(c.ts))] = (c.open, c.high, c.low, c.close)\n                if not b or not cs:\n                    print("   %-12s %-3s platform symbol %s: %d platform candles in this window: NOTHING TO COMPARE" % (sym, tf, canon, len(cs)))\n                    continue\n                out = []\n                for shift in (0, 1, 2, 3, 4):\n                    both = [(x, cs[int(x[0]) - shift * 3600]) for x in b if int(x[0]) - shift * 3600 in cs]\n                    exact = len([1 for x, c in both if same(tuple(x[1:5]), c)])\n                    near = sorted(abs(x[4] - c[3]) for x, c in both)\n                    out.append("%+d h: %d of %d equal%s" % (shift, exact, len(both), "" if not near else ", middle close gap %.6g" % near[len(near) // 2]))\n                done += 1\n                print("   %-12s %-3s vs %s %s | %s" % (sym, tf, canon, PTF[tf], " | ".join(out)))\n        if not done:\n            print("   NOTHING COMPARED")\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-420 ; echo "== TT-L2 done =="
 ```
 
+### His TT-L2 paste (Linux box, 30 Dec 2026 17:05:11 UTC; filed 2026-12-30 17:07 UTC) — WORD FOR WORD — THE BROKER'S CLOCK IS UTC + 2 h; 1333 OF 1333 BARS AGREE ACROSS TIMEFRAMES; 3992 OF 3992 BARS EQUAL THE PLATFORM'S CANDLES
+
+TT-L2 was handed at 17:03 UTC with the closing message of 5.311. He ran it two minutes later.
+
+```
+== TT-L2: the Trading Terminal chart against the clock and against the platform candles (READ-ONLY; writes nothing; no password, no token, no login is printed) ==
+2026-12-30 17:05:11 UTC
+app 5.310
+accounts: 1
+-- account id 1 --
+1 THE BROKER CLOCK, by the quotes (a witness = a quote that changed 5 s ago or less)
+   quotes stored: 28   arrived: 0 s ago
+   broker clock = UTC +2.0 h: 26 witnesses, 6 of them trade all week (AAPL.NAS-24 ANT.NAS-24 AUDUSD BNBUSD BTCUSD DE40)
+   VERDICT: UTC +2.0 h by 26 witnesses that agree
+2 THE BARS AS STORED (times are the broker clock; one row per symbol and timeframe)
+   XAGUSD       D1  500 bars  01-23 00:00 .. 12-30 00:00  off the grid 0  out of order 0  steps that are not one bar 103  high/low wrong 0  stored 5602 s ago  last bar: FORMING
+   XAGUSD       H1  500 bars  11-27 19:00 .. 12-30 17:00  off the grid 0  out of order 0  steps that are not one bar 22  high/low wrong 0  stored 5649 s ago  last bar: CLOSED 3930 s ago by the newest quote
+   XAGUSD       H4  500 bars  09-03 12:00 .. 12-30 16:00  off the grid 0  out of order 0  steps that are not one bar 17  high/low wrong 0  stored 5623 s ago  last bar: FORMING
+   XAGUSD       M1  500 bars  12-30 09:11 .. 12-30 17:30  off the grid 0  out of order 0  steps that are not one bar 0  high/low wrong 0  stored 5677 s ago  last bar: CLOSED 5670 s ago by the newest quote
+   XAGUSD       M15 500 bars  12-22 04:30 .. 12-30 17:30  off the grid 0  out of order 0  steps that are not one bar 5  high/low wrong 0  stored 5664 s ago  last bar: CLOSED 4830 s ago by the newest quote
+   XAGUSD       M30 500 bars  12-14 18:00 .. 12-30 17:30  off the grid 0  out of order 0  steps that are not one bar 11  high/low wrong 0  stored 5641 s ago  last bar: CLOSED 3930 s ago by the newest quote
+   XAGUSD       M5  500 bars  12-28 23:05 .. 12-30 18:40  off the grid 0  out of order 0  steps that are not one bar 2  high/low wrong 0  stored 1350 s ago  last bar: CLOSED 1230 s ago by the newest quote
+   XAGUSD       W1  no bars
+   XAUUSD       M1  500 bars  12-30 05:03 .. 12-30 13:22  off the grid 0  out of order 0  steps that are not one bar 0  high/low wrong 0  stored 20567 s ago  last bar: CLOSED 20550 s ago by the newest quote
+   XAUUSD       M5  500 bars  12-28 08:20 .. 12-30 03:55  off the grid 0  out of order 0  steps that are not one bar 2  high/low wrong 0  stored 54584 s ago  last bar: CLOSED 54330 s ago by the newest quote
+3 TIMEFRAMES AGAINST EACH OTHER (small bars added up = the big bar; whole closed bars only)
+   XAGUSD       M1 into M5: 99 bars compared, 99 equal, 0 DIFFERENT
+   XAGUSD       M1 into M15: 33 bars compared, 33 equal, 0 DIFFERENT
+   XAGUSD       M1 into M30: 16 bars compared, 16 equal, 0 DIFFERENT
+   XAGUSD       M1 into H1: 7 bars compared, 7 equal, 0 DIFFERENT
+   XAGUSD       M1 into H4: 1 bars compared, 1 equal, 0 DIFFERENT
+   XAGUSD       M1 into D1: 0 bars compared, 0 equal, 0 DIFFERENT
+   XAGUSD       M5 into M15: 161 bars compared, 161 equal, 0 DIFFERENT
+   XAGUSD       M5 into M30: 80 bars compared, 80 equal, 0 DIFFERENT
+   XAGUSD       M5 into H1: 39 bars compared, 39 equal, 0 DIFFERENT
+   XAGUSD       M5 into H4: 8 bars compared, 8 equal, 0 DIFFERENT
+   XAGUSD       M5 into D1: 0 bars compared, 0 equal, 0 DIFFERENT
+   XAGUSD       M15 into M30: 249 bars compared, 249 equal, 0 DIFFERENT
+   XAGUSD       M15 into H1: 123 bars compared, 123 equal, 0 DIFFERENT
+   XAGUSD       M15 into H4: 26 bars compared, 26 equal, 0 DIFFERENT
+   XAGUSD       M15 into D1: 0 bars compared, 0 equal, 0 DIFFERENT
+   XAGUSD       M30 into H1: 249 bars compared, 249 equal, 0 DIFFERENT
+   XAGUSD       M30 into H4: 53 bars compared, 53 equal, 0 DIFFERENT
+   XAGUSD       M30 into D1: 0 bars compared, 0 equal, 0 DIFFERENT
+   XAGUSD       H1 into H4: 107 bars compared, 107 equal, 0 DIFFERENT
+   XAGUSD       H1 into D1: 0 bars compared, 0 equal, 0 DIFFERENT
+   XAGUSD       H4 into D1: 82 bars compared, 82 equal, 0 DIFFERENT
+   XAUUSD       M1 into M5: 0 bars compared, 0 equal, 0 DIFFERENT
+4 AGAINST THE PLATFORM CANDLES OF THE SAME SYMBOL (stored in UTC by another program): which clock shift makes them equal
+   XAGUSD       M1  vs SILVER 1m | +0 h: 0 of 474 equal, middle close gap 0.273 | +1 h: 0 of 499 equal, middle close gap 0.156 | +2 h: 499 of 499 equal, middle close gap 0 | +3 h: 0 of 499 equal, middle close gap 0.146 | +4 h: 0 of 499 equal, middle close gap 0.259
+   XAGUSD       M5  vs SILVER 5m | +0 h: 0 of 468 equal, middle close gap 0.208 | +1 h: 0 of 469 equal, middle close gap 0.132 | +2 h: 499 of 499 equal, middle close gap 0 | +3 h: 0 of 475 equal, middle close gap 0.13 | +4 h: 0 of 475 equal, middle close gap 0.201
+   XAGUSD       M15 vs SILVER 15m | +0 h: 0 of 473 equal, middle close gap 0.177 | +1 h: 0 of 479 equal, middle close gap 0.116 | +2 h: 499 of 499 equal, middle close gap 0 | +3 h: 0 of 479 equal, middle close gap 0.116 | +4 h: 0 of 475 equal, middle close gap 0.177
+   XAGUSD       M30 vs SILVER 30m | +0 h: 0 of 472 equal, middle close gap 0.179 | +1 h: 0 of 477 equal, middle close gap 0.121 | +2 h: 499 of 499 equal, middle close gap 0 | +3 h: 0 of 477 equal, middle close gap 0.121 | +4 h: 0 of 473 equal, middle close gap 0.179
+   XAGUSD       H1  vs SILVER 1h | +0 h: 0 of 472 equal, middle close gap 0.212 | +1 h: 0 of 477 equal, middle close gap 0.14 | +2 h: 499 of 499 equal, middle close gap 0 | +3 h: 0 of 477 equal, middle close gap 0.14 | +4 h: 0 of 472 equal, middle close gap 0.211
+   XAGUSD       H4  vs SILVER 4h | +0 h: 0 of 0 equal | +1 h: 0 of 0 equal | +2 h: 250 of 250 equal, middle close gap 0 | +3 h: 249 of 249 equal, middle close gap 0 | +4 h: 0 of 0 equal
+   XAUUSD       M1  vs GOLD 1m | +0 h: 0 of 499 equal, middle close gap 11.48 | +1 h: 0 of 499 equal, middle close gap 5.64 | +2 h: 499 of 499 equal, middle close gap 0 | +3 h: 0 of 499 equal, middle close gap 4.4 | +4 h: 0 of 499 equal, middle close gap 10.16
+   XAUUSD       M5  vs GOLD 5m | +0 h: 0 of 475 equal, middle close gap 5.49 | +1 h: 0 of 475 equal, middle close gap 3.96 | +2 h: 499 of 499 equal, middle close gap 0 | +3 h: 0 of 475 equal, middle close gap 3.91 | +4 h: 0 of 475 equal, middle close gap 5.56
+== TT-L2 done ==
+```
+
+Read back:
+- `app 5.310`: the box as U21 left it. One account.
+- **1 THE CLOCK: UTC + 2.0 h, by 26 quotes that had changed within 5 s, 6 of them of markets that trade all week;
+  none disagreed.** 2 of the 28 quotes had not changed within 5 s (which two: not printed).
+- **A second, independent witness of the same clock, part 4:** the broker's bars equal the platform's own candles
+  (stored in UTC by another program) at a shift of + 2 h and at NO other: 499 of 499 on XAGUSD M1, M5, M15, M30, H1
+  and on XAUUSD M1, M5. **On H4, whose 500 bars go back to 3 Sep: 250 of 250 at + 2 h AND 249 of 249 at + 3 h.** That
+  is the seasonal hour inside the data (the broker's clock is New York + 7 h: UTC + 3 in the summer, UTC + 2 now),
+  as CLAUDE.md says; this block did not look for it and found it. In all: 3992 bars compared, 3992 equal, to the
+  last digit. So the chart's time axis reads two hours ahead of UTC today, exactly as MetaTrader does.
+- **2 THE BARS:** 10 rows of 500. Off the grid 0, out of order 0, a high or low that cannot be 0, in every row.
+  "Steps that are not one bar": D1 103, H1 22, H4 17, M30 11, M15 5, M5 2, M1 0. The block COUNTED them and did not
+  list them: the numbers fit weekends and a daily break of silver (H1: 22 in 33 days; H4: 17 in 17 weeks), and that
+  is a fit, not a proof.
+- **The newest bar:** in each of the 10 rows the last bar's time is the bar that was FORMING at the moment the row
+  was stored, by the + 2 h clock (worked out here from `stored … s ago`: XAGUSD M5 stored 16:42:41 UTC = 18:42:41 on
+  the broker's clock, last bar 18:40; XAUUSD M5 stored 01:55:27 UTC, last bar 03:55; the other eight the same way).
+  "CLOSED … s ago" in the paste is the AGE OF THE ROW: bars are stored only while a chart of that symbol and
+  timeframe is open (XAGUSD M5 was 22 minutes old, the other XAGUSD rows 93 minutes, XAUUSD M5 15 hours).
+- **3 TIMEFRAMES:** XAGUSD, seven timeframes stored: 16 pairs with bars to compare, **1333 big bars made from the
+  small ones, 1333 equal, 0 different.** Into D1 from M1 to H1: 0 compared (no day held every small bar; with a
+  daily break that is expected, not shown). XAUUSD M1 into M5: 0 compared, the two rows are of different hours.
+- **Faults of the block itself, named:** (a) `XAGUSD W1 no bars` is FALSE WORDING: the block has no W1 in its table
+  and prints "no bars" for a timeframe it does not read; whether W1 bars are stored: NOT SEEN. (b) it prints month
+  and day without the year (the D1 row starts 23 Jan 2025, not 2026: 500 daily bars). (c) gaps are counted, not
+  listed. (d) "CLOSED" reads like a fault and is the row's age.
+- **NOT SEEN by this block:** the LIVE bid and ask against MetaTrader's own window in the same second (it compares
+  closed bars; the quotes had arrived 0 s before). Symbols other than XAGUSD and XAUUSD. Anything of 5.311: the box
+  runs 5.310.
+- **Seen in the code while reading this, not watched in a browser:** on a change of timeframe the page first draws
+  the stored row, however old (marked amber "bars as of …"), and the fresh bars about two seconds later. With rows
+  93 minutes old that is a visible jump of its own. Not changed.
+

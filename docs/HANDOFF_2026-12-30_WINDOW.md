@@ -105,8 +105,9 @@ He sent a list (times, BOS / CHoCH, swings, gaps, sweeps, timeframes, live price
 indicator" and "screen sometime dancing", with a screenshot of the Trading Terminal page. Done in 5.311, not merged:
 the passing notices no longer push the page (reproduced in a browser, then 0 shifts); a Support / Resistance study;
 three clocks under the chart; the studies checked on real candles of another market (no repainting in 35,652 chart
-states). **Owed:** block TT-L2 (read-only, filed, NOT handed) reads his broker's bars for the clock, the timeframes
-and the prices; nothing of this list was seen on his box. CHANGELOG 5.311 says what the studies do not have.
+states). **TT-L2 (read-only) ran on his box at 17:05 UTC:** the broker's clock is UTC + 2 h (26 quotes; and 3992 of 3992
+bars equal the platform's candles at that shift only); timeframes agree, 1333 of 1333. Not seen: the live quote
+against MetaTrader's window; 5.311 on his box. CHANGELOG 5.311 says what the studies do not have.
 
 ## 7. How he works (the short form; `docs/START_HERE.md` has his words)
 

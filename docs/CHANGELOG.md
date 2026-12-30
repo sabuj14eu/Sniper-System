@@ -62,8 +62,12 @@ his broker's bars), with the page's own code run by node:
 `tests/test_tt_view_5311.py` (11 tests) runs the page's code by node on bars with known answers and on every prefix
 of a random walk; 9 of the 11 fail on the page as it was.
 
-**NOT DONE, NOT SEEN:** timeframes against each other and the live price against the broker need HIS broker's bars:
-block TT-L2 (read-only, in the blocks record) reads them on the box. Nothing here was run on his box.
+**ON HIS BOX, block TT-L2 (read-only), 30 Dec 2026 17:05 UTC, the box on 5.310:** the broker's clock is UTC + 2 h by
+26 quotes that agree, and by a second witness: 3992 of 3992 of the broker's bars equal the platform's own candles at
++ 2 h and at no other shift (on H4, back to September: 249 at + 3 h, the summer hour). Bars: on the grid, in order,
+no impossible high or low. Timeframes against each other: 1333 of 1333 equal (XAGUSD, seven timeframes).
+**NOT SEEN:** the live bid and ask against MetaTrader's window in the same second; 5.311 itself on his box. The
+paste, its read-back and the block's own four faults are in the blocks record.
 
 ## 5.310 — TRADING TERMINAL: the first order on a real MetaTrader was refused by the check itself, fixed (the Windows service); the Market Watch speaks the broker's names (30 Dec 2026)
 
