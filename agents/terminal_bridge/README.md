@@ -175,5 +175,7 @@ two accounts side by side are not in it. Tests: `python -m pytest tests/test_tt_
 9. Stop-limit orders, `ORDER_TIME_SPECIFIED` expiry on the broker's clock, `expiration_mode` limits.
 10. Retcode 10008 for a market order on this broker's execution mode (handled by a lookup, never seen).
 11. `terminal_info().ping_last` units, history reads of 90 days every 10 s under load, 1000 bars per second.
-12. The worker noticing its STDIN close on Windows (the polite stop), and a service stop under NSSM.
+12. A service stop under NSSM. (The worker noticing its supervisor's pipe close on Windows: the first form, a thread
+    reading STDIN, made every worker stand still for ever in `import numpy`; since 5.309 it asks with
+    `PeekNamedPipe`. Proven on the box for the watcher alone, 30 Dec 2026; in the whole worker NOT SEEN yet.)
 13. Running as a service at all: a terminal started from a service has no desktop. Run it in a console first.

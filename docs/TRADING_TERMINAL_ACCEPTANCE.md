@@ -7,9 +7,9 @@ Shyam's checks of 29 Dec 2026, point by point. Two kinds of proof are kept APART
 - **REAL MT5 TESTS** — `agents/terminal_bridge/tt_accept.py` run on the Windows box against a real terminal. Its
   report is the only thing that may be called broker evidence.
 
-**State on 29 Dec 2026: every REAL MT5 TEST is NOT RUN.** No real MetaTrader 5, no broker and no Windows machine has
-been reached from the build container. Nobody may write "verified with the broker" until section 3 is filled from a
-pasted report.
+**State on 29 Dec 2026, 22:11 UTC: the FIRST real run passed for login and reading (R1 to R5, R8); R6 (orders) and
+R7 (a live account, read-only) are NOT RUN.** Nothing real has been reached from the build container: section 3 is
+filled from his pasted reports only. Nobody may write "verified with the broker" for a step whose row reads NOT RUN.
 
 ## 1. The stops, exactly (check C)
 
@@ -48,21 +48,21 @@ when one appears.
 A SIMULATED account says SIMULATED on every page, and a production platform refuses a simulated service
 (`test_a_simulated_bridge_is_refused_by_a_production_platform`).
 
-## 3. REAL MT5 TESTS (Windows box) — 29 Dec: NO LOGIN PROVEN (5 refused; then, 20:32 UTC, the start answered TRUE and the tool stopped on its own account check)
+## 3. REAL MT5 TESTS (Windows box) — 29 Dec, 22:09 UTC: THE FIRST REAL LOGIN — R1 to R5 and R8 PASS on 52901228 (read-only); R6 and R7 NOT RUN
 
 Filled only from the report `tt_accept.py` prints. The tool is read-only by construction unless the broker itself
 reports a DEMO account AND the words `DEMO ORDERS` are typed; it refuses the two bot accounts for orders.
 
 | Step | His point | Result | Report (UTC) |
 |---|---|---|---|
-| R1 environment (Python, MetaTrader5 package) | A | PASS | 2026-12-29 20:32 UTC |
-| R2 our own terminal starts; the folder it names is ours | A, B | FAIL | 2026-12-29 20:32 UTC |
-| R3 IC Markets EU: login accepted; server, company and DEMO/REAL as the broker says | A, B | FAIL | 2026-12-29 19:50 UTC |
-| R4 market data: nine symbols, quote age, bars on six timeframes, the broker's clock | A | NOT RUN | — |
-| R5 disconnect and automatic reconnection | A | NOT RUN | — |
+| R1 environment (Python, MetaTrader5 package) | A | PASS | 2026-12-29 22:09 UTC |
+| R2 our own terminal starts; the folder it names is ours | A, B | PASS | 2026-12-29 22:09 UTC |
+| R3 IC Markets EU: login accepted; server, company and DEMO/REAL as the broker says | A, B | PASS | 2026-12-29 22:09 UTC |
+| R4 market data: nine symbols, quote age, bars on six timeframes, the broker's clock | A | PASS | 2026-12-29 22:09 UTC |
+| R5 disconnect and automatic reconnection | A | PASS | 2026-12-29 22:09 UTC |
 | R6 the complete DEMO order lifecycle on a demo account of its own | B, E | NOT RUN | — |
 | R7 a live account: read only, an order refused, 0 sends | B | NOT RUN | — |
-| R8 the password in no file of the run | D | PASS | 2026-12-29 20:32 UTC |
+| R8 the password in no file of the run | D | PASS | 2026-12-29 22:09 UTC |
 
 **The first real run (report `accept_report_20261229-171315.txt`, read-only, a new demo account, login *****532):**
 the command was run with the placeholder `SERVER-NAME` this window had handed him as written, so the broker was asked
@@ -123,6 +123,17 @@ with the copy.** R3 NOT RUN in this run: the row above keeps the last run that r
 5.308 closes them (a bounded wait for the account, the two cases said apart, the whole journal in R2). NOT RUN on
 Windows.
 
+**THE RUN OF 22:09:04 (block W-TT11: the 5.308 tool, fetched by hash; login 52901228; read-only; report
+`accept_report_20261229-220904.txt`; his paste is in the blocks record word for word): 6 PASS, 0 FAIL, 2 NOT RUN.**
+R2: our copy started in 9.2 s (build 6410), names our own folder, `trade_allowed yes`; the account answered at the
+first read. R3: the login ACCEPTED; server `ICMarketsEU-Demo`; company IC Markets (EU) Ltd; **the broker says DEMO**.
+R4: account, positions, pending orders and balance read; 8 of 9 symbols found; 300 of 300 bars on six timeframes.
+R5: the terminal was ended and the Worker was connected again by itself after 38.0 s. R8: the password in 0 files.
+0 `order_send`; the copy removed. **What it does NOT prove: an order (R6) and a live account (R7).**
+Open after it, none fixed: `US100` is not a name at this broker (no mapping yet); `ping_last` read ten million
+(not a ping); the broker's clock offset has ONE witness (NOT KNOWN by the tool's own rule); why the account did not
+answer at 20:32 is NOT KNOWN (it answered at once here, with the same template).
+
 MetaTrader gives a program no list of a broker's servers. "Discovery" is therefore: the server name typed is accepted
 by the terminal, and the broker's own name comes back. The tool says so and guesses nothing.
 
@@ -139,6 +150,14 @@ by the terminal, and the broker's own name comes back. The tool says so and gues
 
 Steps 1 to 3 are done (his pastes of 29 Dec 2026, in the blocks record). Steps 4 to 6 are not.
 `docs/TRADING_TERMINAL_GUARD.md` says where it stands for the next window.
+
+**30 Dec 2026, the SERVICE (not this tool), on his word that the page switch may be ON for watching:** set up
+and started by hand (blocks W-TT12 to W-TT14), its key confirmed, account 52901228 added on the page. **No state
+arrived: the service's worker stood still before MetaTrader was started** (W-TT15). The cause was proven on the box
+(W-TT16): a thread waiting in a read on the worker's STDIN blocks `import numpy` on Windows. This tool has no such
+thread, so R1 to R5 and R8 above stand as they are and say nothing about the service's worker. 5.309 replaces the
+read by a question (`PeekNamedPipe`); the watcher alone passed on the box (W-TT17). **The whole worker beside a
+real MetaTrader: NOT RUN.** It is seen when the account shows its state on the page.
 
 **5.307** holds the fixes named above (the marker last, MetaEditor ended, the journal in R3, a control character in a
 password). They are tested on simulated locks and a simulated journal only; on Windows they are NOT RUN.

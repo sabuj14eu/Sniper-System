@@ -1,50 +1,52 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-29 20:43 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
+Rewritten 2026-12-30 00:49 UTC. It is NOT all done: section 2. Read this page before you touch anything of the Trading Terminal.
 A document says what was true when it was written; only a paste of the same hour says what is true now.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
 
-- Linux box: 5.306 runs (his U17 paste, 29 Dec). Both switches OFF: `trading_terminal`, `trading_terminal_execution`.
-  Nine `tt_` tables, 0 services, 0 accounts, 0 commands.
-- Windows box: `C:\SignalMeshTerminal\bridge` holds the five files, each by sha256 (W-TT1 paste). The acceptance tool ran
-  there on the MADE-UP broker: 6 PASS. That is evidence of the tool, not of a broker.
+- Linux box: 5.308 runs (U19). `trading_terminal` ON since 29 Dec 23:04 UTC (his click);
+  `trading_terminal_execution` OFF. One service enrolled, key confirmed; one account (52901228).
+- Windows box: `C:\SignalMeshTerminal\bridge` holds the five files of 5.308 by sha256, `config.json`, the key
+  (a plain file, no DPAPI) and `token.txt`. The service runs BY HAND in a window (W-TT14), not as a service.
 - Windows box: `C:\SignalMeshTerminal\mt5_template` is a copy of the untouched install in
   `C:\Program Files\MetaTrader 5 IC Markets EU` (W-TT4 paste: 579 files, no account file, no Expert Advisor chart).
   Its `[Experts]` lines were written from that install's settings; whether MetaTrader takes them is NOT KNOWN.
-- **REAL runs, 29 Dec (read-only):** five refused (`-6`, "Service is not available"). Then W-TT10 (20:32 UTC) put
-  the working install's `servers.dat` into the template (the old one is in `kept`): `initialize` TRUE for the
-  first time, and the run stopped on the tool's own account check. No answer or another login: NOT KNOWN.
-- No service is installed on Windows. Nothing of the Trading Terminal can trade.
+- **REAL runs, 29 Dec (read-only):** W-TT10 put the working install's `servers.dat` into the template (the old
+  one is in `kept`). **22:09 UTC, W-TT11: THE FIRST REAL LOGIN, on 52901228 — R1 to R5 and R8 PASS**: DEMO by
+  the broker's word, our own folder, quotes and bars read, reconnected by itself, 0 orders sent.
+- **30 Dec: the account shows NO state.** The service's worker stood still in `import numpy` (a thread
+  reading STDIN blocks it on Windows: W-TT16). 5.309 fixes it; the watcher alone is proven (W-TT17).
 
 ## 2. What is NOT done
 
-- **No REAL MetaTrader login is proven yet** (`initialize` TRUE is not R3). Section 3 of
+- **R6 (orders) and R7 (a live account, read-only) are NOT RUN: no order has ever been sent.** Section 3 of
   `docs/TRADING_TERMINAL_ACCEPTANCE.md` is the record; a row that reads NOT RUN, FAIL or NOT KNOWN is not done.
-- **5.307 is on both boxes. 5.308 is a DRAFT (not merged, on no box):** the account is read for up to 15 s, the
-  two cases are said apart, and R2 carries ALL of MetaTrader's journal lines. NOT RUN on Windows.
+- **Found by the real run, not fixed:** `US100` is `USTEC` at this broker (his word: do not touch it now);
+  `ping_last` is not a ping; the clock offset has one witness.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
-- Pull requests 234 (5.307) and 235 (records, this guard) are merged on his word. Later work: a new draft.
+- Pull requests 234 to 236 are merged on his word. 237 (5.309) is a draft.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
 - NOT KNOWN: why the NQ-EA sender posts one id twice at once (bot / Windows side).
 
 ## 3. The next step, and the order after it
 
-1. His word, 29 Dec: "make what is better". 5.308, each on his word: "merge", S0, an update block for the
-   Linux box, then ONE Windows block that fetches the two changed files by hash and runs the read-only test.
-   Its report says what the account answered. No rerun of the 5.307 tool: it cannot say more than it did.
-2. If R2 says `trade_allowed no`: the tick "Allow algorithmic trading" is made once by hand in the TEMPLATE
-   (`terminal64.exe /portable`, no login, Tools > Options > Expert Advisors, close), then step 1 again.
+1. DONE 29 Dec 22:09 UTC: the read-only run (W-TT11). `trade_allowed yes`: no tick by hand was needed.
+2. NOW: 5.309 on his word "merge", the Linux update (S0 first), the Windows box fetches `tt_bridge.py`,
+   the service is started again by hand, the account shows its state. Then auto start (his word): a Windows
+   service; a terminal started from one was never tried. Order sending stays OFF. No real-money account
+   before R7.
 3. `--orders`, on a NEW demo account of its own. The tool refuses the two bot accounts and anything not DEMO.
-4. Only when those reports pass, and on his word each time: the Windows service, the module switch, then — a separate
-   decision — the execution switch. The TRADE button (pull request 83) after the module switch, or it opens a 404.
+4. Only then, on his word each time: order sending ON, the TRADE button (pull request 83). His goal: the
+   account inside the main Terminal, his REAL account, strategies with Algo ON/OFF each. NOT BUILT.
 
 ## 4. NEVER — each line was paid for
 
 - **Never say "verified with the broker", "tested on MT5" or "done"** for a step whose row in section 3 reads NOT RUN.
   SIMULATED is a different word from REAL and stays on its own line.
-- **Never switch either switch on** before the real reports pass. Never enable live trading: it is NOT BUILT.
+- **Never switch order sending (`trading_terminal_execution`) on** before R6 has passed, and then only on his
+  word. The page switch is his since 29 Dec ("change rule"). Never enable live trading: it is NOT BUILT.
 - **Never touch `C:\MT5_real` (real money), `C:\MT5_sensor`, `C:\MT5_v18`** or the terminal in Program Files: no copy
   FROM them except the one in W-TT4, no write, no stop, no restart. A copy that takes `Profiles` takes charts with
   their Expert Advisors along; a copy that takes `Config` takes a remembered account along.

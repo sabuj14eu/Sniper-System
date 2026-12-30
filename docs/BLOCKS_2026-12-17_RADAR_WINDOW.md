@@ -2405,3 +2405,1076 @@ other three as in U18: `fcd0d561ad3c`, `c4cf301ff761`, `0c33071a62c6`); Tracebac
 cd /srv/brotherbot && echo "== U19: update the box to 5.308 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the Trading Terminal stays OFF) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.307" ] || [ "$v" = "5.308" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.308"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| both OFF is correct after this update")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar(), "| 0 0 0 before the first use")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-330 | tail -n 22 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U19 done ==" ; }
 ```
 
+### His words of 29 Dec 2026, after the S0 read-back: "So all done?", then "merge and give update box command then all work done"
+
+"merge" was written: pull request 236 was merged at 21:10 UTC (merge commit `c893296`; the merged tree is the tested
+one, byte for byte) and block U19 was handed at 21:11 UTC, against his S0 paste of 20:58 UTC. He was told twice that
+it is NOT all done after the update: the Windows read-only test comes next. Also told: GitHub's own check did not
+run on this or the earlier merges ("recent account payments have failed or your spending limit needs to be
+increased"), so the only test proof is the suite run in the build container.
+
+### His U19 paste (Linux box, 29 Dec 2026; pasted from the line after the wait, so the block's own clock line is NOT SEEN: between 21:11 and 21:25 UTC)
+
+With it: "this will real test for signalmash work sir."
+
+```
+app 5.308  sweeper 5.308  head c893296
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 2 days
+db  Up 13 days (healthy)
+redis  Up 13 days
+stockhunter  Up 2 days
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal OFF | trading_terminal_execution OFF | both OFF is correct after this update
+  rows: execution services 0 | accounts 0 | commands 0 | 0 0 0 before the first use
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py fcd0d561ad3c | tt-bridge-core.py efeeccae2987 | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  web framework in this build: fastapi 0.170.3 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 108G free of 193G, 45% used
+== U19 done ==
+```
+
+Read back (2026-12-29 21:28 UTC). **5.308 runs on the Linux box**, head `c893296` (the merge commit), app and sweeper on the same
+version, both switches OFF, nothing in the three tables, the four pages behind the login, and the five hashes are
+exactly the ones of this repository: the two new ones (`0a46610acb13`, `efeeccae2987`) and the three unchanged.
+Traceback 0 and 0 in six minutes. NOT SEEN: the lines before the wait (the version before, the pull, the build);
+not needed for the result. fastapi 0.170.3 / starlette 1.11.2 as in U18 (the pin is still his decision).
+His question: yes — the next block is the real test of the one thing that has never passed, a login to a real
+MetaTrader by SignalMesh's own tool. It is read-only: it proves reading, not trading.
+
+## BLOCK W-TT11 — Windows, WRITES FIVE FILES, STARTS THE READ-ONLY TEST (filed 2026-12-29 21:28 UTC; against his U19 paste)
+
+One paste. (1) Fetches the five files of 5.308 into the side folder `_incoming` and puts them into
+`C:\SignalMeshTerminal\bridge` only when ALL five match three ways (the file, the hash the platform serves, the hash
+written here — the ones of his U19 paste). (2) Looks, and refuses the test when one is wrong: the template is there;
+its `servers.dat` is still the list block W-TT10 put there (39164 bytes, sha256 beginning `f048e4203402`); the
+template holds no account file; no MetaTrader runs from `C:\SignalMeshTerminal`. (3) Starts
+`tt_accept.py --server "ICMarketsEU-Demo"` in the same window: READ-ONLY, no order flag; login 52901228 by his
+word; the password at the hidden line with the right mouse button or by typing. (4) Prints steps R2 and R3 of the
+report file of THIS run, word for word. It stops nothing, installs nothing, removes nothing but its own side folder,
+and touches no MetaTrader but the copy the test makes for itself. It is W-TT8's fetch and W-TT10's steps 3 and 4,
+with the new hashes; a leftover copy is left to the tool (it removes its own since 5.307).
+**Correct output:** five `MATCH`; `all five match: in place`; step 2 with `True`, `False`, `0`; then the tool's own
+report. **Either** R2 PASS with a line `the account answered as this login at read N` and R3 PASS (the login
+accepted, the broker says DEMO) — then R1 to R5 and R8 are the first real proof — **or** R2 FAIL with WHICH case it
+was (`account_info gave no answer in N reads over S s (last_error …)`, `no account is logged in`, or `another
+account`) and under it MetaTrader's own journal lines of the run. Both are answers; the second is not a blind stop
+any more. At the end `the terminal copy after the run: removed`.
+Tried in PowerShell 7 on a stand-in at 21:26 UTC (the real app of 5.308 serving the files; a stand-in `python` that
+writes a report in the 5.308 wording), fourteen situations: the good path; a second run; a leftover copy; a stale
+`_incoming`; other terminals running but none of ours; one wrong hash; a platform that does not answer; a terminal of
+ours running; the installer's old server list back in the template; no server list; an account file in the
+template; no template; no report written; only an old report there. In the two fetch failures nothing was put in
+place; in every refusal the test was not started; nothing was removed but `_incoming`.
+NOT tried: Windows PowerShell 5.1, a real MetaTrader, and everything 5.308 does on Windows.
+**What it hides:** when the five files match they ARE put in place even if step 2 then refuses the test; the server
+list is compared by the first 12 characters of its hash (all his paste gave); step 4 shows characters outside plain
+ASCII as `-` and only R2 and R3 (the tool's own output above it is whole).
+
+```
+"== W-TT11: fetch the Trading Terminal files of 5.308, check every hash, then start the READ-ONLY test in this window (WRITES five files in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; touches no MetaTrader but the copy the test makes for itself; the test asks for the login and the password here) =="; $t0=(Get-Date).ToUniversalTime(); $t0.ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $tp='C:\SignalMeshTerminal\mt5_template'; $d='C:\SignalMeshTerminal\accept'; $root='c:\signalmeshterminal\'; $u='https://app.signalmesh.dev/downloads/'; $want='f048e4203402'; $list=@(@('tt-accept.py','tt_accept.py','0a46610acb13d86fa8816e59aecfd7047314ec923c089900272467ffd222587a'),@('tt-bridge.py','tt_bridge.py','fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029'),@('tt-bridge-core.py','tt_bridge_core.py','efeeccae29874858d27e9dcd79cb8251cf35dea58752ecaac729622f524f83b3'),@('tt-fake-mt5.py','fake_mt5.py','c4cf301ff761e8fc6001a66428ea6820ac40bbd133b653fe4dd3aaec754d1a17'),@('tt-requirements.txt','requirements.txt','0c33071a62c6802ad249bbeceb605002c49965119650b33d4bb4cc31897516ba')); function RB($p){ $fs=[IO.File]::Open($p,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite); try{ $ms=New-Object IO.MemoryStream; $fs.CopyTo($ms); ,$ms.ToArray() } finally { $fs.Close() } }; function HB($y){ $h=[Security.Cryptography.SHA256]::Create(); ([BitConverter]::ToString($h.ComputeHash($y))).Replace('-','').ToLower() }; function HF($p){ try{ HB (RB $p) }catch{ 'NOT-READABLE' } }; function LN($p){ $i=Get-Item $p; ''+$i.Length+' bytes   changed '+$i.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm')+' UTC   sha256 '+(HF $p).Substring(0,12)+'...' }; try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; '-- 1 the five files: fetched beside the folder first, put in place only when ALL five match --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($e in $list){ $p=Join-Path $t $e[1]; try{ Invoke-WebRequest -Uri ($u+$e[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$e[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $e[2]) -and ($s -eq $e[2])); '   '+$e[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$e[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$e[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($e in $list){ Move-Item -Force (Join-Path $t $e[1]) (Join-Path $b $e[1]) }; Remove-Item -Recurse -Force $t; '   all five match: in place in '+$b } else { Remove-Item -Recurse -Force $t; '   NOT ALL MATCH: nothing was put in place; the old files stay as they were' }; '-- 2 what must be true before the test starts --'; $bad=@(); if(-not $ok){ $bad+='the five files are not all in place' }; if(-not (Test-Path (Join-Path $tp 'terminal64.exe'))){ $bad+='the template is not there (no terminal64.exe in '+$tp+')' }; $tc=Join-Path $tp 'Config'; $td=Join-Path $tc 'servers.dat'; $hl=$(if(Test-Path $td){ HF $td }else{ 'NOT-THERE' }); $lg=$hl.StartsWith($want); '   the template''s server list: '+$(if(Test-Path $td){ LN $td }else{ 'NOT THERE' })+'   it is the list block W-TT10 put there: '+$lg; if(-not $lg){ $bad+='the template''s server list is not the one block W-TT10 put there ('+$want+')' }; $ac=Test-Path (Join-Path $tc 'accounts.dat'); '   an account file in the template: '+$ac+' (must be False)'; if($ac){ $bad+='the template holds an account file' }; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count+' (must be 0)'; if($mine.Count){ $bad+='a MetaTrader runs from C:\SignalMeshTerminal' }; '   a terminal copy left by an earlier test: '+(Test-Path (Join-Path $d 'accounts'))+' (the tool removes its own)'; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 3 the test was NOT started: paste this output --' } else { '-- 3 the test starts now: type the login 52901228, then the password with the RIGHT MOUSE BUTTON (not Ctrl+V), Enter. Do not click in the MetaTrader window that opens. --'; Set-Location $b; python tt_accept.py --server "ICMarketsEU-Demo"; $r=@(Get-ChildItem $d -Filter 'accept_report_*.txt' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTimeUtc -ge $t0 } | Sort-Object Name | Select-Object -Last 1); if(-not $r.Count){ '-- 4 NO REPORT FILE was written by this run in '+$d+' --' } else { $l=@(Get-Content $r[0].FullName -Encoding UTF8); '-- 4 steps R2 and R3 of this run''s report, word for word: '+$r[0].Name+'   '+$l.Count+' lines --'; $a=-1; $z=-1; for($i=0; $i -lt $l.Count; $i++){ if($a -lt 0 -and $l[$i] -match '^R2 '){ $a=$i }; if($a -ge 0 -and $z -lt 0 -and $l[$i] -match '^R4 '){ $z=$i } }; if($a -lt 0 -or $z -lt 0){ '   R2 or R4 NOT FOUND in it: the last 60 lines instead'; $part=@($l | Select-Object -Last 60) } else { $part=@($l[$a..($z-1)]) }; foreach($x in $part){ ((''+$x) -replace '[^\x20-\x7E]+','-') }; '   shown: '+$part.Count+' of '+$l.Count+' lines (characters outside plain ASCII are shown as -)' } }; "== W-TT11 done =="
+```
+
+### His W-TT11 paste (Windows box, 29 Dec 2026 22:07:46 UTC; the run 22:09:04 to 22:11:11 UTC) — WORD FOR WORD — THE FIRST REAL LOGIN
+
+```
+== W-TT11: fetch the Trading Terminal files of 5.308, check every hash, then start the READ-ONLY test in this window (WRITES five files in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; touches no MetaTrader but the copy the test makes for itself; the test asks for the login and the password here) ==
+2026-12-29 22:07:46 UTC (this box)
+-- 1 the five files: fetched beside the folder first, put in place only when ALL five match --
+   tt_accept.py   119772 bytes   sha256 0a46610acb13...   MATCH
+   tt_bridge.py   41621 bytes   sha256 fcd0d561ad3c...   MATCH
+   tt_bridge_core.py   76110 bytes   sha256 efeeccae2987...   MATCH
+   fake_mt5.py   40463 bytes   sha256 c4cf301ff761...   MATCH
+   requirements.txt   226 bytes   sha256 0c33071a62c6...   MATCH
+   all five match: in place in C:\SignalMeshTerminal\bridge
+-- 2 what must be true before the test starts --
+   the template's server list: 39164 bytes   changed 2026-12-29 20:31 UTC   sha256 f048e4203402...   it is the list block W-TT10 put there: True
+   an account file in the template: False (must be False)
+   terminals running: 4   from C:\SignalMeshTerminal: 0 (must be 0)
+   a terminal copy left by an earlier test: True (the tool removes its own)
+-- 3 the test starts now: type the login 52901228, then the password with the RIGHT MOUSE BUTTON (not Ctrl+V), Enter. Do not click in the MetaTrader window that opens. --
+MT5 login (the account number): 52901228
+MT5 password (it is not shown and not stored):
+== ACCEPT start 2026-12-29 22:09:04 UTC — REAL MT5 ==
+
+R1 environment ...
+
+R2 own terminal ...
+   copying the template (this can take a minute) ...
+   starting the terminal copy and logging in (up to 60 s) ...
+
+R4 market data ...
+   waiting up to 20 s for a new tick on every symbol
+..................
+   reading bars for 8 symbols x 6 timeframes
+.................................................
+R6 DEMO order lifecycle ...
+
+R7 live account, monitoring only ...
+
+R5 disconnect and automatic reconnection ...
+   ending our terminal; the Worker must log in again by itself (about a minute)
+..........
+   the platform stand-in says 'disconnected' ...
+
+R8 secrets ...
+SignalMesh Trading Terminal bridge 1.0.0 - acceptance run (tt_accept.py)
+This run: READ ONLY: no order may be sent. Login 52901228. Lifecycle symbol ETHUSD.
+Everything below was observed in this run, on this machine, beside a real MetaTrader 5 terminal that this tool
+  started from its own copy.
+PASS = seen and correct. FAIL = seen and wrong. NOT RUN = not tried, with the reason. NOT KNOWN = tried, and
+  it could not be told. NOT RUN and NOT KNOWN are answers; they are never a PASS.
+Order of work: R1 R2 R3 R4 R6 R7 R5 R8. Times are UTC from this PC's clock, unless a line says 'server clock'.
+
+R1 environment: PASS — Python 3.11.9, Windows, MetaTrader5 package 5.0.5735, mode REAL MT5
+    at 2026-12-29 22:09:04 UTC
+    Python 3.11.9 (64bit) on Windows 10
+    MetaTrader5 package: 5.0.5735
+    cryptography package: present
+    bridge code: tt_bridge_core 1.0.0; the Worker's max_lot in this run: 0.1
+    MODE: REAL MT5
+
+R2 own terminal: PASS — our own copy started in 9.2 s, build 6410, connected, trade_allowed yes, the folder it
+  names is ours
+    at 2026-12-29 22:09:04 UTC
+    template: found (terminal64.exe is there); terminals running from it now: 0
+    copied by the supervisor's own code to <work>\accounts\1: 581 files, 267.5 MB, 4.8 s; marker file present:
+      yes
+    path guard (ensure_inside): passed for <work>\accounts\1\terminal64.exe
+    initialize (path = our copy, portable): 1 attempt(s); the last returned TRUE in 9.2 s
+    the account answered as this login at read 1 (no wait)
+    terminal version 500, build 6410, released 12 Dec 2026
+    terminal_info: connected yes; name MetaTrader 5 IC Markets EU; company IC Markets (EU) Ltd
+    trade_allowed (the option 'Allow algorithmic trading'): yes; tradeapi_disabled: NO
+    ping_last as the terminal gives it: 10000000; the Worker reports ping_ms 10000.0
+    which terminal answered: it says it runs from <work>\accounts\1; this account's own folder is
+      <work>\accounts\1; the same folder: yes
+        the Worker's own guard accepted it (status connected). Another folder, or no answer, disconnects.
+    terminal64.exe processes running from our copy now: 1
+
+R3 authentication: PASS — login 52901228 accepted; the broker says DEMO; server ICMarketsEU-Demo
+    at 2026-12-29 22:09:20 UTC
+    login 52901228: ACCEPTED by the broker (the terminal answers as this login)
+    server as the broker reports it: ICMarketsEU-Demo (typed: ICMarketsEU-Demo)
+    company as the broker reports it: IC Markets (EU) Ltd
+    +--------------------------------------------------------------+
+    |        THE BROKER SAYS THIS ACCOUNT IS:  >>> DEMO <<<        |
+    +--------------------------------------------------------------+
+        (trade_mode as the broker gave it: 0; 0 DEMO, 1 CONTEST, 2 REAL. Anything else, or nothing, is NOT
+          KNOWN, and NOT KNOWN is not DEMO.)
+    currency USD; leverage 30; balance read: yes (the figure is not printed)
+    account trade_allowed: yes; trade_expert: yes
+    discovery: MetaTrader gives a program NO list of a broker's servers and no list of a person's accounts.
+      What CAN be known:
+        - the server name that was typed, ICMarketsEU-Demo, was accepted by the broker's login.
+        - other server names in the copy's config folder: NOT KNOWN (none readable as text)
+    this is the account the v18 bot trades: this run only looks at it.
+
+R4 market data: PASS — account read: yes; 8 of 9 symbols found; new ticks on 6; bars on M1 and H1 for 8
+  symbols
+    at 2026-12-29 22:09:20 UTC
+    Everything below came through the Worker's own state message: it is what the platform would get.
+    account read: yes; positions read: yes; pending orders read: yes; balance read: yes (currency USD)
+    the broker lists 7682 symbol names in all. The nine names the platform watches:
+    symbol   found         bid         ask     age_s spread_pt digits vol_min vol_step stops fill
+    XAUUSD   yes       3542.71     3543.11      19.9        40      2    0.01     0.01     0    2
+    XAGUSD   yes        41.177      41.216      19.9        39      3    0.01     0.01     0    2
+    EURUSD   yes       1.06241     1.06259 NOT KNOWN        18      5    0.01     0.01     0    2
+    GBPUSD   yes       1.27297     1.27361 NOT KNOWN        64      5    0.01     0.01     0    2
+    USDJPY   yes       162.655     162.775       0.0       120      3    0.01     0.01     0    2
+    US100    NO    names at this broker with the same letters: UK100 (names only: nothing was chosen)
+    US500    yes       7390.30     7391.00      19.9        70      2     0.1      0.1     0    2
+    US30     yes      50464.20    50465.20      19.9       100      2     0.1      0.1     0    2
+    ETHUSD   yes       1535.87     1538.77       0.0       290      2    0.01     0.01     0    2
+        age_s is counted by the Worker from the moment IT saw the quote change. Until then it is NOT KNOWN:
+          the first quote after a login may be hours old.
+        fill is the symbol's filling_mode bitmask as the broker gives it (1 FOK, 2 IOC, 3 both, 0 neither).
+    no new tick in 21 s (market closed?): EURUSD, GBPUSD
+    bars (300 asked per timeframe). Bar times are the broker's SERVER clock exactly as MetaTrader gave them.
+      They are NOT UTC and nothing here shifts them.
+    symbol      M1    M5   M15    H1    H4    D1   newest M1 bar (server clock)   newest H1 bar (server clock)
+    XAUUSD     300   300   300   300   300   300   2026-12-29 23:58:00            2026-12-29 23:00:00
+    XAGUSD     300   300   300   300   300   300   2026-12-29 23:58:00            2026-12-29 23:00:00
+    EURUSD     300   300   300   300   300   300   2026-12-30 00:09:00            2026-12-30 00:00:00
+    GBPUSD     300   300   300   300   300   300   2026-12-30 00:09:00            2026-12-30 00:00:00
+    USDJPY     300   300   300   300   300   300   2026-12-30 00:09:00            2026-12-30 00:00:00
+    US500      300   300   300   300   300   300   2026-12-29 23:59:00            2026-12-29 23:00:00
+    US30       300   300   300   300   300   300   2026-12-29 23:59:00            2026-12-29 23:00:00
+    ETHUSD     300   300   300   300   300   300   2026-12-30 00:09:00            2026-12-30 00:00:00
+    broker clock: the Worker's server_now is 1798589393 = 2026-12-30 00:09:53 on the broker's server clock
+      (the newest tick second of the watched symbols).
+        symbols whose newest tick carries that second (within 2 s): ETHUSD (24/7)
+        server clock minus this PC's UTC clock: +7199 s (about +2.0 h), seen by 1 symbol(s) with a NEW tick,
+          one of them 24/7. One witness cannot tell a clock from an old quote: with fewer than two the offset
+          is NOT KNOWN.
+
+R5 disconnect and automatic reconnection: PASS — (a) connected again by itself after 38.0 s and 1 initialize
+  attempt(s); (b) the Worker ended, dropped the password, and no terminal64.exe of ours runs
+    at 2026-12-29 22:09:54 UTC
+    Run after R6 and R7, because its second part ends the terminal. Only OUR terminal copy is touched: it is
+      matched by its whole path, inside the work folder.
+    (a) the terminal process is ended while the Worker keeps stepping (tt_bridge.stop_terminal_process, exact
+      path)
+        terminal64.exe processes from our copy: before 1, right after the stop 0, at the end 1
+        status sequence the Worker went through: +0.0 s connected -> +1.5 s lost (the terminal does not
+          answer) -> +3.5 s lost (the terminal stopped answering (next try in 30 s)) -> +33.5 s connecting ->
+          +37.7 s connected
+        initialize attempts after the stop: 1; time to the first fresh state (with the account in it): 38.0 s
+    (b) the platform stand-in answers desired = disconnected
+        the Worker ended: yes; it dropped its password reference: yes; shutdown() calls on the terminal link:
+          1
+        terminal64.exe processes from our copy after stop_terminal_process: 0
+        this tool keeps its own copy of the password in memory until the R8 search is done, then drops it.
+          Python cannot erase a string; it is gone when this program ends.
+
+R6 DEMO order lifecycle: NOT RUN — --orders was not asked: this was a run without orders
+    at 2026-12-29 22:09:54 UTC
+
+R7 live account, monitoring only: NOT RUN — --live-monitor was not asked
+    at 2026-12-29 22:09:54 UTC
+
+R8 secrets: PASS — password hits: 0 (in 22 files under <work> and in the text of this report)
+    at 2026-12-29 22:10:36 UTC
+    files this tool and the Worker wrote under <work> (journal, worker log, reports, also of earlier runs): 22
+      searched, 0 not readable; files holding the password: 0
+    for information, not part of the verdict - MetaTrader's own files in the terminal copy: 1266 searched, 2
+      skipped (over 32 MB or in use); files holding the password as plain text: 0
+        searched as UTF-8 and as UTF-16 text. The password was typed at the keyboard; it was never an
+          argument, a variable of the environment or a file.
+    the text of this report: the password appears 0 times; before the last filter it appeared 0 times (both
+      must be 0)
+
+SUMMARY
+    R1 environment: PASS
+    R2 own terminal: PASS
+    R3 authentication: PASS
+    R4 market data: PASS
+    R5 disconnect and automatic reconnection: PASS
+    R6 DEMO order lifecycle: NOT RUN
+    R7 live account, monitoring only: NOT RUN
+    R8 secrets: PASS
+    initialize calls: 2; every one was for the terminal copy inside the work folder: yes
+    the terminal copy after the run: removed (the supervisor's own wipe: only a folder with this bridge's
+      marker)
+    order_check calls stopped by this tool's wall: 0
+    order_send calls stopped by this tool's wall: 0
+order_send calls that reached the terminal: 0
+finished 2026-12-29 22:11:11 UTC; report file: <work>\accept_report_20261229-220904.txt
+== ACCEPT done: 6 PASS, 0 FAIL, 2 NOT RUN, 0 NOT KNOWN — REAL MT5 ==
+
+report file: C:\SignalMeshTerminal\accept\accept_report_20261229-220904.txt
+-- 4 steps R2 and R3 of this run's report, word for word: accept_report_20261229-220904.txt   144 lines --
+R2 own terminal: PASS - our own copy started in 9.2 s, build 6410, connected, trade_allowed yes, the folder it
+  names is ours
+    at 2026-12-29 22:09:04 UTC
+    template: found (terminal64.exe is there); terminals running from it now: 0
+    copied by the supervisor's own code to <work>\accounts\1: 581 files, 267.5 MB, 4.8 s; marker file present:
+      yes
+    path guard (ensure_inside): passed for <work>\accounts\1\terminal64.exe
+    initialize (path = our copy, portable): 1 attempt(s); the last returned TRUE in 9.2 s
+    the account answered as this login at read 1 (no wait)
+    terminal version 500, build 6410, released 12 Dec 2026
+    terminal_info: connected yes; name MetaTrader 5 IC Markets EU; company IC Markets (EU) Ltd
+    trade_allowed (the option 'Allow algorithmic trading'): yes; tradeapi_disabled: NO
+    ping_last as the terminal gives it: 10000000; the Worker reports ping_ms 10000.0
+    which terminal answered: it says it runs from <work>\accounts\1; this account's own folder is
+      <work>\accounts\1; the same folder: yes
+        the Worker's own guard accepted it (status connected). Another folder, or no answer, disconnects.
+    terminal64.exe processes running from our copy now: 1
+
+R3 authentication: PASS - login 52901228 accepted; the broker says DEMO; server ICMarketsEU-Demo
+    at 2026-12-29 22:09:20 UTC
+    login 52901228: ACCEPTED by the broker (the terminal answers as this login)
+    server as the broker reports it: ICMarketsEU-Demo (typed: ICMarketsEU-Demo)
+    company as the broker reports it: IC Markets (EU) Ltd
+    +--------------------------------------------------------------+
+    |        THE BROKER SAYS THIS ACCOUNT IS:  >>> DEMO <<<        |
+    +--------------------------------------------------------------+
+        (trade_mode as the broker gave it: 0; 0 DEMO, 1 CONTEST, 2 REAL. Anything else, or nothing, is NOT
+          KNOWN, and NOT KNOWN is not DEMO.)
+    currency USD; leverage 30; balance read: yes (the figure is not printed)
+    account trade_allowed: yes; trade_expert: yes
+    discovery: MetaTrader gives a program NO list of a broker's servers and no list of a person's accounts.
+      What CAN be known:
+        - the server name that was typed, ICMarketsEU-Demo, was accepted by the broker's login.
+        - other server names in the copy's config folder: NOT KNOWN (none readable as text)
+    this is the account the v18 bot trades: this run only looks at it.
+
+   shown: 36 of 144 lines (characters outside plain ASCII are shown as -)
+== W-TT11 done ==
+```
+
+Read back (2026-12-29 22:13 UTC). **6 PASS, 0 FAIL, 2 NOT RUN — REAL MT5.** Report `accept_report_20261229-220904.txt`.
+- **SEEN — the first real login by SignalMesh's own tool.** R3 PASS: login 52901228 ACCEPTED, server
+  `ICMarketsEU-Demo`, company IC Markets (EU) Ltd, **the broker says DEMO** (`trade_mode` 0). R2 PASS: our own copy
+  started in 9.2 s, build 6410, and names OUR folder; `trade_allowed yes` (the `[Experts]` lines written into the
+  template were taken: step 2 of the guard's list is not needed). R4 PASS: account, positions, pending orders and
+  balance read; 8 of 9 symbols; bars 300 of 300 on six timeframes for all 8. R5 PASS: our terminal was ended, the
+  Worker was connected again by itself after 38.0 s with ONE new `initialize`; then it ended, dropped the password,
+  and no terminal of ours ran. R8 PASS: the password in 0 files. 0 `order_check`, 0 `order_send`. The copy removed.
+- **The five files of 5.308 are on the Windows box**, each by three hashes.
+- **`the account answered as this login at read 1 (no wait)`.** So the stop of 20:32 UTC did not come back, and the
+  new wait was not needed in this run. **Why the account did not answer at 20:32 is still NOT KNOWN**: one run with a
+  fault, one without, the same template. It may come back; the tool now says which case it is and shows the journal.
+- **NOT RUN, and therefore NOT proven: R6 (orders) and R7 (a live account, read-only).** This run proves LOGIN and
+  READING on a real MetaTrader. It proves nothing about sending an order. Both switches stay OFF.
+- **Findings in the report, none fixed, each a line of OPEN TODAY:**
+  1. **`US100` is not a symbol name at this broker** (`found NO`; the tool names `UK100` only because the letters
+     are alike, and chose nothing). The platform watches the name US100; which name IC Markets EU gives the Nasdaq
+     index is NOT SEEN in this report. Until a mapping exists the Trading Terminal has no quote, chart or order for it.
+  2. **`ping_last` read 10000000 and the Worker reported `ping_ms 10000.0`.** Ten seconds is not a ping; this window
+     believes it is a first-read placeholder of the terminal. NOT KNOWN. A page must not show it as a real ping.
+  3. EURUSD and GBPUSD: no new tick in 21 s. The run was at 00:09 of the broker's clock — the daily break of the
+     currency pairs; expected, not proven. Their `age_s` reads NOT KNOWN, as it must.
+  4. Broker clock minus this PC's UTC: about +2.0 h, by ONE witness (ETHUSD). The tool itself says: with fewer than
+     two the offset is NOT KNOWN. (It agrees with New York + 7 h in winter; agreement is not a second witness.)
+  5. A fault of THIS block's wording: step 2 printed `a terminal copy left by an earlier test: True`. It tests the
+     folder `accept\accounts`, which stays (empty) after the tool removes its copy `accounts\1`. It was not a
+     leftover copy. The next block tests `accounts\1`.
+
+### His words after the first real login (29 Dec 2026, between 22:22 and 22:47 UTC) — TWO DECISIONS
+
+1. "US100 work in platform it is name in USTEC so do not need to touch this first give update for account login in
+   terminal . have some problem terminal and platform asset name."
+2. Asked whether the page switch may go ON before the order test (the written rule said no): "change rule because i
+   see all time signalmash terminal so when i need to trade then i need to go mt5 and my local computer mt5 sometime
+   freeze but signalmash work so keep signalmash i can trade to my real account if i connect next time also i need
+   one menu list that similer like how ea work . different EA algo on or off that working. i think you understand plan."
+
+Read (2026-12-29 22:49 UTC), and what was done with it:
+- **`US100` is `USTEC` at IC Markets EU** (his word; the report of 22:09 only said the name US100 is not there). He
+  says the platform already handles it and it is NOT to be touched now. So the Trading Terminal shows no US100 until
+  a later decision; that is known and accepted. "Some problem terminal and platform asset name": his note that
+  names differ between the main Terminal and the platform. NOT looked at by this window.
+- **The switch rule is changed, on his word, in `CLAUDE.md` and in the guard:** the page switch may be ON for
+  watching; order sending stays OFF until R6 has passed, and then on his word. This window asked about the page
+  switch only and reads "change rule" as the answer to that question, no wider.
+- **His direction, recorded, NOT built:** to trade by hand from SignalMesh because his own computer's MetaTrader
+  sometimes freezes; later on his REAL account; and one menu like MetaTrader's Expert Advisors, each strategy with
+  its own Algo ON/OFF. Live trading is NOT BUILT and `CLAUDE.md` still says DEMO only: a real account needs its own
+  build, R7 first, and his word for that law by name. The Strategy Manager page exists with permissions per
+  strategy; no strategy is connected to it.
+- **Found while writing this:** `CLAUDE.md` said "both OFF after an update". The switches are rows of the database
+  and no start-up code resets them; an update leaves them as they are. The sentence is corrected. The update blocks'
+  words "both OFF is correct after this update" were true only because nobody had switched one on.
+- **Next: account login in the terminal, view only.** Step 1 is his click on the Account Manager page.
+
+### His paste of the Account Manager page after step 1 (29 Dec 2026, the page's own clock 23:04:20 UTC) — the page switch is ON
+
+Step 1 was a click, not a command: "Switch the terminal ON" on the Account Manager page. His paste, word for word:
+
+```
+Account Manager
+Connect a broker account to the SignalMesh Trading Terminal, and see what the broker and the execution service say about it.
+
+Trading Terminal ON
+Order sending OFF
+admin
+Switch the terminal OFF
+Switch order sending ON
+Read 23:04:20 UTC (server clock) · read again every 3 seconds
+Accounts
+BROKER SAYS is read from the broker after login. It, and not the label you chose, decides what the terminal allows.
+
+Account	Server · login	Broker says · you said	Connection	Last sync	Execution service · password	Actions
+No account is connected yet. Use "Connect an account" below.
+Connect an account
+The password is locked in this browser before anything is sent. This website never receives it in a form it can read.
+
+No execution service is enrolled and confirmed yet, so nothing can hold a password. An admin enrols one below.
+```
+
+Read back: **`Trading Terminal ON`, `Order sending OFF`**, read by the page at 23:04:20 UTC of the server's clock. No
+account, no execution service: correct, nothing has been enrolled. No `SIMULATED` mark in his paste: no simulated
+service is enrolled on the box. The audit-log row of the switch: NOT SEEN (not asked for). The paste ends at the
+line about the execution service; the rest of the page is NOT SEEN.
+
+## BLOCK W-TT12 — Windows, WRITES config.json AND bridge_key.pem (filed 2026-12-29 23:06 UTC; against his page paste of 23:04 UTC)
+
+One paste. Step 2 of the account login: the execution service makes its settings file and its OWN key and prints
+the key's fingerprint, which the Account Manager page will be compared with. (1) Looks: the two program files in
+`C:\SignalMeshTerminal\bridge` are the files of 5.308 (the hashes of his U19 paste), whether `config.json`,
+`bridge_key.pem` or `token.txt` are already there, how many terminals run, whether the stop file is there.
+(2) Only when both files match: `python tt_bridge.py init --platform https://app.signalmesh.dev --name windows-box-1`
+(the program's own command; it keeps a settings file or a key that is already there and never replaces one).
+(3) Prints `config.json`. (4) Prints the fingerprint. It starts no service and no MetaTrader, stops nothing,
+installs nothing, removes nothing, and sends nothing to the platform; it asks for no account, password or token.
+**Correct output:** two `True`; `False False False` on a first run; `wrote ...config.json`; `wrote
+...bridge_key.pem:` with HOW the key is protected (DPAPI, or plain with narrowed permissions when pywin32 is not
+there); a fingerprint of eight groups of four; `init ended with code 0`; the settings with the platform's address
+and `max_lot 1.0`; the same fingerprint again with its full form; `True`, then `False`.
+**What it hides:** it prints the fingerprint, never the key; it does not show who may read `bridge_key.pem` beyond
+the program's own sentence; it does not try whether the platform can be reached (the service does that when it
+starts); `Set-Location` leaves his window in the bridge folder; a Python package that is missing shows as Python's
+own error and `init ended with code 1`.
+**Tried on a stand-in** (PowerShell 7.4.6 with the real `tt_bridge.py`; Windows PowerShell 5.1 NOT tried; the
+key's protection on Windows NOT tried: the stand-in is not Windows): a first run (the two files and two empty
+folders appear, nothing else changes); a second run (both kept, the same fingerprint, nothing changes); a program
+file of another release and a missing program file (REFUSED, nothing written); a terminal of ours running beside a
+bot's (counted, not touched); no Python (the error shows, nothing written).
+
+```
+"== W-TT12: the execution service makes its settings file and its own key, and prints the key's fingerprint (WRITES config.json, bridge_key.pem and two empty folders in C:\SignalMeshTerminal\bridge; starts no service and no MetaTrader, stops nothing, sends nothing to the platform; no account, no password, no token) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $root='c:\signalmeshterminal\'; $list=@(@('tt_bridge.py','fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029'),@('tt_bridge_core.py','efeeccae29874858d27e9dcd79cb8251cf35dea58752ecaac729622f524f83b3')); '-- 1 what is there before anything is written --'; $bad=@(); foreach($e in $list){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of 5.308: '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of 5.308 ('+$g.Substring(0,9)+')' } }; $cf=Join-Path $b 'config.json'; $kf=Join-Path $b 'bridge_key.pem'; $tf=Join-Path $b 'token.txt'; '   config.json already there: '+(Test-Path $cf)+'   bridge_key.pem already there: '+(Test-Path $kf)+'   token.txt already there: '+(Test-Path $tf)+' (False False False on a first run; what is there is kept, never replaced)'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count; '   the stop file C:\brotherbot\GLOBAL_STOP: folder there '+(Test-Path 'C:\brotherbot')+'   file there '+(Test-Path 'C:\brotherbot\GLOBAL_STOP')+' (a file there = the service refuses every new order)'; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 2 NOTHING WAS WRITTEN --' } else { '-- 2 init (the program''s own words) --'; Set-Location $b; python tt_bridge.py init --platform https://app.signalmesh.dev --name windows-box-1; '   init ended with code '+$LASTEXITCODE; '-- 3 config.json as it is now (it holds no password, no token and no key) --'; if(Test-Path $cf){ Get-Content $cf | ForEach-Object { '   '+$_ } } else { '   config.json is NOT THERE' }; '-- 4 the fingerprint of this service''s key (not a secret: it is compared with the Account Manager page later) --'; python tt_bridge.py fingerprint; '   bridge_key.pem there: '+(Test-Path $kf)+'   token.txt there: '+(Test-Path $tf)+' (True, then False: no token yet)' }; "== W-TT12 done =="
+```
+
+### His W-TT12 paste (Windows box, 29 Dec 2026 23:17:11 UTC) — WORD FOR WORD — the service has its settings and its key
+
+```
+== W-TT12: the execution service makes its settings file and its own key, and prints the key's fingerprint (WRITES config.json, bridge_key.pem and two empty folders in C:\SignalMeshTerminal\bridge; starts no service and no MetaTrader, stops nothing, sends nothing to the platform; no account, no password, no token) ==
+2026-12-29 23:17:11 UTC (this box)
+-- 1 what is there before anything is written --
+   tt_bridge.py is the file of 5.308: True
+   tt_bridge_core.py is the file of 5.308: True
+   config.json already there: False   bridge_key.pem already there: False   token.txt already there: False (False False False on a first run; what is there is kept, never replaced)
+   terminals running: 4   from C:\SignalMeshTerminal: 0
+   the stop file C:\brotherbot\GLOBAL_STOP: folder there True   file there False (a file there = the service refuses every new order)
+-- 2 init (the program's own words) --
+wrote C:\SignalMeshTerminal\bridge\config.json
+wrote C:\SignalMeshTerminal\bridge\bridge_key.pem: plain PEM; file permissions narrowed to Administrator with icacls (pywin32 is not installed, so no DPAPI)
+Bridge key fingerprint (compare with the Account Manager page before confirming):
+  3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+Token: set the environment variable TT_BRIDGE_TOKEN, or put the token alone in C:\SignalMeshTerminal\bridge\token.txt
+   init ended with code 0
+-- 3 config.json as it is now (it holds no password, no token and no key) --
+   {
+     "platform": "https://app.signalmesh.dev",
+     "name": "windows-box-1",
+     "terminals_dir": "C:\\SignalMeshTerminal\\accounts",
+     "template_dir": "C:\\SignalMeshTerminal\\mt5_template",
+     "max_lot": 1.0,
+     "global_stop_file": "C:\\brotherbot\\GLOBAL_STOP",
+     "wipe_terminal_on_disconnect": true
+   }
+-- 4 the fingerprint of this service's key (not a secret: it is compared with the Account Manager page later) --
+3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+(full: 3da08589f98c2dad1fa31b3901672838a9fad0ca76cfddbfc982111eeb827737)
+   bridge_key.pem there: True   token.txt there: False (True, then False: no token yet)
+== W-TT12 done ==
+```
+
+Read back:
+- Both program files are the files of 5.308. A first run: nothing was there before. `init ended with code 0`.
+- **The key's fingerprint, printed by the Windows box itself: `3da0 8589 f98c 2dad 1fa3 1b39 0167 2838`.** It is the
+  one the Account Manager page must show before "Confirm key". Not a secret.
+- **The key is a plain file, not DPAPI:** pywin32 is not installed, so `bridge_key.pem` IS the key; the program
+  narrowed it to the Windows user `Administrator`. Whoever can read as that user can read it. DPAPI needs
+  `pip install pywin32`, which needs his word. Told to him.
+- Four terminals run on the box, none from `C:\SignalMeshTerminal`: his own (which ones: NOT SEEN, not asked). Not
+  touched.
+- The stop file is NOT there, its folder is: the service will not refuse new orders for that reason. With order
+  sending OFF on the platform nothing is sent anyway.
+- NOT SEEN: whether the platform can be reached from the box by this program (it has not started).
+
+## BLOCK W-TT13 — Windows, ASKS FOR THE TOKEN AT A HIDDEN LINE, WRITES token.txt (filed 2026-12-29 23:19 UTC; against his W-TT12 paste)
+
+One paste, together with one thing done on the Account Manager page. Step 3 of the account login. On the page an
+admin presses "New execution service", names it `windows-box-1` and presses "Enrol and make a token": the token is
+shown ONCE, with a "Copy" button. The block waits at a hidden line for that token and writes it, alone, into
+`C:\SignalMeshTerminal\bridge\token.txt` (plain ASCII, no byte-order mark: the service reads the file as it is),
+then narrows who may read the file to the Windows user, as the program did with the key. It refuses, writing
+nothing, when W-TT12's two files are not there, when `token.txt` is already there (kept, never replaced), and when
+what was pasted is not shaped like a token (`ttb_`, 47 characters, letters, digits, `_` and `-` only). It prints no
+part of the token, never the token's own text in a refusal either. It starts no service and no MetaTrader, stops
+nothing, removes nothing, sends nothing.
+**Correct output:** `True True False`; the hidden line; `token.txt holds what was pasted: True   bytes: 47`;
+`only Administrator may read it now: True`.
+**What it hides:** it cannot know that the token is the RIGHT one (only the service's first start says: the
+platform answers it or refuses it); a shape check passes any text of that shape; leading and trailing blanks are
+cut off without a word; `icacls` printing nothing is read from its exit code only.
+**Tried on a stand-in** (PowerShell 7.4.6; the hidden line replaced by a stand-in that returns a SecureString;
+`icacls` replaced by a stub; Windows PowerShell 5.1 NOT tried): a good token (the file equals it byte for byte, 47
+bytes, the service's own way of reading gives it back); blanks around it; `token.txt` already there; the key
+missing; nothing pasted; the dialog's sentence pasted with the token; a cut-off token; a password-like text;
+`icacls` failing. In all nine: no part of the token in the output.
+
+```
+"== W-TT13: the token of the execution service goes into token.txt (ASKS for the token at a hidden line; WRITES token.txt in C:\SignalMeshTerminal\bridge and narrows who may read it; prints no part of the token; starts no service and no MetaTrader, stops nothing, sends nothing) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $cf=Join-Path $b 'config.json'; $kf=Join-Path $b 'bridge_key.pem'; $tf=Join-Path $b 'token.txt'; '-- 1 what is there --'; '   config.json there: '+(Test-Path $cf)+'   bridge_key.pem there: '+(Test-Path $kf)+'   token.txt already there: '+(Test-Path $tf)+' (True True False is correct)'; if(-not ((Test-Path $cf) -and (Test-Path $kf))){ '   REFUSED: block W-TT12 has not made the settings and the key here'; '-- 2 NOTHING WAS ASKED, NOTHING WAS WRITTEN --' } elseif(Test-Path $tf){ '   token.txt is already there: KEPT as it is, never replaced by this block ('+(Get-Item $tf).Length+' bytes)'; '-- 2 NOTHING WAS ASKED, NOTHING WAS WRITTEN --' } else { '-- 2 the token (it is not shown while you paste it) --'; $s=Read-Host -AsSecureString '   paste the token here, then press Enter'; $t=([System.Net.NetworkCredential]::new('',$s)).Password.Trim(); $why=@(); if($t.Length -eq 0){ $why+='nothing was pasted' } else { if(-not $t.StartsWith('ttb_')){ $why+='it does not begin with ttb_' }; if($t.Length -ne 47){ $why+='it is '+$t.Length+' characters long, a token is 47' }; if($t -notmatch '^[A-Za-z0-9_-]+$'){ $why+='it holds a character no token has (a space, a line break or other text)' } }; if($why.Count){ foreach($x in $why){ '   REFUSED: '+$x }; '-- 3 NOTHING WAS WRITTEN --' } else { [IO.File]::WriteAllText($tf,$t,(New-Object System.Text.ASCIIEncoding)); $back=[IO.File]::ReadAllText($tf); '-- 3 written --'; '   token.txt holds what was pasted: '+($back -ceq $t)+'   bytes: '+(Get-Item $tf).Length+' (True and 47)'; $null=icacls $tf /inheritance:r /grant:r ($env:USERNAME+':F'); '   only '+$env:USERNAME+' may read it now: '+($LASTEXITCODE -eq 0) }; $t=$null; $s=$null; $back=$null }; "== W-TT13 done =="
+```
+
+### His W-TT13 paste (Windows box, 29 Dec 2026 23:34:58 UTC) — WORD FOR WORD — the token is in token.txt
+
+```
+== W-TT13: the token of the execution service goes into token.txt (ASKS for the token at a hidden line; WRITES token.txt in C:\SignalMeshTerminal\bridge and narrows who may read it; prints no part of the token; starts no service and no MetaTrader, stops nothing, sends nothing) ==
+2026-12-29 23:34:58 UTC (this box)
+-- 1 what is there --
+   config.json there: True   bridge_key.pem there: True   token.txt already there: False (True True False is correct)
+-- 2 the token (it is not shown while you paste it) --
+   paste the token here, then press Enter: ***********************************************
+-- 3 written --
+   token.txt holds what was pasted: True   bytes: 47 (True and 47)
+   only Administrator may read it now: True
+== W-TT13 done ==
+```
+
+Read back: the file holds what was pasted, 47 bytes, readable by `Administrator` only. The hidden line showed 47
+stars: Windows PowerShell shows one star per character (the stand-in showed nothing; the block said "it is not
+shown", which was true of the token and wrong about the stars). Whether it is the RIGHT token: NOT KNOWN until the
+service starts.
+
+### His words and his paste of the page's service table (29 Dec 2026, about 23:40 UTC): "Why so complicated sir?"
+
+```
+Execution services (bridges)
+New execution service
+Your broker password is locked in this browser to the key of the execution service — a Windows program that runs MetaTrader 5. This website stores only the locked form and cannot open it.
+
+Name	Online	Version · host	Key fingerprint	Key status	Accounts	Admin
+windows-box-1	
+offline
+never seen
+—
+—
+—
+NO KEY RECEIVED YET
+the service has not started with its token yet
+0	
+Revoke
+The fingerprint is the first 32 characters of the SHA-256 of the service's public key. A key is used only after an admin has compared it with the one the service printed on its own screen.
+```
+
+Read back: `windows-box-1` is enrolled; `offline`, `never seen`, `NO KEY RECEIVED YET`: correct, the service has not
+started. His question answered in the chat in three lines: the key and the token are there so that the website can
+never read his broker password and no other program can pose as his Windows box; it is done once; two actions are
+left (start, confirm), then the account.
+
+## BLOCK W-TT14 — Windows, STARTS THE EXECUTION SERVICE BY HAND IN ITS OWN WINDOW (filed 2026-12-29 23:42 UTC; against his W-TT13 paste and his page paste)
+
+One paste in a NEW PowerShell window that stays open. Step 4 of the account login. (1) Looks, and refuses to start
+when one is wrong: the two program files are the files of 5.308; `config.json`, `bridge_key.pem` and `token.txt`
+are there; no `python.exe` on the box already runs `tt_bridge.py`. (2) `python tt_bridge.py run`, in the
+foreground: the program's own words follow. It is the program started by hand, NOT a Windows service: Ctrl+C or
+closing the window ends it, and it does not come back after a restart of the box. It talks to the platform only;
+with no account on the page it starts no MetaTrader; order sending is OFF on the platform. It stops nothing,
+installs nothing, removes nothing.
+**Correct output:** five `True`; `0`; then `SignalMesh TT bridge 1.0.0 starting. Key fingerprint: 3da0 8589 f98c
+2dad 1fa3 1b39 0167 2838` and a WARNING `hello: key status is 'awaiting_confirmation'` with the same fingerprint.
+Then, on the page, the row reads `online`, the fingerprint, `AWAITING CONFIRMATION`; he compares, presses "Confirm
+key", types the fingerprint from the WINDOW. Within one minute the window says `hello: bridge windows-box-1, key
+confirmed`. Other first lines and what they mean: `401 (token unknown or revoked)` = the token in the file is not
+the one of this row; `module is off on the platform (404)` = the page switch is off; `platform: hello:
+ConnectionError` = the box cannot reach the platform.
+**What it hides:** the times in the service's lines are the box's own clock, not UTC by promise; after Ctrl+C
+PowerShell ends the whole line, so the done line and the exit code do NOT appear (they appear only when the
+program ends by itself); the check for a running service sees `python.exe` only (a service started with another
+program name would not be seen).
+**Tried on a stand-in:** the block in PowerShell 7.4.6 in four situations (good: the service starts and says its
+words; no token, already running, a program file of another release: REFUSED, nothing started). The service's
+words themselves were read from the REAL program run against the REAL platform application started here
+(`/tmp/.../wtt14/e2e.py`, not in the repository): module off (404, waits), an unknown token (401), the right token
+(`awaiting_confirmation`, then a wrong fingerprint refused by the platform, the right one confirmed, and `key
+confirmed` at the next hello 60 s later), platform unreachable. The token was in no output and in no log. Windows
+PowerShell 5.1 and Windows itself NOT tried.
+
+```
+"== W-TT14: STARTS the execution service by hand in THIS window (it runs until Ctrl+C or until this window is closed; it talks to the platform only; with no account on the page it starts no MetaTrader; it stops nothing, installs nothing and removes nothing) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $list=@(@('tt_bridge.py','fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029'),@('tt_bridge_core.py','efeeccae29874858d27e9dcd79cb8251cf35dea58752ecaac729622f524f83b3')); '-- 1 what is there --'; $bad=@(); foreach($e in $list){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of 5.308: '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of 5.308' } }; foreach($n in @('config.json','bridge_key.pem','token.txt')){ $there=Test-Path (Join-Path $b $n); '   '+$n+' there: '+$there; if(-not $there){ $bad+=$n+' is not there' } }; $run=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   the service already running on this box: '+$run.Count+' (0 is correct)'; if($run.Count){ $bad+='the service is already running: a second one is not started' }; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 2 NOTHING WAS STARTED --' } else { '-- 2 the service''s own words from here on; LEAVE THIS WINDOW OPEN (Ctrl+C or closing it ends the service) --'; Set-Location $b; python tt_bridge.py run; '   the service ended with code '+$LASTEXITCODE }; "== W-TT14 done =="
+```
+
+### His W-TT14 pastes (Windows box, 29 Dec 2026 23:44:07 UTC and after) — WORD FOR WORD — the service runs, its key is confirmed
+
+```
+2026-12-29 23:44:07 UTC (this box)
+-- 1 what is there --
+   tt_bridge.py is the file of 5.308: True
+   tt_bridge_core.py is the file of 5.308: True
+   config.json there: True
+   bridge_key.pem there: True
+   token.txt there: True
+   the service already running on this box: 0 (0 is correct)
+-- 2 the service's own words from here on; LEAVE THIS WINDOW OPEN (Ctrl+C or closing it ends the service) --
+2026-12-30 00:44:08,984 INFO tt_bridge SignalMesh TT bridge 1.0.0 starting. Key fingerprint: 3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+2026-12-30 00:44:11,485 WARNING tt_bridge hello: key status is 'awaiting_confirmation'. No password is sealed to this bridge until an admin has compared this fingerprint on the Account Manager page:  3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+```
+
+Then, after he confirmed the key on the page:
+
+```
+2026-12-30 00:54:33,700 INFO tt_bridge hello: bridge windows-box-1, key confirmed
+```
+
+Read back: the service started by hand at 23:44:08 UTC and the platform answered it (so the token is the right
+one). The fingerprint is the one W-TT12 printed. **The box's own clock is UTC + 1 h** (00:44 on the box at 23:44
+UTC). The key was confirmed by him on the page before 23:54:33 UTC; the page's row: NOT SEEN (not pasted).
+
+### His word, between those pastes (29 Dec 2026, about 23:47 UTC): auto start
+
+"if windows vps restarts then this service will auto start next time this also need to solve"
+
+Read: his word that the execution service is to run as a Windows service that starts by itself. NOT done. The
+README's own list says a terminal started from a service has no desktop and that this was never tried: it is to be
+tested, not assumed. First a read-only look at the box (which service tool is there, which Windows user the bots'
+services run as), then the install on its own step.
+
+### His paste after step 5, the account added on the page (30 Dec 2026, box clock 00:57:37 = 23:57:37 UTC) — NO STATE ARRIVED
+
+The service's window:
+
+```
+2026-12-30 00:57:37,864 INFO tt_bridge account 1: terminal folder made from the template
+2026-12-30 00:57:37,923 INFO tt_bridge account 1: worker started (credential revision 1)
+```
+
+The Trading Terminal page (his paste, word for word, the menu links shortened to their words):
+
+```
+Order sending is switched off on this server. You can watch; nothing can be placed.
+No state has ever arrived for this account. Connect it in the Account Manager.
+SignalMesh Terminal
+IC Markets EU 52901228 · 52901228 · NOT KNOWN
+NOT KNOWN
+— NEVER
+ALGO OFF
+Algo OFF stops new automated orders only. It closes nothing, cancels nothing and changes no stop.
+Sell  Buy  New Order  EMERGENCY STOP
+XAUUSD  M1 M5 M15 M30 H1 H4 D1 W1  Indicators  Line  Trend  Box  Delete  Clear all
+Account Manager · Strategy Manager · Main Terminal · Dashboard
+```
+
+and his words: "And middle window ask to bridge for xauusd m15 bars. nothing has arrived yet".
+
+Read back (2026-12-30 00:02 UTC):
+- The account is on the platform (id 1), the service made the terminal copy and started a worker.
+- **No state has arrived** at the time of his paste. How long after 23:57:37 UTC he read the page: NOT KNOWN.
+  A worker posts its first state only AFTER its login attempt has ended, and that attempt may take a minute. So
+  "still logging in" and "stuck or failed" look the same from this paste. The worker's own lines go to the same
+  window (its stderr) and to `logs\worker_1.log`; he pasted none, so it had written none by then.
+- The account's row on the Account Manager page: NOT SEEN.
+- Nothing was changed by this window in answer. Evidence first: block W-TT15, read-only.
+
+## BLOCK W-TT15 — Windows, READ-ONLY (filed 2026-12-30 00:02 UTC; against his paste after step 5)
+
+One paste in ANOTHER PowerShell window (the service's window stays as it is). It reads and prints: (1) how many
+`python.exe` run `tt_bridge.py` as supervisor and as worker, how many terminals run and which of them come from
+`C:\SignalMeshTerminal` (path, start time, window title); (2) the last 12 lines of `logs\supervisor.log` and the
+last 40 of every `logs\worker_*.log`; (3) for every terminal copy under `accounts\`: whether `terminal64.exe` and
+an account file are there, and the last 30 lines of the copy's own newest journal. It writes nothing, starts
+nothing, stops nothing, removes nothing.
+**Correct output when all is well:** `1 supervisor, 1 worker`; one terminal from our folder; a worker log; a
+journal with `authorized on ICMarketsEU-Demo`. Anything else is the evidence asked for.
+**What it hides:** every IPv4 address in a printed line is replaced by `[ip]`; only the LAST lines are shown;
+the journal read is the copy's newest file only; the service's logs are already filtered by the program (no
+password, no token); a worker line written to the window but not to the file would not be seen (the program writes
+both).
+**Tried on a stand-in** (PowerShell 7.4.6; processes replaced by stand-ins; a journal in UTF-16 as MetaTrader
+writes it; Windows PowerShell 5.1 NOT tried): all there with a worker line; an empty worker log; no worker log;
+nothing there at all. In all four nothing on disk changed, and an address in the journal came out as `[ip]`.
+
+```
+"== W-TT15: READ-ONLY look at the execution service after the account was added (reads processes, the service's own logs and the journal of OUR terminal copy; writes nothing, starts nothing, stops nothing; addresses are printed as [ip]) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC   '+(Get-Date).ToString('HH:mm:ss')+' on this box''s own clock'; $sm='C:\SignalMeshTerminal'; $root='c:\signalmeshterminal\'; $b=Join-Path $sm 'bridge'; $ac=Join-Path $sm 'accounts'; function Show($p,$n,$enc){ if(Test-Path $p){ $f=Get-Item $p; '   '+$f.Name+'   '+$f.Length+' bytes   last written '+$f.LastWriteTime.ToString('HH:mm:ss'); $l=@(Get-Content -Path $p -Encoding $enc -Tail $n -ErrorAction SilentlyContinue); if($l.Count -eq 0){ '      (no line)' }; foreach($x in $l){ '      '+($x -replace '\b\d{1,3}(\.\d{1,3}){3}\b','[ip]') } } else { '   '+$p+' is NOT THERE' } }; '-- 1 processes --'; $py=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes: '+@($py | Where-Object { $_.CommandLine -like '* run*' }).Count+' supervisor, '+@($py | Where-Object { $_.CommandLine -like '* worker *' }).Count+' worker (1 and 1 is correct)'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count+' (1 is correct)'; foreach($m in $mine){ '      '+$m.Path+'   started '+$m.StartTime.ToString('HH:mm:ss')+'   window: '+$(if($m.MainWindowTitle){ $m.MainWindowTitle -replace '\b\d{1,3}(\.\d{1,3}){3}\b','[ip]' }else{ 'none' }) }; '-- 2 the service''s own logs (no password and no token is ever written there) --'; Show (Join-Path $b 'logs\supervisor.log') 12 'UTF8'; $wl=@(Get-ChildItem -Path (Join-Path $b 'logs') -Filter 'worker_*.log' -ErrorAction SilentlyContinue); if($wl.Count -eq 0){ '   no worker log is there' }; foreach($w in $wl){ Show $w.FullName 40 'UTF8' }; '-- 3 our terminal copies and their own journal --'; $dirs=@(Get-ChildItem -Path $ac -Directory -ErrorAction SilentlyContinue); if($dirs.Count -eq 0){ '   no terminal copy is in '+$ac }; foreach($d in $dirs){ '   copy '+$d.Name+':   terminal64.exe there '+(Test-Path (Join-Path $d.FullName 'terminal64.exe'))+'   accounts.dat there '+(Test-Path (Join-Path $d.FullName 'Config\accounts.dat')); $j=@(Get-ChildItem -Path (Join-Path $d.FullName 'logs') -Filter '*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1); if($j.Count){ Show $j[0].FullName 30 'Unicode' } else { '   the copy has no journal yet' } }; "== W-TT15 done =="
+```
+
+### His W-TT15 paste (Windows box, 30 Dec 2026 00:12:47 UTC) — WORD FOR WORD — THE WORKER STANDS STILL, NO TERMINAL WAS EVER STARTED
+
+```
+W-TT15: READ-ONLY look at the execution service after the account was added (reads processes, the service's own logs and the journal of OUR terminal copy; writes nothing, starts nothing, stops nothing; addresses are printed as [ip]) ==
+2026-12-30 00:12:47 UTC   01:12:47 on this box's own clock
+-- 1 processes --
+   service processes: 1 supervisor, 1 worker (1 and 1 is correct)
+   terminals running: 4   from C:\SignalMeshTerminal: 0 (1 is correct)
+-- 2 the service's own logs (no password and no token is ever written there) --
+   supervisor.log   638 bytes   last written 00:57:37
+      2026-12-30 00:44:08,984 INFO tt_bridge SignalMesh TT bridge 1.0.0 starting. Key fingerprint: 3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+      2026-12-30 00:44:11,485 WARNING tt_bridge hello: key status is 'awaiting_confirmation'. No password is sealed to this bridge until an admin has compared this fingerprint on the Account Manager page:  3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+      2026-12-30 00:54:33,700 INFO tt_bridge hello: bridge windows-box-1, key confirmed
+      2026-12-30 00:57:37,864 INFO tt_bridge account 1: terminal folder made from the template
+      2026-12-30 00:57:37,923 INFO tt_bridge account 1: worker started (credential revision 1)
+   worker_1.log   0 bytes   last written 00:57:38
+      (no line)
+-- 3 our terminal copies and their own journal --
+   copy 1:   terminal64.exe there True   accounts.dat there False
+   the copy has no journal yet
+== W-TT15 done ==
+```
+
+and his words after it: "you can take candel data from exiting brige from terminal".
+
+Read back:
+- **The worker has been alive for 15 minutes (23:57:38 to 00:12:47 UTC) and has done nothing:** its log was made
+  (0 bytes) one second after it started and never written; **no terminal runs from our folder and the copy has no
+  journal, so MetaTrader was never started**; the supervisor has no "worker ended" line. This is not a slow login
+  (a login attempt ends by itself within about two minutes and writes a line either way). It stands still.
+- Where: between the making of its log file and the start of the terminal. In `run_worker` that is: the lock, the
+  thread that waits on its STDIN, `import MetaTrader5`, the platform client, `Worker._connect` up to
+  `mt5.initialize`. In block W-TT11 the SAME `initialize`, called by the acceptance tool in its own process (no
+  pipe on STDIN, no thread waiting on it), started the terminal in 9.2 s.
+- **A SUSPICION, not a finding:** on Windows, while one thread waits in a read on a pipe that is the process's
+  STDIN, another call on that same handle waits behind it; a package that sets up its own C runtime when it loads
+  asks about the standard handles and would never return. The worker starts its STDIN thread BEFORE it imports
+  MetaTrader5. The README's own list of things never tried on Windows names this thread (item 12). NOT PROVEN:
+  no stack of the standing worker has been seen.
+- His words about candles: the platform already has candles from the reporter's bridge, and the Trading
+  Terminal's chart asks the execution service for its bars instead. Using the platform's own candles there is a
+  possible change, NOT made (it does not give balance, positions or orders, which need the login that stands
+  still). Recorded as his idea.
+- Nothing changed by this window. The standing worker is left as it is (it holds the password in memory, has no
+  terminal, sends nothing).
+
+## BLOCK W-TT16 — Windows, A PROBE: where does a worker-like Python stand still? (filed 2026-12-30 00:16 UTC; against his W-TT15 paste)
+
+One paste in the SECOND PowerShell window. It starts one small Python program that twice starts a child the way
+the service starts a worker (a pipe on STDIN, a pipe on STDOUT, one line sent down first). Run B, the control:
+nothing waits on STDIN. Run A, as the worker: a thread waits on STDIN first. Each child then says one word after
+each step: `import numpy`, `import MetaTrader5`, `initialize` on a terminal path that does NOT exist (inside
+`C:\SignalMeshTerminal\accept`; it must fail at once and starts nothing), END. A child that says nothing for 20 s
+prints the Python stack of every thread and ends itself; the probe ends its own child after 30 s whatever happens.
+No MetaTrader is started, no account, no password, no token, no call to the platform; nothing is written; the
+service and its standing worker are not touched.
+**How it reads:** B goes through and A stops = the suspicion is right, and the stack names the line. Both go
+through = the suspicion is WRONG for these steps and the stop is later (the real `initialize`). B stops too = it
+is not the STDIN thread.
+**What it hides:** the probe travels as one base64 text inside the command (its plain text is below, word for
+word); the child's stack goes to the window by STDERR; `initialize` on a path that does not exist does not
+exercise the real start of a terminal; a stop inside C code shows only the Python line that called it.
+**Tried on a stand-in** (PowerShell 7.4.6, Linux; the MetaTrader5 package replaced by two stand-ins; Windows NOT
+tried): a package that loads (both runs go through, END) and a package that never returns when a thread exists
+(run A: the stack after 20 s names the import line, exit code 1, RESULT says after which word it stopped).
+The probe's plain text is in the section after this one.
+
+```
+"== W-TT16: a PROBE of this box's Python, to find where the worker stands still (starts two small Python programs of its own, each ended within 30 s; they import the MetaTrader5 package and ask it for a terminal at a path that does not exist; no MetaTrader is started, no account, no password, no platform; writes nothing, stops nothing but its own two programs) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; '-- 1 the probe (its text is in the record of the repository, word for word) --'; python -c "import base64;exec(base64.b64decode('aW1wb3J0IHN1YnByb2Nlc3MsIHN5cywgdGhyZWFkaW5nLCB0aW1lCkNISUxEID0gcicnJwppbXBvcnQgc3lzLCB0aHJlYWRpbmcsIGZhdWx0aGFuZGxlciwgdGltZQpmYXVsdGhhbmRsZXIuZHVtcF90cmFjZWJhY2tfbGF0ZXIoMjAsIGV4aXQ9VHJ1ZSwgZmlsZT1zeXMuc3RkZXJyKQpkZWYgc2F5KHMpOgogICAgc3lzLnN0ZG91dC53cml0ZShzICsgIlxuIik7IHN5cy5zdGRvdXQuZmx1c2goKQpzeXMuc3RkaW4ucmVhZGxpbmUoKQppZiBzeXMuYXJndlsxXSA9PSAiQSI6CiAgICB0aHJlYWRpbmcuVGhyZWFkKHRhcmdldD1zeXMuc3RkaW4ucmVhZCwgZGFlbW9uPVRydWUpLnN0YXJ0KCkKICAgIHRpbWUuc2xlZXAoMC41KQogICAgc2F5KCJhIHRocmVhZCBub3cgd2FpdHMgb24gc3RkaW4sIGFzIHRoZSB3b3JrZXIncyBkb2VzIikKZWxzZToKICAgIHNheSgibm8gdGhyZWFkIHdhaXRzIG9uIHN0ZGluIikKaW1wb3J0IG51bXB5CnNheSgibnVtcHkgaW1wb3J0ZWQgIiArIG51bXB5Ll9fdmVyc2lvbl9fKQppbXBvcnQgTWV0YVRyYWRlcjUgYXMgbXQ1CnNheSgiTWV0YVRyYWRlcjUgaW1wb3J0ZWQgIiArIHN0cihtdDUuX192ZXJzaW9uX18pKQpvayA9IG10NS5pbml0aWFsaXplKHBhdGg9c3lzLmFyZ3ZbMl0sIHBvcnRhYmxlPVRydWUsIHRpbWVvdXQ9NTAwMCkKc2F5KCJpbml0aWFsaXplIG9uIGEgcGF0aCB0aGF0IGRvZXMgbm90IGV4aXN0IHJldHVybmVkICIgKyBzdHIob2spICsgIiAiICsgc3RyKG10NS5sYXN0X2Vycm9yKCkpKQptdDUuc2h1dGRvd24oKQpmYXVsdGhhbmRsZXIuY2FuY2VsX2R1bXBfdHJhY2ViYWNrX2xhdGVyKCkKc2F5KCJFTkQiKQp0aW1lLnNsZWVwKDIpCicnJwpOT1BBVEggPSByIkM6XFNpZ25hbE1lc2hUZXJtaW5hbFxhY2NlcHRcbm9fc3VjaF9jb3B5XHRlcm1pbmFsNjQuZXhlIgpwcmludCgiICAgcHl0aG9uICIgKyBzeXMudmVyc2lvbi5zcGxpdCgpWzBdICsgIiBhdCAiICsgc3lzLmV4ZWN1dGFibGUpCmZvciBuYW1lLCB3b3JkcyBpbiAoKCJCIiwgInRoZSBDT05UUk9MOiBub3RoaW5nIHdhaXRzIG9uIHN0ZGluIiksICgiQSIsICJhcyB0aGUgd29ya2VyOiBhIHRocmVhZCB3YWl0cyBvbiBzdGRpbiB3aGlsZSB0aGUgcGFja2FnZXMgYXJlIGltcG9ydGVkIikpOgogICAgcHJpbnQoIiAgIC0tLSBydW4gIiArIG5hbWUgKyAiICgiICsgd29yZHMgKyAiKSAtLS0iKTsgc3lzLnN0ZG91dC5mbHVzaCgpCiAgICBwID0gc3VicHJvY2Vzcy5Qb3Blbihbc3lzLmV4ZWN1dGFibGUsICItYyIsIENISUxELCBuYW1lLCBOT1BBVEhdLCBzdGRpbj1zdWJwcm9jZXNzLlBJUEUsIHN0ZG91dD1zdWJwcm9jZXNzLlBJUEUsIHRleHQ9VHJ1ZSwgZW5jb2Rpbmc9InV0Zi04IikKICAgIHQwID0gdGltZS50aW1lKCk7IHAuc3RkaW4ud3JpdGUoInt9XG4iKTsgcC5zdGRpbi5mbHVzaCgpOyBzZWVuID0gW10KICAgIGRlZiByZWFkKHA9cCwgc2Vlbj1zZWVuLCB0MD10MCk6CiAgICAgICAgZm9yIGxpbmUgaW4gcC5zdGRvdXQ6CiAgICAgICAgICAgIHNlZW4uYXBwZW5kKGxpbmUuc3RyaXAoKSk7IHByaW50KCIgICAgICAlNS4xZiBzICAlcyIgJSAodGltZS50aW1lKCkgLSB0MCwgbGluZS5zdHJpcCgpKSk7IHN5cy5zdGRvdXQuZmx1c2goKQogICAgICAgICAgICBpZiBsaW5lLnN0cmlwKCkgPT0gIkVORCI6CiAgICAgICAgICAgICAgICBwLnN0ZGluLmNsb3NlKCkKICAgIHRoID0gdGhyZWFkaW5nLlRocmVhZCh0YXJnZXQ9cmVhZCwgZGFlbW9uPVRydWUpOyB0aC5zdGFydCgpCiAgICB0cnk6CiAgICAgICAgY29kZSA9IHAud2FpdCh0aW1lb3V0PTMwKTsgaG93ID0gImVuZGVkIGJ5IGl0c2VsZiIKICAgIGV4Y2VwdCBzdWJwcm9jZXNzLlRpbWVvdXRFeHBpcmVkOgogICAgICAgIHAua2lsbCgpOyBjb2RlID0gcC53YWl0KCk7IGhvdyA9ICJLSUxMRUQgYnkgdGhpcyBwcm9iZSBhZnRlciAzMCBzICh0aGUgcHJvYmUncyBvd24gY2hpbGQsIG5vdGhpbmcgZWxzZSkiCiAgICB0aC5qb2luKHRpbWVvdXQ9MykKICAgIGxhc3QgPSBzZWVuWy0xXSBpZiBzZWVuIGVsc2UgIm5vdGhpbmciCiAgICBwcmludCgiICAgICAgcnVuICVzICVzIGFmdGVyICUuMWYgcyB3aXRoIGNvZGUgJXM7IGl0cyBsYXN0IHdvcmQ6ICVzIiAlIChuYW1lLCBob3csIHRpbWUudGltZSgpIC0gdDAsIGNvZGUsIGxhc3QpKQogICAgcHJpbnQoIiAgICAgIHJ1biAlcyBSRVNVTFQ6ICVzIiAlIChuYW1lLCAid2VudCB0aHJvdWdoIiBpZiAiRU5EIiBpbiBzZWVuIGVsc2UgIlNUT1BQRUQgYWZ0ZXI6ICIgKyBsYXN0KSk7IHN5cy5zdGRvdXQuZmx1c2goKQo='))"; '   the probe ended with code '+$LASTEXITCODE; '-- 2 afterwards --'; $root='c:\signalmeshterminal\'; $py=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes: '+@($py | Where-Object { $_.CommandLine -like '* run*' }).Count+' supervisor, '+@($py | Where-Object { $_.CommandLine -like '* worker *' }).Count+' worker (not touched)'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }).Count+'   folder accept\no_such_copy there: '+(Test-Path 'C:\SignalMeshTerminal\accept\no_such_copy'); "== W-TT16 done =="
+```
+
+### The probe of block W-TT16, word for word (what the base64 text in its command holds)
+
+```python
+import subprocess, sys, threading, time
+CHILD = r'''
+import sys, threading, faulthandler, time
+faulthandler.dump_traceback_later(20, exit=True, file=sys.stderr)
+def say(s):
+    sys.stdout.write(s + "\n"); sys.stdout.flush()
+sys.stdin.readline()
+if sys.argv[1] == "A":
+    threading.Thread(target=sys.stdin.read, daemon=True).start()
+    time.sleep(0.5)
+    say("a thread now waits on stdin, as the worker's does")
+else:
+    say("no thread waits on stdin")
+import numpy
+say("numpy imported " + numpy.__version__)
+import MetaTrader5 as mt5
+say("MetaTrader5 imported " + str(mt5.__version__))
+ok = mt5.initialize(path=sys.argv[2], portable=True, timeout=5000)
+say("initialize on a path that does not exist returned " + str(ok) + " " + str(mt5.last_error()))
+mt5.shutdown()
+faulthandler.cancel_dump_traceback_later()
+say("END")
+time.sleep(2)
+'''
+NOPATH = r"C:\SignalMeshTerminal\accept\no_such_copy\terminal64.exe"
+print("   python " + sys.version.split()[0] + " at " + sys.executable)
+for name, words in (("B", "the CONTROL: nothing waits on stdin"), ("A", "as the worker: a thread waits on stdin while the packages are imported")):
+    print("   --- run " + name + " (" + words + ") ---"); sys.stdout.flush()
+    p = subprocess.Popen([sys.executable, "-c", CHILD, name, NOPATH], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+    t0 = time.time(); p.stdin.write("{}\n"); p.stdin.flush(); seen = []
+    def read(p=p, seen=seen, t0=t0):
+        for line in p.stdout:
+            seen.append(line.strip()); print("      %5.1f s  %s" % (time.time() - t0, line.strip())); sys.stdout.flush()
+            if line.strip() == "END":
+                p.stdin.close()
+    th = threading.Thread(target=read, daemon=True); th.start()
+    try:
+        code = p.wait(timeout=30); how = "ended by itself"
+    except subprocess.TimeoutExpired:
+        p.kill(); code = p.wait(); how = "KILLED by this probe after 30 s (the probe's own child, nothing else)"
+    th.join(timeout=3)
+    last = seen[-1] if seen else "nothing"
+    print("      run %s %s after %.1f s with code %s; its last word: %s" % (name, how, time.time() - t0, code, last))
+    print("      run %s RESULT: %s" % (name, "went through" if "END" in seen else "STOPPED after: " + last)); sys.stdout.flush()
+```
+
+### His W-TT16 paste (Windows box, 30 Dec 2026 00:27:44 UTC) — WORD FOR WORD — THE CAUSE IS PROVEN
+
+His words before it: "we can not take this login information to our main terminal or main terminal only for
+analysis? so what is future plan? Maybe we making something twin?"
+
+```
+== W-TT16: a PROBE of this box's Python, to find where the worker stands still (starts two small Python programs of its own, each ended within 30 s; they import the MetaTrader5 package and ask it for a terminal at a path that does not exist; no MetaTrader is started, no account, no password, no platform; writes nothing, stops nothing but its own two programs) ==
+2026-12-30 00:27:44 UTC (this box)
+-- 1 the probe (its text is in the record of the repository, word for word) --
+   python 3.11.9 at C:\Program Files\Python311\python.exe
+   --- run B (the CONTROL: nothing waits on stdin) ---
+        0.2 s  no thread waits on stdin
+        0.9 s  numpy imported 2.4.4
+        0.9 s  MetaTrader5 imported 5.0.5735
+        0.9 s  initialize on a path that does not exist returned False (-10003, "IPC initialize failed, Process create failed 'C:\\SignalMeshTerminal\\accept\\no_such_copy\\terminal64.exe'")
+        0.9 s  END
+      run B ended by itself after 3.0 s with code 0; its last word: END
+      run B RESULT: went through
+   --- run A (as the worker: a thread waits on stdin while the packages are imported) ---
+        0.6 s  a thread now waits on stdin, as the worker's does
+Timeout (0:00:20)!
+Thread 0x000019cc (most recent call first):
+  File "C:\Program Files\Python311\Lib\threading.py", line 982 in run
+  File "C:\Program Files\Python311\Lib\threading.py", line 1045 in _bootstrap_inner
+  File "C:\Program Files\Python311\Lib\threading.py", line 1002 in _bootstrap
+
+Thread 0x00001bac (most recent call first):
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap_external>", line 1233 in create_module
+  File "<frozen importlib._bootstrap>", line 573 in module_from_spec
+  File "<frozen importlib._bootstrap>", line 676 in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 1147 in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 1176 in _find_and_load
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap>", line 1232 in _handle_fromlist
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\_core\multiarray.py", line 11 in <module>
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap_external>", line 940 in exec_module
+  File "<frozen importlib._bootstrap>", line 690 in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 1147 in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 1176 in _find_and_load
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap>", line 1232 in _handle_fromlist
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\_core\__init__.py", line 24 in <module>
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap_external>", line 940 in exec_module
+  File "<frozen importlib._bootstrap>", line 690 in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 1147 in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 1176 in _find_and_load
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap>", line 1126 in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 1176 in _find_and_load
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\__config__.py", line 4 in <module>
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap_external>", line 940 in exec_module
+  File "<frozen importlib._bootstrap>", line 690 in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 1147 in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 1176 in _find_and_load
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\__init__.py", line 125 in <module>
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap_external>", line 940 in exec_module
+  File "<frozen importlib._bootstrap>", line 690 in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 1147 in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 1176 in _find_and_load
+  File "<string>", line 13 in <module>
+      run A KILLED by this probe after 30 s (the probe's own child, nothing else) after 30.0 s with code 1; its last word: a thread now waits on stdin, as the worker's does
+      run A RESULT: STOPPED after: a thread now waits on stdin, as the worker's does
+   the probe ended with code 0
+-- 2 afterwards --
+   service processes: 1 supervisor, 1 worker (not touched)
+   terminals running: 4   from C:\SignalMeshTerminal: 0   folder accept\no_such_copy there: False
+== W-TT16 done ==
+```
+
+Read back — **THE CAUSE, PROVEN ON THE BOX:**
+- Run B (nothing waits on STDIN): numpy and MetaTrader5 load in 0.9 s; `initialize` on a path that does not exist
+  fails at once with -10003, as it must. Went through.
+- Run A (a thread waits on STDIN, as the worker's does): **it never gets past `import numpy`.** The stack: the main
+  thread stands in `create_module`, which is Python loading a compiled module (numpy's `_multiarray_umath`), called
+  from `numpy\_core\multiarray.py` line 11; the other thread stands in its read of STDIN. So a load of compiled
+  code waits for ever behind a read that is pending on the STDIN pipe. `import MetaTrader5` begins with numpy.
+- The worker in the service does exactly run A: `run_worker` starts `watch_stdin` (a thread in `sys.stdin.read()`)
+  and THEN imports MetaTrader5. Its log is empty because it never returned from that import. The acceptance tool
+  has no such thread, which is why W-TT11 passed and the service does not.
+- Also seen: even the stack printer's own exit did not end run A (the probe had to end it at 30 s). A worker in
+  this state cannot end itself.
+- **Why no test caught it:** every test of the service runs on Linux, where a pending read blocks nothing; the
+  README's list of things never tried on Windows named this thread (item 12).
+- **The fix, NOT made yet:** on Windows the worker must never wait in a read on STDIN. It ASKS about the pipe
+  twice a second (`PeekNamedPipe`: returns at once, leaves nothing pending) and stops when the pipe is closed.
+  Before it goes into a release it is tried on the box by block W-TT17: the same function, word for word.
+- Python on the box: 3.11.9, numpy 2.4.4, MetaTrader5 5.0.5735.
+
+His question, answered in the chat: the main Terminal is the analysis screen today; the Trading Terminal is one
+login service and one set of account data, not a second engine; the same account data CAN be shown in the main
+Terminal (the TRADE button of pull request 83 is the first link) and that is the recommended direction, his to
+decide, after the login works. NOT built.
+
+## BLOCK W-TT17 — Windows, A PROBE OF THE FIX (filed 2026-12-30 00:31 UTC; against his W-TT16 paste)
+
+One paste in the SECOND PowerShell window. It starts ONE child the way the service starts a worker (pipes on STDIN
+and STDOUT, one line sent first). The child runs the new watcher — the function `watch_supervisor` exactly as it
+is to go into `tt_bridge.py` — then imports numpy and MetaTrader5, asks for a terminal at a path that does not
+exist, says whether "stop" was seen while the pipe is still open (must be False), and says READY. Three seconds
+later the probe closes the pipe, as the supervisor does to stop a worker; the child must notice within about a
+second and end by itself. No MetaTrader is started, no account, no password, no call to the platform; nothing is
+written; the service and its standing worker are not touched.
+**Correct output:** the words after each step within about a second; `False (False is correct)`; `READY`; the
+pipe closed; `the closed pipe was noticed: True`; `noticed 0.x s after the pipe was closed`; `run C RESULT: THE
+FIX WORKS HERE`.
+**What it hides:** the probe travels compressed and coded inside the command (plain text in the next section);
+a path that does not exist does not exercise the real start of a terminal; it proves the watcher, not the whole
+worker (that is proven when the account shows its state).
+**Tried on a stand-in** (Linux, where the watcher takes its other branch, the read: went through, noticed at
+once). The Windows branch was run here with a stand-in for `PeekNamedPipe`: a closed pipe sets stop without an
+error; any other failure sets stop and reports; an open pipe does not set stop; STDIN is never read. The real
+`PeekNamedPipe` on a real pipe: NOT tried, that is what this block is for.
+
+```
+"== W-TT17: a PROBE of the FIX on this box's Python (starts one small Python program of its own, ended within 45 s; it imports the MetaTrader5 package and asks it for a terminal at a path that does not exist; no MetaTrader is started, no account, no password, no platform; writes nothing, stops nothing but its own program) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; '-- 1 the probe (its text is in the record of the repository, word for word) --'; python -c "import base64,zlib;exec(zlib.decompress(base64.b64decode('eNqdV21v47gR/u5fwaoIIl0dwdnbHFoHLpBNfE2wuThIfEiLJNDSMm2rlklBpKO41/vv9wxJyXLiXA/1h6yW5LzwmZlnhtmqUKVhej0pSpUKrbtMb/DHLErBp5mc4zNbic755dX1BRuw8vDwsDMr1YolyWxt1qVIEpY5JVxKZbjJlNQdv6T26JvxdW4WXE5zUXrtVqHZFNivlZ3JTZed8zznkxwHWjLxdL0qElPyVEx4ukxybkQZfup1mXjNzGBcrgWMZLkYwHKszVSUZdSZihnTfBPqqN9h+Pk9tTZxVWZGhJr9hQVPMohO23uzfK0XYdTxS5mM6R55JgUWb8/uhjfj5HZ0fZ3cA5xefNLpWEtJkRUiKYRYhlaqT/eJ2NHfmys9Pj53afHZuRMEwZlesodMTlWlGZ/AOEATjBSxh6vx5ejnMfMYssz02S2U3/CVmN7SiVIgFhKCwFymArGYslzwF6EZgrIgoUJIEo5hypr0QCdVJnmRtZdW+iUtjV1xmONubi2eC5MoPXPL7m4xYS1VGEVWwnnCcr6aTHm/Vh/vuBs6+S7rRR6wipt0keh1IcqXTKsSqlXR36ZNPHwR0iCZGjS77LsuqxxefTZRKmf/ZTdKkrP0T9d68+5HMem/j8IbWVaoPE+gd5YrQDpgO6H+QLWSCVJNlW31X7gWw9dUFFQWsEXa3xizaUEfTSbcC8O+EQDfWLUQ0ubBFhqW5kojroiqZpUql6I81Ox+fHF1w44Y9qeZ0P1t8vjjkw3SRot8RjsSSCrGrUGngknxgr9Iuzx7sdoh7igB38AAxkqhCxR3hpuxGQxlJu5YFSPZZO7NyAeNrfgGYc0gKRm3qQuEnJ8xe1ggaeplqPbJSSesNfIcBQ2XNgz5C89SYOq2hStgJFOdnmQGNxTIc2hDmlD6c1aAHvhcOI1a4Mi6IBCYqiQ7Z+VaEvswrrHIEOgp6kcv29WnDTTxctqqBUD7zdeJBBFtvnnkXN6LKQtJsIZjol677PseuxAp+9T79EMfbnnAOQFtcTw+YatMro0AUZJ7uZpbg2JVGOT5T8LwccmnTZDgVWnENIrZvWosAcSz+6/Di7fcYaqM+AD3TxWhI7UB5jE789uETWqp29qcEB5LXMOpQVhcLjin+4zytiUDtcL63MrPuWKrtTZEPIRxXKe1o5hZXbTk8TbtbSb6jQH6RiwpvoMBC6RpJEljXfKNlCk3/Z2C3PJ0GDUbwhYha2pxV6TgWne28qqIkS4taRfczjtz8IkI5f1VaqrBXd72gq3WyhaBRZFMZjqxVt9raXnSOEg5Hzqacrv+hl9KtRSSWHZoyajTviP7A78/7+WbqY0y0qFLFIP7znHfzj5kqZ6wtgMS2gY3pgyx3mUBQmiJMuh6AvzTgB33/martiZRMkHIWFi9X3RmwIZ3d6O75Mvd6OvwJrm9uh129pEwmXK4tMLZoW+oeNNWsLNdGduvECUGpwdv+xKopZzrgW1PXdZMBVGXLSu780tQexD0fRNkuACNHsHD2fj80vnPAowbmHhEKKI4SSjZMUhhAmE1OPaEBmYNdnuQi6Jfu2zKxUpJO/hEseUGuhCYLda5EEWIsQQDDDnAa26WqiK2uPdVbu/wlikoGnR4O0FYZptlr1EQddoU6JTbTz9CIF3IfbuE64G0NDIjSRq5LaedUL6szIlT0l7fUUVI4NSOsqijqMBoOZOZycCo/xFhwc3Cjn6Ix8vj8TM189JQO/azIUGDWw9Oer2eB2YrTi2GOodZOJqbKjdC0XAJTmtYvvZJLSMbtraPOdfGZyEi1KElvVhjoKxk6A3aRAR3Sk8CuyWHfm7JGTWgTUZ9D/2x39jYYQtnPvyR59oKpKosRWooRtbS3fDs4l/4z1zRHLOljuNP0e5YDUJPRZ7sna69LvLSs4H1r+IWG6TNdOsdDHmfCO59Lg1vLvBJL4mb0e3Z+JLeFcF5/+k+m0ue/yT0YixKdESeP/GUWOVJKtQgCjFVxebJ+M0fPsfiVQSdosxQwwFR3MYsED/rCRLAZ0qsixwXjh57z9YvRLU+Afl0bXMjaqk5OjqixoURoc74fqsHHuq6ilrDgqsgKpl6GqDCyYAElH3wpiAm2j684lsKcvi46xZq/ihFtdv3F4re4vXs5+BBWxpEaJcps9+tG/Fav4yETBUR3SBYm9nRXxEI0yNKJL6gPyGcLfxbx72Mgl9+de+ietlf4NQl8IA9Pp/WaUH/sQO9a7+uCdCMQ08mmgQLj0Kr60OIdrFRZkWtNuYFzYRhRXabyOB3cBIf4ymHDx2wA0Ro6zjGX4NnYBXtx7vVjyo7WbjS2G23Ld78frfr7vci9IPyRGzncj95gWS7RG5v2qllFKNsKTbTYLT3Lv/jIvRzuNdotRS04mXPvAHANQpdZWbxu3UdRDar3W7/Y0D8cXbgcOEzVOkWClLoVOy5p9tAdX5wXVBxu2XvNmj63m2Bpzi7bYP1tIakpweXJ7+6BXw+wfGFohQMgB/8b55JQccPNq1iGjux4WuRlTUaRbwEQ1Pa7prYKv56dX2NuRya7ZPNJYsD6PMJsNqm0KF7mqRoCbhU3XYFmD0KAEP8b5XJxnekJzUaIhHUy+PR8TMF1pYkSWBwdvJtgqRR1hLbQR0iHy/KA3eBA33qHiGkG8kJZveVtqB8fl9uJNW1xyPqMopIwFI8lbt1x77G5Cb8w0nXZxRJpB4xR1XriT5Q9H/1Utsv91ugbv/eSmt4eye2D+G74f3P1+MGvGB8OWQ/Xv2TPYzuMHddDu+GfVZh+KTMVuv5wj1af68S7SBN+Lrw3ozG7B+j0UXfRdI1YBeGvWX0G9SMWu8=')))"; '   the probe ended with code '+$LASTEXITCODE; '-- 2 afterwards --'; $root='c:\signalmeshterminal\'; $py=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes: '+@($py | Where-Object { $_.CommandLine -like '* run*' }).Count+' supervisor, '+@($py | Where-Object { $_.CommandLine -like '* worker *' }).Count+' worker (not touched)'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }).Count; "== W-TT17 done =="
+```
+
+### The probe of block W-TT17, word for word (what the coded text in its command holds, once decoded and unpacked)
+
+```python
+import subprocess, sys, threading, time
+CHILD = r'''
+from __future__ import annotations
+import os, sys, threading, faulthandler, time
+from typing import Any, Callable
+faulthandler.dump_traceback_later(20, exit=True, file=sys.stderr)
+def say(s):
+    sys.stdout.write(s + "\n"); sys.stdout.flush()
+sys.stdin.readline()
+PARENT_POLL_S = 0.5
+
+
+def _pipe_peek(stdin: Any) -> Callable[[], Any]:
+    """Ask Windows about the pipe WITHOUT reading it: PeekNamedPipe returns at once and leaves nothing pending."""
+    import _winapi
+    import msvcrt
+    handle = msvcrt.get_osfhandle(stdin.fileno())
+    return lambda: _winapi.PeekNamedPipe(handle, 0)
+
+
+def watch_supervisor(stop: threading.Event, stdin: Any, *, windows: bool | None = None,
+                     peek: Callable[[], Any] | None = None, poll_s: float = PARENT_POLL_S,
+                     on_error: Callable[[BaseException], None] | None = None) -> None:
+    """Set `stop` when the supervisor closes this worker's STDIN - or dies: the pipe closes by itself then, so a
+    worker never outlives the process that is responsible for it.
+
+    On Windows NO thread may wait in a read on STDIN. While a read is pending on that pipe, every other call on the
+    same handle waits behind it, and a package that sets up its own C runtime as it loads asks about the standard
+    handles: `import numpy` never returned (the Windows box, 30 Dec 2026: a worker alive for 15 minutes, its log
+    empty, MetaTrader never started). So Windows is ASKED about the pipe twice a second instead. A pipe that cannot
+    be asked about ends the worker: one that cannot see its supervisor go must not run.
+    """
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows:
+        try:
+            stdin.read()
+        except Exception:
+            pass
+        stop.set()
+        return
+    try:
+        if peek is None:
+            peek = _pipe_peek(stdin)
+        while not stop.is_set():
+            peek()
+            stop.wait(poll_s)
+    except BrokenPipeError:
+        pass                                    # the supervisor closed its end, or is gone
+    except Exception as exc:
+        if getattr(exc, "winerror", None) != 109 and on_error is not None:     # 109 = ERROR_BROKEN_PIPE
+            on_error(exc)
+    stop.set()
+
+stop = threading.Event()
+threading.Thread(target=watch_supervisor, args=(stop, sys.stdin), kwargs={"on_error": lambda e: say("WATCH ERROR " + type(e).__name__ + " winerror " + str(getattr(e, "winerror", None)))}, daemon=True).start()
+time.sleep(0.5)
+say("a thread now ASKS about stdin twice a second and reads nothing (the fix)")
+import numpy
+say("numpy imported " + numpy.__version__)
+import MetaTrader5 as mt5
+say("MetaTrader5 imported " + str(mt5.__version__))
+ok = mt5.initialize(path=sys.argv[1], portable=True, timeout=5000)
+say("initialize on a path that does not exist returned " + str(ok) + " " + str(mt5.last_error()))
+mt5.shutdown()
+say("stop seen while the supervisor's pipe is still open: " + str(stop.is_set()) + " (False is correct)")
+say("READY")
+got = stop.wait(12)
+faulthandler.cancel_dump_traceback_later()
+say("the closed pipe was noticed: " + str(got) + " (True is correct)")
+say("END")
+'''
+NOPATH = r"C:\SignalMeshTerminal\accept\no_such_copy\terminal64.exe"
+print("   python " + sys.version.split()[0] + " at " + sys.executable)
+print("   --- run C (the fix: the worker's thread asks about stdin and never reads it) ---"); sys.stdout.flush()
+p = subprocess.Popen([sys.executable, "-c", CHILD, NOPATH], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+t0 = time.time(); p.stdin.write("{}\n"); p.stdin.flush(); seen = []; closed = []
+def read():
+    for line in p.stdout:
+        w = line.strip(); seen.append(w); print("      %5.1f s  %s" % (time.time() - t0, w)); sys.stdout.flush()
+        if w == "READY":
+            time.sleep(3)
+            print("      %5.1f s  (the probe closes the pipe now, as the supervisor does to stop a worker)" % (time.time() - t0)); sys.stdout.flush()
+            closed.append(time.time()); p.stdin.close()
+        if w.startswith("the closed pipe was noticed") and closed:
+            print("      noticed %.1f s after the pipe was closed" % (time.time() - closed[0])); sys.stdout.flush()
+th = threading.Thread(target=read, daemon=True); th.start()
+try:
+    code = p.wait(timeout=45); how = "ended by itself"
+except subprocess.TimeoutExpired:
+    p.kill(); code = p.wait(); how = "KILLED by this probe after 45 s (the probe's own child, nothing else)"
+th.join(timeout=3)
+last = seen[-1] if seen else "nothing"
+print("      run C %s after %.1f s with code %s; its last word: %s" % (how, time.time() - t0, code, last))
+good = "END" in seen and any(w.startswith("the closed pipe was noticed: True") for w in seen) and any(w.startswith("stop seen while the supervisor's pipe is still open: False") for w in seen) and not any(w.startswith("WATCH ERROR") for w in seen)
+print("      run C RESULT: %s" % ("THE FIX WORKS HERE: went through, and the closed pipe was noticed" if good else "NOT GOOD: after: " + last)); sys.stdout.flush()
+```
+
+### His W-TT17 paste (Windows box, 30 Dec 2026 00:42:16 UTC) — WORD FOR WORD — THE FIX WORKS ON THE BOX
+
+```
+== W-TT17: a PROBE of the FIX on this box's Python (starts one small Python program of its own, ended within 45 s; it imports the MetaTrader5 package and asks it for a terminal at a path that does not exist; no MetaTrader is started, no account, no password, no platform; writes nothing, stops nothing but its own program) ==
+2026-12-30 00:42:16 UTC (this box)
+-- 1 the probe (its text is in the record of the repository, word for word) --
+   python 3.11.9 at C:\Program Files\Python311\python.exe
+   --- run C (the fix: the worker's thread asks about stdin and never reads it) ---
+        0.7 s  a thread now ASKS about stdin twice a second and reads nothing (the fix)
+        1.3 s  numpy imported 2.4.4
+        1.3 s  MetaTrader5 imported 5.0.5735
+        1.3 s  initialize on a path that does not exist returned False (-10003, "IPC initialize failed, Process create failed 'C:\\SignalMeshTerminal\\accept\\no_such_copy\\terminal64.exe'")
+        1.3 s  stop seen while the supervisor's pipe is still open: False (False is correct)
+        1.3 s  READY
+        4.3 s  (the probe closes the pipe now, as the supervisor does to stop a worker)
+        4.7 s  the closed pipe was noticed: True (True is correct)
+      noticed 0.4 s after the pipe was closed
+        4.7 s  END
+      run C ended by itself after 4.8 s with code 0; its last word: END
+      run C RESULT: THE FIX WORKS HERE: went through, and the closed pipe was noticed
+   the probe ended with code 0
+-- 2 afterwards --
+   service processes: 1 supervisor, 1 worker (not touched)
+   terminals running: 4   from C:\SignalMeshTerminal: 0
+== W-TT17 done ==
+```
+
+His words after it: "that is our target thanks" — quoting this window's sentence "The same account data can be shown
+inside the main Terminal, so you work in one place. That is the direction I recommend." — "Noted for plan."
+
+Read back:
+- With the new watcher running, numpy and MetaTrader5 loaded in 1.3 s (run A of W-TT16 never got past numpy);
+  "stop" was not seen while the pipe was open; the closed pipe was noticed 0.4 s after it was closed; the child
+  ended by itself with code 0. **The watcher is proven on the box. The whole worker beside a real MetaTrader is
+  NOT.**
+- The standing worker of the 5.308 service is still there (1 supervisor, 1 worker), untouched.
+- **His decision, recorded:** the account data inside the MAIN Terminal, one place to work, is the target. NOT
+  built. It is in the guard's section 3.
+- Done on this: release 5.309 (`tt_bridge.watch_supervisor`, six tests, the changelog). A draft, in pull request
+  237 with the records since 5.308. Nothing merged, nothing on a box.
+
+## BLOCK U20 — WRITES (filed 2026-12-30 00:51 UTC; for 5.309; NOT to be handed before an S0 paste of the same hour and his word "merge")
+
+Linux box `vmi3221804`. Updates the box to 5.309: pulls, builds `app` and `sweeper`, starts both, waits four minutes,
+then reads. 5.309 changes ONE file that only the Windows box runs (`tt_bridge.py`) and documents: no page, table,
+switch or setting changes, and the platform's own behaviour is the same. The restart is needed because the platform
+serves that file, with its hash, from its image. It does NOT touch cryptohunter, stockhunter, the database, the
+Windows box or any MetaTrader. **While app restarts, the execution service on the Windows box cannot reach the
+platform; it waits and asks again by itself** (its window shows `platform: ...` lines for that time). It stops
+before anything is built when the branch is not `claude/quirky-davinci-8wvfxd`, when the running version is neither
+5.308 nor 5.309, or when the pull does not bring 5.309 (so: run before the merge, it changes nothing). Part 2 is
+read-only. It is U19's line with the two version numbers moved and two phrases of part 2 changed, because the box
+is no longer as it was: the page switch is ON by his click and there is one service and one account, and an update
+changes none of that (`CLAUDE.md` said "both OFF after an update" until 29 Dec; that was never what the code does).
+Tried on a stand-in at 00:51 UTC (fake docker / git / sleep / df; part 2 for real against the 5.309 tree on a
+sqlite file with the page switch ON, one service and one account, the real app answering on port 8000): the good
+path, a wrong branch, a box on 5.307, a pull that did not bring 5.309, a pull that fails, a build that fails — in
+the five wrong cases nothing was started — and a second run on a box already on 5.309. NOT tried: Postgres for
+part 2, a real build, a real restart. What it hides: `cut -c1-330` shortens a long line; `tail -n 22` would show
+only the end of a Python error; Traceback is a count of six minutes.
+**Correct output:** `app 5.309  sweeper 5.309`; both containers Up; tables 9 of 9; `trading_terminal ON`,
+`trading_terminal_execution OFF`; rows 1 1 0; the four pages 302 or 303; the files line reads
+`tt-bridge.py 01aad078bee7` (the other four as in U19: `0a46610acb13`, `efeeccae2987`, `c4cf301ff761`,
+`0c33071a62c6`); Traceback 0 and 0; the last line `== U20 done ==`.
+
+```bash
+cd /srv/brotherbot && echo "== U20: update the box to 5.309 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.308" ] || [ "$v" = "5.309" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.309"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| the pages ON and order sending OFF is correct: an update changes neither")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar(), "| 1 1 0 is correct today")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-330 | tail -n 22 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U20 done ==" ; }
+```
+

@@ -44,8 +44,8 @@ merge. Rule 1 stands for everything else in this repository, word for word.
   `app/models/tt.py`, `agents/terminal_bridge/` (a Windows service of its own; the reporter stays read-only).
 - **DEMO only.** The account's mode is what the BROKER reports. Anything but demo is refused on the platform and again
   in the service. Live trading is NOT BUILT and no setting enables it.
-- **Two switches, both OFF after an update:** `trading_terminal` (the pages) and `trading_terminal_execution` (order
-  sending). Each change is in the audit log with its actor.
+- **Two switches, both OFF in a new database:** `trading_terminal` (the pages) and `trading_terminal_execution` (order
+  sending). They are rows of the database: an update does not change them. Each change is in the audit log with its actor.
 - **The platform never connects to a broker.** It writes an intent; the service fetches it, sends it and reports the
   broker's answer. A page says "confirmed" only from that answer. UNKNOWN is never sent a second time.
 - **Nothing blocks a way out** (close, cancel, modify). **Volume is never raised.** NOT KNOWN refuses.
@@ -56,8 +56,13 @@ Read `docs/TRADING_TERMINAL_FEASIBILITY.md` and `docs/TRADING_TERMINAL_CONTRACT.
 `docs/TRADING_TERMINAL_ACCEPTANCE.md` keeps SIMULATED-broker proof and REAL-MetaTrader proof apart: nothing is
 "verified with the broker" until its section 3 is filled from a report of `agents/terminal_bridge/tt_accept.py`.
 **`docs/TRADING_TERMINAL_GUARD.md` is read FIRST by any window that touches this module** (his word, 29 Dec 2026: "make
-guard that another window not make mistake"): where it stands, the next step, the NEVER list. Neither switch goes on,
-and nothing is called tested on MetaTrader, while a row of that section 3 reads NOT RUN.
+guard that another window not make mistake"): where it stands, the next step, the NEVER list.
+**The switch rule, changed on his word of 29 Dec 2026 ("change rule"; it read "neither switch goes on while a row of
+section 3 reads NOT RUN"):** the PAGE switch `trading_terminal` may be ON for WATCHING an account (balance, positions,
+quotes), since R1 to R5 and R8 passed on a real MetaTrader that day. ORDER SENDING (`trading_terminal_execution`)
+stays OFF until R6 has passed on a demo account of its own, and goes ON only on his word. Nothing is called tested on
+MetaTrader while its row reads NOT RUN. His direction in the same message, NOT built and not allowed by this file
+yet: to trade from SignalMesh on his REAL account too, and a menu of strategies each with its own Algo ON/OFF.
 
 ## LAYOUT
 - `app/main.py` — FastAPI app factory; all routers mounted here.
