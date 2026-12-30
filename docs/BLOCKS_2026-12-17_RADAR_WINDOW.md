@@ -5342,3 +5342,46 @@ Read back:
 - Traceback 0 and 0 in 24 hours; 107G free.
 - Block U24 was handed at 21:07 UTC, word for word from this file. Its result: NOT SEEN until he pastes it.
 
+### His U24 paste: 5.313 IS ON THE BOX (30 Dec 2026, about 21:25 UTC; filed 2026-12-30 21:18 UTC) — WORD FOR WORD, from the line he pasted first
+
+```
+app 5.313  sweeper 5.313  head 0090e61
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 9 hours
+db  Up 9 hours (healthy)
+redis  Up 9 hours
+stockhunter  Up 9 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 4
+  the page of 5.313 in this build: the plan study True | the note and the news circles True | the page includes the file True | plan and news ON until switched off True
+  dated contracts: the broker lists 7682 names | of the dollar index and the VIX: DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7 | the Market Watch would name DXY -> DXY_H7 | VIX -> VIX_F7
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302 | /trading-terminal/news.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py 024bb9ae973f | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 107G free of 193G, 45% used
+== U24 done ==
+```
+
+Read back:
+- **`app 5.313  sweeper 5.313  head 0090e61`**: the merge commit runs. app and sweeper Up 4 minutes, app healthy;
+  cryptohunter, stockhunter, db, redis Up 9 hours: not touched.
+- Tables 9 of 9. Both switches ON, as he left them. 1 service, 1 account, 4 commands: the same counts as at U23.
+- The page of 5.313: four `True`. Five pages 302, `news.json` among them. The five files for the Windows box keep
+  their hashes (`tt-bridge-core.py 024bb9ae973f`): nothing to do on the Windows box.
+- **The contract line, the first sight of his broker's own list: 7682 names.** Of the dollar index and the VIX:
+  `DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7`. **The Market Watch would name `DXY -> DXY_H7` and `VIX -> VIX_F7`: the two
+  names he wrote.** `DXY_Z6` (December 2026) is on the list too and is passed over because the 15th of its month is
+  behind us; `DXYZ.NYSE-24` is a share, not a contract of DXY, and is not taken. `VIX_G7` is NOT on the list today:
+  when the broker adds it, the service sees it only at its next login (the limit he asked to keep in the note).
+- `40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2`. Traceback 0 and 0. 107G free.
+- **NOT SEEN:** the block's first lines (the pull and the build); the PAGE in his browser (a browser keeps the old
+  page until it is reloaded): the plan line on his broker's bars, the note, the news circles, and `DXY_H7` /
+  `VIX_F7` in his Market Watch (they come by themselves only if he never edited that list); whether the calendar
+  holds rows for his symbols; whether the execution service reconnected after the restart (the LIVE pill says it).
+  **The plan's results: none exist. It is UNTESTED.**
+

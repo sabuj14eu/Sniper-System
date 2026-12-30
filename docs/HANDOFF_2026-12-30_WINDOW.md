@@ -154,7 +154,10 @@ with sl , tp and entry"; then for news circles. His words and the read-back are 
 - Dated contracts come from the broker's OWN list; "the 15th" as the day to prefer the next month is a rule of
   thumb. What his broker's list holds: NOT SEEN until U24's contract line is pasted.
 - News circles are drawn only for a server whose name starts with `ICMarkets` (the clock rule's own broker).
-- Update block: U24, tried on the stand-in, NOT handed (no merge word).
+- Merged on his word 21:06 UTC (pull request 241, `0090e61`); **on the box by U24 about 21:25 UTC**. His broker
+  lists 7682 names, `DXY_H7`, `DXY_Z6` and `VIX_F7` among them. The page in his browser: NOT SEEN.
+- His sample picture (big E / SL / TP tags, a shaded risk box, a trend badge, the previous day's high and low):
+  filed, NOT built; a small release of its own after he has seen the plan on his bars.
 
 ## 7. How he works (the short form; `docs/START_HERE.md` has his words)
 
