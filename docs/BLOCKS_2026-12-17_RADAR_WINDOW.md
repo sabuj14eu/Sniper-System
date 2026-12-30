@@ -2973,3 +2973,96 @@ PowerShell 5.1 and Windows itself NOT tried.
 "== W-TT14: STARTS the execution service by hand in THIS window (it runs until Ctrl+C or until this window is closed; it talks to the platform only; with no account on the page it starts no MetaTrader; it stops nothing, installs nothing and removes nothing) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $list=@(@('tt_bridge.py','fcd0d561ad3c8262cc11d0e7535591aa3a51b7aff7e9a876013085e70f44e029'),@('tt_bridge_core.py','efeeccae29874858d27e9dcd79cb8251cf35dea58752ecaac729622f524f83b3')); '-- 1 what is there --'; $bad=@(); foreach($e in $list){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of 5.308: '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of 5.308' } }; foreach($n in @('config.json','bridge_key.pem','token.txt')){ $there=Test-Path (Join-Path $b $n); '   '+$n+' there: '+$there; if(-not $there){ $bad+=$n+' is not there' } }; $run=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   the service already running on this box: '+$run.Count+' (0 is correct)'; if($run.Count){ $bad+='the service is already running: a second one is not started' }; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 2 NOTHING WAS STARTED --' } else { '-- 2 the service''s own words from here on; LEAVE THIS WINDOW OPEN (Ctrl+C or closing it ends the service) --'; Set-Location $b; python tt_bridge.py run; '   the service ended with code '+$LASTEXITCODE }; "== W-TT14 done =="
 ```
 
+### His W-TT14 pastes (Windows box, 29 Dec 2026 23:44:07 UTC and after) — WORD FOR WORD — the service runs, its key is confirmed
+
+```
+2026-12-29 23:44:07 UTC (this box)
+-- 1 what is there --
+   tt_bridge.py is the file of 5.308: True
+   tt_bridge_core.py is the file of 5.308: True
+   config.json there: True
+   bridge_key.pem there: True
+   token.txt there: True
+   the service already running on this box: 0 (0 is correct)
+-- 2 the service's own words from here on; LEAVE THIS WINDOW OPEN (Ctrl+C or closing it ends the service) --
+2026-12-30 00:44:08,984 INFO tt_bridge SignalMesh TT bridge 1.0.0 starting. Key fingerprint: 3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+2026-12-30 00:44:11,485 WARNING tt_bridge hello: key status is 'awaiting_confirmation'. No password is sealed to this bridge until an admin has compared this fingerprint on the Account Manager page:  3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+```
+
+Then, after he confirmed the key on the page:
+
+```
+2026-12-30 00:54:33,700 INFO tt_bridge hello: bridge windows-box-1, key confirmed
+```
+
+Read back: the service started by hand at 23:44:08 UTC and the platform answered it (so the token is the right
+one). The fingerprint is the one W-TT12 printed. **The box's own clock is UTC + 1 h** (00:44 on the box at 23:44
+UTC). The key was confirmed by him on the page before 23:54:33 UTC; the page's row: NOT SEEN (not pasted).
+
+### His word, between those pastes (29 Dec 2026, about 23:47 UTC): auto start
+
+"if windows vps restarts then this service will auto start next time this also need to solve"
+
+Read: his word that the execution service is to run as a Windows service that starts by itself. NOT done. The
+README's own list says a terminal started from a service has no desktop and that this was never tried: it is to be
+tested, not assumed. First a read-only look at the box (which service tool is there, which Windows user the bots'
+services run as), then the install on its own step.
+
+### His paste after step 5, the account added on the page (30 Dec 2026, box clock 00:57:37 = 23:57:37 UTC) — NO STATE ARRIVED
+
+The service's window:
+
+```
+2026-12-30 00:57:37,864 INFO tt_bridge account 1: terminal folder made from the template
+2026-12-30 00:57:37,923 INFO tt_bridge account 1: worker started (credential revision 1)
+```
+
+The Trading Terminal page (his paste, word for word, the menu links shortened to their words):
+
+```
+Order sending is switched off on this server. You can watch; nothing can be placed.
+No state has ever arrived for this account. Connect it in the Account Manager.
+SignalMesh Terminal
+IC Markets EU 52901228 · 52901228 · NOT KNOWN
+NOT KNOWN
+— NEVER
+ALGO OFF
+Algo OFF stops new automated orders only. It closes nothing, cancels nothing and changes no stop.
+Sell  Buy  New Order  EMERGENCY STOP
+XAUUSD  M1 M5 M15 M30 H1 H4 D1 W1  Indicators  Line  Trend  Box  Delete  Clear all
+Account Manager · Strategy Manager · Main Terminal · Dashboard
+```
+
+and his words: "And middle window ask to bridge for xauusd m15 bars. nothing has arrived yet".
+
+Read back (2026-12-30 00:02 UTC):
+- The account is on the platform (id 1), the service made the terminal copy and started a worker.
+- **No state has arrived** at the time of his paste. How long after 23:57:37 UTC he read the page: NOT KNOWN.
+  A worker posts its first state only AFTER its login attempt has ended, and that attempt may take a minute. So
+  "still logging in" and "stuck or failed" look the same from this paste. The worker's own lines go to the same
+  window (its stderr) and to `logs\worker_1.log`; he pasted none, so it had written none by then.
+- The account's row on the Account Manager page: NOT SEEN.
+- Nothing was changed by this window in answer. Evidence first: block W-TT15, read-only.
+
+## BLOCK W-TT15 — Windows, READ-ONLY (filed 2026-12-30 00:02 UTC; against his paste after step 5)
+
+One paste in ANOTHER PowerShell window (the service's window stays as it is). It reads and prints: (1) how many
+`python.exe` run `tt_bridge.py` as supervisor and as worker, how many terminals run and which of them come from
+`C:\SignalMeshTerminal` (path, start time, window title); (2) the last 12 lines of `logs\supervisor.log` and the
+last 40 of every `logs\worker_*.log`; (3) for every terminal copy under `accounts\`: whether `terminal64.exe` and
+an account file are there, and the last 30 lines of the copy's own newest journal. It writes nothing, starts
+nothing, stops nothing, removes nothing.
+**Correct output when all is well:** `1 supervisor, 1 worker`; one terminal from our folder; a worker log; a
+journal with `authorized on ICMarketsEU-Demo`. Anything else is the evidence asked for.
+**What it hides:** every IPv4 address in a printed line is replaced by `[ip]`; only the LAST lines are shown;
+the journal read is the copy's newest file only; the service's logs are already filtered by the program (no
+password, no token); a worker line written to the window but not to the file would not be seen (the program writes
+both).
+**Tried on a stand-in** (PowerShell 7.4.6; processes replaced by stand-ins; a journal in UTF-16 as MetaTrader
+writes it; Windows PowerShell 5.1 NOT tried): all there with a worker line; an empty worker log; no worker log;
+nothing there at all. In all four nothing on disk changed, and an address in the journal came out as `[ip]`.
+
+```
+"== W-TT15: READ-ONLY look at the execution service after the account was added (reads processes, the service's own logs and the journal of OUR terminal copy; writes nothing, starts nothing, stops nothing; addresses are printed as [ip]) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC   '+(Get-Date).ToString('HH:mm:ss')+' on this box''s own clock'; $sm='C:\SignalMeshTerminal'; $root='c:\signalmeshterminal\'; $b=Join-Path $sm 'bridge'; $ac=Join-Path $sm 'accounts'; function Show($p,$n,$enc){ if(Test-Path $p){ $f=Get-Item $p; '   '+$f.Name+'   '+$f.Length+' bytes   last written '+$f.LastWriteTime.ToString('HH:mm:ss'); $l=@(Get-Content -Path $p -Encoding $enc -Tail $n -ErrorAction SilentlyContinue); if($l.Count -eq 0){ '      (no line)' }; foreach($x in $l){ '      '+($x -replace '\b\d{1,3}(\.\d{1,3}){3}\b','[ip]') } } else { '   '+$p+' is NOT THERE' } }; '-- 1 processes --'; $py=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes: '+@($py | Where-Object { $_.CommandLine -like '* run*' }).Count+' supervisor, '+@($py | Where-Object { $_.CommandLine -like '* worker *' }).Count+' worker (1 and 1 is correct)'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count+' (1 is correct)'; foreach($m in $mine){ '      '+$m.Path+'   started '+$m.StartTime.ToString('HH:mm:ss')+'   window: '+$(if($m.MainWindowTitle){ $m.MainWindowTitle -replace '\b\d{1,3}(\.\d{1,3}){3}\b','[ip]' }else{ 'none' }) }; '-- 2 the service''s own logs (no password and no token is ever written there) --'; Show (Join-Path $b 'logs\supervisor.log') 12 'UTF8'; $wl=@(Get-ChildItem -Path (Join-Path $b 'logs') -Filter 'worker_*.log' -ErrorAction SilentlyContinue); if($wl.Count -eq 0){ '   no worker log is there' }; foreach($w in $wl){ Show $w.FullName 40 'UTF8' }; '-- 3 our terminal copies and their own journal --'; $dirs=@(Get-ChildItem -Path $ac -Directory -ErrorAction SilentlyContinue); if($dirs.Count -eq 0){ '   no terminal copy is in '+$ac }; foreach($d in $dirs){ '   copy '+$d.Name+':   terminal64.exe there '+(Test-Path (Join-Path $d.FullName 'terminal64.exe'))+'   accounts.dat there '+(Test-Path (Join-Path $d.FullName 'Config\accounts.dat')); $j=@(Get-ChildItem -Path (Join-Path $d.FullName 'logs') -Filter '*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1); if($j.Count){ Show $j[0].FullName 30 'Unicode' } else { '   the copy has no journal yet' } }; "== W-TT15 done =="
+```
+
