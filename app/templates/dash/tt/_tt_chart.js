@@ -8,7 +8,7 @@
   var IND_DEF = {ema: [{on: false, p: 20}, {on: false, p: 50}, {on: false, p: 100}, {on: false, p: 200}], sma: [{on: false, p: 50}, {on: false, p: 200}],
                  bb: {on: false, p: 20, k: 2}, vwap: {on: false}, st: {on: false, p: 10, k: 3}, vol: {on: false},
                  atr: {on: false, p: 14}, rsi: {on: false, p: 14}, macd: {on: false, f: 12, s: 26, g: 9},
-                 sw: {on: false, n: 3}, bos: {on: false}, fvg: {on: false}, ob: {on: false}, lq: {on: false}};
+                 sw: {on: false, n: 3}, bos: {on: false}, fvg: {on: false}, ob: {on: false}, lq: {on: false}, sr: {on: false}};
   var IND = (function () {
     var saved = lsGet('bb-tt-ind.' + UID, {}) || {}, out = JSON.parse(JSON.stringify(IND_DEF));
     Object.keys(out).forEach(function (k) {
@@ -113,9 +113,19 @@
     [CH.candle].concat(CH.plots.map(function (p) { return p.s; })).forEach(function (s) { try { s.priceScale().applyOptions({autoScale: true}); } catch (e) {} });
     var n = CH.bars.length; if (n) CH.chart.timeScale().setVisibleLogicalRange({from: Math.max(-3, n - (wide.matches ? 150 : 60)), to: n + 6});
   }
+  // The time axis is the BROKER'S clock, as in MetaTrader. So that nobody has to guess the difference, three clocks are
+  // printed side by side (5.311): the time of the newest quote of this account (broker's clock), UTC, and this computer.
+  // Nothing is inferred and no offset is stored: each is read where it stands. No quote time: that clock is left out.
+  function clocks() {
+    function hms(d, utc) { function p(v) { return (v < 10 ? '0' : '') + v; } return utc ? p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds()) : p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
+    var newest = null, q = ST && ST.quotes ? ST.quotes : {}, d = new Date();
+    Object.keys(q).forEach(function (s) { var v = q[s] && q[s].time; if (isNum(v) && (newest == null || v > newest)) newest = v; });
+    return (newest != null ? ' · newest quote ' + hms(new Date(newest * 1000), true) + ' server' : '') + ' · UTC ' + hms(d, true) + ' · this computer ' + hms(d, false);
+  }
   function chartInfo() {
     var age = CH.age == null || CH.gotAt == null ? null : CH.age + (now() - CH.gotAt) / 1000, t = 'server time';
     if (CH.bars.length && age != null) t += ' · bars as of ' + fAge(age) + ' ago';
+    t += clocks();
     var e = $('srvtime'); setText(e, t); e.style.color = age != null && age > 30 ? AMBER : '';
     setText($('chart-info'), CH.err ? 'bars not read: ' + CH.err : '');
   }
@@ -166,13 +176,21 @@
       p.arr = arr; p.s.setData(pts);
     });
     var marks = [], zones = [], n = Math.max(2, Math.min(10, IND.sw.n | 0));
-    if ((IND.sw.on || IND.bos.on || IND.fvg.on || IND.ob.on || IND.lq.on) && b.length > 2 * n + 3) {
+    if ((IND.sw.on || IND.bos.on || IND.fvg.on || IND.ob.on || IND.lq.on || IND.sr.on) && b.length > 2 * n + 3) {
       var s = TA.structure(b, n);
       if (IND.sw.on) s.swings.slice(-30).forEach(function (w) { marks.push({time: w.time, position: w.hi ? 'aboveBar' : 'belowBar', color: w.label === 'HH' || w.label === 'HL' ? UP : w.label === 'LL' || w.label === 'LH' ? DOWN : GREY, shape: w.hi ? 'arrowDown' : 'arrowUp', text: w.label, size: 0.5}); });
       if (IND.bos.on) s.breaks.slice(-16).forEach(function (k) { marks.push({time: k.time, position: k.dir === 1 ? 'belowBar' : 'aboveBar', color: k.type === 'BOS' ? BLUE : AMBER, shape: 'square', text: k.type + (k.dir === 1 ? ' ↑' : ' ↓'), size: 0.6}); });
       if (IND.lq.on) s.sweeps.slice(-12).forEach(function (k) { marks.push({time: k.time, position: k.dir === 1 ? 'aboveBar' : 'belowBar', color: VIOLET, shape: 'circle', text: 'sweep ' + (k.dir === 1 ? 'high' : 'low'), size: 0.6}); });
       if (IND.fvg.on) s.fvg.filter(function (z) { return !z.filled; }).slice(-12).forEach(function (z) { zones.push({time: z.time, top: z.top, bottom: z.bottom, fill: z.dir === 1 ? 'rgba(38,166,154,0.15)' : 'rgba(239,83,80,0.15)', label: 'FVG ' + (z.dir === 1 ? '↑' : '↓')}); });
       if (IND.ob.on) s.ob.filter(function (z) { return !z.broken; }).slice(-6).forEach(function (z) { zones.push({time: z.time, top: z.top, bottom: z.bottom, fill: z.dir === 1 ? 'rgba(91,156,246,0.17)' : 'rgba(244,114,182,0.17)', label: 'OB ' + (z.dir === 1 ? '↑' : '↓')}); });
+      if (IND.sr.on) {
+        var ref = b[b.length - 2].close, gap = TA.atr(b.slice(0, b.length - 1), 14)[b.length - 2] || 0;
+        TA.sr(b, n, s.swings).sort(function (x, y) { return y.touches - x.touches || Math.abs(x.level - ref) - Math.abs(y.level - ref); }).slice(0, 8).forEach(function (z) {
+          var sup = z.kind === 'support', pad = Math.max(0.05 * gap, 0);
+          zones.push({time: z.time, top: z.high + pad, bottom: z.low - pad, fill: sup ? 'rgba(59,130,246,' + (z.strength === 'weak' ? '0.10' : '0.20') + ')' : 'rgba(249,115,22,' + (z.strength === 'weak' ? '0.10' : '0.20') + ')',
+                      label: (sup ? 'S' : 'R') + ' ×' + z.touches + (z.strength === 'weak' ? ' weak' : z.strength === 'strong' ? ' strong' : '') + ' · can change'});
+        });
+      }
     }
     marks.sort(function (a, c) { return a.time - c.time; });
     CH.marks.setMarkers(marks); CH.zones = zones; CH.redraw();
@@ -214,6 +232,7 @@
     row('Fair Value Gaps', IND.fvg, 'rgba(38,166,154,0.5)', null, def('fvg'));
     row('Order Blocks', IND.ob, 'rgba(91,156,246,0.6)', null, def('ob'));
     row('Liquidity Sweeps', IND.lq, VIOLET, null, def('lq'));
+    row('Support / Resistance', IND.sr, 'rgba(59,130,246,0.7)', null, def('sr'));
     box.appendChild(el('div', 'fine', 'Computed in this browser from the bars on the chart. Your choices stay in this browser.')).style.marginTop = '8px';
   }
   function legend(time) {
@@ -227,7 +246,7 @@
     CH.plots.forEach(function (p) { if (p.label) l2 += '<span style="color:' + esc(p.color) + '">' + esc(p.label) + ' ' + fPrice(p.arr[i], d) + '</span>  '; });
     if (l2) h += '<div>' + l2 + '</div>';
     var chips = '', nn = IND.sw.n;
-    [['sw', 'HH/HL/LH/LL'], ['bos', 'BOS/CHoCH'], ['fvg', 'FVG'], ['ob', 'OB'], ['lq', 'Sweeps']].forEach(function (s) { if (IND[s[0]].on) chips += '<span class="chip" title="' + esc(STUDY_DEFS[s[0]].replace(/\{n\}/g, nn)) + '">' + esc(s[1]) + '</span>'; });
+    [['sw', 'HH/HL/LH/LL'], ['bos', 'BOS/CHoCH'], ['fvg', 'FVG'], ['ob', 'OB'], ['lq', 'Sweeps'], ['sr', 'S/R']].forEach(function (s) { if (IND[s[0]].on) chips += '<span class="chip" title="' + esc(STUDY_DEFS[s[0]].replace(/\{n\}/g, nn)) + '">' + esc(s[1]) + '</span>'; });
     if (chips) h += '<div class="dim">' + chips + '<span>untested · closed bars</span></div>';
     box.innerHTML = h;
   }

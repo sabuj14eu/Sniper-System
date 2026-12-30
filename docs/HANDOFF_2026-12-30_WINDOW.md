@@ -99,6 +99,15 @@ NOT SEEN, and nobody may call it done:
   PATH with the real app on a sqlite file for U blocks; PowerShell 7 with made-up cmdlets (process list, fetch,
   scheduled task) for W-TT blocks. Each block's own section in the record says what was tried and what was not.
 
+## 6b. After this page was written, the same day: 5.311 (a DRAFT, the page only)
+
+He sent a list (times, BOS / CHoCH, swings, gaps, sweeps, timeframes, live price), "here not show supoort registent
+indicator" and "screen sometime dancing", with a screenshot of the Trading Terminal page. Done in 5.311, not merged:
+the passing notices no longer push the page (reproduced in a browser, then 0 shifts); a Support / Resistance study;
+three clocks under the chart; the studies checked on real candles of another market (no repainting in 35,652 chart
+states). **Owed:** block TT-L2 (read-only, filed, NOT handed) reads his broker's bars for the clock, the timeframes
+and the prices; nothing of this list was seen on his box. CHANGELOG 5.311 says what the studies do not have.
+
 ## 7. How he works (the short form; `docs/START_HERE.md` has his words)
 
 One paste per step. Name the box. One physical line. Say what correct output looks like and what the command

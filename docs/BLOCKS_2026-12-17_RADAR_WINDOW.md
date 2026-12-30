@@ -4513,3 +4513,65 @@ Read back:
 - **NOT SEEN: an order passing the check on his MetaTrader.** Order sending is ON; the next order from the page
   goes to the broker.
 
+### His word for the handoff, and his list for the chart (30 Dec 2026, about 16:15 and 16:25 UTC) — WORD FOR WORD
+
+```
+Ok then make handsoff sir and write for new window.
+```
+
+Done: `docs/HANDOFF_2026-12-30_WINDOW.md` (commit `f32a908`). While its test run was going he wrote:
+
+```
+1. Timestamp synchronization: Verify broker time, browser time, candle timestamps and latest closed-bar detection. Investigate the apparent difference between the chart time and current local time.
+
+Also verify:
+
+* BOS/CHoCH detection against historical candle data.
+* Swing high/low confirmation without repainting.
+* FVG creation, mitigation and invalidation.
+* Liquidity sweep detection.
+* Historical chart consistency when switching timeframes.
+* Live price synchronization with the broker. need to final also here not show supoort registent indicator.
+```
+
+and, with a screenshot of the Trading Terminal page (XAGUSD M5; Bollinger, tick volume, MACD, swings, BOS / CHoCH,
+gaps and sweeps ticked; the Indicators menu open; the time axis from 11:00 to 18:20; "AS OF 3 s ago"):
+
+```
+Also screen sometime dancing Hahah.
+```
+
+Read back:
+- **"here" is the Trading Terminal page** (the screenshot shows it). Its menu has swings, BOS / CHoCH, gaps, order
+  blocks and sweeps under the heading "untested", and NO Support / Resistance. The main Terminal has one of its own.
+- **The time:** the axis is the broker's clock, unchanged, as in MetaTrader. The screenshot carries no UTC clock, so
+  the difference cannot be measured from it: NOT SEEN. TT-L2 below measures it on the box.
+- **"dancing":** reproduced on the stand-in and fixed in 5.311 (CHANGELOG, part 1). Whether it is the only thing that
+  moves on his screen: NOT KNOWN until he looks at 5.311.
+- The studies were checked on real candles of another market (CHANGELOG 5.311, part 4). His broker's bars: TT-L2.
+
+## BLOCK TT-L2 — Linux, READ-ONLY (filed 2026-12-30 16:51 UTC; NOT yet handed when this was written)
+
+Linux box `vmi3221804`. For each Trading Terminal account it prints: (1) the broker's clock against UTC, by every
+quote that changed 5 s ago or less (each is a witness; how many trade all week); fewer than two, or two that
+disagree: NOT KNOWN; (2) every stored row of chart bars: how many, from when to when, times off the timeframe's
+grid, out of order, steps that are not one bar, a high or low that cannot be, and whether the last bar is forming by
+the newest quote; (3) for a symbol with two timeframes stored: the small bars added up against the big bar, whole
+closed bars only; (4) the bars against the platform's own candles of the same symbol (another program stores those,
+in UTC): how many are equal at a shift of 0, 1, 2, 3 and 4 hours. It reads through the app's own models in the `app`
+container and never commits. No login, password or token is printed.
+**Before he runs it:** on the page, open two timeframes of one symbol (M5 then M15 of XAUUSD), or part 3 has nothing
+to compare. Bars are kept only for a chart that was opened.
+Tried on a stand-in (the 5.311 tree, a sqlite file, the made-up docker of U21): real Binance candles put in as the
+broker's bars two hours ahead and as platform candles in UTC: all equal at +2 h and at no other shift; a second
+symbol with three bars changed on purpose: found in parts 3 and 4; the stand-in's own made-up bars: DIFFERENT in
+part 3 (the made-up broker draws each timeframe by itself; that is the stand-in, not the code); an account with no
+state and no bars: NOT KNOWN and NOTHING TO COMPARE. NOT tried: Postgres, his rows. What it hides: `cut -c1-420`
+(part 4's last shifts can be cut); the first difference only; D1 and W1 are left out of parts 3 and 4.
+**What a difference in part 4 would NOT prove:** the platform's candles come from another program and can come from
+another feed; equal bars prove the same prices and the clock shift; unequal bars prove only that the two differ.
+
+```bash
+cd /srv/brotherbot && echo "== TT-L2: the Trading Terminal chart against the clock and against the platform candles (READ-ONLY; writes nothing; no password, no token, no login is printed) ==" ; date -u "+%Y-%m-%d %H:%M:%S UTC" ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-40)" ; docker compose exec -T app python -c $'from datetime import datetime, timezone\nfrom app.database import SessionLocal\nfrom app.models.tt import TTAccount, TTBars, TTState\nfrom app.models.trading import Candle\nfrom app.routers.webhooks import SYMBOL_ALIASES\nSEC = {"M1": 60, "M5": 300, "M15": 900, "M30": 1800, "H1": 3600, "H4": 14400, "D1": 86400}\nPTF = {"M1": "1m", "M5": "5m", "M15": "15m", "M30": "30m", "H1": "1h", "H4": "4h", "D1": "1d"}\nALWAYS = ("BTC", "ETH", "SOL", "XRP", "LTC", "ADA", "BNB", "DOT")\nnow = datetime.now(timezone.utc)\ndef ts(t):\n    if t is None:\n        return None\n    if t.tzinfo is None:\n        t = t.replace(tzinfo=timezone.utc)\n    return t.timestamp()\ndef hm(sec):\n    return datetime.fromtimestamp(sec, timezone.utc).strftime("%m-%d %H:%M")\ndef same(a, b):\n    return all(abs(x - y) <= 1e-9 * max(1.0, abs(x)) for x, y in zip(a, b))\ndb = SessionLocal()\ntry:\n    accs = db.query(TTAccount).order_by(TTAccount.id).all()\n    print("accounts:", len(accs))\n    for acc in accs:\n        print("-- account id", acc.id, "--")\n        st = db.query(TTState).filter_by(account_id=acc.id).first()\n        quotes = (st.quotes or {}) if st else {}\n        qat = ts(st.quotes_at) if st else None\n        print("1 THE BROKER CLOCK, by the quotes (a witness = a quote that changed 5 s ago or less)")\n        print("   quotes stored:", len(quotes), "  arrived:", "NEVER" if qat is None else str(int(now.timestamp() - qat)) + " s ago")\n        votes = {}\n        newest = None\n        for sym, q in sorted(quotes.items()):\n            t, age = q.get("time"), q.get("age_s")\n            if isinstance(t, (int, float)) and (newest is None or t > newest):\n                newest = t\n            if qat is None or not isinstance(t, (int, float)) or not isinstance(age, (int, float)) or age > 5:\n                continue\n            half = round((t - (qat - age)) / 1800.0) / 2.0\n            votes.setdefault(half, []).append(sym)\n        for half in sorted(votes):\n            names = votes[half]\n            print("   broker clock = UTC %+.1f h: %d witnesses, %d of them trade all week (%s)" % (half, len(names), len([s for s in names if s.upper().startswith(ALWAYS)]), " ".join(names[:6])))\n        fresh = sum(len(v) for v in votes.values())\n        if fresh < 2 or len(votes) != 1:\n            print("   VERDICT: NOT KNOWN (" + ("fewer than two fresh witnesses" if fresh < 2 else "the witnesses disagree") + ")")\n        else:\n            print("   VERDICT: UTC %+.1f h by %d witnesses that agree" % (list(votes)[0], fresh))\n        rows = db.query(TTBars).filter_by(account_id=acc.id).order_by(TTBars.symbol, TTBars.tf).all()\n        print("2 THE BARS AS STORED (times are the broker clock; one row per symbol and timeframe)")\n        store = {}\n        for r in rows:\n            b = [x for x in (r.bars or []) if isinstance(x, list) and len(x) >= 5]\n            step = SEC.get(r.tf)\n            if not b or not step:\n                print("   %-12s %-3s no bars" % (r.symbol, r.tf))\n                continue\n            t = [int(x[0]) for x in b]\n            offgrid = len([x for x in t if x % step]) if r.tf != "W1" else 0\n            order = len([i for i in range(1, len(t)) if t[i] <= t[i - 1]])\n            holes = len([i for i in range(1, len(t)) if t[i] - t[i - 1] != step])\n            bad = len([x for x in b if not (x[3] <= min(x[1], x[4]) and x[2] >= max(x[1], x[4]))])\n            last = "NOT KNOWN (no quote time)" if newest is None else ("FORMING" if newest - t[-1] < step else "CLOSED %d s ago by the newest quote" % (newest - t[-1] - step))\n            print("   %-12s %-3s %3d bars  %s .. %s  off the grid %d  out of order %d  steps that are not one bar %d  high/low wrong %d  stored %s s ago  last bar: %s" % (r.symbol, r.tf, len(b), hm(t[0]), hm(t[-1]), offgrid, order, holes, bad, "?" if ts(r.updated_at) is None else int(now.timestamp() - ts(r.updated_at)), last))\n            store.setdefault(r.symbol, {})[r.tf] = b\n        print("3 TIMEFRAMES AGAINST EACH OTHER (small bars added up = the big bar; whole closed bars only)")\n        pairs = 0\n        for sym in sorted(store):\n            tfs = sorted(store[sym], key=lambda k: SEC[k])\n            for i in range(len(tfs)):\n                for j in range(i + 1, len(tfs)):\n                    lo, hi = tfs[i], tfs[j]\n                    n = SEC[hi] // SEC[lo]\n                    groups = {}\n                    for x in store[sym][lo][:-1]:\n                        groups.setdefault(int(x[0]) - int(x[0]) % SEC[hi], []).append(x)\n                    eq, ne, first = 0, 0, ""\n                    for big in store[sym][hi][:-1]:\n                        g = groups.get(int(big[0]))\n                        if not g or len(g) != n:\n                            continue\n                        made = (g[0][1], max(x[2] for x in g), min(x[3] for x in g), g[-1][4])\n                        if same(made, big[1:5]):\n                            eq += 1\n                        else:\n                            ne += 1\n                            first = first or " first: %s %s made %s stored %s" % (hi, hm(int(big[0])), made, tuple(big[1:5]))\n                    pairs += 1\n                    print("   %-12s %s into %s: %d bars compared, %d equal, %d DIFFERENT%s" % (sym, lo, hi, eq + ne, eq, ne, first[:150]))\n        if not pairs:\n            print("   NOTHING TO COMPARE: no symbol has two timeframes stored (open a second timeframe of one symbol on the page, then run this again)")\n        print("4 AGAINST THE PLATFORM CANDLES OF THE SAME SYMBOL (stored in UTC by another program): which clock shift makes them equal")\n        done = 0\n        for sym in sorted(store):\n            canon = SYMBOL_ALIASES.get(sym.upper(), sym.upper())\n            for tf in sorted(store[sym], key=lambda k: SEC[k]):\n                if tf not in PTF or tf == "D1":\n                    continue\n                b = store[sym][tf][:-1]\n                lo = datetime.fromtimestamp(int(b[0][0]) - 6 * 3600, timezone.utc) if b else now\n                cs = {}\n                for c in db.query(Candle).filter(Candle.symbol == canon, Candle.tf == PTF[tf], Candle.ts >= lo).all():\n                    cs[int(ts(c.ts))] = (c.open, c.high, c.low, c.close)\n                if not b or not cs:\n                    print("   %-12s %-3s platform symbol %s: %d platform candles in this window: NOTHING TO COMPARE" % (sym, tf, canon, len(cs)))\n                    continue\n                out = []\n                for shift in (0, 1, 2, 3, 4):\n                    both = [(x, cs[int(x[0]) - shift * 3600]) for x in b if int(x[0]) - shift * 3600 in cs]\n                    exact = len([1 for x, c in both if same(tuple(x[1:5]), c)])\n                    near = sorted(abs(x[4] - c[3]) for x, c in both)\n                    out.append("%+d h: %d of %d equal%s" % (shift, exact, len(both), "" if not near else ", middle close gap %.6g" % near[len(near) // 2]))\n                done += 1\n                print("   %-12s %-3s vs %s %s | %s" % (sym, tf, canon, PTF[tf], " | ".join(out)))\n        if not done:\n            print("   NOTHING COMPARED")\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-420 ; echo "== TT-L2 done =="
+```
+

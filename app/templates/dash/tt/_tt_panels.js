@@ -130,6 +130,7 @@
     $('b-exec').classList.toggle('hide', !!f.execution);
     var bn = $('b-net'), quiet = na || (POLL.okAt == null && sil > 4);
     bn.classList.toggle('hide', !quiet);
+    bn.title = quiet ? 'No answer from the server. Everything on this screen is as of the last answer.' : '';
     if (quiet) setText(bn, 'No answer from the server for ' + Math.round(sil) + ' s. ' + (ST ? 'Everything on this screen is as of the last answer.' : 'Nothing has been read yet.') + (POLL.err ? ' (' + POLL.err + ')' : ''));
     var bl = $('b-link'), lt = '';
     if (ST && a) {
@@ -142,7 +143,7 @@
       if (f.execution && !a.can_trade && a.cannot_trade_reason && link !== 'NEVER' && link !== 'DISCONNECTED') lt += (lt ? ' ' : 'Orders cannot be sent: ') + a.cannot_trade_reason;
       if (a.needs_reconcile && link === 'LIVE') lt += (lt ? ' ' : '') + 'Waiting for one full state from the broker after a lost link: automated orders stay blocked until it arrives.';
     }
-    bl.classList.toggle('hide', !lt); setText(bl, lt); setCls(bl, 'bn bn-link' + (link === 'OFFLINE' || link === 'NEVER' ? ' bad' : '') + (lt ? '' : ' hide'));
+    bl.classList.toggle('hide', !lt); setText(bl, lt); bl.title = lt; setCls(bl, 'bn bn-link' + (link === 'OFFLINE' || link === 'NEVER' ? ' bad' : '') + (lt ? '' : ' hide'));
     // account bar
     var i = ST && ST.info, cur = i && i.currency ? ' ' + i.currency : '';
     function money(id, v, signed) { var e = $(id); setText(e, isNum(v) ? (signed ? fSigned(v) : fMoney(v)) + cur : '—'); setCls(e, 'v' + (signed && arrow(v) ? ' ' + arrow(v) : '')); }

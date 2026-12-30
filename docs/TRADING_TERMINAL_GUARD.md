@@ -28,7 +28,7 @@ A document says what was true when it was written; only a paste of the same hour
 - History from before our copy's first login does not come (why NOT KNOWN); a trade of 30 Dec did.
 - **Found by the real run, not fixed:** `ping_last` is not a ping; the clock offset has one witness.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
-- Pull requests 234 to 238 are merged on his word. 239 (records) is a draft.
+- Pull requests 234 to 238 are merged on his word. 239 (5.311) is a draft.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
 - NOT KNOWN: why the NQ-EA sender posts one id twice at once (bot / Windows side).
 

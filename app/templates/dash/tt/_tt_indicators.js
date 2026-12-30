@@ -117,6 +117,27 @@
         }
       });
       return {swings: swings, breaks: breaks, sweeps: sweeps, fvg: fvg, ob: ob};
+    },
+    // SUPPORT / RESISTANCE (5.311), on CLOSED bars only: the swing prices of `structure`, grouped. Unlike a swing or a
+    // break, a level CAN CHANGE LATER: a new swing can join or bridge two groups, the newest ATR sets the distance,
+    // and the last closed bar decides which side of the price a level is on. STUDY_DEFS.sr says so in words.
+    sr: function (b, n, swings) {
+      var m = b.length - 1; if (m < 15) return [];
+      var a = TA.atr(b.slice(0, m), 14)[m - 1], ref = b[m - 1].close;
+      if (!(a > 0)) return [];
+      var pts = (swings || TA.structure(b, n).swings).slice().sort(function (x, y) { return x.price - y.price || x.time - y.time; }), out = [], g = [];
+      function flush() {
+        if (!g.length) return;
+        var lo = g[0].price, hi = g[g.length - 1].price, t0 = g[0].time, t1 = g[0].time;
+        g.forEach(function (p) { if (p.time < t0) t0 = p.time; if (p.time > t1) t1 = p.time; });
+        var level = (lo + hi) / 2;
+        out.push({kind: level < ref ? 'support' : 'resistance', level: level, low: lo, high: hi, touches: g.length, time: t0, last: t1,
+                  strength: g.length >= 3 ? 'strong' : g.length === 2 ? 'normal' : 'weak'});
+        g = [];
+      }
+      pts.forEach(function (p) { if (g.length && p.price - g[g.length - 1].price > 0.3 * a) flush(); g.push(p); });
+      flush();
+      return out;
     }
   };
   // The exact definition of every structure study, as the code above computes it. {n} is the swing width.
@@ -125,6 +146,7 @@
     bos: 'A closed bar that CLOSES beyond the newest swing high or low (each swing counts once). BOS: the break goes the same way as the break before it, or it is the first one. CHoCH: it goes the other way.',
     fvg: 'Fair value gap: three closed bars in a row where the low of the third is above the high of the first (bullish) or the high of the third is below the low of the first (bearish). The box is the gap between them. Only gaps no later bar has traded all the way through are drawn.',
     ob: 'Order block (simple): for every BOS / CHoCH, the last candle that closed against the break, at most 20 bars before the breaking bar; the box is that candle\'s high and low. It is removed when a later bar closes through its far side.',
-    lq: 'Liquidity sweep: the first bar whose wick goes beyond the newest swing high or low and which CLOSES back inside it (a close beyond is a break, not a sweep).'
+    lq: 'Liquidity sweep: the first bar whose wick goes beyond the newest swing high or low and which CLOSES back inside it (a close beyond is a break, not a sweep).',
+    sr: 'Support / resistance: the swing highs and lows above (width {n}), grouped when the next one is within 0.3 x ATR(14) of the one before it. One swing: weak. Two: normal. Three or more: strong. A level below the close of the last closed bar is support, above it resistance. Up to 8 are drawn: most touches first, then nearest to the price. THESE LEVELS CAN CHANGE LATER: a new swing can join a level or merge two, the ATR moves the distance, and a level changes side when price closes through it.'
   };
 {% endraw %}
