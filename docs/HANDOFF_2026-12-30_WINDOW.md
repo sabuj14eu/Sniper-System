@@ -169,8 +169,8 @@ with sl , tp and entry"; then for news circles. His words and the read-back are 
   TP 43.000), seen in his paste of the page. It stands on 52901228, the v18 bot's DEMO account. R6 and R7 stay NOT RUN.
 - NOT built, said to him: an automatic Elliott wave count (no one rule gives one count); a rejection mark at
   Support / Resistance (needs a written rule).
-- Merged on his word 22:11 UTC (pull request 242, `154154a`). Block U25: tried on the stand-in, NOT handed until
-  an S0 of the same hour is pasted.
+- Merged on his word 22:11 UTC (pull request 242, `154154a`). **On the box by U25, started 23:00 UTC**
+  (his paste). His broker's folders for the groups: `Commodities\Metals`, `Forex\Majors`, `Crypto` and more.
 - **His next ask, NOT built (5.315):** an entry with a state (valid, waiting), SL and TP for every selected
   indicator, and a ZigZag that marks each line confirmed. Each entry is a rule of this window, UNTESTED; display only.
 

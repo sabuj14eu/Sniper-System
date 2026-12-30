@@ -5591,3 +5591,60 @@ Read back:
 - Block U25 was handed at 22:20 UTC, word for word from this file (checked byte for byte against the tried text).
   Its result: NOT SEEN until he pastes it.
 
+### His U25 paste: 5.314 IS ON THE BOX (30 Dec 2026, started 23:00:03 UTC; filed 2026-12-30 23:09 UTC) — WORD FOR WORD
+
+```
+== U25: update the box to 5.314 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed; no file for the Windows box changes) ==
+2026-12-30 23:00:03 UTC
+running app 5.313  sweeper 5.313   head before 0090e61
+remote: Enumerating objects: 100, done.
+remote: Counting objects: 100% (85/85), done.
+remote: Compressing objects: 100% (23/23), done.
+remote: Total 56 (delta 52), reused 36 (delta 33), pack-reused 0 (from 0)
+Unpacking objects: 100% (56/56), 33.62 KiB | 12.00 KiB/s, done.
+From github.com:sabuj14eu/Sniper-System
+   0090e61..154154a  claude/quirky-davinci-8wvfxd      -> origin/claude/quirky-davinci-8wvfxd
+   20f5e1e..5d5bcd6  claude/eloquent-heisenberg-gg9niu -> origin/claude/eloquent-heisenberg-gg9niu
+Updating 0090e61..154154a
+Fast-forwardapp 5.314  sweeper 5.314  head 154154a
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 11 hours
+db  Up 11 hours (healthy)
+redis  Up 11 hours
+stockhunter  Up 11 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 5
+  the page of 5.314 in this build: the ticket follows the chart True | a level as a distance True | ZigZag and Fibonacci True | a click on a news circle True | Market Watch groups True
+  dated contracts: the broker lists 7682 names | of the dollar index and the VIX: DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7 | the Market Watch would name DXY -> DXY_H7 | VIX -> VIX_F7
+  Market Watch groups: the service sent the rules of 31 symbols | 31 of them with a folder of the broker | folders: Bonds CFDs ; Commodities\Energies\Energies Spot ; Commodities\Metals ; Crypto ; Forex\Majors ; Forex\Minors ; Indices\Indices Futures ; Indices\Indices Spot\Major Spot Indices ; Stock CFD's\Nasdaq\24HR NAS
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302 | /trading-terminal/news.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py 024bb9ae973f | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 107G free of 193G, 45% used
+== U25 done ==
+```
+
+Read back:
+- Started 23:00:03 UTC, 41 minutes after his S0 (22:18): within the hour. `running app 5.313  sweeper 5.313   head
+  before 0090e61`, the pull `0090e61..154154a`, then **`app 5.314  sweeper 5.314  head 154154a`**: the merge commit
+  runs. The lines between "Fast-forward" and "app 5.314" (the files, the two builds) are not in his paste.
+- app and sweeper Up 4 minutes, app healthy; the other four Up 11 hours: not touched.
+- Tables 9 of 9; both switches ON as he left them; 1 service, 1 account, **commands 5** (4 at U24: his order of
+  21:37 UTC is the fifth row. The page called it "order #37": that number is the row's id, not a count. Why the ids
+  have gaps: NOT examined.)
+- The page of 5.314: five `True`. Five pages 302. The five files for the Windows box keep their hashes.
+- Dated contracts: as at U24 (7682 names; `DXY_H7`, `VIX_F7`).
+- **Market Watch groups, the first sight of his broker's own folders: the service sent the rules of 31 symbols, all
+  31 with a folder.** `Bonds CFDs`, `Commodities\Energies\Energies Spot`, `Commodities\Metals`, `Crypto`,
+  `Forex\Majors`, `Forex\Minors`, `Indices\Indices Futures`, `Indices\Indices Spot\Major Spot Indices`,
+  `Stock CFD's\Nasdaq\24HR NAS` and then the line is CUT at 520 characters: more folders may follow, NOT SEEN.
+- `40 of 40 equal | none differs`. Traceback 0 and 0 in the 6 minutes read. 107G free.
+- **NOT SEEN:** the page in his browser after a reload (the groups, the ticket following the chart, the distance
+  boxes, a news circle opened); tonight's backup (due 22:22) and its off-server receipt (about 23:20, minutes after
+  this restart): the next S0 shows both.
+
