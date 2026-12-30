@@ -5691,3 +5691,18 @@ Tried on the stand-in (fake docker and git, the real tree at 5.315, the real Pyt
   fails, Dockerfile without the lock: nothing started. A Python that is not the lock's: `20 of 40 equal | differ:`.
 - NOT tried: his box's docker, compose and Postgres. What it hides: lines cut at 520 characters; Tracebacks of the
   last 6 minutes only; the build's own lines are not in what he is asked to paste back.
+
+### His question after 5.315 was reported as a draft (30 Dec 2026; filed 2026-12-30 23:50 UTC) — WORD FOR WORD
+
+```
+Should it better thiniking if we keep flaxible if algo on then can trade this or that or brain indicator is that possible mean show all indicator display what you did that is right but for algo on we do not have access which one we can trade or not. what you think sir
+```
+
+Read back:
+- **He finds the display of 5.315 right, and asks for the next thing:** a way to choose WHICH setup (or the brain's
+  indicator) Algo may trade when Algo is ON. It is his direction of 29 Dec again (a menu of strategies, each with
+  its own Algo ON / OFF), now with the setups as the strategies. He asks what this window thinks.
+- It is a QUESTION, not an order. Nothing was built on it. No merge word is in it: 5.315 stays a draft.
+- What stands in the way, said to him: CLAUDE.md does not allow it yet (his word changes that); every setup is
+  UNTESTED (n = 0); the one connected account is the v18 bot's DEMO account; R6 is NOT RUN; and the brain's council
+  holds language models, which the law keeps out of the Terminal's gate for good.
