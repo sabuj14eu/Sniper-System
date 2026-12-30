@@ -1,6 +1,6 @@
 ## 5.314 — TRADING TERMINAL, the page only: THE TICKET FOLLOWS THE CHART (a fault he found) · Stop Loss and Take Profit as a distance · ZigZag · Fibonacci · a click on a news circle · Market Watch groups (30 Dec 2026)
 
-**A DRAFT when this was written: not merged, not on any box.** Asked by Shyam on 30 Dec 2026, word for word in
+**Merged on his word on 30 Dec 2026, 22:11 UTC (pull request 242, merge `154154a`). On the box: only by block U25; NOT SEEN when this line was written.** Asked by Shyam on 30 Dec 2026, word for word in
 `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`: "But how to set SL , TP did you have plan update rej, Fib and ZigZag line
 or swing and elite wave ... News ball come but no news show how in tradingview news ball click. Market Watch can make
 group." and "New Order this order should automatic slect current asset page deffalt is it? i am silver chart but new

@@ -5527,3 +5527,17 @@ Read back:
 - The full suite on 5.314's tree (before this entry and one changelog line were written): 3891 passed, 50 skipped,
   0 failed (715 s), lockfile environment.
 
+### His word to merge 5.314 (30 Dec 2026, about 22:10 UTC; filed 2026-12-30 22:11 UTC) — WORD FOR WORD
+
+```
+Shall I merge 5.314 now, so I can give the box command and then build 5.315?- yes sir
+```
+
+Read back:
+- He quoted this window's question, which holds the word "merge" and the number 5.314, and answered "yes sir".
+  Taken as his word to merge 5.314, and nothing more: it is not a word for 5.315's merge, and not a word for the box.
+- Pull request 242 was merged at 22:11 UTC, merge commit `154154a` (parents `0090e61` and `1aa222f`). The tree of
+  the merge is the tree of `1aa222f`. The full suite ran on that tree's code before two lines of documents were
+  written (3891 passed, 0 failed); the document tests ran after them (106 passed).
+- **Block U25 is NOT handed yet.** The last S0 is of 21:01 UTC, more than an hour old. Block S0 was given first.
+
