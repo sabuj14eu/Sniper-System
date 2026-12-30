@@ -1,4 +1,4 @@
-## OPEN TODAY — the only list that counts · checked 2026-12-30 22:11 UTC at repo 5.314 · rewritten in place at every release, never appended to
+## OPEN TODAY — the only list that counts · checked 2026-12-30 22:20 UTC at repo 5.314 · rewritten in place at every release, never appended to
 
 **How to read this file.** This first section is the state. It was made on 23 Dec 2026 by reading the WHOLE file
 below it (10,397 lines) and deciding every item by the NEWEST entry that speaks of it; an item nobody mentioned

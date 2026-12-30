@@ -5541,3 +5541,53 @@ Read back:
   written (3891 passed, 0 failed); the document tests ran after them (106 passed).
 - **Block U25 is NOT handed yet.** The last S0 is of 21:01 UTC, more than an hour old. Block S0 was given first.
 
+### His S0 paste before U25, with a remark on the rules (30 Dec 2026, 22:18 UTC; filed 2026-12-30 22:20 UTC) — WORD FOR WORD
+
+```
+I think rule should different as different asset is it sir.== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-30 22:18:45 UTC
+branch claude/quirky-davinci-8wvfxd  head 0090e61
+app 5.313  sweeper 5.313
+-- 1 the containers --
+app  Up About an hour (healthy)
+cryptohunter  Up 10 hours
+db  Up 10 hours (healthy)
+redis  Up 10 hours
+stockhunter  Up 10 hours
+sweeper  Up About an hour
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-30 22:15 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+mt5_outside_witness · RED · 12-30 22:15 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 2 of 310 series differ · 310 series (308 MATCH, 2 DIFFERENCES, 0 NOT COMPARED), 264740 bars compared, 264738 identical, MISSING
+watcher rows: 20   GREEN 18   newest run 12-30 22:15 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+12-28 02:22 | 52834417 | 310 | 2 | 265015 | 0 | 0 | 9 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261229-2222.dump  bytes 1409825706  ok True  finished 2026-12-29T22:40:59Z  reason
+off-server receipt: file brotherbot-20261229-2222.dump  host VMI3230873  at 2026-12-29T23:20:22Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 107G free of 193G, 45% used
+== S0 done ==
+```
+
+Read back:
+- **"I think rule should different as different asset is it sir."** His remark on the entries asked for 5.315: a
+  rule should differ by asset. Answered: yes in principle, and the system's own record says assets behave
+  differently; but this window holds NO measured rule per asset, and different numbers chosen by feel would be
+  made-up numbers. What can be built without inventing: one rule shape whose sizes come from each asset's own ATR
+  (so the distances already differ by asset), and settings kept PER SYMBOL so he can set each asset himself.
+  Rules that are different in kind per asset need evidence per asset first. NOT built; noted for 5.315.
+- Box clock 22:18:45 UTC. Branch `claude/quirky-davinci-8wvfxd`, head `0090e61`, app 5.313, sweeper 5.313: what
+  U25 expects to find. Six containers Up. Watchers 20, GREEN 18; the two not GREEN are the standing ones.
+- **The backup of 30 Dec had not started at 22:18** (the newest is of 29 Dec 22:22, finished 22:40:59). By its file
+  name it starts at 22:22 from the host's cron. Read from `scripts/backup.sh`: the dump goes through the `db`
+  container, which U25 does not touch; the `app` container is used only to send a FAILURE notice. He was told to
+  start U25 after 22:45 UTC so the build does not run beside the dump.
+- Traceback 0 and 0 in 24 hours; 107G free.
+- Block U25 was handed at 22:20 UTC, word for word from this file (checked byte for byte against the tried text).
+  Its result: NOT SEEN until he pastes it.
+
