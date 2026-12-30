@@ -29,8 +29,8 @@ A document says what was true when it was written: begin with the read-only bloc
 - **The page** shows balance, quotes, chart bars, and deals from 30 Dec on. The Market Watch follows the platform's
   assets by the broker's names (28 names; `USTEC` for `US100`). Five assets have no known name at this broker:
   DXY, US02Y, US10Y, UST10Y, VIX.
-- **Pull requests:** 237 (5.309) and 238 (5.310) merged on his word. **239 is a DRAFT, documents only** (the
-  record after 5.310 and this page); it waits for his "merge"; no box needs it.
+- **Pull requests:** 237 (5.309) and 238 (5.310) merged on his word. **239 (the record after 5.310, this
+  page, and 5.311) merged 17:20 UTC on his word "Merge 5.311"**; the box takes it by block U22 (section 6b).
 
 ## 3. What was SEEN, and what was NOT
 
@@ -99,15 +99,18 @@ NOT SEEN, and nobody may call it done:
   PATH with the real app on a sqlite file for U blocks; PowerShell 7 with made-up cmdlets (process list, fetch,
   scheduled task) for W-TT blocks. Each block's own section in the record says what was tried and what was not.
 
-## 6b. After this page was written, the same day: 5.311 (a DRAFT, the page only)
+## 6b. After this page was written, the same day: 5.311 (the page only; merged 17:20 UTC; on the box by U22 only)
 
 He sent a list (times, BOS / CHoCH, swings, gaps, sweeps, timeframes, live price), "here not show supoort registent
-indicator" and "screen sometime dancing", with a screenshot of the Trading Terminal page. Done in 5.311, not merged:
+indicator" and "screen sometime dancing", with a screenshot of the Trading Terminal page. Done in 5.311:
 the passing notices no longer push the page (reproduced in a browser, then 0 shifts); a Support / Resistance study;
 three clocks under the chart; the studies checked on real candles of another market (no repainting in 35,652 chart
 states). **TT-L2 (read-only) ran on his box at 17:05 UTC:** the broker's clock is UTC + 2 h (26 quotes; and 3992 of 3992
 bars equal the platform's candles at that shift only); timeframes agree, 1333 of 1333. Not seen: the live quote
 against MetaTrader's window; 5.311 on his box. CHANGELOG 5.311 says what the studies do not have.
+**Merged on his word "Merge 5.311" (pull request 239, merge `05114d5`). S0 of 17:23 UTC: branch right, head
+`45ee8f7`, 5.310, all Up, Traceback 0. Block U22 (in the blocks record, tried on a stand-in) updates the box: read
+its paste before calling 5.311 "on the box".**
 
 ## 7. How he works (the short form; `docs/START_HERE.md` has his words)
 

@@ -3,6 +3,8 @@
 **MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting, no switch. **No file of the Windows box
 changes** (the five served files keep their sha256). No order code is touched: four template files of the page and
 one new test file. **A DRAFT when this was written: not merged, not on any box.**
+**Merged 30 Dec 2026 17:20 UTC on his word "Merge 5.311" (pull request 239, merge `05114d5`). On the box: by block
+U22 only; read its paste.**
 
 His words (30 Dec 2026, with a screenshot of the page): verify broker time, browser time, candle timestamps and the
 latest closed bar; BOS / CHoCH, swings without repainting, FVG, liquidity sweeps, the chart when switching

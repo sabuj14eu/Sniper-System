@@ -4668,3 +4668,95 @@ Read back:
   the stored row, however old (marked amber "bars as of …"), and the fresh bars about two seconds later. With rows
   93 minutes old that is a visible jump of its own. Not changed.
 
+### His word "Merge 5.311" (30 Dec 2026, after the TT-L2 answer) and the merge — filed 2026-12-30 17:26 UTC
+
+His message, word for word: `Merge 5.311`.
+- Before: pull request 239 open, a draft, base `claude/quirky-davinci-8wvfxd` at `45ee8f7`, head `f79a5be` = the
+  commit whose full suite read 3807 passed, 50 skipped, 0 failed.
+- Marked ready and merged at 17:20:10 UTC with the head's full sha: merge commit `05114d5`. The tree of the merge
+  commit equals the tree of the tested head (`79fad2f772a7...`, read from git, both).
+- Nothing on a box was changed by this. The box runs 5.310 until U22.
+
+### His S0 paste (Linux box, 30 Dec 2026 17:23:48 UTC; filed 2026-12-30 17:26 UTC) — WORD FOR WORD — THE BOX IS WHERE U21 LEFT IT
+
+S0 (docs/START_HERE.md, section 6) was handed at 17:22 UTC, after the merge, because an update command needs the
+live state of the same hour.
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-30 17:23:48 UTC
+branch claude/quirky-davinci-8wvfxd  head 45ee8f7
+app 5.310  sweeper 5.310
+-- 1 the containers --
+app  Up 3 hours (healthy)
+cryptohunter  Up 5 hours
+db  Up 5 hours (healthy)
+redis  Up 5 hours
+stockhunter  Up 5 hours
+sweeper  Up 3 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-30 17:23 UTC · last 7 days: 5 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+mt5_outside_witness · RED · 12-30 17:22 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 2 of 310 series differ · 310 series (308 MATCH, 2 DIFFERENCES, 0 NOT COMPARED), 264740 bars compared, 264738 identical, MISSING
+watcher rows: 20   GREEN 18   newest run 12-30 17:23 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+12-28 02:22 | 52834417 | 310 | 2 | 265015 | 0 | 0 | 9 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261229-2222.dump  bytes 1409825706  ok True  finished 2026-12-29T22:40:59Z  reason
+off-server receipt: file brotherbot-20261229-2222.dump  host VMI3230873  at 2026-12-29T23:20:22Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 108G free of 193G, 45% used
+== S0 done ==
+```
+
+Read back:
+- Branch `claude/quirky-davinci-8wvfxd`, head `45ee8f7` (the merge of 5.310): one commit of ours behind, as it must
+  be before U22. `app 5.310  sweeper 5.310`.
+- Six containers, all Up. `app` and `sweeper` 3 hours (U21's second run, 14:0x UTC); `db`, `redis`, `cryptohunter`,
+  `stockhunter` 5 hours: that is the box's own stop of about 12:17 UTC, cause still NOT KNOWN.
+- Watchers: 20 rows, 18 GREEN, newest run 17:23. The two standing rows and no other: `shared_signal_ids` AMBER
+  (5 sender ids in 7 days) and `mt5_outside_witness` RED (2 of 310 series differ; 264,738 of 264,740 bars
+  identical; the line is cut at 300 characters, the rest NOT SEEN).
+- Comparisons: 30 Dec 02:21, 2 series differ, missing 0 (29 Dec: 3; 28 Dec: 2). Clock AGREE on all three.
+- Backup: `brotherbot-20261229-2222.dump`, 1.41 GB, ok True; the off-server receipt names the same file with the
+  same sha256 (host VMI3230873, 23:20 UTC). Tonight's backup has not run yet (it is 17:23).
+- Traceback lines in 24 hours: app 0, sweeper 0 (the containers are 3 hours old; `logs --since 24h` reads only
+  what these containers wrote). Disk 108G free of 193G.
+- No build of another window is visible here; S0 does not look for one (it reads `docker compose ps`, not `ps`).
+
+## BLOCK U22 — WRITES (filed 2026-12-30 17:26 UTC; for 5.311; handed after the S0 paste of 17:23 UTC and his word "Merge 5.311")
+
+Linux box `vmi3221804`. Updates the box to 5.311: pulls, builds `app` and `sweeper`, starts both, waits four minutes,
+then reads. 5.311 changes the PAGE of the Trading Terminal only (four files under `app/templates/dash/tt/`): the
+passing notices no longer push the page, a Support / Resistance study, three clocks under the chart. No table, no
+column, no switch, no setting, no file for the Windows box (the five hashes stay as they are). It does NOT touch
+cryptohunter, stockhunter, the database, the Windows box or any MetaTrader. **While app restarts, the execution
+service on the Windows box cannot reach the platform; it waits and asks again by itself (seen at U21).** It stops
+before anything is built when the branch is not `claude/quirky-davinci-8wvfxd`, when the running version is neither
+5.310 nor 5.311, or when the pull does not bring 5.311. Part 2 is read-only. It is U21's line with the two version
+numbers moved and U21's two Market Watch lines replaced by ONE line that reads three files of the build and says
+whether each holds the text 5.311 put there.
+Tried on a stand-in at 17:21 UTC (fake docker / git / sleep / df; part 2 for real against the 5.311 tree on a sqlite
+file, the real app answering on port 8000): the good path printed `True | ... True | ... True`, pages 302, five
+files with `tt-bridge-core.py 024bb9ae973f`, started app and sweeper; already on 5.311: builds and starts again;
+box on 5.309, wrong branch, a pull that brings nothing, a pull that fails, a build that fails: nothing was started.
+The same three checks against the 5.310 tree print `False False False`. **The first try showed a fault of mine: a
+quote inside the new line broke the Python (a SyntaxError where the line should be); the text looked for was changed
+to one without a quote, and the seven cases were run again.**
+NOT tried: real docker, the real box, Postgres.
+What it hides: the build's own output is shown as it comes; `cut -c1-520` and `tail -n 26` cut part 2; the Traceback
+count is of the last 6 minutes only; the three `True` say the FILES of the build hold the new text, not that his
+browser shows it (a browser can keep the old page until it is reloaded).
+Correct output: `running app 5.310  sweeper 5.310   head before 45ee8f7`, the pull, two builds, then
+`app 5.311  sweeper 5.311  head 05114d5`, tables 9 of 9, `trading_terminal ON`, `trading_terminal_execution` as he
+left it, `the page of 5.311 in this build: ... True | ... True | ... True`, four pages 302,
+`tt-bridge-core.py 024bb9ae973f`, Traceback 0 and 0, `== U22 done ==`.
+
+```bash
+cd /srv/brotherbot && echo "== U22: update the box to 5.311 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.310" ] || [ "$v" = "5.311" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.311"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| an update changes neither: each stands as it was last clicked")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar())\n    import os, app as A\n    d = os.path.join(os.path.dirname(A.__file__), "templates", "dash", "tt")\n    def has(name, text):\n        try:\n            return text in open(os.path.join(d, name), encoding="utf-8").read()\n        except Exception as e:\n            return type(e).__name__\n    print("  the page of 5.311 in this build: notices drawn over the statistics line", has("terminal.html", "#statrow > .bn"), "| Support / Resistance study", has("_tt_indicators.js", "    sr: function"), "| three clocks", has("_tt_chart.js", "function clocks()"))\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-520 | tail -n 26 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U22 done ==" ; }
+```
+
