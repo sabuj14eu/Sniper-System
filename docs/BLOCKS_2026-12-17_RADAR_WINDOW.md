@@ -5207,7 +5207,7 @@ the stand-in's table by hand, named STAND-IN.
   made-up prices while it was looked at; the state is covered by the node tests, the button by reading its code);
   a real phone; a quote that disagrees with the clock rule in a browser (covered by a node test).
 
-## BLOCK U24 — WRITES (filed 2026-12-30 20:25 UTC; for 5.313; NOT handed: there is no merge word, and no S0 of the same hour)
+## BLOCK U24 — WRITES (filed 2026-12-30 20:25 UTC; for 5.313; NOT handed: there is no merge word, and no S0 of the same hour; HANDED 21:07 UTC after his word and his S0 paste of 21:01 UTC, see the end of this file)
 
 Linux box `vmi3221804`. Updates the box to 5.313: pulls, builds `app` and `sweeper`, starts both, waits four minutes,
 then reads. 5.313 changes the Trading Terminal only: its page (four files changed and one new under
@@ -5293,4 +5293,237 @@ Read back:
   is, and its plan has not yet been seen on his real bars; the look comes after that, as a small release of its own
   (tags `E` / `SL` / `TP`, the shaded box, the trend badge, the previous day's high and low from the bars on the
   chart). A "Real Move" mark and a pivot ladder need a written rule first: none is in this repository.
+
+### His S0 paste and his word to merge 5.313 (30 Dec 2026, 21:01 UTC; filed 2026-12-30 21:07 UTC) — WORD FOR WORD
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-30 21:01:32 UTC
+branch claude/quirky-davinci-8wvfxd  head 18e6022
+app 5.312  sweeper 5.312
+-- 1 the containers --
+app  Up About an hour (healthy)
+cryptohunter  Up 9 hours
+db  Up 9 hours (healthy)
+redis  Up 9 hours
+stockhunter  Up 9 hours
+sweeper  Up About an hour
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-30 21:01 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+mt5_outside_witness · RED · 12-30 21:01 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 2 of 310 series differ · 310 series (308 MATCH, 2 DIFFERENCES, 0 NOT COMPARED), 264740 bars compared, 264738 identical, MISSING
+watcher rows: 20   GREEN 18   newest run 12-30 21:01 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+12-28 02:22 | 52834417 | 310 | 2 | 265015 | 0 | 0 | 9 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261229-2222.dump  bytes 1409825706  ok True  finished 2026-12-29T22:40:59Z  reason
+off-server receipt: file brotherbot-20261229-2222.dump  host VMI3230873  at 2026-12-29T23:20:22Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 107G free of 193G, 45% used
+== S0 done == you have permition merge sir
+```
+
+Read back:
+- **"you have permition merge sir": the word.** Pull request 241 was merged at 21:06 UTC, merge commit `0090e61`
+  (parents `18e6022` and `d3d51a6`). The tree of the merge is the tree of `d3d51a6`, the commit the full suite ran
+  on a second time just before: 3862 passed, 50 skipped, 0 failed (750 s, lockfile environment).
+- Box clock 21:01:32 UTC. Branch `claude/quirky-davinci-8wvfxd`, head `18e6022`, app 5.312, sweeper 5.312: what
+  U24 expects to find.
+- Six containers Up; app and sweeper "About an hour" (U23), the other four 9 hours.
+- Watchers 20, GREEN 18. The two that are not GREEN are the standing ones: `shared_signal_ids` AMBER,
+  `mt5_outside_witness` RED (2 of 310 series differ, 264738 of 264740 bars identical). Neither is of this release.
+- The newest comparison is of 30 Dec 02:21 UTC, clock AGREE.
+- Backup of 29 Dec 22:22 ok True, the off-server receipt names it, same sha256. **The backup of 30 Dec is not due
+  yet at 21:01 (it runs after 22:00): the newest backup is 22 hours old. U24 changes no table and no row.**
+- Traceback 0 and 0 in 24 hours; 107G free.
+- Block U24 was handed at 21:07 UTC, word for word from this file. Its result: NOT SEEN until he pastes it.
+
+### His U24 paste: 5.313 IS ON THE BOX (30 Dec 2026, between 21:09 and 21:18 UTC: the block's own clock line was not pasted; filed 2026-12-30 21:18 UTC) — WORD FOR WORD, from the line he pasted first
+
+```
+app 5.313  sweeper 5.313  head 0090e61
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 9 hours
+db  Up 9 hours (healthy)
+redis  Up 9 hours
+stockhunter  Up 9 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 4
+  the page of 5.313 in this build: the plan study True | the note and the news circles True | the page includes the file True | plan and news ON until switched off True
+  dated contracts: the broker lists 7682 names | of the dollar index and the VIX: DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7 | the Market Watch would name DXY -> DXY_H7 | VIX -> VIX_F7
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302 | /trading-terminal/news.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py 024bb9ae973f | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 107G free of 193G, 45% used
+== U24 done ==
+```
+
+Read back:
+- **`app 5.313  sweeper 5.313  head 0090e61`**: the merge commit runs. app and sweeper Up 4 minutes, app healthy;
+  cryptohunter, stockhunter, db, redis Up 9 hours: not touched.
+- Tables 9 of 9. Both switches ON, as he left them. 1 service, 1 account, 4 commands: the same counts as at U23.
+- The page of 5.313: four `True`. Five pages 302, `news.json` among them. The five files for the Windows box keep
+  their hashes (`tt-bridge-core.py 024bb9ae973f`): nothing to do on the Windows box.
+- **The contract line, the first sight of his broker's own list: 7682 names.** Of the dollar index and the VIX:
+  `DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7`. **The Market Watch would name `DXY -> DXY_H7` and `VIX -> VIX_F7`: the two
+  names he wrote.** `DXY_Z6` (December 2026) is on the list too and is passed over because the 15th of its month is
+  behind us; `DXYZ.NYSE-24` is a share, not a contract of DXY, and is not taken. `VIX_G7` is NOT on the list today:
+  when the broker adds it, the service sees it only at its next login (the limit he asked to keep in the note).
+- `40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2`. Traceback 0 and 0. 107G free.
+- **NOT SEEN:** the block's first lines (the pull and the build); the PAGE in his browser (a browser keeps the old
+  page until it is reloaded): the plan line on his broker's bars, the note, the news circles, and `DXY_H7` /
+  `VIX_F7` in his Market Watch (they come by themselves only if he never edited that list); whether the calendar
+  holds rows for his symbols; whether the execution service reconnected after the restart (the LIVE pill says it).
+  **The plan's results: none exist. It is UNTESTED.**
+
+### After U24: his answer and four asks (30 Dec 2026, about 21:22 UTC; filed 2026-12-30 21:47 UTC) — WORD FOR WORD
+
+```
+ee the PLAN line on the chart and DXY_H7 / VIX_F7 in the Market Watch, sir? yes all ok But how to set SL , TP did you have plan update rej, Fib and ZigZag line or swing and elite wave if you do this then i think i do not need to go old terminal . i like this terminal. News ball come but no news show how in tradingview news ball click. Market Watch can make group. everyday evening MT5 my local computer connection problem but this terminal work.
+```
+
+Read back:
+- **"yes all ok": the page of 5.313 is SEEN by him** (the PLAN line, `DXY_H7` / `VIX_F7` in the Market Watch).
+- "how to set SL , TP": answered by his next two pastes (below) and built as 5.314 section 1 and 2.
+- "rej, Fib and ZigZag line or swing and elite wave": ZigZag and Fibonacci BUILT (5.314). Swings: there since 5.311
+  (HH/HL/LH/LL). "rej" (rejection): the Sweeps study marks a wick beyond a swing level that closes back; a mark at
+  Support / Resistance is NOT built (needs a written rule). **"elite wave" (Elliott wave): NOT built**, and he was
+  told why: no one rule gives one count from the bars.
+- "News ball come but no news show": BUILT (a click or tap opens the events).
+- "Market Watch can make group": BUILT, by the broker's own folders.
+- "everyday evening MT5 my local computer connection problem but this terminal work": his word; NOT SEEN here.
+
+### His paste of a refused ticket (mid-turn, about 21:30 UTC) — WORD FOR WORD
+
+```
+New Order✕
+Symbol
+Bid
+3523.29
+5 pts · 1 s
+Ask
+3523.34
+Type
+SELLBUY
+VolumeSize by risk %
+Volume (lots)
+−+
+Stop LossTake ProfitDeviation (points)
+Now click the chart to set the Stop Loss price (or type it).
+Entry3523.34
+Volume0.02 lots
+Stop distance3482.34
+Risk if the stop is hit6,964.68 USD · 131.20%
+Reward at the target6,960.68 USD
+Reward : risk1.00 : 1
+Margin352.33 USD · used after 6.6%
+Spread5 pts · 0.001%
+Quote age1 s
+Volume the risk % gives0.00 lots
+
+* The server refused the preview.
+* For a BUY the take profit must be above 3523.29000.
+* This order risks 131.20 % of equity (6964.68 USD); the limit is 1 %.
+
+BUY 0.02 XAUUSD at market
+```
+
+Read back:
+- Gold at 3523.29 / 3523.34, BUY 0.02 at market. **Stop distance 3482.34 means the Stop Loss field held 41.00
+  (3523.34 − 3482.34); the reward 6,960.68 USD at 2 USD per 1.00 of price means the Take Profit field held 43.00.**
+  Worked out from his numbers; the two fields themselves are not in the paste.
+- **The server refused it**: the take profit is below a BUY's price, and the risk is 131.20 % against a limit of
+  1 %. Nothing was sent. The guard did its work.
+
+### His next message: the cause (mid-turn, about 21:33 UTC) — WORD FOR WORD
+
+```
+New Order this order should automatic slect current asset page deffalt is it? i am silver chart but new order show gold so you understand sir
+```
+
+Read back:
+- **He was on the silver chart and the ticket said gold.** 41 and 43 are silver's prices. This is a FAULT of the page:
+  an open ticket kept its symbol when the chart went to another one.
+- Reproduced in a browser on the stand-in at 21:38 UTC, before any fix: ticket opened on XAUUSD, XAGUSD clicked in
+  the Market Watch, chart XAGUSD, ticket still XAUUSD; SL 41 and TP 43 typed gave "Stop distance 2620.86" and "For a
+  BUY the take profit must be above 2661.74000" (the stand-in's made-up gold): his pattern. After the fix, the same
+  run: the ticket is on XAGUSD and empty. Pressing "New Order" again always took the chart's symbol, before and after.
+
+### His paste: THE FIRST ORDER FROM THE PAGE CONFIRMED BY THE BROKER (mid-turn, about 21:39 UTC) — WORD FOR WORD
+
+```
+Symbol	Ticket	Time (server)	Type	Volume	Open price	S / L	T / P	Current	Swap	Profit	Strategy / comment	
+XAGUSD	2204090369	12-30 23:37:34	BUY ▲	0.01	40.474	38.000	43.000	40.463	0.00	−0.11	SM37	. CONFIRMED by the broker: ticket 2204090369 at 40.474
+Volume 0.01. CONFIRMED by the broker · order 2204090369 · deal 1773617720 · 0.01 at 40.474 · no slippage against the price you saw (order #37) here work but my mt5 terminal stale market so i am not wrong do this terminal sir. thanks
+```
+
+Read back:
+- **BUY 0.01 XAGUSD at 40.474, Stop Loss 38.000, Take Profit 43.000, ticket 2204090369, deal 1773617720, the page's
+  order #37, comment SM37, "CONFIRMED by the broker", "no slippage against the price you saw".** Server time
+  23:37:34 is 21:37:34 UTC by the clock rule; this window's clock read 21:40 when the paste arrived: they agree.
+- **This is the first time an order passing on his MetaTrader is SEEN, and it is seen in HIS PASTE OF THE PAGE**
+  (the Positions row and the ticket's line). The page says "confirmed" only from the broker's answer.
+  NOT SEEN: MetaTrader's own window ("my mt5 terminal stale market"), the service's journal, a modify or a close
+  from the page on the real broker.
+- **R6 stays NOT RUN**: one order by hand is not the complete lifecycle on a demo account of its own. R7 NOT RUN.
+- The account on the page is 52901228, the v18 bot's DEMO account: the position stands among the bot's own. How
+  v18's own numbers treat a position it did not open: NOT KNOWN.
+- "so i am not wrong do this terminal": his word. The page worked while his own MetaTrader was stale.
+
+### 5.314 on the stand-ins (30 Dec 2026, 21:38 to 21:47 UTC)
+Real app on the lock packages, real service, a MADE-UP broker (clock UTC+2, folders "Simulated\Metals" and so on).
+- His fault reproduced before the fix and gone after it (above).
+- Ticket, Chromium desktop: distances 15 and 30 on a BUY gave SL 2646.27 / TP 2691.27 from the ask 2661.27; SELL
+  turned them to 2676.00 / 2631.00; a typed SL price 2700 kept its price; BUY LIMIT at 2600 gave TP 2630.00; SL
+  distance 12.5 gave 2587.50; an emptied distance emptied its price; SL 41 gave the amber sentence "98.4% away";
+  choosing EURUSD in the ticket took the chart to EURUSD.
+- Market Watch: four groups with their counts; one closed and opened; "Groups" off gave the flat list.
+- ZigZag and Fibonacci switched on in the Indicators menu: drawn, legend "ZigZag Fib untested · closed bars".
+- A news circle opened by a click (desktop) and by a tap (iPhone 13 profile): two STAND-IN events with their values.
+- 0 console errors in every run. NOT tried: his MetaTrader's bars and folders, a real phone.
+
+## BLOCK U25 — WRITES (filed 2026-12-30 21:47 UTC; for 5.314; NOT handed: 5.314 is a draft, there is no merge word)
+
+Linux box `vmi3221804`. It RESTARTS `app` and `sweeper`. Derived from U24: versions moved, the page line reads the
+five things of 5.314, one new line prints the broker's folders the Market Watch would group by.
+
+```bash
+cd /srv/brotherbot && echo "== U25: update the box to 5.314 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed; no file for the Windows box changes) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.313" ] || [ "$v" = "5.314" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.314"' app/version.py && grep -qF 'pip install --no-cache-dir --require-hashes -r requirements.lock' Dockerfile && echo "requirements.lock: $(grep -c '==' requirements.lock) packages at one version each; the image installs these and no other" && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| an update changes neither: each stands as it was last clicked")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar())\n    import os, app as A\n    d = os.path.join(os.path.dirname(A.__file__), "templates", "dash", "tt")\n    def has(name, text):\n        try:\n            return text in open(os.path.join(d, name), encoding="utf-8").read()\n        except Exception as e:\n            return type(e).__name__\n    print("  the page of 5.314 in this build: the ticket follows the chart", has("_tt_ticket.js", "function ticketFollow()"), "| a level as a distance", has("_tt_ticket.js", "function ticketLevels(src)"), "| ZigZag and Fibonacci", has("_tt_indicators.js", "zigzag: function (swings)"), "| a click on a news circle", has("_tt_plan.js", "function newsClick(x, y)"), "| Market Watch groups", has("_tt_plan.js", "function mwOrder(list, pathOf, on, closed)"))\n    from app.services.tt import watch\n    from app.models.tt import TTState\n    every = set()\n    for s in db.query(TTState).all():\n        every |= set(str(x) for x in (s.all_symbols or []))\n    near = sorted(x for x in every if x.upper().startswith(("DXY", "VIX", "USDX")))\n    print("  dated contracts: the broker lists", len(every), "names | of the dollar index and the VIX:", " ".join(near) if near else "none (or the service has not sent its list since its last login)", "| the Market Watch would name DXY ->", watch.broker_name("DXY", every), "| VIX ->", watch.broker_name("VIX", every))\n    sp = {}\n    for s in db.query(TTState).all():\n        sp.update(s.symbols or {})\n    fold = sorted(set(str(v.get("path") or "").rpartition(chr(92))[0] for v in sp.values() if isinstance(v, dict)) - {""})\n    print("  Market Watch groups: the service sent the rules of", len(sp), "symbols |", sum(1 for v in sp.values() if isinstance(v, dict) and v.get("path")), "of them with a folder of the broker | folders:", " ; ".join(fold) if fold else "none")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json", "/trading-terminal/news.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nfrom importlib import metadata\nlock, err = {}, ""\ntry:\n    for l in open("/srv/brotherbot/requirements.lock", encoding="utf-8"):\n        if "==" in l and l[:1].isalnum():\n            n, v = l.split()[0].split("==")\n            lock[n] = v\nexcept Exception as e:\n    err = type(e).__name__\nbad = []\nfor n, v in sorted(lock.items()):\n    try:\n        h = metadata.version(n)\n    except Exception:\n        h = "NOT INSTALLED"\n    if h != v:\n        bad.append(n + " " + h + " (lock " + v + ")")\nprint("  packages of this build against requirements.lock:", ("the lock could not be read: " + err) if not lock else str(len(lock) - len(bad)) + " of " + str(len(lock)) + " equal", "| differ: " + ", ".join(bad)[:260] if bad else "| none differs" if lock else "", "| running: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-520 | tail -n 28 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U25 done ==" ; }
+```
+
+Tried on the stand-in (fake docker and git, the real tree at 5.314, the real Python of the lock, a stand-in database):
+- good path: `running app 5.313`, pull, two builds, `app 5.314  sweeper 5.314`, the page line with five `True`, the
+  contract line, `Market Watch groups: the service sent the rules of 9 symbols | 9 of them with a folder of the
+  broker | folders: Simulated\Crypto ; ...`, five pages 302, `tt-bridge-core.py 024bb9ae973f`, `40 of 40 equal`,
+  `== U25 done ==`; app and sweeper started.
+- already on 5.314: builds again and passes. Box on 5.312, wrong branch, pull brings nothing, pull fails, build
+  fails, Dockerfile without the lock: nothing started. A Python that is not the lock's: `20 of 40 equal | differ:`.
+- NOT tried: his box's docker, compose and Postgres. What it hides: lines cut at 520 characters; Tracebacks of the
+  last 6 minutes only; `0 symbols` on the groups line means the service has not sent its rules, not "no folders".
+
+### His next ask, while 5.314's suite ran (30 Dec 2026, about 21:52 UTC; filed 2026-12-30 22:02 UTC) — WORD FOR WORD
+
+```
+All those indicator when select then should show entry (Valid, waiting,) sl, tp sir other wishe this will nothing help me also need zigzag line confirmation every line try to advance if possible thanks
+```
+
+Read back:
+- **He wants every selected indicator to show an entry with its state (valid, waiting), a Stop Loss and a Take
+  Profit; "otherwise this will nothing help me".** And a ZigZag that marks each line as confirmed, "advanced".
+- NOT built in 5.314: 5.314 holds the fix of the wrong-symbol ticket and was already under its full suite. It is a
+  release of its own (5.315) and waits for 5.314's merge, because this window has one branch.
+- What it means, said to him: each such entry is a RULE written by this window (as the PLAN of 5.313 is one rule on
+  structure breaks). "Valid" can only mean "the rule's condition is met on closed bars", never "this trade wins".
+  Every one of them starts UNTESTED, n = 0. Nothing of it may be wired to Algo or to an order.
+- The full suite on 5.314's tree (before this entry and one changelog line were written): 3891 passed, 50 skipped,
+  0 failed (715 s), lockfile environment.
 

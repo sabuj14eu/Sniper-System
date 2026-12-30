@@ -97,6 +97,7 @@
   #mw-rows { flex: 1; overflow: auto; min-height: 0; } #mw-rows.asof .mwr:not(.mwh) { opacity: .6; }
   .mwr { display: grid; grid-template-columns: minmax(66px, 1fr) 62px 62px 24px 64px 16px; gap: 4px; padding: 4px 4px 4px 8px; align-items: center; border-bottom: 1px solid var(--line2); cursor: pointer; }
   .mwr > span { text-align: right; overflow: hidden; white-space: nowrap; } .mwr > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .mwr.mwg { display: block; cursor: pointer; font-size: 10.5px; color: var(--dim); background: #0f1522; letter-spacing: .3px; } .mwr.mwg:hover { background: #141b2b; color: var(--text, #d1d4dc); } .mwr.hide { display: none; }
   .mwr.cur { background: #172033; } .mwr:hover { background: #141b2b; } .mwr.cur:hover { background: #1a2640; }
   .mwh { cursor: default; font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .4px; position: sticky; top: 0; background: var(--bg); z-index: 1; } .mwh:hover { background: var(--bg); } .mwh b { font-weight: 400; }
   .mwr .x { background: transparent; border: 0; padding: 0; height: 18px; width: 16px; color: var(--dim); font-size: 13px; line-height: 1; } .mwr .x:hover { color: var(--down); background: transparent; }
@@ -379,7 +380,7 @@
 
 <div id="work">
   <aside id="mw" aria-label="Market Watch">
-    <div class="ph"><b>Market Watch</b><span id="mw-as" class="fine" style="text-transform:none;letter-spacing:0"></span><span class="sp"></span><button type="button" class="mini only-phone" id="mw-close" aria-label="close Market Watch">✕</button></div>
+    <div class="ph"><b>Market Watch</b><span id="mw-as" class="fine" style="text-transform:none;letter-spacing:0"></span><span class="sp"></span><button type="button" class="mini" id="mw-grp" aria-pressed="true" title="group the rows by the broker's own symbol folders">Groups</button><button type="button" class="mini only-phone" id="mw-close" aria-label="close Market Watch">✕</button></div>
     <div id="mw-rows"></div>
     <div id="mw-msg" class="fine hide"></div>
     <div id="mw-note" class="fine hide" style="padding:6px 8px;text-transform:none;letter-spacing:0"></div>
@@ -413,11 +414,14 @@
       <label class="f" id="tk-f-risk"><span>Risk % of balance</span><input id="tk-risk" type="text" inputmode="decimal" autocomplete="off"></label>
       <label class="f" id="tk-f-price"><span id="tk-l-price">Entry price</span><input id="tk-price" data-px="entry" type="text" inputmode="decimal" autocomplete="off"></label>
       <label class="f" id="tk-f-stl"><span>Stop-limit price</span><input id="tk-stl" data-px="stop-limit" type="text" inputmode="decimal" autocomplete="off"></label>
-      <label class="f"><span>Stop Loss</span><input id="tk-sl" data-px="Stop Loss" type="text" inputmode="decimal" autocomplete="off" placeholder="none"></label>
-      <label class="f"><span>Take Profit</span><input id="tk-tp" data-px="Take Profit" type="text" inputmode="decimal" autocomplete="off" placeholder="none"></label>
+      <div id="tk-other" class="msg warn hide"></div>
+      <div class="f fine" aria-hidden="true" style="margin-bottom:1px"><span></span><div class="row"><i style="flex:1;text-align:right;font-style:normal">price</i><i style="flex:1;text-align:right;font-style:normal">or distance</i></div></div>
+      <div class="f"><span>Stop Loss</span><div class="row"><input id="tk-sl" data-px="Stop Loss" type="text" inputmode="decimal" autocomplete="off" placeholder="price" aria-label="Stop Loss price"><input id="tk-sld" type="text" inputmode="decimal" autocomplete="off" placeholder="distance" aria-label="Stop Loss as a distance from the entry, in price" title="the Stop Loss as a distance from the entry, in price: 15 means 15.00 away"></div></div>
+      <div class="f"><span>Take Profit</span><div class="row"><input id="tk-tp" data-px="Take Profit" type="text" inputmode="decimal" autocomplete="off" placeholder="price" aria-label="Take Profit price"><input id="tk-tpd" type="text" inputmode="decimal" autocomplete="off" placeholder="distance" aria-label="Take Profit as a distance from the entry, in price" title="the Take Profit as a distance from the entry, in price: 15 means 15.00 away"></div></div>
+      <div id="tk-far" class="msg warn hide"></div>
       <div class="f" id="tk-f-exp"><span>Expiration</span><div class="row"><select id="tk-exp"><option value="">Good till cancelled</option><option value="60">60 min</option><option value="240">240 min</option><option value="1440">1440 min</option><option value="c">Custom minutes</option></select><input id="tk-expmin" class="hide" type="text" inputmode="numeric" autocomplete="off" placeholder="minutes" aria-label="minutes until the order expires" style="max-width:78px"></div></div>
       <label class="f" id="tk-f-dev"><span>Deviation (points)</span><input id="tk-dev" type="text" inputmode="numeric" autocomplete="off"></label>
-      <div id="tk-hint" class="fine">Click a price field, then click the chart to put that price in it.</div>
+      <div id="tk-hint" class="fine">Stop Loss and Take Profit are PRICES. Type a price, or a distance in the box beside it.</div>
       <div id="tk-calc" class="calc"></div>
       <ul id="tk-reasons" class="reasons"></ul>
       <div id="tk-status" class="status hide" role="status" aria-live="polite"></div>

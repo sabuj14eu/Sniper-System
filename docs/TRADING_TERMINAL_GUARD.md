@@ -6,7 +6,7 @@ A document says what was true THEN; only a paste of the same hour says what is t
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
 
-- Linux box: 5.312 runs (U23). `trading_terminal` ON since 29 Dec 23:04 UTC (his click).
+- Linux box: 5.313 runs (U24). `trading_terminal` ON since 29 Dec 23:04 UTC (his click).
   **`trading_terminal_execution` ON since 30 Dec, HIS OWN click ("i make on"), before R6.** One service, key
   confirmed; one account (52901228).
 - Windows box: `C:\SignalMeshTerminal\bridge` holds `tt_bridge_core.py` of 5.310 (v1.0.1), `tt_bridge.py` of
@@ -22,13 +22,13 @@ A document says what was true THEN; only a paste of the same hour says what is t
 
 ## 2. What is NOT done
 
-- **R6 (orders) and R7 (a live account, read-only) are NOT RUN: no order has ever been sent.** His first
-  order from the page (30 Dec) was refused by the service's check, our fault: fixed in 5.310, on the box
-  since W-TT22. **An order passing on his MetaTrader: NOT SEEN.** `docs/TRADING_TERMINAL_ACCEPTANCE.md` section 3.
+- **R6 and R7 are NOT RUN.** His first order from the page was refused by the service's check (fixed in
+  5.310). **30 Dec 21:37 UTC: his order #37 (BUY 0.01 XAGUSD with SL and TP) CONFIRMED by the broker, seen in
+  his paste of the page; on the v18 bot's DEMO account.** One order is not R6. ACCEPTANCE section 3.
 - History from before our copy's first login does not come (why NOT KNOWN); a trade of 30 Dec did.
 - **Found by the real run, not fixed:** `ping_last` is not a ping; the clock offset has one witness.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
-- Pull requests 234 to 240 (5.312): merged. 5.313 a DRAFT: its PLAN is DISPLAY, untested; never wire it to Algo.
+- Pull requests 234 to 241 (5.313): merged; 5.314 a DRAFT. The PLAN is DISPLAY, untested; never wire it to Algo.
 - Not GREEN on the box and not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
 - NOT KNOWN: why the NQ-EA sender posts one id twice (bot side).
 

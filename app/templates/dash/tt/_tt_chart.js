@@ -3,13 +3,13 @@
   // Bar times are the BROKER'S SERVER TIME. The chart library prints a timestamp as UTC, so the seconds are handed
   // to it unchanged and the axis reads exactly what the broker gave; the corner says "server time".
   var CH = {chart: null, candle: null, marks: null, sym: '', tf: UI.tf, bars: [], sig: '', fit: true, seq: 0, busy: false, timer: null,
-            plots: [], lines: {}, zones: [], plan: null, age: null, gotAt: null, waiting: false, err: '', lastVis: null, redraw: function () {}};
+            plots: [], lines: {}, zones: [], plan: null, fib: null, age: null, gotAt: null, waiting: false, err: '', lastVis: null, redraw: function () {}};
   var EMA_COL = ['#f59e0b', '#38bdf8', '#c084fc', '#f472b6'], SMA_COL = ['#e2e8f0', '#94a3b8'];
   var IND_DEF = {ema: [{on: false, p: 20}, {on: false, p: 50}, {on: false, p: 100}, {on: false, p: 200}], sma: [{on: false, p: 50}, {on: false, p: 200}],
                  bb: {on: false, p: 20, k: 2}, vwap: {on: false}, st: {on: false, p: 10, k: 3}, vol: {on: false},
                  atr: {on: false, p: 14}, rsi: {on: false, p: 14}, macd: {on: false, f: 12, s: 26, g: 9},
                  sw: {on: false, n: 3}, bos: {on: false}, fvg: {on: false}, ob: {on: false}, lq: {on: false}, sr: {on: false},
-                 plan: {on: true, sl: 1.5, tp1: 1, tp2: 1.8}, news: {on: true}};   // 5.313: the plan and the news circles are ON until switched off
+                 plan: {on: true, sl: 1.5, tp1: 1, tp2: 1.8}, news: {on: true}, zz: {on: false}, fib: {on: false}};   // 5.313: the plan and the news circles are ON until switched off
   var IND = (function () {
     var saved = lsGet('bb-tt-ind.' + UID, {}) || {}, out = JSON.parse(JSON.stringify(IND_DEF));
     Object.keys(out).forEach(function (k) {
@@ -38,6 +38,7 @@
       if (!p || !p.point || (p.paneIndex != null && p.paneIndex !== 0)) return;
       var price = CH.candle.coordinateToPrice(p.point.y);
       if (ticketArmed()) { if (price != null) ticketFill(price); return; }
+      if (newsClick(p.point.x, p.point.y)) return;                        // 5.314: a click on a news circle opens its events
       drawSelectAt(p.point.x, p.point.y);
     });
     TFS.forEach(function (t) {
@@ -62,6 +63,7 @@
     CH.sym = String(sym || '');
     if (A.id != null && CH.sym && !quiet) { UI.sym[A.id] = CH.sym; keepUI(); }
     setText($('sym-btn'), (CH.sym || '—') + ' ▾'); document.title = (CH.sym ? CH.sym + ' — ' : '') + 'Trading Terminal';
+    ticketFollow();                                                     // 5.314: an open ticket goes to the chart's symbol
     drawLoad(); barsLoad(true); watchRender(); tradeLines(); newsLoad(false);
   }
 
@@ -146,6 +148,11 @@
     if (IND.vwap.on) add(LW.LineSeries, lineOpt('#facc15', {lineWidth: 2}), 0, function (x) { return TF_SEC[CH.tf] >= 86400 ? x.b.map(function () { return null; }) : TA.vwap(x.b); }, 'VWAP', '#facc15');
     if (IND.st.on) add(LW.LineSeries, lineOpt(UP, {lineWidth: 2}), 0, function (x) { return memo(x, 'st', function () { return TA.supertrend(x.b, IND.st.p, IND.st.k); }).line; }, 'Supertrend ' + IND.st.p + '/' + IND.st.k, '#9ca3af',
       function (x, i) { return memo(x, 'st', function () { return TA.supertrend(x.b, IND.st.p, IND.st.k); }).up[i] ? UP : DOWN; });
+    if (IND.zz.on) add(LW.LineSeries, lineOpt('#22d3ee'), 0, function (x) {
+      var a = x.b.map(function () { return null; }), n = Math.max(2, Math.min(10, IND.sw.n | 0));
+      if (x.b.length > 2 * n + 3) TA.zigzag(TA.structure(x.b, n).swings).forEach(function (p) { a[p.i] = p.price; });
+      return a;
+    });
     if (IND.vol.on) {
       add(LW.HistogramSeries, {priceScaleId: 'vol', priceFormat: {type: 'volume'}, lastValueVisible: false, priceLineVisible: false}, 0, function (x) { return x.b.map(function (k) { return k.volume; }); }, null, null,
         function (x, i) { return x.b[i].close >= x.b[i].open ? 'rgba(38,166,154,0.4)' : 'rgba(239,83,80,0.4)'; });
@@ -178,9 +185,10 @@
       p.arr = arr; p.s.setData(pts);
     });
     var marks = [], zones = [], n = Math.max(2, Math.min(10, IND.sw.n | 0));
-    CH.plan = null;
-    if ((IND.sw.on || IND.bos.on || IND.fvg.on || IND.ob.on || IND.lq.on || IND.sr.on || IND.plan.on) && b.length > 2 * n + 3) {
+    CH.plan = null; CH.fib = null;
+    if ((IND.sw.on || IND.bos.on || IND.fvg.on || IND.ob.on || IND.lq.on || IND.sr.on || IND.plan.on || IND.fib.on) && b.length > 2 * n + 3) {
       var s = TA.structure(b, n);
+      if (IND.fib.on) CH.fib = TA.fib(TA.zigzag(s.swings));
       if (IND.plan.on) CH.plan = TA.plan(b, n, {sl: IND.plan.sl, tp1: IND.plan.tp1, tp2: IND.plan.tp2}, s);
       if (IND.sw.on) s.swings.slice(-30).forEach(function (w) { marks.push({time: w.time, position: w.hi ? 'aboveBar' : 'belowBar', color: w.label === 'HH' || w.label === 'HL' ? UP : w.label === 'LL' || w.label === 'LH' ? DOWN : GREY, shape: w.hi ? 'arrowDown' : 'arrowUp', text: w.label, size: 0.5}); });
       if (IND.bos.on) s.breaks.slice(-16).forEach(function (k) { marks.push({time: k.time, position: k.dir === 1 ? 'belowBar' : 'aboveBar', color: k.type === 'BOS' ? BLUE : AMBER, shape: 'square', text: k.type + (k.dir === 1 ? ' ↑' : ' ↓'), size: 0.6}); });
@@ -237,6 +245,8 @@
     row('Order Blocks', IND.ob, 'rgba(91,156,246,0.6)', null, def('ob'));
     row('Liquidity Sweeps', IND.lq, VIOLET, null, def('lq'));
     row('Support / Resistance', IND.sr, 'rgba(59,130,246,0.7)', null, def('sr'));
+    row('ZigZag line', IND.zz, '#22d3ee', null, def('zz'));
+    row('Fibonacci of the last ZigZag leg', IND.fib, '#f59e0b', null, def('fib'));
     box.appendChild(el('h5', null, 'Plan and news — display only, untested, never an order'));
     var kk = function (k, name) { return {k: k, name: name, min: 0.2, max: 10, dec: true}; };
     row('Plan: BUY / SELL with entry, SL, TP', IND.plan, '#e2e8f0', [kk('sl', 'stop in ATR'), kk('tp1', 'TP1 in ATR'), kk('tp2', 'TP2 in ATR')], planDef());
@@ -255,7 +265,7 @@
     CH.plots.forEach(function (p) { if (p.label) l2 += '<span style="color:' + esc(p.color) + '">' + esc(p.label) + ' ' + fPrice(p.arr[i], d) + '</span>  '; });
     if (l2) h += '<div>' + l2 + '</div>';
     var chips = '', nn = IND.sw.n;
-    [['sw', 'HH/HL/LH/LL'], ['bos', 'BOS/CHoCH'], ['fvg', 'FVG'], ['ob', 'OB'], ['lq', 'Sweeps'], ['sr', 'S/R']].forEach(function (s) { if (IND[s[0]].on) chips += '<span class="chip" title="' + esc(STUDY_DEFS[s[0]].replace(/\{n\}/g, nn)) + '">' + esc(s[1]) + '</span>'; });
+    [['sw', 'HH/HL/LH/LL'], ['bos', 'BOS/CHoCH'], ['fvg', 'FVG'], ['ob', 'OB'], ['lq', 'Sweeps'], ['sr', 'S/R'], ['zz', 'ZigZag'], ['fib', 'Fib']].forEach(function (s) { if (IND[s[0]].on) chips += '<span class="chip" title="' + esc(STUDY_DEFS[s[0]].replace(/\{n\}/g, nn)) + '">' + esc(s[1]) + '</span>'; });
     if (chips) h += '<div class="dim">' + chips + '<span>untested · closed bars</span></div>';
     h += planLegend() + newsLegend(i);
     box.innerHTML = h;
@@ -313,7 +323,7 @@
         put('os' + o.ticket, lvl(o.sl), DOWN, 1, 'SL of order #' + o.ticket); put('ot' + o.ticket, lvl(o.tp), UP, 1, 'TP of order #' + o.ticket);
       });
     }
-    planLines(put);
+    planLines(put); fibLines(put);
     var t = ticketPreview();
     if (t) { put('te', t.entry, '#f8fafc', 4, 'ticket: ' + t.label, 2); put('tl', t.stoplimit, '#f8fafc', 1, 'ticket: limit'); put('ts', t.sl, DOWN, 4, 'ticket: SL', 2); put('tt', t.tp, UP, 4, 'ticket: TP', 2); }
     Object.keys(CH.lines).forEach(function (k) { if (!want[k]) { try { CH.candle.removePriceLine(CH.lines[k].l); } catch (e) {} delete CH.lines[k]; } });

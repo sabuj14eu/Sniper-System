@@ -154,7 +154,22 @@ with sl , tp and entry"; then for news circles. His words and the read-back are 
 - Dated contracts come from the broker's OWN list; "the 15th" as the day to prefer the next month is a rule of
   thumb. What his broker's list holds: NOT SEEN until U24's contract line is pasted.
 - News circles are drawn only for a server whose name starts with `ICMarkets` (the clock rule's own broker).
-- Update block: U24, tried on the stand-in, NOT handed (no merge word).
+- Merged on his word 21:06 UTC (pull request 241, `0090e61`); **on the box by U24 before 21:18 UTC**. His broker
+  lists 7682 names, `DXY_H7`, `DXY_Z6` and `VIX_F7` among them. The page in his browser: NOT SEEN.
+- His sample picture (big E / SL / TP tags, a shaded risk box, a trend badge, the previous day's high and low):
+  filed, NOT built; a small release of its own after he has seen the plan on his bars.
+
+## 6f. After 5.313 was on the box: his first confirmed order, and 5.314 (a DRAFT; filed 2026-12-30 21:47 UTC)
+
+- He saw the page of 5.313 ("yes all ok") and asked how to set SL and TP, for Fib, ZigZag, "elite wave", a click on
+  the news circle and Market Watch groups. Then he pasted a refused ticket and named the cause himself: **the ticket
+  said gold while the chart was on silver.** A fault of the page, reproduced, fixed in 5.314 (the ticket follows
+  the chart). Read the 5.314 entry of `docs/CHANGELOG.md`.
+- **30 Dec 21:37 UTC: his order #37 from the page was CONFIRMED by the broker** (BUY 0.01 XAGUSD, SL 38.000,
+  TP 43.000), seen in his paste of the page. It stands on 52901228, the v18 bot's DEMO account. R6 and R7 stay NOT RUN.
+- NOT built, said to him: an automatic Elliott wave count (no one rule gives one count); a rejection mark at
+  Support / Resistance (needs a written rule).
+- Update block: U25, tried on the stand-in, NOT handed (no merge word).
 
 ## 7. How he works (the short form; `docs/START_HERE.md` has his words)
 
