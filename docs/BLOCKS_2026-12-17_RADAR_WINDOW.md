@@ -3185,3 +3185,227 @@ for name, words in (("B", "the CONTROL: nothing waits on stdin"), ("A", "as the 
     print("      run %s %s after %.1f s with code %s; its last word: %s" % (name, how, time.time() - t0, code, last))
     print("      run %s RESULT: %s" % (name, "went through" if "END" in seen else "STOPPED after: " + last)); sys.stdout.flush()
 ```
+
+### His W-TT16 paste (Windows box, 30 Dec 2026 00:27:44 UTC) — WORD FOR WORD — THE CAUSE IS PROVEN
+
+His words before it: "we can not take this login information to our main terminal or main terminal only for
+analysis? so what is future plan? Maybe we making something twin?"
+
+```
+== W-TT16: a PROBE of this box's Python, to find where the worker stands still (starts two small Python programs of its own, each ended within 30 s; they import the MetaTrader5 package and ask it for a terminal at a path that does not exist; no MetaTrader is started, no account, no password, no platform; writes nothing, stops nothing but its own two programs) ==
+2026-12-30 00:27:44 UTC (this box)
+-- 1 the probe (its text is in the record of the repository, word for word) --
+   python 3.11.9 at C:\Program Files\Python311\python.exe
+   --- run B (the CONTROL: nothing waits on stdin) ---
+        0.2 s  no thread waits on stdin
+        0.9 s  numpy imported 2.4.4
+        0.9 s  MetaTrader5 imported 5.0.5735
+        0.9 s  initialize on a path that does not exist returned False (-10003, "IPC initialize failed, Process create failed 'C:\\SignalMeshTerminal\\accept\\no_such_copy\\terminal64.exe'")
+        0.9 s  END
+      run B ended by itself after 3.0 s with code 0; its last word: END
+      run B RESULT: went through
+   --- run A (as the worker: a thread waits on stdin while the packages are imported) ---
+        0.6 s  a thread now waits on stdin, as the worker's does
+Timeout (0:00:20)!
+Thread 0x000019cc (most recent call first):
+  File "C:\Program Files\Python311\Lib\threading.py", line 982 in run
+  File "C:\Program Files\Python311\Lib\threading.py", line 1045 in _bootstrap_inner
+  File "C:\Program Files\Python311\Lib\threading.py", line 1002 in _bootstrap
+
+Thread 0x00001bac (most recent call first):
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap_external>", line 1233 in create_module
+  File "<frozen importlib._bootstrap>", line 573 in module_from_spec
+  File "<frozen importlib._bootstrap>", line 676 in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 1147 in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 1176 in _find_and_load
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap>", line 1232 in _handle_fromlist
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\_core\multiarray.py", line 11 in <module>
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap_external>", line 940 in exec_module
+  File "<frozen importlib._bootstrap>", line 690 in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 1147 in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 1176 in _find_and_load
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap>", line 1232 in _handle_fromlist
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\_core\__init__.py", line 24 in <module>
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap_external>", line 940 in exec_module
+  File "<frozen importlib._bootstrap>", line 690 in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 1147 in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 1176 in _find_and_load
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap>", line 1126 in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 1176 in _find_and_load
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\__config__.py", line 4 in <module>
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap_external>", line 940 in exec_module
+  File "<frozen importlib._bootstrap>", line 690 in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 1147 in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 1176 in _find_and_load
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\__init__.py", line 125 in <module>
+  File "<frozen importlib._bootstrap>", line 241 in _call_with_frames_removed
+  File "<frozen importlib._bootstrap_external>", line 940 in exec_module
+  File "<frozen importlib._bootstrap>", line 690 in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 1147 in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 1176 in _find_and_load
+  File "<string>", line 13 in <module>
+      run A KILLED by this probe after 30 s (the probe's own child, nothing else) after 30.0 s with code 1; its last word: a thread now waits on stdin, as the worker's does
+      run A RESULT: STOPPED after: a thread now waits on stdin, as the worker's does
+   the probe ended with code 0
+-- 2 afterwards --
+   service processes: 1 supervisor, 1 worker (not touched)
+   terminals running: 4   from C:\SignalMeshTerminal: 0   folder accept\no_such_copy there: False
+== W-TT16 done ==
+```
+
+Read back — **THE CAUSE, PROVEN ON THE BOX:**
+- Run B (nothing waits on STDIN): numpy and MetaTrader5 load in 0.9 s; `initialize` on a path that does not exist
+  fails at once with -10003, as it must. Went through.
+- Run A (a thread waits on STDIN, as the worker's does): **it never gets past `import numpy`.** The stack: the main
+  thread stands in `create_module`, which is Python loading a compiled module (numpy's `_multiarray_umath`), called
+  from `numpy\_core\multiarray.py` line 11; the other thread stands in its read of STDIN. So a load of compiled
+  code waits for ever behind a read that is pending on the STDIN pipe. `import MetaTrader5` begins with numpy.
+- The worker in the service does exactly run A: `run_worker` starts `watch_stdin` (a thread in `sys.stdin.read()`)
+  and THEN imports MetaTrader5. Its log is empty because it never returned from that import. The acceptance tool
+  has no such thread, which is why W-TT11 passed and the service does not.
+- Also seen: even the stack printer's own exit did not end run A (the probe had to end it at 30 s). A worker in
+  this state cannot end itself.
+- **Why no test caught it:** every test of the service runs on Linux, where a pending read blocks nothing; the
+  README's list of things never tried on Windows named this thread (item 12).
+- **The fix, NOT made yet:** on Windows the worker must never wait in a read on STDIN. It ASKS about the pipe
+  twice a second (`PeekNamedPipe`: returns at once, leaves nothing pending) and stops when the pipe is closed.
+  Before it goes into a release it is tried on the box by block W-TT17: the same function, word for word.
+- Python on the box: 3.11.9, numpy 2.4.4, MetaTrader5 5.0.5735.
+
+His question, answered in the chat: the main Terminal is the analysis screen today; the Trading Terminal is one
+login service and one set of account data, not a second engine; the same account data CAN be shown in the main
+Terminal (the TRADE button of pull request 83 is the first link) and that is the recommended direction, his to
+decide, after the login works. NOT built.
+
+## BLOCK W-TT17 — Windows, A PROBE OF THE FIX (filed 2026-12-30 00:31 UTC; against his W-TT16 paste)
+
+One paste in the SECOND PowerShell window. It starts ONE child the way the service starts a worker (pipes on STDIN
+and STDOUT, one line sent first). The child runs the new watcher — the function `watch_supervisor` exactly as it
+is to go into `tt_bridge.py` — then imports numpy and MetaTrader5, asks for a terminal at a path that does not
+exist, says whether "stop" was seen while the pipe is still open (must be False), and says READY. Three seconds
+later the probe closes the pipe, as the supervisor does to stop a worker; the child must notice within about a
+second and end by itself. No MetaTrader is started, no account, no password, no call to the platform; nothing is
+written; the service and its standing worker are not touched.
+**Correct output:** the words after each step within about a second; `False (False is correct)`; `READY`; the
+pipe closed; `the closed pipe was noticed: True`; `noticed 0.x s after the pipe was closed`; `run C RESULT: THE
+FIX WORKS HERE`.
+**What it hides:** the probe travels compressed and coded inside the command (plain text in the next section);
+a path that does not exist does not exercise the real start of a terminal; it proves the watcher, not the whole
+worker (that is proven when the account shows its state).
+**Tried on a stand-in** (Linux, where the watcher takes its other branch, the read: went through, noticed at
+once). The Windows branch was run here with a stand-in for `PeekNamedPipe`: a closed pipe sets stop without an
+error; any other failure sets stop and reports; an open pipe does not set stop; STDIN is never read. The real
+`PeekNamedPipe` on a real pipe: NOT tried, that is what this block is for.
+
+```
+"== W-TT17: a PROBE of the FIX on this box's Python (starts one small Python program of its own, ended within 45 s; it imports the MetaTrader5 package and asks it for a terminal at a path that does not exist; no MetaTrader is started, no account, no password, no platform; writes nothing, stops nothing but its own program) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; '-- 1 the probe (its text is in the record of the repository, word for word) --'; python -c "import base64,zlib;exec(zlib.decompress(base64.b64decode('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')))"; '   the probe ended with code '+$LASTEXITCODE; '-- 2 afterwards --'; $root='c:\signalmeshterminal\'; $py=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes: '+@($py | Where-Object { $_.CommandLine -like '* run*' }).Count+' supervisor, '+@($py | Where-Object { $_.CommandLine -like '* worker *' }).Count+' worker (not touched)'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }).Count; "== W-TT17 done =="
+```
+
+### The probe of block W-TT17, word for word (what the coded text in its command holds, once decoded and unpacked)
+
+```python
+import subprocess, sys, threading, time
+CHILD = r'''
+from __future__ import annotations
+import os, sys, threading, faulthandler, time
+from typing import Any, Callable
+faulthandler.dump_traceback_later(20, exit=True, file=sys.stderr)
+def say(s):
+    sys.stdout.write(s + "\n"); sys.stdout.flush()
+sys.stdin.readline()
+PARENT_POLL_S = 0.5
+
+
+def _pipe_peek(stdin: Any) -> Callable[[], Any]:
+    """Ask Windows about the pipe WITHOUT reading it: PeekNamedPipe returns at once and leaves nothing pending."""
+    import _winapi
+    import msvcrt
+    handle = msvcrt.get_osfhandle(stdin.fileno())
+    return lambda: _winapi.PeekNamedPipe(handle, 0)
+
+
+def watch_supervisor(stop: threading.Event, stdin: Any, *, windows: bool | None = None,
+                     peek: Callable[[], Any] | None = None, poll_s: float = PARENT_POLL_S,
+                     on_error: Callable[[BaseException], None] | None = None) -> None:
+    """Set `stop` when the supervisor closes this worker's STDIN - or dies: the pipe closes by itself then, so a
+    worker never outlives the process that is responsible for it.
+
+    On Windows NO thread may wait in a read on STDIN. While a read is pending on that pipe, every other call on the
+    same handle waits behind it, and a package that sets up its own C runtime as it loads asks about the standard
+    handles: `import numpy` never returned (the Windows box, 30 Dec 2026: a worker alive for 15 minutes, its log
+    empty, MetaTrader never started). So Windows is ASKED about the pipe twice a second instead. A pipe that cannot
+    be asked about ends the worker: one that cannot see its supervisor go must not run.
+    """
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows:
+        try:
+            stdin.read()
+        except Exception:
+            pass
+        stop.set()
+        return
+    try:
+        if peek is None:
+            peek = _pipe_peek(stdin)
+        while not stop.is_set():
+            peek()
+            stop.wait(poll_s)
+    except BrokenPipeError:
+        pass                                    # the supervisor closed its end, or is gone
+    except Exception as exc:
+        if getattr(exc, "winerror", None) != 109 and on_error is not None:     # 109 = ERROR_BROKEN_PIPE
+            on_error(exc)
+    stop.set()
+
+stop = threading.Event()
+threading.Thread(target=watch_supervisor, args=(stop, sys.stdin), kwargs={"on_error": lambda e: say("WATCH ERROR " + type(e).__name__ + " winerror " + str(getattr(e, "winerror", None)))}, daemon=True).start()
+time.sleep(0.5)
+say("a thread now ASKS about stdin twice a second and reads nothing (the fix)")
+import numpy
+say("numpy imported " + numpy.__version__)
+import MetaTrader5 as mt5
+say("MetaTrader5 imported " + str(mt5.__version__))
+ok = mt5.initialize(path=sys.argv[1], portable=True, timeout=5000)
+say("initialize on a path that does not exist returned " + str(ok) + " " + str(mt5.last_error()))
+mt5.shutdown()
+say("stop seen while the supervisor's pipe is still open: " + str(stop.is_set()) + " (False is correct)")
+say("READY")
+got = stop.wait(12)
+faulthandler.cancel_dump_traceback_later()
+say("the closed pipe was noticed: " + str(got) + " (True is correct)")
+say("END")
+'''
+NOPATH = r"C:\SignalMeshTerminal\accept\no_such_copy\terminal64.exe"
+print("   python " + sys.version.split()[0] + " at " + sys.executable)
+print("   --- run C (the fix: the worker's thread asks about stdin and never reads it) ---"); sys.stdout.flush()
+p = subprocess.Popen([sys.executable, "-c", CHILD, NOPATH], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+t0 = time.time(); p.stdin.write("{}\n"); p.stdin.flush(); seen = []; closed = []
+def read():
+    for line in p.stdout:
+        w = line.strip(); seen.append(w); print("      %5.1f s  %s" % (time.time() - t0, w)); sys.stdout.flush()
+        if w == "READY":
+            time.sleep(3)
+            print("      %5.1f s  (the probe closes the pipe now, as the supervisor does to stop a worker)" % (time.time() - t0)); sys.stdout.flush()
+            closed.append(time.time()); p.stdin.close()
+        if w.startswith("the closed pipe was noticed") and closed:
+            print("      noticed %.1f s after the pipe was closed" % (time.time() - closed[0])); sys.stdout.flush()
+th = threading.Thread(target=read, daemon=True); th.start()
+try:
+    code = p.wait(timeout=45); how = "ended by itself"
+except subprocess.TimeoutExpired:
+    p.kill(); code = p.wait(); how = "KILLED by this probe after 45 s (the probe's own child, nothing else)"
+th.join(timeout=3)
+last = seen[-1] if seen else "nothing"
+print("      run C %s after %.1f s with code %s; its last word: %s" % (how, time.time() - t0, code, last))
+good = "END" in seen and any(w.startswith("the closed pipe was noticed: True") for w in seen) and any(w.startswith("stop seen while the supervisor's pipe is still open: False") for w in seen) and not any(w.startswith("WATCH ERROR") for w in seen)
+print("      run C RESULT: %s" % ("THE FIX WORKS HERE: went through, and the closed pipe was noticed" if good else "NOT GOOD: after: " + last)); sys.stdout.flush()
+```
+
