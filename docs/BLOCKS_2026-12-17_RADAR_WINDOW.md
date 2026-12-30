@@ -5268,3 +5268,29 @@ Read back:
      unedited list).
 - Full suite of 5.313: 3862 passed, 50 skipped, 0 failed (783 s, lockfile environment), commit `d55b952`.
 
+### His answer on 5.313, with a sample picture (30 Dec 2026; filed 2026-12-30 20:52 UTC) — WORD FOR WORD — the picture's extras: ASKED AS "IF YOU WANT", NOT BUILT
+
+```
+that is all good. sample addtional picture if you want to update then ok if not then give final update command for box sir
+```
+
+Read back:
+- "that is all good": his word on what 5.313 was said to be (he has NOT seen it on his own bars: it is on no box).
+- **He did not write the word "merge".** His rule is "Merge only when I say merge", so nothing was merged on this
+  message. He was handed S0 (read-only) and asked to write the word with the paste: no extra step for him, because
+  S0 of the same hour is needed before U24 in any case.
+- **The picture** (a TradingView chart of another indicator, a downtrend; small labels are hard to read and are
+  given as read): three big tags on the right edge, `SL 41.9467` (red), `E 40.4877` (orange), `TP1 38.5305` (green),
+  with a red shaded box between the entry and the stop; a badge `▼ DOWNTREND LH / LL`; marks `CHoCH ↓`, `BOS ↓`,
+  `OB`, "Liq Sweep Buy-Side", "Real Move Ride it!"; levels `R 43.01`, `R 42.96`, `S 41.47`, `PDH 42.96`,
+  `PDL 40.97`, and a ladder that reads like `R1 42.43`, `S1 40.45`, `S2 39.72`, `S3 38.48`; coloured columns
+  behind the bars (sessions, by their look); two moving-average lines.
+- **What 5.313 already draws of it:** the plan's entry, SL, TP1 and TP2 as lines with their prices on the axis;
+  BOS / CHoCH, sweeps, order blocks, swings, support / resistance (each a study in the Indicators menu).
+- **What it does not draw:** the three big coloured tags, the shaded risk box, a trend badge on the chart, the
+  previous day's high and low, the R1 / S1 ladder, session columns, a "Real Move" mark.
+- **Decision of this window, his to change:** 5.313 is NOT changed for the picture. It passed the full suite as it
+  is, and its plan has not yet been seen on his real bars; the look comes after that, as a small release of its own
+  (tags `E` / `SL` / `TP`, the shaded box, the trend badge, the previous day's high and low from the bars on the
+  chart). A "Real Move" mark and a pivot ladder need a written rule first: none is in this repository.
+
