@@ -29,8 +29,8 @@ A document says what was true when it was written: begin with the read-only bloc
 - **The page** shows balance, quotes, chart bars, and deals from 30 Dec on. The Market Watch follows the platform's
   assets by the broker's names (28 names; `USTEC` for `US100`). Five assets have no known name at this broker:
   DXY, US02Y, US10Y, UST10Y, VIX.
-- **Pull requests:** 237 (5.309) and 238 (5.310) merged on his word. **239 is a DRAFT, documents only** (the
-  record after 5.310 and this page); it waits for his "merge"; no box needs it.
+- **Pull requests:** 237 (5.309) and 238 (5.310) merged on his word. **239 (the record after 5.310, this
+  page, and 5.311) merged 17:20 UTC on his word "Merge 5.311"**; the box takes it by block U22 (section 6b).
 
 ## 3. What was SEEN, and what was NOT
 
@@ -99,15 +99,46 @@ NOT SEEN, and nobody may call it done:
   PATH with the real app on a sqlite file for U blocks; PowerShell 7 with made-up cmdlets (process list, fetch,
   scheduled task) for W-TT blocks. Each block's own section in the record says what was tried and what was not.
 
-## 6b. After this page was written, the same day: 5.311 (a DRAFT, the page only)
+## 6b. After this page was written, the same day: 5.311 (the page only; merged 17:20 UTC; on the box by U22 only)
 
 He sent a list (times, BOS / CHoCH, swings, gaps, sweeps, timeframes, live price), "here not show supoort registent
-indicator" and "screen sometime dancing", with a screenshot of the Trading Terminal page. Done in 5.311, not merged:
+indicator" and "screen sometime dancing", with a screenshot of the Trading Terminal page. Done in 5.311:
 the passing notices no longer push the page (reproduced in a browser, then 0 shifts); a Support / Resistance study;
 three clocks under the chart; the studies checked on real candles of another market (no repainting in 35,652 chart
 states). **TT-L2 (read-only) ran on his box at 17:05 UTC:** the broker's clock is UTC + 2 h (26 quotes; and 3992 of 3992
 bars equal the platform's candles at that shift only); timeframes agree, 1333 of 1333. Not seen: the live quote
 against MetaTrader's window; 5.311 on his box. CHANGELOG 5.311 says what the studies do not have.
+**Merged on his word "Merge 5.311" (pull request 239, merge `05114d5`). S0 of 17:23 UTC: branch right, head
+`45ee8f7`, 5.310, all Up, Traceback 0. Block U22 (in the blocks record, tried on a stand-in) updates the box: read
+its paste before calling 5.311 "on the box".**
+**U22 ran (his paste after 17:39 UTC): app and sweeper 5.311, head `05114d5`, the three page checks True, Traceback
+0. The build took fastapi 0.170.7 with starlette 1.11.2 (tested here: 0.170.3 with 1.7.0).**
+
+## 6c. Then: 5.312 (a DRAFT, the page only) — the phone
+
+His words with the U22 paste: "this terminal not good for mobile sir. not show like tradingview stule." On a phone
+the toolbar took the screen (chart 150 px high) and a position's Close button stood 500 px off the screen. 5.312: four
+views on a phone chosen by a bar at the bottom (watchlist, chart, trade, account); mode, link and EMERGENCY STOP on
+every view; positions and pending orders as cards with their buttons. A desktop is not changed. Tried in a browser on
+the stand-in only; his phone: NOT SEEN. Draft pull request 240; merge on his word, then S0 and an update block.
+
+## 6d. Then his seven points on 5.312 (still the draft, pull request 240)
+
+He asked for seven things "before merging". What is true of each is the table in CHANGELOG 5.312, section 9. Short:
+- **Done:** fastapi and starlette pinned, `requirements.lock` (40 packages, hashes), the image and CI install it, and
+  a test fails when the tests run on other versions (run the suite in an environment made from the lock: system
+  Python here is NOT that); the broker's bid and ask on Sell and Buy (dimmed with the word `stale` when old); every
+  list as cards on a phone; the stop is named E-STOP on a phone's top row (he asked about "ES").
+- **Simulated only:** the order workflows from the phone page, the safety controls on the four views, reconnection,
+  duplicates, position sync: the stand-in's made-up broker. The script is not in the repository (it needs the
+  stand-in); what it checked is in the blocks record.
+- **NOT done, and a window cannot do them:** his real Android Chrome and iPhone Safari (list P1 to P10 in the blocks
+  record), and orders on a real MetaTrader (R6: a demo account of its own).
+- **So his condition "if all ok then Merge" is NOT met.** Do not merge on that sentence. Block U23 is filed for the
+  day he says merge; S0 of the same hour comes first.
+- **Asked the same evening, NOT built, his word needed by name:** a written market reading in the main Terminal
+  (structure by timeframe, levels, two conditional set-ups, "wait for a 15-minute close above …" shown as a state).
+  No LLM may write it (law): fixed rules over numbers the Terminal already computes. Filed in the blocks record.
 
 ## 7. How he works (the short form; `docs/START_HERE.md` has his words)
 

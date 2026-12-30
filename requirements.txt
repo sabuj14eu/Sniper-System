@@ -1,4 +1,10 @@
-fastapi>=0.111
+# THE WEB FRAMEWORK IS PINNED (5.312, Shyam's word of 30 Dec 2026: "Production and test environments must use identical
+# versions"). Until then a build took the newest: the box ran fastapi 0.170.6 and then 0.170.7 while the tests here
+# ran 0.170.3. The versions the image installs are in requirements.lock (every package, with hashes); this file says
+# what the application asks for. To move a version: change it here, run `uv pip compile` as the first lines of
+# requirements.lock say, run the WHOLE suite in an environment made from the lock, and only then build.
+fastapi==0.170.7
+starlette==1.11.2
 uvicorn[standard]>=0.30
 sqlalchemy>=2.0
 jinja2>=3.1

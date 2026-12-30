@@ -1,8 +1,132 @@
+## 5.312 — TRADING TERMINAL page on a phone (one view at a time · every list as cards · the broker's bid and ask on Sell and Buy · E-STOP) · THE IMAGE INSTALLS A LOCKFILE: fastapi and starlette pinned (30 Dec 2026)
+
+**MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting, no switch, no route. **No file of the Windows
+box changes** (the five served files keep their sha256). No order code is touched: four template files of the page
+(`terminal.html`, `_tt_core.js`, `_tt_panels.js`, `_tt_tabs.js`) and two new test files.
+**THE BUILD CHANGES (section 8):** the image installs `requirements.lock` (40 packages, each at one version, with
+hashes) and no longer "the newest of today". An update of the box is still: backup → build → restart → read the logs
+(block U23). When pip refuses the lock, the build fails and the block starts nothing: what runs keeps running.
+**A DRAFT when this was written: not merged, not on any box.**
+
+**His words, 30 Dec 2026, with the U22 paste:** "this terminal not good for mobile sir. not show like tradingview
+stule." Read as the Trading Terminal page on his phone, and as an order to make it usable there (his to take back).
+
+**What was wrong, measured in a browser on the stand-in before anything was changed (made-up broker):**
+- 390 x 664 (a phone, upright): the toolbar 184 px high, the chart 150 px. 360 x 740: toolbar 231 px, chart 152 px.
+- 750 x 342 (the same phone on its side): the chart began 91 px above the bottom edge of the screen.
+- An open position's buttons (SL / TP, Close, Partial) began 888 px from the left of a 390 px screen: the way out
+  was on the page and out of sight.
+
+**1. One view at a time.** On a phone a bar at the bottom chooses what the screen shows: **Watchlist · Chart · Trade ·
+Account**. The script sets `data-mv` on the body; the style sheet shows and hides. Nothing is made or removed: every
+control of the page is on one of the four views.
+- **Chart:** symbol, timeframes, indicators, drawing tools in one row that scrolls sideways; one line of account
+  figures (equity, floating P/L, today's P/L first); the chart; Sell · Buy · New Order above the bar.
+- **Watchlist:** Market Watch over the whole screen; a tap on a symbol brings the chart with it.
+- **Trade:** the panel that was at the bottom (positions, pending orders, history, deals, journal, orders sent),
+  over the whole screen. Its tab carries the count of open positions and pending orders ("—" while NOT KNOWN).
+- **Account:** the account chooser, ALGO with its sentence, every account figure, the statistics, the links.
+- **On EVERY view:** what the broker says the account is (DEMO), the link to the broker (LIVE / STALE), and
+  EMERGENCY STOP. The statistics line stays too: the passing notices of 5.311 are drawn on it.
+- **Measured after, same screens:** chart 363 px (was 150) with both stand-in notices on the screen, 400 px with
+  one; on its side 192 to 216 px. His box draws neither of those two notices today, so his chart is taller still.
+
+**2. A phone on its side** has no height to give away: the two toolbar rows become one, the bar and the three trade
+buttons share one row at the bottom, the account line is left off the chart (it is on Account).
+
+**3. Positions and pending orders are cards on a phone.** Every column of the table is on the card under its own
+name; SL / TP · Close · Partial (and Modify · Cancel) are buttons across the card's foot. They are the page's own
+buttons, unchanged: a card is the same table row, drawn by the style sheet. (The other lists: section 6.)
+
+**4. "A phone"** is one rule now, in the style sheet and in the script alike: a screen up to 899 px wide, OR a touch
+screen up to 520 px high (a large phone on its side is wider than 899 px and was given the desktop page).
+
+**A desktop is not changed.** Every rule of 5.312 sits inside the phone's media rule and needs `data-mv`, which the
+script removes when the screen is not a phone (a test holds both). The only things a desktop page gains are an
+attribute on each table cell and a class on each table; no rule reads them there.
+
+**Tried, in a real browser (Chromium) on the stand-in (the real app, the real service, a made-up broker):** three
+phone screens; each view; a symbol picked from the watchlist (the chart came with it); a timeframe; the Indicators
+menu; the order ticket; a made-up market order and a made-up pending order placed FROM the phone page (the stand-in's
+own switch, its own database) to see the cards; Close opened its dialog from the card; the phone turned on its side
+and back; the chart's zoom was the same after a visit to the other views; a desktop screen (table rows, no bar).
+0 console errors. **NOT tried: his phone, Safari on an iPhone, a real broker.** A phone browser can keep the old
+page until it is reloaded.
+**After the first draft, the same day, his seven points** ("Please complete these tasks before merging: 1. Pin
+FastAPI and Starlette … 7. Verify reconnection, duplicate-order prevention and position-state synchronization. Also
+EMERGENCY STOP- sort name ES what you think sir."; whole in the blocks record):
+
+**5. The broker's BID is on Sell and its ASK on Buy, the spread between them** (his point 3). They are the quote of
+the chart's symbol as the service reported it: the same figures as its Market Watch row; nothing is worked out or
+filled in here. **An old price is never shown as the price of now** (Freshness Law): when the quote is older than the
+account's own limit, when its age is not known, or when the link is not LIVE, both prices are dimmed and the place of
+the spread says `stale` with the age (the quote's own age plus the time since the service last reported). No quote:
+a dash and `no quote`. A spread that was not reported is a dash. The digits have fixed room, so a moving price moves
+nothing. The buttons still only OPEN the ticket: a price on a button sends nothing.
+
+**6. Every list of the panel is cards on a phone** (his point 4): Order History, Deals, Account History, Exposure,
+Journal, Orders sent: three figures to a line under their column's name, a sentence (detail) across the card. No
+figure is cut short: a value that does not fit goes on to the next line. No column is hidden. Measured on the
+stand-in: none of the six lists scrolls sideways at 390, 412, 750 and 863 px, and no figure is off the screen.
+
+**7. The emergency stop's short name** (his question: "ES"?). The phone's top row says **E-STOP**; the Account view,
+a desktop, the question that confirms it and the red banner say EMERGENCY STOP in full. Not "ES": two letters do not
+say what the button does, and ES is what traders call a futures contract. His to change: one word in `emgName`.
+
+**8. Pinned** (his point 1). `requirements.txt` said `fastapi>=0.111`: each build took the newest of that day
+(0.170.6 on 29 Dec, 0.170.7 with starlette 1.11.2 on 30 Dec) while the tests ran 0.170.3 with starlette 1.7.0. Now:
+- `requirements.txt`: `fastapi==0.170.7`, `starlette==1.11.2` — the versions his box's build of 30 Dec took and runs.
+- `requirements.lock` (new): every package the image installs, 40 of them, each at one version with its hashes, made
+  by `uv pip compile` for Python 3.12 on Linux x86_64. Never edited by hand; its head says how it is made again.
+- `Dockerfile`: `pip install --require-hashes -r requirements.lock`. The four services of the platform (app, sweeper,
+  stockhunter, cryptohunter) are built from it. CI and the README install the lock too.
+- `tests/test_pinned_build_5312.py` FAILS when the process running the tests has any package of the lock at another
+  version, or a package the image does not have. On the environment the suite ran in until today it names 20 that
+  differ. So a green suite is a suite on the build's own versions.
+- **The complete suite on the lock** (Python 3.12.3, an environment made by `uv` from the lock): first run 3814
+  passed, 50 skipped, 2 failed: the two were this release's own phone tests, reading the page while points 3 and 4
+  were being written into it; no other test noticed the move from starlette 1.7.0 to 1.11.2. Plain
+  `pip 24.0 --require-hashes` installed exactly the 40 as well.
+- **NOT pinned, said plainly:** the image's Python patch level and operating system (`python:3.12-slim` moves), the
+  postgres / redis / caddy images, the research image (`Dockerfile.turning_point` takes the two pins through
+  `requirements.txt`, the rest is open), the Windows service's own short list. A warning the new starlette prints
+  in the tests and nothing acts on: "Using `httpx` with `starlette.testclient` is deprecated".
+- **A real image was built from this Dockerfile in the window** (a container engine was started here; the base
+  `python:3.12-slim`, digest `sha256:df5f432e…`, was given this sandbox's proxy certificate and nothing else): pip
+  25.0.1 took the lock with `--require-hashes`. Inside the image: app 5.312, Python 3.12.16, fastapi 0.170.7,
+  starlette 1.11.2, 40 of 40 packages equal the lock, and beside the lock only `pip`.
+  The complete suite was then run INSIDE that image (the tree mounted into it; the image has no node, so the tests
+  that run the page's JavaScript skip there). Its count, and the count of the run on the finished tree in the
+  environment made from the lock, are in the commit message and in pull request 240.
+- NOT tried: his box's own docker, compose and Postgres: the first is U23. To move a version later: change
+  `requirements.txt`, make the lock again, run the suite on it.
+
+**9. His seven points, each with what is true of it**
+| # | His point | State |
+|---|---|---|
+| 1 | Pin, lockfile, the complete suite | DONE (section 8); a real image was built from the lock here and the suite run inside it. His box's own build: U23. |
+| 2 | Real Android Chrome and iPhone Safari, upright and on the side | **NOT DONE and cannot be done from this window:** it has one browser engine (Chromium) and no phone. "iPhone 13" and "Pixel 7" below are Chromium given those screens and touch: NOT Safari, NOT Android Chrome. The list he walks on his two phones is in the blocks record (P1 to P10). |
+| 3 | Bid and ask on Sell and Buy, with the spread | DONE (section 5). |
+| 4 | History and Deals on a phone | DONE, all six lists (section 6). |
+| 5 | Broker-connected order workflows | **SIMULATED ONLY.** From the phone page on the stand-in (real app, real service, MADE-UP broker): new market order, new pending order, modify SL / TP, modify a pending order's price, cancel, close, partial close: each confirmed by the made-up broker, on four screens. **On a real MetaTrader: NOT RUN.** That is R6: a demo account of its own (52901228 is the v18 bot's, and `--orders` is never run on a bot's account). |
+| 6 | DEMO / LIVE, EMERGENCY STOP, the switches, on all four views | Shown on the stand-in, four screens: DEMO, the link and the stop are on the screen and can be pressed on every view; with the stop ON the red banner is on every view, Sell / Buy / New Order are greyed, the SERVER refuses a new order sent past the page, and Close still closes; with the order-sending switch OFF (the stand-in's own) the notice is on every view and the server stores nothing. NOT shown: an account the broker calls REAL on these views (the stand-in has none; the refusal itself is held by the tests of 5.306). |
+| 7 | Reconnection, duplicates, position sync | Shown on the stand-in: the button pressed three times in one instant made ONE order; the same request sent again with the same client id returned the first order and placed nothing; a position opened from another screen was a card here 0.3 s later and left 2 s after it was closed there; the service stopped → STALE after 11 s, prices dimmed, a new order refused ("never delivered late"), nothing on the chart view moved; started again → LIVE with no reload. **Weak, named:** the made-up broker keeps its positions in memory, so after its restart "the cards equal the broker's list" compared nothing with nothing. Real MetaTrader: NOT RUN (R6). |
+
+58 checks on each of four screens (390 x 664, 412 x 839, 750 x 342, 863 x 360), 0 failed, 0 console errors. Two
+slips of the check itself were corrected on the way and are in the blocks record.
+**Still not done:** the three clocks under the chart take two lines on a phone; the header "ASK SPRD" of the
+watchlist touches on a narrow screen.
+
+**Tests:** `tests/test_tt_phone_5312.py`, 11 tests (the freshness of the prices on the buttons and the stop's name
+are run by node); `tests/test_pinned_build_5312.py`, 8 tests.
+
 ## 5.311 — TRADING TERMINAL, the page only: the screen no longer jumps, Support / Resistance, three clocks under the chart; the structure studies checked on real candles (30 Dec 2026)
 
 **MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting, no switch. **No file of the Windows box
 changes** (the five served files keep their sha256). No order code is touched: four template files of the page and
 one new test file. **A DRAFT when this was written: not merged, not on any box.**
+**Merged 30 Dec 2026 17:20 UTC on his word "Merge 5.311" (pull request 239, merge `05114d5`). On the box: by block
+U22 only; read its paste.**
 
 His words (30 Dec 2026, with a screenshot of the page): verify broker time, browser time, candle timestamps and the
 latest closed bar; BOS / CHoCH, swings without repainting, FVG, liquidity sweeps, the chart when switching

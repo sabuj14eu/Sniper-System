@@ -6,7 +6,10 @@
   var UP = '#26a69a', DOWN = '#ef5350', BLUE = '#5b9cf6', AMBER = '#eab308', GREY = '#6b7280', VIOLET = '#a78bfa';
   var TFS = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1'], TF_SEC = {M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H4: 14400, D1: 86400, W1: 604800};
   var FINAL = {CONFIRMED: 1, PARTIAL: 1, REJECTED: 1, REFUSED: 1, EXPIRED: 1, NOT_EXECUTED: 1};
-  var wide = window.matchMedia('(min-width: 900px)');
+  // 5.312: "a phone" is a narrow screen OR a touch screen with no height (a phone on its side); the style sheet uses the same rule
+  var PHONE = window.matchMedia('(max-width: 899px), (max-height: 520px) and (pointer: coarse)');
+  var wide = {addEventListener: function (t, f) { if (PHONE.addEventListener) PHONE.addEventListener(t, f); }};
+  Object.defineProperty(wide, 'matches', {get: function () { return !PHONE.matches; }});
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }

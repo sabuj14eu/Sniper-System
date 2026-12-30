@@ -54,7 +54,9 @@
     $('mw-toggle').addEventListener('click', function () { mwShow($('mw').classList.contains('shut')); });
     $('mw-close').addEventListener('click', function () { mwShow(false); });
     if (!wide.matches || !UI.mw) $('mw').classList.add('shut');
-    if (wide.addEventListener) wide.addEventListener('change', function () { $('mw').classList.toggle('shut', !wide.matches || !UI.mw); });
+    if (wide.addEventListener) wide.addEventListener('change', function () { $('mw').classList.toggle('shut', !wide.matches || !UI.mw); mview('chart'); });
+    Array.prototype.forEach.call($('mnav').children, function (b) { b.addEventListener('click', function () { mview(b.getAttribute('data-mv')); }); });
+    mview('chart');
     // the chart symbol popover
     var find = symSearcher(function (list, q, err) { symList(list, q, err); });
     $('sym-btn').addEventListener('click', function () { if (popOpen('pop-sym', $('sym-btn'))) { $('sym-q').value = ''; symList(null, ''); if (wide.matches) $('sym-q').focus(); } });
@@ -83,6 +85,18 @@
   }
   function toast(text) { var d = dlgOpen('Not done'); d.body.appendChild(el('p', null, text)); d.foot.appendChild(btn('Close', 'submit', function () { dlgClose(); })); d.foot.firstChild.focus(); }
   function mwShow(on) { $('mw').classList.toggle('shut', !on); if (wide.matches) { UI.mw = on; keepUI(); } }
+  // 5.312: the button's name. A phone's top row has no room for the two words, so it says E-STOP there (the engineer's word for an
+  // emergency stop); the Account view and a desktop say it in full, and so do the confirmation and the red banner.
+  function emgName(on) { var short = !wide.matches && document.body.getAttribute('data-mv') !== 'acct'; return short ? (on ? 'E-STOP IS ON' : 'E-STOP') : (on ? 'EMERGENCY STOP IS ON' : 'EMERGENCY STOP'); }
+  // 5.312: on a phone the screen shows ONE of four views. It only shows and hides: no control is made or removed here.
+  function mview(v) {
+    var b = document.body;
+    if (wide.matches) { b.removeAttribute('data-mv'); return; }
+    if (['watch', 'chart', 'trade', 'acct'].indexOf(v) < 0) v = 'chart';
+    b.setAttribute('data-mv', v); popsClose();
+    Array.prototype.forEach.call($('mnav').children, function (x) { var on = x.getAttribute('data-mv') === v; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    var eb = $('emg-btn'); if (eb) setText(eb, emgName(eb.classList.contains('is-on')));
+  }
   function symList(found, q, err) {
     var box = $('sym-list'); box.textContent = '';
     var list = found || ((ST && ST.watch) || []);
@@ -122,8 +136,18 @@
     // trading buttons: greyed with the reason when an order cannot be sent; the ticket still opens to show the calculation
     var why = whyNot(true);
     ['q-buy', 'q-sell', 'q-new'].forEach(function (id) { var b = $(id); b.classList.toggle('muted', !!why); b.title = why ? 'Cannot be sent now: ' + why + ' (the ticket still opens to show the calculation)' : 'open the order ticket'; });
+    // 5.312: the broker's own bid and ask of the chart's symbol on Sell and Buy, and the spread between them. A quote that is old,
+    // whose age is not known, or a link that is not LIVE, is drawn dim WITH THE WORD: a price of before must not look like the price of now.
+    var q = quote(CH.sym), qd = digitsOf(CH.sym), qmax = ST && ST.risk ? ST.risk.max_quote_age_s : null;
+    // a quote's age is as of the service's last report: while the link is not live, the time since that report is added to it
+    var qlate = ST && !linkLive() && isNum(ST.quotes_age_s) ? ST.quotes_age_s + (POLL.okAt != null ? (now() - POLL.okAt) / 1000 : 0) : 0;
+    var qage = q && isNum(q.age_s) ? q.age_s + qlate : null;
+    var qold = !!q && (!linkLive() || qage === null || (isNum(qmax) && qage > qmax)), sp = $('q-spr');
+    setText($('q-sell-px'), q ? fPrice(q.bid, qd) : '—'); setText($('q-buy-px'), q ? fPrice(q.ask, qd) : '—');
+    $('q-sell-px').classList.toggle('old', qold); $('q-buy-px').classList.toggle('old', qold);
+    setText(sp, !ST ? '' : !q ? 'no quote' : qold ? (qage !== null ? 'stale ' + fAge(qage) : 'age —') : isNum(q.spread_points) ? fInt(q.spread_points) + ' pts' : '— pts'); setCls(sp, 'fine' + (ST && (!q || qold) ? ' amber' : ''));
     var eb = $('emg-btn'), es = !!(a && a.emergency_stop);
-    setText(eb, es ? (wide.matches ? 'EMERGENCY STOP IS ON' : 'STOP IS ON') : 'EMERGENCY STOP'); eb.title = es ? 'The emergency stop is ON. Press to release it.' : 'Blocks every NEW order on this account. It closes nothing and cancels nothing.'; eb.classList.toggle('is-on', es); eb.disabled = !ST || na;
+    setText(eb, emgName(es)); eb.setAttribute('aria-label', es ? 'EMERGENCY STOP IS ON' : 'EMERGENCY STOP'); eb.title = es ? 'The emergency stop is ON. Press to release it.' : 'Blocks every NEW order on this account. It closes nothing and cancels nothing.'; eb.classList.toggle('is-on', es); eb.disabled = !ST || na;
     // banners
     $('b-emg').classList.toggle('hide', !es); setText($('b-emg-why'), es && a.emergency_reason ? 'Reason given: ' + a.emergency_reason : '');
     $('b-sim').classList.toggle('hide', !(f.simulated || (a && a.simulated)));
@@ -194,7 +218,7 @@
         r.age.appendChild(r.dot); r.age.appendChild(r.at);
         [r.name, r.bid, r.ask, r.sp, r.age, x].forEach(function (c) { r.el.appendChild(c); });
         r.el.tabIndex = 0; r.el.title = 'click: chart ' + sym + ' · double-click: order ticket';
-        r.el.addEventListener('click', function () { if (CH.sym !== sym) setSymbol(sym); if (!wide.matches) mwShow(false); });
+        r.el.addEventListener('click', function () { if (CH.sym !== sym) setSymbol(sym); if (!wide.matches) { mwShow(false); mview('chart'); } });
         r.el.addEventListener('dblclick', function () { ticketOpen({symbol: sym, type: 'MARKET'}); });
         r.el.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === r.el) setSymbol(sym); });
       }

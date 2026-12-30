@@ -17,7 +17,7 @@
         var k = String(keyFn(r, idx)), o = rows[k]; seen[k] = 1;
         if (!o) {
           o = rows[k] = {tr: el('tr'), tds: [], row: r};
-          cols.forEach(function (c) { var td = el('td', (c.l ? 'l ' : '') + (c.cls || '')); if (c.make) c.make(td, function () { return o.row; }); o.tr.appendChild(td); o.tds.push(td); });
+          cols.forEach(function (c) { var td = el('td', (c.l ? 'l ' : '') + (c.cls || '')); td.setAttribute('data-h', c.h); if (c.make) c.make(td, function () { return o.row; }); o.tr.appendChild(td); o.tds.push(td); });   // data-h: the phone draws a row as a card and names each figure by its column
         }
         o.row = r;
         cols.forEach(function (c, i) {
@@ -107,7 +107,7 @@
     var body = $('tabbody'), bar = $('tabbar'); body.textContent = ''; bar.textContent = ''; TB.bar = {}; TB.totals = null; body.scrollTop = 0;
     if (TB.hist[k]) TB.hist[k].drawn = false;                          // a new table: what was read before is drawn into it again
     TB.table = makeTable(COLS[k], k === 'pos' || k === 'ord' ? function (r) { return r.ticket; } : k === 'cmd' ? function (r) { return r.id; } : function (r, i) { return i; });
-    body.appendChild(TB.table.el);
+    TB.table.el.className = 'tb-' + k; body.appendChild(TB.table.el);
     TB.bar.info = el('span', 'fine'); bar.appendChild(TB.bar.info);
     if (k === 'pos' || k === 'ord') {
       bar.appendChild(el('span', 'sp'));
@@ -138,6 +138,7 @@
   function tabsRender() {
     var k = TB.cur, a = acct(), pos = ST ? ST.positions : null, ord = ST ? ST.orders : null, cmds = (ST && ST.commands) || [];
     setText(TB.cnt.pos, Array.isArray(pos) ? String(pos.length) : '—'); setText(TB.cnt.ord, Array.isArray(ord) ? String(ord.length) : '—');
+    var open = Array.isArray(pos) && Array.isArray(ord) ? pos.length + ord.length : null; setText($('mnav-n'), open === null ? '—' : open ? String(open) : '');   // the phone's Trade tab: open positions + pending orders
     var waiting = cmds.filter(function (c) { return !FINAL[c.status]; }).length; setText(TB.cnt.cmd, waiting ? waiting + ' not settled' : '');
     var since = ST && POLL.okAt != null ? (now() - POLL.okAt) / 1000 : 0, live = a && a.link === 'LIVE' && !noAnswer();
     function asOf(what, age) { return !ST ? '' : !isNum(age) ? what + ': the time of this list is not known' : (age + since > 10 || !live) ? what + ' as of ' + fAge(age + since) + ' ago' : ''; }
