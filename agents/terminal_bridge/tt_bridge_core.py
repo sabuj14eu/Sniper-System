@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 FAST_S = 1.0                 # state cadence while a browser is looking (the reply says `fast`)
 SLOW_S = 4.0                 # state cadence otherwise. It MUST stay under half of the platform's "LIVE" window (10 s):
@@ -439,9 +439,15 @@ class Worker:
                     pass
 
     def _safe(self, name: str, *args: Any, **kwargs: Any) -> Any:
-        """Call one MetaTrader read. A read that raises is a read that failed: None, never a default."""
+        """Call one MetaTrader read. A read that raises is a read that failed: None, never a default.
+
+        No keywords dictionary is handed over when there are no named arguments (5.310): the package's `order_check`
+        and `order_send` take the request unnamed OR by names, and answer (-2, 'Unnamed arguments not allowed') to an
+        unnamed request that comes with a keywords dictionary, an EMPTY one too. `fn(*args, **{})` hands one over.
+        """
         try:
-            return getattr(self.mt5, name)(*args, **kwargs)
+            fn = getattr(self.mt5, name)
+            return fn(*args, **kwargs) if kwargs else fn(*args)
         except Exception as exc:
             self.log.warning("account %s: %s raised %s", self.account_id, name, type(exc).__name__)
             return None

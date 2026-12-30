@@ -26,7 +26,7 @@ from app.deps import current_user
 from app.models.tt import TTAccount, TTBars, TTBridge, TTCommand, TTState, TTStrategy
 from app.models.user import User
 from app.services.audit import audit
-from app.services.tt import algo, bridge_door, core, history, orders, risk as risk_mod
+from app.services.tt import algo, bridge_door, core, history, orders, risk as risk_mod, watch as watch_mod
 from app.templating import templates
 from app.version import VERSION
 
@@ -151,7 +151,8 @@ def state_json(request: Request, user: User = Depends(current_user), db: Session
             # with no margin there is no level, so none is given and the page draws "—".
             info["margin_level"] = None
         info["age_s"] = core.age_s(st.account_at, now)
-    watch = list(acc.watch or core.DEFAULT_WATCH)
+    seen = watch_mod.watch_for(db, acc, st)                      # 5.310: by the broker's names (`tt/watch.py`)
+    watch = list(seen["watch"])
     quotes = {}
     specs = (st.symbols or {}) if st else {}
     for sym, q in ((st.quotes or {}) if st else {}).items():
@@ -164,6 +165,7 @@ def state_json(request: Request, user: User = Depends(current_user), db: Session
         "positions": st.positions if st else None, "positions_age_s": core.age_s(st.positions_at, now) if st else None,
         "orders": st.orders if st else None, "orders_age_s": core.age_s(st.orders_at, now) if st else None,
         "quotes": quotes, "quotes_age_s": core.age_s(st.quotes_at, now) if st else None, "symbols": specs, "watch": watch,
+        "watch_auto": seen["auto"], "watch_not_offered": seen["not_offered"],
         "all_symbols_n": len(st.all_symbols) if st and st.all_symbols else None, "server_now": st.server_now if st else None,
         "commands": [core.command_dict(c, names) for c in cmds], "risk": risk_mod.settings(acc.risk),
     })

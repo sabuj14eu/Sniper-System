@@ -1,3 +1,67 @@
+## 5.310 — TRADING TERMINAL: the first order on a real MetaTrader was refused by the check itself, fixed (the Windows service); the Market Watch speaks the broker's names (30 Dec 2026)
+
+**MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting, no switch. **ONE file of the Windows box
+changes:** `tt_bridge_core.py` (now `VERSION = "1.0.1"`, sha256 `024bb9ae973f…`); the other four keep their sha256
+(`tt_bridge.py` `01aad078bee7…`). The box takes it from `/downloads/` with block W-TT21, after the Linux box runs
+5.310. **A DRAFT when this was written: not merged, not on any box.**
+
+### 1. An order could not pass the service's own check (order code: `agents/terminal_bridge/tt_bridge_core.py`)
+
+**SYMPTOM** (30 Dec 2026, account 52901228, the first order ever tried from the page on a real MetaTrader; he had
+switched order sending ON himself): `NOT EXECUTED · guard ORDER_CHECK · order_check gave no answer: (-2, 'Unnamed
+arguments not allowed') (order #2)`. Nothing was placed.
+**ROOT CAUSE**, read from MetaTrader's own program file (`_core.cp311-win_amd64.pyd` of package 5.0.6231, taken
+from PyPI and read, never run): `order_check` and `order_send` take the request EITHER as the one unnamed argument
+OR as named arguments. Handed a keywords dictionary together with the unnamed request they answer exactly that
+text and check nothing; an EMPTY dictionary is still a dictionary. `Worker._safe` called every read as
+`fn(*args, **kwargs)`, and for a built-in function of that kind Python hands the empty dictionary over (tried here
+on a real built-in: `f(req)` hands none, `f(*args, **{})` hands one).
+**AFFECTED:** every order check since 5.306: an open or a pending order was always refused; a close, cancel or
+modify was sent all the same (there the check is a note, never a gate) with a false note. `order_send` was called
+directly and was not affected. The other reads through `_safe` pass no request and are not affected (seen: quotes,
+positions, bars and history arrive).
+**WHY THE TESTS MISSED IT:** the made-up MetaTrader is written in Python, and a Python function cannot tell
+`f(x)` from `f(x, **{})`. R6 (`--orders` on a demo account of its own) would have met it and was NOT RUN.
+**FIX:** `_safe` hands over no keywords dictionary when there are no named arguments. One line of behaviour.
+**PROOF:** `tests/test_tt_bridge_5306.py`, three tests; the stand-in there is a REAL built-in function that refuses
+as the package does. Before the fix the order test failed with his exact words; after it the order reaches the
+made-up broker. **NOT SEEN: an order passing the check on his MetaTrader.** What the broker answers after the check
+(filling mode, stops, volume) has never been seen either: R6 is still NOT RUN.
+**RISK:** with order sending ON, the next order from the page goes to the broker. The account is DEMO and it is the
+v18 bot's own account.
+
+### 2. The Market Watch: the broker's names (US100 is USTEC), and the platform's assets by themselves (the platform only)
+
+**What was seen (30 Dec 2026, the first account through the service).** Eight of the nine default rows of the Market
+Watch had quotes; `US100` stood with dashes, because IC Markets names that index `USTEC` (known since the first real
+login, W-TT11; his word then: do not touch it). His word now: "if you update USTEC then can update. before i think
+automatic come all signalmash asset here."
+
+**What changes** (`app/services/tt/watch.py`, new; used by the service's door and by the page's state):
+- **The Market Watch speaks the broker's names.** A watched name the broker does not offer is replaced by the
+  broker's own name for the same asset, when one is known here and the broker's own symbol list (reported by the
+  service at each login) holds it. `US100` becomes `USTEC`. A name the broker offers is never replaced; a name with
+  no match stays and shows that it has no quote. The names come from `webhooks.SYMBOL_ALIASES` read backwards:
+  no second list.
+- **A list nobody has edited follows the platform:** the old nine, then every asset the platform holds candles for
+  (`desk.tracked_symbols`), each by the broker's name, 32 at most (the page stores up to 40, so a symbol can
+  still be added). An asset this broker offers under no known name
+  is not quoted and is NAMED under the list ("Not offered here under a known name: ..."), never dropped in silence.
+  The first × or added symbol stores the list as it then stands; from there it is the user's and is not added to.
+- Before the broker has said what it offers, the list goes out as stored.
+- The platform's asset list is read once in ten minutes, through a session of its own (a read that fails must not
+  spoil the service's state push), and after a failed read again in one minute, not every second.
+
+**What it is not.** No order code: it decides which names are quoted and shown. An order names the symbol of the
+row it was opened from, which is now the broker's name. Order sending stays OFF.
+
+**Proof.** `tests/test_tt_watch_5310.py`, 16 tests, written first (the file could not be collected), then passing
+(one more guard caught the first draft: it imported the module that reads the live chart feed; it no longer does):
+the names; a stored list; nothing changed before the broker's list is known; the automatic list and what it names
+as not offered; an edited list kept exactly; the cap; the ten-minute read; through the service's door and the page's
+state. **NOT SEEN: the page on his account.** Which platform assets IC Markets offers under a known name is known
+only when 5.310 runs on the box.
+
 ## 5.309 — TRADING TERMINAL, the Windows service only: its worker stood still for ever before MetaTrader was started (30 Dec 2026) · no page, no table, no switch changes
 
 **MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting. One file of `agents/terminal_bridge/` changes,

@@ -174,6 +174,12 @@
       MW.none = el('div', 'fine'); MW.none.style.padding = '10px 8px'; box.appendChild(MW.none);
     }
     setText(MW.none, !ST ? (POLL.fails ? 'not read yet' : 'reading…') : list.length ? '' : 'Market Watch is empty. Add a symbol below.'); MW.none.classList.toggle('hide', !!(ST && list.length));
+    // 5.310: a list nobody edited follows the platform's assets by the broker's names; an asset with no name here is NAMED.
+    var note = $('mw-note'), gone = (ST && ST.watch_not_offered) || [];
+    if (note) {
+      setText(note, ST && ST.watch_auto ? 'SignalMesh assets, by this broker\u2019s names.' + (gone.length ? ' Not offered here under a known name: ' + gone.join(', ') + '.' : '') : '');
+      note.classList.toggle('hide', !(ST && ST.watch_auto));
+    }
     var qa = ST && isNum(ST.quotes_age_s) ? ST.quotes_age_s : null;
     setText($('mw-as'), ST && qa != null && (qa > 5 || !linkLive()) ? 'quotes as of ' + fAge(qa + (POLL.okAt != null ? (now() - POLL.okAt) / 1000 : 0)) + ' ago' : '');
     box.classList.toggle('asof', !!ST && !linkLive());                 // not live: the quotes are dimmed, with their age in the head

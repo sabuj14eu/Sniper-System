@@ -90,7 +90,10 @@ Reply:
 ```
 
 - `desired` not `connected`, or a `cred_revision` other than the worker's own: the worker logs out and ends.
-- `watch`: the symbols to quote (and to send `symbols` rules for). `chart`: the one chart a browser is looking at.
+- `watch`: the symbols to quote (and to send `symbols` rules for). Since 5.310 they are the BROKER'S names: a
+  stored name the broker does not offer is replaced by the broker's own name for the same asset when
+  `all_symbols` holds one (`US100` -> `USTEC`), and a list nobody edited is the old default plus the platform's
+  assets (`app/services/tt/watch.py`). Before `all_symbols` has arrived the list goes out as stored. `chart`: the one chart a browser is looking at.
 - `history_from`: server seconds; send deals and history orders from there (0 = the last 90 days).
 - `commands`: handed out ONCE. `unresolved`: commands this bridge took earlier and never answered — look each up in
   the broker's orders, positions and history by its `tag` (the order comment) and send a `result`.
@@ -140,7 +143,7 @@ Every `POST` carries `Content-Type: application/json` and the header `X-TT: 1`. 
  day: {server_day, closed_pnl, floating_pnl, total_pnl, trades} ,
  positions: [...] | null, positions_age_s, orders: [...] | null, orders_age_s,
  quotes: {"<symbol>": {bid, ask, spread_points, age_s, time, digits}}, quotes_age_s,
- symbols: {"<symbol>": SPEC}, watch: ["<symbol>"], all_symbols_n, server_now,
+ symbols: {"<symbol>": SPEC}, watch: ["<symbol>"], watch_auto, watch_not_offered: ["<platform asset>"], all_symbols_n, server_now,
  commands: [COMMAND]   (newest 30),
  risk: RISK}
 ```

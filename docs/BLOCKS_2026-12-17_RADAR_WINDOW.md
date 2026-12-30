@@ -3953,3 +3953,180 @@ Read back:
 - **His word on USTEC:** the name may be put right now ("if you update USTEC then can update"), and he had expected
   all assets of SignalMesh in the Market Watch by themselves. NOT built yet.
 
+### The History test by hand, his words (30 Dec 2026, about 10:55 UTC) — WORD FOR WORD
+
+Asked: in OUR MetaTrader window (File, Open Data Folder shows `C:\SignalMeshTerminal\accounts\1`), choose "All
+History" in the History tab, and say whether trades show there and whether Deals fills on the page.
+
+```
+yes that is ours.  old history did not come. i just trade manually Time (server)	Kind	Symbol	Volume	Price in	Price out	Profit	Commission	Swap	Net	Balance after	Position	Strategy
+12-30 12:53:51	position	XAUUSD	0.12	3546.84	3546.48	+4.32	-0.84	0.00	+3.48	5,311.98	2202831342	outside the terminal and this appear.
+```
+
+Read back:
+- **The history read WORKS.** A trade he made by hand (not from SignalMesh: the page says "outside the terminal")
+  is on the page's Account History: XAUUSD 0.12, profit +4.32, commission -0.84, net +3.48, balance after 5,311.98.
+  5,308.50 + 3.48 = 5,311.98. Server time 12:53:51 is 10:53:51 UTC.
+- **Old history does not come, in our MetaTrader's own History tab either.** So the empty lists of W-TT19 were the
+  terminal's true answer: this new copy is given no history from before it first logged in. Why the broker's side
+  gives none: NOT KNOWN. It is not the service's read and not the platform. The tabs fill from 30 Dec onwards.
+- Where he placed the trade (which of his MetaTraders): NOT SAID. It was a trade on the v18 bot's demo account.
+
+## BLOCK W-TT20 — Windows, WRITES ONE SCHEDULED TASK: auto start at logon (filed 2026-12-30 11:10 UTC; handed 10:56 UTC on his word "auto start", against his W-TT19 paste)
+
+Windows box `VMI3230873`, a new PowerShell window. Registers the task `SignalMesh TT Bridge`: at the logon of the
+Windows user who pastes it, after 30 s, run `python tt_bridge.py run` in `C:\SignalMeshTerminal\bridge`, in that
+user's desktop session (logon type Interactive: no password is asked or stored), with no time limit, three restarts
+one minute apart after a failure, and never a second copy. It refuses when Python or one of the five files is
+missing or `tt_bridge.py` is not the file of 5.309. It starts nothing and stops nothing.
+**Why a task at logon and not a Windows service:** the service has only ever run in his desktop session (by hand,
+10 hours); W-TT19 showed that this box logs Administrator on by itself after a restart and that two of his own
+MetaTraders are kept running by tasks at logon and at boot. A MetaTrader started from a Windows service has no
+desktop and was never tried. The key file is narrowed to Administrator, so the task runs as that user.
+Tried on a stand-in (PowerShell 7.4.6, made-up task commands that keep what they are given): the good path; a task
+of that name already there; "Access is denied" on writing; no `token.txt`; an older `tt_bridge.py` — in the last
+three nothing was written. NOT tried: the real `Register-ScheduledTask` and its companions; Windows PowerShell 5.1.
+What it hides: nothing of the task but its XML details; it does not run the task.
+
+```powershell
+"== W-TT20: AUTO START. WRITES ONE scheduled task, 'SignalMesh TT Bridge': when this Windows user logs on, wait 30 s, then run the execution service in a window (this box logs the user on by itself after a restart). It starts nothing now and stops nothing; the service that runs by hand is not touched; no password is asked or stored =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $tn='SignalMesh TT Bridge'; $want='01aad078bee76872393cb6a1090c83d393a5741f860edb0b3c0951a9a6285622'; $who=$env:USERDOMAIN+'\'+$env:USERNAME; '-- 1 what the task would run --'; $bad=@(); $c=Get-Command python -ErrorAction SilentlyContinue; $py=$(if($c){ ''+$c.Source }else{ '' }); '   python: '+$(if($py){ $py }else{ 'NOT FOUND' }); if(-not $py){ $bad+='python is not found' }; $f=Join-Path $b 'tt_bridge.py'; $g=$(if(Test-Path $f){ (Get-FileHash -Algorithm SHA256 -Path $f).Hash.ToLower() }else{ 'NOT-THERE' }); '   tt_bridge.py is the file of 5.309: '+($g -eq $want); if($g -ne $want){ $bad+='tt_bridge.py is not the file of 5.309' }; foreach($n in @('tt_bridge_core.py','config.json','bridge_key.pem','token.txt')){ $there=Test-Path (Join-Path $b $n); '   '+$n+' there: '+$there; if(-not $there){ $bad+=$n+' is not there' } }; '   the Windows user it will run as (the one who is pasting this): '+$who; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 2 NOTHING WAS WRITTEN --' } else { '-- 2 the task --'; try{ $old=@(Get-ScheduledTask -TaskName $tn -ErrorAction SilentlyContinue).Count; '   a task of this name was there before: '+($old -gt 0)+$(if($old){ ' (it is written anew)' }else{ '' }); $a=New-ScheduledTaskAction -Execute $py -Argument 'tt_bridge.py run' -WorkingDirectory $b; $t=New-ScheduledTaskTrigger -AtLogOn -User $who; $t.Delay='PT30S'; $s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1); $p=New-ScheduledTaskPrincipal -UserId $who -LogonType Interactive -RunLevel Highest; Register-ScheduledTask -TaskName $tn -Action $a -Trigger $t -Settings $s -Principal $p -Description 'SignalMesh Trading Terminal: the execution service, started when this user logs on (block W-TT20)' -Force | Out-Null; '   written' }catch{ '   NOT WRITTEN: '+$_.Exception.Message }; '-- 3 read back from Windows --'; try{ $k=Get-ScheduledTask -TaskName $tn -ErrorAction Stop; $ka=@($k.Actions)[0]; $kt=@($k.Triggers)[0]; '   state: '+$k.State+'   runs as: '+$k.Principal.UserId+'   logon type: '+$k.Principal.LogonType+'   run level: '+$k.Principal.RunLevel; '   when: '+(''+$kt.CimClass.CimClassName -replace 'MSFT_Task','' -replace 'Trigger','')+' of '+$kt.UserId+'   wait first: '+$kt.Delay+'   enabled: '+$kt.Enabled; '   runs: '+$ka.Execute+' '+$ka.Arguments+'   in: '+$ka.WorkingDirectory; '   time limit: '+$k.Settings.ExecutionTimeLimit+' (PT0S = none)   restarts after a failure: '+$k.Settings.RestartCount+' every '+$k.Settings.RestartInterval+'   a second copy at once: '+$k.Settings.MultipleInstances }catch{ '   THE TASK IS NOT THERE: '+$_.Exception.Message } }; '-- 4 now --'; $run=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes running now: '+$run.Count+' (not touched; the task starts nothing until the next logon)'; "== W-TT20 done =="
+```
+
+### His W-TT20 paste (Windows box, 30 Dec 2026 11:07:43 UTC) — WORD FOR WORD — THE TASK IS WRITTEN
+
+```
+== W-TT20: AUTO START. WRITES ONE scheduled task, 'SignalMesh TT Bridge': when this Windows user logs on, wait 30 s, then run the execution service in a window (this box logs the user on by itself after a restart). It starts nothing now and stops nothing; the service that runs by hand is not touched; no password is asked or stored ==
+2026-12-30 11:07:43 UTC (this box)
+-- 1 what the task would run --
+   python: C:\Program Files\Python311\python.exe
+   tt_bridge.py is the file of 5.309: True
+   tt_bridge_core.py there: True
+   config.json there: True
+   bridge_key.pem there: True
+   token.txt there: True
+   the Windows user it will run as (the one who is pasting this): VMI3230873\Administrator
+-- 2 the task --
+   a task of this name was there before: False
+   written
+-- 3 read back from Windows --
+   state: Ready   runs as: Administrator   logon type: Interactive   run level: Highest
+   when: Logon of VMI3230873\Administrator   wait first: PT30S   enabled: True
+   runs: C:\Program Files\Python311\python.exe tt_bridge.py run   in: C:\SignalMeshTerminal\bridge
+   time limit: PT0S (PT0S = none)   restarts after a failure: 3 every PT1M   a second copy at once: IgnoreNew
+-- 4 now --
+   service processes running now: 2 (not touched; the task starts nothing until the next logon)
+== W-TT20 done ==
+```
+
+Read back:
+- The task is there as written: Ready, at the logon of Administrator, 30 s wait, in his session, no time limit.
+- **NOT PROVEN: that it starts the service.** The task has never run. That is seen at the next restart of the box,
+  or when the task is run once by hand after the service in the window has been stopped. Until then "auto start"
+  is written, not witnessed.
+- The service that runs by hand since 01:40 UTC was not touched (2 processes).
+
+### His first order from the page (30 Dec 2026, between 11:08 and 11:25 UTC) — WORD FOR WORD — NOTHING WAS PLACED
+
+It came while 5.310 was being built. Nobody asked for it.
+
+```
+New Order✕
+Symbol
+Bid
+40.885
+10 pts · 0 s
+Ask
+40.895
+Type
+SELLBUY
+VolumeSize by risk %
+Volume (lots)
+−+
+Stop LossTake ProfitDeviation (points)
+Now click the chart to set the Stop Loss price (or type it).
+Entry40.884
+Volume0.01 lots
+Stop distance4.116
+Risk if the stop is hit41.16 USD · 0.78%
+Reward at the target8.84 USD
+Reward : risk0.21 : 1
+Margin40.90 USD · used after 0.8%
+Spread10 pts · 0.025%
+Quote age0 s
+Volume the risk % gives0.00 lots
+
+* The checks accept this order as it stands now.
+
+NOT EXECUTED — nothing was placed
+NOT EXECUTED · guard ORDER_CHECK · order_check gave no answer: (-2, 'Unnamed arguments not allowed') (order #2)
+Clear i just try but no order made from terminal. i make on
+```
+
+Read back:
+- **Order sending is ON, by his own click** ("i make on"). Proof without a paste: the refusal carries the guard
+  `ORDER_CHECK`, which only the Windows service gives, and the platform hands a command to the service only while
+  `trading_terminal_execution` is ON. When he clicked: NOT SEEN (the audit log has it). This window did not switch it.
+  The law of 29 Dec says it stays OFF until R6 has passed on a demo account of its own; R6 is NOT RUN. The switch
+  is his, and so is the law: he is told, and it is not touched from here.
+- The account is 52901228, DEMO, the v18 bot's own. The symbol is not in the paste (a price of 40.885: NOT SAID).
+  Order #1: NOT SEEN.
+- **Nothing was placed**: the service asked MetaTrader to check the order and got no answer, so it never sent it.
+- **Why, read from MetaTrader's own program file** (package `MetaTrader5` 5.0.6231 for Python 3.11 on Windows, taken
+  from PyPI, unpacked and READ with a disassembler, never run; `order_check` starts at 0xe980 of
+  `_core.cp311-win_amd64.pyd`): when a keywords dictionary is handed over and the number of unnamed arguments is
+  not 0, it writes error -2 with the text "Unnamed arguments not allowed" and returns nothing. When no dictionary
+  is handed over, it wants exactly one unnamed argument, the request. `order_send` (0xec70) is built the same way.
+  Our `Worker._safe` called `fn(*args, **kwargs)`; with no named arguments that is an EMPTY dictionary, and Python
+  hands an empty dictionary to a built-in function of this kind (tried here on a real built-in, Python 3.13:
+  `f(req)` hands none, `f(*args, **{})` hands one; Python 3.11 on his box: by its answer above).
+- Which version of the package his box holds: NOT SEEN (the text of his refusal is the text in 5.0.6231).
+- The fix and its tests are in `docs/CHANGELOG.md` 5.310, part 1. The service file `tt_bridge_core.py` changes
+  (v1.0.1, sha256 `024bb9ae973f…`), so the Windows box needs it: block W-TT21 below, after U21.
+
+## BLOCK U21 — WRITES (filed 2026-12-30 11:32 UTC; for 5.310; NOT to be handed before an S0 paste of the same hour and his word "merge")
+
+Linux box `vmi3221804`. Updates the box to 5.310: pulls, builds `app` and `sweeper`, starts both, waits four minutes,
+then reads. 5.310 changes the Market Watch of the Trading Terminal (the broker's names; the platform's assets) and
+ONE file that only the Windows box runs (`tt_bridge_core.py`), which the platform serves with its hash. No table, no
+column, no switch, no setting. It does NOT touch cryptohunter, stockhunter, the database, the Windows box or any
+MetaTrader. **While app restarts, the execution service on the Windows box cannot reach the platform; it waits and
+asks again by itself.** It stops before anything is built when the branch is not `claude/quirky-davinci-8wvfxd`, when
+the running version is neither 5.309 nor 5.310, or when the pull does not bring 5.310. Part 2 is read-only. It is
+U20's line with the two version numbers moved, the words after the switches changed (order sending is no longer
+known to be OFF: it prints what stands), and two lines added that print each account's Market Watch as 5.310 makes it.
+Tried on a stand-in at 11:32 UTC (fake docker / git / sleep / df; part 2 for real against the 5.310 tree on a sqlite
+file with the page switch ON, one service, one account whose broker list holds USTEC and not US100, the real app
+answering on port 8000): the good path printed `USTEC` in the list and no `US100`, five files with
+`tt-bridge-core.py 024bb9ae973f`, pages 302, started app and sweeper; wrong branch, box on 5.308, a pull that brings
+nothing, a pull that fails, a build that fails: nothing was started; already on 5.310: builds and starts again.
+NOT tried: real docker, the real box, Postgres.
+What it hides: the build's own output is shown as it comes; `cut -c1-520` and `tail -n 26` cut part 2 (a Market
+Watch of 32 names is about 270 characters); the Traceback count is of the last 6 minutes only.
+Correct output: `app 5.310  sweeper 5.310`, tables 9 of 9, `trading_terminal ON`, `trading_terminal_execution` as he
+left it, a Market Watch line with `USTEC` and without `US100`, four pages 302, `tt-bridge-core.py 024bb9ae973f`,
+Traceback 0 and 0, `== U21 done ==`.
+
+```bash
+cd /srv/brotherbot && echo "== U21: update the box to 5.310 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.309" ] || [ "$v" = "5.310" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.310"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| an update changes neither: each stands as it was last clicked")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar())\n    from app.models.tt import TTState\n    from app.services.tt import watch as W\n    for a in db.query(TTAccount).order_by(TTAccount.id):\n        o = W.watch_for(db, a, db.get(TTState, a.id))\n        print("  Market Watch of account", a.id, "(5.310):", len(o["watch"]), "names, automatic", o["auto"], "|", " ".join(o["watch"]))\n        print("    platform assets this broker offers under no known name:", " ".join(o["not_offered"]) or "none")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-520 | tail -n 26 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U21 done ==" ; }
+```
+
+## BLOCK W-TT21 — Windows, WRITES ONE FILE and STARTS the service by hand (filed 2026-12-30 11:32 UTC; NOT to be handed before his U21 paste shows `tt-bridge-core.py 024bb9ae973f`)
+
+Windows box `VMI3230873`, a new PowerShell window, AFTER he pressed Ctrl+C in the window where the service runs. It
+is W-TT18's line for the other file: fetches `tt_bridge_core.py` of 5.310 beside the folder, puts it in place only
+when the file, the platform's hash and the hash written here agree, checks that `tt_bridge.py` is still the file of
+5.309 and that the key, the config and the token are there, then starts the service in that window. It refuses and
+fetches nothing while a service process still runs. It does not read or change the order switch.
+**With order sending ON on the platform, the service started here SENDS the next order from the page to the broker
+(account 52901228, DEMO, the v18 bot's own).**
+Tried on a stand-in at 11:31 UTC (PowerShell 7.4.6, made-up process list and fetch; the real service file started
+and ended after 4 s): good (file replaced, `SignalMesh TT bridge 1.0.1 starting`); the old service still running;
+a file changed on the way; the platform not reachable; no `token.txt` — in the last four nothing was started, and
+in the first three of those the old file stayed. NOT tried: Windows PowerShell 5.1, the real fetch.
+What it hides: nothing of the service's own lines. Correct output: `MATCH`, five `True`, then the service's lines
+`SignalMesh TT bridge 1.0.1 starting`, `key confirmed`, `account 1: worker started`, `account 1: connected`.
+
+```powershell
+"== W-TT21: fetch tt_bridge_core.py of 5.310 by its hash, then START the execution service again in THIS window (press Ctrl+C in the service's window FIRST and wait for its line 'stopping'; WRITES one file in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; the service starts MetaTrader only as OUR copy for the account on the page; it does not read or change the order switch of the platform) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $u='https://app.signalmesh.dev/downloads/'; $list=@(,@('tt-bridge-core.py','tt_bridge_core.py','024bb9ae973f232ffb5a104e5174a00ddd4e84769a9742d937a0e661dff39cb0')); $main='01aad078bee76872393cb6a1090c83d393a5741f860edb0b3c0951a9a6285622'; try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; '-- 1 the old service must have ended --'; $run=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes still running: '+$run.Count+' (0 is correct)'; if($run.Count){ '   REFUSED: the old service still runs. Press Ctrl+C in ITS window, wait for its line stopping (up to 15 s), then paste this block again.'; '-- 2 NOTHING WAS FETCHED, NOTHING WAS STARTED --' } else { '-- 2 the file: fetched beside the folder first, put in place only when it matches three ways --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($e in $list){ $p=Join-Path $t $e[1]; try{ Invoke-WebRequest -Uri ($u+$e[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$e[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $e[2]) -and ($s -eq $e[2])); '   '+$e[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$e[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$e[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($e in $list){ Move-Item -Force (Join-Path $t $e[1]) (Join-Path $b $e[1]) }; Remove-Item -Recurse -Force $t; '   it matches: in place in '+$b } else { Remove-Item -Recurse -Force $t; '   NO MATCH: nothing was put in place; the old file stays as it was' }; '-- 3 what is there now --'; $bad=@(); foreach($e in @(@('tt_bridge_core.py',$list[0][2],'5.310'),@('tt_bridge.py',$main,'5.309, unchanged'))){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of '+$e[2]+': '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of '+$e[2] } }; foreach($n in @('config.json','bridge_key.pem','token.txt')){ $there=Test-Path (Join-Path $b $n); '   '+$n+' there: '+$there; if(-not $there){ $bad+=$n+' is not there' } }; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 4 NOTHING WAS STARTED --' } else { '-- 4 the service''s own words from here on; LEAVE THIS WINDOW OPEN (Ctrl+C or closing it ends the service) --'; Set-Location $b; python tt_bridge.py run; '   the service ended with code '+$LASTEXITCODE } }; "== W-TT21 done =="
+```
+

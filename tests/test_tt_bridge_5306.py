@@ -1567,3 +1567,84 @@ def test_the_worker_process_has_no_blocking_read_of_stdin_left():
     src = inspect.getsource(bridge.run_worker)
     assert "sys.stdin.read()" not in src
     assert "watch_supervisor" in src
+
+
+# ── 5.310: the first order on a real MetaTrader was refused by the check itself ─────────────────────────────────────
+# 30 Dec 2026, his account, his words with the page's: "NOT EXECUTED · guard ORDER_CHECK · order_check gave no answer:
+# (-2, 'Unnamed arguments not allowed')". Read from MetaTrader's own program file (`_core.cp311-win_amd64.pyd` of
+# package 5.0.6231): `order_check` and `order_send` take the request EITHER as the one unnamed argument, OR as named
+# arguments. Handed a keywords dictionary at all - even an EMPTY one - together with the unnamed request, they answer
+# exactly that and check nothing. `Worker._safe` called every read as `fn(*args, **kwargs)`, and for a built-in function
+# of that kind Python hands the empty dictionary over. The made-up MetaTrader is written in Python and cannot see the
+# difference, which is why every test passed. The stand-in below is a real built-in, so it can.
+
+def _strict_mt5():
+    """The made-up MetaTrader with `order_check` and `order_send` as REAL built-in functions that refuse as the
+    real package does. Everything else is the made-up one, untouched."""
+    import ctypes
+
+    proto = ctypes.PYFUNCTYPE(ctypes.py_object, ctypes.py_object, ctypes.py_object, ctypes.c_void_p)
+
+    class MethodDef(ctypes.Structure):
+        _fields_ = [("ml_name", ctypes.c_char_p), ("ml_meth", proto), ("ml_flags", ctypes.c_int), ("ml_doc", ctypes.c_char_p)]
+
+    new = ctypes.pythonapi.PyCFunction_NewEx
+    new.restype, new.argtypes = ctypes.py_object, [ctypes.POINTER(MethodDef), ctypes.py_object, ctypes.py_object]
+
+    class Strict:
+        def __init__(self):
+            self.err, self.keep, self.calls = None, [], []
+            for name in ("order_check", "order_send"):
+                setattr(self, name, self._builtin(name))
+
+        def _builtin(self, name):
+            def impl(_self, args, keywords):                 # `keywords` is None only when NO dictionary was handed over
+                self.calls.append((name, len(args), keywords is not None))
+                if keywords is not None and len(args) != 0:
+                    self.err = (-2, "Unnamed arguments not allowed")
+                    return None
+                self.err = None
+                return getattr(fake, name)(args[0])
+            cb = proto(impl)
+            md = MethodDef(name.encode(), cb, 0x0001 | 0x0002, None)      # METH_VARARGS | METH_KEYWORDS, as the package
+            self.keep += [cb, md]
+            return new(ctypes.byref(md), None, None)
+
+        def last_error(self):
+            return self.err if self.err is not None else fake.last_error()
+
+        def __getattr__(self, name):
+            return getattr(fake, name)
+
+    return Strict()
+
+
+def test_the_stand_in_refuses_as_the_real_package_does():
+    fake.reset(password=PASSWORD)
+    m = _strict_mt5()
+    assert m.order_check({"action": 1}, **{}) is None and m.last_error() == (-2, "Unnamed arguments not allowed")
+    assert m.calls[-1] == ("order_check", 1, True), "an EMPTY keywords dictionary is still a dictionary handed over"
+
+
+def test_an_order_passes_the_check_of_a_metatrader_that_takes_the_request_unnamed_only(env):
+    m = _strict_mt5()
+    w = env.connected(mt5=m)
+    (res,) = env.run(w, cmd(1, "open", symbol="XAUUSD", side="BUY", volume=0.10))
+    assert "Unnamed arguments" not in str(res.get("comment")), res
+    assert res["outcome"] == "done" and res.get("guard") is None, res
+    assert ("order_check", 1, False) in m.calls and ("order_send", 1, False) in m.calls, m.calls
+
+
+def test_a_read_by_name_still_gets_its_name(env):
+    w = env.connected()
+    got = []
+
+    class M:
+        def positions_get(self, *a, **k):
+            got.append((a, k))
+            return ()
+
+    w.mt5 = M()
+    w._safe("positions_get", ticket=5)
+    w._safe("positions_get")
+    assert got == [((), {"ticket": 5}), ((), {})]
