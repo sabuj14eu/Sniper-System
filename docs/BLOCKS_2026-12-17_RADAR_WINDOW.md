@@ -5720,3 +5720,51 @@ Read back:
   merge `4239e59`; the merged tree equals the tested tree (checked). The box's branch
   `claude/quirky-davinci-8wvfxd` now holds 5.315; **the box itself still runs 5.314.**
 - Block U26 is NOT handed with this: his last S0 paste is of 22:18 UTC. He is given S0 first.
+
+### His S0 paste for U26 (box clock 2026-12-30 23:56:14 UTC; filed 2026-12-30 23:57 UTC) — WORD FOR WORD
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-30 23:56:14 UTC
+branch claude/quirky-davinci-8wvfxd  head 154154a
+app 5.314  sweeper 5.314
+-- 1 the containers --
+app  Up 53 minutes (healthy)
+cryptohunter  Up 12 hours
+db  Up 12 hours (healthy)
+redis  Up 12 hours
+stockhunter  Up 12 hours
+sweeper  Up 53 minutes
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-30 23:54 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+mt5_outside_witness · RED · 12-30 23:54 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 2 of 310 series differ · 310 series (308 MATCH, 2 DIFFERENCES, 0 NOT COMPARED), 264740 bars compared, 264738 identical, MISSING
+watcher rows: 20   GREEN 18   newest run 12-30 23:54 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+12-28 02:22 | 52834417 | 310 | 2 | 265015 | 0 | 0 | 9 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261230-2222.dump  bytes 1411798537  ok True  finished 2026-12-30T22:39:22Z  reason
+off-server receipt: file brotherbot-20261230-2222.dump  host VMI3230873  at 2026-12-30T23:20:13Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 107G free of 193G, 45% used
+== S0 done ==
+```
+
+Read back:
+- Branch `claude/quirky-davinci-8wvfxd`, head `154154a`, app 5.314, sweeper 5.314: the state U26 starts from. `app`
+  and `sweeper` up 53 minutes (U25's restart); the other four up 12 hours (since the box came back on 30 Dec).
+- **Tonight's backup is SEEN:** `brotherbot-20261230-2222.dump`, 1,411,798,537 bytes, ok True, finished 22:39:22 UTC;
+  the off-server receipt at 23:20:13 UTC names the same file with the same sha256. U25's restart at 23:00 fell
+  between the dump and the receipt and broke neither.
+- Watchers 20, GREEN 18: the same two as before (`shared_signal_ids` AMBER, `mt5_outside_witness` RED, 2 of 310
+  series). Neither is new and neither is made by 5.314. No newer comparison than 30 Dec 02:21 UTC.
+- Traceback lines 0 and 0 in 24 hours. Disk 107G free of 193G.
+- What the block hides: a watcher line is cut at 300 characters; the count of Tracebacks is of the containers' logs
+  only.
+- **U26 HANDED against this paste, at 2026-12-30 23:57 UTC** (the same hour). GitHub's `claude/quirky-davinci-8wvfxd` is at
+  `4239e59` with `VERSION = "5.315"`; `154154a` is its ancestor (a fast-forward pull); between the two heads no file
+  under `agents/`, `app/models`, `app/services`, `app/routers`, no `requirements.lock`, no `Dockerfile` changed.
