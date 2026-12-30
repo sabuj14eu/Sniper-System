@@ -5342,7 +5342,7 @@ Read back:
 - Traceback 0 and 0 in 24 hours; 107G free.
 - Block U24 was handed at 21:07 UTC, word for word from this file. Its result: NOT SEEN until he pastes it.
 
-### His U24 paste: 5.313 IS ON THE BOX (30 Dec 2026, about 21:25 UTC; filed 2026-12-30 21:18 UTC) — WORD FOR WORD, from the line he pasted first
+### His U24 paste: 5.313 IS ON THE BOX (30 Dec 2026, between 21:09 and 21:18 UTC: the block's own clock line was not pasted; filed 2026-12-30 21:18 UTC) — WORD FOR WORD, from the line he pasted first
 
 ```
 app 5.313  sweeper 5.313  head 0090e61

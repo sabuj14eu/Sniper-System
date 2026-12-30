@@ -1,6 +1,6 @@
 ## 5.313 — TRADING TERMINAL: the broker's dated contract names (DXY_H7, VIX_F7) · a PLAN study (BUY and SELL with entry, SL, TP and a state) · the note in words · news circles (30 Dec 2026)
 
-**Merged on his word on 30 Dec 2026, 21:06 UTC (pull request 241, merge `0090e61`). On the box since about 21:25 UTC by block U24 (his paste: app 5.313, sweeper 5.313, head `0090e61`; his broker lists `DXY_H7` and `VIX_F7`). The page in his browser: NOT SEEN.** Asked by Shyam on 30 Dec 2026, word for word in
+**Merged on his word on 30 Dec 2026, 21:06 UTC (pull request 241, merge `0090e61`). On the box since 30 Dec, before 21:18 UTC, by block U24 (his paste: app 5.313, sweeper 5.313, head `0090e61`; his broker lists `DXY_H7` and `VIX_F7`). The page in his browser: NOT SEEN.** Asked by Shyam on 30 Dec 2026, word for word in
 `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`: "will you update DXY_H7, VIX _F7 but you did not update what i wrote last
 massage for helping note and if possible to make one SMC indicator buy or sell all time show with sl , tp and entry
 and it should update every time so anytime possble to trade" and "Also do not see tradingview style News circle."
