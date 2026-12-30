@@ -4,7 +4,7 @@ The Windows service that sits beside MetaTrader 5 and is the ONLY program that s
 Terminal. It asks the platform for work over HTTPS (it opens no port), logs accounts in, pushes what the broker
 shows, runs order commands and reports what the BROKER answered. Wire: `docs/TRADING_TERMINAL_CONTRACT.md` §1-2.
 
-**State of this code (v1.0.0, 5.306): never run beside a real MetaTrader.** Every test ran against `fake_mt5.py`, a
+**State of this code (v1.0.1 since 5.310; written at v1.0.0, 5.306): never run beside a real MetaTrader.** Every test ran against `fake_mt5.py`, a
 made-up broker. The list "NOT SEEN on a real terminal" at the end is what the first DEMO run has to witness.
 Nothing here is installed anywhere until Shyam says so, and the box's live state is read before any command is given.
 
@@ -177,5 +177,10 @@ two accounts side by side are not in it. Tests: `python -m pytest tests/test_tt_
 11. `terminal_info().ping_last` units, history reads of 90 days every 10 s under load, 1000 bars per second.
 12. A service stop under NSSM. (The worker noticing its supervisor's pipe close on Windows: the first form, a thread
     reading STDIN, made every worker stand still for ever in `import numpy`; since 5.309 it asks with
-    `PeekNamedPipe`. Proven on the box for the watcher alone, 30 Dec 2026; in the whole worker NOT SEEN yet.)
+    `PeekNamedPipe`. Seen on the box, 30 Dec 2026: the watcher alone, then a worker that connected in 14 s. Its stop: NOT SEEN.)
 13. Running as a service at all: a terminal started from a service has no desktop. Run it in a console first.
+14. An order passing `order_check`. The first order ever tried on a real MetaTrader (30 Dec 2026) was refused by
+    the check itself: (-2, 'Unnamed arguments not allowed'). The package takes the request unnamed OR by names, and
+    refuses an unnamed request that comes with a keywords dictionary, an EMPTY one too; `_safe` handed one over.
+    Fixed in v1.0.1 (5.310), tested against a real built-in function that refuses the same way. What the broker
+    answers AFTER the check has never been seen: R6 is NOT RUN.

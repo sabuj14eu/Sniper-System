@@ -159,5 +159,23 @@ thread, so R1 to R5 and R8 above stand as they are and say nothing about the ser
 read by a question (`PeekNamedPipe`); the watcher alone passed on the box (W-TT17). **The whole worker beside a
 real MetaTrader: NOT RUN.** It is seen when the account shows its state on the page.
 
+**30 Dec 2026 01:40 UTC, the service with the 5.309 file (W-TT18):** the worker said `account 1: connected` 14
+seconds after it was started, and the page showed him the balance. That is the whole worker beside a real
+MetaTrader, once. At 10:09 UTC it was still connected (TT-L1): 8.5 hours beside the v18 bot, one login. **The
+account's history comes EMPTY through our copy (W-TT19: 0 deals since 2015); why is NOT KNOWN.** NOT SEEN: its
+polite stop, a reconnect. No order was sent: order sending is OFF.
+
+**30 Dec 2026, about 10:55 UTC, his test by hand:** old history does not come in our MetaTrader's own History tab
+either, so the empty lists of W-TT19 were the terminal's true answer (why the broker gives this new copy none: NOT
+KNOWN). A trade he made by hand that hour DID arrive on the page (net +3.48, balance 5,311.98): the history read works.
+
+**30 Dec 2026, the FIRST ORDER from the page, by him, after he switched order sending ON himself (R6 NOT RUN):**
+`NOT EXECUTED · guard ORDER_CHECK · order_check gave no answer: (-2, 'Unnamed arguments not allowed')`. Nothing was
+placed. This is a REAL-MetaTrader finding and a fault of the service: it handed the package an empty keywords
+dictionary beside the request, and the package refuses that (read from its own program file). Fixed in 5.310
+(`tt_bridge_core.py` v1.0.1), **proved against a stand-in only (a real built-in function that refuses the same way);
+on his MetaTrader: NOT RUN.** R6 stays NOT RUN: one order from the page is not the complete lifecycle on an account
+of its own.
+
 **5.307** holds the fixes named above (the marker last, MetaEditor ended, the journal in R3, a control character in a
 password). They are tested on simulated locks and a simulated journal only; on Windows they are NOT RUN.

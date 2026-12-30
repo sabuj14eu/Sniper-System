@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.models.tt import TTAccount, TTBars, TTBridge, TTCommand, TTDeal, TTHistOrder, TTState
 from app.services.tt import core, orders
+from app.services.tt import watch as watch_mod
 
 TOKEN_PREFIX = "ttb_"
 POLL_S = 5
@@ -287,7 +288,7 @@ def state(db: Session, b: TTBridge, body: dict, now: datetime) -> tuple[int, dic
         if c.status == "UNKNOWN" or (a is not None and a > UNRESOLVED_AFTER_S and c.id not in {h["id"] for h in handed}):
             unresolved.append({"id": c.id, "tag": f"SM{c.id}", "kind": c.kind, "symbol": c.symbol, "ticket": c.ticket, "sent_at": core.iso(c.sent_at)})
 
-    watch = list(acc.watch or core.DEFAULT_WATCH)
+    watch = list(watch_mod.watch_for(db, acc, st)["watch"])      # 5.310: by the broker's names (`tt/watch.py`)
     for row in (st.positions or []) + (st.orders or []):      # an open position's symbol is always quoted
         s = row.get("symbol")
         if s and s not in watch:

@@ -3478,3 +3478,655 @@ only the end of a Python error; Traceback is a count of six minutes.
 cd /srv/brotherbot && echo "== U20: update the box to 5.309 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.308" ] || [ "$v" = "5.309" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.309"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| the pages ON and order sending OFF is correct: an update changes neither")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar(), "| 1 1 0 is correct today")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-330 | tail -n 22 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U20 done ==" ; }
 ```
 
+### His S0 paste before the merge (Linux box, 30 Dec 2026 01:08:32 UTC) — WORD FOR WORD
+
+He pasted it twice: the first time without its first three lines, the second time whole. The whole one:
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-30 01:08:32 UTC
+branch claude/quirky-davinci-8wvfxd  head c893296
+app 5.308  sweeper 5.308
+-- 1 the containers --
+app  Up 4 hours (healthy)
+cryptohunter  Up 2 days
+db  Up 13 days (healthy)
+redis  Up 13 days
+stockhunter  Up 3 days
+sweeper  Up 4 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-30 01:08 UTC · last 7 days: 3 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-BUY-20261227133000, PB-SELL-20261228194500, SS-SELL-20261228103
+mt5_outside_witness · RED · 12-30 01:08 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 3 of 310 series differ · 310 series (307 MATCH, 3 DIFFERENCES, 0 NOT COMPARED), 265088 bars compared, 265078 identical, MISSING
+watcher rows: 20   GREEN 18   newest run 12-30 01:08 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+12-28 02:22 | 52834417 | 310 | 2 | 265015 | 0 | 0 | 9 | 0 | AGREE
+12-27 02:20 | 52834417 | 310 | 1 | 265052 | 0 | 0 | 8 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261229-2222.dump  bytes 1409825706  ok True  finished 2026-12-29T22:40:59Z  reason
+off-server receipt: file brotherbot-20261229-2222.dump  host VMI3230873  at 2026-12-29T23:20:22Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 108G free of 193G, 45% used
+== S0 done ==
+```
+
+Read back: the branch the update block expects, head `c893296`, app and sweeper 5.308, six containers Up. Not
+GREEN: the same two rows as on 29 Dec (`shared_signal_ids` AMBER, `mt5_outside_witness` RED at 3 of 310 series),
+neither made by this work. Last night's backup ok, and its off-server receipt names the same file and sha256.
+Traceback 0 and 0.
+
+### The merge of pull request 237 (5.309) — his words, WORD FOR WORD
+
+"Asked the bridge for XAUUSD M1 bars. Nothing has arrived yet. do if done then merge"
+
+This window had asked twice for the word "merge" and not merged on the two pastes alone. Read here as: the work is
+done, merge. Pull request 237 merged at 01:12 UTC, 30 Dec 2026: merge commit `5e6b7a6`, its tree identical to the
+tested head `6494c9f` (`git diff` empty). The first sentence is the chart's own message on the page: nothing
+arrives while the worker stands still.
+
+### His U20 paste (Linux box, 30 Dec 2026, between 01:13 and 01:24 UTC) — WORD FOR WORD — THE BOX IS ON 5.309
+
+The lines before these (the heading, the clock, the versions before, the pull, the build) were NOT pasted.
+
+```
+app 5.309  sweeper 5.309  head 5e6b7a6
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 2 days
+db  Up 13 days (healthy)
+redis  Up 13 days
+stockhunter  Up 3 days
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution OFF | the pages ON and order sending OFF is correct: an update changes neither
+  rows: execution services 1 | accounts 1 | commands 0 | 1 1 0 is correct today
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py efeeccae2987 | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  web framework in this build: fastapi 0.170.4 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 108G free of 193G, 45% used
+== U20 done ==
+```
+
+Read back:
+- `app 5.309  sweeper 5.309  head 5e6b7a6`: the merge commit. Both containers Up 4 minutes; the other four untouched.
+- 9 of 9 tables; `trading_terminal ON`, `trading_terminal_execution OFF`; 1 service, 1 account, 0 commands: an
+  update changed neither switch, as written.
+- `tt-bridge.py 01aad078bee7`: the platform serves the new file. The other four hashes are those of 5.308.
+- Traceback 0 and 0.
+- NOT SEEN: the time of the run and the versions before it (those lines were not pasted).
+- Noticed, not changed: `fastapi 0.170.4` here, `0.170.3` in U19 the evening before. `requirements.txt` says
+  `fastapi>=0.111`, so each build without a cache takes the newest one. Nothing failed; it is a release that
+  nobody chose.
+
+## BLOCK W-TT18 — WRITES (filed 2026-12-30 01:26 UTC; needs U20 on the box: DONE)
+
+Windows box `VMI3230873`, a PowerShell window. Fetches `tt_bridge.py` of 5.309 from the platform and puts it in
+`C:\SignalMeshTerminal\bridge` only when the file, the platform's hash and the hash written in this block are the
+same; checks that `tt_bridge_core.py` is the unchanged file of 5.308 and that `config.json`, the key and `token.txt`
+are there; then starts the service in this window, as W-TT14 did. **It stops nothing: he presses Ctrl+C in the
+window of the OLD service first** and waits for its line `stopping` (the supervisor then gives its worker 10 s and
+ends it; the stuck worker of 5.308 is expected to need that). While a service process is still seen the block
+refuses and fetches nothing. The service itself starts MetaTrader, as OUR copy `C:\SignalMeshTerminal\accounts\1`,
+for the account on the page; order sending is OFF on the platform, so nothing can be placed.
+Tried on a stand-in (PowerShell 7.4.6 on Linux; the real service files, made-up `Get-CimInstance` and
+`Invoke-WebRequest`, the 5.308 file in the folder first): the good path (file replaced, service started, ended by
+the stand-in after 4 s); the old service still running (refused, nothing fetched); the file changed on the way; the
+platform's hash different; no connection; no `token.txt` — in the last four nothing was started, and in the three
+fetch cases the old file stayed. NOT tried: Windows PowerShell 5.1; the real download; the real worker beside a
+real MetaTrader (that is what this step is for).
+What it hides: only `python.exe` processes whose command line names `tt_bridge.py` are counted; a hash is shown by
+its first 12 characters; after `-- 4` the words are the service's own.
+**Correct output:** `service processes still running: 0`; `tt_bridge.py ... sha256 01aad078bee7...   MATCH`; five
+lines `True`; then the service: `starting. Key fingerprint: 3da0 8589 f98c 2dad 1fa3 1b39 0167 2838`,
+`hello: bridge windows-box-1, key confirmed`, `account 1: worker started (credential revision 1)`, and NO line
+`worker ended`. The window stays open. The proof is on the page: the account shows its state (LIVE, DEMO).
+
+```powershell
+"== W-TT18: fetch tt_bridge.py of 5.309 by its hash, then START the execution service again in THIS window (press Ctrl+C in the service's window FIRST and wait for its line 'stopping'; WRITES one file in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; the service starts MetaTrader only as OUR copy for the account on the page; order sending is OFF on the platform) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $u='https://app.signalmesh.dev/downloads/'; $list=@(,@('tt-bridge.py','tt_bridge.py','01aad078bee76872393cb6a1090c83d393a5741f860edb0b3c0951a9a6285622')); $core='efeeccae29874858d27e9dcd79cb8251cf35dea58752ecaac729622f524f83b3'; try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; '-- 1 the old service must have ended --'; $run=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes still running: '+$run.Count+' (0 is correct)'; if($run.Count){ '   REFUSED: the old service still runs. Press Ctrl+C in ITS window, wait for its line stopping (up to 15 s), then paste this block again.'; '-- 2 NOTHING WAS FETCHED, NOTHING WAS STARTED --' } else { '-- 2 the file: fetched beside the folder first, put in place only when it matches three ways --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($e in $list){ $p=Join-Path $t $e[1]; try{ Invoke-WebRequest -Uri ($u+$e[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$e[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $e[2]) -and ($s -eq $e[2])); '   '+$e[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$e[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$e[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($e in $list){ Move-Item -Force (Join-Path $t $e[1]) (Join-Path $b $e[1]) }; Remove-Item -Recurse -Force $t; '   it matches: in place in '+$b } else { Remove-Item -Recurse -Force $t; '   NO MATCH: nothing was put in place; the old file stays as it was' }; '-- 3 what is there now --'; $bad=@(); foreach($e in @(@('tt_bridge.py',$list[0][2],'5.309'),@('tt_bridge_core.py',$core,'5.308, unchanged'))){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of '+$e[2]+': '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of '+$e[2] } }; foreach($n in @('config.json','bridge_key.pem','token.txt')){ $there=Test-Path (Join-Path $b $n); '   '+$n+' there: '+$there; if(-not $there){ $bad+=$n+' is not there' } }; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 4 NOTHING WAS STARTED --' } else { '-- 4 the service''s own words from here on; LEAVE THIS WINDOW OPEN (Ctrl+C or closing it ends the service) --'; Set-Location $b; python tt_bridge.py run; '   the service ended with code '+$LASTEXITCODE } }; "== W-TT18 done =="
+```
+
+### His first W-TT18 paste (Windows box, 30 Dec 2026 01:37:47 UTC) — WORD FOR WORD — REFUSED, as it should
+
+```
+== W-TT18: fetch tt_bridge.py of 5.309 by its hash, then START the execution service again in THIS window (press Ctrl+C in the service's window FIRST and wait for its line 'stopping'; WRITES one file in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; the service starts MetaTrader only as OUR copy for the account on the page; order sending is OFF on the platform) ==
+2026-12-30 01:37:47 UTC (this box)
+-- 1 the old service must have ended --
+   service processes still running: 2 (0 is correct)
+   REFUSED: the old service still runs. Press Ctrl+C in ITS window, wait for its line stopping (up to 15 s), then paste this block again.
+-- 2 NOTHING WAS FETCHED, NOTHING WAS STARTED --
+== W-TT18 done ==
+```
+
+Read back: the old service (supervisor and its worker) was still there, so nothing was fetched or started.
+
+### The last lines of the OLD service's window, pasted after his Ctrl+C — WORD FOR WORD (the box's clock is UTC+1)
+
+```
+2026-12-30 02:19:01,478 WARNING tt_bridge platform: sync: HTTP 502
+2026-12-30 02:19:06,487 WARNING tt_bridge platform: sync: HTTP 502
+2026-12-30 02:19:11,501 WARNING tt_bridge platform: sync: HTTP 502
+2026-12-30 02:19:16,520 WARNING tt_bridge platform: sync: HTTP 502
+2026-12-30 02:19:21,545 WARNING tt_bridge platform: hello: HTTP 502
+2026-12-30 02:19:26,560 WARNING tt_bridge platform: hello: HTTP 502
+2026-12-30 02:38:50,431 INFO tt_bridge stopping
+Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\__init__.py", line 125, in <module>
+    from numpy.__config__ import show_config
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\__config__.py", line 4, in <module>
+    from numpy._core._multiarray_umath import (
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\_core\__init__.py", line 24, in <module>
+    from . import multiarray
+  File "C:\Users\Administrator\AppData\Roaming\Python\Python311\site-packages\numpy\_core\multiarray.py", line 11, in <module>
+    from . import _multiarray_umath, overrides
+KeyboardInterrupt
+2026-12-30 02:38:50,666 ERROR tt_bridge.worker account 1: pip install MetaTrader5  (the bridge runs on the Windows box beside the terminals)
+PS C:\SignalMeshTerminal\bridge>
+```
+
+Read back:
+- 02:19 on the box is 01:19 UTC: the platform restarting in U20. The service said so and asked again, as written.
+- 02:38:50 (01:38:50 UTC): `stopping`. **The REAL worker of 5.308 was standing in `numpy\_core\multiarray.py`
+  line 11 after 101 minutes, the line the probe of W-TT16 named.** The cause is now seen in the worker itself.
+- **A wrong word of the program, noticed, NOT changed:** the worker answers ANY failed import of MetaTrader5 with
+  "pip install MetaTrader5", here an import that was interrupted. The package is installed (W-TT16: 5.0.5735).
+  He was told not to run that command.
+
+### His second W-TT18 paste (Windows box, 30 Dec 2026 01:40:19 UTC) — WORD FOR WORD — THE ACCOUNT IS CONNECTED THROUGH THE SERVICE
+
+```
+== W-TT18: fetch tt_bridge.py of 5.309 by its hash, then START the execution service again in THIS window (press Ctrl+C in the service's window FIRST and wait for its line 'stopping'; WRITES one file in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; the service starts MetaTrader only as OUR copy for the account on the page; order sending is OFF on the platform) ==
+2026-12-30 01:40:19 UTC (this box)
+-- 1 the old service must have ended --
+   service processes still running: 0 (0 is correct)
+-- 2 the file: fetched beside the folder first, put in place only when it matches three ways --
+   tt_bridge.py   43697 bytes   sha256 01aad078bee7...   MATCH
+   it matches: in place in C:\SignalMeshTerminal\bridge
+-- 3 what is there now --
+   tt_bridge.py is the file of 5.309: True
+   tt_bridge_core.py is the file of 5.308, unchanged: True
+   config.json there: True
+   bridge_key.pem there: True
+   token.txt there: True
+-- 4 the service's own words from here on; LEAVE THIS WINDOW OPEN (Ctrl+C or closing it ends the service) --
+2026-12-30 02:40:21,618 INFO tt_bridge SignalMesh TT bridge 1.0.0 starting. Key fingerprint: 3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+2026-12-30 02:40:23,514 INFO tt_bridge hello: bridge windows-box-1, key confirmed
+2026-12-30 02:40:23,721 INFO tt_bridge account 1: worker started (credential revision 1)
+2026-12-30 02:40:37,126 INFO tt_bridge.worker account 1: connected. yes terminal active. Balance:5,308.50 USD
+Equity:5,308.50 USD
+Margin:0.00 USD
+Free margin:5,308.50 USD
+Margin level:—
+```
+
+Read back:
+- The file of 5.309 is in place by three matching hashes; the core file is the unchanged one of 5.308.
+- The worker was started at 02:40:23 and said `account 1: connected` at 02:40:37 (01:40:37 UTC): **14 seconds.
+  The whole worker beside a real MetaTrader, first time.** Under 5.308 it never got that far in 101 minutes.
+- After `connected.` the words are his ("yes terminal active.") and what the page shows him: balance 5,308.50 USD,
+  equity the same, margin 0.00, free margin the same, margin level a dash (no position).
+- **NOT SEEN in this paste:** the page's own badges (LIVE, DEMO), the positions and orders tables, the chart's
+  bars, the terminal count on the box, the polite stop of the new worker, a reconnect, hours of running beside
+  the v18 bot on the same account.
+- The service runs BY HAND in that window. Closing it, or a restart of the box, ends it. Auto start: owed.
+
+### His words after the account showed (30 Dec 2026, about 01:52 and 01:55 UTC) — WORD FOR WORD
+
+To the question whether the look at the box for auto start may be given:
+
+```
+auto start and only show balance but not Positions0
+Pending Orders0
+Order History
+Deals
+Account History
+Exposure
+Journal
+Orders sent
+```
+
+Then the Market Watch of the page, ending in his words "this only market watch":
+
+```
+Market Watch
+Symbol
+Bid
+Ask
+Sprd
+Age
+XAUUSD ▲
+3555.93
+3555.98
+5
+0 s
+×
+XAGUSD ▲
+41.342
+41.347
+5
+0 s
+×
+EURUSD ▼
+1.06271
+1.06272
+1
+1 s
+×
+GBPUSD ▲
+1.27278
+1.27280
+2
+0 s
+×
+USDJPY ▲
+162.733
+162.734
+1
+0 s
+×
+US100
+—
+—
+—
+—
+×
+US500 ▲
+7402.80
+7403.50
+70
+7 s
+×
+US30 ▲
+50504.10
+50505.80
+170
+3 s
+×
+ETHUSD ▲
+1538.63
+1541.53
+290
+ this only market watch
+```
+
+Read back: "auto start" is his word to go on with it. Quotes arrive (age 0 to 7 s). `US100` has no quote: the broker
+names it `USTEC` (known since W-TT11). The lower tabs he names show him nothing; why was NOT KNOWN from here.
+
+## BLOCK TT-L1 — Linux, READ-ONLY (filed 2026-12-30 10:25 UTC; handed 01:56 UTC against his words above)
+
+Linux box `vmi3221804`. Prints what the platform holds for each Trading Terminal account: the link, when each part
+of the state last arrived, how many rows of deals, history orders, chart bars, commands and journal there are, and
+the lines of the app's log for the service's door that are not 200. It reads through the app's own models in the
+`app` container and never commits. No password, token or ticket number is printed.
+Tried on a stand-in (the 5.309 tree, a sqlite file, fake docker): an account with no state row; an account with
+state, one deal, bars and a journal row. NOT tried: Postgres. What it hides: `cut -c1-300`; the newest 8 journal
+rows only; a deal's time as a day.
+
+```bash
+cd /srv/brotherbot && echo "== TT-L1: what the platform holds for the Trading Terminal account (READ-ONLY; writes nothing; no password, no token, no ticket number is printed) ==" ; date -u "+%Y-%m-%d %H:%M:%S UTC" ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-40)" ; docker compose exec -T app python -c $'from datetime import datetime, timezone\nfrom sqlalchemy import func\nfrom app.database import SessionLocal\nfrom app.models.tt import TTAccount, TTBars, TTCommand, TTDeal, TTEvent, TTHistOrder, TTState\nfrom app.services.tt import core\nnow = datetime.now(timezone.utc)\ndef age(t):\n    if t is None:\n        return "NEVER"\n    if t.tzinfo is None:\n        t = t.replace(tzinfo=timezone.utc)\n    return str(int((now - t).total_seconds())) + " s ago"\ndef n(x):\n    return "NONE" if x is None else str(len(x))\ndef day(s):\n    return "-" if not s else datetime.fromtimestamp(int(s), tz=timezone.utc).strftime("%Y-%m-%d")\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: pages", "ON" if f["module"] else "OFF", "| order sending", "ON" if f["execution"] else "OFF")\n    for a in db.query(TTAccount).order_by(TTAccount.id):\n        print("  account", a.id, "login", a.login, "| wanted", a.desired, "| link", a.conn_status, ("(" + a.conn_detail[:80] + ")") if a.conn_detail else "", "| broker says trade_mode", a.broker_trade_mode, "(0 = DEMO) | newest state", age(a.last_sync_at), "| a browser looked", age(a.viewed_at))\n        s = db.get(TTState, a.id)\n        if s is None:\n            print("    tt_state: NO ROW (no state ever arrived)")\n            continue\n        acc = s.account or {}\n        print("    account part", age(s.account_at), "| balance", acc.get("balance"), acc.get("currency"), "| equity", acc.get("equity"), "| margin", acc.get("margin"))\n        print("    positions", n(s.positions), "arrived", age(s.positions_at), "| pending orders", n(s.orders), "arrived", age(s.orders_at))\n        print("    quotes", n(s.quotes), "arrived", age(s.quotes_at), "| symbol rules", n(s.symbols), "| names the broker offers", n(s.all_symbols), "| terminal", {k: (s.terminal or {}).get(k) for k in ("connected", "trade_allowed")})\n        print("    history last ARRIVED", age(s.history_at), "(NEVER = the history of the broker was never read)")\n        for label, m, col in (("deals", TTDeal, TTDeal.time), ("history orders", TTHistOrder, TTHistOrder.time_setup)):\n            c, lo, hi = db.query(func.count(m.id), func.min(col), func.max(col)).filter(m.account_id == a.id).one()\n            print("    rows of", label + ":", c, "| oldest", day(lo), "| newest", day(hi))\n        bars = db.query(TTBars).filter_by(account_id=a.id).all()\n        print("    chart bars:", " | ".join(b.symbol + " " + b.tf + " " + str(len(b.bars or [])) + " bars, " + age(b.updated_at) for b in bars) or "NO ROW (no bars ever arrived)")\n        print("    commands (orders sent from the page):", db.query(func.count(TTCommand.id)).filter(TTCommand.account_id == a.id).scalar())\n        ev = db.query(TTEvent).filter(TTEvent.account_id == a.id).order_by(TTEvent.id.desc()).limit(8).all()\n        print("    journal rows:", db.query(func.count(TTEvent.id)).filter(TTEvent.account_id == a.id).scalar(), "| the newest 8:")\n        for e in ev:\n            print("     ", e.at.strftime("%m-%d %H:%M:%S"), e.kind, "|", (e.detail or "")[:110])\nfinally:\n    db.close()' < /dev/null 2>&1 | cut -c1-300 | tail -n 40 ; echo "-- the log of app, last 20 minutes: lines of the door of the service that are not 200 --" ; docker compose logs --since 20m app 2>&1 < /dev/null | grep -a "webhooks/tt/bridge" | grep -av " 200" | tail -n 6 | cut -c1-220 ; echo "Traceback lines in 20 minutes: app $(docker compose logs --since 20m app 2>&1 < /dev/null | grep -acF Traceback)" ; echo "== TT-L1 done =="
+```
+
+### His TT-L1 paste (Linux box, 30 Dec 2026 10:09:57 UTC) — WORD FOR WORD (the heading line was not pasted)
+
+```
+2026-12-30 10:09:57 UTC
+app 5.309
+  switches: pages ON | order sending OFF
+  account 1 login 52901228 | wanted connected | link connected  | broker says trade_mode 0 (0 = DEMO) | newest state 0 s ago | a browser looked 29632 s ago
+    account part 0 s ago | balance 5308.5 USD | equity 5308.5 | margin 0.0
+    positions 0 arrived 0 s ago | pending orders 0 arrived 0 s ago
+    quotes 8 arrived 0 s ago | symbol rules 8 | names the broker offers 7682 | terminal {'connected': None, 'trade_allowed': True}
+    history last ARRIVED 4 s ago (NEVER = the history of the broker was never read)
+    rows of deals: 0 | oldest - | newest -
+    rows of history orders: 0 | oldest - | newest -
+    chart bars: XAUUSD M1 500 bars, 30381 s ago | XAGUSD M5 500 bars, 29599 s ago | XAGUSD M1 500 bars, 30354 s ago | XAGUSD M15 500 bars, 30345 s ago | XAUUSD M5 500 bars, 29671 s ago
+    commands (orders sent from the page): 0
+    journal rows: 4 | the newest 8:
+      12-30 01:40:38 link.reconciled | account, 0 position(s) and 0 pending order(s) read together from the broker
+      12-30 01:40:38 account.mode | the broker says this account is DEMO
+      12-30 01:40:38 link.connected |
+      12-29 23:56:59 account.added | IC Markets EU 52901228 on ICMarketsEU-Demo, said to be demo; the password is stored locked to execution servic
+-- the log of app, last 20 minutes: lines of the door of the service that are not 200 --
+Traceback lines in 20 minutes: app 0
+== TT-L1 done ==
+```
+
+Read back:
+- **Connected since 01:40:38 UTC and still connected at 10:09:57: eight and a half hours beside the v18 bot on the
+  same account**, with no second `link.connected` row. DEMO by the broker's word. State 0 s old.
+- Positions 0 and pending orders 0 agree with margin 0.0. Quotes for 8 of the 9 watched names (the ninth is US100).
+- The chart worked: 500 bars each for five series, last while a browser looked (about 01:43 to 01:56 UTC). Bars
+  are fetched only while a page is open.
+- **THE FAULT: history ARRIVES (4 s ago) and holds 0 deals and 0 history orders.** MetaTrader answered with an
+  empty list, not with an error. An account with a balance of 5,308.50 has at least the deal that put money on it.
+- Noticed: `terminal connected: None` (the page's word for that field is NOT KNOWN); `trade_allowed: True` is the
+  terminal's own Algo Trading button, and order sending is OFF on the platform.
+
+## BLOCK W-TT19 — Windows, READ-ONLY: a PROBE of the history, and a look for auto start (filed 2026-12-30 10:25 UTC; handed 10:13 UTC against his TT-L1 paste)
+
+Windows box `VMI3230873`, a NEW PowerShell window (not the service's). Part 2 runs one small Python program that
+JOINS the MetaTrader already running in `C:\SignalMeshTerminal\accounts\1` (no login and no password are given: it
+is refused unless exactly one such terminal and one worker run, so it can start nothing), checks that the program
+that answered lies in our folder and is the account on the page, counts deals and history orders four ways, and
+lets go. Parts 4 and 5 read which services, startup items and scheduled tasks bring programs back after a restart;
+of a service only its program and folder are read, never its arguments.
+Tried on a stand-in: the probe against a made-up MetaTrader5 package in five situations (rows every way; no rows;
+rows only without UTC-marked times; no join; a terminal outside our folder), the whole block on PowerShell 7.4.6
+with made-up process, service, registry and task lists in two (terminal and worker there; neither there: NOT RUN).
+NOT tried: Windows PowerShell 5.1; a second program joined to a MetaTrader that the worker is joined to.
+What it hides: no ticket; a deal's time as a day; a service's program path cut at 90 characters.
+
+```powershell
+"== W-TT19: READ-ONLY. (1) a PROBE of the account's HISTORY: one small Python program joins the MetaTrader that already runs in OUR folder, counts its deals and history orders four ways and lets go (no login, no password, no order; it starts no terminal and closes none). (2) a look at how programs come back after a restart of this box (services, startup folders, tasks). Writes nothing, stops nothing but its own program =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $root='c:\signalmeshterminal\'; $exe='c:\signalmeshterminal\accounts\1\terminal64.exe'; function PY { @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }) }; function TM { @(Get-Process terminal64 -ErrorAction SilentlyContinue) }; '-- 1 before --'; $py=PY; $sup=@($py | Where-Object { $_.CommandLine -like '* run*' }).Count; $wrk=@($py | Where-Object { $_.CommandLine -like '* worker *' }).Count; $all=TM; $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower() -eq $exe }).Count; '   service processes: '+$sup+' supervisor, '+$wrk+' worker   terminals running: '+$all.Count+'   the one of account 1 in our folder: '+$mine; '-- 2 the history probe (its text is in the record of the repository, word for word) --'; if(($mine -eq 1) -and ($wrk -eq 1)){ python -c "import base64,zlib;exec(zlib.decompress(base64.b64decode('eNqdVm1vGjkQ/s6vGFmK5E3ICmjSNpw4KSVId1JepIRIrUKEDGvAh9dGtgklbf/7zXiXlz2itjqEWDO2Z555e2ZVvrAugF/7OgSVyzpkIkhagfCQhVrvcw864Fi3PXhQUyP0jfSzvnS5wvVAjMd2aYIfNAehlL0/S+VXyWp3j/cPeJON24OBjzdzvLk5NdhdHTRZLZMT8GLNj0XSrgF+Fk6ZwBktgdXhWNRhopd+1um7pUxqwa2Lc6rAfyOD6DuRSXdOuPNwXpNfx3IRoBcfyhqSy+ISWWL7VxCJzsDYACNZqpRZG+2G9UJymaTDoRG5HA6TPyhU6KAK/F1Ss3P0EI2lyqighFavki9EmHUwanUgNWKkZcRchNcuQ6fVwE9SiyD+scrIDMJMwiYy+EcEENpJka3BLY0HZcAuHUysRrQEa2St5nae1IExUBNAHFJ7GaFo4cNQOmcdT5IabpJbdl56vgF/thfDoOogVOnJBsZQmYnlaIGEZa5KWZEgdBOv+OD4FCMZ8El6GMkZ4UrAOnqk2q6kK2+hGx5v0aHUB+GCX6kw41QrSZkarLwOwVE+Ir+1BkvRZBVLgixpO1WmMJVAByvtvHXRaLZaH9kuyRTYhbNTJ/IyrsYjGgy5VvKNwBI+1PgdVCAAdL30HbCCojYxlXSSgMaTgWpomNtMorQCsLJDflC+eAPdu+rd3CWs8LjMEI+hiY6i5rILtn7c3vUBgwT93v3N37eX1xRbkvX/6sFlt3v3eNtvk5qZMlPIrZOEniqI7VfseWHR2BVioHJM6adMzTKMUZqFKHtFtClK4s4Vyj++P2s04j8nzFRSEp+2EDm7BLhoIHVEGsEorcQ6Pr10L2pMXDL3wB/73dNcuDlVPBrxCcYFDW4YJ504m8eNIPIFJ5inpPYYrlDrawfxJL+6cALvKueT+h7KT3soF1pg9rUdU8eRit/G8rsYqra7mEllMBStRvP8l+Z5caqJ3/9n7qpqDrlvNbOaEjK2JiNrzTMkog8NTGsdiGvfUPUcf1cqQ2uYcCrhKJlg9WkxkhoVIxlRGxVVsataJDoqkeetgO4Qh9JhzmbKB+vWw0wK7YfBBqGpk6tibKZ9oXXYpG8cLuV0eq9tIrFtGG7/4xDXpk2R2+oRVcLJkeTg8AtNsEhBDIPjiytViqUGdtRu8VikYe5IqDABmCVMAncxxEmxq6XhLjm0RUQQ2a/zViAiNbhDdyoZcpXtn0zAAx+dUB7bkrz878yrXMC8pmKxkCbjtJs6iZWMHm4Rl9x/gqo2IXvZc5bYLJYOnSAeZfAdWEpzEBkwJFtOLHzaoQ1EOT4OZk7luklhRkSL/YCqGnHk4C/VWkaFVijZWcfWRy1a5KNMgG//pLH8lkFwTrlJ7El29OX0KD89ythO41xhN6HObz8qlb5nvRpwemH41mgD+/T4hZoQVw+962tctkh4eX152+2xHym6V3URk7I3Re6Q+O9ZtYYilKf5M1qIy6hjHsNyAs3tUWUuaAT5Zc6bEWscgxheDLqHPztQ4brqGIrUXhQbDZdipE7FiwRnV57SScUdPEGMpYvJpdnqqZEx+Lj11HhO4tw0clWRnzbLDVUMWmqyDV2zeoRN27iM3hXIqKEORmWBLcISxIJT5D1Cg/Ga0KuNLlmBWtnPliGzK8OTg5eGEbUqumfBTqpvaLzyTwUv9WTzvjLWFhuJhvu/N/Fbcg==')))"; '   the probe ended with code '+$LASTEXITCODE } else { '   NOT RUN: it joins only a terminal that already runs for account 1 with its worker (wanted 1 and 1). Nothing was started.' }; '-- 3 afterwards --'; $py=PY; $all=TM; '   service processes: '+@($py | Where-Object { $_.CommandLine -like '* run*' }).Count+' supervisor, '+@($py | Where-Object { $_.CommandLine -like '* worker *' }).Count+' worker (not touched)   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }).Count; '-- 4 services that look like ours or the bots'' (name | state | start | runs as | program) --'; try{ $sv=@(Get-CimInstance Win32_Service -ErrorAction Stop | Where-Object { (''+$_.Name+' '+$_.PathName) -match 'nssm|python|sniper|signalmesh|brother' }); if(-not $sv.Count){ '   none found' }; foreach($s in $sv){ $pn=''+$s.PathName; '   '+$s.Name+' | '+$s.State+' | '+$s.StartMode+' | '+$s.StartName+' | '+$pn.Substring(0,[Math]::Min(90,$pn.Length)); $k='HKLM:\SYSTEM\CurrentControlSet\Services\'+$s.Name+'\Parameters'; $q=Get-ItemProperty -Path $k -ErrorAction SilentlyContinue; if($q -and $q.Application){ '      it runs: '+$q.Application+'   in: '+$q.AppDirectory } } }catch{ '   NOT READABLE: '+$_.Exception.Message }; $n=Get-Command nssm -ErrorAction SilentlyContinue; '   nssm on the PATH: '+$(if($n){ ''+$n.Source }else{ 'no' }); '-- 5 what starts when Windows starts or a user logs on --'; try{ $w=Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -ErrorAction Stop; '   Windows logs a user on by itself after a restart (AutoAdminLogon): '+$(if(''+$w.AutoAdminLogon -eq '1'){ 'YES, as '+$w.DefaultUserName }else{ 'no' }) }catch{ '   AutoAdminLogon NOT READABLE' }; foreach($f in @('Startup','CommonStartup')){ $d=[Environment]::GetFolderPath($f); if($d -and (Test-Path $d)){ $it=@(Get-ChildItem $d -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' }); '   '+$f+' folder: '+$it.Count+' item(s)'+$(if($it.Count){ ': '+(($it | ForEach-Object { $_.Name }) -join ' | ') }else{ '' }) } else { '   '+$f+' folder: not there' } }; try{ $tk=@(Get-ScheduledTask -ErrorAction Stop | Where-Object { $_.TaskPath -notlike '\Microsoft\*' }); '   scheduled tasks outside \Microsoft\: '+$tk.Count; foreach($t in $tk){ $tr=(@($t.Triggers | ForEach-Object { $_.CimClass.CimClassName -replace 'MSFT_Task','' -replace 'Trigger','' }) -join ','); $ex=@($t.Actions | ForEach-Object { ''+$_.Execute })[0]; '      '+$t.TaskName+' | '+$t.State+' | when: '+$tr+' | as '+$t.Principal.UserId+' | '+$(if($ex){ Split-Path -Leaf $ex }else{ '-' }) } }catch{ '   scheduled tasks NOT READABLE: '+$_.Exception.Message }; "== W-TT19 done =="
+```
+
+### The probe of block W-TT19, word for word
+
+```python
+import sys, time, datetime as dt
+EXE = r"C:\SignalMeshTerminal\accounts\1\terminal64.exe"
+OURS = "c:\\signalmeshterminal\\accounts\\1"
+def say(*a):
+    print("     ", *a, flush=True)
+try:
+    import MetaTrader5 as mt5
+except Exception as e:
+    say("MetaTrader5 could not be imported:", type(e).__name__); sys.exit(3)
+ok = mt5.initialize(path=EXE, portable=True, timeout=20000)
+say("joined the terminal that already runs in our folder:", bool(ok), "" if ok else mt5.last_error())
+if not ok:
+    sys.exit(4)
+try:
+    ti, ai = mt5.terminal_info(), mt5.account_info()
+    path = str(getattr(ti, "path", "") or "").lower()
+    ours = path.startswith(OURS)
+    same = ai is not None and str(getattr(ai, "login", "")) == "52901228"
+    say("the program that answered lies in our folder:", ours, "| it is the account on the page:", same, "| trade_mode", getattr(ai, "trade_mode", None), "(0 = DEMO)")
+    if not (ours and same):
+        say("NOT OUR TERMINAL or NOT THE ACCOUNT: nothing more is read"); sys.exit(5)
+    now = time.time()
+    utc = dt.timezone.utc
+    D = 86400
+    ranges = [
+        ("A  90 days, the way the service asks (UTC-marked times)", dt.datetime.fromtimestamp(now - 90 * D, tz=utc), dt.datetime.fromtimestamp(now + 3 * D, tz=utc)),
+        ("B  90 days, plain local times", dt.datetime.fromtimestamp(now - 90 * D), dt.datetime.fromtimestamp(now + 3 * D)),
+        ("C  since 2015, plain local times", dt.datetime(2015, 1, 1), dt.datetime.fromtimestamp(now + 3 * D)),
+        ("D  since 2015, as whole seconds", 1420070400, int(now + 3 * D)),
+    ]
+    widest = None
+    for label, a, b in ranges:
+        out = []
+        for name in ("history_deals_total", "history_deals_get", "history_orders_total", "history_orders_get"):
+            try:
+                r = getattr(mt5, name)(a, b)
+                v = "None " + str(mt5.last_error()) if r is None else (r if isinstance(r, int) else len(r))
+                if name == "history_deals_get" and r:
+                    widest = r
+            except Exception as e:
+                v = "raised " + type(e).__name__
+            out.append(name.replace("history_", "") + " " + str(v))
+        say(label + ":", " | ".join(out))
+    if widest:
+        ts = sorted(int(getattr(d, "time", 0) or 0) for d in widest)
+        day = lambda s: dt.datetime.fromtimestamp(s, tz=utc).strftime("%Y-%m-%d")
+        kinds = {}
+        for d in widest:
+            k = {0: "BUY", 1: "SELL", 2: "BALANCE"}.get(getattr(d, "type", None), "OTHER")
+            kinds[k] = kinds.get(k, 0) + 1
+        in90 = sum(1 for s in ts if s >= now - 90 * D)
+        say("the widest read that gave rows:", len(ts), "deals | oldest", day(ts[0]), "| newest", day(ts[-1]), "| in the last 90 days", in90, "|", kinds)
+    else:
+        say("NO read gave a single deal")
+finally:
+    mt5.shutdown()
+    say("the probe let go of the terminal (the terminal itself is not closed)")
+```
+
+### His W-TT19 paste (Windows box, 30 Dec 2026 10:21:55 UTC) — WORD FOR WORD
+
+```
+== W-TT19: READ-ONLY. (1) a PROBE of the account's HISTORY: one small Python program joins the MetaTrader that already runs in OUR folder, counts its deals and history orders four ways and lets go (no login, no password, no order; it starts no terminal and closes none). (2) a look at how programs come back after a restart of this box (services, startup folders, tasks). Writes nothing, stops nothing but its own program ==
+2026-12-30 10:21:55 UTC (this box)
+-- 1 before --
+   service processes: 1 supervisor, 1 worker   terminals running: 5   the one of account 1 in our folder: 1
+-- 2 the history probe (its text is in the record of the repository, word for word) --
+      joined the terminal that already runs in our folder: True
+      the program that answered lies in our folder: True | it is the account on the page: True | trade_mode 0 (0 = DEMO)
+      A  90 days, the way the service asks (UTC-marked times): deals_total 0 | deals_get 0 | orders_total 0 | orders_get 0
+      B  90 days, plain local times: deals_total 0 | deals_get 0 | orders_total 0 | orders_get 0
+      C  since 2015, plain local times: deals_total 0 | deals_get 0 | orders_total 0 | orders_get 0
+      D  since 2015, as whole seconds: deals_total 0 | deals_get 0 | orders_total 0 | orders_get 0
+      NO read gave a single deal
+      the probe let go of the terminal (the terminal itself is not closed)
+   the probe ended with code 0
+-- 3 afterwards --
+   service processes: 1 supervisor, 1 worker (not touched)   terminals running: 5   from C:\SignalMeshTerminal: 1
+-- 4 services that look like ours or the bots' (name | state | start | runs as | program) --
+   BrotherBotReporter | Running | Auto | .\Administrator | C:\windows\system32\nssm.exe
+      it runs: C:\Program Files\Python311\python.exe   in: C:\brotherbot
+   BrotherBotReporterV18 | Running | Auto | .\Administrator | C:\windows\system32\nssm.exe
+      it runs: C:\Program Files\Python311\python.exe   in: C:\brotherbot
+   cloudbase-init | Stopped | Auto | .\cloudbase-init | "C:\Program Files\Cloudbase Solutions\Cloudbase-Init\bin\OpenStackService.exe" cloudbase-i
+   SniperExecutorV18 | Running | Auto | .\Administrator | C:\nssm-2.24\win64\nssm.exe
+      it runs: C:\Program Files\Python311\python.exe   in: C:\brother_v18\executor_ic_markets
+   SniperExecutorV7 | Running | Auto | .\Administrator | C:\nssm-2.24\win64\nssm.exe
+      it runs: C:\Program Files\Python311\python.exe   in: C:\Users\Administrator
+   nssm on the PATH: C:\windows\system32\nssm.exe
+-- 5 what starts when Windows starts or a user logs on --
+   Windows logs a user on by itself after a restart (AutoAdminLogon): YES, as Administrator
+   Startup folder: 1 item(s): start_executor.bat
+   CommonStartup folder: 0 item(s)
+   scheduled tasks outside \Microsoft\: 13
+      BBCompareDaily | Ready | when: Daily | as Administrator | compare_daily.cmd
+      BBRepair | Ready | when: Time | as Administrator | repair_run.cmd
+      BrotherBotReporter | Disabled | when: Logon | as Administrator | run_reporter.bat
+      BrotherV18Executor | Disabled | when: Logon | as Administrator | start_v18_cold.bat
+      MicrosoftEdgeUpdateTaskMachineCore{DC669CDB-D9F9-4903-89DD-129E401151E1} | Ready | when: Logon,Daily | as SYSTEM | MicrosoftEdgeUpdate.exe
+      MicrosoftEdgeUpdateTaskMachineUA{1BF6AE57-B527-48AC-971A-EC609EF554C7} | Ready | when: Daily | as SYSTEM | MicrosoftEdgeUpdate.exe
+      MT5_real keepalive | Ready | when: Logon,Time | as Administrator | powershell.exe
+      MT5_sensor keepalive | Ready | when: Boot,Time | as Administrator | powershell.exe
+      SignalMesh off-server backup pull | Ready | when: Daily | as Administrator | powershell.exe
+      SniperExecutor | Disabled | when: Boot | as SYSTEM | py.exe
+      GoogleUpdaterTaskSystem160.0.8193.0{0F3BADB7-A82F-4155-AA5C-14629DE20066} | Ready | when: Logon,Daily | as SYSTEM | updater.exe"
+      RunPlatformExperienceHelper_Daily | Ready | when: Daily | as Administrator | platform_experience_helper.exe"
+      RunPlatformExperienceHelper_Metrics | Ready | when: Time | as Administrator | platform_experience_helper.exe"
+== W-TT19 done == if you update USTEC then can update. before i think automatic come all signalmash asset here.
+```
+
+His words are the end of the last line: "if you update USTEC then can update. before i think automatic come all
+signalmash asset here."
+
+Read back:
+- **History: 0 every way, since 2015 too, totals too.** The terminal that answered is ours and the account is the
+  one on the page. So it is not the form of the dates and not the 90 days: OUR MetaTrader copy gives the package no
+  history at all. **Why: NOT KNOWN.** One thing read on the MetaQuotes forum (not proven here): what the package
+  gets can depend on the period chosen in the terminal's History tab. The service's read is not the fault's place.
+- A second program joined the terminal while the worker was joined: worker and terminal were still there after it.
+- **Auto start, what this box already does:** four NSSM services (two reporters, two executors), all Automatic,
+  all as `.\Administrator`, all the same Python. Windows logs Administrator on by itself after a restart. Tasks at
+  logon and at boot keep two of his MetaTraders running. So both ways exist here: a service as Administrator, and a
+  task at the logon of Administrator. Ours has only ever run in his desktop session (by hand, 8.5 hours).
+- **His word on USTEC:** the name may be put right now ("if you update USTEC then can update"), and he had expected
+  all assets of SignalMesh in the Market Watch by themselves. NOT built yet.
+
+### The History test by hand, his words (30 Dec 2026, about 10:55 UTC) — WORD FOR WORD
+
+Asked: in OUR MetaTrader window (File, Open Data Folder shows `C:\SignalMeshTerminal\accounts\1`), choose "All
+History" in the History tab, and say whether trades show there and whether Deals fills on the page.
+
+```
+yes that is ours.  old history did not come. i just trade manually Time (server)	Kind	Symbol	Volume	Price in	Price out	Profit	Commission	Swap	Net	Balance after	Position	Strategy
+12-30 12:53:51	position	XAUUSD	0.12	3546.84	3546.48	+4.32	-0.84	0.00	+3.48	5,311.98	2202831342	outside the terminal and this appear.
+```
+
+Read back:
+- **The history read WORKS.** A trade he made by hand (not from SignalMesh: the page says "outside the terminal")
+  is on the page's Account History: XAUUSD 0.12, profit +4.32, commission -0.84, net +3.48, balance after 5,311.98.
+  5,308.50 + 3.48 = 5,311.98. Server time 12:53:51 is 10:53:51 UTC.
+- **Old history does not come, in our MetaTrader's own History tab either.** So the empty lists of W-TT19 were the
+  terminal's true answer: this new copy is given no history from before it first logged in. Why the broker's side
+  gives none: NOT KNOWN. It is not the service's read and not the platform. The tabs fill from 30 Dec onwards.
+- Where he placed the trade (which of his MetaTraders): NOT SAID. It was a trade on the v18 bot's demo account.
+
+## BLOCK W-TT20 — Windows, WRITES ONE SCHEDULED TASK: auto start at logon (filed 2026-12-30 11:10 UTC; handed 10:56 UTC on his word "auto start", against his W-TT19 paste)
+
+Windows box `VMI3230873`, a new PowerShell window. Registers the task `SignalMesh TT Bridge`: at the logon of the
+Windows user who pastes it, after 30 s, run `python tt_bridge.py run` in `C:\SignalMeshTerminal\bridge`, in that
+user's desktop session (logon type Interactive: no password is asked or stored), with no time limit, three restarts
+one minute apart after a failure, and never a second copy. It refuses when Python or one of the five files is
+missing or `tt_bridge.py` is not the file of 5.309. It starts nothing and stops nothing.
+**Why a task at logon and not a Windows service:** the service has only ever run in his desktop session (by hand,
+10 hours); W-TT19 showed that this box logs Administrator on by itself after a restart and that two of his own
+MetaTraders are kept running by tasks at logon and at boot. A MetaTrader started from a Windows service has no
+desktop and was never tried. The key file is narrowed to Administrator, so the task runs as that user.
+Tried on a stand-in (PowerShell 7.4.6, made-up task commands that keep what they are given): the good path; a task
+of that name already there; "Access is denied" on writing; no `token.txt`; an older `tt_bridge.py` — in the last
+three nothing was written. NOT tried: the real `Register-ScheduledTask` and its companions; Windows PowerShell 5.1.
+What it hides: nothing of the task but its XML details; it does not run the task.
+
+```powershell
+"== W-TT20: AUTO START. WRITES ONE scheduled task, 'SignalMesh TT Bridge': when this Windows user logs on, wait 30 s, then run the execution service in a window (this box logs the user on by itself after a restart). It starts nothing now and stops nothing; the service that runs by hand is not touched; no password is asked or stored =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $tn='SignalMesh TT Bridge'; $want='01aad078bee76872393cb6a1090c83d393a5741f860edb0b3c0951a9a6285622'; $who=$env:USERDOMAIN+'\'+$env:USERNAME; '-- 1 what the task would run --'; $bad=@(); $c=Get-Command python -ErrorAction SilentlyContinue; $py=$(if($c){ ''+$c.Source }else{ '' }); '   python: '+$(if($py){ $py }else{ 'NOT FOUND' }); if(-not $py){ $bad+='python is not found' }; $f=Join-Path $b 'tt_bridge.py'; $g=$(if(Test-Path $f){ (Get-FileHash -Algorithm SHA256 -Path $f).Hash.ToLower() }else{ 'NOT-THERE' }); '   tt_bridge.py is the file of 5.309: '+($g -eq $want); if($g -ne $want){ $bad+='tt_bridge.py is not the file of 5.309' }; foreach($n in @('tt_bridge_core.py','config.json','bridge_key.pem','token.txt')){ $there=Test-Path (Join-Path $b $n); '   '+$n+' there: '+$there; if(-not $there){ $bad+=$n+' is not there' } }; '   the Windows user it will run as (the one who is pasting this): '+$who; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 2 NOTHING WAS WRITTEN --' } else { '-- 2 the task --'; try{ $old=@(Get-ScheduledTask -TaskName $tn -ErrorAction SilentlyContinue).Count; '   a task of this name was there before: '+($old -gt 0)+$(if($old){ ' (it is written anew)' }else{ '' }); $a=New-ScheduledTaskAction -Execute $py -Argument 'tt_bridge.py run' -WorkingDirectory $b; $t=New-ScheduledTaskTrigger -AtLogOn -User $who; $t.Delay='PT30S'; $s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1); $p=New-ScheduledTaskPrincipal -UserId $who -LogonType Interactive -RunLevel Highest; Register-ScheduledTask -TaskName $tn -Action $a -Trigger $t -Settings $s -Principal $p -Description 'SignalMesh Trading Terminal: the execution service, started when this user logs on (block W-TT20)' -Force | Out-Null; '   written' }catch{ '   NOT WRITTEN: '+$_.Exception.Message }; '-- 3 read back from Windows --'; try{ $k=Get-ScheduledTask -TaskName $tn -ErrorAction Stop; $ka=@($k.Actions)[0]; $kt=@($k.Triggers)[0]; '   state: '+$k.State+'   runs as: '+$k.Principal.UserId+'   logon type: '+$k.Principal.LogonType+'   run level: '+$k.Principal.RunLevel; '   when: '+(''+$kt.CimClass.CimClassName -replace 'MSFT_Task','' -replace 'Trigger','')+' of '+$kt.UserId+'   wait first: '+$kt.Delay+'   enabled: '+$kt.Enabled; '   runs: '+$ka.Execute+' '+$ka.Arguments+'   in: '+$ka.WorkingDirectory; '   time limit: '+$k.Settings.ExecutionTimeLimit+' (PT0S = none)   restarts after a failure: '+$k.Settings.RestartCount+' every '+$k.Settings.RestartInterval+'   a second copy at once: '+$k.Settings.MultipleInstances }catch{ '   THE TASK IS NOT THERE: '+$_.Exception.Message } }; '-- 4 now --'; $run=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes running now: '+$run.Count+' (not touched; the task starts nothing until the next logon)'; "== W-TT20 done =="
+```
+
+### His W-TT20 paste (Windows box, 30 Dec 2026 11:07:43 UTC) — WORD FOR WORD — THE TASK IS WRITTEN
+
+```
+== W-TT20: AUTO START. WRITES ONE scheduled task, 'SignalMesh TT Bridge': when this Windows user logs on, wait 30 s, then run the execution service in a window (this box logs the user on by itself after a restart). It starts nothing now and stops nothing; the service that runs by hand is not touched; no password is asked or stored ==
+2026-12-30 11:07:43 UTC (this box)
+-- 1 what the task would run --
+   python: C:\Program Files\Python311\python.exe
+   tt_bridge.py is the file of 5.309: True
+   tt_bridge_core.py there: True
+   config.json there: True
+   bridge_key.pem there: True
+   token.txt there: True
+   the Windows user it will run as (the one who is pasting this): VMI3230873\Administrator
+-- 2 the task --
+   a task of this name was there before: False
+   written
+-- 3 read back from Windows --
+   state: Ready   runs as: Administrator   logon type: Interactive   run level: Highest
+   when: Logon of VMI3230873\Administrator   wait first: PT30S   enabled: True
+   runs: C:\Program Files\Python311\python.exe tt_bridge.py run   in: C:\SignalMeshTerminal\bridge
+   time limit: PT0S (PT0S = none)   restarts after a failure: 3 every PT1M   a second copy at once: IgnoreNew
+-- 4 now --
+   service processes running now: 2 (not touched; the task starts nothing until the next logon)
+== W-TT20 done ==
+```
+
+Read back:
+- The task is there as written: Ready, at the logon of Administrator, 30 s wait, in his session, no time limit.
+- **NOT PROVEN: that it starts the service.** The task has never run. That is seen at the next restart of the box,
+  or when the task is run once by hand after the service in the window has been stopped. Until then "auto start"
+  is written, not witnessed.
+- The service that runs by hand since 01:40 UTC was not touched (2 processes).
+
+### His first order from the page (30 Dec 2026, between 11:08 and 11:25 UTC) — WORD FOR WORD — NOTHING WAS PLACED
+
+It came while 5.310 was being built. Nobody asked for it.
+
+```
+New Order✕
+Symbol
+Bid
+40.885
+10 pts · 0 s
+Ask
+40.895
+Type
+SELLBUY
+VolumeSize by risk %
+Volume (lots)
+−+
+Stop LossTake ProfitDeviation (points)
+Now click the chart to set the Stop Loss price (or type it).
+Entry40.884
+Volume0.01 lots
+Stop distance4.116
+Risk if the stop is hit41.16 USD · 0.78%
+Reward at the target8.84 USD
+Reward : risk0.21 : 1
+Margin40.90 USD · used after 0.8%
+Spread10 pts · 0.025%
+Quote age0 s
+Volume the risk % gives0.00 lots
+
+* The checks accept this order as it stands now.
+
+NOT EXECUTED — nothing was placed
+NOT EXECUTED · guard ORDER_CHECK · order_check gave no answer: (-2, 'Unnamed arguments not allowed') (order #2)
+Clear i just try but no order made from terminal. i make on
+```
+
+Read back:
+- **Order sending is ON, by his own click** ("i make on"). Proof without a paste: the refusal carries the guard
+  `ORDER_CHECK`, which only the Windows service gives, and the platform hands a command to the service only while
+  `trading_terminal_execution` is ON. When he clicked: NOT SEEN (the audit log has it). This window did not switch it.
+  The law of 29 Dec says it stays OFF until R6 has passed on a demo account of its own; R6 is NOT RUN. The switch
+  is his, and so is the law: he is told, and it is not touched from here.
+- The account is 52901228, DEMO, the v18 bot's own. The symbol is not in the paste (a price of 40.885: NOT SAID).
+  Order #1: NOT SEEN.
+- **Nothing was placed**: the service asked MetaTrader to check the order and got no answer, so it never sent it.
+- **Why, read from MetaTrader's own program file** (package `MetaTrader5` 5.0.6231 for Python 3.11 on Windows, taken
+  from PyPI, unpacked and READ with a disassembler, never run; `order_check` starts at 0xe980 of
+  `_core.cp311-win_amd64.pyd`): when a keywords dictionary is handed over and the number of unnamed arguments is
+  not 0, it writes error -2 with the text "Unnamed arguments not allowed" and returns nothing. When no dictionary
+  is handed over, it wants exactly one unnamed argument, the request. `order_send` (0xec70) is built the same way.
+  Our `Worker._safe` called `fn(*args, **kwargs)`; with no named arguments that is an EMPTY dictionary, and Python
+  hands an empty dictionary to a built-in function of this kind (tried here on a real built-in, Python 3.13:
+  `f(req)` hands none, `f(*args, **{})` hands one; Python 3.11 on his box: by its answer above).
+- Which version of the package his box holds: NOT SEEN (the text of his refusal is the text in 5.0.6231).
+- The fix and its tests are in `docs/CHANGELOG.md` 5.310, part 1. The service file `tt_bridge_core.py` changes
+  (v1.0.1, sha256 `024bb9ae973f…`), so the Windows box needs it: block W-TT21 below, after U21.
+
+## BLOCK U21 — WRITES (filed 2026-12-30 11:32 UTC; for 5.310; NOT to be handed before an S0 paste of the same hour and his word "merge")
+
+Linux box `vmi3221804`. Updates the box to 5.310: pulls, builds `app` and `sweeper`, starts both, waits four minutes,
+then reads. 5.310 changes the Market Watch of the Trading Terminal (the broker's names; the platform's assets) and
+ONE file that only the Windows box runs (`tt_bridge_core.py`), which the platform serves with its hash. No table, no
+column, no switch, no setting. It does NOT touch cryptohunter, stockhunter, the database, the Windows box or any
+MetaTrader. **While app restarts, the execution service on the Windows box cannot reach the platform; it waits and
+asks again by itself.** It stops before anything is built when the branch is not `claude/quirky-davinci-8wvfxd`, when
+the running version is neither 5.309 nor 5.310, or when the pull does not bring 5.310. Part 2 is read-only. It is
+U20's line with the two version numbers moved, the words after the switches changed (order sending is no longer
+known to be OFF: it prints what stands), and two lines added that print each account's Market Watch as 5.310 makes it.
+Tried on a stand-in at 11:32 UTC (fake docker / git / sleep / df; part 2 for real against the 5.310 tree on a sqlite
+file with the page switch ON, one service, one account whose broker list holds USTEC and not US100, the real app
+answering on port 8000): the good path printed `USTEC` in the list and no `US100`, five files with
+`tt-bridge-core.py 024bb9ae973f`, pages 302, started app and sweeper; wrong branch, box on 5.308, a pull that brings
+nothing, a pull that fails, a build that fails: nothing was started; already on 5.310: builds and starts again.
+NOT tried: real docker, the real box, Postgres.
+What it hides: the build's own output is shown as it comes; `cut -c1-520` and `tail -n 26` cut part 2 (a Market
+Watch of 32 names is about 270 characters); the Traceback count is of the last 6 minutes only.
+Correct output: `app 5.310  sweeper 5.310`, tables 9 of 9, `trading_terminal ON`, `trading_terminal_execution` as he
+left it, a Market Watch line with `USTEC` and without `US100`, four pages 302, `tt-bridge-core.py 024bb9ae973f`,
+Traceback 0 and 0, `== U21 done ==`.
+
+```bash
+cd /srv/brotherbot && echo "== U21: update the box to 5.310 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.309" ] || [ "$v" = "5.310" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.310"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| an update changes neither: each stands as it was last clicked")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar())\n    from app.models.tt import TTState\n    from app.services.tt import watch as W\n    for a in db.query(TTAccount).order_by(TTAccount.id):\n        o = W.watch_for(db, a, db.get(TTState, a.id))\n        print("  Market Watch of account", a.id, "(5.310):", len(o["watch"]), "names, automatic", o["auto"], "|", " ".join(o["watch"]))\n        print("    platform assets this broker offers under no known name:", " ".join(o["not_offered"]) or "none")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-520 | tail -n 26 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U21 done ==" ; }
+```
+
+## BLOCK W-TT21 — Windows, WRITES ONE FILE and STARTS the service by hand (filed 2026-12-30 11:32 UTC; NOT to be handed before his U21 paste shows `tt-bridge-core.py 024bb9ae973f`)
+
+Windows box `VMI3230873`, a new PowerShell window, AFTER he pressed Ctrl+C in the window where the service runs. It
+is W-TT18's line for the other file: fetches `tt_bridge_core.py` of 5.310 beside the folder, puts it in place only
+when the file, the platform's hash and the hash written here agree, checks that `tt_bridge.py` is still the file of
+5.309 and that the key, the config and the token are there, then starts the service in that window. It refuses and
+fetches nothing while a service process still runs. It does not read or change the order switch.
+**With order sending ON on the platform, the service started here SENDS the next order from the page to the broker
+(account 52901228, DEMO, the v18 bot's own).**
+Tried on a stand-in at 11:31 UTC (PowerShell 7.4.6, made-up process list and fetch; the real service file started
+and ended after 4 s): good (file replaced, `SignalMesh TT bridge 1.0.1 starting`); the old service still running;
+a file changed on the way; the platform not reachable; no `token.txt` — in the last four nothing was started, and
+in the first three of those the old file stayed. NOT tried: Windows PowerShell 5.1, the real fetch.
+What it hides: nothing of the service's own lines. Correct output: `MATCH`, five `True`, then the service's lines
+`SignalMesh TT bridge 1.0.1 starting`, `key confirmed`, `account 1: worker started`, `account 1: connected`.
+
+```powershell
+"== W-TT21: fetch tt_bridge_core.py of 5.310 by its hash, then START the execution service again in THIS window (press Ctrl+C in the service's window FIRST and wait for its line 'stopping'; WRITES one file in C:\SignalMeshTerminal\bridge; removes only its own side folder _incoming; stops nothing; the service starts MetaTrader only as OUR copy for the account on the page; it does not read or change the order switch of the platform) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $u='https://app.signalmesh.dev/downloads/'; $list=@(,@('tt-bridge-core.py','tt_bridge_core.py','024bb9ae973f232ffb5a104e5174a00ddd4e84769a9742d937a0e661dff39cb0')); $main='01aad078bee76872393cb6a1090c83d393a5741f860edb0b3c0951a9a6285622'; try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; '-- 1 the old service must have ended --'; $run=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes still running: '+$run.Count+' (0 is correct)'; if($run.Count){ '   REFUSED: the old service still runs. Press Ctrl+C in ITS window, wait for its line stopping (up to 15 s), then paste this block again.'; '-- 2 NOTHING WAS FETCHED, NOTHING WAS STARTED --' } else { '-- 2 the file: fetched beside the folder first, put in place only when it matches three ways --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($e in $list){ $p=Join-Path $t $e[1]; try{ Invoke-WebRequest -Uri ($u+$e[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$e[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $e[2]) -and ($s -eq $e[2])); '   '+$e[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$e[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$e[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($e in $list){ Move-Item -Force (Join-Path $t $e[1]) (Join-Path $b $e[1]) }; Remove-Item -Recurse -Force $t; '   it matches: in place in '+$b } else { Remove-Item -Recurse -Force $t; '   NO MATCH: nothing was put in place; the old file stays as it was' }; '-- 3 what is there now --'; $bad=@(); foreach($e in @(@('tt_bridge_core.py',$list[0][2],'5.310'),@('tt_bridge.py',$main,'5.309, unchanged'))){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of '+$e[2]+': '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of '+$e[2] } }; foreach($n in @('config.json','bridge_key.pem','token.txt')){ $there=Test-Path (Join-Path $b $n); '   '+$n+' there: '+$there; if(-not $there){ $bad+=$n+' is not there' } }; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 4 NOTHING WAS STARTED --' } else { '-- 4 the service''s own words from here on; LEAVE THIS WINDOW OPEN (Ctrl+C or closing it ends the service) --'; Set-Location $b; python tt_bridge.py run; '   the service ended with code '+$LASTEXITCODE } }; "== W-TT21 done =="
+```
+
