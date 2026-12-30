@@ -4760,3 +4760,53 @@ left it, `the page of 5.311 in this build: ... True | ... True | ... True`, four
 cd /srv/brotherbot && echo "== U22: update the box to 5.311 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.310" ] || [ "$v" = "5.311" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.311"' app/version.py && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| an update changes neither: each stands as it was last clicked")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar())\n    import os, app as A\n    d = os.path.join(os.path.dirname(A.__file__), "templates", "dash", "tt")\n    def has(name, text):\n        try:\n            return text in open(os.path.join(d, name), encoding="utf-8").read()\n        except Exception as e:\n            return type(e).__name__\n    print("  the page of 5.311 in this build: notices drawn over the statistics line", has("terminal.html", "#statrow > .bn"), "| Support / Resistance study", has("_tt_indicators.js", "    sr: function"), "| three clocks", has("_tt_chart.js", "function clocks()"))\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nprint("  web framework in this build: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-520 | tail -n 26 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U22 done ==" ; }
 ```
 
+### His U22 paste (Linux box, 30 Dec 2026, after 17:39 UTC; filed 2026-12-30 18:03 UTC) — WORD FOR WORD — ✅ 5.311 IS ON THE BOX — and his words about the phone
+
+U22 was handed at 17:39 UTC. His message, whole (the paste begins at the line after the wait; the block's first
+lines, with its own date, the pull and the two builds, are NOT in it):
+
+```
+app 5.311  sweeper 5.311  head 05114d5
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 5 hours
+db  Up 5 hours (healthy)
+redis  Up 5 hours
+stockhunter  Up 5 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 4
+  the page of 5.311 in this build: notices drawn over the statistics line True | Support / Resistance study True | three clocks True
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py 024bb9ae973f | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  web framework in this build: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 107G free of 193G, 45% used
+== U22 done == this terminal not good for mobile sir. not show like tradingview stule.
+```
+
+Read back:
+- `app 5.311  sweeper 5.311  head 05114d5`: the merge of pull request 239. `app` and `sweeper` Up 4 minutes;
+  `db`, `redis`, `cryptohunter`, `stockhunter` Up 5 hours: not touched.
+- Tables 9 of 9. `trading_terminal ON`, `trading_terminal_execution ON`: both as he left them. One service, one
+  account, 4 commands (the same 4 as before U22; this block does not read what became of them).
+- **`the page of 5.311 in this build: ... True | ... True | ... True`: the build holds the new page.** That is the
+  FILES of the build; his browser showing it: NOT SEEN (he has not said).
+- Four pages 302. The five files for the Windows box keep their hashes (`tt-bridge-core.py 024bb9ae973f`).
+- **`fastapi 0.170.7 starlette 1.11.2`.** The test suite here runs fastapi 0.170.3 with starlette 1.7.0;
+  `requirements.txt` says `fastapi>=0.111`, so every build takes the newest (U21 took 0.170.6). The pages answer and
+  the logs are clean, and that is all that is seen: this build runs a web framework that no test here has run.
+  Pinning it is his word; it stays in "OPEN TODAY".
+- Traceback 0 and 0 (the last 6 minutes only). Disk 107G free of 193G.
+- NOT in the paste, so NOT SEEN: the line `running app ... head before ...`, the pull's own output, the builds.
+
+**His words at the end of the same message, word for word: "this terminal not good for mobile sir. not show like
+tradingview stule."** Read as: the Trading Terminal PAGE on his phone (the page this paste is about), and as an order
+to make it usable there (a build asked for by naming the fault, as "screen sometime dancing" was). The reading is
+his to take back. Measured before anything was changed, in a browser on the stand-in (made-up broker): on a
+390 x 664 screen the toolbar stood 184 px high and the chart 150 px; on its side (750 x 342) the chart began 91 px
+above the bottom edge; an open position's buttons (SL / TP, Close, Partial) began 888 px from the left on a 390 px
+screen. Built: 5.312 (CHANGELOG), a DRAFT. Nothing on a box was changed for it.
+

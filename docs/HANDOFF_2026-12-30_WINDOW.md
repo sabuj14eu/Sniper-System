@@ -111,6 +111,16 @@ against MetaTrader's window; 5.311 on his box. CHANGELOG 5.311 says what the stu
 **Merged on his word "Merge 5.311" (pull request 239, merge `05114d5`). S0 of 17:23 UTC: branch right, head
 `45ee8f7`, 5.310, all Up, Traceback 0. Block U22 (in the blocks record, tried on a stand-in) updates the box: read
 its paste before calling 5.311 "on the box".**
+**U22 ran (his paste after 17:39 UTC): app and sweeper 5.311, head `05114d5`, the three page checks True, Traceback
+0. The build took fastapi 0.170.7 with starlette 1.11.2 (tested here: 0.170.3 with 1.7.0).**
+
+## 6c. Then: 5.312 (a DRAFT, the page only) — the phone
+
+His words with the U22 paste: "this terminal not good for mobile sir. not show like tradingview stule." On a phone
+the toolbar took the screen (chart 150 px high) and a position's Close button stood 500 px off the screen. 5.312: four
+views on a phone chosen by a bar at the bottom (watchlist, chart, trade, account); mode, link and EMERGENCY STOP on
+every view; positions and pending orders as cards with their buttons. A desktop is not changed. Tried in a browser on
+the stand-in only; his phone: NOT SEEN. Draft pull request 240; merge on his word, then S0 and an update block.
 
 ## 7. How he works (the short form; `docs/START_HERE.md` has his words)
 

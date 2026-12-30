@@ -54,7 +54,9 @@
     $('mw-toggle').addEventListener('click', function () { mwShow($('mw').classList.contains('shut')); });
     $('mw-close').addEventListener('click', function () { mwShow(false); });
     if (!wide.matches || !UI.mw) $('mw').classList.add('shut');
-    if (wide.addEventListener) wide.addEventListener('change', function () { $('mw').classList.toggle('shut', !wide.matches || !UI.mw); });
+    if (wide.addEventListener) wide.addEventListener('change', function () { $('mw').classList.toggle('shut', !wide.matches || !UI.mw); mview('chart'); });
+    Array.prototype.forEach.call($('mnav').children, function (b) { b.addEventListener('click', function () { mview(b.getAttribute('data-mv')); }); });
+    mview('chart');
     // the chart symbol popover
     var find = symSearcher(function (list, q, err) { symList(list, q, err); });
     $('sym-btn').addEventListener('click', function () { if (popOpen('pop-sym', $('sym-btn'))) { $('sym-q').value = ''; symList(null, ''); if (wide.matches) $('sym-q').focus(); } });
@@ -83,6 +85,14 @@
   }
   function toast(text) { var d = dlgOpen('Not done'); d.body.appendChild(el('p', null, text)); d.foot.appendChild(btn('Close', 'submit', function () { dlgClose(); })); d.foot.firstChild.focus(); }
   function mwShow(on) { $('mw').classList.toggle('shut', !on); if (wide.matches) { UI.mw = on; keepUI(); } }
+  // 5.312: on a phone the screen shows ONE of four views. It only shows and hides: no control is made or removed here.
+  function mview(v) {
+    var b = document.body;
+    if (wide.matches) { b.removeAttribute('data-mv'); return; }
+    if (['watch', 'chart', 'trade', 'acct'].indexOf(v) < 0) v = 'chart';
+    b.setAttribute('data-mv', v); popsClose();
+    Array.prototype.forEach.call($('mnav').children, function (x) { var on = x.getAttribute('data-mv') === v; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  }
   function symList(found, q, err) {
     var box = $('sym-list'); box.textContent = '';
     var list = found || ((ST && ST.watch) || []);
@@ -194,7 +204,7 @@
         r.age.appendChild(r.dot); r.age.appendChild(r.at);
         [r.name, r.bid, r.ask, r.sp, r.age, x].forEach(function (c) { r.el.appendChild(c); });
         r.el.tabIndex = 0; r.el.title = 'click: chart ' + sym + ' · double-click: order ticket';
-        r.el.addEventListener('click', function () { if (CH.sym !== sym) setSymbol(sym); if (!wide.matches) mwShow(false); });
+        r.el.addEventListener('click', function () { if (CH.sym !== sym) setSymbol(sym); if (!wide.matches) { mwShow(false); mview('chart'); } });
         r.el.addEventListener('dblclick', function () { ticketOpen({symbol: sym, type: 'MARKET'}); });
         r.el.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === r.el) setSymbol(sym); });
       }

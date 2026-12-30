@@ -1,3 +1,61 @@
+## 5.312 — TRADING TERMINAL, the page only: a phone shows one view at a time (watchlist · chart · trade · account); positions and pending orders are cards with their buttons (30 Dec 2026)
+
+**MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting, no switch, no route. **No file of the Windows
+box changes** (the five served files keep their sha256). No order code is touched: four template files of the page
+(`terminal.html`, `_tt_core.js`, `_tt_panels.js`, `_tt_tabs.js`) and one new test file.
+**A DRAFT when this was written: not merged, not on any box.**
+
+**His words, 30 Dec 2026, with the U22 paste:** "this terminal not good for mobile sir. not show like tradingview
+stule." Read as the Trading Terminal page on his phone, and as an order to make it usable there (his to take back).
+
+**What was wrong, measured in a browser on the stand-in before anything was changed (made-up broker):**
+- 390 x 664 (a phone, upright): the toolbar 184 px high, the chart 150 px. 360 x 740: toolbar 231 px, chart 152 px.
+- 750 x 342 (the same phone on its side): the chart began 91 px above the bottom edge of the screen.
+- An open position's buttons (SL / TP, Close, Partial) began 888 px from the left of a 390 px screen: the way out
+  was on the page and out of sight.
+
+**1. One view at a time.** On a phone a bar at the bottom chooses what the screen shows: **Watchlist · Chart · Trade ·
+Account**. The script sets `data-mv` on the body; the style sheet shows and hides. Nothing is made or removed: every
+control of the page is on one of the four views.
+- **Chart:** symbol, timeframes, indicators, drawing tools in one row that scrolls sideways; one line of account
+  figures (equity, floating P/L, today's P/L first); the chart; Sell · Buy · New Order above the bar.
+- **Watchlist:** Market Watch over the whole screen; a tap on a symbol brings the chart with it.
+- **Trade:** the panel that was at the bottom (positions, pending orders, history, deals, journal, orders sent),
+  over the whole screen. Its tab carries the count of open positions and pending orders ("—" while NOT KNOWN).
+- **Account:** the account chooser, ALGO with its sentence, every account figure, the statistics, the links.
+- **On EVERY view:** what the broker says the account is (DEMO), the link to the broker (LIVE / STALE), and
+  EMERGENCY STOP. The statistics line stays too: the passing notices of 5.311 are drawn on it.
+- **Measured after, same screens:** chart 363 px (was 150) with both stand-in notices on the screen, 400 px with
+  one; on its side 192 to 216 px. His box draws neither of those two notices today, so his chart is taller still.
+
+**2. A phone on its side** has no height to give away: the two toolbar rows become one, the bar and the three trade
+buttons share one row at the bottom, the account line is left off the chart (it is on Account).
+
+**3. Positions and pending orders are cards on a phone.** Every column of the table is on the card under its own
+name; SL / TP · Close · Partial (and Modify · Cancel) are buttons across the card's foot. They are the page's own
+buttons, unchanged: a card is the same table row, drawn by the style sheet. History, deals and the journal stay
+tables that scroll sideways.
+
+**4. "A phone"** is one rule now, in the style sheet and in the script alike: a screen up to 899 px wide, OR a touch
+screen up to 520 px high (a large phone on its side is wider than 899 px and was given the desktop page).
+
+**A desktop is not changed.** Every rule of 5.312 sits inside the phone's media rule and needs `data-mv`, which the
+script removes when the screen is not a phone (a test holds both). The only things a desktop page gains are an
+attribute on each table cell and a class on each table; no rule reads them there.
+
+**Tried, in a real browser (Chromium) on the stand-in (the real app, the real service, a made-up broker):** three
+phone screens; each view; a symbol picked from the watchlist (the chart came with it); a timeframe; the Indicators
+menu; the order ticket; a made-up market order and a made-up pending order placed FROM the phone page (the stand-in's
+own switch, its own database) to see the cards; Close opened its dialog from the card; the phone turned on its side
+and back; the chart's zoom was the same after a visit to the other views; a desktop screen (table rows, no bar).
+0 console errors. **NOT tried: his phone, Safari on an iPhone, a real broker.** A phone browser can keep the old
+page until it is reloaded.
+**Not done:** bid and ask are not printed on the Sell and Buy buttons; history and deals are not cards; the three
+clocks under the chart take two lines on a phone; the header "ASK SPRD" of the watchlist touches on a narrow screen.
+
+**Tests:** `tests/test_tt_phone_5312.py`, 9 tests (9 of 9 fail on the page of 5.311; four broken copies were each
+caught: emergency stop hidden, Sell / Buy hidden on every view, a column hidden on the card, `data-mv` on a desktop).
+
 ## 5.311 — TRADING TERMINAL, the page only: the screen no longer jumps, Support / Resistance, three clocks under the chart; the structure studies checked on real candles (30 Dec 2026)
 
 **MIGRATION NOTE: NO SCHEMA CHANGE.** No table, no column, no setting, no switch. **No file of the Windows box
