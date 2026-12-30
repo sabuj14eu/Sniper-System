@@ -5527,3 +5527,182 @@ Read back:
 - The full suite on 5.314's tree (before this entry and one changelog line were written): 3891 passed, 50 skipped,
   0 failed (715 s), lockfile environment.
 
+### His word to merge 5.314 (30 Dec 2026, about 22:10 UTC; filed 2026-12-30 22:11 UTC) — WORD FOR WORD
+
+```
+Shall I merge 5.314 now, so I can give the box command and then build 5.315?- yes sir
+```
+
+Read back:
+- He quoted this window's question, which holds the word "merge" and the number 5.314, and answered "yes sir".
+  Taken as his word to merge 5.314, and nothing more: it is not a word for 5.315's merge, and not a word for the box.
+- Pull request 242 was merged at 22:11 UTC, merge commit `154154a` (parents `0090e61` and `1aa222f`). The tree of
+  the merge is the tree of `1aa222f`. The full suite ran on that tree's code before two lines of documents were
+  written (3891 passed, 0 failed); the document tests ran after them (106 passed).
+- **Block U25 is NOT handed yet.** The last S0 is of 21:01 UTC, more than an hour old. Block S0 was given first.
+
+### His S0 paste before U25, with a remark on the rules (30 Dec 2026, 22:18 UTC; filed 2026-12-30 22:20 UTC) — WORD FOR WORD
+
+```
+I think rule should different as different asset is it sir.== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-30 22:18:45 UTC
+branch claude/quirky-davinci-8wvfxd  head 0090e61
+app 5.313  sweeper 5.313
+-- 1 the containers --
+app  Up About an hour (healthy)
+cryptohunter  Up 10 hours
+db  Up 10 hours (healthy)
+redis  Up 10 hours
+stockhunter  Up 10 hours
+sweeper  Up About an hour
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-30 22:15 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+mt5_outside_witness · RED · 12-30 22:15 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 2 of 310 series differ · 310 series (308 MATCH, 2 DIFFERENCES, 0 NOT COMPARED), 264740 bars compared, 264738 identical, MISSING
+watcher rows: 20   GREEN 18   newest run 12-30 22:15 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+12-28 02:22 | 52834417 | 310 | 2 | 265015 | 0 | 0 | 9 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261229-2222.dump  bytes 1409825706  ok True  finished 2026-12-29T22:40:59Z  reason
+off-server receipt: file brotherbot-20261229-2222.dump  host VMI3230873  at 2026-12-29T23:20:22Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 107G free of 193G, 45% used
+== S0 done ==
+```
+
+Read back:
+- **"I think rule should different as different asset is it sir."** His remark on the entries asked for 5.315: a
+  rule should differ by asset. Answered: yes in principle, and the system's own record says assets behave
+  differently; but this window holds NO measured rule per asset, and different numbers chosen by feel would be
+  made-up numbers. What can be built without inventing: one rule shape whose sizes come from each asset's own ATR
+  (so the distances already differ by asset), and settings kept PER SYMBOL so he can set each asset himself.
+  Rules that are different in kind per asset need evidence per asset first. NOT built; noted for 5.315.
+- Box clock 22:18:45 UTC. Branch `claude/quirky-davinci-8wvfxd`, head `0090e61`, app 5.313, sweeper 5.313: what
+  U25 expects to find. Six containers Up. Watchers 20, GREEN 18; the two not GREEN are the standing ones.
+- **The backup of 30 Dec had not started at 22:18** (the newest is of 29 Dec 22:22, finished 22:40:59). By its file
+  name it starts at 22:22 from the host's cron. Read from `scripts/backup.sh`: the dump goes through the `db`
+  container, which U25 does not touch; the `app` container is used only to send a FAILURE notice. He was told to
+  start U25 after 22:45 UTC so the build does not run beside the dump.
+- Traceback 0 and 0 in 24 hours; 107G free.
+- Block U25 was handed at 22:20 UTC, word for word from this file (checked byte for byte against the tried text).
+  Its result: NOT SEEN until he pastes it.
+
+### His U25 paste: 5.314 IS ON THE BOX (30 Dec 2026, started 23:00:03 UTC; filed 2026-12-30 23:09 UTC) — WORD FOR WORD
+
+```
+== U25: update the box to 5.314 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed; no file for the Windows box changes) ==
+2026-12-30 23:00:03 UTC
+running app 5.313  sweeper 5.313   head before 0090e61
+remote: Enumerating objects: 100, done.
+remote: Counting objects: 100% (85/85), done.
+remote: Compressing objects: 100% (23/23), done.
+remote: Total 56 (delta 52), reused 36 (delta 33), pack-reused 0 (from 0)
+Unpacking objects: 100% (56/56), 33.62 KiB | 12.00 KiB/s, done.
+From github.com:sabuj14eu/Sniper-System
+   0090e61..154154a  claude/quirky-davinci-8wvfxd      -> origin/claude/quirky-davinci-8wvfxd
+   20f5e1e..5d5bcd6  claude/eloquent-heisenberg-gg9niu -> origin/claude/eloquent-heisenberg-gg9niu
+Updating 0090e61..154154a
+Fast-forwardapp 5.314  sweeper 5.314  head 154154a
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 11 hours
+db  Up 11 hours (healthy)
+redis  Up 11 hours
+stockhunter  Up 11 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 5
+  the page of 5.314 in this build: the ticket follows the chart True | a level as a distance True | ZigZag and Fibonacci True | a click on a news circle True | Market Watch groups True
+  dated contracts: the broker lists 7682 names | of the dollar index and the VIX: DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7 | the Market Watch would name DXY -> DXY_H7 | VIX -> VIX_F7
+  Market Watch groups: the service sent the rules of 31 symbols | 31 of them with a folder of the broker | folders: Bonds CFDs ; Commodities\Energies\Energies Spot ; Commodities\Metals ; Crypto ; Forex\Majors ; Forex\Minors ; Indices\Indices Futures ; Indices\Indices Spot\Major Spot Indices ; Stock CFD's\Nasdaq\24HR NAS
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302 | /trading-terminal/news.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py 024bb9ae973f | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 107G free of 193G, 45% used
+== U25 done ==
+```
+
+Read back:
+- Started 23:00:03 UTC, 41 minutes after his S0 (22:18): within the hour. `running app 5.313  sweeper 5.313   head
+  before 0090e61`, the pull `0090e61..154154a`, then **`app 5.314  sweeper 5.314  head 154154a`**: the merge commit
+  runs. The lines between "Fast-forward" and "app 5.314" (the files, the two builds) are not in his paste.
+- app and sweeper Up 4 minutes, app healthy; the other four Up 11 hours: not touched.
+- Tables 9 of 9; both switches ON as he left them; 1 service, 1 account, **commands 5** (4 at U24: his order of
+  21:37 UTC is the fifth row. The page called it "order #37": that number is the row's id, not a count. Why the ids
+  have gaps: NOT examined.)
+- The page of 5.314: five `True`. Five pages 302. The five files for the Windows box keep their hashes.
+- Dated contracts: as at U24 (7682 names; `DXY_H7`, `VIX_F7`).
+- **Market Watch groups, the first sight of his broker's own folders: the service sent the rules of 31 symbols, all
+  31 with a folder.** `Bonds CFDs`, `Commodities\Energies\Energies Spot`, `Commodities\Metals`, `Crypto`,
+  `Forex\Majors`, `Forex\Minors`, `Indices\Indices Futures`, `Indices\Indices Spot\Major Spot Indices`,
+  `Stock CFD's\Nasdaq\24HR NAS` and then the line is CUT at 520 characters: more folders may follow, NOT SEEN.
+- `40 of 40 equal | none differs`. Traceback 0 and 0 in the 6 minutes read. 107G free.
+- **NOT SEEN:** the page in his browser after a reload (the groups, the ticket following the chart, the distance
+  boxes, a news circle opened); tonight's backup (due 22:22) and its off-server receipt (about 23:20, minutes after
+  this restart): the next S0 shows both.
+
+## 5.315 ON THE STAND-IN (filed 2026-12-30 23:28 UTC) — a DRAFT, pull request 243; NOT merged, NOT on the box
+
+What was built against his two messages above ("All those indicator when select then should show entry (Valid,
+waiting,) sl, tp ..." and "I think rule should different as different asset is it sir."): the 5.315 entry of
+`docs/CHANGELOG.md`. What was SEEN, all on the stand-in (the real app on the lock packages, the real service, a
+MADE-UP broker; `v315.js` in this window's scratch folder), desktop 1440 x 860 and the iPhone 13 profile:
+- With Fair Value Gaps, Order Blocks, Liquidity Sweeps, ZigZag and Fibonacci switched on beside the Plan, the tab
+  "Setups" held six lines: the Plan's two sides NOT CONFIRMED, `Fair value gap SELL VALID 2642.67`, `Order block
+  BUY TP2 2646.91`, `Liquidity sweep BUY WAITING 2636.37`, `Fibonacci 0.618 BUY VALID 2646.67`, each with S / L, TP1
+  and TP2. The legend: `ZIGZAG last HIGH 2663.42 confirmed (5 bars ago) · forming down to 2636.40, NOT confirmed`
+  and `SETUPS FVG SELL VALID ... · SWEEP BUY WAITING ... · FIB BUY VALID ... · 1 over · untested`.
+- "Show" on the gap's line turned to "Hide" and its four lines stood on the chart; on another symbol nothing was
+  shown (a first run kept the mark across symbols: found here, fixed, tested).
+- SL 3 typed for XAUUSD: every stop of XAUUSD moved (2655.91 -> 2669.15 on the gap's line), `(its own)`; EURUSD
+  stayed at 1.5 `(the default)`; back on XAUUSD the 3 was still there; "Default" took it away.
+- "Ticket": 1 button enabled (the WAITING sweep), 5 disabled. The ticket read `XAUUSD BUY_LIMIT 2636.37 SL 2623.21
+  TP 2645.15 vol 0.01`. The only request that was not a read: `POST /trading-terminal/order/preview`, the ticket's
+  own preview, as for a ticket typed by hand. No order was sent (order sending is OFF on the stand-in as well).
+- Order Blocks switched off: its line left the list (5 lines). 0 console errors on both sizes.
+- **A rule this window had wrong and corrected before anything left the scratch folder:** the Plan's "MISSED"
+  (TP1 reached with no retest) was first asked of the setups too; a level price has LEFT starts beyond TP1 more
+  often than not, so three of four lines read MISSED. A setup now WAITS for its level; the Plan keeps its rule.
+- NOT tried: his MetaTrader's bars, a real phone, an order from a ticket filled by a setup on a real broker.
+- **Every rule here is UNTESTED (n = 0). VALID means the rule's condition is met, never that the trade wins.**
+
+## BLOCK U26 — WRITES (filed 2026-12-30 23:28 UTC; for 5.315; NOT handed: 5.315 is a draft, there is no merge word, and no S0 of the same hour)
+
+Linux box `vmi3221804`. It RESTARTS `app` and `sweeper`. Derived from U25: versions moved (it accepts a running
+5.314 or 5.315; the pull must bring 5.315) and the page line reads five things of 5.315.
+
+```bash
+cd /srv/brotherbot && echo "== U26: update the box to 5.315 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed; no file for the Windows box changes) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.314" ] || [ "$v" = "5.315" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.315"' app/version.py && grep -qF 'pip install --no-cache-dir --require-hashes -r requirements.lock' Dockerfile && echo "requirements.lock: $(grep -c '==' requirements.lock) packages at one version each; the image installs these and no other" && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| an update changes neither: each stands as it was last clicked")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar())\n    import os, app as A\n    d = os.path.join(os.path.dirname(A.__file__), "templates", "dash", "tt")\n    def has(name, text):\n        try:\n            return text in open(os.path.join(d, name), encoding="utf-8").read()\n        except Exception as e:\n            return type(e).__name__\n    print("  the page of 5.315 in this build: the Setups tab", has("_tt_tabs.js", "COLS.setups = ["), "| one rule for the four studies", has("_tt_indicators.js", "setups: function (b, n, k, s)"), "| the walk", has("_tt_indicators.js", "walk: function (b, from, m, p, miss)"), "| the forming leg of the ZigZag", has("_tt_indicators.js", "zigzagLive: function (b, zz)"), "| multiples per symbol", has("_tt_plan.js", "function planKSet(key, v)"))\n    from app.services.tt import watch\n    from app.models.tt import TTState\n    every = set()\n    for s in db.query(TTState).all():\n        every |= set(str(x) for x in (s.all_symbols or []))\n    near = sorted(x for x in every if x.upper().startswith(("DXY", "VIX", "USDX")))\n    print("  dated contracts: the broker lists", len(every), "names | of the dollar index and the VIX:", " ".join(near) if near else "none (or the service has not sent its list since its last login)", "| the Market Watch would name DXY ->", watch.broker_name("DXY", every), "| VIX ->", watch.broker_name("VIX", every))\n    sp = {}\n    for s in db.query(TTState).all():\n        sp.update(s.symbols or {})\n    fold = sorted(set(str(v.get("path") or "").rpartition(chr(92))[0] for v in sp.values() if isinstance(v, dict)) - {""})\n    print("  Market Watch groups: the service sent the rules of", len(sp), "symbols |", sum(1 for v in sp.values() if isinstance(v, dict) and v.get("path")), "of them with a folder of the broker | folders:", " ; ".join(fold) if fold else "none")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json", "/trading-terminal/news.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nfrom importlib import metadata\nlock, err = {}, ""\ntry:\n    for l in open("/srv/brotherbot/requirements.lock", encoding="utf-8"):\n        if "==" in l and l[:1].isalnum():\n            n, v = l.split()[0].split("==")\n            lock[n] = v\nexcept Exception as e:\n    err = type(e).__name__\nbad = []\nfor n, v in sorted(lock.items()):\n    try:\n        h = metadata.version(n)\n    except Exception:\n        h = "NOT INSTALLED"\n    if h != v:\n        bad.append(n + " " + h + " (lock " + v + ")")\nprint("  packages of this build against requirements.lock:", ("the lock could not be read: " + err) if not lock else str(len(lock) - len(bad)) + " of " + str(len(lock)) + " equal", "| differ: " + ", ".join(bad)[:260] if bad else "| none differs" if lock else "", "| running: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-520 | tail -n 28 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U26 done ==" ; }
+```
+
+Tried on the stand-in (fake docker and git, the real tree at 5.315, the real Python of the lock, a stand-in database):
+- good path: `running app 5.314`, pull, two builds, `app 5.315  sweeper 5.315`, `the page of 5.315 in this build:
+  the Setups tab True | one rule for the four studies True | the walk True | the forming leg of the ZigZag True |
+  multiples per symbol True`, the contract line, the groups line, five pages 302, `tt-bridge-core.py 024bb9ae973f`,
+  `40 of 40 equal`, `== U26 done ==`; app and sweeper started.
+- already on 5.315: builds again and passes. Box on 5.313, wrong branch, pull brings nothing, pull fails, build
+  fails, Dockerfile without the lock: nothing started. A Python that is not the lock's: `20 of 40 equal | differ:`.
+- NOT tried: his box's docker, compose and Postgres. What it hides: lines cut at 520 characters; Tracebacks of the
+  last 6 minutes only; the build's own lines are not in what he is asked to paste back.
+
+### His question after 5.315 was reported as a draft (30 Dec 2026; filed 2026-12-30 23:50 UTC) — WORD FOR WORD
+
+```
+Should it better thiniking if we keep flaxible if algo on then can trade this or that or brain indicator is that possible mean show all indicator display what you did that is right but for algo on we do not have access which one we can trade or not. what you think sir
+```
+
+Read back:
+- **He finds the display of 5.315 right, and asks for the next thing:** a way to choose WHICH setup (or the brain's
+  indicator) Algo may trade when Algo is ON. It is his direction of 29 Dec again (a menu of strategies, each with
+  its own Algo ON / OFF), now with the setups as the strategies. He asks what this window thinks.
+- It is a QUESTION, not an order. Nothing was built on it. No merge word is in it: 5.315 stays a draft.
+- What stands in the way, said to him: CLAUDE.md does not allow it yet (his word changes that); every setup is
+  UNTESTED (n = 0); the one connected account is the v18 bot's DEMO account; R6 is NOT RUN; and the brain's council
+  holds language models, which the law keeps out of the Terminal's gate for good.

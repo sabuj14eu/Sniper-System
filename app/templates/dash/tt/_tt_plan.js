@@ -4,7 +4,19 @@
   // A plan is drawn as CURRENT only while the bars it was computed from are current (Freshness Law).
   var NEWS = {key: '', at: null, data: null, err: '', busy: false, timer: null}, NOTE = {open: false, body: null};
   var IMPACT_COL = {high: '#ef5350', medium: '#fb923c', low: '#6b7280'};
-  function planDef() { return STUDY_DEFS.plan.replace('{sl}', IND.plan.sl).replace('{tp1}', IND.plan.tp1).replace('{tp2}', IND.plan.tp2); }
+  // 5.315: the three ATR multiples can be the symbol's OWN (kept in this browser per symbol); else the default of the menu.
+  function planK() {
+    var o = UI.pk && UI.pk[CH.sym], d = IND.plan;
+    return o && isNum(o.sl) && isNum(o.tp1) && isNum(o.tp2) ? {sl: o.sl, tp1: o.tp1, tp2: o.tp2, own: true} : {sl: d.sl, tp1: d.tp1, tp2: d.tp2, own: false};
+  }
+  function planKSet(key, v) {
+    var k = planK(); UI.pk = UI.pk || {};
+    if (key === null) delete UI.pk[CH.sym];
+    else { var o = {sl: k.sl, tp1: k.tp1, tp2: k.tp2}; o[key] = Math.max(0.2, Math.min(10, v)); UI.pk[CH.sym] = o; }
+    keepUI(); indCompute(); legend(null); tradeLines();
+  }
+  function defOf(key) { var k = planK(); return STUDY_DEFS[key].replace('{sl}', k.sl).replace('{tp1}', k.tp1).replace('{tp2}', k.tp2); }
+  function planDef() { return defOf('plan'); }
   function barsAge() { return CH.age == null || CH.gotAt == null ? null : CH.age + (now() - CH.gotAt) / 1000; }
   function planCurrent() { var a = barsAge(); return !!(CH.plan && linkLive() && a !== null && a <= 60); }
   function planNums(p, d, pre) {
@@ -37,6 +49,52 @@
     if (!pl) return '<div class="dim"><span class="chip" data-note="1">PLAN</span>too few closed bars for a plan</div>';
     if (!planCurrent()) return '<div class="amber"><span class="chip" data-note="1">PLAN</span>NOT CURRENT: ' + (linkLive() ? 'the bars are ' + (a === null ? 'of unknown age' : fAge(a) + ' old') : 'the link to the broker is not live') + '</div>';
     return '<div><span class="chip" data-note="1" title="' + esc(planDef()) + '">PLAN</span><span class="' + (pl.head === 'BUY' ? 'up' : pl.head === 'SELL' ? 'down' : 'dim') + '">' + esc(planHead(pl, d)) + '</span> <span class="dim">· untested</span></div>';
+  }
+  // ── 5.315: THE SETUPS. One row for each study that is switched on. DISPLAY ONLY, untested, never an order. ────
+  var SETUP_NAME = {plan: 'Structure break (the Plan)', fvg: 'Fair value gap', ob: 'Order block', lq: 'Liquidity sweep', fib: 'Fibonacci 0.618'};
+  var SETUP_SHORT = {plan: 'PLAN', fvg: 'FVG', ob: 'OB', lq: 'SWEEP', fib: 'FIB'};
+  function setupsCurrent() { var a = barsAge(); return !!(linkLive() && a !== null && a <= 60); }
+  function setupsWhy() { var a = barsAge(); return linkLive() ? 'the bars are ' + (a === null ? 'of unknown age' : fAge(a) + ' old') : 'the link to the broker is not live'; }
+  // The Plan's two sides in the same words as the rest: CONFIRMED is WAITING (entry not reached), IN PLAY is VALID.
+  function setupRows() {
+    var rows = [], d = digitsOf(CH.sym);
+    if (IND.plan.on && CH.plan) [CH.plan.buy, CH.plan.sell].forEach(function (p) {
+      if (p.state === 'NO LEVEL') return;
+      rows.push({key: 'plan' + p.side, src: 'plan', side: p.side, dir: p.dir, state: p.state === 'WAIT' ? 'NOT CONFIRMED' : p.state === 'CONFIRMED' ? 'WAITING' : p.state === 'IN PLAY' ? 'VALID' : p.state,
+                 entry: p.entry, sl: p.sl, tp1: p.tp1, tp2: p.tp2, since: p.since || null, close: CH.plan.close,
+                 note: p.state === 'WAIT' ? 'only after a bar CLOSES ' + (p.dir === 1 ? 'above ' : 'below ') + fPrice(p.level, d) + '; a preview until then' : ''});
+    });
+    if (CH.setups) CH.setups.list.forEach(function (p) {
+      if (!IND[p.src] || !IND[p.src].on) return;
+      rows.push({key: p.src, src: p.src, side: p.side, dir: p.dir, state: p.state, entry: p.entry, sl: p.sl, tp1: p.tp1, tp2: p.tp2, since: p.since, close: CH.setups.close,
+                 note: p.src === 'fib' ? 'moves when the last ZigZag point moves' + (p.late ? '; the entry was reached BEFORE the swing was confirmed' : '') :
+                       p.gone ? (p.src === 'fvg' ? 'the gap has been traded all the way through' : 'a bar has closed through the block') + ': the chart no longer draws it' : ''});
+    });
+    return rows;
+  }
+  function setupShown() { if (!CH.shown || !setupsCurrent()) return null; var r = setupRows().filter(function (x) { return x.key === CH.shown; })[0]; return r && r.src !== 'plan' ? r : null; }
+  function setupLines(put) {
+    var r = setupShown(); if (!r) return;
+    var n = SETUP_SHORT[r.src];
+    put('sue', r.entry, '#e2e8f0', 2, n + ' ' + r.side + ' entry'); put('sus', r.sl, DOWN, 2, n + ' SL'); put('sut', r.tp1, UP, 2, n + ' TP1'); put('suu', r.tp2, UP, 2, n + ' TP2');
+  }
+  function setupsLegend() {
+    var rows = setupRows().filter(function (r) { return r.src !== 'plan'; });
+    if (!rows.length) return '';
+    if (!setupsCurrent()) return '<div class="amber"><span class="chip" data-setups="1">SETUPS</span>NOT CURRENT: ' + esc(setupsWhy()) + '</div>';
+    var d = digitsOf(CH.sym), h = '', over = 0;                           // a setup that is over (TP2, STOPPED) is counted here and read in the tab
+    rows.forEach(function (r) {
+      if (r.state === 'TP2' || r.state === 'STOPPED') { over++; return; }
+      h += '<span class="' + (r.state === 'VALID' ? (r.dir === 1 ? 'up' : 'down') : 'dim') + '">' + esc(SETUP_SHORT[r.src] + ' ' + r.side + ' ' + r.state + ' ' + fPrice(r.entry, d)) + '</span> · ';
+    });
+    return '<div><span class="chip" data-setups="1" title="' + esc(defOf('setups')) + '">SETUPS</span>' + h + (over ? '<span class="dim">' + over + ' over · </span>' : '') + '<span class="dim">untested</span></div>';
+  }
+  // The ZigZag in words: its last confirmed point and the forming leg, which is not confirmed.
+  function zzLegend() {
+    if (!IND.zz.on || !CH.zz || !CH.zz.points.length) return '';
+    var d = digitsOf(CH.sym), z = CH.zz, last = z.points[z.points.length - 1], lv = z.live, ago = CH.bars.length - 2 - last.i;
+    return '<div class="dim"><span class="chip" title="' + esc(STUDY_DEFS.zz.replace(/\{n\}/g, IND.sw.n)) + '">ZIGZAG</span>' + esc('last ' + (last.hi ? 'HIGH ' : 'LOW ') + fPrice(last.price, d) + ' confirmed (' + ago + ' bars ago)' +
+      (lv ? ' · forming ' + (lv.to.hi ? 'up' : 'down') + ' to ' + fPrice(lv.to.price, d) + ', NOT confirmed' : '') + (lv && lv.beyond ? ' · price is past the last point: it will move' : '')) + '</div>';
   }
   // The plan's lines on the chart. A waiting side draws ONE dotted line (the level a bar must close beyond).
   function planLines(put) {
@@ -222,5 +280,7 @@
   function planOnBars() { noteRender(); }
   // A plan is shown as current only while its bars are: the moment that changes (fresh bars arrive, the link goes),
   // the legend, the plan's lines and the open note are drawn again. Called after every read of the bars and of the state.
-  function planTick() { var pc = planCurrent(); if (pc === CH.planCur) return; CH.planCur = pc; legend(null); tradeLines(); noteRender(); }
+  function planTick() { var pc = planCurrent() + '|' + setupsCurrent(); if (pc === CH.planCur) return; CH.planCur = pc; legend(null); tradeLines(); noteRender(); setupsOnBars(); }
+  // 5.315: the Setups tab is drawn again when the bars or their current-ness change.
+  function setupsOnBars() { if (typeof tabsRender === 'function' && TB.btn.setups) tabsRender(); }
 {% endraw %}

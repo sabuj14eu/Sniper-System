@@ -169,7 +169,25 @@ with sl , tp and entry"; then for news circles. His words and the read-back are 
   TP 43.000), seen in his paste of the page. It stands on 52901228, the v18 bot's DEMO account. R6 and R7 stay NOT RUN.
 - NOT built, said to him: an automatic Elliott wave count (no one rule gives one count); a rejection mark at
   Support / Resistance (needs a written rule).
-- Update block: U25, tried on the stand-in, NOT handed (no merge word).
+- Merged on his word 22:11 UTC (pull request 242, `154154a`). **On the box by U25, started 23:00 UTC**
+  (his paste). His broker's folders for the groups: `Commodities\Metals`, `Forex\Majors`, `Crypto` and more.
+- **His next ask (5.315):** an entry with a state (valid, waiting), SL and TP for every selected
+  indicator, and a ZigZag that marks each line confirmed. Each entry is a rule of this window, UNTESTED; display only.
+
+## 6g. 5.315: the Setups tab (a DRAFT, pull request 243; filed 2026-12-30 23:29 UTC)
+
+- Built on his "yes sir" to "merge 5.314 now ... and then build 5.315". A tab "Setups": one line for each
+  switched-on study that can give an entry (Plan, Fair Value Gaps, Order Blocks, Liquidity Sweeps, Fibonacci) with
+  WAITING / VALID / TP1 / TP2 / STOPPED, entry, stop, two targets. One rule shape, the Plan's own walk
+  (`TA.walk`); the ZigZag marks confirmed points and draws its forming leg dashed. Read the 5.315 entry of
+  `docs/CHANGELOG.md`.
+- **VALID means the rule's condition is met, never that the trade wins. Every rule is UNTESTED (n = 0).** Do not
+  connect a setup to Algo, the strategy gate or an order; "Ticket" only fills the ordinary ticket.
+- His remark "rule should different as different asset": the distances are each asset's own ATR, and the three
+  multiples can be a symbol's own (kept in the browser). Numbers or rules chosen per asset by a window: NOT
+  built; that needs a study per asset and his word.
+- NOT merged, NOT on the box. Block U26 is filed and tried on the stand-in; it is handed only after his word
+  "merge" and an S0 paste of the same hour.
 
 ## 7. How he works (the short form; `docs/START_HERE.md` has his words)
 

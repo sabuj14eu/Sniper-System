@@ -255,13 +255,13 @@ def test_the_words_of_the_plan_say_what_the_code_does_and_that_it_is_untested():
         assert w in d, w
     chart = (TT / "_tt_chart.js").read_text(encoding="utf-8")
     assert "plan: {on: true, sl: 1.5, tp1: 1, tp2: 1.8}, news: {on: true}" in chart
-    assert "TA.plan(b, n, {sl: IND.plan.sl, tp1: IND.plan.tp1, tp2: IND.plan.tp2}, s)" in chart, "the plan reads the same structure the marks are drawn from"
+    assert "TA.plan(b, n, planK(), s)" in chart, "the plan reads the same structure the marks are drawn from (5.315: its three multiples come from planK, the symbol's own or the default)"
 
 
 # ── 3. the page's new file: current or not, the lines, the clock's second witness, and no order ─────────────
 STUBS = """
 var STUDY_DEFS = {plan: 'x {sl} {tp1} {tp2}', news: 'n'}, IND = {plan: {on: true, sl: 1.5, tp1: 1, tp2: 1.8}, news: {on: true}, sw: {n: 3}};
-var CH = {sym: 'XAUUSD', tf: 'M15', bars: [], plan: null, age: 1, gotAt: 0, chart: null, redraw: function () {}}, ST = {quotes: {}}, A = {id: 1}, P = '', T = 0, LIVE = true;
+var CH = {sym: 'XAUUSD', tf: 'M15', bars: [], plan: null, age: 1, gotAt: 0, chart: null, redraw: function () {}}, ST = {quotes: {}}, A = {id: 1}, P = '', T = 0, LIVE = true, UI = {};
 var UP = 'up', DOWN = 'down', GREY = 'grey';
 function now() { return T; } function linkLive() { return LIVE; } function isNum(v) { return typeof v === 'number' && isFinite(v); }
 function digitsOf() { return 2; } function fPrice(v) { return isNum(v) ? v.toFixed(2) : '—'; } function fSrv(t) { return 't' + t; } function fAge(s) { return Math.round(s) + ' s'; }

@@ -2,7 +2,7 @@
   // ── TRADING TERMINAL · the bottom panel: positions, pending orders, history, journal, orders sent ────────────
   // Rows are kept by their key and only the text that changed is rewritten, so a button under the mouse is still
   // the same button a second later and nothing jumps when a number moves.
-  var TABS = [['pos', 'Positions'], ['ord', 'Pending Orders'], ['orders', 'Order History'], ['deals', 'Deals'], ['account', 'Account History'], ['exposure', 'Exposure'], ['journal', 'Journal'], ['cmd', 'Orders sent']];
+  var TABS = [['pos', 'Positions'], ['ord', 'Pending Orders'], ['orders', 'Order History'], ['deals', 'Deals'], ['account', 'Account History'], ['exposure', 'Exposure'], ['journal', 'Journal'], ['cmd', 'Orders sent'], ['setups', 'Setups']];
   var HIST_TABS = {orders: 1, deals: 1, account: 1, exposure: 1, journal: 1}, HIST_MAX = 500;
   var TB = {cur: 'pos', btn: {}, cnt: {}, table: null, hist: {}, bar: {}, totals: null};
 
@@ -92,6 +92,38 @@
       {h: 'Detail', l: 1, cls: 'wrap', v: function (r) { return r.status_detail; }}]
   };
 
+  // 5.315: the Setups tab. DISPLAY ONLY. "Ticket" fills the ordinary ticket with a LIMIT order at the entry and sends nothing.
+  var SETUP_CLS = {VALID: 1, TP1: 1, TP2: 1};
+  COLS.setups = [
+    {h: 'From', l: 1, v: function (r) { return SETUP_NAME[r.src]; }}, {h: 'Side', v: function (r) { return side(r.side); }},
+    {h: 'State', l: 1, v: function (r) { return {t: r.state, c: SETUP_CLS[r.state] ? (r.dir === 1 ? 'up' : 'down') : r.state === 'STOPPED' ? 'down' : r.state === 'WAITING' ? 'amber' : 'dim'}; }},
+    {h: 'Entry', v: function (r) { return px(CH.sym, r.entry); }}, {h: 'S / L', v: function (r) { return px(CH.sym, r.sl); }}, {h: 'TP1', v: function (r) { return px(CH.sym, r.tp1); }}, {h: 'TP2', v: function (r) { return px(CH.sym, r.tp2); }},
+    {h: 'Last close from entry', v: function (r) { return isNum(r.close) ? px(CH.sym, Math.abs(r.close - r.entry)) + (r.close > r.entry ? ' above' : r.close < r.entry ? ' below' : '') : '—'; }},
+    {h: 'Formed (server)', v: function (r) { return r.since ? fSrv(r.since, true) : '—'; }}, {h: 'Note', l: 1, cls: 'wrap', v: function (r) { return r.note || '—'; }},
+    {h: '', make: function (td, row) {
+       td.className = 'acts';
+       td._s = btn('Show', 'mini', function () { var r = row(); if (!r) return; CH.shown = CH.shown === r.key ? null : r.key; tradeLines(); tabsRender(); }); td.appendChild(td._s);
+       td._t = btn('Ticket', 'mini', function () { var r = row(); if (r && r.state === 'WAITING' && setupsCurrent()) planToTicket({side: r.side, entry: r.entry, sl: r.sl, tp1: r.tp1}); }); td.appendChild(td._t);
+     }, upd: function (td, r) {
+       var plan = r.src === 'plan'; td._s.disabled = plan; setText(td._s, plan ? 'On chart' : CH.shown === r.key ? 'Hide' : 'Show'); td._s.classList.toggle('on', !plan && CH.shown === r.key);
+       td._s.title = plan ? 'the Plan\u2019s lines are drawn while the Plan is switched on' : 'draw this setup\u2019s entry, stop and targets on the chart';
+       var can = r.state === 'WAITING'; td._t.disabled = !can; td._t.title = can ? 'fill the order ticket with a LIMIT order at this entry, its stop and TP1. Nothing is sent.' : 'only while the entry has not been reached (WAITING)';
+     }}];
+  function setupsBar(bar) {
+    var g = el('span', 'grp'); TB.bar.pkl = el('span', 'fine'); g.appendChild(TB.bar.pkl); TB.bar.pk = {};
+    [['sl', 'SL'], ['tp1', 'TP1'], ['tp2', 'TP2']].forEach(function (x) {
+      g.appendChild(el('span', 'fine', x[1])); var inp = el('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.style.width = '46px'; inp.setAttribute('aria-label', x[1] + ' in ATR for this symbol');
+      inp.addEventListener('change', function () { var v = parseNum(inp.value); if (isNum(v) && v > 0) planKSet(x[0], v); else setupsBarSync(true); });
+      TB.bar.pk[x[0]] = inp; g.appendChild(inp);
+    });
+    TB.bar.pkd = btn('Default', 'mini', function () { planKSet(null); }); TB.bar.pkd.title = 'use the default multiples of the Indicators menu for this symbol'; g.appendChild(TB.bar.pkd);
+    bar.insertBefore(g, TB.bar.info);
+  }
+  function setupsBarSync(force) {
+    if (!TB.bar.pk) return;
+    var k = planK(); setText(TB.bar.pkl, 'ATR multiples for ' + (CH.sym || '—') + (k.own ? ' (its own)' : ' (the default)') + ':'); TB.bar.pkd.disabled = !k.own;
+    ['sl', 'tp1', 'tp2'].forEach(function (x) { var inp = TB.bar.pk[x]; if (force || document.activeElement !== inp) inp.value = String(k[x]); });
+  }
   function tabsInit() {
     var box = $('tabs');
     TABS.forEach(function (t) {
@@ -104,9 +136,12 @@
   function setTab(k) {
     TB.cur = k; UI.tab = k; keepUI();
     TABS.forEach(function (t) { var on = t[0] === k; TB.btn[t[0]].classList.toggle('on', on); TB.btn[t[0]].setAttribute('aria-selected', on ? 'true' : 'false'); });
+    var strip = $('tabs'), tb = TB.btn[k];                             // 5.315: the chosen tab is brought into the strip's view (the strip only, never the page)
+    var r1 = tb.getBoundingClientRect(), r0 = strip.getBoundingClientRect();
+    if (r0.width > 0 && (r1.left < r0.left || r1.right > r0.right)) strip.scrollLeft += r1.left - r0.left - 8;
     var body = $('tabbody'), bar = $('tabbar'); body.textContent = ''; bar.textContent = ''; TB.bar = {}; TB.totals = null; body.scrollTop = 0;
     if (TB.hist[k]) TB.hist[k].drawn = false;                          // a new table: what was read before is drawn into it again
-    TB.table = makeTable(COLS[k], k === 'pos' || k === 'ord' ? function (r) { return r.ticket; } : k === 'cmd' ? function (r) { return r.id; } : function (r, i) { return i; });
+    TB.table = makeTable(COLS[k], k === 'pos' || k === 'ord' ? function (r) { return r.ticket; } : k === 'cmd' ? function (r) { return r.id; } : k === 'setups' ? function (r) { return r.key; } : function (r, i) { return i; });
     TB.table.el.className = 'tb-' + k; body.appendChild(TB.table.el);
     TB.bar.info = el('span', 'fine'); bar.appendChild(TB.bar.info);
     if (k === 'pos' || k === 'ord') {
@@ -115,6 +150,7 @@
       bar.appendChild(TB.bar.bulk);
     }
     if (k === 'pos') { TB.totals = el('div', 'totals'); body.appendChild(TB.totals); }
+    if (k === 'setups') { setupsBar(bar); TB.bar.words = el('div', 'fine su-note'); body.insertBefore(TB.bar.words, TB.table.el); }
     if (HIST_TABS[k]) {
       if (k !== 'exposure') {
         var g = el('span', 'grp'); g.appendChild(el('span', 'fine', 'Days'));
@@ -139,6 +175,7 @@
     var k = TB.cur, a = acct(), pos = ST ? ST.positions : null, ord = ST ? ST.orders : null, cmds = (ST && ST.commands) || [];
     setText(TB.cnt.pos, Array.isArray(pos) ? String(pos.length) : '—'); setText(TB.cnt.ord, Array.isArray(ord) ? String(ord.length) : '—');
     var open = Array.isArray(pos) && Array.isArray(ord) ? pos.length + ord.length : null; setText($('mnav-n'), open === null ? '—' : open ? String(open) : '');   // the phone's Trade tab: open positions + pending orders
+    var srows = setupsCurrent() ? setupRows() : []; setText(TB.cnt.setups, srows.length ? String(srows.length) : '');
     var waiting = cmds.filter(function (c) { return !FINAL[c.status]; }).length; setText(TB.cnt.cmd, waiting ? waiting + ' not settled' : '');
     var since = ST && POLL.okAt != null ? (now() - POLL.okAt) / 1000 : 0, live = a && a.link === 'LIVE' && !noAnswer();
     function asOf(what, age) { return !ST ? '' : !isNum(age) ? what + ': the time of this list is not known' : (age + since > 10 || !live) ? what + ' as of ' + fAge(age + since) + ' ago' : ''; }
@@ -157,6 +194,12 @@
       TB.table.sync(Array.isArray(ord) ? ord : [], !ST ? 'reading…' : ord === null || ord === undefined ? 'NOT KNOWN — the broker\'s order list has not arrived.' : 'No pending order.');
       setText(TB.bar.info, asOf('orders', ST && ST.orders_age_s)); setCls(TB.bar.info, 'fine' + (TB.bar.info.textContent ? ' amber' : ''));
       var why2 = whyNot(false), n2 = Array.isArray(ord) ? ord.length : 0; TB.bar.bulk.disabled = !!why2 || !n2; TB.bar.bulk.title = why2 ? 'Cannot be sent now: ' + why2 : !n2 ? 'there is no pending order' : 'asks for the phrase CANCEL ALL';
+    } else if (k === 'setups') {
+      var some = IND.plan.on || IND.fvg.on || IND.ob.on || IND.lq.on || IND.fib.on;
+      TB.table.sync(srows, !some ? 'No study that gives an entry is switched on. Indicators: Plan, Fair Value Gaps, Order Blocks, Liquidity Sweeps, Fibonacci.' : !setupsCurrent() ? 'NOT CURRENT: ' + setupsWhy() + '. No setup is shown from bars that are not current.' : 'No setup on these bars yet.');
+      setupsBarSync(false);
+      setText(TB.bar.info, ''); TB.bar.words.title = defOf('setups');
+      setText(TB.bar.words, 'Display only, never an order. WAITING: the entry has not been reached. VALID: the entry was reached and neither the stop nor TP1 since; it does not say the trade wins. Every rule here is UNTESTED: no result has been counted. Closed bars of ' + (CH.sym || '—') + ' ' + CH.tf + '.');
     } else if (k === 'cmd') {
       TB.table.sync(cmds, !ST ? 'reading…' : 'This terminal has stored no order for this account yet.');
       setText(TB.bar.info, 'The newest 30 orders this terminal stored. An order is placed only when its line reads CONFIRMED or PARTIAL — the broker\'s own answer.');

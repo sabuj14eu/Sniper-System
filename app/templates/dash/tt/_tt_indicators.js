@@ -161,6 +161,82 @@
       return {from: a, to: b, up: b.price > a.price,
               levels: [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1].map(function (r) { return {r: r, price: b.price + r * (a.price - b.price)}; })};
     },
+    // THE FORMING LEG of the ZigZag (5.315): from its last CONFIRMED point to the most extreme price of the closed bars
+    // after it. It is NOT confirmed and moves with every bar. `beyond`: a later bar traded past the last point, so that
+    // point will move when a new swing of its kind is confirmed.
+    zigzagLive: function (b, zz) {
+      var m = b.length - 1; if (!zz || !zz.length) return null;
+      var last = zz[zz.length - 1], best = null, beyond = false;
+      for (var j = last.i + 1; j < m; j++) {
+        if (last.hi ? b[j].high > last.price : b[j].low < last.price) beyond = true;
+        var v = last.hi ? b[j].low : b[j].high;
+        if (best === null || (last.hi ? v < best.price : v > best.price)) best = {i: j, time: b[j].time, price: v, hi: !last.hi};
+      }
+      return best ? {from: last, to: best, beyond: beyond} : null;
+    },
+    // THE WALK (5.315): what the closed bars from..m-1 did to one level plan p {dir, entry, sl, tp1, tp2}. The PLAN's
+    // own rules, word for word: the entry is a retest of the level; a stop and a target in one bar count as the stop;
+    // no target is counted in the bar of the retest.
+    // WAITING (entry not reached) -> VALID (reached; neither stop nor TP1 since) -> TP1 -> TP2, or STOPPED.
+    // `miss` is the Plan's rule for a BREAK (price starts at the level): TP1 reached with no retest is MISSED. A setup
+    // is a level price has LEFT: it starts beyond TP1 more often than not, so that rule is not asked of it and it waits.
+    walk: function (b, from, m, p, miss) {
+      var d = p.dir; p.state = 'WAITING'; p.touched = null; p.over = null;
+      for (var j = Math.max(0, from); j < m; j++) {
+        var hi = b[j].high, lo = b[j].low, first = false;
+        if (p.touched === null) {
+          if (d === 1 ? lo <= p.entry : hi >= p.entry) { p.touched = b[j].time; p.state = 'VALID'; first = true; }
+          else if (miss && (d === 1 ? hi >= p.tp1 : lo <= p.tp1)) { p.state = 'MISSED'; p.over = b[j].time; break; }
+          else continue;
+        }
+        if (d === 1 ? lo <= p.sl : hi >= p.sl) { p.state = 'STOPPED'; p.over = b[j].time; break; }
+        if (first) continue;
+        if (d === 1 ? hi >= p.tp2 : lo <= p.tp2) { p.state = 'TP2'; p.over = b[j].time; break; }
+        if (p.state === 'VALID' && (d === 1 ? hi >= p.tp1 : lo <= p.tp1)) p.state = 'TP1';
+      }
+      return p;
+    },
+    // THE SETUPS (5.315), on CLOSED bars only. ONE rule shape for four studies, and no other: the entry is a RETEST of
+    // the study's level; stop k.sl x ATR(14) beyond the entry, targets k.tp1 and k.tp2 x ATR(14), all fixed at the bar
+    // the level was formed on; then `walk` moves the state. The level of each study:
+    //   fvg  the NEWEST fair value gap: its edge nearest to price (top of a bullish gap -> BUY, bottom of a bearish -> SELL)
+    //   ob   the order block of the NEWEST break that has one: the same edge of that candle
+    //   lq   the NEWEST liquidity sweep: the swept level, traded the other way (a swept high -> SELL)
+    //   fib  the 0.618 retracement of the LAST ZigZag leg, traded with the leg. It MOVES when the last point moves, and
+    //        it is known only n bars after that point: `late` says the entry was reached before it was known.
+    // `gone`: the gap was traded all the way through, or a bar closed through the block: the chart no longer draws it.
+    // Support / resistance gives no setup: its levels can change later. Every setup is UNTESTED: no result is counted.
+    setups: function (b, n, k, s) {
+      var m = b.length - 1; if (m < 2 * n + 16) return null;
+      s = s || TA.structure(b, n);
+      var atr = TA.atr(b.slice(0, m), 14), at = {}, out = [], i, q, c;
+      for (i = 0; i < m; i++) at[b[i].time] = i;
+      function make(src, d, level, fi, more) {
+        var a = atr[fi]; if (!(a > 0) || !(level > 0)) return null;
+        var p = {src: src, side: d === 1 ? 'BUY' : 'SELL', dir: d, level: level, entry: level, sl: level - d * k.sl * a, tp1: level + d * k.tp1 * a, tp2: level + d * k.tp2 * a,
+                 atr: a, since: b[fi].time, moves: false, late: false, gone: false};
+        for (var x in more) p[x] = more[x];
+        out.push(TA.walk(b, fi + 1, m, p, false)); return p;
+      }
+      var z = s.fvg.length ? s.fvg[s.fvg.length - 1] : null;
+      if (z && at[z.time] != null && at[z.time] + 1 < m) make('fvg', z.dir, z.dir === 1 ? z.top : z.bottom, at[z.time] + 1, {top: z.top, bottom: z.bottom, gone: !!z.filled});
+      for (q = s.breaks.length - 1, c = -1; q >= 0 && c < 0; q--) {
+        var br = s.breaks[q];
+        for (i = br.i - 1; i >= Math.max(0, br.i - 20) && c < 0; i--) if (br.dir === 1 ? b[i].close < b[i].open : b[i].close > b[i].open) c = i;
+        if (c >= 0) {
+          var gone = false; for (i = br.i + 1; i < m && !gone; i++) gone = br.dir === 1 ? b[i].close < b[c].low : b[i].close > b[c].high;
+          make('ob', br.dir, br.dir === 1 ? b[c].high : b[c].low, br.i, {top: b[c].high, bottom: b[c].low, zoneTime: b[c].time, gone: gone});
+        }
+      }
+      var sw = s.sweeps.length ? s.sweeps[s.sweeps.length - 1] : null;
+      if (sw) make('lq', -sw.dir, sw.level, sw.i, {});
+      var f = TA.fib(TA.zigzag(s.swings));
+      if (f) {
+        var e = f.to, p = make('fib', f.up ? 1 : -1, e.price + 0.618 * (f.from.price - e.price), e.i, {moves: true, known: e.i + n < m ? b[e.i + n].time : null, legFrom: f.from.price, legTo: e.price});
+        if (p) p.late = p.touched !== null && (p.known === null || p.touched < p.known);
+      }
+      return {list: out, atr: atr[m - 1], k: k, lastClosed: b[m - 1].time, close: b[m - 1].close};
+    },
     // THE PLAN (5.313), on CLOSED bars only: one BUY plan and one SELL plan, by fixed rules. It is DISPLAY: nothing
     // here sends, sizes or decides an order, and nothing here has been tested on results. STUDY_DEFS.plan says in
     // words what this computes: the two must agree. k = {sl, tp1, tp2}, distances in ATR(14).
@@ -228,8 +304,9 @@
     fvg: 'Fair value gap: three closed bars in a row where the low of the third is above the high of the first (bullish) or the high of the third is below the low of the first (bearish). The box is the gap between them. Only gaps no later bar has traded all the way through are drawn.',
     ob: 'Order block (simple): for every BOS / CHoCH, the last candle that closed against the break, at most 20 bars before the breaking bar; the box is that candle\'s high and low. It is removed when a later bar closes through its far side.',
     lq: 'Liquidity sweep: the first bar whose wick goes beyond the newest swing high or low and which CLOSES back inside it (a close beyond is a break, not a sweep).',
-    zz: 'ZigZag: one line through the swing highs and lows above (width {n}), in turn. Of two swing highs with no swing low between them the higher is kept; of two lows the lower. Every point is a CONFIRMED swing, so the line ends {n} bars or more before the newest bar. Its last point can still move to a newer, more extreme swing of the same kind; the points before it never move.',
+    zz: 'ZigZag: one line through the swing highs and lows above (width {n}), in turn. Of two swing highs with no swing low between them the higher is kept; of two lows the lower. Every point is a CONFIRMED swing, so the line ends {n} bars or more before the newest bar. Its last point can still move to a newer, more extreme swing of the same kind; the points before it never move. Solid line and a tick: confirmed. The DASHED leg with a question mark runs from the last confirmed point to the most extreme price since: it is NOT confirmed and moves with every bar.',
     fib: 'Fibonacci: the retracement levels 0.236, 0.382, 0.5, 0.618 and 0.786 of the LAST ZigZag leg, measured from the end of the leg (0) back to its start (1). The levels move when a new swing is confirmed. They are arithmetic on two swing prices: nothing here says price will turn at one of them.',
+    setups: 'Setups: one line for each study that is switched on, never an order. ONE rule for all of them: the entry is a RETEST of the study\'s level (fair value gap: the edge of the newest gap; order block: the edge of the newest block; sweep: the swept level, traded the other way; Fibonacci: the 0.618 level of the last ZigZag leg, traded with the leg), the stop is {sl} x ATR(14) beyond the entry, the targets are {tp1} and {tp2} x ATR(14), fixed at the bar the level was formed on. WAITING: the entry has not been reached. VALID: it was reached, and neither the stop nor TP1 has been reached since. Then TP1, TP2 or STOPPED. A setup stands on the NEWEST level of its study: when the study shows a newer one, the line is of the newer one and starts again. VALID says the rule\'s condition is met; it does NOT say the trade wins. Closed bars only. UNTESTED: no result of any of these rules has been counted. Support / resistance gives no setup, because its levels can change later.',
     plan: 'Plan: two conditional plans, never an order. The side of the last BOS / CHoCH is CONFIRMED by that closed bar: entry at the broken level (a retest), stop {sl} x ATR(14) beyond it, targets {tp1} and {tp2} x ATR(14), all fixed at the breaking bar. After that the bars only move its state: CONFIRMED (no retest yet), IN PLAY (price came back to the entry), TP1, TP2, STOPPED, or MISSED (the first target was reached with no retest). A bar that touches the stop and a target counts as the stop; in the bar of the retest no target is counted. The other side WAITS for a bar to CLOSE beyond the newest swing high (BUY) or swing low (SELL) that no bar has closed beyond; a wick is not enough. A waiting plan\'s numbers are a preview with the newest ATR and change until the break fixes them. Fixed rules, no AI. UNTESTED: nobody has counted whether these plans win.',
     news: 'News: the events the platform\'s calendar holds for this asset, drawn as a circle under the bar of their time (red: high impact, orange: medium, grey: low). The calendar is in UTC and the chart is in the broker\'s clock: an event is placed by the rule "New York + 7 hours", and only for a broker that rule was measured on. An event that is still to come is placed by counting bars from the last one, so a market break in between puts it too far right; its exact time is in the note. No circle does not mean no news: when the calendar holds nothing after now, what is coming is UNKNOWN.',
     sr: 'Support / resistance: the swing highs and lows above (width {n}), grouped when the next one is within 0.3 x ATR(14) of the one before it. One swing: weak. Two: normal. Three or more: strong. A level below the close of the last closed bar is support, above it resistance. Up to 8 are drawn: most touches first, then nearest to the price. THESE LEVELS CAN CHANGE LATER: a new swing can join a level or merge two, the ATR moves the distance, and a level changes side when price closes through it.'
