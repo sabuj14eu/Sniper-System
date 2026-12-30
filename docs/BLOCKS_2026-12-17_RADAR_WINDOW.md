@@ -4898,7 +4898,7 @@ on the box.** Reload the page once first.
 - P10 Nothing is under the phone's own bars (the notch, the home line, Safari's address bar).
 What comes back: for each phone, the P that failed, with a picture.
 
-## BLOCK U23 — WRITES (filed 2026-12-30 18:54 UTC; for 5.312; **NOT HANDED: there is no merge word.** It needs an S0 paste of the same hour first)
+## BLOCK U23 — WRITES (filed 2026-12-30 18:54 UTC; for 5.312; when filed it was NOT handed: there was no merge word. HANDED 19:28 UTC after his word "Merge" and the S0 paste of 19:26; run by him: 5.312 is on the box, see the end of this file)
 
 Linux box `vmi3221804`. Updates the box to 5.312: pulls, builds `app` and `sweeper`, starts both, waits four minutes,
 then reads. 5.312 changes the PAGE of the Trading Terminal (four files under `app/templates/dash/tt/`) and **what the
@@ -5062,3 +5062,91 @@ Read back:
   above it; only then the buy.
 - Not built: his own word stands ("we do not want more develop now. we want system performance and stability")
   until he orders it by name. In OPEN TODAY (first line) and in the handoff, 6d.
+
+### His word "Merge", the merge of 5.312, his S0 paste and his U23 paste (30 Dec 2026, 19:20 to about 19:40 UTC; filed 2026-12-30 19:41 UTC) — WORD FOR WORD — ✅ 5.312 IS ON THE BOX
+
+After the report on his seven points (two of them not done: his real phones, a real broker) and the question
+whether to merge so that his phones can test it, his message, whole: "thanks sir Merge".
+
+**The merge.** Before it: pull request 240's head was `6ba6eb8` (the commit the complete suite ran on), the
+production branch stood at `05114d5` and was an ancestor of it. 240 was taken out of draft and merged with that
+exact head: merge commit `18e6022`, 19:22 UTC; its tree equals the tested head's tree; `VERSION = "5.312"` in it.
+
+**His S0 paste** (block S0 handed at 19:23 UTC), whole:
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-30 19:26:57 UTC
+branch claude/quirky-davinci-8wvfxd  head 05114d5
+app 5.311  sweeper 5.311
+-- 1 the containers --
+app  Up 2 hours (healthy)
+cryptohunter  Up 7 hours
+db  Up 7 hours (healthy)
+redis  Up 7 hours
+stockhunter  Up 7 hours
+sweeper  Up 2 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-30 19:26 UTC · last 7 days: 5 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+mt5_outside_witness · RED · 12-30 19:26 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 2 of 310 series differ · 310 series (308 MATCH, 2 DIFFERENCES, 0 NOT COMPARED), 264740 bars compared, 264738 identical, MISSING
+watcher rows: 20   GREEN 18   newest run 12-30 19:26 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+12-28 02:22 | 52834417 | 310 | 2 | 265015 | 0 | 0 | 9 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261229-2222.dump  bytes 1409825706  ok True  finished 2026-12-29T22:40:59Z  reason
+off-server receipt: file brotherbot-20261229-2222.dump  host VMI3230873  at 2026-12-29T23:20:22Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 107G free of 193G, 45% used
+== S0 done ==
+```
+
+Read back: branch right, head `05114d5`, app and sweeper 5.311, six containers Up; watchers 18 of 20 GREEN, the two
+not GREEN the standing ones (`shared_signal_ids` AMBER; `mt5_outside_witness` RED, 2 of 310 series; the newest
+comparison is of 02:21 that morning); the backup of 29 Dec 22:22 ok with a matching off-server receipt (today's
+nightly had not run yet; 5.312 changes no table); Traceback 0 and 0 in 24 hours; 107G free.
+
+**U23 was handed at 19:28 UTC**, word for word from this file (the filed block equals the tried file: checked).
+**His U23 paste**, whole (it begins at the line after the wait; the block's first lines, with its own date, the
+pull, the lock line and the two builds, are NOT in it):
+
+```
+app 5.312  sweeper 5.312  head 18e6022
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 7 hours
+db  Up 7 hours (healthy)
+redis  Up 7 hours
+stockhunter  Up 7 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 4
+  the page of 5.312 in this build: four views on a phone True | bid and ask on Sell and Buy True | every list as cards on a phone True | E-STOP on a phone True
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py 024bb9ae973f | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 107G free of 193G, 45% used
+== U23 done ==
+```
+
+Read back:
+- **`app 5.312  sweeper 5.312  head 18e6022`**: the merge commit runs. app and sweeper Up 4 minutes, app healthy;
+  cryptohunter, stockhunter, db, redis Up 7 hours: not touched.
+- Tables 9 of 9. `trading_terminal ON | trading_terminal_execution ON`: as he left them. 1 service, 1 account, 4
+  commands: the same counts as at U22, so nothing was sent meanwhile.
+- The page of 5.312: four `True`. Four pages 302. The five files for the Windows box keep their hashes
+  (`tt-bridge-core.py 024bb9ae973f`): nothing to do on the Windows box.
+- **`40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2`: the first build of his box from the
+  lock, and every package is the one the suite ran on.** His point 1 is closed on the box itself.
+- Traceback 0 and 0 since the restart; 107G free.
+- **NOT SEEN:** the first lines of the block (the build's own output); whether the execution service on the Windows
+  box reconnected after the restart (the page's LIVE pill says it; the block does not read it); **his phones:
+  P1 to P10 above are still NOT RUN**, and a phone keeps the old page until it is reloaded. Orders on a real
+  MetaTrader from this page: still NOT RUN (R6).

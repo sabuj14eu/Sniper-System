@@ -114,7 +114,7 @@ its paste before calling 5.311 "on the box".**
 **U22 ran (his paste after 17:39 UTC): app and sweeper 5.311, head `05114d5`, the three page checks True, Traceback
 0. The build took fastapi 0.170.7 with starlette 1.11.2 (tested here: 0.170.3 with 1.7.0).**
 
-## 6c. Then: 5.312 (a DRAFT, the page only) — the phone
+## 6c. Then: 5.312 (a draft when written; merged and on the box the same evening, see 6d) — the phone
 
 His words with the U22 paste: "this terminal not good for mobile sir. not show like tradingview stule." On a phone
 the toolbar took the screen (chart 150 px high) and a position's Close button stood 500 px off the screen. 5.312: four
@@ -134,8 +134,9 @@ He asked for seven things "before merging". What is true of each is the table in
   stand-in); what it checked is in the blocks record.
 - **NOT done, and a window cannot do them:** his real Android Chrome and iPhone Safari (list P1 to P10 in the blocks
   record), and orders on a real MetaTrader (R6: a demo account of its own).
-- **So his condition "if all ok then Merge" is NOT met.** Do not merge on that sentence. Block U23 is filed for the
-  day he says merge; S0 of the same hour comes first.
+- His condition "if all ok then Merge" was NOT met and nothing was merged on it. Told so, he wrote "thanks sir
+  Merge": merged 19:22 UTC (`18e6022`), S0, then U23: **5.312 is on the box**, 40 of 40 packages equal the lock.
+  STILL OWED: his two phones (P1 to P10), and orders on a real MetaTrader (R6).
 - **Asked the same evening, NOT built, his word needed by name:** a written market reading in the main Terminal
   (structure by timeframe, levels, two conditional set-ups, "wait for a 15-minute close above …" shown as a state).
   No LLM may write it (law): fixed rules over numbers the Terminal already computes. Filed in the blocks record.

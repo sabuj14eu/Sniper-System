@@ -6,7 +6,8 @@ box changes** (the five served files keep their sha256). No order code is touche
 **THE BUILD CHANGES (section 8):** the image installs `requirements.lock` (40 packages, each at one version, with
 hashes) and no longer "the newest of today". An update of the box is still: backup → build → restart → read the logs
 (block U23). When pip refuses the lock, the build fails and the block starts nothing: what runs keeps running.
-**A DRAFT when this was written: not merged, not on any box.**
+**A draft when this was written. Merged 30 Dec 2026 19:22 UTC on his word "Merge" (merge `18e6022`); on the box by
+U23 the same evening: `app 5.312`, `40 of 40 equal | none differs`. His two phones: still NOT tried.**
 
 **His words, 30 Dec 2026, with the U22 paste:** "this terminal not good for mobile sir. not show like tradingview
 stule." Read as the Trading Terminal page on his phone, and as an order to make it usable there (his to take back).
