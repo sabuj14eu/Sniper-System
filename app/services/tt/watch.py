@@ -18,6 +18,18 @@ Two rules, and nothing is invented in either:
 
 Before the broker has said what it offers, nothing is changed: the list goes out as stored.
 
+3. **A DATED CONTRACT is the broker's name too (5.313).** Shyam, 30 Dec 2026: "will you update DXY_H7, VIX _F7".
+   IC Markets offers the dollar index and the VIX as futures contracts named by their month: `DXY_H7` (March 2027),
+   `VIX_F7` (January 2027). The platform's asset is `DXY`; `webhooks.canonical_symbol` already folds `DXY_H7` onto
+   it for every ingest, by the same month-code rule that is used here (one rule, kept there). So when the broker
+   offers no name of rule 1 for an asset, a dated contract of that asset in the broker's OWN list is taken. With
+   several on the list (the months overlap near a roll): the nearest month not yet past; and from the 15th day of a
+   contract's own month, a later contract when the list holds one. A contract of a month already gone is taken
+   only when there is no other. **The month comes from the NAME. The contract's own last trading day is NOT known
+   here, and "the 15th" is a rule of thumb, not the exchange's calendar**: a row can name a contract that has
+   stopped trading (its quote then no longer changes and says so by its age), or the next month a few days early.
+   Any contract can be added on the page by hand; an edited list is the user's and is not changed.
+
 Where the names come from: `webhooks.SYMBOL_ALIASES` read backwards (broker name -> platform asset, the map every
 ingest already uses; it holds `USTEC` -> `US100`). No second list is kept here, and the module that reads the live
 chart feed is not imported (`tests/test_chart_bridge.py`: only its one owner may).
@@ -25,6 +37,7 @@ chart feed is not imported (`tests/test_chart_bridge.py`: only its one owner may
 from __future__ import annotations
 
 import time
+from datetime import date
 from typing import Any, Callable, Iterable
 
 from app.services.tt import core
@@ -59,13 +72,50 @@ def candidates(name: str) -> list[str]:
     return out
 
 
-def broker_name(name: str, offered: Iterable[str]) -> str | None:
+ROLL_DAY = 15                  # from this day of a contract's own month, a later contract is preferred (a rule of thumb)
+_MONTHS = "FGHJKMNQUVXZ"       # the CME month letters, January to December (the set `webhooks._FUTURES_SUFFIX` reads)
+
+
+def contract_month(suffix_letter: str, suffix_year: str, today: date) -> tuple[int, int]:
+    """(year, month) a dated name stands for. One year digit means the year of this decade that ends in it, and
+    the next decade's when that year is more than a year behind us (`_H7` read in 2026 or 2027 is March 2027)."""
+    month = _MONTHS.index(suffix_letter) + 1
+    y = int(suffix_year)
+    span = 10 if len(suffix_year) == 1 else 100
+    year = today.year - today.year % span + y
+    if year < today.year - 1:
+        year += span
+    return year, month
+
+
+def dated_name(name: str, offered: Iterable[str], today: date | None = None) -> str | None:
+    """The dated contract of `name` in the broker's list (rule 3), or None. Nothing is made up: only a name that is
+    on the list, whose base is `name` or one of its known aliases by the ingest's own month-code rule."""
+    from app.routers.webhooks import _FUTURES_SUFFIX
+    today = today or date.today()
+    bases = {c.upper() for c in candidates(name)}
+    found: list[tuple[tuple[int, int], str]] = []
+    for sym in offered or ():
+        m = _FUTURES_SUFFIX.search(str(sym).upper())
+        if m and str(sym).upper()[:m.start()] in bases:
+            found.append((contract_month(m.group(1), m.group(2), today), str(sym)))
+    if not found:
+        return None
+    now = (today.year, today.month)
+    later = sorted(f for f in found if f[0] > now)
+    current = [f for f in found if f[0] == now]
+    if current and (today.day < ROLL_DAY or not later):
+        return current[0][1]
+    return later[0][1] if later else sorted(found)[-1][1]
+
+
+def broker_name(name: str, offered: Iterable[str], today: date | None = None) -> str | None:
     """The name THIS broker offers for `name`, or None. A name the broker offers is never replaced."""
     have = offered if isinstance(offered, (set, frozenset)) else set(offered or ())
     for c in candidates(name):
         if c in have:
             return c
-    return None
+    return dated_name(name, have, today)
 
 
 def resolve(names: Iterable[str] | None, offered: Iterable[str]) -> list[str]:

@@ -114,7 +114,7 @@ its paste before calling 5.311 "on the box".**
 **U22 ran (his paste after 17:39 UTC): app and sweeper 5.311, head `05114d5`, the three page checks True, Traceback
 0. The build took fastapi 0.170.7 with starlette 1.11.2 (tested here: 0.170.3 with 1.7.0).**
 
-## 6c. Then: 5.312 (a DRAFT, the page only) — the phone
+## 6c. Then: 5.312 (a draft when written; merged and on the box the same evening, see 6d) — the phone
 
 His words with the U22 paste: "this terminal not good for mobile sir. not show like tradingview stule." On a phone
 the toolbar took the screen (chart 150 px high) and a position's Close button stood 500 px off the screen. 5.312: four
@@ -134,11 +134,27 @@ He asked for seven things "before merging". What is true of each is the table in
   stand-in); what it checked is in the blocks record.
 - **NOT done, and a window cannot do them:** his real Android Chrome and iPhone Safari (list P1 to P10 in the blocks
   record), and orders on a real MetaTrader (R6: a demo account of its own).
-- **So his condition "if all ok then Merge" is NOT met.** Do not merge on that sentence. Block U23 is filed for the
-  day he says merge; S0 of the same hour comes first.
+- His condition "if all ok then Merge" was NOT met and nothing was merged on it. Told so, he wrote "thanks sir
+  Merge": merged 19:22 UTC (`18e6022`), S0, then U23: **5.312 is on the box**, 40 of 40 packages equal the lock.
+  STILL OWED: his two phones (P1 to P10), and orders on a real MetaTrader (R6).
 - **Asked the same evening, NOT built, his word needed by name:** a written market reading in the main Terminal
   (structure by timeframe, levels, two conditional set-ups, "wait for a 15-minute close above …" shown as a state).
   No LLM may write it (law): fixed rules over numbers the Terminal already computes. Filed in the blocks record.
+
+## 6e. After 5.312 was on the box: 5.313 (a DRAFT when this was written; filed 2026-12-30 20:25 UTC)
+
+He sent a picture of his iPhone (the page of 5.312 on real Safari, upright: SEEN) and asked, in one message, for the
+broker's names `DXY_H7` / `VIX_F7`, for the "helping note", and for "one SMC indicator buy or sell all time show
+with sl , tp and entry"; then for news circles. His words and the read-back are at the end of
+`docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`; what was built is the 5.313 entry of `docs/CHANGELOG.md`.
+- **The PLAN study does not say buy or sell at every moment**: with no confirmed break it says WAIT. He was told.
+  If he asks again for "always a side", the answer is the same: it would be false.
+- **The plan is UNTESTED and is DISPLAY.** Do not connect it to Algo, the strategy gate or an order. Counting its
+  results (does it win?) is a study of its own and needs his word.
+- Dated contracts come from the broker's OWN list; "the 15th" as the day to prefer the next month is a rule of
+  thumb. What his broker's list holds: NOT SEEN until U24's contract line is pasted.
+- News circles are drawn only for a server whose name starts with `ICMarkets` (the clock rule's own broker).
+- Update block: U24, tried on the stand-in, NOT handed (no merge word).
 
 ## 7. How he works (the short form; `docs/START_HERE.md` has his words)
 

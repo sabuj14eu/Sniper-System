@@ -138,6 +138,65 @@
       pts.forEach(function (p) { if (g.length && p.price - g[g.length - 1].price > 0.3 * a) flush(); g.push(p); });
       flush();
       return out;
+    },
+    // THE PLAN (5.313), on CLOSED bars only: one BUY plan and one SELL plan, by fixed rules. It is DISPLAY: nothing
+    // here sends, sizes or decides an order, and nothing here has been tested on results. STUDY_DEFS.plan says in
+    // words what this computes: the two must agree. k = {sl, tp1, tp2}, distances in ATR(14).
+    //   * The side of the LAST break (BOS / CHoCH) has a plan that is CONFIRMED by that break: entry at the broken
+    //     level, stop and targets from the ATR of the breaking bar. Those numbers never change afterwards; the bars
+    //     after the break only move its state forward (CONFIRMED -> IN PLAY -> TP1 -> TP2 / STOPPED, or MISSED).
+    //   * Every other plan WAITS for a bar to CLOSE beyond the newest swing no bar has closed beyond yet. Its numbers
+    //     are a preview with the newest ATR and DO change, until the break fixes them.
+    plan: function (b, n, k, s) {
+      var m = b.length - 1; if (m < 2 * n + 16) return null;
+      s = s || TA.structure(b, n);
+      var atr = TA.atr(b.slice(0, m), 14), aNow = atr[m - 1], lastBr = s.breaks.length ? s.breaks[s.breaks.length - 1] : null;
+      function nums(d, level, a) { return {entry: level, sl: level - d * k.sl * a, tp1: level + d * k.tp1 * a, tp2: level + d * k.tp2 * a, atr: a}; }
+      function open(d) {                                // the newest swing on that side, when no bar has closed beyond it
+        for (var i = s.swings.length - 1; i >= 0; i--) {
+          var w = s.swings[i]; if (w.hi !== (d === 1)) continue;
+          for (var q = s.breaks.length - 1; q >= 0; q--) if (s.breaks[q].dir === d && s.breaks[q].level === w.price && s.breaks[q].i > w.i) return null;
+          return w;
+        }
+        return null;
+      }
+      function waiting(d, before) {
+        var w = open(d), p = {side: d === 1 ? 'BUY' : 'SELL', dir: d, before: before || null};
+        if (!w || !(aNow > 0)) { p.state = 'NO LEVEL'; return p; }
+        var x = nums(d, w.price, aNow); p.state = 'WAIT'; p.level = w.price; p.levelTime = w.time; p.preview = true;
+        p.entry = x.entry; p.sl = x.sl; p.tp1 = x.tp1; p.tp2 = x.tp2; p.atr = x.atr;
+        return p;
+      }
+      function confirmed(d) {
+        var a = atr[lastBr.i]; if (!(a > 0)) return null;
+        var x = nums(d, lastBr.level, a), p = {side: d === 1 ? 'BUY' : 'SELL', dir: d, state: 'CONFIRMED', level: lastBr.level, since: lastBr.time, type: lastBr.type,
+                                             entry: x.entry, sl: x.sl, tp1: x.tp1, tp2: x.tp2, atr: a, preview: false, touched: null, over: null};
+        for (var j = lastBr.i + 1; j < m; j++) {
+          var hi = b[j].high, lo = b[j].low, first = false;
+          if (p.touched === null) {
+            if (d === 1 ? lo <= p.entry : hi >= p.entry) { p.touched = b[j].time; p.state = 'IN PLAY'; first = true; }
+            else if (d === 1 ? hi >= p.tp1 : lo <= p.tp1) { p.state = 'MISSED'; p.over = b[j].time; break; }
+            else continue;
+          }
+          if (d === 1 ? lo <= p.sl : hi >= p.sl) { p.state = 'STOPPED'; p.over = b[j].time; break; }   // stop and target in one bar: the stop is counted
+          if (first) continue;                             // in the bar of the retest a target is not counted: which came first is not known
+          if (d === 1 ? hi >= p.tp2 : lo <= p.tp2) { p.state = 'TP2'; p.over = b[j].time; break; }
+          if (p.state === 'IN PLAY' && (d === 1 ? hi >= p.tp1 : lo <= p.tp1)) p.state = 'TP1';
+        }
+        return p;
+      }
+      function side(d) {
+        if (lastBr && lastBr.dir === d) {
+          var c = confirmed(d);
+          if (c && c.over === null) return c;
+          var w = waiting(d, c ? c.state : null);
+          return w.state === 'WAIT' || !c ? w : c;
+        }
+        return waiting(d, null);
+      }
+      var buy = side(1), sell = side(-1), live = {CONFIRMED: 1, 'IN PLAY': 1, TP1: 1};
+      return {buy: buy, sell: sell, head: live[buy.state] ? 'BUY' : live[sell.state] ? 'SELL' : 'WAIT', atr: aNow, k: k,
+              lastBreak: lastBr, lastClosed: b[m - 1].time, close: b[m - 1].close};
     }
   };
   // The exact definition of every structure study, as the code above computes it. {n} is the swing width.
@@ -147,6 +206,8 @@
     fvg: 'Fair value gap: three closed bars in a row where the low of the third is above the high of the first (bullish) or the high of the third is below the low of the first (bearish). The box is the gap between them. Only gaps no later bar has traded all the way through are drawn.',
     ob: 'Order block (simple): for every BOS / CHoCH, the last candle that closed against the break, at most 20 bars before the breaking bar; the box is that candle\'s high and low. It is removed when a later bar closes through its far side.',
     lq: 'Liquidity sweep: the first bar whose wick goes beyond the newest swing high or low and which CLOSES back inside it (a close beyond is a break, not a sweep).',
+    plan: 'Plan: two conditional plans, never an order. The side of the last BOS / CHoCH is CONFIRMED by that closed bar: entry at the broken level (a retest), stop {sl} x ATR(14) beyond it, targets {tp1} and {tp2} x ATR(14), all fixed at the breaking bar. After that the bars only move its state: CONFIRMED (no retest yet), IN PLAY (price came back to the entry), TP1, TP2, STOPPED, or MISSED (the first target was reached with no retest). A bar that touches the stop and a target counts as the stop; in the bar of the retest no target is counted. The other side WAITS for a bar to CLOSE beyond the newest swing high (BUY) or swing low (SELL) that no bar has closed beyond; a wick is not enough. A waiting plan\'s numbers are a preview with the newest ATR and change until the break fixes them. Fixed rules, no AI. UNTESTED: nobody has counted whether these plans win.',
+    news: 'News: the events the platform\'s calendar holds for this asset, drawn as a circle under the bar of their time (red: high impact, orange: medium, grey: low). The calendar is in UTC and the chart is in the broker\'s clock: an event is placed by the rule "New York + 7 hours", and only for a broker that rule was measured on. An event that is still to come is placed by counting bars from the last one, so a market break in between puts it too far right; its exact time is in the note. No circle does not mean no news: when the calendar holds nothing after now, what is coming is UNKNOWN.',
     sr: 'Support / resistance: the swing highs and lows above (width {n}), grouped when the next one is within 0.3 x ATR(14) of the one before it. One swing: weak. Two: normal. Three or more: strong. A level below the close of the last closed bar is support, above it resistance. Up to 8 are drawn: most touches first, then nearest to the price. THESE LEVELS CAN CHANGE LATER: a new swing can join a level or merge two, the ATR moves the distance, and a level changes side when price closes through it.'
   };
 {% endraw %}
