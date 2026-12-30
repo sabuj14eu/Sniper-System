@@ -4,8 +4,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 
 WORKDIR /srv/brotherbot
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# v5.312 — THE IMAGE INSTALLS THE LOCK, NOT "THE NEWEST". `requirements.txt` used to say `fastapi>=0.111`, so every
+# build took whatever was newest that day and the box ran a web framework no test had run (0.170.6, then 0.170.7 with
+# starlette 1.11.2, against 0.170.3 with 1.7.0 in the tests). requirements.lock names every package at one version with
+# its hashes; `--require-hashes` makes pip refuse a file that is not the one that was tested.
+COPY requirements.txt requirements.lock ./
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
 # CONFIG IS CODE'S DATA AND MUST SHIP WITH IT. It was missing for one
 # release and the failure was silent in the worst way: `crypto_sources`

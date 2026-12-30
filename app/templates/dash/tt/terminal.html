@@ -62,6 +62,10 @@
   #algo-btn.is-on { background: #0f5132; border-color: #22c55e; color: #eafff2; }
   #g-algo { flex: 0 1 auto; min-width: 0; } #algo-note { flex: 0 1 250px; min-width: 150px; }
   #q-buy, #q-sell, #q-new { height: 30px; font-weight: 700; min-width: 58px; }
+  /* 5.312: the broker's bid on Sell, its ask on Buy, the spread between. Fixed room for the digits, so a moving price moves nothing */
+  #q-buy, #q-sell { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  #q-buy b, #q-sell b { font-variant-numeric: tabular-nums; min-width: 8ch; text-align: right; } #q-buy b.old, #q-sell b.old { opacity: .5; font-weight: 400; }
+  #q-spr { min-width: 52px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
   #q-buy { background: #0f3d38; border-color: var(--up); color: #d5fff8; } #q-sell { background: #4a1c1b; border-color: var(--down); color: #ffe3e2; }
   #emg-btn { height: 30px; background: transparent; border: 2px solid #ef4444; color: #fca5a5; font-weight: 700; letter-spacing: .4px; margin-left: 14px; }
   #emg-btn.is-on { background: #7f1d1d; color: #fff; }
@@ -222,9 +226,12 @@
     body[data-mv="acct"] #g-acct { flex: 1 1 100%; order: -2; } body[data-mv="acct"] #g-algo { flex: 1 1 100%; } body[data-mv="acct"] #g-links { flex-wrap: wrap; row-gap: 10px; font-size: 13px; }
     body[data-mv="acct"] #emg-btn { order: -1; margin-left: 0; flex: 1 1 100%; height: 38px; }
     /* Sell · Buy · New Order: a bar above the tab bar, on the chart and on the trade view */
-    body[data-mv="chart"] #g-trade, body[data-mv="trade"] #g-trade { position: fixed; left: 0; right: 0; bottom: calc(52px + env(safe-area-inset-bottom)); z-index: 22; height: 46px; padding: 6px calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left)); gap: 8px; background: var(--bg); border-top: 1px solid var(--line); }
-    body[data-mv] #g-trade button { flex: 1; height: 34px; font-size: 13px; }
-    body[data-mv="chart"] #work, body[data-mv="trade"] #work { margin-bottom: 46px; }
+    body[data-mv="chart"] #g-trade, body[data-mv="trade"] #g-trade { position: fixed; left: 0; right: 0; bottom: calc(52px + env(safe-area-inset-bottom)); z-index: 22; height: 54px; padding: 6px calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left)); gap: 6px; background: var(--bg); border-top: 1px solid var(--line); }
+    body[data-mv] #g-trade button { flex: 1 1 0; min-width: 0; height: 42px; font-size: 12px; padding: 0 4px; }
+    body[data-mv] #g-trade #q-sell, body[data-mv] #g-trade #q-buy { flex: 1.5 1 0; flex-direction: column; align-items: center; gap: 0; line-height: 1.15; }
+    body[data-mv] #g-trade #q-sell b, body[data-mv] #g-trade #q-buy b { font-size: 14.5px; min-width: 0; text-align: center; }
+    body[data-mv] #q-spr { min-width: 44px; flex: none; white-space: normal; line-height: 1.15; }
+    body[data-mv="chart"] #work, body[data-mv="trade"] #work { margin-bottom: 54px; }
     body[data-mv="watch"] #g-trade, body[data-mv="acct"] #g-trade { display: none; }
     body[data-mv]:not([data-mv="chart"]) #tb2 { display: none; }
     /* the account: one line on the chart (equity and floating P/L first), every figure on the account view */
@@ -246,11 +253,15 @@
     body[data-mv] #chartwrap { min-height: 90px; }
     /* an open position and a pending order are CARDS on a phone: as a table row its buttons (SL / TP, Close, Partial, Modify,
        Cancel) stood about 500 px to the right of the screen. Every column of the table is on the card, under its own name. */
-    body[data-mv] #tabbody table.tb-pos, body[data-mv] #tabbody table.tb-pos tbody, body[data-mv] #tabbody table.tb-ord, body[data-mv] #tabbody table.tb-ord tbody { display: block; width: 100%; }
-    body[data-mv] #tabbody table.tb-pos thead, body[data-mv] #tabbody table.tb-ord thead { display: none; }
-    body[data-mv] #tabbody table.tb-pos tr, body[data-mv] #tabbody table.tb-ord tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px 10px; padding: 10px; border-bottom: 1px solid var(--line); }
-    body[data-mv] #tabbody table.tb-pos td, body[data-mv] #tabbody table.tb-ord td { display: block; height: auto; padding: 0; border: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
-    body[data-mv] #tabbody table.tb-pos td::before, body[data-mv] #tabbody table.tb-ord td::before { content: attr(data-h); display: block; font-size: 9.5px; font-weight: 400; color: var(--dim); text-transform: uppercase; letter-spacing: .4px; }
+    /* EVERY list of the panel is cards on a phone (history, deals, account history, exposure, journal, orders sent: three
+       figures to a line, in the table's own order). No figure is cut short: a value that does not fit goes on to the next line. */
+    body[data-mv] #tabbody table, body[data-mv] #tabbody table tbody { display: block; width: 100%; }
+    body[data-mv] #tabbody table thead { display: none; }
+    body[data-mv] #tabbody table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 10px; padding: 10px; border-bottom: 1px solid var(--line); }
+    body[data-mv] #tabbody table.tb-pos tr, body[data-mv] #tabbody table.tb-ord tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    body[data-mv] #tabbody table td { display: block; height: auto; min-width: 0; max-width: none; padding: 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; font-size: 12.5px; }
+    body[data-mv] #tabbody table td::before { content: attr(data-h); display: block; font-size: 9.5px; font-weight: 400; color: var(--dim); text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    body[data-mv] #tabbody table td.wrap { grid-column: 1 / -1; }
     body[data-mv] #tabbody table.tb-pos td:nth-child(1), body[data-mv] #tabbody table.tb-ord td:nth-child(1) { order: 1; font-weight: 700; font-size: 14px; }
     body[data-mv] #tabbody table tr td.none { grid-column: 1 / -1; padding: 6px 0; white-space: normal; }
     body[data-mv] #tabbody table.tb-pos tr td.acts, body[data-mv] #tabbody table.tb-ord tr td.acts { order: 99; grid-column: 1 / -1; display: flex; gap: 8px; background: transparent; margin-top: 2px; overflow: visible; }
@@ -270,10 +281,12 @@
   @media (max-height: 520px) and (pointer: coarse), (max-height: 520px) and (max-width: 899px) {
     body[data-mv] { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
     body[data-mv] #mnav { height: calc(40px + env(safe-area-inset-bottom)); }
-    #mnav button { flex-direction: row; gap: 6px; font-size: 11.5px; } #mnav button svg { width: 17px; height: 17px; } #mnav .n { position: static; }
-    body[data-mv="chart"] #mnav, body[data-mv="trade"] #mnav { right: 44%; padding-right: 0; }
-    body[data-mv="chart"] #g-trade, body[data-mv="trade"] #g-trade { left: 56%; bottom: 0; height: calc(40px + env(safe-area-inset-bottom)); padding: 4px calc(8px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) 8px; background: var(--card); border-left: 1px solid var(--line); }
-    body[data-mv] #g-trade button { height: 30px; min-width: 0; padding: 0 4px; }
+    #mnav button { flex-direction: row; gap: 6px; font-size: 11.5px; } #mnav button svg { display: none; } #mnav .n { position: static; }
+    body[data-mv="chart"] #mnav, body[data-mv="trade"] #mnav { right: 56%; padding-right: 0; }
+    body[data-mv="chart"] #g-trade, body[data-mv="trade"] #g-trade { left: 44%; bottom: 0; height: calc(40px + env(safe-area-inset-bottom)); padding: 4px calc(8px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) 8px; background: var(--card); border-left: 1px solid var(--line); }
+    body[data-mv] #g-trade button { height: 32px; min-width: 0; padding: 0 4px; }
+    body[data-mv] #g-trade #q-sell, body[data-mv] #g-trade #q-buy { flex-direction: row; align-items: center; gap: 5px; } body[data-mv] #g-trade #q-sell b, body[data-mv] #g-trade #q-buy b { font-size: 12.5px; }
+    body[data-mv] #q-spr { white-space: nowrap; }
     body[data-mv="chart"] #work, body[data-mv="trade"] #work { margin-bottom: 0; }
     body[data-mv="chart"] #tb { display: flex; align-items: stretch; }
     body[data-mv="chart"] #tb2 { order: 1; flex: 1; min-width: 0; border-top: 0; } body[data-mv="chart"] #tb1 { order: 2; flex: none; border-left: 1px solid var(--line2); }
@@ -321,8 +334,9 @@
     </span>
     <span class="sep only-wide"></span>
     <span class="grp" id="g-trade">
-      <button type="button" id="q-sell" title="open the order ticket: SELL at market, chart symbol">Sell</button>
-      <button type="button" id="q-buy" title="open the order ticket: BUY at market, chart symbol">Buy</button>
+      <button type="button" id="q-sell" title="open the order ticket: SELL at market, chart symbol"><span>Sell</span><b id="q-sell-px">—</b></button>
+      <span id="q-spr" class="fine" title="the spread of the chart's symbol in points, by the broker's last quote; or why the two prices are not of now"></span>
+      <button type="button" id="q-buy" title="open the order ticket: BUY at market, chart symbol"><span>Buy</span><b id="q-buy-px">—</b></button>
       <button type="button" id="q-new" title="open the order ticket">New Order</button>
     </span>
     <span class="sp only-wide"></span>

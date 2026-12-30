@@ -4810,3 +4810,255 @@ his to take back. Measured before anything was changed, in a browser on the stan
 above the bottom edge; an open position's buttons (SL / TP, Close, Partial) began 888 px from the left on a 390 px
 screen. Built: 5.312 (CHANGELOG), a DRAFT. Nothing on a box was changed for it.
 
+
+### His seven points on 5.312 (30 Dec 2026, after 18:10 UTC; filed 2026-12-30 18:54 UTC) — WORD FOR WORD — ⚠️ TWO OF THE SEVEN CANNOT BE DONE FROM A WINDOW: NOT MERGED
+
+His message, whole:
+
+```
+Please complete these tasks before merging:
+
+1. Pin FastAPI and Starlette dependencies. Production and test environments must use identical versions. Generate a lockfile and rerun the complete test suite.
+2. Test 5.312 on real Android Chrome and iPhone Safari, in portrait and landscape. Stand-in Chromium testing is not sufficient for final mobile acceptance.
+3. Display actual live BID and ASK prices on the Sell and Buy buttons, including spread.
+4. Make History and Deals responsive on mobile. Avoid horizontal scrolling where possible.
+5. Test actual broker-connected order workflows, including New Order, Modify, Cancel, Close and Partial Close.
+6. Verify that DEMO/LIVE status, EMERGENCY STOP and existing safety switches behave correctly on all four views.
+7. Verify reconnection, duplicate-order prevention and position-state synchronization.
+
+Also EMERGENCY STOP-  sort name ES what you think sir. all this are information to think better. if all ok then Merge and give for update box
+```
+
+Read back, point by point (the long form is CHANGELOG 5.312, sections 5 to 9):
+1. **Pin, lockfile, the complete suite: DONE.** `fastapi==0.170.7`, `starlette==1.11.2` (what his box's build of
+   30 Dec took and runs, by his U22 paste); `requirements.lock`, 40 packages with hashes; the Dockerfile and CI
+   install it; `tests/test_pinned_build_5312.py` fails when the tests run on other versions. **A REAL IMAGE WAS BUILT
+   from the repository's own Dockerfile in this window** (a container engine was started here; the base image
+   `python:3.12-slim`, digest `sha256:df5f432e…`, was given this sandbox's proxy certificate and nothing else):
+   pip 25.0.1 took the lock with `--require-hashes`; inside the image: `app 5.312 | python 3.12.16 | fastapi 0.170.7
+   starlette 1.11.2 | 40 of 40 packages equal the lock | beside the lock: ['pip']`. The complete suite was run in an
+   environment made from the lock (Python 3.12.3) AND inside that built image; the counts are in the commit message.
+   NOT tried: his box's own docker, compose and Postgres. NOT pinned: the base image itself (today it holds Python
+   3.12.16; tomorrow's may not), postgres / redis / caddy, the research image.
+2. **Real Android Chrome and iPhone Safari: NOT DONE. A window cannot.** This container has one browser engine
+   (Chromium) and no phone; a phone reaches only what is on his box, and 5.312 is on no box before a merge and an
+   update. He is right that the stand-in is not acceptance. The list for his two phones is below (P1 to P10).
+3. **Bid and ask on Sell and Buy, with the spread: DONE.**
+4. **History and Deals on a phone: DONE**, and the four other lists with them.
+5. **Broker-connected workflows: SIMULATED ONLY.** New Order (market, pending), Modify (SL / TP; a pending order's
+   price), Cancel, Close, Partial Close, each from the phone page and confirmed by the MADE-UP broker. On a real
+   MetaTrader: NOT RUN. It is R6, on a demo account of its own; 52901228 is the v18 bot's account.
+6. **DEMO / LIVE, EMERGENCY STOP, the switches on all four views: shown on the stand-in.**
+7. **Reconnection, duplicates, position sync: shown on the stand-in;** the weak place is named below.
+- **"ES":** my opinion, as he asked for it: not ES. Two letters do not tell a tired man what the button does, and ES
+  is the traders' name of a futures contract. **E-STOP** is on the phone's top row; the full words stay on the
+  Account view, on a desktop, in the question that confirms it and in the red banner. One word to change if he wants ES.
+- **"if all ok then Merge":** all is NOT ok by his own list (2 and 5). **Nothing was merged.**
+
+**The phone check on the stand-in** (the real app on the lock's versions, the real service on its own Python, a
+MADE-UP broker; Chromium given the screen and touch of an iPhone 13 and a Pixel 7, upright and on the side:
+390 x 664, 412 x 839, 750 x 342, 863 x 360). 58 checks on each, **58 of 58 passed on all four, 0 console errors**:
+- prices: Sell = the bid and Buy = the ask of the chart's symbol, equal to its Market Watch row; the spread in points;
+- on each of the four views: DEMO, the LIVE link and the stop are on the screen and can be pressed;
+- a tap on EURUSD in the watchlist brought its chart; a market BUY 0.02 with a stop, **Send pressed three times in
+  one instant: ONE order, ONE position of 0.02**; the same request sent again with the same client id returned the
+  first order and placed nothing;
+- the position as a card with no sideways scrolling; take profit set from the card (the broker held it, the card
+  showed it); partial close 0.01 of 0.02; a pending BUY LIMIT placed, its price changed, then cancelled;
+- emergency stop pressed on the chart view: the question says EMERGENCY STOP in full; the red banner on all four
+  views; Sell / Buy / New Order greyed and the ticket refuses with the reason; the SERVER refuses a new order sent past
+  the page; **Close still closes with the stop ON**; released from the banner;
+- the stand-in's order-sending switch OFF: the notice on all four views, buttons greyed, the server stores nothing;
+- Order History, Deals, Account History, Journal, Orders sent, Exposure: cards, no sideways scrolling, no figure off
+  the screen or cut;
+- a position opened from another screen was a card here 0.3 s later and left 2 s after it was closed there;
+- the service stopped: `▲ STALE 11 s`; the prices on Sell and Buy dimmed and `stale 10 s` in place of the spread;
+  nothing on the chart view moved; a new order refused ("the order could not be delivered now, and it is never
+  delivered late"); the service started: LIVE again within seconds, with no reload; prices of now; no client id twice.
+**Slips of mine on the way, all in the CHECK, each corrected and the whole run again:** a wrong field name; a
+match on "emergency" that missed "EMERGENCY"; a made-up stop price the risk rule refused (rightly); Exposure read
+when nothing was open; one read of the Trade tab's number before the page's own next reading (now waits up to 5 s).
+One fault of the PAGE found by looking at the picture and corrected: with the link stale the buttons said
+`stale 0 s` (the quote's own age); they now add the time since the service last reported.
+**What this does not show:** Safari, Android Chrome, a real finger, a phone's own bars and notch; a real broker.
+**Weak, named:** the made-up broker keeps its positions in memory, so after the service's restart the comparison
+"cards = the broker's list" compared nothing with nothing.
+
+**FOR HIS TWO PHONES (Android Chrome, iPhone Safari), each upright and on its side — NOT RUN. Only after 5.312 is
+on the box.** Reload the page once first.
+- P1 `app.signalmesh.dev/trading-terminal`: a bar at the bottom says Watchlist · Chart · Trade · Account.
+- P2 On each of the four: DEMO, LIVE and the red E-STOP are at the top (EMERGENCY STOP in full on Account).
+- P3 Chart: Sell carries a price, Buy a slightly higher one, the spread between; they move like MetaTrader's.
+- P4 Watchlist: a tap on a symbol brings its chart.
+- P5 Trade, with a position open: a card with SL / TP · Close · Partial; nothing to scroll sideways.
+- P6 Trade → Order History and Deals: cards; nothing to scroll sideways.
+- P7 The phone on its side: one toolbar row, the chart, and ONE row at the bottom with the bar and Sell · Buy.
+- P8 Upright again: as before.
+- P9 New Order: the ticket opens over the whole screen and closes again (send nothing).
+- P10 Nothing is under the phone's own bars (the notch, the home line, Safari's address bar).
+What comes back: for each phone, the P that failed, with a picture.
+
+## BLOCK U23 — WRITES (filed 2026-12-30 18:54 UTC; for 5.312; **NOT HANDED: there is no merge word.** It needs an S0 paste of the same hour first)
+
+Linux box `vmi3221804`. Updates the box to 5.312: pulls, builds `app` and `sweeper`, starts both, waits four minutes,
+then reads. 5.312 changes the PAGE of the Trading Terminal (four files under `app/templates/dash/tt/`) and **what the
+image installs: `requirements.lock` with `--require-hashes` instead of "the newest of today"**. No table, no column,
+no switch, no setting, no file for the Windows box (the five hashes stay). It does NOT touch cryptohunter,
+stockhunter, the database, the Windows box or any MetaTrader. **While app restarts, the execution service on the
+Windows box cannot reach the platform; it waits and asks again by itself (seen at U21 and U22).** It stops before
+anything is built when the branch is not `claude/quirky-davinci-8wvfxd`, when the running version is neither 5.311
+nor 5.312, when the pull does not bring 5.312, or when the Dockerfile it brought does not install the lock. **When
+pip refuses the lock, the build fails and nothing is started: 5.311 keeps running.** Part 2 is read-only. It is
+U22's line with the version numbers moved, one check before the build, the page line of 5.312, and the "web
+framework" line replaced by a comparison of EVERY installed package with the lock.
+Tried on a stand-in at 18:41 UTC (fake docker / git / sleep / df; part 2 for real against the 5.312 tree on a sqlite
+file, the real app on port 8000, Python and packages made from the lock): the good path printed the four `True`,
+pages 302, five files with `tt-bridge-core.py 024bb9ae973f`, `40 of 40 equal | none differs | running: fastapi
+0.170.7 starlette 1.11.2`, started app and sweeper; already on 5.312: builds and starts again; box on 5.310, wrong
+branch, a pull that brings nothing, a pull that fails, a build that fails, a Dockerfile that does not install the
+lock: nothing was started. With Python NOT made from the lock the line read `20 of 40 equal | differ: …` and named
+them (cut at 260 characters). The four page checks against the 5.311 tree: 0 0 0 0.
+The same comparison was run for real inside the image built here (see point 1 above): 40 of 40.
+NOT tried: his box's docker and compose, Postgres, the whole block against a real container.
+What it hides: the build's own output is shown as it comes; `cut -c1-520` and `tail -n 26` cut part 2; the list of
+packages that differ is cut at 260 characters; the Traceback count is of the last 6 minutes only; the four `True`
+say the FILES of the build hold the new text, not that his phone shows it (a browser keeps the old page until it
+is reloaded).
+Correct output: `running app 5.311  sweeper 5.311   head before 05114d5`, the pull, `requirements.lock: 40 packages
+at one version each`, two builds, then `app 5.312  sweeper 5.312  head` and the merge's seven characters, tables 9 of
+9, `trading_terminal ON`, `trading_terminal_execution` as he left it, `the page of 5.312 in this build: … True | …
+True | … True | … True`, four pages 302, `tt-bridge-core.py 024bb9ae973f`, `40 of 40 equal | none differs | running:
+fastapi 0.170.7 starlette 1.11.2`, Traceback 0 and 0, `== U23 done ==`.
+
+```bash
+cd /srv/brotherbot && echo "== U23: update the box to 5.312 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed; the image now installs requirements.lock) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.311" ] || [ "$v" = "5.312" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.312"' app/version.py && grep -qF 'pip install --no-cache-dir --require-hashes -r requirements.lock' Dockerfile && echo "requirements.lock: $(grep -c '==' requirements.lock) packages at one version each; the image installs these and no other" && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 9 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| an update changes neither: each stands as it was last clicked")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar())\n    import os, app as A\n    d = os.path.join(os.path.dirname(A.__file__), "templates", "dash", "tt")\n    def has(name, text):\n        try:\n            return text in open(os.path.join(d, name), encoding="utf-8").read()\n        except Exception as e:\n            return type(e).__name__\n    print("  the page of 5.312 in this build: four views on a phone", has("terminal.html", "#mnav { display: none; }"), "| bid and ask on Sell and Buy", has("_tt_panels.js", "q-sell-px"), "| every list as cards on a phone", has("terminal.html", "body[data-mv] #tabbody table tr { display: grid"), "| E-STOP on a phone", has("_tt_panels.js", "function emgName(on)"))\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nfrom importlib import metadata\nlock, err = {}, ""\ntry:\n    for l in open("/srv/brotherbot/requirements.lock", encoding="utf-8"):\n        if "==" in l and l[:1].isalnum():\n            n, v = l.split()[0].split("==")\n            lock[n] = v\nexcept Exception as e:\n    err = type(e).__name__\nbad = []\nfor n, v in sorted(lock.items()):\n    try:\n        h = metadata.version(n)\n    except Exception:\n        h = "NOT INSTALLED"\n    if h != v:\n        bad.append(n + " " + h + " (lock " + v + ")")\nprint("  packages of this build against requirements.lock:", ("the lock could not be read: " + err) if not lock else str(len(lock) - len(bad)) + " of " + str(len(lock)) + " equal", "| differ: " + ", ".join(bad)[:260] if bad else "| none differs" if lock else "", "| running: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-520 | tail -n 26 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U23 done ==" ; }
+```
+
+### His two messages of the same evening: a written market reading from the Terminal (30 Dec 2026, about 18:45 and 18:50 UTC; filed 2026-12-30 18:54 UTC) — WORD FOR WORD — ASKED, NOT BUILT
+
+They came while the seven points were being worked. The first, whole:
+
+```
+Please 1. What the market is telling us
+Your data shows:
+Indicator	Reading	Interpretation
+Weekly	Bearish BOS DN	Bigger trend bearish
+Daily	Bearish CHoCH DN	Daily weakness
+4H	Bearish CHoCH UP	Transition / mixed
+1H	Bullish BOS UP	Buyers controlling hourly structure
+15m	Bullish HH/HL	Short-term bullish
+RSI	45.5	Weak momentum
+MACD	Down	Selling pressure
+Buy conditions	5/6	Bullish advantage
+Sell conditions	1/6	Weak sell confirmation
+Important: Bullish structure does not mean price must rise immediately.
+2. Important levels
+Level	Price	Meaning
+ONH	42.812	Overnight liquidity
+Bearish OB	42.717–42.853	Strong resistance
+Bullish FVG	41.498–41.583	Lower support zone
+Bullish OB	42.359–42.460	Immediate support
+Resistance	42.457	Immediate hurdle
+Support	42.415	Immediate support
+Inducement low	42.200	Potential liquidity sweep
+ONL	41.666	Overnight liquidity
+Current price: 42.390
+
+Price is sitting inside the bullish order block.
+3. My trading plan
+I'm not a financial advisor. These are conditional technical setups, not guaranteed trades.
+Scenario A: BUY (preferred)
+Wait for buyers to defend the bullish order block.
+Parameter	Price
+Entry	42.460
+SL	42.340
+TP1	42.600
+TP2	42.747
+Condition:
+- 15m candle closes above 42.457.
+- Retest holds 42.415–42.460.
+- Buyers return.
+Do not enter before confirmation.
+Scenario B: SELL
+If the bullish order block fails:
+Parameter	Price
+Entry	42.330
+SL	42.470
+TP1	42.200
+TP2	41.950
+Condition:
+- 15m candle closes below 42.350.
+- Retest fails.
+- Bearish momentum confirms.
+This would invalidate the active upward Fibonacci setup.
+4. Fibonacci: Important observation
+Your upward Fibonacci extension:
+Level	Price
+0.618	43.018
+1.0	43.431
+1.272	43.725
+1.618	44.099
+The upward projection remains valid while price does not close below 42.350.
+
+This is a hypothetical projection, not a prediction.
+5. Daily forecast: 43.618 / 40.701
+Your forecast engine says:
+- ADR: 2.098
+- Used: 55%
+- Room upward: 1.189
+- Room downward: 1.728
+Remember: these are calculated boundaries, not expected targets.
+
+The engine correctly reports confidence UNKNOWN. Fourteen live observations are insufficient to establish reliability.
+6. My final decision
+WAIT at 42.390.
+
+I particularly want to see whether 42.350 holds.
+- Above 42.457 with a successful retest → BUY opportunity.
+- Below 42.350 with a failed retest → SELL opportunity. if possible to get like this information from terminal
+```
+
+The second, whole:
+
+```
+1. SELL — preferred if resistance rejects
+
+* Entry zone: 42.68–42.78
+* SL: 42.94
+* TP1: 42.40
+* TP2: 42.15
+
+Only consider SELL after a 15-minute bearish rejection. No blind sell limit.
+2. BUY — only on confirmed breakout
+
+* Wait for a 15-minute candle close above 42.80.
+* Entry: retest of 42.75–42.80 holding as support.
+* SL: 42.58
+* TP1: 43.05
+* TP2: 43.30 i do not understand  - 1. Only consider SELL after a 15-minute bearish rejection 2.  only on confirmed breakout
+* Wait for a 15-minute candle close above 42.80 like this  can display
+```
+
+Read back:
+- The text is a market reading somebody (a chat assistant, by its wording "I'm not a financial advisor") wrote from
+  numbers of a chart: the structure on five timeframes, RSI, MACD, "buy conditions 5/6", named levels, two conditional
+  set-ups with entry, stop and two targets, a Fibonacci projection, a daily range forecast, and a decision ("WAIT").
+  The instrument is not named in it; 42.39 is where XAGUSD traded. Which screen the numbers were read from: NOT KNOWN.
+- **His question: can the Terminal give this itself, and can "wait for a 15-minute candle close above 42.80" be
+  SHOWN.** Answer given to him: yes, both, as a new build on his word; not in 5.312.
+- What the main Terminal's own files already hold, by a search of `app/templates/dash/cryptohunter/` (names only, not
+  run): BOS / CHoCH, HH / HL, order blocks, FVG, inducement, ADR, RSI, MACD, a Fibonacci drawing. NOT found there by
+  these names: ONH / ONL, "buy conditions n/6", a daily forecast with "room". Not searched further.
+- **What the law of this repository puts on such a panel:** no LLM writes it (no LLM in the decision path): it is
+  fixed rules over numbers the Terminal already computed, the same on every reload; every number with its source, its
+  time and its age, and a stale one is not used (Freshness Law); a set-up is a CONDITION with a state (WAITING ·
+  CONFIRMED by the close of a 15-minute bar · INVALID), never an order: it sends nothing; "preferred" and "final
+  decision" need evidence the rules do not have (his own text: "confidence UNKNOWN. Fourteen live observations are
+  insufficient"), so the panel would say UNPROVEN until n says otherwise; CLOSED candles only.
+- The two phrases he did not understand, as answered: a **15-minute bearish rejection** = price goes up into the
+  zone and ONE 15-minute candle FINISHES back below it (sellers pushed it back); until that candle has closed there
+  is no sell, and no sell order is left waiting in advance ("no blind sell limit"). A **confirmed breakout** = a
+  15-minute candle CLOSES above the level (a touch is not enough); then price comes back to the level and holds
+  above it; only then the buy.
+- Not built: his own word stands ("we do not want more develop now. we want system performance and stability")
+  until he orders it by name. In OPEN TODAY (first line) and in the handoff, 6d.

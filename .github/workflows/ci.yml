@@ -14,5 +14,6 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt
+      # 5.312: the same packages as the image (tests/test_pinned_build_5312.py fails on any other)
+      - run: pip install --require-hashes -r requirements.lock
       - run: python -m pytest -q

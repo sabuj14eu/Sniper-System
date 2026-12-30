@@ -22,7 +22,7 @@ handful of users to thousands without another CMS redesign.
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
+pip install --require-hashes -r requirements.lock   # Python 3.12; the same versions as the image (5.312)
 cp .env.example .env            # then edit secrets
 python -m scripts.seed          # plans, symbols, demo admin + demo user
 uvicorn app.main:app --reload

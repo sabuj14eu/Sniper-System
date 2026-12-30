@@ -122,6 +122,24 @@ views on a phone chosen by a bar at the bottom (watchlist, chart, trade, account
 every view; positions and pending orders as cards with their buttons. A desktop is not changed. Tried in a browser on
 the stand-in only; his phone: NOT SEEN. Draft pull request 240; merge on his word, then S0 and an update block.
 
+## 6d. Then his seven points on 5.312 (still the draft, pull request 240)
+
+He asked for seven things "before merging". What is true of each is the table in CHANGELOG 5.312, section 9. Short:
+- **Done:** fastapi and starlette pinned, `requirements.lock` (40 packages, hashes), the image and CI install it, and
+  a test fails when the tests run on other versions (run the suite in an environment made from the lock: system
+  Python here is NOT that); the broker's bid and ask on Sell and Buy (dimmed with the word `stale` when old); every
+  list as cards on a phone; the stop is named E-STOP on a phone's top row (he asked about "ES").
+- **Simulated only:** the order workflows from the phone page, the safety controls on the four views, reconnection,
+  duplicates, position sync: the stand-in's made-up broker. The script is not in the repository (it needs the
+  stand-in); what it checked is in the blocks record.
+- **NOT done, and a window cannot do them:** his real Android Chrome and iPhone Safari (list P1 to P10 in the blocks
+  record), and orders on a real MetaTrader (R6: a demo account of its own).
+- **So his condition "if all ok then Merge" is NOT met.** Do not merge on that sentence. Block U23 is filed for the
+  day he says merge; S0 of the same hour comes first.
+- **Asked the same evening, NOT built, his word needed by name:** a written market reading in the main Terminal
+  (structure by timeframe, levels, two conditional set-ups, "wait for a 15-minute close above …" shown as a state).
+  No LLM may write it (law): fixed rules over numbers the Terminal already computes. Filed in the blocks record.
+
 ## 7. How he works (the short form; `docs/START_HERE.md` has his words)
 
 One paste per step. Name the box. One physical line. Say what correct output looks like and what the command
