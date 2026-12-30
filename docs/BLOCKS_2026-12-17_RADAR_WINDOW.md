@@ -3066,3 +3066,122 @@ nothing there at all. In all four nothing on disk changed, and an address in the
 "== W-TT15: READ-ONLY look at the execution service after the account was added (reads processes, the service's own logs and the journal of OUR terminal copy; writes nothing, starts nothing, stops nothing; addresses are printed as [ip]) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC   '+(Get-Date).ToString('HH:mm:ss')+' on this box''s own clock'; $sm='C:\SignalMeshTerminal'; $root='c:\signalmeshterminal\'; $b=Join-Path $sm 'bridge'; $ac=Join-Path $sm 'accounts'; function Show($p,$n,$enc){ if(Test-Path $p){ $f=Get-Item $p; '   '+$f.Name+'   '+$f.Length+' bytes   last written '+$f.LastWriteTime.ToString('HH:mm:ss'); $l=@(Get-Content -Path $p -Encoding $enc -Tail $n -ErrorAction SilentlyContinue); if($l.Count -eq 0){ '      (no line)' }; foreach($x in $l){ '      '+($x -replace '\b\d{1,3}(\.\d{1,3}){3}\b','[ip]') } } else { '   '+$p+' is NOT THERE' } }; '-- 1 processes --'; $py=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes: '+@($py | Where-Object { $_.CommandLine -like '* run*' }).Count+' supervisor, '+@($py | Where-Object { $_.CommandLine -like '* worker *' }).Count+' worker (1 and 1 is correct)'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); $mine=@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+$mine.Count+' (1 is correct)'; foreach($m in $mine){ '      '+$m.Path+'   started '+$m.StartTime.ToString('HH:mm:ss')+'   window: '+$(if($m.MainWindowTitle){ $m.MainWindowTitle -replace '\b\d{1,3}(\.\d{1,3}){3}\b','[ip]' }else{ 'none' }) }; '-- 2 the service''s own logs (no password and no token is ever written there) --'; Show (Join-Path $b 'logs\supervisor.log') 12 'UTF8'; $wl=@(Get-ChildItem -Path (Join-Path $b 'logs') -Filter 'worker_*.log' -ErrorAction SilentlyContinue); if($wl.Count -eq 0){ '   no worker log is there' }; foreach($w in $wl){ Show $w.FullName 40 'UTF8' }; '-- 3 our terminal copies and their own journal --'; $dirs=@(Get-ChildItem -Path $ac -Directory -ErrorAction SilentlyContinue); if($dirs.Count -eq 0){ '   no terminal copy is in '+$ac }; foreach($d in $dirs){ '   copy '+$d.Name+':   terminal64.exe there '+(Test-Path (Join-Path $d.FullName 'terminal64.exe'))+'   accounts.dat there '+(Test-Path (Join-Path $d.FullName 'Config\accounts.dat')); $j=@(Get-ChildItem -Path (Join-Path $d.FullName 'logs') -Filter '*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1); if($j.Count){ Show $j[0].FullName 30 'Unicode' } else { '   the copy has no journal yet' } }; "== W-TT15 done =="
 ```
 
+### His W-TT15 paste (Windows box, 30 Dec 2026 00:12:47 UTC) — WORD FOR WORD — THE WORKER STANDS STILL, NO TERMINAL WAS EVER STARTED
+
+```
+W-TT15: READ-ONLY look at the execution service after the account was added (reads processes, the service's own logs and the journal of OUR terminal copy; writes nothing, starts nothing, stops nothing; addresses are printed as [ip]) ==
+2026-12-30 00:12:47 UTC   01:12:47 on this box's own clock
+-- 1 processes --
+   service processes: 1 supervisor, 1 worker (1 and 1 is correct)
+   terminals running: 4   from C:\SignalMeshTerminal: 0 (1 is correct)
+-- 2 the service's own logs (no password and no token is ever written there) --
+   supervisor.log   638 bytes   last written 00:57:37
+      2026-12-30 00:44:08,984 INFO tt_bridge SignalMesh TT bridge 1.0.0 starting. Key fingerprint: 3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+      2026-12-30 00:44:11,485 WARNING tt_bridge hello: key status is 'awaiting_confirmation'. No password is sealed to this bridge until an admin has compared this fingerprint on the Account Manager page:  3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+      2026-12-30 00:54:33,700 INFO tt_bridge hello: bridge windows-box-1, key confirmed
+      2026-12-30 00:57:37,864 INFO tt_bridge account 1: terminal folder made from the template
+      2026-12-30 00:57:37,923 INFO tt_bridge account 1: worker started (credential revision 1)
+   worker_1.log   0 bytes   last written 00:57:38
+      (no line)
+-- 3 our terminal copies and their own journal --
+   copy 1:   terminal64.exe there True   accounts.dat there False
+   the copy has no journal yet
+== W-TT15 done ==
+```
+
+and his words after it: "you can take candel data from exiting brige from terminal".
+
+Read back:
+- **The worker has been alive for 15 minutes (23:57:38 to 00:12:47 UTC) and has done nothing:** its log was made
+  (0 bytes) one second after it started and never written; **no terminal runs from our folder and the copy has no
+  journal, so MetaTrader was never started**; the supervisor has no "worker ended" line. This is not a slow login
+  (a login attempt ends by itself within about two minutes and writes a line either way). It stands still.
+- Where: between the making of its log file and the start of the terminal. In `run_worker` that is: the lock, the
+  thread that waits on its STDIN, `import MetaTrader5`, the platform client, `Worker._connect` up to
+  `mt5.initialize`. In block W-TT11 the SAME `initialize`, called by the acceptance tool in its own process (no
+  pipe on STDIN, no thread waiting on it), started the terminal in 9.2 s.
+- **A SUSPICION, not a finding:** on Windows, while one thread waits in a read on a pipe that is the process's
+  STDIN, another call on that same handle waits behind it; a package that sets up its own C runtime when it loads
+  asks about the standard handles and would never return. The worker starts its STDIN thread BEFORE it imports
+  MetaTrader5. The README's own list of things never tried on Windows names this thread (item 12). NOT PROVEN:
+  no stack of the standing worker has been seen.
+- His words about candles: the platform already has candles from the reporter's bridge, and the Trading
+  Terminal's chart asks the execution service for its bars instead. Using the platform's own candles there is a
+  possible change, NOT made (it does not give balance, positions or orders, which need the login that stands
+  still). Recorded as his idea.
+- Nothing changed by this window. The standing worker is left as it is (it holds the password in memory, has no
+  terminal, sends nothing).
+
+## BLOCK W-TT16 — Windows, A PROBE: where does a worker-like Python stand still? (filed 2026-12-30 00:16 UTC; against his W-TT15 paste)
+
+One paste in the SECOND PowerShell window. It starts one small Python program that twice starts a child the way
+the service starts a worker (a pipe on STDIN, a pipe on STDOUT, one line sent down first). Run B, the control:
+nothing waits on STDIN. Run A, as the worker: a thread waits on STDIN first. Each child then says one word after
+each step: `import numpy`, `import MetaTrader5`, `initialize` on a terminal path that does NOT exist (inside
+`C:\SignalMeshTerminal\accept`; it must fail at once and starts nothing), END. A child that says nothing for 20 s
+prints the Python stack of every thread and ends itself; the probe ends its own child after 30 s whatever happens.
+No MetaTrader is started, no account, no password, no token, no call to the platform; nothing is written; the
+service and its standing worker are not touched.
+**How it reads:** B goes through and A stops = the suspicion is right, and the stack names the line. Both go
+through = the suspicion is WRONG for these steps and the stop is later (the real `initialize`). B stops too = it
+is not the STDIN thread.
+**What it hides:** the probe travels as one base64 text inside the command (its plain text is below, word for
+word); the child's stack goes to the window by STDERR; `initialize` on a path that does not exist does not
+exercise the real start of a terminal; a stop inside C code shows only the Python line that called it.
+**Tried on a stand-in** (PowerShell 7.4.6, Linux; the MetaTrader5 package replaced by two stand-ins; Windows NOT
+tried): a package that loads (both runs go through, END) and a package that never returns when a thread exists
+(run A: the stack after 20 s names the import line, exit code 1, RESULT says after which word it stopped).
+The probe's plain text is in the section after this one.
+
+```
+"== W-TT16: a PROBE of this box's Python, to find where the worker stands still (starts two small Python programs of its own, each ended within 30 s; they import the MetaTrader5 package and ask it for a terminal at a path that does not exist; no MetaTrader is started, no account, no password, no platform; writes nothing, stops nothing but its own two programs) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; '-- 1 the probe (its text is in the record of the repository, word for word) --'; python -c "import base64;exec(base64.b64decode('aW1wb3J0IHN1YnByb2Nlc3MsIHN5cywgdGhyZWFkaW5nLCB0aW1lCkNISUxEID0gcicnJwppbXBvcnQgc3lzLCB0aHJlYWRpbmcsIGZhdWx0aGFuZGxlciwgdGltZQpmYXVsdGhhbmRsZXIuZHVtcF90cmFjZWJhY2tfbGF0ZXIoMjAsIGV4aXQ9VHJ1ZSwgZmlsZT1zeXMuc3RkZXJyKQpkZWYgc2F5KHMpOgogICAgc3lzLnN0ZG91dC53cml0ZShzICsgIlxuIik7IHN5cy5zdGRvdXQuZmx1c2goKQpzeXMuc3RkaW4ucmVhZGxpbmUoKQppZiBzeXMuYXJndlsxXSA9PSAiQSI6CiAgICB0aHJlYWRpbmcuVGhyZWFkKHRhcmdldD1zeXMuc3RkaW4ucmVhZCwgZGFlbW9uPVRydWUpLnN0YXJ0KCkKICAgIHRpbWUuc2xlZXAoMC41KQogICAgc2F5KCJhIHRocmVhZCBub3cgd2FpdHMgb24gc3RkaW4sIGFzIHRoZSB3b3JrZXIncyBkb2VzIikKZWxzZToKICAgIHNheSgibm8gdGhyZWFkIHdhaXRzIG9uIHN0ZGluIikKaW1wb3J0IG51bXB5CnNheSgibnVtcHkgaW1wb3J0ZWQgIiArIG51bXB5Ll9fdmVyc2lvbl9fKQppbXBvcnQgTWV0YVRyYWRlcjUgYXMgbXQ1CnNheSgiTWV0YVRyYWRlcjUgaW1wb3J0ZWQgIiArIHN0cihtdDUuX192ZXJzaW9uX18pKQpvayA9IG10NS5pbml0aWFsaXplKHBhdGg9c3lzLmFyZ3ZbMl0sIHBvcnRhYmxlPVRydWUsIHRpbWVvdXQ9NTAwMCkKc2F5KCJpbml0aWFsaXplIG9uIGEgcGF0aCB0aGF0IGRvZXMgbm90IGV4aXN0IHJldHVybmVkICIgKyBzdHIob2spICsgIiAiICsgc3RyKG10NS5sYXN0X2Vycm9yKCkpKQptdDUuc2h1dGRvd24oKQpmYXVsdGhhbmRsZXIuY2FuY2VsX2R1bXBfdHJhY2ViYWNrX2xhdGVyKCkKc2F5KCJFTkQiKQp0aW1lLnNsZWVwKDIpCicnJwpOT1BBVEggPSByIkM6XFNpZ25hbE1lc2hUZXJtaW5hbFxhY2NlcHRcbm9fc3VjaF9jb3B5XHRlcm1pbmFsNjQuZXhlIgpwcmludCgiICAgcHl0aG9uICIgKyBzeXMudmVyc2lvbi5zcGxpdCgpWzBdICsgIiBhdCAiICsgc3lzLmV4ZWN1dGFibGUpCmZvciBuYW1lLCB3b3JkcyBpbiAoKCJCIiwgInRoZSBDT05UUk9MOiBub3RoaW5nIHdhaXRzIG9uIHN0ZGluIiksICgiQSIsICJhcyB0aGUgd29ya2VyOiBhIHRocmVhZCB3YWl0cyBvbiBzdGRpbiB3aGlsZSB0aGUgcGFja2FnZXMgYXJlIGltcG9ydGVkIikpOgogICAgcHJpbnQoIiAgIC0tLSBydW4gIiArIG5hbWUgKyAiICgiICsgd29yZHMgKyAiKSAtLS0iKTsgc3lzLnN0ZG91dC5mbHVzaCgpCiAgICBwID0gc3VicHJvY2Vzcy5Qb3Blbihbc3lzLmV4ZWN1dGFibGUsICItYyIsIENISUxELCBuYW1lLCBOT1BBVEhdLCBzdGRpbj1zdWJwcm9jZXNzLlBJUEUsIHN0ZG91dD1zdWJwcm9jZXNzLlBJUEUsIHRleHQ9VHJ1ZSwgZW5jb2Rpbmc9InV0Zi04IikKICAgIHQwID0gdGltZS50aW1lKCk7IHAuc3RkaW4ud3JpdGUoInt9XG4iKTsgcC5zdGRpbi5mbHVzaCgpOyBzZWVuID0gW10KICAgIGRlZiByZWFkKHA9cCwgc2Vlbj1zZWVuLCB0MD10MCk6CiAgICAgICAgZm9yIGxpbmUgaW4gcC5zdGRvdXQ6CiAgICAgICAgICAgIHNlZW4uYXBwZW5kKGxpbmUuc3RyaXAoKSk7IHByaW50KCIgICAgICAlNS4xZiBzICAlcyIgJSAodGltZS50aW1lKCkgLSB0MCwgbGluZS5zdHJpcCgpKSk7IHN5cy5zdGRvdXQuZmx1c2goKQogICAgICAgICAgICBpZiBsaW5lLnN0cmlwKCkgPT0gIkVORCI6CiAgICAgICAgICAgICAgICBwLnN0ZGluLmNsb3NlKCkKICAgIHRoID0gdGhyZWFkaW5nLlRocmVhZCh0YXJnZXQ9cmVhZCwgZGFlbW9uPVRydWUpOyB0aC5zdGFydCgpCiAgICB0cnk6CiAgICAgICAgY29kZSA9IHAud2FpdCh0aW1lb3V0PTMwKTsgaG93ID0gImVuZGVkIGJ5IGl0c2VsZiIKICAgIGV4Y2VwdCBzdWJwcm9jZXNzLlRpbWVvdXRFeHBpcmVkOgogICAgICAgIHAua2lsbCgpOyBjb2RlID0gcC53YWl0KCk7IGhvdyA9ICJLSUxMRUQgYnkgdGhpcyBwcm9iZSBhZnRlciAzMCBzICh0aGUgcHJvYmUncyBvd24gY2hpbGQsIG5vdGhpbmcgZWxzZSkiCiAgICB0aC5qb2luKHRpbWVvdXQ9MykKICAgIGxhc3QgPSBzZWVuWy0xXSBpZiBzZWVuIGVsc2UgIm5vdGhpbmciCiAgICBwcmludCgiICAgICAgcnVuICVzICVzIGFmdGVyICUuMWYgcyB3aXRoIGNvZGUgJXM7IGl0cyBsYXN0IHdvcmQ6ICVzIiAlIChuYW1lLCBob3csIHRpbWUudGltZSgpIC0gdDAsIGNvZGUsIGxhc3QpKQogICAgcHJpbnQoIiAgICAgIHJ1biAlcyBSRVNVTFQ6ICVzIiAlIChuYW1lLCAid2VudCB0aHJvdWdoIiBpZiAiRU5EIiBpbiBzZWVuIGVsc2UgIlNUT1BQRUQgYWZ0ZXI6ICIgKyBsYXN0KSk7IHN5cy5zdGRvdXQuZmx1c2goKQo='))"; '   the probe ended with code '+$LASTEXITCODE; '-- 2 afterwards --'; $root='c:\signalmeshterminal\'; $py=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }); '   service processes: '+@($py | Where-Object { $_.CommandLine -like '* run*' }).Count+' supervisor, '+@($py | Where-Object { $_.CommandLine -like '* worker *' }).Count+' worker (not touched)'; $all=@(Get-Process terminal64 -ErrorAction SilentlyContinue); '   terminals running: '+$all.Count+'   from C:\SignalMeshTerminal: '+@($all | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith($root) }).Count+'   folder accept\no_such_copy there: '+(Test-Path 'C:\SignalMeshTerminal\accept\no_such_copy'); "== W-TT16 done =="
+```
+
+### The probe of block W-TT16, word for word (what the base64 text in its command holds)
+
+```python
+import subprocess, sys, threading, time
+CHILD = r'''
+import sys, threading, faulthandler, time
+faulthandler.dump_traceback_later(20, exit=True, file=sys.stderr)
+def say(s):
+    sys.stdout.write(s + "\n"); sys.stdout.flush()
+sys.stdin.readline()
+if sys.argv[1] == "A":
+    threading.Thread(target=sys.stdin.read, daemon=True).start()
+    time.sleep(0.5)
+    say("a thread now waits on stdin, as the worker's does")
+else:
+    say("no thread waits on stdin")
+import numpy
+say("numpy imported " + numpy.__version__)
+import MetaTrader5 as mt5
+say("MetaTrader5 imported " + str(mt5.__version__))
+ok = mt5.initialize(path=sys.argv[2], portable=True, timeout=5000)
+say("initialize on a path that does not exist returned " + str(ok) + " " + str(mt5.last_error()))
+mt5.shutdown()
+faulthandler.cancel_dump_traceback_later()
+say("END")
+time.sleep(2)
+'''
+NOPATH = r"C:\SignalMeshTerminal\accept\no_such_copy\terminal64.exe"
+print("   python " + sys.version.split()[0] + " at " + sys.executable)
+for name, words in (("B", "the CONTROL: nothing waits on stdin"), ("A", "as the worker: a thread waits on stdin while the packages are imported")):
+    print("   --- run " + name + " (" + words + ") ---"); sys.stdout.flush()
+    p = subprocess.Popen([sys.executable, "-c", CHILD, name, NOPATH], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+    t0 = time.time(); p.stdin.write("{}\n"); p.stdin.flush(); seen = []
+    def read(p=p, seen=seen, t0=t0):
+        for line in p.stdout:
+            seen.append(line.strip()); print("      %5.1f s  %s" % (time.time() - t0, line.strip())); sys.stdout.flush()
+            if line.strip() == "END":
+                p.stdin.close()
+    th = threading.Thread(target=read, daemon=True); th.start()
+    try:
+        code = p.wait(timeout=30); how = "ended by itself"
+    except subprocess.TimeoutExpired:
+        p.kill(); code = p.wait(); how = "KILLED by this probe after 30 s (the probe's own child, nothing else)"
+    th.join(timeout=3)
+    last = seen[-1] if seen else "nothing"
+    print("      run %s %s after %.1f s with code %s; its last word: %s" % (name, how, time.time() - t0, code, last))
+    print("      run %s RESULT: %s" % (name, "went through" if "END" in seen else "STOPPED after: " + last)); sys.stdout.flush()
+```
