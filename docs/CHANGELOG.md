@@ -1,6 +1,7 @@
 ## 5.318 — TRADING TERMINAL: the SignalMesh tab SHOWS Asset Radar, Market Outlook and Decision for the chart's symbol (31 Dec 2026)
 
-**A DRAFT when this was written (31 Dec 2026, 22:05 UTC): not merged, not on any box.** Asked by Shyam the same day,
+**Merged on his word ("Merge 247") on 31 Dec 2026, 22:21 UTC (pull request 247, merge `073d418`; the merged tree is
+the tested tree: 4016 passed, 0 failed, 50 skipped). NOT on the box: U29 waits for an S0 paste of the same hour.** Asked by Shyam the same day,
 after he saw the tab of links of 5.317 on his page; he pasted its text and wrote, word for word: "So this not
 possible to show here? you have permittion take data from terminl window or platform". Read as: show these parts
 inside the Trading Terminal, and his leave to read the main Terminal's and the platform's data for it. The reading is

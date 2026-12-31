@@ -6288,3 +6288,14 @@ build → stops, nothing started, exit 1.
 
 It hides: lines of part 2 are cut at 520 characters and only the last 30 are shown; Traceback is a count, not the
 lines; the door line shows a number only, and the address in it is the one the handoff names.
+
+## HIS WORD "Merge 247" AND THE MERGE (filed 2026-12-31 22:22 UTC)
+
+Word for word: "Merge 247"
+
+- Before: pull request 247 open, draft, head `97e569a` (the tested commit: 4016 passed, 0 failed, 50 skipped, full
+  suite ended 22:18 UTC), base `claude/quirky-davinci-8wvfxd` at `bc29ccc`, an ancestor of the head.
+- Merged 2026-12-31 22:21:59 UTC, merge commit `073d418`. The merged tree equals the tested tree: True.
+- **5.318 is NOT on the box.** U29 is NOT handed with this answer: it waits for an S0 paste of the same hour. The S0
+  block was given to him with this answer. He was told the nightly backup starts about 22:22 UTC (by its file name;
+  the last one took 17 minutes) and that U29 comes after S0 shows tonight's backup finished.
