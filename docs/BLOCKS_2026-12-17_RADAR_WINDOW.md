@@ -5911,3 +5911,52 @@ Word for word: "Merge 5.316"
 - **5.316 is NOT on the box.** Block U27 is not handed: it waits for an S0 paste of the same hour (LIVE BEFORE
   COMMAND). The S0 block was given to him with this answer.
 
+## HIS S0 PASTE OF 31 DEC 2026, 09:18 UTC, AND U27 HANDED (filed 2026-12-31 09:20 UTC)
+
+Word for word:
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-31 09:18:02 UTC
+branch claude/quirky-davinci-8wvfxd  head 4239e59
+app 5.315  sweeper 5.315
+-- 1 the containers --
+app  Up 9 hours (healthy)
+cryptohunter  Up 21 hours
+db  Up 21 hours (healthy)
+redis  Up 21 hours
+stockhunter  Up 21 hours
+sweeper  Up 9 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-31 09:16 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+candle_freshness · RED · 12-31 09:16 UTC · no 15m candles: GER40 5h · retired: US10Y (retired 2026-08-27 20:58 UTC)
+mt5_outside_witness · RED · 12-31 09:16 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 3 of 310 series differ · 310 series (307 MATCH, 3 DIFFERENCES, 0 NOT COMPARED), 264456 bars compared, 264453 identical, MISSING
+watcher rows: 20   GREEN 17   newest run 12-31 09:16 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-31 02:21 | 52834417 | 310 | 3 | 264456 | 0 | 0 | 3 | 0 | AGREE
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261230-2222.dump  bytes 1411798537  ok True  finished 2026-12-30T22:39:22Z  reason
+off-server receipt: file brotherbot-20261230-2222.dump  host VMI3230873  at 2026-12-30T23:20:13Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 106G free of 193G, 46% used
+== S0 done ==
+```
+
+Read back:
+- The box is where U27 expects it: branch `claude/quirky-davinci-8wvfxd`, head `4239e59`, app 5.315, sweeper 5.315.
+  The production branch is at `47c0ec4` (5.316), a fast-forward of the box's head; between the two, no file under
+  `agents/`, no Dockerfile, no lock and no compose file changes.
+- Backup: last night's (`brotherbot-20261230-2222.dump`, ok, off-server receipt with the same sha256). Tonight's is
+  not due before 22:22 UTC. 5.316 has no migration.
+- Watchers 20, GREEN 17. **NEW since the S0 of 30 Dec 23:56: `candle_freshness` RED, "no 15m candles: GER40 5h".**
+  Why: NOT KNOWN from this paste. 31 Dec is a day the German exchange may be closed; that is a guess, not a
+  reading. `mt5_outside_witness` RED, 3 of 310 series differ (2 the night before; 3 bars different, 0 missing, the
+  clock AGREES); which series: NOT SEEN. `shared_signal_ids` AMBER as before. None of the three is touched by 5.316.
+- Traceback 0 / 0 in 24 hours; disk 106G free.
+- **U27 handed** with this answer (09:20 UTC, the same hour as the paste), word for word as filed above.
+
