@@ -6299,3 +6299,54 @@ Word for word: "Merge 247"
 - **5.318 is NOT on the box.** U29 is NOT handed with this answer: it waits for an S0 paste of the same hour. The S0
   block was given to him with this answer. He was told the nightly backup starts about 22:22 UTC (by its file name;
   the last one took 17 minutes) and that U29 comes after S0 shows tonight's backup finished.
+
+## HIS S0 PASTE OF 31 DEC 2026, 22:24 UTC, AND U29 HANDED (filed 2026-12-31 22:26 UTC)
+
+Word for word:
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-31 22:24:53 UTC
+branch claude/quirky-davinci-8wvfxd  head bc29ccc
+app 5.317  sweeper 5.317
+-- 1 the containers --
+app  Up 39 minutes (healthy)
+cryptohunter  Up 34 hours
+db  Up 34 hours (healthy)
+redis  Up 34 hours
+stockhunter  Up 34 hours
+sweeper  Up 39 minutes
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-31 22:21 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+sweep_cadence · AMBER · 12-31 22:21 UTC · the previous sweep took 183 s · where: collector_v2.resolve_all_v2 69 s, collector.record_all 32 s, live_opps.sweep 22 s, engineering.run_checks 18 s · memory of the sweeping process 770 MB -> 770 MB
+candle_freshness · RED · 12-31 22:21 UTC · no 15m candles: GER40 5h · retired: US10Y (retired 2026-08-27 20:58 UTC)
+mt5_outside_witness · RED · 12-31 22:21 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 3 of 310 series differ · 310 series (307 MATCH, 3 DIFFERENCES, 0 NOT COMPARED), 264456 bars compared, 264453 identical, MISSING
+watcher rows: 20   GREEN 16   newest run 12-31 22:21 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-31 02:21 | 52834417 | 310 | 3 | 264456 | 0 | 0 | 3 | 0 | AGREE
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261230-2222.dump  bytes 1411798537  ok True  finished 2026-12-30T22:39:22Z  reason
+off-server receipt: file brotherbot-20261230-2222.dump  host VMI3230873  at 2026-12-30T23:20:13Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 106G free of 193G, 46% used
+== S0 done ==
+```
+
+Read back:
+- Branch `claude/quirky-davinci-8wvfxd`, head `bc29ccc`, app 5.317 and sweeper 5.317, both up 39 minutes (the restart
+  of U28 was therefore at about 21:45 UTC): the box is where U28 left it, one merge behind the branch (`073d418`,
+  5.318). Every container Up. Traceback 0 / 0 in 24 hours; disk 106G free.
+- Watchers 20, GREEN 16 (17 at 21:32). **One is NEW: `sweep_cadence` AMBER, "the previous sweep took 183 s"**
+  (`collector_v2.resolve_all_v2` 69 s, `collector.record_all` 32 s). It is ONE sweep, read 36 minutes after a restart.
+  Why it was slow: NOT KNOWN. 5.318 changes no Python and nothing the sweeper runs. He was told; the next paste shows
+  whether it stays. The other three rows are the ones of 21:32.
+- **Tonight's backup had not finished at 22:24** (the last file is still the one of 30 Dec; its name says the run starts
+  at 22:22 and last night's ended 22:39). U29 does not touch the database container. He was told to run U29 at
+  22:45 UTC or later.
+- **U29 handed** with this answer, word for word as filed above (the block in the answer was compared with the filed
+  line: its first and last 40 characters and its length).
