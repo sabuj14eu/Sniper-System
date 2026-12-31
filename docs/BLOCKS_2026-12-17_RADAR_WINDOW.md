@@ -6173,3 +6173,20 @@ Read back:
   container; he was told to run it before 22:15 UTC or after 22:45 UTC, so that a build and a dump do not share the disk.
 - Traceback 0 / 0 in 24 hours; disk 106G free.
 - **U28 handed** with this answer (21:35 UTC, the same hour as the paste), word for word as filed above.
+
+## THIS WINDOW'S FAULT: U28 WAS HANDED WITHOUT ITS LAST THREE CHARACTERS (filed 2026-12-31 21:41 UTC)
+
+His paste, word for word (the end of the block, then the shell's waiting prompts): `" $5 " used"}')" ; echo "== U28 done =="`
+followed by four lines `>`, and his words: "code problem".
+
+- **The fault:** the block in the answer ended `echo "== U28 done =="`. The filed and tried block ends
+  `echo "== U28 done ==" ; }`: the answer lost the last three characters (` ; }`), which close the group opened
+  before `-- 1 the containers --`. The block was typed into the answer; it was not compared with the file after.
+- **What the box did:** nothing. The shell had read an unfinished command and waited (`>`); no part of a command
+  runs before the whole command is read. Nothing was pulled, built or started. (Reasoned from how the shell reads a
+  command; the box's own state after it: NOT SEEN until his next paste.)
+- **The way out, tried on the stand-in before it was said (21:38 UTC):** the block as pasted, four empty lines, then
+  one line `}`: reads as one complete command and runs as U28 does (`app 5.317  sweeper 5.317`, `tables: 10 of 10`,
+  `== U28 done ==`, exit 0). He was told: type `}` and press Enter; or Ctrl+C to leave without running anything.
+- **The rule for the next window:** a block in an answer is compared with the filed line, first and last 40
+  characters and its length, after the answer is written and before it is sent.
