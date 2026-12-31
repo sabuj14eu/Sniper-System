@@ -6470,3 +6470,55 @@ Read back: the task was not ended before the paste; the block refused as built. 
 started; the service (2 processes, running since 30 Dec 16:42 by the box's clock) still runs v1.0.1. The block ran
 on his real PowerShell without an error up to the refusal (part 1 is now SEEN on real Windows; parts 2 to 5 are
 not). He was given the clicks for the End, one by one, and asked to paste the same block again.
+
+## HIS SECOND W-TT24 PASTE: SERVICE v1.1.0 RUNS ON THE WINDOWS BOX, CONNECTED (filed 2026-12-31 22:55 UTC)
+
+Word for word, after the block's own heading line:
+
+```
+2026-12-31 22:54:00 UTC (this box)
+-- 1 this box and the task, as they are --
+   Windows started: 2026-12-30 13:37:34 UTC
+   the task last ran: 12/30/2026 16:42:20 (this box's clock)   its result code: 267014 (267009 = it is running, 0 = it ended well, 267011 = it never ran)
+   service processes running: 0 (0 is correct)
+-- 2 the file: fetched beside the folder first, put in place only when it matches three ways --
+   tt_bridge_core.py   85122 bytes   sha256 c37851c3f8f9...   MATCH
+   the file that was there is kept beside it as tt_bridge_core.before-1.1.0.txt (the way back)
+   it matches: in place in C:\SignalMeshTerminal\bridge
+-- 3 what is there now --
+   python: C:\Program Files\Python311\python.exe
+   tt_bridge_core.py is the file of 5.317: True
+   tt_bridge.py is the file of 5.309, unchanged: True
+   config.json there: True
+   bridge_key.pem there: True
+   token.txt there: True
+   the task is there: True
+-- 4 the task, as it is (this block does not change it) --
+   it runs: powershell.exe -NoProfile -WindowStyle Hidden -Command "& 'C:\Program Files\Python311\python.exe' tt_bridge.py run"   in: C:\SignalMeshTerminal\bridge
+-- 5 the service is started by its task; its words are read from its log files (up to 60 s) --
+   the task was asked to start
+   service processes running: 2 (2 is correct: the service and one worker)
+   -- supervisor.log: 3 new lines since the start; the last 6 --
+   2026-12-31 23:54:08,581 INFO tt_bridge SignalMesh TT bridge 1.1.0 starting. Key fingerprint: 3da0 8589 f98c 2dad 1fa3 1b39 0167 2838
+   2026-12-31 23:54:11,628 INFO tt_bridge hello: bridge windows-box-1, key confirmed
+   2026-12-31 23:54:11,770 INFO tt_bridge account 1: worker started (credential revision 1)
+   -- worker_1.log: 1 new lines since the start; the last 6 --
+   2026-12-31 23:54:18,059 INFO tt_bridge.worker account 1: connected
+   the service names its version: 1.1.0
+   the worker said connected: True
+== W-TT24 done ==
+```
+
+Read back:
+- **The End from Task Scheduler worked** (first time SEEN on his box): 0 service processes, the task's result code
+  267014. The block's legend does not name that code; by Windows' own table it is "the last run was ended by the
+  user". That is this window's reading from memory, not printed by the box.
+- **The file of v1.1.0 is in place** (85122 bytes, `c37851c3f8f9`, the three hashes agreed) and the file that was
+  there is kept as `tt_bridge_core.before-1.1.0.txt`. `tt_bridge.py` unchanged. The task was not changed.
+- **The service says `1.1.0 starting`, the platform confirmed its key, the worker of account 1 said `connected`** 10
+  seconds after the start. The log's clock (23:54) is the box's own, one hour ahead of UTC (22:54 on the first line).
+  **v1.1.0 has now run beside a real MetaTrader up to "connected".** The service was down from his End (between
+  22:46 and 22:54 UTC) to 22:54:18 UTC.
+- The whole block has now run on real Windows PowerShell without an error (the version of PowerShell: NOT SEEN).
+- **NOT SEEN:** a small message arriving at the platform (`rows in tt_live`), the chart moving four times a second on
+  his page, the depth of market, an order sent through v1.1.0, and the service's log after its first 10 seconds.

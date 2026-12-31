@@ -73,7 +73,9 @@ quote read beside them, the depth of market). It is made by `create_all` at the 
 table or row is touched.** It is a DISPLAY cache: emptying it loses nothing, and nothing that checks or builds an
 order reads it (`tests/test_tt_live_5317.py` fails when something does). No switch, no setting.
 **ONE file of the Windows box changes:** `tt_bridge_core.py` (now `VERSION = "1.1.0"`, sha256 `c37851c3f8f9…`); the
-other four keep their sha256. The Linux box only SERVES it (block U28); the Windows box takes it with block W-TT23,
+other four keep their sha256. The Linux box only SERVES it (block U28); the Windows box takes it with block W-TT23
+(handed as W-TT24, which also keeps the old file; ON the Windows box since 31 Dec 22:54 UTC, his paste: `1.1.0
+starting`, worker `connected`),
 **on his word only: it means ending the service by hand and starting it again.** Both blocks are filed in the blocks
 record, tried on stand-ins, NOT handed. **Without the new service file the platform and the page of 5.317 work with
 the service of 1.0.1 as it runs today** (measured below: about one step a second in place of one in 2 to 4).
