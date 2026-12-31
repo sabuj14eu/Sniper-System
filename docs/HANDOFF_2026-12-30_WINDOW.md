@@ -174,7 +174,20 @@ with sl , tp and entry"; then for news circles. His words and the read-back are 
 - **His next ask (5.315):** an entry with a state (valid, waiting), SL and TP for every selected
   indicator, and a ZigZag that marks each line confirmed. Each entry is a rule of this window, UNTESTED; display only.
 
-## 6g. 5.315: the Setups tab (a DRAFT, pull request 243; filed 2026-12-30 23:29 UTC)
+## 6h. 5.316: ONE indicator named SignalMesh (DRAFT on pull request 244; filed 2026-12-31 00:45 UTC)
+
+- His order of 31 Dec, word for word in the blocks file: no counter; read how every app's indicators performed, then make ONE
+  indicator named SignalMesh.
+- What the record says is section 1 of the 5.316 entry in `docs/CHANGELOG.md`. Short: nothing is proven; the SMC parts
+  (order block, sweep, break-and-retest) were NOT ROBUST in the only tests; the PULLBACK with the trend was right in
+  direction and entered late.
+- So the indicator is the sensor's PULLBACK rule shown as a LIMIT plan (`TA.signalmesh`, rule `signalmesh-pb-v1`, frozen;
+  a change is a NEW version, never an edit). UNTESTED. OFF until switched on. M15, M30, H1. Never wire it to Algo.
+- It needs the broker's clock per bar: `news.json` gives `offsets`. No clock, no plan.
+- To put it on the box: his word "merge", a fresh S0, then block U27 (filed, tried on the stand-in).
+- NOT tried: his broker's bars, a real phone, a real order from its ticket.
+
+## 6g. 5.315: the Setups tab (merged 23:52 UTC, pull request 243, `4239e59`; ON THE BOX by U26; filed 2026-12-30 23:29 UTC)
 
 - Built on his "yes sir" to "merge 5.314 now ... and then build 5.315". A tab "Setups": one line for each
   switched-on study that can give an entry (Plan, Fair Value Gaps, Order Blocks, Liquidity Sweeps, Fibonacci) with
@@ -186,8 +199,14 @@ with sl , tp and entry"; then for news circles. His words and the read-back are 
 - His remark "rule should different as different asset": the distances are each asset's own ATR, and the three
   multiples can be a symbol's own (kept in the browser). Numbers or rules chosen per asset by a window: NOT
   built; that needs a study per asset and his word.
-- NOT merged, NOT on the box. Block U26 is filed and tried on the stand-in; it is handed only after his word
-  "merge" and an S0 paste of the same hour.
+- Merged on his word "Merge 5.315". On the box by U26 against his S0 of 30 Dec 23:56 UTC (his paste: app 5.315,
+  sweeper 5.315, head `4239e59`). Tonight's backup and its off-server receipt: SEEN in that S0. The page in his
+  browser: NOT SEEN.
+- **His question after it, answered, NOT built:** a list where each setup has its own Algo ON / OFF. Said to him:
+  possible and the right design, but CLAUDE.md does not allow it yet (his word), every setup has n = 0, Algo needs
+  a demo account of its own with R6 passed, and the brain (language models in its council) stays out of the
+  Terminal's gate. Recommended first: a counter of each setup's results with no orders. It needs his word; his
+  "Merge 5.315" was a merge word and is not read as that word.
 
 ## 7. How he works (the short form; `docs/START_HERE.md` has his words)
 

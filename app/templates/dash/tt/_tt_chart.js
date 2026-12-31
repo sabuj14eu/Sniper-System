@@ -3,13 +3,13 @@
   // Bar times are the BROKER'S SERVER TIME. The chart library prints a timestamp as UTC, so the seconds are handed
   // to it unchanged and the axis reads exactly what the broker gave; the corner says "server time".
   var CH = {chart: null, candle: null, marks: null, sym: '', tf: UI.tf, bars: [], sig: '', fit: true, seq: 0, busy: false, timer: null,
-            plots: [], lines: {}, zones: [], plan: null, fib: null, setups: null, zz: null, shown: null, age: null, gotAt: null, waiting: false, err: '', lastVis: null, redraw: function () {}};
+            plots: [], lines: {}, zones: [], plan: null, fib: null, setups: null, zz: null, sm: null, shown: null, age: null, gotAt: null, waiting: false, err: '', lastVis: null, redraw: function () {}};
   var EMA_COL = ['#f59e0b', '#38bdf8', '#c084fc', '#f472b6'], SMA_COL = ['#e2e8f0', '#94a3b8'];
   var IND_DEF = {ema: [{on: false, p: 20}, {on: false, p: 50}, {on: false, p: 100}, {on: false, p: 200}], sma: [{on: false, p: 50}, {on: false, p: 200}],
                  bb: {on: false, p: 20, k: 2}, vwap: {on: false}, st: {on: false, p: 10, k: 3}, vol: {on: false},
                  atr: {on: false, p: 14}, rsi: {on: false, p: 14}, macd: {on: false, f: 12, s: 26, g: 9},
                  sw: {on: false, n: 3}, bos: {on: false}, fvg: {on: false}, ob: {on: false}, lq: {on: false}, sr: {on: false},
-                 plan: {on: true, sl: 1.5, tp1: 1, tp2: 1.8}, news: {on: true}, zz: {on: false}, fib: {on: false}};   // 5.313: the plan and the news circles are ON until switched off
+                 plan: {on: true, sl: 1.5, tp1: 1, tp2: 1.8}, news: {on: true}, zz: {on: false}, fib: {on: false}, sm: {on: false}};   // 5.313: the plan and the news circles are ON until switched off
   var IND = (function () {
     var saved = lsGet('bb-tt-ind.' + UID, {}) || {}, out = JSON.parse(JSON.stringify(IND_DEF));
     Object.keys(out).forEach(function (k) {
@@ -195,6 +195,7 @@
     });
     var marks = [], zones = [], n = Math.max(2, Math.min(10, IND.sw.n | 0));
     CH.plan = null; CH.fib = null; CH.setups = null; CH.zz = null;
+    CH.sm = IND.sm.on && b.length > 2 ? TA.signalmesh(b, TF_SEC[CH.tf], smOffset()) : null;      // 5.316: its own frozen rule; it reads no setting of this menu
     if ((IND.sw.on || IND.bos.on || IND.fvg.on || IND.ob.on || IND.lq.on || IND.sr.on || IND.plan.on || IND.fib.on || IND.zz.on) && b.length > 2 * n + 3) {
       var s = TA.structure(b, n), zz = TA.zigzag(s.swings);
       if (IND.fib.on) CH.fib = TA.fib(zz);
@@ -251,6 +252,8 @@
     row('ATR', IND.atr, '#fb923c', [{k: 'p', name: 'period', min: 2, max: 200}]);
     row('RSI', IND.rsi, '#c084fc', [{k: 'p', name: 'period', min: 2, max: 200}]);
     row('MACD', IND.macd, '#38bdf8', [{k: 'f', name: 'fast', min: 2, max: 200}, {k: 's', name: 'slow', min: 3, max: 400}, {k: 'g', name: 'signal', min: 2, max: 100}]);
+    box.appendChild(el('h5', null, 'SignalMesh — one rule, fixed; display only, untested, never an order'));
+    row('SignalMesh: with-trend pullback, entry / SL / TP', IND.sm, '#e2e8f0', null, STUDY_DEFS.sm);
     box.appendChild(el('h5', null, 'Structure — closed bars only, untested, display only'));
     var nn = IND.sw.n;
     function def(k) { return STUDY_DEFS[k].replace(/\{n\}/g, nn); }
@@ -283,7 +286,7 @@
     var chips = '', nn = IND.sw.n;
     [['sw', 'HH/HL/LH/LL'], ['bos', 'BOS/CHoCH'], ['fvg', 'FVG'], ['ob', 'OB'], ['lq', 'Sweeps'], ['sr', 'S/R'], ['zz', 'ZigZag'], ['fib', 'Fib']].forEach(function (s) { if (IND[s[0]].on) chips += '<span class="chip" title="' + esc(STUDY_DEFS[s[0]].replace(/\{n\}/g, nn)) + '">' + esc(s[1]) + '</span>'; });
     if (chips) h += '<div class="dim">' + chips + '<span>untested · closed bars</span></div>';
-    h += zzLegend() + setupsLegend() + planLegend() + newsLegend(i);
+    h += smLegend() + zzLegend() + setupsLegend() + planLegend() + newsLegend(i);
     box.innerHTML = h;
   }
 
@@ -339,7 +342,7 @@
         put('os' + o.ticket, lvl(o.sl), DOWN, 1, 'SL of order #' + o.ticket); put('ot' + o.ticket, lvl(o.tp), UP, 1, 'TP of order #' + o.ticket);
       });
     }
-    planLines(put); fibLines(put); setupLines(put);
+    planLines(put); fibLines(put); setupLines(put); smLines(put);
     var t = ticketPreview();
     if (t) { put('te', t.entry, '#f8fafc', 4, 'ticket: ' + t.label, 2); put('tl', t.stoplimit, '#f8fafc', 1, 'ticket: limit'); put('ts', t.sl, DOWN, 4, 'ticket: SL', 2); put('tt', t.tp, UP, 4, 'ticket: TP', 2); }
     Object.keys(CH.lines).forEach(function (k) { if (!want[k]) { try { CH.candle.removePriceLine(CH.lines[k].l); } catch (e) {} delete CH.lines[k]; } });
