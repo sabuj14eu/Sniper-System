@@ -5899,3 +5899,15 @@ Tried on the stand-in (fake docker and git, the real tree at 5.316, the real Pyt
 - already on 5.316: rebuilds and restarts, same lines. A box on 5.314, the wrong branch, a pull that brings nothing,
   a pull that fails, a build that fails, a Dockerfile without the lock: nothing started (exit not 0, no `done` line).
 - a Python that is not the lock's: `20 of 40 equal | differ:` and the names.
+
+## HIS WORD "Merge 5.316" AND THE MERGE (filed 2026-12-31 06:58 UTC)
+
+Word for word: "Merge 5.316"
+
+- Before: pull request 244 open, draft, head `d132047` (the tested commit), base `claude/quirky-davinci-8wvfxd` at
+  `4239e59`, an ancestor of the head. The test that had skipped itself by the hour (`tests/test_honest_words.py`)
+  was run on the same tree at 06:56 UTC: 6 passed.
+- Merged 2026-12-31 06:56:46 UTC, merge commit `47c0ec4`. The merged tree equals the tested tree: True.
+- **5.316 is NOT on the box.** Block U27 is not handed: it waits for an S0 paste of the same hour (LIVE BEFORE
+  COMMAND). The S0 block was given to him with this answer.
+

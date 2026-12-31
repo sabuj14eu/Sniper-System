@@ -174,7 +174,7 @@ with sl , tp and entry"; then for news circles. His words and the read-back are 
 - **His next ask (5.315):** an entry with a state (valid, waiting), SL and TP for every selected
   indicator, and a ZigZag that marks each line confirmed. Each entry is a rule of this window, UNTESTED; display only.
 
-## 6h. 5.316: ONE indicator named SignalMesh (DRAFT on pull request 244; filed 2026-12-31 00:45 UTC)
+## 6h. 5.316: ONE indicator named SignalMesh (merged 31 Dec 06:56 UTC, pull request 244, `47c0ec4`; NOT on the box)
 
 - His order of 31 Dec, word for word in the blocks file: no counter; read how every app's indicators performed, then make ONE
   indicator named SignalMesh.
@@ -184,7 +184,7 @@ with sl , tp and entry"; then for news circles. His words and the read-back are 
 - So the indicator is the sensor's PULLBACK rule shown as a LIMIT plan (`TA.signalmesh`, rule `signalmesh-pb-v1`, frozen;
   a change is a NEW version, never an edit). UNTESTED. OFF until switched on. M15, M30, H1. Never wire it to Algo.
 - It needs the broker's clock per bar: `news.json` gives `offsets`. No clock, no plan.
-- To put it on the box: his word "merge", a fresh S0, then block U27 (filed, tried on the stand-in).
+- To put it on the box: a fresh S0, then block U27 (filed, tried on the stand-in). The merge word was given.
 - NOT tried: his broker's bars, a real phone, a real order from its ticket.
 
 ## 6g. 5.315: the Setups tab (merged 23:52 UTC, pull request 243, `4239e59`; ON THE BOX by U26; filed 2026-12-30 23:29 UTC)
