@@ -3,7 +3,10 @@
   // Bar times are the BROKER'S SERVER TIME. The chart library prints a timestamp as UTC, so the seconds are handed
   // to it unchanged and the axis reads exactly what the broker gave; the corner says "server time".
   var CH = {chart: null, candle: null, marks: null, sym: '', tf: UI.tf, bars: [], sig: '', fit: true, seq: 0, busy: false, timer: null,
-            plots: [], lines: {}, zones: [], plan: null, fib: null, setups: null, zz: null, sm: null, shown: null, age: null, gotAt: null, waiting: false, err: '', lastVis: null, redraw: function () {}};
+            plots: [], lines: {}, zones: [], plan: null, fib: null, setups: null, zz: null, sm: null, shown: null, age: null, gotAt: null, waiting: false, err: '', lastVis: null, redraw: function () {}, hover: null, freshAt: null};
+  // 5.317: the chart's newest end, read four times a second (`live.json`). `okAt`: when a reading last agreed with or moved the chart's end.
+  var LV = {busy: false, timer: null, sig: '', src: null, tick: null, okAt: null, indAt: 0, indTimer: null, book: null, bookState: '', bookAge: null, bookAt: null, bookWanted: false, onBook: null};
+  var LIVE_MS = 250, LIVE_FRESH_S = 3, STALE_ROW_S = 15, FRESH_WAIT_MS = 5000;
   var EMA_COL = ['#f59e0b', '#38bdf8', '#c084fc', '#f472b6'], SMA_COL = ['#e2e8f0', '#94a3b8'];
   var IND_DEF = {ema: [{on: false, p: 20}, {on: false, p: 50}, {on: false, p: 100}, {on: false, p: 200}], sma: [{on: false, p: 50}, {on: false, p: 200}],
                  bb: {on: false, p: 20, k: 2}, vwap: {on: false}, st: {on: false, p: 10, k: 3}, vol: {on: false},
@@ -33,7 +36,7 @@
     CH.candle = chart.addSeries(LW.CandlestickSeries, {upColor: UP, downColor: DOWN, borderVisible: false, wickUpColor: UP, wickDownColor: DOWN, priceLineVisible: false}, 0);
     CH.marks = LW.createSeriesMarkers(CH.candle, []);
     CH.candle.attachPrimitive(overlayPrimitive());
-    chart.subscribeCrosshairMove(function (p) { legend(p && p.time != null ? p.time : null); });
+    chart.subscribeCrosshairMove(function (p) { CH.hover = p && p.time != null ? p.time : null; legend(CH.hover); });
     chart.subscribeClick(function (p) {
       if (!p || !p.point || (p.paneIndex != null && p.paneIndex !== 0)) return;
       var price = CH.candle.coordinateToPrice(p.point.y);
@@ -58,7 +61,7 @@
     indBuild();
   }
   function chartClear(text) {
-    CH.seq++; CH.busy = false; clearTimeout(CH.timer); CH.bars = []; CH.sig = ''; CH.fit = true; CH.age = null; CH.err = ''; CH.waiting = false; CH.shown = null;
+    CH.seq++; CH.busy = false; clearTimeout(CH.timer); CH.bars = []; CH.sig = ''; CH.fit = true; CH.age = null; CH.err = ''; CH.waiting = false; CH.shown = null; liveReset();
     if (CH.chart) { CH.candle.setData([]); indCompute(); tradeLines(); legend(null); }
     setText($('sym-btn'), (CH.sym || '—') + ' ▾'); veil(text || ''); chartInfo();
   }
@@ -71,21 +74,31 @@
     drawLoad(); barsLoad(true); watchRender(); tradeLines(); newsLoad(false);
   }
 
-  // ── reading the bars: every 2 s while the link is LIVE, else every 10 s; one request at a time ──────────────
-  function barsSchedule() { clearTimeout(CH.timer); CH.timer = setTimeout(function () { barsLoad(false); }, linkLive() ? 2000 : 10000); }
-  function barsKick() { if (CH.chart && CH.sym && !CH.busy) barsLoad(false); }
+  // ── reading the bars: the WHOLE series every 2 s while the link is LIVE, else every 10 s; one request at a time.
+  // 5.317: while the newest end arrives by itself (liveLoad, below) the whole series is read every 10 s only, and a
+  // chart that was just opened is read every 400 ms until the service's first fresh bars are there. ───────────────
+  function liveFresh() { return LV.okAt != null && (now() - LV.okAt) / 1000 <= LIVE_FRESH_S; }
+  function freshWait() { return CH.freshAt != null && now() - CH.freshAt < FRESH_WAIT_MS; }
+  function barsSchedule() { clearTimeout(CH.timer); CH.timer = setTimeout(function () { barsLoad(false); }, !linkLive() ? 10000 : freshWait() ? 400 : liveFresh() ? 10000 : 2000); }
+  function barsKick() { if (CH.chart && CH.sym && !CH.busy) barsLoad(false); liveLoad(); }
   function barsLoad(fresh) {
     clearTimeout(CH.timer);
     if (!CH.chart || POLL.off) return;
     if (!CH.sym || A.id == null) { chartClear(ST ? 'Market Watch is empty. Add a symbol to see its chart.' : 'reading the account…'); return; }
-    if (fresh) { CH.seq++; CH.busy = false; CH.bars = []; CH.sig = ''; CH.fit = true; CH.age = null; CH.err = ''; CH.shown = null; CH.candle.setData([]); indCompute(); legend(null); veil('reading ' + CH.sym + ' ' + CH.tf + '…'); }
+    if (fresh) { CH.seq++; CH.busy = false; CH.bars = []; CH.sig = ''; CH.fit = true; CH.age = null; CH.err = ''; CH.shown = null; CH.freshAt = now(); liveReset(); CH.candle.setData([]); indCompute(); legend(null); veil('reading ' + CH.sym + ' ' + CH.tf + '…'); }
     if (document.hidden) return;
     if (CH.busy) { barsSchedule(); return; }
     var my = CH.seq; CH.busy = true;
     getJSON(P + '/bars.json?account=' + encodeURIComponent(A.id) + '&symbol=' + encodeURIComponent(CH.sym) + '&tf=' + CH.tf).then(function (d) {
       if (my !== CH.seq) return;
       if (!d || d.ok === false) { CH.err = (d && d.error) || 'the answer held no bars'; if (!CH.bars.length) veil(CH.sym + ' ' + CH.tf + ' — NOT READ. ' + CH.err); return; }
-      CH.err = ''; CH.waiting = !!d.waiting; CH.age = isNum(d.age_s) ? d.age_s : null; CH.gotAt = now(); applyBars(d.bars || []);
+      CH.err = ''; CH.waiting = !!d.waiting;
+      var age = isNum(d.age_s) ? d.age_s : null;
+      // 5.317: bars kept from an EARLIER look at this chart are not drawn first and then replaced a second later (a jump):
+      // for up to 5 s the page waits for the service's fresh ones. After that the old ones are drawn, with their age.
+      if (!CH.bars.length && linkLive() && freshWait() && age !== null && age > STALE_ROW_S && (d.bars || []).length) { veil('reading ' + CH.sym + ' ' + CH.tf + ' — waiting for fresh bars from the service…'); return; }
+      if (age !== null && age <= STALE_ROW_S) CH.freshAt = null;
+      CH.age = age; CH.gotAt = now(); applyBars(d.bars || []);
     }).catch(function (e) {
       if (my !== CH.seq) return; CH.err = String(e.message || e);
       if (!CH.bars.length) veil(CH.sym + ' ' + CH.tf + ' — NOT READ. ' + CH.err);
@@ -108,14 +121,80 @@
     veil('');
     var t2 = nb[n - 1], t1 = n > 1 ? nb[n - 2] : t2, sig = [n, nb[0].time, t1.time, t1.close, t2.time, t2.open, t2.high, t2.low, t2.close, t2.volume].join('|');
     if (sig === CH.sig) return;                                         // nothing changed: nothing is redrawn
-    var d = digitsOf(CH.sym);
-    CH.candle.applyOptions({priceFormat: {type: 'price', precision: d, minMove: Math.pow(10, -d)}});
-    if (!CH.fit && o >= 2 && nb[0].time === old[0].time && (n === o || n === o + 1) && sameBar(nb[o - 2], old[o - 2])) { for (i = o - 1; i < n; i++) CH.candle.update(cv(nb[i])); }
-    else CH.candle.setData(nb.map(cv));
-    CH.bars = nb; CH.sig = sig; indCompute();
+    fmtDigits();
+    // 5.317: the answer is laid over what is drawn BY TIME. The service sends the newest 500 bars, so with every new bar
+    // the first one changes; compared by position, that redrew the whole series every time (and once a bar had been
+    // added by liveApply it always would). Where every bar both hold, but the newest two, is drawn as the answer has
+    // it, only the end is touched. And an answer that is OLDER than the drawn end does not step the candle back.
+    var off = o && !CH.fit && o <= 6000 ? barAt(old, nb[0].time) : -1, m = off >= 0 ? o - off : -1;      // m: drawn bars the answer overlaps
+    var same = n >= 3 && m >= n - 1 && m <= n + 2, cmp = Math.min(n, m) - 2;
+    for (i = 0; i < cmp && same; i++) same = sameBar(nb[i], old[off + i]);
+    if (same) {
+      if (!(m > n || (liveFresh() && nb[n - 1].time <= old[o - 1].time))) {
+        var redo = false;
+        for (i = Math.max(0, cmp); i < n; i++) {
+          if (off + i < old.length) { if (!sameBar(nb[i], old[off + i])) { if (off + i < old.length - 1) redo = true; old[off + i] = nb[i]; if (!redo) CH.candle.update(cv(nb[i])); } }
+          else { old.push(nb[i]); if (!redo) CH.candle.update(cv(nb[i])); }
+        }
+        if (redo) CH.candle.setData(old.map(cv));                         // a bar before the last one changed (its final values): the library takes that only as a whole series
+      }
+      CH.sig = sig; indCompute();
+    } else { CH.candle.setData(nb.map(cv)); CH.bars = nb; CH.sig = sig; LV.sig = ''; indCompute(); }
     if (CH.fit) { CH.fit = false; autoFit(); }
-    legend(null); tradeLines(); CH.redraw();
+    legend(CH.hover); tradeLines(); CH.redraw();
   }
+  function fmtDigits() { var d = digitsOf(CH.sym); if (d !== CH.digits) { CH.digits = d; CH.candle.applyOptions({priceFormat: {type: 'price', precision: d, minMove: Math.pow(10, -d)}}); } }
+  function barAt(b, t) { var lo = 0, hi = b.length - 1; while (lo <= hi) { var mid = (lo + hi) >> 1; if (b[mid].time === t) return mid; if (b[mid].time < t) lo = mid + 1; else hi = mid - 1; } return -1; }
+
+  // ── 5.317: the newest end of the chart, four times a second ────────────────────────────────────────────────────
+  // Measured before this: the candle moved once in 2 s (4 s when a reading fell between two of the service's messages)
+  // and then went to the price in one step. Now the two newest bars and the quote read beside them are read every
+  // 250 ms and drawn at once. They are the BROKER'S bars as the service read them; nothing is built from quotes and
+  // nothing is smoothed between two readings. An older service sends no small message: the same route then gives the
+  // end of the state message's own bars, about once a second.
+  function liveReset() { LV.sig = ''; LV.src = null; LV.tick = null; LV.okAt = null; LV.book = null; LV.bookState = ''; LV.bookAge = null; LV.bookAt = null; clearTimeout(LV.indTimer); LV.indTimer = null; }
+  function liveSchedule(ms) { clearTimeout(LV.timer); LV.timer = setTimeout(liveLoad, ms); }
+  function liveLoad() {
+    clearTimeout(LV.timer);
+    if (!CH.chart || POLL.off) return;
+    if (document.hidden || !CH.sym || A.id == null || (!CH.bars.length && !LV.bookWanted)) { liveSchedule(1000); return; }
+    if (LV.busy) return;
+    var my = CH.seq, t0 = now(); LV.busy = true;
+    getJSON(P + '/live.json?account=' + encodeURIComponent(A.id) + '&symbol=' + encodeURIComponent(CH.sym) + '&tf=' + CH.tf + (LV.bookWanted ? '&book=1' : '')).then(function (d) {
+      if (my === CH.seq && d && d.ok !== false) liveApply(d);
+    }).catch(function () {}).then(function () { LV.busy = false; liveSchedule(Math.max(40, (linkLive() ? LIVE_MS : 2000) - (now() - t0))); });
+  }
+  function liveApply(d) {
+    if (d.symbol !== CH.sym || d.tf !== CH.tf) return;
+    LV.src = d.src || null;
+    LV.book = d.book || null; LV.bookState = d.book_state || ''; LV.bookAge = isNum(d.book_age_s) ? d.book_age_s : null; LV.bookAt = now();
+    if (LV.onBook) LV.onBook();
+    var rows = d.bars || [], b = CH.bars, i, r, k, last, grew = false, moved = false, read = 0;
+    if (!rows.length || !b.length || !isNum(d.age_s) || d.age_s > LIVE_FRESH_S) return;      // an old end is not "live": the whole-series reading speaks
+    for (i = 0; i < rows.length; i++) {
+      r = rows[i]; last = b[b.length - 1];
+      if (!r || !isNum(r[0]) || !isNum(r[1]) || !isNum(r[2]) || !isNum(r[3]) || !isNum(r[4]) || r[0] < last.time) continue;
+      k = {time: r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: isNum(r[5]) ? r[5] : null}; read++;
+      if (k.time === last.time) { if (!sameBar(k, last)) { b[b.length - 1] = k; CH.candle.update(cv(k)); moved = true; } }
+      else if (i > 0 && rows[i - 1] && rows[i - 1][0] === last.time) { b.push(k); CH.candle.update(cv(k)); grew = moved = true; }   // the bar right after the last one, by the broker's own order
+      else { barsLoad(false); return; }                                    // bars are missing between the chart's end and this one: the whole series is read, nothing is bridged
+    }
+    last = b[b.length - 1];
+    if (!read || !rows[rows.length - 1] || rows[rows.length - 1][0] !== last.time) return;      // no bar was read, or the chart's end is newer than this answer
+    LV.okAt = now(); CH.age = d.age_s; CH.gotAt = LV.okAt; CH.freshAt = null;
+    var t = d.tick && isNum(d.tick.bid) && isNum(d.tick.ask) ? d.tick : null, tsig = t ? t.bid + '|' + t.ask : '';
+    if (tsig !== LV.sig || !!t !== !!LV.tick) { LV.sig = tsig; LV.tick = t; moved = true; }
+    if (!moved) return;
+    tradeLines(); legend(CH.hover);
+    // The studies are computed again at once when a bar was added, else at most once a second: the candle and the price
+    // lines move with every reading, the indicator lines with the next of these.
+    if (grew || now() - LV.indAt >= 1000) liveStudies();
+    else if (!LV.indTimer) LV.indTimer = setTimeout(liveStudies, Math.max(50, 1000 - (now() - LV.indAt)));
+  }
+  function liveStudies() { clearTimeout(LV.indTimer); LV.indTimer = null; LV.indAt = now(); if (!CH.bars.length) return; fmtDigits(); indCompute(); legend(CH.hover); tradeLines(); planTick(); }
+  // The bid and ask LINES of the chart follow the live end while it is fresh. Every number an order is made from
+  // (the ticket, the Sell / Buy buttons, Market Watch, the checks) still reads the state, as before.
+  function chartQuote(sym) { var q = quote(sym); return LV.tick && liveFresh() && sym === CH.sym ? {bid: LV.tick.bid, ask: LV.tick.ask} : q; }
   function autoFit() {
     if (!CH.chart) return;
     [CH.candle].concat(CH.plots.map(function (p) { return p.s; })).forEach(function (s) { try { s.priceScale().applyOptions({autoScale: true}); } catch (e) {} });
@@ -220,7 +299,7 @@
         });
       }
     }
-    marks.sort(function (a, c) { return a.time - c.time; });
+    LV.indAt = now(); marks.sort(function (a, c) { return a.time - c.time; });
     CH.marks.setMarkers(marks); CH.zones = zones; CH.redraw(); planOnBars(); setupsOnBars();
   }
   function indChanged() { lsSet('bb-tt-ind.' + UID, IND); indBuild(); legend(null); tradeLines(); newsLoad(false); }
@@ -326,7 +405,7 @@
   // ── trading lines: bid / ask, every position and pending order of this symbol, and the open ticket's preview ──
   function tradeLines() {
     if (!CH.chart) return;
-    var want = {}, sym = CH.sym, d = digitsOf(sym), q = quote(sym);
+    var want = {}, sym = CH.sym, d = digitsOf(sym), q = chartQuote(sym);
     function put(key, price, color, style, title, width) { if (isNum(price)) want[key] = {price: price, color: color, lineWidth: width || 1, lineStyle: style, axisLabelVisible: true, title: title}; }
     if (ST && sym) {
       if (q) { put('bid', q.bid, 'rgba(139,147,165,0.95)', 0, ''); put('ask', q.ask, 'rgba(239,83,80,0.8)', 0, ''); }

@@ -148,6 +148,32 @@
   .bdg.EXPIRED { color: var(--dim); border-style: dashed; } .bdg.NOT_EXECUTED { color: #fca5a5; border-color: #7f1d1d; border-style: dashed; } .bdg.UNKNOWN { color: var(--amber); border-color: var(--amber); }
   button.danger { border-color: #7f1d1d; color: #fca5a5; background: transparent; } button.danger:hover:not(:disabled) { background: #2b1111; border-color: #ef4444; }
 
+  /* ── 5.317: the side panel (prices, depth of market, calendar). Display only. While the ticket is open it takes this place. ── */
+  #side { width: 292px; flex: none; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+  #ticket:not(.hide) + #side { display: none; }
+  #side-tabs { display: flex; gap: 2px; flex: 1; } #side-tabs button { height: 22px; padding: 0 8px; font-size: 11px; text-transform: none; letter-spacing: 0; }
+  .sd-body { flex: 1; overflow: auto; min-height: 0; padding: 8px 10px; }
+  .sd-h { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--dim); margin: 12px 0 5px; padding-top: 8px; border-top: 1px solid var(--line2); }
+  #sd-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+  .sd-px { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .sd-px button { height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; }
+  .sd-px button span { font-size: 10.5px; color: var(--dim); } .sd-px button b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  #sd-sell { border-color: rgba(239,83,80,.55); } #sd-sell b { color: var(--down); } #sd-buy { border-color: rgba(38,166,154,.55); } #sd-buy b { color: var(--up); }
+  .sd-px button.old b { color: var(--dim); }
+  #sd-line { margin-top: 6px; white-space: normal; }
+  .bk { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 19px; align-items: center; padding: 0 6px; font-size: 11.5px; }
+  .bk i { position: absolute; top: 1px; bottom: 1px; right: 0; border-radius: 2px; } .bk span { position: relative; } .bk span:last-child { text-align: right; }
+  .bk.ask i { background: rgba(239,83,80,.20); } .bk.ask span:first-child { color: var(--down); }
+  .bk.bid i { background: rgba(38,166,154,.20); } .bk.bid span:first-child { color: var(--up); }
+  .bk.mid { grid-template-columns: 1fr; text-align: center; font-size: 10.5px; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); margin: 2px 0; }
+  .book.old { opacity: .45; }
+  .cal { padding: 7px 0; border-bottom: 1px solid var(--line2); } .cal.past { opacity: .72; }
+  .cal-h { display: flex; align-items: center; gap: 7px; font-size: 11px; } .cal-h b { margin-left: auto; font-weight: 600; }
+  .cal-t { font-weight: 600; margin: 3px 0 5px; white-space: normal; }
+  .cal-v { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; text-align: center; } .cal-v b { display: block; font-weight: 600; } .cal-v i { font-style: normal; font-size: 10px; color: var(--dim); }
+  .cal-day { font-weight: 700; text-align: center; padding: 8px 0 4px; }
+  .imp { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; } .imp i { width: 4px; background: #2a3040; border-radius: 1px; } .imp i:nth-child(1) { height: 5px; } .imp i:nth-child(2) { height: 9px; } .imp i:nth-child(3) { height: 13px; }
+
   /* ── order ticket and dialogs ── */
   #ticket { width: 308px; flex: none; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
   .tk-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; border-bottom: 1px solid var(--line); flex: none; } .tk-head b { font-size: 13px; flex: 1; }
@@ -197,6 +223,7 @@
     .only-phone { display: inline-flex; } .only-wide { display: none !important; }
     #mw { position: absolute; left: 0; top: 0; bottom: 0; z-index: 20; width: min(320px, 90vw); box-shadow: 8px 0 30px rgba(0,0,0,.6); }
     #ticket { position: fixed; inset: 0; z-index: 30; width: auto; border: 0; }
+    #side, #side-btn { display: none !important; }
     #algo-note { max-width: none; flex: 1; min-width: 150px; }
     #emg-btn { margin-left: auto; } #g-links { order: 9; width: 100%; }
     #bottom { height: 216px; } .brand { display: none; }
@@ -361,6 +388,7 @@
     </span>
     <span class="sp"></span>
     <span id="chart-info" class="fine amber"></span>
+    <button type="button" id="side-btn" class="only-wide" aria-pressed="true" title="show or hide the side panel: prices, depth of market, calendar">Panel</button>
     <span class="grp only-wide" id="g-links2"><a href="{{ prefix }}/accounts">Account Manager</a><a href="{{ prefix }}/strategies">Strategy Manager</a><a href="/terminal/" title="The main SignalMesh Terminal: signals, strategies, the engine's decision">‹ Main Terminal</a><a href="/dashboard">‹ Dashboard</a></span>
   </div>
 </header>
@@ -429,6 +457,20 @@
     </div>
     <div class="tk-foot"><button type="button" id="tk-submit" class="submit" disabled>—</button></div>
   </aside>
+  <aside id="side" aria-label="Symbol panel: prices, depth of market, calendar">
+    <div class="ph"><span id="side-tabs" role="tablist"></span><button type="button" class="mini" id="side-x" aria-label="hide the side panel">✕</button></div>
+    <div class="sd-body" id="sd-sym">
+      <div id="sd-name">—</div>
+      <div class="sd-px"><button type="button" id="sd-sell"><span>Sell</span><b id="sd-bid">—</b></button><button type="button" id="sd-buy"><span>Buy</span><b id="sd-ask">—</b></button></div>
+      <div id="sd-line" class="fine"></div>
+      <div class="sd-h">Depth of market</div>
+      <div id="sd-book" class="book"></div><div id="sd-book-note" class="fine"></div>
+      <div class="sd-h">Calendar</div>
+      <div id="sd-cal-short"></div>
+    </div>
+    <div class="sd-body hide" id="sd-dom"><div id="sd-book-full" class="book"></div><div id="sd-book-full-note" class="fine" style="margin-top:6px"></div></div>
+    <div class="sd-body hide" id="sd-cal"><div id="sd-cal-full"></div></div>
+  </aside>
 </div>
 
 <nav id="mnav" aria-label="views of this screen on a phone">
@@ -461,6 +503,7 @@
 {% include "dash/tt/_tt_ticket.js" %}
 {% include "dash/tt/_tt_panels.js" %}
 {% include "dash/tt/_tt_tabs.js" %}
+{% include "dash/tt/_tt_side.js" %}
   start();
 })();
 </script>

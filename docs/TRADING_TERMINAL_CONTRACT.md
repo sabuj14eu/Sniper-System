@@ -86,7 +86,8 @@ Reply:
 
 ```
 {ok, now, desired, cred_revision, fast, watch: ["<symbol>", ...], chart: {symbol, tf, count} | null,
- history_from, commands: [...], unresolved: [{id, tag, kind, symbol, ticket, sent_at}]}
+ history_from, commands: [...], unresolved: [{id, tag, kind, symbol, ticket, sent_at}],
+ tick_s: <seconds> | null, book: true | false}        (the last two since 5.317; an older bridge ignores them)
 ```
 
 - `desired` not `connected`, or a `cred_revision` other than the worker's own: the worker logs out and ends.
@@ -124,6 +125,24 @@ guard, latency_ms, request}`. Reply `{ok, status}`.
 - `guard`: `LIVE_ACCOUNT` · `TRADE_MODE_UNKNOWN` · `GLOBAL_STOP` · `MAX_LOT` · `NOT_CONNECTED` · `SYMBOL_UNKNOWN` ·
   `ORDER_CHECK` · `TOO_OLD` · `LOGIN_MISMATCH` · `NOT_FOUND_AT_BROKER` · `BAD_COMMAND`.
 - `request`: what was sent to the broker, without any credential.
+
+### 2.5 `tick` (5.317; the worker of bridge 1.1.0, between two `state` messages; DISPLAY only)
+
+`POST /webhooks/tt/bridge/tick`. Sent only while the last `state` reply held a `chart` and a `tick_s`: every `tick_s`
+seconds (held by the bridge between 0.1 and 1.0) inside the wait between two `state` messages. The `state` message,
+its pace and its reply are what they were; **commands are handed out in the `state` reply only, a `tick` never keeps
+the link LIVE (`last_sync_at` is the `state` message's), and nothing that checks or builds an order reads what a
+`tick` stored** (`tests/test_tt_live_5317.py`).
+
+Request `{account_id, cred_revision, n, symbol, tf, bars: [[time, o, h, l, c, v], [..]], tick: {bid, ask, last,
+time, time_msc}, book: [["SELL"|"BUY", price, volume], ...], book_state: "none"}` — `bars`: the two newest bars of
+the open chart exactly as the terminal gave them (broker server seconds; the last one is forming); `book`: only when
+the `state` reply said `book: true` (the page's depth-of-market panel is open), at most 64 rows, asks from the
+farthest down to the best, then bids from the best down; `book_state: "none"` = the terminal gave no book for this symbol.
+Reply `{ok, tick_s}`. `ok: false` with `tick_s: null` = not stored (not this bridge's account, another credential,
+not connected, or not the chart a page has open): the bridge sends none until a `state` reply names a pace again.
+A row that is not a bar (high under low, a text for a price, no time) is dropped, never mended. A `tick` that fails
+or takes longer than its own pace: the bridge sends none for 30 s.
 
 ## 3. Browser wire — `/trading-terminal/...`, session cookie, JSON
 
@@ -170,6 +189,15 @@ max_quote_age_s, duplicate_window_s}`
 `GET /trading-terminal/bars.json?account=<id>&symbol=<s>&tf=<tf>` →
 `{symbol, tf, bars: [[time, o, h, l, c, v], ...], age_s, waiting, time_is: "broker server time"}`
 (`waiting: true` = asked of the bridge, nothing has arrived yet. Asking also tells the bridge which chart is open.)
+
+`GET /trading-terminal/live.json?account=<id>&symbol=<s>&tf=<tf>[&book=1]` (5.317; the page asks every 250 ms) →
+`{symbol, tf, src: "tick" | "state" | null, bars: [[time, o, h, l, c, v], ..] (at most 3, the newest end),
+tick: {bid, ask, last, time, time_msc} | null, age_s, n, book: [[side, price, volume], ..] | null, book_state: "" |
+"ok" | "none", book_age_s, time_is: "broker server time"}`. `src: "tick"` = a `tick` message not older than 3 s;
+else `"state"` = the last two bars of the `state` message's own series with THEIR age (so a bridge older than 1.1.0
+gives about one reading a second); `null` = neither. Every bar is the broker's, as the bridge read it: nothing is
+built from quotes and nothing is filled in between two readings. Asking also tells the bridge which chart is open,
+and `book=1` that the depth of market is wanted. The page draws an answer older than 3 s as nothing.
 
 `GET /trading-terminal/history.json?account=<id>&tab=<deals|orders|account|journal|exposure>&days=<n>` →
 `{tab, rows: [...], note}`. Rows: `deals` = TTDeal fields; `orders` = TTHistOrder fields; `account` = balance

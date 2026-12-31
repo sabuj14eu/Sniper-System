@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.models.tt import TTAccount, TTBars, TTBridge, TTCommand, TTDeal, TTHistOrder, TTState
 from app.services.tt import core, orders
+from app.services.tt import live as live_mod
 from app.services.tt import watch as watch_mod
 
 TOKEN_PREFIX = "ttb_"
@@ -294,22 +295,21 @@ def state(db: Session, b: TTBridge, body: dict, now: datetime) -> tuple[int, dic
         if s and s not in watch:
             watch.append(s)
     chart = None
-    ch = acc.chart or {}
-    if ch.get("symbol") and ch.get("tf") in core.TIMEFRAMES and ch.get("at"):
-        try:
-            if (now - core.aware(datetime.fromisoformat(ch["at"]))).total_seconds() <= 30:
-                chart = {"symbol": ch["symbol"], "tf": ch["tf"], "count": 500}
-                if ch["symbol"] not in watch:
-                    watch.append(ch["symbol"])
-        except (TypeError, ValueError):
-            pass
+    ch = live_mod.chart_wanted(acc, now)
+    if ch is not None:
+        chart = {"symbol": ch["symbol"], "tf": ch["tf"], "count": 500}
+        if ch["symbol"] not in watch:
+            watch.append(ch["symbol"])
     viewed = core.age_s(acc.viewed_at, now)
     busy = bool(handed or unresolved) or db.query(TTCommand.id).filter(TTCommand.account_id == acc.id, TTCommand.status.in_(("QUEUED", "SENT", "UNKNOWN"))).first() is not None
     newest = db.query(func.max(TTDeal.time)).filter(TTDeal.account_id == acc.id).scalar()
     db.commit()
     return 200, {"ok": True, "now": core.iso(now), "desired": acc.desired, "cred_revision": acc.cred_revision,
                  "fast": bool(busy or chart is not None or (viewed is not None and viewed <= core.VIEW_FAST_S)), "watch": watch[:60], "chart": chart,
-                 "history_from": max(0, int(newest) - 3600) if newest else 0, "commands": handed, "unresolved": unresolved}
+                 "history_from": max(0, int(newest) - 3600) if newest else 0, "commands": handed, "unresolved": unresolved,
+                 # 5.317, two keys an older service does not read: the pace of the small chart messages (door `tick`), and whether
+                 # the page has the depth-of-market panel open for that chart
+                 "tick_s": live_mod.TICK_S if chart is not None else None, "book": bool(ch and ch["book"])}
 
 
 _WORDS = {"CONFIRMED": "CONFIRMED by the broker", "PARTIAL": "PARTLY FILLED by the broker", "REJECTED": "REJECTED by the broker",
