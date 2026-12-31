@@ -237,6 +237,81 @@
       }
       return {list: out, atr: atr[m - 1], k: k, lastClosed: b[m - 1].time, close: b[m - 1].close};
     },
+    // SIGNALMESH (5.316), rule `signalmesh-pb-v1`, FROZEN: no number of it is a setting. It is the Pine sensor's
+    // PULLBACK (the one signal type whose direction the record of 6 Dec 2026 found right more often than not, and
+    // which lost by being ENTERED LATE with a market order), shown as a LIMIT plan from the bar it ARMS on:
+    //   trend   H1 EMA20 above EMA50 with the H1 close above EMA20 (completed H1 bars only, built from the chart's
+    //           own bars), AND the chart's swings (width 5) rising: the newest confirmed swing is an HH or an HL.
+    //           The mirror for a SELL. With the trend only; without both there is no plan.
+    //   level   the lowest low (BUY) / highest high (SELL) of the last 24 closed bars
+    //   arm     entry = level + 0.15 x ATR(14) toward price; only when the close is 0.4 x ATR or more from the entry.
+    //           Armed ONCE: every number is frozen at that bar.
+    //   stop    1.5 x ATR beyond the LEVEL.  TP1 = 1.0 x ATR from the entry when the arming bar is in the Asia
+    //           session (00:00 to 09:00 UTC), else 1.8 x ATR.  TP2 = 1.8 x that distance.
+    //   states  WAITING (armed, entry not reached) -> VALID -> TP1 -> TP2, or STOPPED (the walk's rules: a stop and
+    //           a target in one bar is the stop; no target in the bar of the touch). Before the touch a plan dies
+    //           when the trend is no longer with it (CANCELLED) or after 90 bars (EXPIRED).
+    // What is NOT the sensor's: the sensor uses three more levels (previous day, pivot, opening range), fires only
+    // on a bar that touches AND closes back, and has a cooldown. Once a plan has reached TP1 the next one may arm
+    // and takes its place. `off` = the broker's clock minus UTC: rows of [from (broker's clock), seconds], oldest
+    // first, looked up PER BAR (a series can cross a season change), or one number of seconds. Without it the
+    // session is NOT KNOWN and no plan is given. UNTESTED in this form: no result has been counted.
+    signalmesh: function (b, tfSec, off) {
+      var W = 5, LOOK = 24, FRONT = 0.15, ROOM = 0.4, SL = 1.5, EXP = 90, out = {rule: 'signalmesh-pb-v1', plan: null, last: null, h1: 'NONE', swing: 'NONE', why: ''};
+      var m = b.length - 1;
+      if (!(tfSec === 900 || tfSec === 1800 || tfSec === 3600)) { out.why = 'TIMEFRAME'; return out; }
+      var offs = typeof off === 'number' && isFinite(off) ? [[null, off]] : Array.isArray(off) && off.length && off.every(function (r) { return Array.isArray(r) && typeof r[1] === 'number' && isFinite(r[1]); }) ? off : null;
+      if (!offs) { out.why = 'NO CLOCK'; return out; }
+      function offAt(t) { var s = offs[0][1]; for (var q = 1; q < offs.length; q++) { if (t >= offs[q][0]) s = offs[q][1]; else break; } return s; }
+      if (m < 60) { out.why = 'FEW BARS'; return out; }
+      var atr = TA.atr(b.slice(0, m), 14), s = TA.structure(b, W), i, j;
+      // completed H1 bars from the chart's own closed bars: a bar reads the H1 bar BEFORE the one it is in
+      var hk = [], hc = [], hq = new Array(m);
+      for (j = 0; j < m; j++) { var key = Math.floor(b[j].time / 3600); if (!hk.length || hk[hk.length - 1] !== key) { hk.push(key); hc.push(b[j].close); } else hc[hc.length - 1] = b[j].close; hq[j] = hk.length - 1; }
+      var e20 = TA.ema(hc, 20), e50 = TA.ema(hc, 50);
+      function h1(j) { var q = hq[j] - 1; if (q < 0 || e50[q] === null || e20[q] === null) return 0; return e20[q] > e50[q] && hc[q] > e20[q] ? 1 : e20[q] < e50[q] && hc[q] < e20[q] ? -1 : 0; }
+      var sw = s.swings.slice().sort(function (x, y) { return x.i - y.i; }), sp = 0, st = 0;
+      function need(p) { var risk = Math.abs(p.entry - p.sl), rew = Math.abs(p.tp1 - p.entry); return risk + rew > 0 ? risk / (risk + rew) * 100 : null; }
+      var p = null, hNow = 0, sNow = 0, start = -1;
+      for (j = 0; j < m; j++) {
+        while (sp < sw.length && sw[sp].i + W <= j) { var lab = sw[sp].label; if (lab === 'HH' || lab === 'HL') st = 1; else if (lab === 'LH' || lab === 'LL') st = -1; sp++; }
+        var hb = h1(j), dir = hb === 1 && st === 1 ? 1 : hb === -1 && st === -1 ? -1 : 0, ended = false;
+        hNow = hb; sNow = st;
+        if (j < LOOK || !(atr[j] > 0) || hq[j] < 1 || e50[hq[j] - 1] === null) continue;
+        if (start < 0) start = j;
+        var hi = b[j].high, lo = b[j].low;
+        if (p && p.touched === null) {
+          if (p.dir === 1 ? lo <= p.entry : hi >= p.entry) {
+            p.touched = b[j].time; p.state = 'VALID';
+            if (p.dir === 1 ? lo <= p.sl : hi >= p.sl) { p.state = 'STOPPED'; p.over = b[j].time; }
+          } else if (dir !== p.dir) { p.state = 'CANCELLED'; p.over = b[j].time; }
+          else if (j - p.armedI > EXP) { p.state = 'EXPIRED'; p.over = b[j].time; }
+        } else if (p) {
+          if (p.dir === 1 ? lo <= p.sl : hi >= p.sl) { p.state = 'STOPPED'; p.over = b[j].time; }
+          else if (p.dir === 1 ? hi >= p.tp2 : lo <= p.tp2) { p.state = 'TP2'; p.over = b[j].time; }
+          else if (p.state === 'VALID' && (p.dir === 1 ? hi >= p.tp1 : lo <= p.tp1)) { p.state = 'TP1'; ended = true; }   // the next plan may arm from the NEXT bar
+        }
+        if (p && p.over !== null) { out.last = p; p = null; ended = true; }
+        if ((!p || p.state === 'TP1') && !ended && dir !== 0) {
+          var level = null;
+          for (i = j - LOOK + 1; i <= j; i++) { var v = dir === 1 ? b[i].low : b[i].high; if (level === null || (dir === 1 ? v < level : v > level)) level = v; }
+          var a = atr[j], c = b[j].close, entry = level + dir * FRONT * a;
+          if ((dir === 1 ? level < c : level > c) && dir * (c - entry) >= ROOM * a) {
+            if (p) { p.over = b[j].time; out.last = p; }             // a plan that reached TP1 gives its place to the next one
+            var hour = Math.floor((b[j].time - offAt(b[j].time)) / 3600) % 24; if (hour < 0) hour += 24;
+            var asia = hour < 9, mult = asia ? 1.0 : 1.8;
+            p = {side: dir === 1 ? 'BUY' : 'SELL', dir: dir, level: level, entry: entry, sl: level - dir * SL * a, tp1: entry + dir * mult * a, tp2: entry + dir * mult * 1.8 * a,
+                 atr: a, mult: mult, asia: asia, armed: b[j].time, armedI: j, state: 'WAITING', touched: null, over: null};
+            p.need = need(p);
+          }
+        }
+      }
+      out.plan = p; out.h1 = hNow === 1 ? 'UP' : hNow === -1 ? 'DOWN' : 'NONE'; out.swing = sNow === 1 ? 'UP' : sNow === -1 ? 'DOWN' : 'NONE';
+      out.lastClosed = b[m - 1].time; out.close = b[m - 1].close; out.h1bars = hc.length;
+      if (start < 0) out.why = 'FEW BARS';
+      else if (!p) out.why = out.h1 === 'NONE' ? 'NO H1 TREND' : out.swing !== out.h1 ? 'SWINGS DISAGREE' : 'NO ROOM';
+      return out;
+    },
     // THE PLAN (5.313), on CLOSED bars only: one BUY plan and one SELL plan, by fixed rules. It is DISPLAY: nothing
     // here sends, sizes or decides an order, and nothing here has been tested on results. STUDY_DEFS.plan says in
     // words what this computes: the two must agree. k = {sl, tp1, tp2}, distances in ATR(14).
@@ -306,6 +381,7 @@
     lq: 'Liquidity sweep: the first bar whose wick goes beyond the newest swing high or low and which CLOSES back inside it (a close beyond is a break, not a sweep).',
     zz: 'ZigZag: one line through the swing highs and lows above (width {n}), in turn. Of two swing highs with no swing low between them the higher is kept; of two lows the lower. Every point is a CONFIRMED swing, so the line ends {n} bars or more before the newest bar. Its last point can still move to a newer, more extreme swing of the same kind; the points before it never move. Solid line and a tick: confirmed. The DASHED leg with a question mark runs from the last confirmed point to the most extreme price since: it is NOT confirmed and moves with every bar.',
     fib: 'Fibonacci: the retracement levels 0.236, 0.382, 0.5, 0.618 and 0.786 of the LAST ZigZag leg, measured from the end of the leg (0) back to its start (1). The levels move when a new swing is confirmed. They are arithmetic on two swing prices: nothing here says price will turn at one of them.',
+    sm: 'SignalMesh (rule signalmesh-pb-v1, fixed: none of its numbers is a setting). A with-trend pullback, shown as a LIMIT plan before price reaches the level. Trend: on completed H1 bars EMA20 is above EMA50 and the H1 close is above EMA20, AND the chart\'s swings (width 5) are rising; the mirror for a SELL; with the trend only. Level: the lowest low (BUY) or highest high (SELL) of the last 24 closed bars. Entry: the level plus 0.15 x ATR(14) toward price, armed only when price is 0.4 x ATR or more away, and then frozen. Stop: 1.5 x ATR beyond the level. TP1: 1.0 x ATR from the entry when it armed in the Asia session (00:00 to 09:00 UTC), else 1.8 x ATR; TP2: 1.8 times that distance. WAITING: the entry has not been reached. VALID: it was reached, and neither the stop nor TP1 since. A waiting plan is CANCELLED when the trend is no longer with it and EXPIRED after 90 bars; once a plan has reached TP1, the next one may take its place. The trend words in the line are the trend NOW. "needs N % wins" is arithmetic on the plan\'s own stop and TP1: the share of wins at which it neither earns nor loses, before costs. Why this rule: in the record of 6 Dec 2026 this kind of signal was the one whose direction was right more often than not, and it lost by being entered late with a market order. Whether a limit at this entry does better is NOT measured: UNTESTED, no result has been counted. Shown on M15, M30 and H1, and only for a broker whose clock against UTC is known. On M15 the H1 averages are built from the chart\'s 500 bars (about 125 H1 bars), so they can differ a little from a chart with a longer history. Display only, never an order.',
     setups: 'Setups: one line for each study that is switched on, never an order. ONE rule for all of them: the entry is a RETEST of the study\'s level (fair value gap: the edge of the newest gap; order block: the edge of the newest block; sweep: the swept level, traded the other way; Fibonacci: the 0.618 level of the last ZigZag leg, traded with the leg), the stop is {sl} x ATR(14) beyond the entry, the targets are {tp1} and {tp2} x ATR(14), fixed at the bar the level was formed on. WAITING: the entry has not been reached. VALID: it was reached, and neither the stop nor TP1 has been reached since. Then TP1, TP2 or STOPPED. A setup stands on the NEWEST level of its study: when the study shows a newer one, the line is of the newer one and starts again. VALID says the rule\'s condition is met; it does NOT say the trade wins. Closed bars only. UNTESTED: no result of any of these rules has been counted. Support / resistance gives no setup, because its levels can change later.',
     plan: 'Plan: two conditional plans, never an order. The side of the last BOS / CHoCH is CONFIRMED by that closed bar: entry at the broken level (a retest), stop {sl} x ATR(14) beyond it, targets {tp1} and {tp2} x ATR(14), all fixed at the breaking bar. After that the bars only move its state: CONFIRMED (no retest yet), IN PLAY (price came back to the entry), TP1, TP2, STOPPED, or MISSED (the first target was reached with no retest). A bar that touches the stop and a target counts as the stop; in the bar of the retest no target is counted. The other side WAITS for a bar to CLOSE beyond the newest swing high (BUY) or swing low (SELL) that no bar has closed beyond; a wick is not enough. A waiting plan\'s numbers are a preview with the newest ATR and change until the break fixes them. Fixed rules, no AI. UNTESTED: nobody has counted whether these plans win.',
     news: 'News: the events the platform\'s calendar holds for this asset, drawn as a circle under the bar of their time (red: high impact, orange: medium, grey: low). The calendar is in UTC and the chart is in the broker\'s clock: an event is placed by the rule "New York + 7 hours", and only for a broker that rule was measured on. An event that is still to come is placed by counting bars from the last one, so a market break in between puts it too far right; its exact time is in the note. No circle does not mean no news: when the calendar holds nothing after now, what is coming is UNKNOWN.',

@@ -105,8 +105,8 @@
        td._s = btn('Show', 'mini', function () { var r = row(); if (!r) return; CH.shown = CH.shown === r.key ? null : r.key; tradeLines(); tabsRender(); }); td.appendChild(td._s);
        td._t = btn('Ticket', 'mini', function () { var r = row(); if (r && r.state === 'WAITING' && setupsCurrent()) planToTicket({side: r.side, entry: r.entry, sl: r.sl, tp1: r.tp1}); }); td.appendChild(td._t);
      }, upd: function (td, r) {
-       var plan = r.src === 'plan'; td._s.disabled = plan; setText(td._s, plan ? 'On chart' : CH.shown === r.key ? 'Hide' : 'Show'); td._s.classList.toggle('on', !plan && CH.shown === r.key);
-       td._s.title = plan ? 'the Plan\u2019s lines are drawn while the Plan is switched on' : 'draw this setup\u2019s entry, stop and targets on the chart';
+       var plan = r.src === 'plan' || r.src === 'sm'; td._s.disabled = plan; setText(td._s, plan ? 'On chart' : CH.shown === r.key ? 'Hide' : 'Show'); td._s.classList.toggle('on', !plan && CH.shown === r.key);
+       td._s.title = plan ? 'its lines are drawn while it is switched on' : 'draw this setup\u2019s entry, stop and targets on the chart';
        var can = r.state === 'WAITING'; td._t.disabled = !can; td._t.title = can ? 'fill the order ticket with a LIMIT order at this entry, its stop and TP1. Nothing is sent.' : 'only while the entry has not been reached (WAITING)';
      }}];
   function setupsBar(bar) {
@@ -195,8 +195,8 @@
       setText(TB.bar.info, asOf('orders', ST && ST.orders_age_s)); setCls(TB.bar.info, 'fine' + (TB.bar.info.textContent ? ' amber' : ''));
       var why2 = whyNot(false), n2 = Array.isArray(ord) ? ord.length : 0; TB.bar.bulk.disabled = !!why2 || !n2; TB.bar.bulk.title = why2 ? 'Cannot be sent now: ' + why2 : !n2 ? 'there is no pending order' : 'asks for the phrase CANCEL ALL';
     } else if (k === 'setups') {
-      var some = IND.plan.on || IND.fvg.on || IND.ob.on || IND.lq.on || IND.fib.on;
-      TB.table.sync(srows, !some ? 'No study that gives an entry is switched on. Indicators: Plan, Fair Value Gaps, Order Blocks, Liquidity Sweeps, Fibonacci.' : !setupsCurrent() ? 'NOT CURRENT: ' + setupsWhy() + '. No setup is shown from bars that are not current.' : 'No setup on these bars yet.');
+      var some = IND.sm.on || IND.plan.on || IND.fvg.on || IND.ob.on || IND.lq.on || IND.fib.on;
+      TB.table.sync(srows, !some ? 'No study that gives an entry is switched on. Indicators: SignalMesh, Plan, Fair Value Gaps, Order Blocks, Liquidity Sweeps, Fibonacci.' : !setupsCurrent() ? 'NOT CURRENT: ' + setupsWhy() + '. No setup is shown from bars that are not current.' : 'No setup on these bars yet.');
       setupsBarSync(false);
       setText(TB.bar.info, ''); TB.bar.words.title = defOf('setups');
       setText(TB.bar.words, 'Display only, never an order. WAITING: the entry has not been reached. VALID: the entry was reached and neither the stop nor TP1 since; it does not say the trade wins. Every rule here is UNTESTED: no result has been counted. Closed bars of ' + (CH.sym || '—') + ' ' + CH.tf + '.');

@@ -1,3 +1,118 @@
+## 5.316 — TRADING TERMINAL, the page: ONE INDICATOR NAMED "SIGNALMESH" (a with-trend pullback shown as a LIMIT plan; rule `signalmesh-pb-v1`) (31 Dec 2026)
+
+**DRAFT on pull request 244. Not merged (the word is "merge"), not on the box (a fresh S0, then block U27).** Asked by
+Shyam on 31 Dec 2026, word for word in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`: "No need build counter if possible
+you can build smc indicator because we have this counter indicator for main app report so if you really intelegent
+then you should read all apps and main terminal indicator performance then make new one indicator with only
+signalmash name indicator sir". No counter is built.
+
+**Migration note: none.** No table, no column, no switch, no setting, no route. No file for the Windows box changes
+(the five hashes stay). Four page files change (`app/templates/dash/tt/`) and ONE Python file besides
+`app/version.py`: `app/services/tt/news.py`, read-only, whose answer gains the key `offsets` (append-only).
+No order code changed: `orders.py`, `risk.py`, `algo.py`, `bridge_door.py` and `agents/terminal_bridge/` are untouched.
+**The indicator is connected to nothing: not to Algo, not to the strategy gate, not to an order.** It is OFF until
+switched on in the Indicators menu.
+
+### 1. What the record says (read 31 Dec 2026; a reading, nothing here changes a rule of any bot)
+Read by this window in the files named; lines marked (survey) were read by a search agent and not re-read.
+- **No trade source has a win rate above its own break-even on a judgeable sample**
+  (`docs/PERFORMANCE_READING_2026-12-06.md` §1): the brain's account n 191, 52.4 % against 59.9 %, net −509.11.
+- **Order blocks, sweeps, break-and-retest: tested once, on crypto, all NOT ROBUST**
+  (`research/crypto_p1/reports/p1c_summary.md`, 12 altcoins, H1, net R a trade): order block v1 −0.262 (n 2,844),
+  v2 −0.178 (n 1,322), Asia sweep −0.362 (n 1,967), break-and-retest −0.230 (n 2,603). **A Fair Value Gap retest was
+  never tested anywhere.** On metals, indices and FX the nearest thing is the bot window's eight-step study (4h
+  structure, 1h swing, 15m liquidity; two years, eight markets): validate n 430, −0.07 R, **NO ROBUST EDGE**, and
+  "the 4h filter separates nothing" (`brother_sniper_v7/docs/OPEN_ITEMS.md`, 22 Nov 2026). The main Terminal's own
+  order-block plans (`smc-ob-v1`, `-v2`) have no counted result: "NOT PROVEN" (survey).
+- **SMART_SCALP: the signal is wrong** (n 43, 30.2 % against a need of about 38 %); its scores are anti-predictive.
+- **PULLBACK is the one signal type whose direction was right more often than not: 64.7 % (n 102, platform) and
+  66.7 % (n 132, the brain's journal), and it earned nothing, because it was ENTERED LATE**: a market order after
+  the bar, so the fill stood 1.42 printed risks from the stop with the target 0.42 of that away (need 70.4 %).
+  "PULLBACK: the signal is right, the entry is late" (§12 of the same reading). By session as traded: Asia n 23,
+  73.9 % against 50.5 %, +65.02; New York n 37, +77.92; London n 30, 63.3 % against 80.0 %, −184.27. By symbol in the
+  journal: SILVER +128.73 (27), USDJPY +150.99 (14), BTCUSD −156.77 (25), ETHUSD −76.32 (18).
+- **What speaks AGAINST the pullback, and is not hidden:** the backtest behind "validated, PF 1.30 to 1.45" tested
+  another trade, was never re-run, counts a target in the bar of the fill and reads a forming H1 average (audit
+  2026-11, phase 5); on crypto the same family was NOT ROBUST (`trend_pullback`, H1, n 640, net −0.163 R); and
+  "what may NOT be concluded: that PULLBACK filled at the printed entry would win 64.7 %. A limit at the print fills
+  only when price comes back, and the trades that come back are not the same trades."
+- With-trend against counter-trend is CONTRADICTED in the record (v7's journal against the NRTR EAs); the claim
+  "SILVER and US100 strongest, GOLD weakest" is NOT SUPPORTED by executed trades (audit, phase 5). So the indicator
+  has no asset list and no grade.
+
+**The conclusion drawn:** nothing in the record is proven. An indicator built from order blocks or sweeps would
+dress up what the record's only tests found negative. The one idea with something for it is the pullback with the
+trend, and its measured fault is the late entry. So "SignalMesh" is that rule with the entry named IN ADVANCE, as a
+limit at the level. Whether that does better is exactly what is NOT measured.
+
+### 2. The rule (`TA.signalmesh` in `_tt_indicators.js`; FROZEN: none of its numbers is a setting)
+It is the Pine sensor's PULLBACK (`pine/BrotherSniperULTIMATE_v18_FINAL_v6.pine`, the copy here, 18.12.4) read line
+by line, on CLOSED bars:
+- **Trend, both needed:** on completed H1 bars EMA20 above EMA50 with the H1 close above EMA20 (the H1 bar BEFORE
+  the one a bar is in: the look-ahead the audit found is not repeated), AND the chart's swings (width 5) rising. The
+  mirror for a SELL. With the trend only; without both there is no plan and the line says which is missing.
+- **Level:** the lowest low (BUY) / highest high (SELL) of the last 24 closed bars. **Entry:** the level plus
+  0.15 x ATR(14) toward price, armed only when the close is 0.4 x ATR or more away; armed ONCE, every number frozen.
+- **Stop:** 1.5 x ATR beyond the level. **TP1:** 1.0 x ATR from the entry when it armed in the Asia session (00:00
+  to 09:00 UTC), else 1.8 x ATR. **TP2:** 1.8 times that distance.
+- **States:** WAITING (the entry has not been reached) → VALID → TP1 → TP2, or STOPPED. A stop and a target in one
+  bar are the stop; no target counts in the bar of the touch. A waiting plan is CANCELLED when the trend is no
+  longer with it and EXPIRED after 90 bars. From the bar after TP1 the next plan may arm and takes its place.
+- **"needs N % wins"** is arithmetic on the plan's own stop and TP1 (risk / (risk + reward), before costs): 48 %
+  outside Asia, 62 % in Asia. It is printed so that a small target is never read as a safe one.
+- **Not the sensor's:** the sensor has three more levels (previous day, pivot, opening range), fires only on a bar
+  that touches AND closes back, and has a cooldown; the bot then trades it at market. Here the plan is shown from
+  the bar it arms on.
+- Shown on **M15, M30 and H1** (the H1 trend is built from the chart's own bars; on M15 that is about 125 H1 bars, so
+  the averages can differ a little from a chart with a longer history).
+
+### 3. The session needs the broker's clock, bar by bar (`news.py`, `_tt_plan.js`)
+- The chart's bars carry the broker's clock. The Asia rule is in UTC. `news.json` now gives `offsets`: rows of
+  `[from, seconds]` over the last 45 days, read hour by hour from `broker_clock` (New York + 7 hours), and only for
+  the broker that rule was measured on. **Each bar is converted by its own season**: one number of "now" is never
+  stretched over the bars (CLAUDE.md, "a scalar offset cannot convert a multi-year series"). The autumn hour that
+  occurs twice goes to the season before, as `broker_clock.wall_to_utc` has it; a test holds the two equal over
+  every M15 stamp of forty days across both changes of 2026.
+- **No clock, no plan.** For another broker the line reads "this broker's clock against UTC is NOT KNOWN, so the
+  session rule cannot be applied"; while the answer has not arrived it reads "reading the broker's clock…".
+
+### 4. On the page (`_tt_chart.js`, `_tt_plan.js`, `_tt_tabs.js`)
+- Indicators menu, first heading under the plain studies: "SignalMesh — one rule, fixed; display only, untested,
+  never an order", one tick box, no number to type.
+- Legend: `SIGNALMESH BUY WAITING · entry … · SL … · TP1 … · TP2 … · needs 62 % wins · now H1 UP · swings UP · Asia
+  · untested`, or `NO PLAN · now H1 … · swings … ·` the reason. Four price lines (entry, SL, TP1, TP2).
+- Setups tab: its line stands first. "Ticket" is offered only while it WAITS; it fills the New Order ticket with a
+  LIMIT at the entry, the stop and TP1, and sends nothing: preview, confirm and every server check stay as they are.
+- From bars that are not current (link not live, or bars older than 60 s) nothing of it is shown: NOT CURRENT.
+
+### 5. What it is NOT
+UNTESTED in this form: no result has been counted (n = 0), and he asked for no counter. It is not the bot's signal
+and not advice. It reads no news and no spread. It gives no plan on M1, M5, H4, D1, W1. Nothing of it reaches Algo.
+
+### 6. Checked
+- `tests/test_tt_signalmesh_5316.py`: 19 tests: the rule bar by bar on every prefix of seven random walks (numbers
+  frozen, a state never goes back, the forming bar changes nothing, no plan against the trend, no plan past 90
+  bars), one plan walked by hand on both sides, the completed-H1 rule, the Asia target, the clock per bar, the
+  server's rows against `wall_to_utc`, the page's words, and that nothing in it sends.
+- **Twenty-five deliberate breakages, each made 1 to 13 tests fail** (the H1 bar still forming, a plan against the
+  trend, the swings not asked, the forming bar read, numbers following the newest ATR, no room, the large target
+  in Asia, a stop in the touch bar not counted, a target before the stop, a plan outliving its trend, never
+  expiring, a VALID plan giving its place away, one offset for every bar, no clock read as UTC, the stop from the
+  entry, a 12-bar level, lines from old bars, the legend from old bars, one number of now, ON for everyone, the
+  menu's swing width, the clock for any broker, the double hour, a row for an indicator that is off, a plan
+  replaced in the bar of its TP1). The tree was restored after each.
+- **Two faults found on the stand-in before anything left the scratch folder:** a plan that had reached TP1 held
+  the place for three days of M15 bars, so no new plan could show (now the next one may arm from the bar after
+  TP1); and the first draft converted every bar with one number of "now" (now per bar).
+- A browser on the stand-in (a MADE-UP broker): desktop 1440 x 860 and an iPhone 13 profile. M5 and H4: "shown on
+  M15, M30 and H1". M15: `BUY WAITING · entry 2637.65 · SL 2623.02 · TP1 2646.52 · TP2 2653.61 · needs 62 % wins ·
+  now H1 UP · swings UP · Asia`, four lines on the price scale, the Setups line first; "Ticket" filled `XAUUSD
+  BUY_LIMIT 2637.65 SL 2623.02 TP 2646.52 vol 0.01` and the only request that was not a GET was the ticket's own
+  preview. 0 console errors. **NOT tried: his broker's bars, a real phone, a real order from its ticket.**
+- The whole suite, one process, the Python of the lock: **3944 passed, 51 skipped, 0 failed (694 s)**, 31 Dec 00:46 to
+  00:57 UTC. One skip more than the run of 5.315: `tests/test_honest_words.py` skips itself in the first 90 minutes of
+  the UTC day ("too few closed 15m bars today to build the case"). It was NOT RUN here; it reads no file of this change.
+
 ## 5.315 — TRADING TERMINAL, the page only: A SETUP FOR EVERY STUDY (entry, state, SL, TP) · the ZigZag says what is confirmed · the three ATR multiples per symbol (30 Dec 2026)
 
 **Merged on his word ("Merge 5.315") on 30 Dec 2026, 23:52 UTC (pull request 243, merge `4239e59`). On the box by

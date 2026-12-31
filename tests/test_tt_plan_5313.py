@@ -260,7 +260,7 @@ def test_the_words_of_the_plan_say_what_the_code_does_and_that_it_is_untested():
 
 # ── 3. the page's new file: current or not, the lines, the clock's second witness, and no order ─────────────
 STUBS = """
-var STUDY_DEFS = {plan: 'x {sl} {tp1} {tp2}', news: 'n'}, IND = {plan: {on: true, sl: 1.5, tp1: 1, tp2: 1.8}, news: {on: true}, sw: {n: 3}};
+var STUDY_DEFS = {plan: 'x {sl} {tp1} {tp2}', news: 'n'}, IND = {plan: {on: true, sl: 1.5, tp1: 1, tp2: 1.8}, news: {on: true}, sw: {n: 3}, sm: {on: false}};
 var CH = {sym: 'XAUUSD', tf: 'M15', bars: [], plan: null, age: 1, gotAt: 0, chart: null, redraw: function () {}}, ST = {quotes: {}}, A = {id: 1}, P = '', T = 0, LIVE = true, UI = {};
 var UP = 'up', DOWN = 'down', GREY = 'grey';
 function now() { return T; } function linkLive() { return LIVE; } function isNum(v) { return typeof v === 'number' && isFinite(v); }

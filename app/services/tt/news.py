@@ -24,6 +24,7 @@ from app.services import broker_clock
 BACK_DAYS = 14
 AHEAD_DAYS = 7
 MAX_EVENTS = 300
+CLOCK_DAYS = 45                      # 5.316: how far back the clock's offsets are given (500 H1 bars are about a month)
 CLOCK_SERVERS = ("ICMARKETS",)       # server names that start so keep `broker_clock.NAME` (CLAUDE.md, measured 21 Nov 2026)
 
 
@@ -34,6 +35,26 @@ def _utc(dt: datetime) -> datetime:
 def clock_known(acc: Any) -> bool:
     server = (getattr(acc, "broker_server", "") or getattr(acc, "server", "") or "").upper().replace(" ", "")
     return bool(server) and server.startswith(CLOCK_SERVERS)
+
+
+def clock_offsets(now: datetime, days: int = CLOCK_DAYS) -> list:
+    """The broker's clock minus UTC over the last `days`, as `[from, seconds]` rows, oldest first (5.316).
+
+    `from` is a time on the BROKER'S clock (what a bar of the chart carries); the first row's is None: it holds from
+    the start of the window. A chart of 500 bars can cross a season change, and one number cannot convert a series
+    that does (CLAUDE.md, "a scalar offset cannot convert a multi-year series"): the page looks each bar up here.
+    Read hour by hour from `broker_clock`, the one rule; nothing is assumed about when a change falls. In autumn one
+    hour of the broker's clock occurs twice: it is given to the season BEFORE the change, the first occurrence, as
+    `broker_clock.wall_to_utc` resolves it (a test holds the two equal)."""
+    start = _utc(now).replace(minute=0, second=0, microsecond=0) - timedelta(days=days)
+    out, last = [], None
+    for h in range(days * 24 + 2):
+        at = start + timedelta(hours=h)
+        off = broker_clock.offset_s(at)
+        if off != last:
+            out.append([None if last is None else int(at.timestamp()) + max(off, last), off])
+            last = off
+    return out
 
 
 def for_symbol(db: Any, acc: Any, symbol: str, now: datetime | None = None) -> dict:
@@ -65,5 +86,6 @@ def for_symbol(db: Any, acc: Any, symbol: str, now: datetime | None = None) -> d
     return {"symbol": symbol, "asset": asset, "events": events, "dropped": dropped,
             "clock": broker_clock.NAME if known else None,
             "server_now": int(now.timestamp()) + broker_clock.offset_s(now) if known else None,
+            "offsets": clock_offsets(now) if known else None,
             "now_utc": int(now.timestamp()), "back_days": BACK_DAYS, "ahead_days": AHEAD_DAYS,
             "stored_until": int(_utc(last).timestamp()) if last is not None else None}

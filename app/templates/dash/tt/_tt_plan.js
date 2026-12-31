@@ -50,14 +50,42 @@
     if (!planCurrent()) return '<div class="amber"><span class="chip" data-note="1">PLAN</span>NOT CURRENT: ' + (linkLive() ? 'the bars are ' + (a === null ? 'of unknown age' : fAge(a) + ' old') : 'the link to the broker is not live') + '</div>';
     return '<div><span class="chip" data-note="1" title="' + esc(planDef()) + '">PLAN</span><span class="' + (pl.head === 'BUY' ? 'up' : pl.head === 'SELL' ? 'down' : 'dim') + '">' + esc(planHead(pl, d)) + '</span> <span class="dim">· untested</span></div>';
   }
+  // ── 5.316: SIGNALMESH, the one indicator with this name. DISPLAY ONLY, untested, never an order. ─────────────
+  // The broker's clock minus UTC, from the calendar's answer (the server's own rule, known for one broker only).
+  // Rows of [from, seconds] so that each bar is converted by its own season; null when the clock is NOT KNOWN or not read.
+  function smOffset() { var d = NEWS.data; return d && d.clock && Array.isArray(d.offsets) && d.offsets.length ? d.offsets : null; }
+  var SM_WHY = {TIMEFRAME: 'shown on M15, M30 and H1', 'NO CLOCK': 'this broker\u2019s clock against UTC is NOT KNOWN, so the session rule cannot be applied', 'FEW BARS': 'too few closed bars',
+                'NO H1 TREND': 'no H1 trend', 'SWINGS DISAGREE': 'the chart\u2019s swings are not with the H1 trend', 'NO ROOM': 'no level with room'};
+  function smCurrent() { return !!(CH.sm && setupsCurrent()); }
+  function smNums(p, d) { return 'entry ' + fPrice(p.entry, d) + ' · SL ' + fPrice(p.sl, d) + ' · TP1 ' + fPrice(p.tp1, d) + ' · TP2 ' + fPrice(p.tp2, d) + (isNum(p.need) ? ' · needs ' + p.need.toFixed(0) + ' % wins' : ''); }
+  function smLegend() {
+    if (!IND.sm.on) return '';
+    var chip = '<span class="chip" data-setups="1" title="' + esc(STUDY_DEFS.sm) + '">SIGNALMESH</span>', sm = CH.sm, d = digitsOf(CH.sym);
+    if (!sm) return '<div class="dim">' + chip + 'too few closed bars</div>';
+    if (sm.why === 'NO CLOCK' && !NEWS.data) return '<div class="dim">' + chip + esc(NEWS.err ? 'the broker\u2019s clock was not read: ' + NEWS.err : 'reading the broker\u2019s clock\u2026') + '</div>';
+    if (sm.why === 'TIMEFRAME' || sm.why === 'NO CLOCK' || sm.why === 'FEW BARS') return '<div class="' + (sm.why === 'NO CLOCK' ? 'amber' : 'dim') + '">' + chip + esc(SM_WHY[sm.why]) + '</div>';
+    if (!setupsCurrent()) return '<div class="amber">' + chip + 'NOT CURRENT: ' + esc(setupsWhy()) + '</div>';
+    var tr = 'now H1 ' + sm.h1 + ' · swings ' + sm.swing, p = sm.plan, l = sm.last;
+    if (!p) return '<div class="dim">' + chip + esc('NO PLAN · ' + tr + ' · ' + SM_WHY[sm.why] + (l ? ' · the last plan: ' + l.side + ' ' + l.state : '')) + ' · untested</div>';
+    return '<div>' + chip + '<span class="' + (p.dir === 1 ? 'up' : 'down') + '">' + esc(p.side + ' ' + p.state + ' · ' + smNums(p, d)) + '</span> <span class="dim">· ' + esc(tr + (p.asia ? ' · Asia' : '')) + ' · untested</span></div>';
+  }
+  function smLines(put) {
+    if (!IND.sm.on || !smCurrent() || !CH.sm.plan) return;
+    var p = CH.sm.plan;
+    put('sme', p.entry, '#e2e8f0', 0, 'SignalMesh ' + p.side + (p.state === 'WAITING' ? ' limit' : ' entry'), 2);
+    put('sms', p.sl, DOWN, 0, 'SignalMesh SL'); put('smt', p.tp1, UP, 0, 'SignalMesh TP1'); put('smu', p.tp2, UP, 0, 'SignalMesh TP2');
+  }
   // ── 5.315: THE SETUPS. One row for each study that is switched on. DISPLAY ONLY, untested, never an order. ────
-  var SETUP_NAME = {plan: 'Structure break (the Plan)', fvg: 'Fair value gap', ob: 'Order block', lq: 'Liquidity sweep', fib: 'Fibonacci 0.618'};
-  var SETUP_SHORT = {plan: 'PLAN', fvg: 'FVG', ob: 'OB', lq: 'SWEEP', fib: 'FIB'};
+  var SETUP_NAME = {sm: 'SignalMesh (trend pullback)', plan: 'Structure break (the Plan)', fvg: 'Fair value gap', ob: 'Order block', lq: 'Liquidity sweep', fib: 'Fibonacci 0.618'};
+  var SETUP_SHORT = {sm: 'SM', plan: 'PLAN', fvg: 'FVG', ob: 'OB', lq: 'SWEEP', fib: 'FIB'};
   function setupsCurrent() { var a = barsAge(); return !!(linkLive() && a !== null && a <= 60); }
   function setupsWhy() { var a = barsAge(); return linkLive() ? 'the bars are ' + (a === null ? 'of unknown age' : fAge(a) + ' old') : 'the link to the broker is not live'; }
   // The Plan's two sides in the same words as the rest: CONFIRMED is WAITING (entry not reached), IN PLAY is VALID.
   function setupRows() {
     var rows = [], d = digitsOf(CH.sym);
+    if (IND.sm.on && CH.sm && CH.sm.plan) { var q = CH.sm.plan;
+      rows.push({key: 'sm', src: 'sm', side: q.side, dir: q.dir, state: q.state, entry: q.entry, sl: q.sl, tp1: q.tp1, tp2: q.tp2, since: q.armed, close: CH.sm.close,
+                 note: 'now H1 ' + CH.sm.h1 + ', swings ' + CH.sm.swing + (q.asia ? '; armed in Asia' : '') + (isNum(q.need) ? '; needs ' + q.need.toFixed(0) + ' % wins at TP1' : '')}); }
     if (IND.plan.on && CH.plan) [CH.plan.buy, CH.plan.sell].forEach(function (p) {
       if (p.state === 'NO LEVEL') return;
       rows.push({key: 'plan' + p.side, src: 'plan', side: p.side, dir: p.dir, state: p.state === 'WAIT' ? 'NOT CONFIRMED' : p.state === 'CONFIRMED' ? 'WAITING' : p.state === 'IN PLAY' ? 'VALID' : p.state,
@@ -72,14 +100,14 @@
     });
     return rows;
   }
-  function setupShown() { if (!CH.shown || !setupsCurrent()) return null; var r = setupRows().filter(function (x) { return x.key === CH.shown; })[0]; return r && r.src !== 'plan' ? r : null; }
+  function setupShown() { if (!CH.shown || !setupsCurrent()) return null; var r = setupRows().filter(function (x) { return x.key === CH.shown; })[0]; return r && r.src !== 'plan' && r.src !== 'sm' ? r : null; }
   function setupLines(put) {
     var r = setupShown(); if (!r) return;
     var n = SETUP_SHORT[r.src];
     put('sue', r.entry, '#e2e8f0', 2, n + ' ' + r.side + ' entry'); put('sus', r.sl, DOWN, 2, n + ' SL'); put('sut', r.tp1, UP, 2, n + ' TP1'); put('suu', r.tp2, UP, 2, n + ' TP2');
   }
   function setupsLegend() {
-    var rows = setupRows().filter(function (r) { return r.src !== 'plan'; });
+    var rows = setupRows().filter(function (r) { return r.src !== 'plan' && r.src !== 'sm'; });
     if (!rows.length) return '';
     if (!setupsCurrent()) return '<div class="amber"><span class="chip" data-setups="1">SETUPS</span>NOT CURRENT: ' + esc(setupsWhy()) + '</div>';
     var d = digitsOf(CH.sym), h = '', over = 0;                           // a setup that is over (TP2, STOPPED) is counted here and read in the tab
@@ -121,7 +149,7 @@
   // ── the calendar's events (read-only route) ────────────────────────────────────────────────────────────────
   function newsLoad(force) {
     clearTimeout(NEWS.timer);
-    if (!IND.news.on && !NOTE.open) return;
+    if (!IND.news.on && !NOTE.open && !IND.sm.on) return;                // 5.316: SignalMesh reads the broker's clock from this answer
     var key = A.id + '|' + CH.sym;
     if (!A.id || !CH.sym) return;
     if (!force && NEWS.key === key && NEWS.at !== null && now() - NEWS.at < 600000) { NEWS.timer = setTimeout(newsLoad, 600000); return; }
@@ -131,7 +159,7 @@
     getJSON(P + '/news.json?account=' + encodeURIComponent(A.id) + '&symbol=' + encodeURIComponent(CH.sym)).then(function (d) {
       if (NEWS.key !== key) return; NEWS.data = d; NEWS.err = ''; NEWS.at = now();
     }).catch(function (e) { if (NEWS.key === key) { NEWS.err = String((e && e.message) || e || 'not read'); NEWS.at = now() - 540000; } })
-      .then(function () { NEWS.busy = false; if (NEWS.key !== key) { newsLoad(true); return; } NEWS.timer = setTimeout(newsLoad, 60000); CH.redraw(); legend(null); noteRender(); });
+      .then(function () { NEWS.busy = false; if (NEWS.key !== key) { newsLoad(true); return; } NEWS.timer = setTimeout(newsLoad, 60000); if (IND.sm.on) { indCompute(); tradeLines(); } CH.redraw(); legend(null); noteRender(); });
   }
   // The second witness of the clock: a quote that changed in the last seconds carries the broker's own time. When
   // it is more than ten minutes away from what the rule gives, no circle is drawn. With no fresh quote the rule stands alone.
