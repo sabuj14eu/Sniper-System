@@ -6350,3 +6350,57 @@ Read back:
   22:45 UTC or later.
 - **U29 handed** with this answer, word for word as filed above (the block in the answer was compared with the filed
   line: its first and last 40 characters and its length).
+
+## HIS U29 PASTE OF 31 DEC 2026: THE BOX RUNS 5.318 (filed 2026-12-31 22:36 UTC)
+
+His paste, word for word, from where it begins (the lines before `app 5.318` were not pasted: the start time of the
+block and the "running ... head before" line are NOT SEEN), and his words after its last line: "did i make mistake
+take informatiom from signalmash terminl"
+
+```
+app 5.318  sweeper 5.318  head 073d418
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 34 hours
+db  Up 34 hours (healthy)
+redis  Up 34 hours
+stockhunter  Up 34 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 10 of 10 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_live tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 6
+  the page of 5.318 in this build: the SignalMesh tab that reads the main Terminal True | its three boxes on the page True | the live end of the chart True | the side panel True | the SignalMesh rule still there True
+  the chart's small messages: the pace the service is told 0.25 s | a small message counts as live for 3.0 s | rows in tt_live: 0 (a row is written only while a browser has a chart open AND the Windows service is 1.1.0; until then the chart moves about once a second, by the state message)
+  the broker clock: rows the page is given for the last 45 days [[None, 7200]] | accounts whose clock is known: 1 of 1
+  dated contracts: the broker lists 7682 names | of the dollar index and the VIX: DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7 | the Market Watch would name DXY -> DXY_H7 | VIX -> VIX_F7
+  Market Watch groups: the service sent the rules of 31 symbols | 31 of them with a folder of the broker | folders: Bonds CFDs ; Commodities\Energies\Energies Spot ; Commodities\Metals ; Crypto ; Forex\Majors ; Forex\Minors ; Indices\Indices Futures ; Indices\Indices Spot\Major Spot Indices ; Stock CFD's\Nasdaq\24HR NAS
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302 | /trading-terminal/news.json 302 | /trading-terminal/live.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py c37851c3f8f9 | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+the main Terminal's data door, asked from this box WITHOUT a login (401 = it is there and wants the login; anything else = read it before believing the tab): 401
+disk: 105G free of 193G, 46% used
+== U29 done ==
+```
+
+Read back:
+- **app 5.318 AND sweeper 5.318, head `073d418`** (the merge of pull request 247), both up 4 minutes, app healthy.
+  cryptohunter, stockhunter, redis, db: up 34 hours, not restarted.
+- `tables: 10 of 10`, the same ten: no table was made or touched. Rows: services 1, accounts 1, commands 6 (6 in the
+  U28 paste too: no command was written in between). Both switches ON, as he left them.
+- The page of 5.318 is in the build (five True). Six routes answer 302 without a login. `tt-bridge-core.py
+  c37851c3f8f9` unchanged. `40 of 40 equal`. Traceback 0 and 0 since the restart. Disk 105G free.
+- **The main Terminal's data door answered `401` from the box**: it IS at `/terminal/api/terminal/...` on the site and
+  it asks for the login. That is what the tab needs. What it answers WITH a login, on his page: NOT SEEN.
+- **He ran it BEFORE 22:45 UTC.** The time of the restart is NOT SEEN in the paste, but the paste was here by 22:36
+  UTC with both containers "Up 4 minutes": the restart was at about 22:31, while tonight's backup (22:22 start by its
+  file name) was most likely still running. He had been asked to wait until 22:45. U29 does not touch the database
+  container, so the dump is not expected to be harmed; **whether tonight's backup ended ok is NOT SEEN.** He was told,
+  and asked for an S0 paste after 23:25 UTC (the off-server receipt came at 23:20 last night).
+- `sweep_cadence` (AMBER at 22:21): NOT SEEN again; U29 does not print the watchers.
+- **His question "did i make mistake take informatiom from signalmash terminl"**, answered: no. It is the way that
+  builds nothing twice, it only reads, and it changes nothing in the main Terminal. Three limits were said to him:
+  the tab shows nothing when the main Terminal does not answer (it says NOT READ); its words are about SignalMesh's
+  stored candles, not this broker's live price; and its rules are display only and unproven (the radar's thresholds are
+  hand-set, the outlook's record reads UNPROVEN), so a word in the tab is not a reason for an order.
