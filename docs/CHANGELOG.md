@@ -1,8 +1,8 @@
 ## 5.317 — TRADING TERMINAL: THE CHART MOVES WITH THE PRICE (it stood still for 2 to 4 seconds and then jumped); a side panel with prices, depth of market and calendar (31 Dec 2026)
 
 **Merged on his word ("Yes Merge and give update box command") on 31 Dec 2026, 21:29 UTC (pull request 246, merge
-`bc29ccc`; the merged tree is the tested tree: 3994 passed, 0 failed, 50 skipped). NOT on the box: block U28 waits
-for an S0 paste of the same hour.** Asked by Shyam on 31 Dec
+`bc29ccc`; the merged tree is the tested tree: 3994 passed, 0 failed, 50 skipped). On the box since U28 (his paste, 31 Dec about
+21:50 UTC: app and sweeper 5.317, head `bc29ccc`, `tables: 10 of 10`). The Windows service is still 1.0.1.** Asked by Shyam on 31 Dec
 2026, word for word in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`: "And our chart is not smoothly run. sleep, jump so
 can you update solve and update Fable style best terminal.", with four pictures of another terminal's side panel
 (Symbol, DoM, News, Calendar). Read as a build ordered by name; the reading is his to confirm or take back at the merge.

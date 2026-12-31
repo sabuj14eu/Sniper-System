@@ -6190,3 +6190,57 @@ followed by four lines `>`, and his words: "code problem".
   `== U28 done ==`, exit 0). He was told: type `}` and press Enter; or Ctrl+C to leave without running anything.
 - **The rule for the next window:** a block in an answer is compared with the filed line, first and last 40
   characters and its length, after the answer is written and before it is sent.
+
+## HIS U28 PASTE OF 31 DEC 2026: THE BOX RUNS 5.317 (filed 2026-12-31 21:52 UTC)
+
+He typed `}` at the waiting prompt and the block ran. His paste, word for word, from where it begins (the lines
+before `[+] Building 1/1` were not pasted: the start time of the block and the "running ... head before" line are
+NOT SEEN):
+
+```
+[+] Building 1/1
+ ✔ brotherbot-sweeper  Built                                                                                       0.0s
+[+] Running 3/3
+ ✔ Container brotherbot-db-1       Healthy                                                                        19.5s
+ ✔ Container brotherbot-app-1      Started                                                                        21.9s
+ ✔ Container brotherbot-sweeper-1  Started                                                                        22.0s
+app 5.317  sweeper 5.317  head bc29ccc
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 33 hours
+db  Up 33 hours (healthy)
+redis  Up 33 hours
+stockhunter  Up 33 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 10 of 10 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_live tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 6
+  the page of 5.317 in this build: the live end of the chart True | bars laid over by time True | the side panel True | on the page True | the SignalMesh rule still there True
+  the chart's small messages: the pace the service is told 0.25 s | a small message counts as live for 3.0 s | rows in tt_live: 0 (a row is written only while a browser has a chart open AND the Windows service is 1.1.0; until then the chart moves about once a second, by the state message)
+  the broker clock: rows the page is given for the last 45 days [[None, 7200]] | accounts whose clock is known: 1 of 1
+  dated contracts: the broker lists 7682 names | of the dollar index and the VIX: DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7 | the Market Watch would name DXY -> DXY_H7 | VIX -> VIX_F7
+  Market Watch groups: the service sent the rules of 31 symbols | 31 of them with a folder of the broker | folders: Bonds CFDs ; Commodities\Energies\Energies Spot ; Commodities\Metals ; Crypto ; Forex\Majors ; Forex\Minors ; Indices\Indices Futures ; Indices\Indices Spot\Major Spot Indices ; Stock CFD's\Nasdaq\24HR NAS
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302 | /trading-terminal/news.json 302 | /trading-terminal/live.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py c37851c3f8f9 | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 106G free of 193G, 46% used
+== U28 done ==
+```
+
+Read back:
+- **app 5.317 AND sweeper 5.317, head `bc29ccc`** (the merge of pull request 246), both up 4 minutes, app healthy.
+  cryptohunter, stockhunter, redis, db: up 33 hours, not restarted. The `db` line under "Running" says Healthy: it
+  was waited for, not restarted.
+- `tables: 10 of 10`, `tt_live` among them: the new table was made at the start. No other table was touched by this
+  release. Rows: services 1, accounts 1, commands 6 (6 in the U27 paste too: no command was written in between).
+- Both switches ON, as he left them by his own clicks; the update changed neither.
+- The page of 5.317 is in the build (five True). Six routes answer 302 without a login, `live.json` among them.
+- `tt-bridge-core.py c37851c3f8f9` is served: v1.1.0 is ready for the Windows box. It is NOT on the Windows box:
+  the service there is still 1.0.1 (`024bb9ae973f`, last read in W-TT22). `rows in tt_live: 0` agrees with that.
+- `40 of 40 equal`; Traceback 0 and 0 since the restart; disk 106G free.
+- The time of the restart: NOT SEEN in the paste; by "Up 4 minutes" and the hour of his message, about 21:45 UTC,
+  before the nightly backup (22:22 UTC).
+- **NOT SEEN:** his chart on the page after this update. Until W-TT23 the chart's newest end comes from the state
+  message (about once a second). W-TT23: NOT handed, on his word only.

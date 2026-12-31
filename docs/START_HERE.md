@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.317
-Last checked: 2026-12-31 21:31 UTC. Box 5.316 (U27); 5.317 merged, NOT on it. FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2026-12-30_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
+Last checked: 2026-12-31 21:52 UTC. Box 5.317 (U28). FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2026-12-30_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -81,8 +81,8 @@ and you correct this page in the same commit.
 
 ## 4. The state when this page was last checked (fact · who saw it, when)
 
-- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.316, head
-  `47c0ec4`, Traceback 0 and 0 · his U27 paste, 31 Dec about 09:50 UTC. The image installs `requirements.lock`
+- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.317, head
+  `bc29ccc`, Traceback 0 and 0 · his U28 paste, 31 Dec about 21:50 UTC. The image installs `requirements.lock`
   (`40 of 40 equal`). cryptohunter and stockhunter: running, their versions NOT READ since 17 Dec.
 - **app and sweeper are restarted TOGETHER on every update, also when no sweeper code changed.** U3 of 19 Dec
   restarted `app` only: three days on two versions. `tests/test_update_blocks_5293.py` refuses such a block.
@@ -92,11 +92,11 @@ and you correct this page in the same commit.
   neither. R1 to R5 and R8 passed 29 Dec; R6 and R7 NOT RUN. Live trading is NOT BUILT.
 - **Every rule that page shows is DISPLAY and UNTESTED** (the Plan, the Setups tab, the indicator named SignalMesh
   of 5.316). Nothing is connected to Algo, to the strategy gate or to an order; no LLM ever may be.
-- **5.317 is MERGED (31 Dec 21:29 UTC, pull 246), NOT on the box** (his word: "our chart is not smoothly run"):
-  the chart's newest end four times a second, a side panel. Its service file v1.1.0 never ran beside a real
-  MetaTrader. U28 waits for an S0 paste of the same hour; W-TT23 is NOT handed: on his word only.
+- **5.317 is ON THE BOX (U28)** (his word: "our chart is not smoothly run"): a side panel, and the chart's newest
+  end four times a second ONLY with service v1.1.0, which is served and NOT on the Windows box; it never ran
+  beside a real MetaTrader. W-TT23 is NOT handed: on his word only. His chart after U28: NOT SEEN.
 - Windows box `VMI3230873`: the Terminal's service v1.0.1 starts by the scheduled task `SignalMesh TT Bridge`
-  (`tt_bridge_core.py` `024bb9ae973f`, served unchanged in U27). The reporter and executor services: last read
+  (`tt_bridge_core.py` `024bb9ae973f`; U28 serves v1.1.0, `c37851c3f8f9`). The reporter and executor services: last read
   22 Dec (W1 paste). Both boxes stopped on 30 Dec: why NOT KNOWN.
 - Watchers · his S0 paste, 31 Dec 09:18 UTC: 20 rows, 17 GREEN. RED `candle_freshness` (no GER40 15m candles for
   5 h; why NOT KNOWN, a closed exchange day is a guess). RED `mt5_outside_witness` (3 of 310 series differ; which:
