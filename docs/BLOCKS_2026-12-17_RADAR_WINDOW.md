@@ -6634,3 +6634,31 @@ One `pytest -q` process, a clean Python holding exactly `requirements.lock`, aft
 ended 31 Dec 2026 23:29 UTC: **4038 passed, 0 failed, 50 skipped** (616 s). Run on the tree committed as `76fc6a5`;
 nothing in the tree changed while it ran (his S0 paste above was filed after it ended). 4016 of 5.318 plus the 22 of
 `tests/test_tt_connect_5319.py`.
+
+## HIS WORDS "Udate this problem sir. Can you add this to this terminal ?" WITH THE MAIN TERMINAL'S LIST OF STUDIES (filed 2026-12-31 23:34 UTC)
+
+Word for word: "Udate this problem sir. Can you add this to this terminal ?" and under it the main Terminal's menu:
+Smart Money (all parts + plan); under "US indices" Strategy 6 (US index open) and Strategy 7 (Sweep + iFVG); under
+"Pattern studies" Fibonacci extension, Anchored VWAP, Wolfe wave, Elliott wave, Volume profile, Swing setups, ZigZag,
+Strategy 1 to 5, Strategy 5 v2, ONH / ONL.
+
+Read back, and what was found by READING the main Terminal's repository (`DESKTOPINTERFACE`, branch
+`claude/vibrant-albattani-kxhfwv`, head `ae89d33`; nothing there was changed):
+- **"Udate this problem" is NOT read as "merge".** It may mean "update the box with 5.319", but his rule is "merge
+  only when I write merge". Nothing was merged. He was told the word that does it.
+- The list is `PATTERN_STUDIES` of `web/src/patterns.ts` (16 studies) plus Smart Money. **All of it is calculated on
+  the main Terminal's server** (`adapter/signalmesh_terminal/studies.py` 613 lines, `strategies.py` 1077, `smc.py`
+  398, with swing setups, zigzag, fib plan, overnight) and comes out of TWO data doors: `/api/terminal/studies?symbol=
+  &tf=` and `/api/terminal/smc?symbol=&tf=`. They are of the same kind as the three doors the tab of 5.318 reads.
+- So it CAN be added without calculating anything a second time: the browser reads those two doors for the chart's
+  asset and timeframe. What would have to be written here is the SHOWING (the main Terminal's own is about 870 lines:
+  `patterns.ts` 392, `PatternReport.tsx` 239, `smc.ts` 237).
+- Limits found: the studies are made from SignalMesh's stored CLOSED bars, not from this broker's live bars (for
+  crypto the stored bars come from Binance, so their levels are NOT this broker's prices); Smart Money exists on 5m and
+  above only; Strategy 6 and 7 exist for US100 / US30 / US500 only; the times are UTC and the chart here runs on the
+  broker's clock; every study is display only and by the Guard never goes into a ticket, Algo or an order.
+- What the Trading Terminal draws by itself today (its own code, on the broker's bars): structure (HH/HL/LH/LL, BOS /
+  CHoCH), FVG, order blocks, sweeps, S/R, ZigZag, VWAP, Supertrend, Bollinger, MACD, its own setups and plan. So
+  ZigZag and parts of Smart Money would stand twice on one chart, from two different sets of bars, unless said apart.
+- **NOT built.** It is a build of its own (the next release), and he asked a question, not an order by name. He was
+  asked for the order.
