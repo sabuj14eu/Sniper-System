@@ -6522,3 +6522,21 @@ Read back:
 - The whole block has now run on real Windows PowerShell without an error (the version of PowerShell: NOT SEEN).
 - **NOT SEEN:** a small message arriving at the platform (`rows in tt_live`), the chart moving four times a second on
   his page, the depth of market, an order sent through v1.1.0, and the service's log after its first 10 seconds.
+
+## HIS SCREENSHOT OF THE PAGE AFTER W-TT24 AND HIS WORDS "Now market quite only crypto" (filed 2026-12-31 22:59 UTC)
+
+A screenshot of `/trading-terminal` (BTCUSD, M5), with the words: "Now market quite only crypto".
+
+Read from the picture:
+- Account "IC Markets EU 52901228", DEMO, the pill LIVE, "AS OF 0 s ago". Foot of the chart: "bars as of 1 s ago ·
+  newest quote 00:58:24 server · UTC 22:58:23 · this computer 23:58:23". So 4 minutes after the start of v1.1.0 the
+  page is fed and fresh.
+- Market Watch: the crypto rows show an age of 0 s to 24 s; metals, forex, indices and stock rows show a dash for
+  the age. His reading "the market is quiet, only crypto" fits (the evening of 31 Dec). Whether those markets are
+  closed for the holiday is not printed on the page: NOT KNOWN from the picture.
+- **Depth of market, now known for one symbol:** the DoM tab says "The broker's terminal gave no depth of market for
+  BTCUSD." Other symbols: NOT SEEN.
+- One open position (XAUUSD BUY 0.02, comment `v18-pinetrust-B`): the v18 bot's, on its demo account. Not this
+  window's and not touched.
+- **A still picture cannot show whether the chart moves smoothly.** That, and the small messages arriving at the
+  platform (`rows in tt_live`), stay NOT SEEN. He was asked to say it in words.
