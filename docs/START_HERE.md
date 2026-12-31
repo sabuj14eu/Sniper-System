@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.316
-Last checked: 2026-12-31 00:45 UTC. Box 5.315; 5.316 DRAFT. FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2026-12-30_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
+Last checked: 2026-12-31 10:15 UTC. Box 5.316 (U27). FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2026-12-30_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -81,57 +81,51 @@ and you correct this page in the same commit.
 
 ## 4. The state when this page was last checked (fact · who saw it, when)
 
-- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.296, head
-  `d014c3b`, 20 watchers, `snapshot_writers` GREEN, Traceback 0 and 0 · his U8 paste, 24 Dec about 13:27 UTC.
-  cryptohunter and stockhunter images: NOT READ since 17 Dec (then 5.289).
-- The RED alert DELIVERS: no admin has a bot, so it goes to Stock Hunter's Telegram channel from `.env` (5.295).
-  He pasted the real message, 23 Dec 23:18 UTC. `alert_delivery` GREEN. 5.296 (the message says where a RED is going,
-  words only) runs on the box (U8): `UPDATE SENT`; the outlook of the witness reads NOT KNOWN. No reminder or recovery seen.
-- 24 Dec: the box also runs Care (`/srv/care/app`, compose project `care`, 127.0.0.1:5300, nginx site
-  `care.signalmesh.dev`): its own private repository and window; deployed from here by blocks K1 to K8; the
-  platform was only read. Platform mail goes by the admin form's DATABASE key (Brevo accepts it, K8); the
-  `BB_BREVO_API_KEY` line in `.env` is dead and unused.
-- This repository is PRIVATE since 24 Dec and GitHub's checks do not start (its billing message). "Checks
-  green" (mistake 11) cannot be met: 5.296 was merged on the full local run, by his word. Billing is his.
+- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.316, head
+  `47c0ec4`, Traceback 0 and 0 · his U27 paste, 31 Dec about 09:50 UTC. The image installs `requirements.lock`
+  (`40 of 40 equal`). cryptohunter and stockhunter: running, their versions NOT READ since 17 Dec.
 - **app and sweeper are restarted TOGETHER on every update, also when no sweeper code changed.** U3 of 19 Dec
   restarted `app` only: three days on two versions. `tests/test_update_blocks_5293.py` refuses such a block.
-- Watchers · A1 paste, 22 Dec 22:44 UTC: 16 GREEN; RED `mt5_outside_witness` (1 of 310 series, 8 bars differ,
-  INC-0073 open since 9 Dec); AMBER `shared_signal_ids`. Both are standing rows. U8 paste: a SECOND RED,
-  `candle_freshness` (GER40 without 15m bars since 24 Dec 02:48 UTC, INC-0107); cause NOT KNOWN, my reading the
-  exchange's holiday (no holiday calendar here); a fault if still RED after GER40 trades on 28 Dec. A1 paste: 6 containers,
-  0 restarts; database 11 GB; certificate ends 21 Feb 2027.
-- Disk 112 of 193 GB · D1 paste, 22 Dec 23:50 UTC: 21 GB is reclaimable Docker build cache and 11.6 GB is 33
-  hand-made dumps. Deleting either needs his word. NOT done.
-- Windows box `VMI3230873`, `C:\brotherbot` · W1 paste, 22 Dec 22:46 UTC: services `BrotherBotReporter`,
-  `BrotherBotReporterV18`, `SniperExecutorV18`, `SniperExecutorV7` Running. It had restarted by itself at 22:42
-  UTC: cause NOT KNOWN, CPU in a normal hour NOT READ. `mt5_reporter.py` 1.13.0, `mt5_compare.py` 1.1.3,
-  `mt5_fill.py` 1.0.0 are F1 and F2 pastes of 16 Dec, not read again since that restart.
-- Task `BBCompareDaily` (02:10 UTC: fill, then comparison): its comparisons arrive (43, 27, 7, now 1 series
-  differing); `fill_daily.txt` itself was never read.
-- Backup: the nightly dump was seen for 19 to 22 Dec (1.4 GB, verified, 14 kept). Off-server copy: the script
-  printed "off-site: NOT CONFIGURED" on 22 Dec; the Windows pull task failed 16 Dec, was run by hand 17 Dec and
-  is NOT READ since. Restore drill: PASSED once (16 Dec), not scheduled.
-- Terminal: 2.42.0 on its box, 4470 checks, 0 FAIL · his T16 paste, 22 Dec 23:48 UTC.
-- v18 (52901228) and v7 (52834417) are DEMO. `C:\MT5_real` is REAL money, its EAs trade alone: his word of 8 Dec
-  (brain `OPEN_ITEMS`). Nothing in this repo sends an order. Acceptance of 5.293: `docs/ACCEPTANCE_5293.md`
-  (READY WITH KNOWN LIMITATIONS). Go-live status: `docs/GO_LIVE_STATUS_2026-12-16.md` (NOT READY).
+- **Trading Terminal** (`/trading-terminal`; read `docs/TRADING_TERMINAL_GUARD.md` FIRST): both switches ON by his
+  own clicks; one account, 52901228, DEMO, the v18 bot's own; his first order was confirmed by the broker on 30 Dec
+  21:37 UTC. `CLAUDE.md` says order sending stays OFF until R6: the law and the box disagree, both are his, touch
+  neither. R1 to R5 and R8 passed 29 Dec; R6 and R7 NOT RUN. Live trading is NOT BUILT.
+- **Every rule that page shows is DISPLAY and UNTESTED** (the Plan, the Setups tab, the indicator named SignalMesh
+  of 5.316). Nothing is connected to Algo, to the strategy gate or to an order; no LLM ever may be.
+- Windows box `VMI3230873`: the Terminal's service v1.0.1 starts by the scheduled task `SignalMesh TT Bridge`
+  (`tt_bridge_core.py` `024bb9ae973f`, served unchanged in U27). The reporter and executor services: last read
+  22 Dec (W1 paste). Both boxes stopped on 30 Dec: why NOT KNOWN.
+- Watchers · his S0 paste, 31 Dec 09:18 UTC: 20 rows, 17 GREEN. RED `candle_freshness` (no GER40 15m candles for
+  5 h; why NOT KNOWN, a closed exchange day is a guess). RED `mt5_outside_witness` (3 of 310 series differ; which:
+  NOT SEEN). AMBER `shared_signal_ids`.
+- Backup · same paste: `brotherbot-20261230-2222.dump` ok, off-server receipt with the same sha256. Restore drill:
+  passed once (16 Dec), not scheduled. Disk 106 of 193 GB free.
+- The box also runs Care (`/srv/care/app`, its own repository and window). The platform only reads it.
+- This repository is PRIVATE and GitHub's checks do not start (its billing message; billing is his). A release is
+  merged on the full local run, by his word.
+- Main Terminal: 2.42.0 on its box · his T16 paste, 22 Dec. NOT updated since (its draft 83).
+- v18 (52901228) and v7 (52834417) are DEMO. `C:\MT5_real` is REAL money, its EAs trade alone (his word, 8 Dec).
+  In this repo only the Trading Terminal can send an order, DEMO only, by his click.
+- **His rule until 6 Jan 2027:** no platform update except read-only blocks, a fix for a fault that stops the
+  system, or a build he orders by name.
 
 ## 5. Open, in this order (all of it, with evidence lines: "OPEN TODAY" in `docs/OPEN_ITEMS.md`)
 
-1. His ruling: `C:\MT5_real` trades real money while the acceptance text says "DEMO ONLY". Nothing was touched.
-2. `candle_freshness` RED (GER40, above): read it again on 28 Dec. `mt5_outside_witness` RED is VIX 1h, 8 bars of 9 Dec (his W3
-   paste): a roll seam by my reading; it leaves the compared range about 30 Dec. No candle is written without
-   his word.
-3. A read-only block for the off-server backup copy (the receipt and the Windows task). Owed by this window.
-4. Disk, each on his word: build cache, the hand-made dumps, keeping rules for `sh_candidates`, `ch_candidates`,
-   `webhook_logs`. Then pinned dependencies (nothing is pinned).
-5. NOT SEEN: a real AI turn; the radar on a weekend (26 and 27 Dec) and on 25 Dec and 1 Jan (no holiday
-   calendar: it will read "not measured"); which series is RED in the outside witness; whether the v7 webhook
-   secret was rotated (the record says both; only the fingerprint block on both boxes decides).
-6. Audit items still open here: MD-03 / RM-02, PF-03, PF-04, PF-05, PINE-01 (part). Platform audit items no longer
-   need an item-by-item ask (his word of 1 Dec); deleting or moving real rows and anything bot-side still do.
-7. Known and not fixed: `tests/test_control_page_5257.py` has one test that fails in a 22-file subset and passes
-   alone and in the full suite; two tests fail on Saturdays. TradingView (Pine) runs to 10 January by his word.
+1. His rulings: `C:\MT5_real` trades real money while the acceptance text says "DEMO ONLY"; order sending ON
+   before R6. Nothing was touched.
+2. Trading Terminal: R6 on a demo account of its own, then R7. NOT SEEN: the SignalMesh indicator on his broker's
+   bars (it is OFF until he ticks it), a real phone, an order from a setup's ticket.
+3. The two RED watchers above; why both boxes stopped on 30 Dec. No candle is written without his word.
+4. Asked or noted, NOT built, each needs his word: Algo ON/OFF per setup (`CLAUDE.md` does not allow it yet);
+   the account inside the main Terminal; his REAL account; the look of his sample picture; softer words on an
+   unfinished ticket. A results counter: he said no.
+5. Disk, each on his word: build cache, the hand-made dumps, keeping rules for `sh_candidates`, `ch_candidates`,
+   `webhook_logs`. Whether the v7 webhook secret was rotated: only the fingerprint block on both boxes decides.
+6. Audit items still open here: MD-03 / RM-02, PF-03, PF-04, PF-05, PINE-01 (part). Platform audit items need no
+   item-by-item ask (his word of 1 Dec); deleting or moving real rows and anything bot-side still do.
+7. Known and not fixed: one test of `tests/test_control_page_5257.py` fails in a 22-file subset and passes in the
+   full suite; two tests fail on Saturdays; `tests/test_honest_words.py` skips itself before 01:30 UTC.
+   TradingView (Pine) runs to 10 January by his word.
 
 ## 6. Block S0 — Linux box `vmi3221804`, READ-ONLY, one physical line
 

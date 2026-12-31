@@ -5899,3 +5899,117 @@ Tried on the stand-in (fake docker and git, the real tree at 5.316, the real Pyt
 - already on 5.316: rebuilds and restarts, same lines. A box on 5.314, the wrong branch, a pull that brings nothing,
   a pull that fails, a build that fails, a Dockerfile without the lock: nothing started (exit not 0, no `done` line).
 - a Python that is not the lock's: `20 of 40 equal | differ:` and the names.
+
+## HIS WORD "Merge 5.316" AND THE MERGE (filed 2026-12-31 06:58 UTC)
+
+Word for word: "Merge 5.316"
+
+- Before: pull request 244 open, draft, head `d132047` (the tested commit), base `claude/quirky-davinci-8wvfxd` at
+  `4239e59`, an ancestor of the head. The test that had skipped itself by the hour (`tests/test_honest_words.py`)
+  was run on the same tree at 06:56 UTC: 6 passed.
+- Merged 2026-12-31 06:56:46 UTC, merge commit `47c0ec4`. The merged tree equals the tested tree: True.
+- **5.316 is NOT on the box.** Block U27 is not handed: it waits for an S0 paste of the same hour (LIVE BEFORE
+  COMMAND). The S0 block was given to him with this answer.
+
+## HIS S0 PASTE OF 31 DEC 2026, 09:18 UTC, AND U27 HANDED (filed 2026-12-31 09:20 UTC)
+
+Word for word:
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-31 09:18:02 UTC
+branch claude/quirky-davinci-8wvfxd  head 4239e59
+app 5.315  sweeper 5.315
+-- 1 the containers --
+app  Up 9 hours (healthy)
+cryptohunter  Up 21 hours
+db  Up 21 hours (healthy)
+redis  Up 21 hours
+stockhunter  Up 21 hours
+sweeper  Up 9 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-31 09:16 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+candle_freshness · RED · 12-31 09:16 UTC · no 15m candles: GER40 5h · retired: US10Y (retired 2026-08-27 20:58 UTC)
+mt5_outside_witness · RED · 12-31 09:16 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 3 of 310 series differ · 310 series (307 MATCH, 3 DIFFERENCES, 0 NOT COMPARED), 264456 bars compared, 264453 identical, MISSING
+watcher rows: 20   GREEN 17   newest run 12-31 09:16 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-31 02:21 | 52834417 | 310 | 3 | 264456 | 0 | 0 | 3 | 0 | AGREE
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261230-2222.dump  bytes 1411798537  ok True  finished 2026-12-30T22:39:22Z  reason
+off-server receipt: file brotherbot-20261230-2222.dump  host VMI3230873  at 2026-12-30T23:20:13Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 106G free of 193G, 46% used
+== S0 done ==
+```
+
+Read back:
+- The box is where U27 expects it: branch `claude/quirky-davinci-8wvfxd`, head `4239e59`, app 5.315, sweeper 5.315.
+  The production branch is at `47c0ec4` (5.316), a fast-forward of the box's head; between the two, no file under
+  `agents/`, no Dockerfile, no lock and no compose file changes.
+- Backup: last night's (`brotherbot-20261230-2222.dump`, ok, off-server receipt with the same sha256). Tonight's is
+  not due before 22:22 UTC. 5.316 has no migration.
+- Watchers 20, GREEN 17. **NEW since the S0 of 30 Dec 23:56: `candle_freshness` RED, "no 15m candles: GER40 5h".**
+  Why: NOT KNOWN from this paste. 31 Dec is a day the German exchange may be closed; that is a guess, not a
+  reading. `mt5_outside_witness` RED, 3 of 310 series differ (2 the night before; 3 bars different, 0 missing, the
+  clock AGREES); which series: NOT SEEN. `shared_signal_ids` AMBER as before. None of the three is touched by 5.316.
+- Traceback 0 / 0 in 24 hours; disk 106G free.
+- **U27 handed** with this answer (09:20 UTC, the same hour as the paste), word for word as filed above.
+
+## HIS U27 PASTE OF 31 DEC 2026 (filed 2026-12-31 10:00 UTC): 5.316 IS ON THE BOX
+
+Word for word (the block's first lines, with its own clock, were not in the paste):
+
+```
+app 5.316  sweeper 5.316  head 47c0ec4
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 21 hours
+db  Up 21 hours (healthy)
+redis  Up 21 hours
+stockhunter  Up 21 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 6
+  the page of 5.316 in this build: the SignalMesh rule True | its legend True | its lines True | its line in the Setups tab True | OFF until switched on True
+  the broker clock: rows the page is given for the last 45 days [[None, 7200]] | accounts whose clock is known: 1 of 1
+  dated contracts: the broker lists 7682 names | of the dollar index and the VIX: DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7 | the Market Watch would name DXY -> DXY_H7 | VIX -> VIX_F7
+  Market Watch groups: the service sent the rules of 31 symbols | 31 of them with a folder of the broker | folders: Bonds CFDs ; Commodities\Energies\Energies Spot ; Commodities\Metals ; Crypto ; Forex\Majors ; Forex\Minors ; Indices\Indices Futures ; Indices\Indices Spot\Major Spot Indices ; Stock CFD's\Nasdaq\24HR NAS
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302 | /trading-terminal/news.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py 024bb9ae973f | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 106G free of 193G, 46% used
+== U27 done == so all done now handsoff is it sir
+```
+
+Read back:
+- **5.316 runs:** app 5.316, sweeper 5.316, head `47c0ec4`; both restarted ("Up 4 minutes"), the other four
+  containers untouched ("Up 21 hours"). When the block ran: NOT SEEN (between 09:20 and 09:58 UTC).
+- Five `True` on the page line. **The broker's clock is known for his account (1 of 1)**, one row `[None, 7200]`:
+  no season change in the last 45 days, the broker is two hours ahead of UTC now. The indicator can give plans there.
+- Both switches ON, unchanged. Commands 6, unchanged since U26. The five hashes unchanged. 40 of 40. Traceback 0 / 0.
+- **NOT SEEN: the indicator on his broker's bars.** It is OFF until he ticks it in the Indicators menu.
+- His words after the paste: "so all done now handsoff is it sir". Read as: is everything done, and is it time for
+  the handoff. Answered yes; section 0 of `docs/HANDOFF_2026-12-30_WINDOW.md` written the same hour.
+
+## HIS WORD OF 31 DEC 2026, AFTER U27: "Merge and write for new window. thanks make good" (filed 2026-12-31 10:15 UTC)
+
+Word for word: "Merge and write for new window. thanks make good"
+
+Read back:
+- **Merge:** the answer to "Shall I merge the records (pull request 245, documents only), sir?". Pull request 245
+  is merged on this word once the full suite has passed on its last commit. No code is in it.
+- **Write for new window:** `docs/START_HERE.md` sections 4 (state) and 5 (open) rewritten to 31 Dec: they had stood
+  at 24 Dec (5.296, "nothing in this repo sends an order", "nothing is pinned", an off-server copy "NOT
+  CONFIGURED"), each of which a later paste had overtaken. Every line there names its paste. Section 0 of
+  `docs/HANDOFF_2026-12-30_WINDOW.md` is the closing state of this window.
+- **Make good:** nothing else is changed. No block is owed to him. The first message for a new window is section 7
+  of `docs/START_HERE.md`, given to him again with the answer.
+

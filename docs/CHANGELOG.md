@@ -1,6 +1,9 @@
 ## 5.316 — TRADING TERMINAL, the page: ONE INDICATOR NAMED "SIGNALMESH" (a with-trend pullback shown as a LIMIT plan; rule `signalmesh-pb-v1`) (31 Dec 2026)
 
-**DRAFT on pull request 244. Not merged (the word is "merge"), not on the box (a fresh S0, then block U27).** Asked by
+**Merged on his word ("Merge 5.316") on 31 Dec 2026, 06:56 UTC (pull request 244, merge `47c0ec4`; the merged tree is
+the tested tree). On the box by block U27, run after his S0 of 31 Dec 09:18 UTC and pasted before 09:58 UTC (app
+5.316, sweeper 5.316, head `47c0ec4`; `accounts whose clock is known: 1 of 1`). The indicator on his broker's bars:
+NOT SEEN (it is OFF until he switches it on).** Asked by
 Shyam on 31 Dec 2026, word for word in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`: "No need build counter if possible
 you can build smc indicator because we have this counter indicator for main app report so if you really intelegent
 then you should read all apps and main terminal indicator performance then make new one indicator with only
@@ -111,7 +114,8 @@ and not advice. It reads no news and no spread. It gives no plan on M1, M5, H4, 
   preview. 0 console errors. **NOT tried: his broker's bars, a real phone, a real order from its ticket.**
 - The whole suite, one process, the Python of the lock: **3944 passed, 51 skipped, 0 failed (694 s)**, 31 Dec 00:46 to
   00:57 UTC. One skip more than the run of 5.315: `tests/test_honest_words.py` skips itself in the first 90 minutes of
-  the UTC day ("too few closed 15m bars today to build the case"). It was NOT RUN here; it reads no file of this change.
+  the UTC day ("too few closed 15m bars today to build the case"). It was NOT RUN in that run; run by itself on the
+  same tree at 06:56 UTC, before the merge: 6 passed.
 
 ## 5.315 — TRADING TERMINAL, the page only: A SETUP FOR EVERY STUDY (entry, state, SL, TP) · the ZigZag says what is confirmed · the three ATR multiples per symbol (30 Dec 2026)
 
