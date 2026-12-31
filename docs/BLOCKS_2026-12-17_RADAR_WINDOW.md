@@ -5768,3 +5768,41 @@ Read back:
 - **U26 HANDED against this paste, at 2026-12-30 23:57 UTC** (the same hour). GitHub's `claude/quirky-davinci-8wvfxd` is at
   `4239e59` with `VERSION = "5.315"`; `154154a` is its ancestor (a fast-forward pull); between the two heads no file
   under `agents/`, `app/models`, `app/services`, `app/routers`, no `requirements.lock`, no `Dockerfile` changed.
+
+### His U26 paste (filed 2026-12-31 00:05 UTC) — WORD FOR WORD. 5.315 IS ON THE BOX.
+
+```
+app 5.315  sweeper 5.315  head 4239e59
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 12 hours
+db  Up 12 hours (healthy)
+redis  Up 12 hours
+stockhunter  Up 12 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 6
+  the page of 5.315 in this build: the Setups tab True | one rule for the four studies True | the walk True | the forming leg of the ZigZag True | multiples per symbol True
+  dated contracts: the broker lists 7682 names | of the dollar index and the VIX: DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7 | the Market Watch would name DXY -> DXY_H7 | VIX -> VIX_F7
+  Market Watch groups: the service sent the rules of 31 symbols | 31 of them with a folder of the broker | folders: Bonds CFDs ; Commodities\Energies\Energies Spot ; Commodities\Metals ; Crypto ; Forex\Majors ; Forex\Minors ; Indices\Indices Futures ; Indices\Indices Spot\Major Spot Indices ; Stock CFD's\Nasdaq\24HR NAS
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302 | /trading-terminal/news.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py 024bb9ae973f | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 107G free of 193G, 45% used
+== U26 done ==
+```
+
+Read back:
+- **`app 5.315  sweeper 5.315  head 4239e59`**: the box runs 5.315. The page line reads five `True`.
+- The paste starts at that line: the block's first lines (its own clock, `running app ...`, the pull, the two
+  builds) are NOT in it. So WHEN it ran is not read from the box: after his S0 of 23:56 UTC on 30 Dec and before
+  this was filed. `app` and `sweeper` up 4 minutes, the other four untouched (up 12 hours).
+- Both switches ON as he left them. One service, one account. **Commands 6; U25's paste said 5.** One more order
+  was stored by the page between the two pastes; which one and how it ended: NOT examined, NOT SEEN.
+- The five files for the Windows box keep their hashes (`tt-bridge-core.py 024bb9ae973f`). 40 of 40 packages equal
+  the lock. Traceback lines 0 and 0 since the restart. Disk 107G free.
+- What the block hides: the folders line is cut at 520 characters; Tracebacks of the last 6 minutes only.
+- NOT SEEN: the page of 5.315 in his browser, on his MetaTrader's bars.

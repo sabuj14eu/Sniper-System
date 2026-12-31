@@ -1,7 +1,8 @@
 ## 5.315 — TRADING TERMINAL, the page only: A SETUP FOR EVERY STUDY (entry, state, SL, TP) · the ZigZag says what is confirmed · the three ATR multiples per symbol (30 Dec 2026)
 
-**Merged on his word ("Merge 5.315") on 30 Dec 2026, 23:52 UTC (pull request 243, merge `4239e59`). NOT on the box:
-block U26 waits for an S0 paste of the same hour.** Asked by Shyam on 30 Dec 2026, word for word in
+**Merged on his word ("Merge 5.315") on 30 Dec 2026, 23:52 UTC (pull request 243, merge `4239e59`). On the box by
+block U26, run after his S0 of 30 Dec 23:56 UTC and pasted before 2026-12-31 00:05 UTC (app 5.315, sweeper 5.315, head
+`4239e59`). The page in his browser: NOT SEEN.** Asked by Shyam on 30 Dec 2026, word for word in
 `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`: "All those indicator when select then should show entry (Valid, waiting,)
 sl, tp sir other wishe this will nothing help me also need zigzag line confirmation every line try to advance if
 possible" and, with his S0 paste of 22:18 UTC, "I think rule should different as different asset is it sir."
