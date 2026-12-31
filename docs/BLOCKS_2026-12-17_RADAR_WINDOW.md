@@ -6653,8 +6653,9 @@ Read back, and what was found by READING the main Terminal's repository (`DESKTO
 - So it CAN be added without calculating anything a second time: the browser reads those two doors for the chart's
   asset and timeframe. What would have to be written here is the SHOWING (the main Terminal's own is about 870 lines:
   `patterns.ts` 392, `PatternReport.tsx` 239, `smc.ts` 237).
-- Limits found: the studies are made from SignalMesh's stored CLOSED bars, not from this broker's live bars (for
-  crypto the stored bars come from Binance, so their levels are NOT this broker's prices); Smart Money exists on 5m and
+- Limits found: the studies are made from SignalMesh's stored CLOSED bars, not from this broker's live bars (the
+  answer names the source of its candles; for which assets that source is another market than this broker was NOT
+  checked, and a first draft of this line said "Binance for crypto" without a witness: withdrawn); Smart Money exists on 5m and
   above only; Strategy 6 and 7 exist for US100 / US30 / US500 only; the times are UTC and the chart here runs on the
   broker's clock; every study is display only and by the Guard never goes into a ticket, Algo or an order.
 - What the Trading Terminal draws by itself today (its own code, on the broker's bars): structure (HH/HL/LH/LL, BOS /
