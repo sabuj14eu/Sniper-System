@@ -673,40 +673,6 @@ def test_page_the_side_panel_is_on_the_page_and_every_part_it_names_exists():
     assert "STALE" in side                                                    # an old book says so
 
 
-# ---------------------------------------------------------------- the SignalMesh tab: links, never a second copy
-
-SM_LINKS = {"sm-radar": "/early-move", "sm-outlook": "/market-outlook", "sm-news": "/news",
-            "sm-decision": "/terminal/", "sm-toolbox": "/terminal/", "sm-ai": "/terminal/"}
-
-
-def test_the_signalmesh_tab_is_six_links_that_open_a_new_tab_and_nothing_is_read_a_second_time():
-    """His word, 31 Dec 2026: "just link show here is good idea sir? So no need to make double anything is it?" """
-    import re
-    html = (TT / "terminal.html").read_text(encoding="utf-8")
-    part = html[html.index('<div class="sd-body hide" id="sd-sm">'):html.index("</aside>", html.index('id="sd-sm"'))]
-    found = dict(re.findall(r'<a class="sm-l" id="([a-z-]+)" href="([^"]+)" target="_blank" rel="noopener">', part))
-    assert found == SM_LINKS and part.count("<a ") == 6                       # six links, each in a new tab, and no other
-    assert "<script" not in part and "<iframe" not in part and "<form" not in part and "<button" not in part
-    side = _src("_tt_side.js")
-    assert "['sm', 'SignalMesh']" in side and "$('sd-sm').classList.toggle('hide', SD.tab !== 'sm')" in side
-    for name in sorted(p.name for p in TT.glob("_tt_*.js")):                  # no script of the page fetches one of them
-        text = _src(name)
-        for path in ("/early-move", "/market-outlook", "/api/terminal", "getJSON('/news"):
-            assert path not in text, (name, path)
-    # the address of the main Terminal is the one the platform's own menu and this page's older link use
-    assert "('terminal','/terminal/'," in (ROOT / "app" / "templates" / "dash" / "_base.html").read_text(encoding="utf-8")
-    assert 'the symbol and the part are chosen there, not from here' in part  # what a link cannot do is said on the page
-
-
-def test_every_platform_page_the_tab_links_to_exists_for_a_signed_in_user_and_the_page_carries_the_tab(tt, admin_client, user_client):
-    from app.main import app
-    from fastapi.testclient import TestClient
-
-    for path in sorted({v for v in SM_LINKS.values() if v != "/terminal/"}):   # `/terminal/` is another container's, behind the web server
-        assert admin_client.get(path).status_code == 200, path
-        assert user_client.get(path).status_code == 200, path
-        assert TestClient(app).get(path, follow_redirects=False).status_code in (302, 303, 401), path
-    page = admin_client.get(PREFIX)
-    assert page.status_code == 200
-    for ident, href in SM_LINKS.items():
-        assert f'id="{ident}" href="{href}" target="_blank" rel="noopener"' in page.text, ident
+# The SignalMesh tab of 5.317 was six links and two tests here held it to "links only, nothing read". On his word of the
+# same day ("So this not possible to show here? you have permittion take data from terminl window or platform") 5.318
+# shows three of the parts; what holds the tab now is tests/test_tt_signalmesh_tab_5318.py.

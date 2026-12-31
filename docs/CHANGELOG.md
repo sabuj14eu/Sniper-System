@@ -1,3 +1,62 @@
+## 5.318 — TRADING TERMINAL: the SignalMesh tab SHOWS Asset Radar, Market Outlook and Decision for the chart's symbol (31 Dec 2026)
+
+**A DRAFT when this was written (31 Dec 2026, 22:05 UTC): not merged, not on any box.** Asked by Shyam the same day,
+after he saw the tab of links of 5.317 on his page; he pasted its text and wrote, word for word: "So this not
+possible to show here? you have permittion take data from terminl window or platform". Read as: show these parts
+inside the Trading Terminal, and his leave to read the main Terminal's and the platform's data for it. The reading is
+his to confirm or take back at the merge.
+
+**No schema change. No migration.** No table, no column, no row. No file of the Windows service changes
+(`tt_bridge_core.py` stays v1.1.0, `c37851c3f8f9`). No Python of the platform changes: this release is one page script,
+its markup and their tests.
+
+### 1. What was found before anything was written
+- The three parts he named that have an answer for ONE symbol (Asset Radar, Market Outlook, Decision) are made by the
+  main Terminal's data service from the platform's `/api/v1` answers and served at `/terminal/api/terminal/early-move`,
+  `/outlook?symbol=`, `/decision?symbol=`, with the same SignalMesh login (its code, branch of 2.42.0, read here; a
+  copy of that service was run on a test stand and asked).
+- So the Trading Terminal's page, which is on the same site with the same login, can READ those three answers. Nothing
+  has to be calculated a second time, and nothing in the main Terminal's repository has to change.
+
+### 2. What changed
+- **The SignalMesh tab of the side panel** now has three parts under each other, for the platform's name of the
+  chart's symbol (`asset` of `news.json`: the chart says `XAUUSD`, the platform says `GOLD`):
+  **Asset Radar** (the attention rows, the chart's asset marked), **Market Outlook** (the three questions from closed
+  daily candles and its counted record), **Decision** (the plan state, why, each side, the gates, the context).
+  Every state, word, level and sentence is the answer's own. `app/templates/dash/tt/_tt_side.js`, `terminal.html`.
+- **Six links stay** (three are now the small "open the page" of each part; News, Toolbox, Ask AI are link cards).
+- **The rules that keep it true** (each has a test):
+  - nothing is asked while the tab is not on the screen; one read a minute while it is; GET only;
+  - an answer that did not come reads **NOT READ** with the reason, and the older answer is REMOVED, never left standing;
+  - an answer for another symbol is NOT SHOWN; a radar that is not LIVE lists nothing; an asset that is not on the radar
+    is not called quiet; a desk that was not read is not "no setup"; UNKNOWN is not a direction;
+  - after 3 minutes without a new read the three parts are dimmed and the heading says STALE; each part prints the
+    time its own answer carries;
+  - the levels of a READY plan are printed with "on SignalMesh's candles, not on this broker's prices" and are NOT put
+    into the ticket. **Nothing of the tab is read by the ticket, by Algo or by any code that can send an order**, and the
+    platform's own Python still asks the main Terminal nothing: the read is the browser's, with the user's own login.
+
+### 3. NOT built, and why
+- **Toolbox:** sixteen tabs of the main Terminal (Market Outlook is one of them and is now shown). The rest stay a link.
+- **Ask AI:** stays a link. It can be built (the platform's own `/ai/ask.json` answers it), but it would put an AI
+  chat on the page where orders are sent, and it spends his model's daily calls. Not done without his word by name.
+- **News:** stays a link to `/news`.
+
+### 4. Checked, and NOT SEEN
+- On a test stand: the real page in a browser, a real copy of the main Terminal's data service (2.42.0 code, its own
+  RECORDED answers, the SignalMesh-login check ON: 401 without the login, answers with it). The three parts printed
+  its answers; with the service stopped, and with a 404, each part read NOT READ; no page error; nothing was asked
+  before the tab was opened or while another tab was shown.
+- `tests/test_tt_signalmesh_tab_5318.py`, 24 tests, on the answers that stand gave
+  (`tests/fixtures/tt_sm_5318_main_terminal_answers.json`). Two tests of 5.317 that held the tab to "links only" are
+  retired, with the reason written where they stood.
+- Full suite, one process, a clean Python holding exactly the locked packages (3.13; the image is 3.12), ended
+  31 Dec 2026 22:18 UTC: **4016 passed, 0 failed, 50 skipped.**
+- **NOT SEEN:** the tab on his box. That the web server there gives `/terminal/api/terminal/...` to the main Terminal
+  is read from its code and from the handoff, not seen: block U29 asks that address once without a login and prints
+  the number. Which version of the main Terminal runs on its box today: NOT SEEN (2.42.0 is what the record says).
+  A real answer of the market in the tab: NOT SEEN (the stand's answers are recorded ones).
+
 ## 5.317 — TRADING TERMINAL: THE CHART MOVES WITH THE PRICE (it stood still for 2 to 4 seconds and then jumped); a side panel with prices, depth of market and calendar (31 Dec 2026)
 
 **Merged on his word ("Yes Merge and give update box command") on 31 Dec 2026, 21:29 UTC (pull request 246, merge

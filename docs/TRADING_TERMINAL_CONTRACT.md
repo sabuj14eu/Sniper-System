@@ -211,6 +211,14 @@ win_rate, profit_factor, net}]}` (`label` = the Evidence Law's word for this n; 
 
 `GET /trading-terminal/strategies.json` → `{strategies: [STRATEGY], accounts: [{id, label, mode}], note}`
 
+**5.318 — three reads that are NOT this module's.** While its SignalMesh tab is on the screen the page's browser asks
+the MAIN TERMINAL (another container, another repository), same site and same login, GET only, once a minute:
+`/terminal/api/terminal/early-move`, `/terminal/api/terminal/outlook?symbol=<asset>`,
+`/terminal/api/terminal/decision?symbol=<asset>`, where `<asset>` is `news.json`'s `asset`. The answers are printed
+and nothing else: no value of them reaches a ticket, a check, Algo or an order, and no Python of this module asks
+the main Terminal anything. A failed read is NOT READ and removes the older answer. The shape of those answers is
+the main Terminal's to change; a shape the page does not know is NOT SHOWN.
+
 ### 3.2 Orders
 
 `POST /trading-terminal/order/preview` and `POST /trading-terminal/order`, body:
