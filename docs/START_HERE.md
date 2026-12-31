@@ -100,10 +100,10 @@ and you correct this page in the same commit.
 - Windows box `VMI3230873`: the Terminal's service v1.1.0 starts by the scheduled task `SignalMesh TT Bridge`
   (`tt_bridge_core.py` `c37851c3f8f9`; the old file is kept beside it). The reporter and executor services: last read
   22 Dec (W1 paste). Both boxes stopped on 30 Dec: why NOT KNOWN.
-- Watchers · his S0 paste, 31 Dec 09:18 UTC: 20 rows, 17 GREEN. RED `candle_freshness` (no GER40 15m candles for
+- Watchers · his S0 paste, 31 Dec 23:21 UTC: 20 rows, 17 GREEN. RED `candle_freshness` (no GER40 15m candles for
   5 h; why NOT KNOWN, a closed exchange day is a guess). RED `mt5_outside_witness` (3 of 310 series differ; which:
   NOT SEEN). AMBER `shared_signal_ids`.
-- Backup · same paste: `brotherbot-20261230-2222.dump` ok, off-server receipt with the same sha256. Restore drill:
+- Backup · same paste: `brotherbot-20261231-2222.dump` ok, off-server receipt with the same sha256. Restore drill:
   passed once (16 Dec), not scheduled. Disk 106 of 193 GB free.
 - The box also runs Care (`/srv/care/app`, its own repository and window). The platform only reads it.
 - This repository is PRIVATE and GitHub's checks do not start (its billing message; billing is his). A release is

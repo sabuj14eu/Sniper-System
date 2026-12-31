@@ -6578,3 +6578,59 @@ the door line is a number only.
 ```bash
 cd /srv/brotherbot && echo "== U30: update the box to 5.319 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed; NO table and NO row is touched; NO file for the Windows box changes; NO Python of the platform changes; new on the Account Manager page: three fields to connect an account, and its steps shown after Connect) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.318" ] || [ "$v" = "5.319" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.319"' app/version.py && grep -qF 'pip install --no-cache-dir --require-hashes -r requirements.lock' Dockerfile && echo "requirements.lock: $(grep -c '==' requirements.lock) packages at one version each; the image installs these and no other" && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 10 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| an update changes neither: each stands as it was last clicked")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar())\n    import os, app as A\n    d = os.path.join(os.path.dirname(A.__file__), "templates", "dash", "tt")\n    def has(name, text):\n        try:\n            return text in open(os.path.join(d, name), encoding="utf-8").read()\n        except Exception as e:\n            return type(e).__name__\n    print("  the pages of 5.319 in this build: the steps after Connect", has("accounts.html", "function connectSteps(a)"), "| the way from the account chooser to the form", has("_tt_panels.js", "/accounts#connect"), "| the SignalMesh tab that reads the main Terminal", has("_tt_side.js", "function smLoad(force)"), "| its three boxes on the page", has("terminal.html", "sm-decision-box"), "| the live end of the chart", has("_tt_chart.js", "function liveApply(d)"), "| the side panel", has("_tt_side.js", "function sideInit()"), "| the SignalMesh rule still there", has("_tt_indicators.js", "signalmesh: function (b, tfSec, off)"))\n    from app.services.tt import live\n    from app.models.tt import TTLive\n    print("  the chart\'s small messages: the pace the service is told", live.TICK_S, "s | a small message counts as live for", live.LIVE_FRESH_S, "s | rows in tt_live:", db.query(func.count(TTLive.account_id)).scalar(), "(a row is written only while a browser has a chart open AND the Windows service is 1.1.0; until then the chart moves about once a second, by the state message)")\n    from datetime import datetime, timezone\n    from app.services.tt import news\n    accs = db.query(TTAccount).all()\n    print("  the broker clock: rows the page is given for the last 45 days", news.clock_offsets(datetime.now(timezone.utc)), "| accounts whose clock is known:", sum(1 for a in accs if news.clock_known(a)), "of", len(accs))\n    from app.services.tt import watch\n    from app.models.tt import TTState\n    every = set()\n    for s in db.query(TTState).all():\n        every |= set(str(x) for x in (s.all_symbols or []))\n    near = sorted(x for x in every if x.upper().startswith(("DXY", "VIX", "USDX")))\n    print("  dated contracts: the broker lists", len(every), "names | of the dollar index and the VIX:", " ".join(near) if near else "none (or the service has not sent its list since its last login)", "| the Market Watch would name DXY ->", watch.broker_name("DXY", every), "| VIX ->", watch.broker_name("VIX", every))\n    sp = {}\n    for s in db.query(TTState).all():\n        sp.update(s.symbols or {})\n    fold = sorted(set(str(v.get("path") or "").rpartition(chr(92))[0] for v in sp.values() if isinstance(v, dict)) - {""})\n    print("  Market Watch groups: the service sent the rules of", len(sp), "symbols |", sum(1 for v in sp.values() if isinstance(v, dict) and v.get("path")), "of them with a folder of the broker | folders:", " ; ".join(fold) if fold else "none")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json", "/trading-terminal/news.json", "/trading-terminal/live.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nfrom importlib import metadata\nlock, err = {}, ""\ntry:\n    for l in open("/srv/brotherbot/requirements.lock", encoding="utf-8"):\n        if "==" in l and l[:1].isalnum():\n            n, v = l.split()[0].split("==")\n            lock[n] = v\nexcept Exception as e:\n    err = type(e).__name__\nbad = []\nfor n, v in sorted(lock.items()):\n    try:\n        h = metadata.version(n)\n    except Exception:\n        h = "NOT INSTALLED"\n    if h != v:\n        bad.append(n + " " + h + " (lock " + v + ")")\nprint("  packages of this build against requirements.lock:", ("the lock could not be read: " + err) if not lock else str(len(lock) - len(bad)) + " of " + str(len(lock)) + " equal", "| differ: " + ", ".join(bad)[:260] if bad else "| none differs" if lock else "", "| running: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-520 | tail -n 30 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "the main Terminal's data door, asked from this box WITHOUT a login (401 = it is there and wants the login; anything else = read it before believing the tab): $(curl -s -o /dev/null -m 15 -w '%{http_code}' https://app.signalmesh.dev/terminal/api/terminal/early-move < /dev/null 2>/dev/null)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U30 done ==" ; }
 ```
+
+## HIS S0 PASTE OF 31 DEC 2026, 23:21 UTC: TONIGHT'S BACKUP ENDED OK (filed 2026-12-31 23:29 UTC)
+
+Word for word:
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-31 23:21:18 UTC
+branch claude/quirky-davinci-8wvfxd  head 073d418
+app 5.318  sweeper 5.318
+-- 1 the containers --
+app  Up 50 minutes (healthy)
+cryptohunter  Up 35 hours
+db  Up 35 hours (healthy)
+redis  Up 35 hours
+stockhunter  Up 35 hours
+sweeper  Up 50 minutes
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-31 23:19 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+candle_freshness · RED · 12-31 23:19 UTC · no 15m candles: GER40 5h · retired: US10Y (retired 2026-08-27 20:58 UTC)
+mt5_outside_witness · RED · 12-31 23:19 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 3 of 310 series differ · 310 series (307 MATCH, 3 DIFFERENCES, 0 NOT COMPARED), 264456 bars compared, 264453 identical, MISSING
+watcher rows: 20   GREEN 17   newest run 12-31 23:19 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-31 02:21 | 52834417 | 310 | 3 | 264456 | 0 | 0 | 3 | 0 | AGREE
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261231-2222.dump  bytes 1430581997  ok True  finished 2026-12-31T22:41:55Z  reason
+off-server receipt: file brotherbot-20261231-2222.dump  host VMI3230873  at 2026-12-31T23:20:13Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 106G free of 193G, 46% used
+== S0 done ==
+```
+
+Read back:
+- **Tonight's backup: `brotherbot-20261231-2222.dump`, `ok True`, finished 22:41:55 UTC, 1,430,581,997 bytes** (last
+  night 1,411,798,537). The restart of U29 was 50 minutes before 23:21, so at about 22:31: INSIDE the backup's run
+  (22:22 to 22:41). The backup ended ok all the same. "ok" is the backup's own record; a restore of this file was
+  not tried.
+- **The off-server receipt names the same file, same sha256, at 23:20:13 UTC.** This closes "backup of 31 Dec NOT
+  SEEN".
+- **`sweep_cadence` is GREEN again** (it is not in the list; 17 of 20 GREEN, as at 21:32). The AMBER of 22:21 was one
+  sweep of 183 s, 36 minutes after a restart; why that one was slow stays NOT KNOWN.
+- The three rows that are not GREEN are the three of 21:32, word for word. App and sweeper 5.318, head `073d418`,
+  Traceback 0 / 0, disk 106G free.
+- It is NOT an S0 for U30: 5.319 is a draft, and U30 waits for his "merge" and an S0 of that hour.
+
+## THE FULL SUITE FOR 5.319 (filed 2026-12-31 23:29 UTC)
+
+One `pytest -q` process, a clean Python holding exactly `requirements.lock`, after `rm -f .env test_brotherbot.db`,
+ended 31 Dec 2026 23:29 UTC: **4038 passed, 0 failed, 50 skipped** (616 s). Run on the tree committed as `76fc6a5`;
+nothing in the tree changed while it ran (his S0 paste above was filed after it ended). 4016 of 5.318 plus the 22 of
+`tests/test_tt_connect_5319.py`.

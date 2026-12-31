@@ -1,6 +1,7 @@
 ## 5.319 — TRADING TERMINAL: connecting a new account is made easy (three fields, and the steps shown) (31 Dec 2026)
 
-**A DRAFT: not merged, on no box.** Asked by Shyam on 31 Dec 2026, word for word: "Also need to make easy way new
+**A DRAFT: not merged, on no box. Full suite, one process, clean Python with exactly the locked packages, ended 31 Dec
+2026 23:29 UTC: 4038 passed, 0 failed, 50 skipped.** Asked by Shyam on 31 Dec 2026, word for word: "Also need to make easy way new
 account connect." He was asked twice which step was hard and answered "so now go for next", so the way was TRIED
 before anything was built: the real page in a browser and the real service (`tt_bridge.py run`, v1.1.0) against the
 repository's made-up MetaTrader, on a stand. **The way already worked:** two accounts were connected through the form
