@@ -156,6 +156,8 @@
   .sd-h { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--dim); margin: 12px 0 5px; padding-top: 8px; border-top: 1px solid var(--line2); }
   #sd-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
   .sd-px { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .sm-l { display: block; padding: 9px 10px; margin-bottom: 6px; border: 1px solid var(--line2); border-radius: 6px; text-decoration: none; color: var(--text); }
+  .sm-l:hover, .sm-l:focus-visible { border-color: var(--blue); } .sm-l b { display: block; font-size: 12.5px; } .sm-l span { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; }
   .sd-px button { height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; }
   .sd-px button span { font-size: 10.5px; color: var(--dim); } .sd-px button b { font-size: 17px; font-variant-numeric: tabular-nums; }
   #sd-sell { border-color: rgba(239,83,80,.55); } #sd-sell b { color: var(--down); } #sd-buy { border-color: rgba(38,166,154,.55); } #sd-buy b { color: var(--up); }
@@ -457,7 +459,7 @@
     </div>
     <div class="tk-foot"><button type="button" id="tk-submit" class="submit" disabled>—</button></div>
   </aside>
-  <aside id="side" aria-label="Symbol panel: prices, depth of market, calendar">
+  <aside id="side" aria-label="Symbol panel: prices, depth of market, calendar, links to SignalMesh pages">
     <div class="ph"><span id="side-tabs" role="tablist"></span><button type="button" class="mini" id="side-x" aria-label="hide the side panel">✕</button></div>
     <div class="sd-body" id="sd-sym">
       <div id="sd-name">—</div>
@@ -470,6 +472,19 @@
     </div>
     <div class="sd-body hide" id="sd-dom"><div id="sd-book-full" class="book"></div><div id="sd-book-full-note" class="fine" style="margin-top:6px"></div></div>
     <div class="sd-body hide" id="sd-cal"><div id="sd-cal-full"></div></div>
+    {# 5.317: LINKS, nothing else. These pages exist once, in the platform and in the main Terminal; nothing of them is
+       read, computed or drawn a second time here. A link opens the page as it is: it cannot choose the symbol there. #}
+    <div class="sd-body hide" id="sd-sm">
+      <div class="fine" style="margin-bottom:8px">SignalMesh pages. Each opens in a new tab; nothing of them is copied here.</div>
+      <a class="sm-l" id="sm-radar" href="/early-move" target="_blank" rel="noopener"><b>🛰 Asset Radar</b><span>Which market is getting ready to move. Attention only, not a signal.</span></a>
+      <a class="sm-l" id="sm-outlook" href="/market-outlook" target="_blank" rel="noopener"><b>🧭 Market Outlook</b><span>Three questions, from closed daily candles.</span></a>
+      <a class="sm-l" id="sm-news" href="/news" target="_blank" rel="noopener"><b>📰 News</b><span>Geopolitical headlines, classified by word match. Evidence and context only.</span></a>
+      <div class="sd-h">In the main Terminal</div>
+      <a class="sm-l" id="sm-decision" href="/terminal/" target="_blank" rel="noopener"><b>◨ Decision</b><span>The engine’s decision for a symbol.</span></a>
+      <a class="sm-l" id="sm-toolbox" href="/terminal/" target="_blank" rel="noopener"><b>⬓ Toolbox</b><span>Its tabs at the bottom; the button “Outlook” there opens Market Outlook.</span></a>
+      <a class="sm-l" id="sm-ai" href="/terminal/" target="_blank" rel="noopener"><b>✦ Ask AI</b><span>A question about the chart. It trades nothing.</span></a>
+      <div class="fine" style="margin-top:8px">These three are parts of ONE page. The link opens the main Terminal as you left it: the symbol and the part are chosen there, not from here.</div>
+    </div>
   </aside>
 </div>
 

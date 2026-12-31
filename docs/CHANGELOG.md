@@ -63,8 +63,17 @@ slow link adds its own wait on top; that part is NOT SEEN.
   Previous and impact bars. *DoM* — the whole book. *Calendar* — every stored event. Display only: it sends
   nothing. It hides behind the ticket and on a phone (the phone keeps its four views). The depth of market is asked
   of the service only while the panel is open; an old book says STALE; a terminal that gives none says so.
-- **NOT BUILT:** the News tab of his picture. The platform has no source of headlines; a calendar is not news, and
-  an empty tab named News would be a false one. Which feed, if any, is his choice.
+- **Links, not copies (his word of 31 Dec, later the same day: "From signalmash bring this ASSET RADAR , Outlook,
+  ◨ Decision ⬓ Toolbox and Decision ✦ Ask AI just link show here is good idea sir? So no need to make double
+  anything is it?"):** a fourth tab of the panel, *SignalMesh*, holds six links and nothing else. Asset Radar
+  (`/early-move`), Market Outlook (`/market-outlook`) and News (`/news`) are pages of this platform; Decision,
+  Toolbox and Ask AI are three parts of ONE page, the main Terminal (`/terminal/`). Each opens in a new tab. Nothing
+  of them is read, computed or drawn a second time. **What a link cannot do:** choose the symbol or the part in the
+  main Terminal. That page reads nothing from a link (read in its code at 2.42.0 and in its draft 2.43.0); it opens
+  as he left it. To open it on the chart's symbol needs a change in ITS repository, which is another window's.
+- **A false sentence of this window, corrected:** the first answer and the first form of this entry said "the
+  platform has no source of headlines". It has one: `app/services/geo_news.py`, shown on `/news` (5.58). The News
+  tab of his picture is therefore NOT a missing feed; it is a link in the tab above, and no second news list is built.
 
 ### 3. Measured after (same stand, same counting)
 - **The real service code 1.1.0 on the repository's MADE-UP broker (price changing ten times a second), M15:** the
@@ -90,7 +99,8 @@ slow link adds its own wait on top; that part is NOT SEEN.
   something to measure. A real quote stream is irregular: a quiet market moves the candle only when the price moves.
 
 ### 5. Tests
-`tests/test_tt_live_5317.py`, 47 tests: the door and the route (stored only for the open chart; no command, no
+`tests/test_tt_live_5317.py`, 49 tests (the last two: the links tab holds six links and no script of the page reads
+one of those pages; each platform page it names answers a signed-in user): the door and the route (stored only for the open chart; no command, no
 LIVE; another service, another credential, a disconnected account, a row that is not a bar; an old tick is not
 served as live; the book only while asked for; the owner only; the switch), the service's worker on the made-up
 broker with a made-up clock (three small messages between two states; none without a pace, a chart, a link, a bar

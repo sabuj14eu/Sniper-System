@@ -6032,12 +6032,36 @@ Read back:
   real service code 1.1.0 on the made-up broker: once in 0.25 s (longest 0.74 s in 60 s), no whole-series redraw.
   With the service as it runs on his box today (1.0.1): about once in 1.25 s.
 - **"Fable style best terminal" with the pictures:** read as: make the Terminal look and work like the pictures.
-  Built of it: a side panel with prices, depth of market and calendar. NOT built: the News tab (the platform has no
-  source of headlines; which feed is his choice), a new-order form inside the panel (the ticket stays the one place
+  Built of it: a side panel with prices, depth of market and calendar. NOT built: a News list of its own (**corrected 21:10 UTC: this
+  line said "the platform has no source of headlines"; that was FALSE, the platform has `/news`; see the entry below**),
+  a new-order form inside the panel (the ticket stays the one place
   an order is made; the panel's Sell and Buy open it). The reading is his to correct.
 - **No block was handed with the answer but S0** (read-only). U28 and W-TT23 are filed below, NOT handed: 5.317 is a
   draft, there is no merge word, and no paste of the same hour.
 - This window subscribed to nothing and scheduled nothing.
+
+## HIS WORD OF 31 DEC 2026, AFTER THE DRAFT: "just link show here is good idea sir?" (filed 2026-12-31 21:10 UTC)
+
+Word for word: "From signalmash bring this ASSET RADAR , Outlook, ◨ Decision
+⬓ Toolbox and Decision
+✦ Ask AI just link show here is good idea sir? So no need to make double anything is it? Please do not make error and false sir. if you found any problem then solve please."
+
+Read back:
+- **Where the five are (read in the code, not on a box):** all five are on the top bar of the main Terminal
+  (`DESKTOPINTERFACE`, branch of 2.42.0: the Asset Radar row, the buttons "Outlook", "◨ Decision", "⬓ Toolbox",
+  and the tab "✦ Ask AI"). Asset Radar and Market Outlook are also pages of this platform (`/early-move`,
+  `/market-outlook`). Decision, Toolbox and Ask AI exist in the main Terminal only.
+- **"just link ... no need to make double":** yes. Built into the draft 5.317: a tab "SignalMesh" in the side
+  panel with six links (Asset Radar, Market Outlook, News, Decision, Toolbox, Ask AI), each in a new tab. Nothing
+  is read or computed twice.
+- **The limit, said to him:** the main Terminal reads nothing from a link, so the three links to it open it as he
+  left it; they cannot open it on the Trading Terminal's symbol or on one part. That needs a change in the main
+  Terminal's repository (another window; NOT done).
+- **"if you found any problem then solve":** one found, this window's own. It had written "the platform has no
+  source of headlines". FALSE: `app/services/geo_news.py` and the page `/news` exist since 5.58 (the test run's own
+  log showed the two publishers' addresses being asked). Corrected in the CHANGELOG, in the pull request and in the
+  line above; News is now a link in the same tab. No other fault was found in the draft by this reading.
+- No block was handed. Nothing is merged.
 
 ## BLOCK U28 — WRITES (filed 2026-12-31 20:29 UTC; for 5.317; NOT handed: 5.317 is a draft, there is no merge word, and no S0 of the same hour)
 

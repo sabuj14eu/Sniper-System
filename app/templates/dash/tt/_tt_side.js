@@ -5,11 +5,11 @@
   // BROKER'S book as the service read it (live.json, `book=1`); a level is never estimated and an old book is dimmed
   // with its age. The calendar is the platform's own table, as in the news circles; a value the feed did not carry
   // is a dash, and when the calendar holds nothing after now, what is coming reads UNKNOWN (Freshness Law).
-  var SD = {tab: UI.sideTab === 'dom' || UI.sideTab === 'cal' ? UI.sideTab : 'sym', built: false, sig: ''};
+  var SD = {tab: UI.sideTab === 'dom' || UI.sideTab === 'cal' || UI.sideTab === 'sm' ? UI.sideTab : 'sym', built: false, sig: ''};
   function sideShown() { return UI.side !== false && wide.matches && !$('side').classList.contains('hide'); }
   function sideInit() {
     var tabs = $('side-tabs');
-    [['sym', 'Symbol'], ['dom', 'DoM'], ['cal', 'Calendar']].forEach(function (t) {
+    [['sym', 'Symbol'], ['dom', 'DoM'], ['cal', 'Calendar'], ['sm', 'SignalMesh']].forEach(function (t) {
       var b = btn(t[1], null, function () { SD.tab = t[0]; UI.sideTab = t[0]; keepUI(); sideRender(true); }); b.dataset.t = t[0]; b.setAttribute('role', 'tab'); tabs.appendChild(b);
     });
     $('side-x').addEventListener('click', function () { sideShow(false); });
@@ -30,10 +30,10 @@
     LV.bookWanted = sideWantsBook();
     if (!sideShown()) return;
     document.querySelectorAll('#side-tabs button').forEach(function (b) { var on = b.dataset.t === SD.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    $('sd-sym').classList.toggle('hide', SD.tab !== 'sym'); $('sd-dom').classList.toggle('hide', SD.tab !== 'dom'); $('sd-cal').classList.toggle('hide', SD.tab !== 'cal');
+    $('sd-sym').classList.toggle('hide', SD.tab !== 'sym'); $('sd-dom').classList.toggle('hide', SD.tab !== 'dom'); $('sd-cal').classList.toggle('hide', SD.tab !== 'cal'); $('sd-sm').classList.toggle('hide', SD.tab !== 'sm');
     if (SD.tab === 'sym') sideQuote();
-    if (SD.tab !== 'cal') sideBook();
-    if (SD.tab !== 'dom') sideCal(force);
+    if (SD.tab === 'sym' || SD.tab === 'dom') sideBook();
+    if (SD.tab === 'sym' || SD.tab === 'cal') sideCal(force);        // the SignalMesh tab is links: it reads nothing
   }
   // Prices of the chart's symbol: the state's quote (the same numbers as the toolbar's Sell and Buy), its age in words.
   function sideQuote() {
