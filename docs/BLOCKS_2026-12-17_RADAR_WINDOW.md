@@ -5999,3 +5999,17 @@ Read back:
 - His words after the paste: "so all done now handsoff is it sir". Read as: is everything done, and is it time for
   the handoff. Answered yes; section 0 of `docs/HANDOFF_2026-12-30_WINDOW.md` written the same hour.
 
+## HIS WORD OF 31 DEC 2026, AFTER U27: "Merge and write for new window. thanks make good" (filed 2026-12-31 10:15 UTC)
+
+Word for word: "Merge and write for new window. thanks make good"
+
+Read back:
+- **Merge:** the answer to "Shall I merge the records (pull request 245, documents only), sir?". Pull request 245
+  is merged on this word once the full suite has passed on its last commit. No code is in it.
+- **Write for new window:** `docs/START_HERE.md` sections 4 (state) and 5 (open) rewritten to 31 Dec: they had stood
+  at 24 Dec (5.296, "nothing in this repo sends an order", "nothing is pinned", an off-server copy "NOT
+  CONFIGURED"), each of which a later paste had overtaken. Every line there names its paste. Section 0 of
+  `docs/HANDOFF_2026-12-30_WINDOW.md` is the closing state of this window.
+- **Make good:** nothing else is changed. No block is owed to him. The first message for a new window is section 7
+  of `docs/START_HERE.md`, given to him again with the answer.
+

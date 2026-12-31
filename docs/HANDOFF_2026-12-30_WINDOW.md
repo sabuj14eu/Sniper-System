@@ -26,7 +26,10 @@ Everything below this section is the order it happened. This section is the stat
   wording of the ticket's refusal on an unfinished ticket. A results counter: he said no.
 - **His rule until 6 Jan 2027:** no platform update except read-only blocks, a fix for a fault that stops the system,
   or a build he orders by name.
-- The work branch `claude/eloquent-heisenberg-gg9niu` holds records only on top of `47c0ec4` (draft pull request 245).
+- Pull request 245 (records and this section, documents only) is merged on his word of 31 Dec ("Merge and write for
+  new window. thanks make good") once the full suite passed on it: if you read this on the production branch, it was.
+- **For the new window:** sections 4 and 5 of `docs/START_HERE.md` were rewritten to this state the same hour (they
+  had stood at 24 Dec). Start there, give block S0, read the paste back. Then `docs/TRADING_TERMINAL_GUARD.md`.
 
 ## 1. What he asked in this window, in his words
 
