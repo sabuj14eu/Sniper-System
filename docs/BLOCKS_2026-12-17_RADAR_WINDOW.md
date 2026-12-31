@@ -5960,3 +5960,42 @@ Read back:
 - Traceback 0 / 0 in 24 hours; disk 106G free.
 - **U27 handed** with this answer (09:20 UTC, the same hour as the paste), word for word as filed above.
 
+## HIS U27 PASTE OF 31 DEC 2026 (filed 2026-12-31 10:00 UTC): 5.316 IS ON THE BOX
+
+Word for word (the block's first lines, with its own clock, were not in the paste):
+
+```
+app 5.316  sweeper 5.316  head 47c0ec4
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 21 hours
+db  Up 21 hours (healthy)
+redis  Up 21 hours
+stockhunter  Up 21 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 9 of 9 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 6
+  the page of 5.316 in this build: the SignalMesh rule True | its legend True | its lines True | its line in the Setups tab True | OFF until switched on True
+  the broker clock: rows the page is given for the last 45 days [[None, 7200]] | accounts whose clock is known: 1 of 1
+  dated contracts: the broker lists 7682 names | of the dollar index and the VIX: DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7 | the Market Watch would name DXY -> DXY_H7 | VIX -> VIX_F7
+  Market Watch groups: the service sent the rules of 31 symbols | 31 of them with a folder of the broker | folders: Bonds CFDs ; Commodities\Energies\Energies Spot ; Commodities\Metals ; Crypto ; Forex\Majors ; Forex\Minors ; Indices\Indices Futures ; Indices\Indices Spot\Major Spot Indices ; Stock CFD's\Nasdaq\24HR NAS
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302 | /trading-terminal/news.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py 024bb9ae973f | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 106G free of 193G, 46% used
+== U27 done == so all done now handsoff is it sir
+```
+
+Read back:
+- **5.316 runs:** app 5.316, sweeper 5.316, head `47c0ec4`; both restarted ("Up 4 minutes"), the other four
+  containers untouched ("Up 21 hours"). When the block ran: NOT SEEN (between 09:20 and 09:58 UTC).
+- Five `True` on the page line. **The broker's clock is known for his account (1 of 1)**, one row `[None, 7200]`:
+  no season change in the last 45 days, the broker is two hours ahead of UTC now. The indicator can give plans there.
+- Both switches ON, unchanged. Commands 6, unchanged since U26. The five hashes unchanged. 40 of 40. Traceback 0 / 0.
+- **NOT SEEN: the indicator on his broker's bars.** It is OFF until he ticks it in the Indicators menu.
+- His words after the paste: "so all done now handsoff is it sir". Read as: is everything done, and is it time for
+  the handoff. Answered yes; section 0 of `docs/HANDOFF_2026-12-30_WINDOW.md` written the same hour.
+

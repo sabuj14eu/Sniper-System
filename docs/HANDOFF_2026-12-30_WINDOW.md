@@ -5,6 +5,29 @@ Read first: `docs/START_HERE.md`, the first section of `docs/OPEN_ITEMS.md`, `do
 this page. Every line here has its paste in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md` (search the block's name).
 A document says what was true when it was written: begin with the read-only block S0 and read the paste back.
 
+## 0. WHERE IT STANDS NOW (written 2026-12-31 10:00 UTC, on his word "so all done now handsoff is it sir")
+
+Everything below this section is the order it happened. This section is the state at the end.
+
+- **Linux box `vmi3221804`: 5.316**, head `47c0ec4`, branch `claude/quirky-davinci-8wvfxd` (U27, his paste of 31 Dec).
+  Both Trading Terminal switches ON (his own clicks). Windows box: service v1.0.1, `tt_bridge_core.py` `024bb9ae973f`,
+  unchanged since 30 Dec. One account: 52901228, DEMO, the v18 bot's own.
+- **Built in this window, each merged on his word and on the box:** 5.309 to 5.316. The page shows the account, the
+  Market Watch by the broker's folders, the chart with studies, the PLAN, news circles, the Setups tab, and the
+  indicator named SignalMesh. He trades from the page; his first order was confirmed by the broker on 30 Dec 21:37 UTC.
+- **Every rule on the page is DISPLAY and UNTESTED** (the Plan, the setups, SignalMesh). Nothing is connected to Algo,
+  to the strategy gate or to an order. The reading behind SignalMesh is section 1 of the 5.316 entry in the changelog.
+- **NOT SEEN:** the SignalMesh indicator on his broker's bars (it is OFF until he switches it on); a real phone;
+  an order from a setup's ticket. R6 and R7 of the acceptance page: NOT RUN.
+- **Not GREEN on 31 Dec 09:16 UTC:** `candle_freshness` RED (no GER40 15m candles for 5 h; why NOT KNOWN);
+  `mt5_outside_witness` RED (3 of 310 series differ; which: NOT SEEN); `shared_signal_ids` AMBER.
+- **Asked or noted, NOT built, each needs his word:** Algo ON/OFF per setup (and `CLAUDE.md` does not allow it yet);
+  the account inside the MAIN Terminal; his REAL account (live is NOT BUILT); the look of his sample picture; a softer
+  wording of the ticket's refusal on an unfinished ticket. A results counter: he said no.
+- **His rule until 6 Jan 2027:** no platform update except read-only blocks, a fix for a fault that stops the system,
+  or a build he orders by name.
+- The work branch `claude/eloquent-heisenberg-gg9niu` holds records only on top of `47c0ec4` (draft pull request 245).
+
 ## 1. What he asked in this window, in his words
 
 - "then show all account information to signalmash and then can trade from signalmash." His reason: he watches
@@ -174,7 +197,7 @@ with sl , tp and entry"; then for news circles. His words and the read-back are 
 - **His next ask (5.315):** an entry with a state (valid, waiting), SL and TP for every selected
   indicator, and a ZigZag that marks each line confirmed. Each entry is a rule of this window, UNTESTED; display only.
 
-## 6h. 5.316: ONE indicator named SignalMesh (merged 31 Dec 06:56 UTC, pull request 244, `47c0ec4`; NOT on the box)
+## 6h. 5.316: ONE indicator named SignalMesh (merged 31 Dec 06:56 UTC, pull request 244, `47c0ec4`; ON THE BOX by U27)
 
 - His order of 31 Dec, word for word in the blocks file: no counter; read how every app's indicators performed, then make ONE
   indicator named SignalMesh.
@@ -184,7 +207,7 @@ with sl , tp and entry"; then for news circles. His words and the read-back are 
 - So the indicator is the sensor's PULLBACK rule shown as a LIMIT plan (`TA.signalmesh`, rule `signalmesh-pb-v1`, frozen;
   a change is a NEW version, never an edit). UNTESTED. OFF until switched on. M15, M30, H1. Never wire it to Algo.
 - It needs the broker's clock per bar: `news.json` gives `offsets`. No clock, no plan.
-- To put it on the box: a fresh S0, then block U27 (filed, tried on the stand-in). The merge word was given.
+- On the box: U27 ran after his S0 of 09:18 UTC (app 5.316, sweeper 5.316, clock known 1 of 1).
 - NOT tried: his broker's bars, a real phone, a real order from its ticket.
 
 ## 6g. 5.315: the Setups tab (merged 23:52 UTC, pull request 243, `4239e59`; ON THE BOX by U26; filed 2026-12-30 23:29 UTC)
