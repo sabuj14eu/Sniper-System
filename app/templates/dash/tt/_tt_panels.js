@@ -34,7 +34,8 @@
   }
   function panelsInit() {
     var sel = $('acct-sel');
-    sel.addEventListener('change', function () { var v = sel.value; for (var i = 0; i < CFG.accounts.length; i++) if (String(CFG.accounts[i].id) === v) { setAccount(CFG.accounts[i].id); return; } });
+    sel.addEventListener('change', function () { var v = sel.value; if (v === '+') { location.href = P + '/accounts#connect'; return; }   // 5.319: the way to the connect form; it sends nothing
+      for (var i = 0; i < CFG.accounts.length; i++) if (String(CFG.accounts[i].id) === v) { setAccount(CFG.accounts[i].id); return; } });
     $('algo-btn').addEventListener('click', function () {
       var a = acct(); if (!a) return;
       if (a.algo_on) { $('algo-btn').disabled = true; postAccount('algo', {on: false}).catch(function (e) { toast('Algo was NOT changed: ' + String(e.message || e)); }).then(function () { $('algo-btn').disabled = false; }); return; }
@@ -113,7 +114,7 @@
   function panelsRender() {
     var a = acct(), f = flags(), na = noAnswer(), sil = silentFor();
     // account selector: label · login · what the BROKER says it is
-    var sel = $('acct-sel'), opts = CFG.accounts.map(function (x) { var y = a && x.id === a.id ? a : x; return [String(x.id), (y.label || y.broker || 'account') + ' · ' + (y.login || '—') + ' · ' + (y.mode || 'NOT KNOWN')]; }), sig = JSON.stringify(opts);
+    var sel = $('acct-sel'), opts = CFG.accounts.map(function (x) { var y = a && x.id === a.id ? a : x; return [String(x.id), (y.label || y.broker || 'account') + ' · ' + (y.login || '—') + ' · ' + (y.mode || 'NOT KNOWN')]; }).concat([['+', '+ connect another account…']]), sig = JSON.stringify(opts);
     if (sel._sig !== sig) { sel._sig = sig; sel.textContent = ''; opts.forEach(function (o) { var op = el('option', null, o[1]); op.value = o[0]; sel.appendChild(op); }); }
     if (a && sel.value !== String(a.id) && document.activeElement !== sel) sel.value = String(a.id);
     var mode = (a && a.mode) || 'NOT KNOWN', tag = $('acct-mode');

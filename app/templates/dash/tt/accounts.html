@@ -60,52 +60,60 @@
   </div>
 </div>
 
-{# 3 — connect an account #}
-<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6">
+{# 3 — connect an account. 5.319: three things to type; the rest is filled in and sits under "More"; after Connect the
+   steps are shown one by one from what the execution service reports. #}
+<div id="connect" class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6 scroll-mt-4">
   <h2 class="font-semibold text-white mb-1">Connect an account</h2>
-  <p class="text-xs text-slate-500 mb-4">The password is locked in this browser before anything is sent. This website never receives it in a form it can read.</p>
+  <p class="text-xs text-slate-500 mb-4">Three things to type: the login, the password and the server, as your broker's e-mail gives them. The password is locked in this browser before anything is sent. This website never receives it in a form it can read.</p>
   <div id="tt-nobridge" class="hidden bg-amber-500/10 border border-amber-500/40 text-amber-300 rounded-xl p-3 mb-4 text-sm">
     No execution service is enrolled and confirmed yet, so nothing can hold a password. An admin enrols one below.</div>
   <form id="tt-add" autocomplete="off" novalidate>
     <fieldset id="tt-add-set" disabled class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-3 disabled:opacity-50">
-      <label class="block"><span class="text-sm text-slate-400">Broker</span>
-        <input id="tt-broker" value="IC Markets EU" maxlength="80" required
-               class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></label>
-      <label class="block"><span class="text-sm text-slate-400">Platform</span>
-        <input value="MT5 (MetaTrader 5)" readonly tabindex="-1" aria-readonly="true"
-               class="mt-1 w-full bg-slate-800/50 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-400"></label>
-      <label class="block"><span class="text-sm text-slate-400">Account ID / Login</span>
+      <label class="block"><span class="text-sm text-slate-400">1 · Account ID / Login</span>
         <input id="tt-login" inputmode="numeric" pattern="[0-9]+" maxlength="32" required placeholder="digits only" autocomplete="off"
                class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono"></label>
-      <label class="block"><span class="text-sm text-slate-400">Password</span>
+      <label class="block"><span class="text-sm text-slate-400">2 · Password</span>
         <input id="tt-password" type="password" required autocomplete="off" autocapitalize="off" spellcheck="false"
                class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
         <span class="block text-xs text-slate-500 mt-1">Locked to the execution service's key in this browser. Not kept on this page after you press Connect.</span></label>
-      <label class="block"><span class="text-sm text-slate-400">Server</span>
+      <label class="block"><span class="text-sm text-slate-400">3 · Server</span>
         <input id="tt-server" list="tt-server-list" maxlength="80" required placeholder="ICMarketsEU-MT5-5" autocomplete="off" autocapitalize="off" spellcheck="false"
                class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono">
         <datalist id="tt-server-list"></datalist>
+        <span id="tt-server-own" class="hidden flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-1"></span>
         <span id="tt-server-note" class="block text-xs text-slate-500 mt-1"></span></label>
-      <label class="block"><span class="text-sm text-slate-400">Label</span>
-        <input id="tt-label" maxlength="80" placeholder="a name you will recognise"
-               class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></label>
-      <div class="block">
-        <span class="text-sm text-slate-400">Account type claimed</span>
-        <div class="mt-1 flex items-center gap-4 text-sm py-2" role="radiogroup" aria-label="Account type claimed">
-          <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="tt-claimed" value="demo" checked class="accent-emerald-500 w-4 h-4"> Demo</label>
-          <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="tt-claimed" value="live" class="accent-emerald-500 w-4 h-4"> Live</label>
+      <details id="tt-more" class="sm:col-span-2 lg:col-span-3 border border-slate-800 rounded-lg px-3 py-2">
+        <summary class="cursor-pointer text-sm text-slate-300">More: <span id="tt-more-say" class="text-slate-500"></span></summary>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-3 mt-3">
+          <label class="block"><span class="text-sm text-slate-400">Broker</span>
+            <input id="tt-broker" value="IC Markets EU" maxlength="80" required
+                   class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></label>
+          <label class="block"><span class="text-sm text-slate-400">Platform</span>
+            <input value="MT5 (MetaTrader 5)" readonly tabindex="-1" aria-readonly="true"
+                   class="mt-1 w-full bg-slate-800/50 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-400"></label>
+          <label class="block"><span class="text-sm text-slate-400">Label</span>
+            <input id="tt-label" maxlength="80" placeholder="a name you will recognise"
+                   class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></label>
+          <div class="block">
+            <span class="text-sm text-slate-400">Account type claimed</span>
+            <div class="mt-1 flex items-center gap-4 text-sm py-2" role="radiogroup" aria-label="Account type claimed">
+              <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="tt-claimed" value="demo" checked class="accent-emerald-500 w-4 h-4"> Demo</label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="tt-claimed" value="live" class="accent-emerald-500 w-4 h-4"> Live</label>
+            </div>
+            <span class="block text-xs text-slate-500">This is your own label. Whether the account is DEMO or REAL is read from the broker after login, and only that decides what the terminal allows.</span>
+            <span id="tt-live-note" class="hidden block text-xs text-amber-300 mt-1">Live accounts can be connected and watched. Placing orders on a REAL account is not built in this version.</span>
+          </div>
+          <label class="block"><span class="text-sm text-slate-400">Execution service</span>
+            <select id="tt-bridge" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+            <span id="tt-bridge-note" class="block text-xs text-slate-500 mt-1"></span></label>
         </div>
-        <span class="block text-xs text-slate-500">This is your own label. Whether the account is DEMO or REAL is read from the broker after login, and only that decides what the terminal allows.</span>
-        <span id="tt-live-note" class="hidden block text-xs text-amber-300 mt-1">Live accounts can be connected and watched. Placing orders on a REAL account is not built in this version.</span>
-      </div>
-      <label class="block"><span class="text-sm text-slate-400">Execution service</span>
-        <select id="tt-bridge" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
-        <span id="tt-bridge-note" class="block text-xs text-slate-500 mt-1"></span></label>
-      <div class="flex items-end">
+      </details>
+      <div class="flex items-end sm:col-span-2 lg:col-span-1">
         <button id="tt-add-btn" class="w-full bg-brand hover:bg-brand-dark text-slate-950 font-bold py-2 rounded-xl disabled:opacity-50">Connect</button>
       </div>
     </fieldset>
     <div id="tt-add-msg" class="hidden mt-4 rounded-xl p-3 text-sm" role="alert"></div>
+    <div id="tt-steps" class="hidden mt-4 rounded-xl p-3 text-sm border border-slate-700 bg-slate-950/40" role="status" aria-live="polite"></div>
   </form>
 </div>
 
@@ -578,6 +586,91 @@
     m.className = 'mt-4 rounded-xl p-3 text-sm border ' + (bad ? 'bg-rose-500/10 border-rose-500/40 text-rose-300' : 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300');
   }
 
+  // ── 5.319 · the account that was just connected, step by step ─────────────────────────────────────────────────
+  // Every word is made from accounts.json: what the platform holds and what the execution service last reported.
+  // A step with no report reads "waiting" or NOT KNOWN, never done. Nothing here is sent anywhere.
+  function connectSteps(a) {
+    var steps = [], name = known(a.bridge_name) ? String(a.bridge_name) : 'NOT KNOWN';
+    var cs = known(a.conn_status) ? String(a.conn_status) : '', det = known(a.conn_detail) ? String(a.conn_detail) : '', age = ageWords(a.link_age_s), login;
+    steps.push(a.has_secret === true ? ['ok', 'The password was locked in this browser and is stored locked.']
+                                     : ['bad', 'No locked password is held for this account.', 'Press New password in the table and type it again.']);
+    steps.push(a.bridge_online === true ? ['ok', 'The execution service "' + name + '" is online.']
+             : a.bridge_online === false ? ['wait', 'The execution service "' + name + '" is OFFLINE.', 'The account logs in when the service is back. Nothing more is needed on this page.']
+             : ['unknown', 'Whether the execution service is online is NOT KNOWN.']);
+    if (a.desired !== 'connected') login = ['wait', 'The account is not asked to log in (wanted: ' + dash(a.desired) + ').', 'Press Connect in the table.'];
+    else if (cs === 'connected' && a.link === 'LIVE') login = ['ok', 'The broker accepted the login. Last report ' + (age || 'NOT KNOWN') + ' ago.'];
+    else if (cs === 'connected') login = ['unknown', 'The service reported "connected", but the link reads ' + dash(a.link) + (age ? ' (last report ' + age + ' ago).' : '.')];
+    else if (cs === 'login_failed') login = ['bad', 'The broker REFUSED the login' + (det ? ': ' + det : '.'),
+      'The login number, the password or the server name is not right. Other password, same login and server: press New password in the table. Wrong login or server: press Remove, then connect it again.'];
+    else if (cs === 'no_terminal') login = ['bad', 'The service has no MetaTrader for this account' + (det ? ': ' + det : '.'), 'This is on the Windows machine of the execution service. Nothing on this page repairs it.'];
+    else if (cs === 'seal_failed') login = ['bad', 'The service could not open the locked password' + (det ? ': ' + det : '.'), 'Press New password in the table and type it again.'];
+    else if (cs === 'lost' || cs === 'error') login = ['bad', 'The service reports "' + cs + '"' + (det ? ': ' + det : '.')];
+    else if (cs === '' || cs === 'never' || cs === 'connecting')
+      login = ['wait', a.bridge_online === true ? 'Logging in at the broker…' : 'The login has not started: no report from the execution service yet.',
+               'A first login also makes the account\'s own copy of MetaTrader on the Windows machine, so it takes longer than later ones. This page reads again every 3 seconds: nothing has to be pressed.'];
+    else login = ['unknown', 'The service reports "' + cs.replace(/_/g, ' ') + '"' + (det ? ': ' + det : '.')];
+    steps.push(login);
+    var mode = MODE_TONE[String(a.mode)] ? String(a.mode) : '';     // the platform says the words NOT KNOWN when the broker has not answered: that is not a mode
+    steps.push(!mode ? ['wait', 'DEMO or REAL: NOT KNOWN until the broker has answered.']
+             : [mode === 'REAL' ? 'unknown' : 'ok', 'The broker says this account is ' + mode + '.',
+                a.can_trade === true ? 'Orders can be placed.' : 'No orders' + (known(a.cannot_trade_reason) ? ': ' + a.cannot_trade_reason : '.')]);
+    return {steps: steps, done: login[0] === 'ok' && !!mode, failed: steps.some(function (x) { return x[0] === 'bad'; })};
+  }
+  var STEP_MARK = {ok: '✓', wait: '…', bad: '✗', unknown: '?'};
+  var STEP_TONE = {ok: 'text-emerald-400', wait: 'text-sky-400', bad: 'text-rose-400', unknown: 'text-amber-300'};
+  function drawSteps() {
+    var box = $('tt-steps'), w = S.watch;
+    if (!w) { box.classList.add('hidden'); box.textContent = ''; box._sig = null; return; }
+    var listed = accountById(w.id), a = listed || (w.seen ? null : w.first);
+    if (listed) w.seen = true;
+    var r = a ? connectSteps(a) : null, secs = Math.max(0, Math.round((Date.now() - w.t0) / 1000));
+    var head = !a ? 'This account is no longer in the list.' : r.done ? accName(a) + ' is connected.'
+             : (r.failed ? 'NOT connected: ' : 'Connecting ') + accName(a) + ' · you pressed Connect ' + (ageWords(secs) || '0 s') + ' ago';
+    var sig = JSON.stringify([w.id, r, a ? accName(a) : null]);
+    box.classList.remove('hidden');
+    if (box._sig === sig && box._head) { box._head.textContent = head; return; }      // only the clock moved: no redraw under a pointer
+    box._sig = sig; box.textContent = '';
+    var top = el('div', 'flex flex-wrap items-center justify-between gap-2 mb-2');
+    box._head = el('b', a && r.done ? 'text-emerald-300' : a && r.failed ? 'text-rose-300' : 'text-white', head); top.appendChild(box._head);
+    var hide = el('button', BTN, 'Hide'); hide.type = 'button'; hide.addEventListener('click', function () { S.watch = null; drawSteps(); }); top.appendChild(hide);
+    box.appendChild(top);
+    if (!a) return;
+    var ol = el('ol', 'space-y-1.5');
+    r.steps.forEach(function (st, n) {
+      var li = el('li', 'flex gap-2'); li.setAttribute('data-step', st[0]);
+      li.appendChild(el('span', 'flex-none w-5 font-bold ' + STEP_TONE[st[0]], STEP_MARK[st[0]]));
+      var body = el('div', ''); body.appendChild(el('div', st[0] === 'bad' ? 'text-rose-300' : 'text-slate-200', (n + 1) + ' · ' + st[1]));
+      if (st[2]) body.appendChild(el('div', 'text-xs text-slate-400 mt-0.5', st[2]));
+      li.appendChild(body); ol.appendChild(li);
+    });
+    box.appendChild(ol);
+    if (r.done) {
+      var go = el('a', 'inline-block mt-3 px-3 py-1.5 rounded-lg bg-brand text-slate-950 font-bold', 'Open the terminal with this account →');
+      go.href = P + '?account=' + encodeURIComponent(a.id); box.appendChild(go);
+    }
+  }
+  // The servers of the accounts this user already connected, each as a button: a click types it, nothing more.
+  function drawOwnServers() {
+    var box = $('tt-server-own'), seen = {}, list = [];
+    ((S.data && S.data.accounts) || []).forEach(function (a) { if (known(a.server) && !seen[a.server]) { seen[a.server] = 1; list.push(String(a.server)); } });
+    var sig = JSON.stringify(list);
+    if (box._sig === sig) return;
+    box._sig = sig; box.textContent = ''; box.classList.toggle('hidden', !list.length);
+    if (!list.length) return;
+    box.appendChild(el('span', '', 'the server of an account you already connected:'));
+    list.forEach(function (srv) {
+      var b = el('button', 'px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-slate-200', srv); b.type = 'button';
+      b.addEventListener('click', function () { $('tt-server').value = srv; });
+      box.appendChild(b);
+    });
+  }
+  var brokerTouched = false;
+  function moreSay() {                                 // what is filled in under "More", readable while it is closed
+    var b = bridgeById($('tt-bridge').value), lab = $('tt-label').value.trim();
+    $('tt-more-say').textContent = 'broker ' + (dash($('tt-broker').value.trim())) + ' · ' + (lab ? 'label ' + lab : 'no label') + ' · you say ' + claimed() +
+      ' · execution service ' + (b ? dash(b.name) : 'NOT CHOSEN');
+  }
+
   // Lock a password to a bridge's key, after checking in THIS browser that the key is the one its fingerprint names.
   function lockTo(bridge, login, server, password) {
     if (!ttSeal.available()) return Promise.reject(new Error(ttSeal.CANNOT));
@@ -650,16 +743,18 @@
         o.value = String(b.id); o.disabled = !ok; sel.appendChild(o);
       });
       if (keep && usable.some(function (b) { return String(b.id) === keep; })) sel.value = keep;
+      if (usable.length > 1 && !sel.value) $('tt-more').open = true;     // a choice only the user can make is never left folded away
     }
     $('tt-add-set').disabled = !usable.length;
     $('tt-nobridge').classList.toggle('hidden', !!usable.length);
     var chosen = bridgeById(sel.value);
     $('tt-bridge-note').textContent = !chosen ? '' :
       'key ' + fpGroups(chosen.fingerprint) + (chosen.online === true ? '' : ' · offline now: the password is stored locked and used when the service is back');
+    moreSay();
   }
   $('tt-bridge').addEventListener('change', drawBridgeChoice);
   Array.prototype.forEach.call(document.querySelectorAll('input[name="tt-claimed"]'), function (r) {
-    r.addEventListener('change', function () { $('tt-live-note').classList.toggle('hidden', claimed() !== 'live'); });
+    r.addEventListener('change', function () { $('tt-live-note').classList.toggle('hidden', claimed() !== 'live'); moreSay(); });
   });
   function claimed() { var c = document.querySelector('input[name="tt-claimed"]:checked'); return c ? c.value : 'demo'; }
 
@@ -680,11 +775,14 @@
   }
   $('tt-broker').addEventListener('change', loadServers);
   $('tt-broker').addEventListener('blur', loadServers);
+  $('tt-broker').addEventListener('input', function () { brokerTouched = true; moreSay(); });
+  $('tt-label').addEventListener('input', moreSay);
 
   $('tt-add').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var pwEl = $('tt-password'), btn = $('tt-add-btn');
-    function refuse(text, focus) { tableSay(text, true); if (focus) focus.focus(); }
+    S.watch = null; drawSteps();                      // the steps of an earlier account do not stand beside a new try
+    function refuse(text, focus) { tableSay(text, true); if (focus && $('tt-more').contains(focus)) $('tt-more').open = true; if (focus) focus.focus(); }
     if (!ttSeal.available()) { pwEl.value = ''; refuse(ttSeal.CANNOT); return; }
     var broker = $('tt-broker').value.trim(), login = $('tt-login').value.trim(), server = $('tt-server').value.trim();
     var label = $('tt-label').value.trim(), bridge = bridgeById($('tt-bridge').value);
@@ -703,13 +801,14 @@
                                     bridge_id: bridge.id, sealed: sealed, fp: bridge.fingerprint});
     }).then(function (res) {
       var a = res.account || {};
-      tableSay('Account added: ' + (known(a.label) ? a.label : 'login ' + login) + '. The locked password is stored. ' +
-               (a.desired === 'connected' ? 'The execution service logs in now — watch the Connection column. A wrong server or password shows there as "login failed".'
-                                          : 'Press Connect in the table to log in.'), false);
+      $('tt-add-msg').classList.add('hidden');
+      if (known(a.id)) { S.watch = {id: a.id, t0: Date.now(), first: a, seen: false}; drawSteps(); }
+      else tableSay('Account added: login ' + login + '. The locked password is stored. Watch the Connection column of the table.', false);
       $('tt-login').value = ''; $('tt-label').value = ''; $('tt-server').value = '';
-      read();
+      moreSay(); read();
     }).catch(function (e) {
       password = null;
+      S.watch = null; drawSteps();
       tableSay((e && e.message) ? e.message : String(e), true);
     }).then(function () { btn.disabled = false; btn.textContent = 'Connect'; });
   });
@@ -718,7 +817,13 @@
   function drawAll() {
     var d = S.data; if (!d) return;
     if (d.flags) FLAGS = d.flags;
-    drawFacts(); drawBridges(d.bridges || []); drawAccounts(d.accounts || []); drawBridgeChoice();
+    drawFacts(); drawBridges(d.bridges || []); drawAccounts(d.accounts || []); drawBridgeChoice(); drawOwnServers(); drawSteps();
+    if (!S.first) {
+      S.first = true;
+      var mine = d.accounts || [], last = mine[mine.length - 1];
+      if (last && known(last.broker) && !brokerTouched) { $('tt-broker').value = String(last.broker); loadServers(); moreSay(); }
+      if (location.hash === '#connect') { $('connect').scrollIntoView(); if (!$('tt-add-set').disabled) $('tt-login').focus(); }
+    }
   }
   function readNote(text, bad) {
     var n = $('tt-read'); n.textContent = text;
@@ -756,6 +861,7 @@
   loadServers();
   read();
   S.timer = setInterval(function () { if (!document.hidden) read(); }, 3000);
+  setInterval(function () { if (S.watch && !document.hidden) drawSteps(); }, 1000);      // only the seconds in the heading move between two reads
   document.addEventListener('visibilitychange', function () { if (!document.hidden) read(); });
 })();
 {% endraw %}

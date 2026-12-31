@@ -1,3 +1,57 @@
+## 5.319 — TRADING TERMINAL: connecting a new account is made easy (three fields, and the steps shown) (31 Dec 2026)
+
+**A DRAFT: not merged, on no box.** Asked by Shyam on 31 Dec 2026, word for word: "Also need to make easy way new
+account connect." He was asked twice which step was hard and answered "so now go for next", so the way was TRIED
+before anything was built: the real page in a browser and the real service (`tt_bridge.py run`, v1.1.0) against the
+repository's made-up MetaTrader, on a stand. **The way already worked:** two accounts were connected through the form
+of the Account Manager, both were `connected` and DEMO within seconds, both stood in the terminal's account chooser, and
+no step on the Windows side was needed for the second account. Three things were clumsy, and only those changed. That
+they are what HE finds hard is this window's reading, not his word: his to confirm or take back at the merge.
+
+**No schema change. No migration.** No table, no column, no row. **No Python of the platform changes** and no file of
+the Windows service (`tt_bridge_core.py` stays v1.1.0, `c37851c3f8f9`): this release is two templates
+(`dash/tt/accounts.html`, `dash/tt/_tt_panels.js`), one test file and records. No switch, no setting.
+
+**What changed**
+- **Three things are typed: login, password, server.** They stand first, numbered. Broker, label, "demo or live" and the
+  execution service are filled in and sit under "More", whose closed line says what is filled in ("broker IC Markets EU
+  · no label · you say demo · execution service windows-box-1"). The broker is taken from the user's own newest
+  account when he has one. A field under "More" that stops the form opens it; a choice between two services is never
+  left folded away.
+- **The servers of the accounts he already connected are buttons** under the Server field: a click types the name and
+  does nothing else. A wrong server still shows as a refused login, as before.
+- **After Connect the steps are shown where the button is**, in place of "watch the Connection column": 1 the password
+  locked and stored, 2 the execution service online, 3 the broker's answer to the login, 4 what the broker says the
+  account is, then "Open the terminal with this account". Every word comes from `accounts.json` (what the service last
+  reported); the seconds in the heading are counted on the device from the press of the button.
+- **A refused login** prints the service's own words and then which button repairs it (New password, or Remove and
+  connect again).
+- **The terminal's account chooser ends with "+ connect another account…"**: it opens the Account Manager at the form
+  with the cursor in the login field. It sends nothing.
+
+**What is NOT ticked.** The platform says the WORDS "NOT KNOWN" for an account's mode until the broker has answered;
+the first draft printed a tick beside "The broker says this account is NOT KNOWN" (found on the stand, fixed, and held
+by a test). A status word `connected` without a LIVE link is not done. STALE, OFFLINE and `never` are never a tick. A
+REAL account is named REAL without a green tick, and says that no order can be placed.
+
+**What it does not do.** It does not change how a password travels (locked in the browser to the service's confirmed
+key; a plain password is still refused by the platform, held by a test). It does not make a first login faster. It
+does not touch order code, the two switches, Algo, or the execution service.
+
+**Checked**
+- `tests/test_tt_connect_5319.py` (22 tests): the steps for every state the service can report, run with the page's
+  own functions in node; the form's order; that the new code sends and reads nothing; the chooser; the platform's
+  refusal of a plain password; the page as served.
+- On the stand, in Chromium: from the terminal's chooser to the form (cursor in the login field); one account with a
+  password the made-up broker takes (connected, DEMO, four ticks after about 5 s) and one it refuses (step 3 in red
+  with the service's words, heading "NOT connected"); an empty broker opens "More". Pictures were taken with a browser
+  build of the style library's NEWER version, because the page's own style host is not reachable from here: **the
+  exact look on his page is NOT SEEN.**
+- Block U30 (the box update) on the stand-in: from 5.318 and from 5.319 to its done line; from 5.317, on another
+  branch, with a failed pull and a failed build it stops and starts nothing.
+- NOT SEEN: a second account on HIS box (how long the first login of a new account takes there; whether the Windows
+  box has the memory for a second MetaTrader), a real broker's refusal, a phone.
+
 ## 5.318 — TRADING TERMINAL: the SignalMesh tab SHOWS Asset Radar, Market Outlook and Decision for the chart's symbol (31 Dec 2026)
 
 **Merged on his word ("Merge 247") on 31 Dec 2026, 22:21 UTC (pull request 247, merge `073d418`; the merged tree is

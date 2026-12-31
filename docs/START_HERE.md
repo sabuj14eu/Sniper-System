@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
-Repo version when this page was last checked: 5.318
-Last checked: 2026-12-31 22:55 UTC. Box 5.318 (U29). FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2026-12-30_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
+Repo version when this page was last checked: 5.319
+Last checked: 2026-12-31 23:17 UTC. Box 5.318 (U29); 5.319 is a DRAFT. FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2026-12-30_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -95,8 +95,8 @@ and you correct this page in the same commit.
 - **5.317 (on the box since U28)** (his word: "our chart is not smoothly run"): a side panel, and the chart's newest
   end four times a second with service v1.1.0: ON the Windows box since W-TT24 (his paste, 31 Dec 22:54 UTC:
   `1.1.0 starting`, worker `connected`). The small messages and his chart: NOT SEEN. No order through it yet.
-- **5.318 is ON THE BOX (U29):** the SignalMesh tab PRINTS the main Terminal's radar, outlook and decision for the
-  chart's symbol (the browser reads them; display only). SEEN on his page with real answers (his paste, 31 Dec).
+- **5.318 (on the box, U29):** the SignalMesh tab PRINTS the main Terminal's radar, outlook and decision (display
+  only); SEEN on his page. **5.319 is a DRAFT, on no box:** connect an account in three fields, steps shown; U30 filed.
 - Windows box `VMI3230873`: the Terminal's service v1.1.0 starts by the scheduled task `SignalMesh TT Bridge`
   (`tt_bridge_core.py` `c37851c3f8f9`; the old file is kept beside it). The reporter and executor services: last read
   22 Dec (W1 paste). Both boxes stopped on 30 Dec: why NOT KNOWN.

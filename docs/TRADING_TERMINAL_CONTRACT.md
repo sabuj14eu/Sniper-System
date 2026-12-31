@@ -219,6 +219,11 @@ and nothing else: no value of them reaches a ticket, a check, Algo or an order, 
 the main Terminal anything. A failed read is NOT READ and removes the older answer. The shape of those answers is
 the main Terminal's to change; a shape the page does not know is NOT SHOWN.
 
+**5.319 — the Account Manager's steps after Connect add NO message.** They are drawn from `accounts.json` as it is
+(`has_secret`, `bridge_online`, `desired`, `conn_status`, `conn_detail`, `link`, `link_age_s`, `mode`, `can_trade`,
+`cannot_trade_reason`). `mode` carries the WORDS `NOT KNOWN` until the broker has answered: a page must not read
+them as a mode. The account chooser's entry `+` is a link to `/accounts#connect`, never an account id.
+
 ### 3.2 Orders
 
 `POST /trading-terminal/order/preview` and `POST /trading-terminal/order`, body:
