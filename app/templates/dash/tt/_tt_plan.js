@@ -149,7 +149,7 @@
   // ── the calendar's events (read-only route) ────────────────────────────────────────────────────────────────
   function newsLoad(force) {
     clearTimeout(NEWS.timer);
-    if (!IND.news.on && !NOTE.open && !IND.sm.on) return;                // 5.316: SignalMesh reads the broker's clock from this answer
+    if (!sideShown()) { if (!IND.news.on && !NOTE.open && !IND.sm.on) return; }   // 5.316: SignalMesh reads the broker's clock from this answer · 5.317: the side panel's calendar reads it too
     var key = A.id + '|' + CH.sym;
     if (!A.id || !CH.sym) return;
     if (!force && NEWS.key === key && NEWS.at !== null && now() - NEWS.at < 600000) { NEWS.timer = setTimeout(newsLoad, 600000); return; }
@@ -159,7 +159,7 @@
     getJSON(P + '/news.json?account=' + encodeURIComponent(A.id) + '&symbol=' + encodeURIComponent(CH.sym)).then(function (d) {
       if (NEWS.key !== key) return; NEWS.data = d; NEWS.err = ''; NEWS.at = now();
     }).catch(function (e) { if (NEWS.key === key) { NEWS.err = String((e && e.message) || e || 'not read'); NEWS.at = now() - 540000; } })
-      .then(function () { NEWS.busy = false; if (NEWS.key !== key) { newsLoad(true); return; } NEWS.timer = setTimeout(newsLoad, 60000); if (IND.sm.on) { indCompute(); tradeLines(); } CH.redraw(); legend(null); noteRender(); });
+      .then(function () { NEWS.busy = false; if (NEWS.key !== key) { newsLoad(true); return; } NEWS.timer = setTimeout(newsLoad, 60000); if (IND.sm.on) { indCompute(); tradeLines(); } CH.redraw(); legend(null); noteRender(); sideRender(true); });
   }
   // The second witness of the clock: a quote that changed in the last seconds carries the broker's own time. When
   // it is more than ten minutes away from what the rule gives, no circle is drawn. With no fresh quote the rule stands alone.

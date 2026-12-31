@@ -112,7 +112,7 @@
     panelsRender(); watchRender(); tabsRender(); chartOnState(); ticketOnState(); flowsOnState();
   }
   // Once a second, with or without an answer: the ages and the "no answer" marker keep counting.
-  function renderLive() { if (POLL.off) return; panelsRender(); watchRender(); tabsRender(); chartInfo(); }
+  function renderLive() { if (POLL.off) return; panelsRender(); watchRender(); tabsRender(); chartInfo(); sideRender(); }
 
   function setAccount(id) {
     if (id === A.id) return;
@@ -199,7 +199,7 @@
     if (!LW) { $('veil-text').textContent = 'The chart library did not load from this server. Reload the page.'; }
     var ids = CFG.accounts.map(function (a) { return a.id; });
     A.id = ids.indexOf(CFG.account_id) >= 0 ? CFG.account_id : ids[0];
-    panelsInit(); tabsInit(); ticketInit(); drawInit(); if (LW) chartInit();
+    panelsInit(); tabsInit(); ticketInit(); drawInit(); if (LW) chartInit(); if (LW) liveSchedule(500); sideInit();
     panelsRender(); watchRender(); tabsRender();
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { loop(); barsKick(); } });
     setInterval(function () { if (!document.hidden) renderLive(); }, 1000);

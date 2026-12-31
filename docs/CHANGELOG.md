@@ -1,3 +1,113 @@
+## 5.317 — TRADING TERMINAL: THE CHART MOVES WITH THE PRICE (it stood still for 2 to 4 seconds and then jumped); a side panel with prices, depth of market and calendar (31 Dec 2026)
+
+**A DRAFT when this was written (31 Dec 2026, 20:29 UTC): not merged, not on any box.** Asked by Shyam on 31 Dec
+2026, word for word in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`: "And our chart is not smoothly run. sleep, jump so
+can you update solve and update Fable style best terminal.", with four pictures of another terminal's side panel
+(Symbol, DoM, News, Calendar). Read as a build ordered by name; the reading is his to confirm or take back at the merge.
+
+**MIGRATION NOTE: ONE NEW TABLE, `tt_live`** (one row per Terminal account: the newest bars of the open chart, the
+quote read beside them, the depth of market). It is made by `create_all` at the start; **no `ALTER`, no existing
+table or row is touched.** It is a DISPLAY cache: emptying it loses nothing, and nothing that checks or builds an
+order reads it (`tests/test_tt_live_5317.py` fails when something does). No switch, no setting.
+**ONE file of the Windows box changes:** `tt_bridge_core.py` (now `VERSION = "1.1.0"`, sha256 `c37851c3f8f9…`); the
+other four keep their sha256. The Linux box only SERVES it (block U28); the Windows box takes it with block W-TT23,
+**on his word only: it means ending the service by hand and starting it again.** Both blocks are filed in the blocks
+record, tried on stand-ins, NOT handed. **Without the new service file the platform and the page of 5.317 work with
+the service of 1.0.1 as it runs today** (measured below: about one step a second in place of one in 2 to 4).
+
+### 1. The finding, measured before anything was changed
+A stand in the build container: the platform of 5.316, a stand-in service that sends the state message as 1.0.1 does,
+a MADE-UP price that changes four times a second, Chromium, the page's own chart library; counted for 60 s: every
+change of the forming candle and of the bid line.
+- Service round 1.3 s: the forming candle changed 30 times, once in **2.02 s** (median; longest 2.03 s). The bid
+  line: median 1.00 s, 9 of 10 within 2.00 s.
+- Service round 1.7 s: the candle once in 2.02 s, **longest 4.03 s**; the bid line median 2.00 s, longest 4.01 s.
+- The page itself was idle: 0 tasks over 50 ms, 0 frames over 34 ms. **The fault is not the browser's work.**
+**Root cause:** three clocks that never met. The service sent a state message about once a second (1 s of waiting
+plus its own work); the page read quotes every 1 s and bars every 2 s. A reading that fell just before a message
+showed the old bar again, so the candle stood for 2 s, or 4 s, and then went to the price in one step ("sleep,
+jump"). The bid line and the candle were read by two different requests and moved at different moments. Besides: the
+page compared a bars answer with the drawn series by POSITION; the service sends the newest 500 bars, so with every
+new bar every position changed and the whole series was drawn again.
+**What it is NOT, as far as this stand can say:** his network, his browser and his MetaTrader were not measured. A
+slow link adds its own wait on top; that part is NOT SEEN.
+
+### 2. What changed
+- **The service (v1.1.0, `agents/terminal_bridge/tt_bridge_core.py`; the only order-side file touched, and no order
+  code in it changed):** between two state messages, while a browser has a chart open and the platform names a pace,
+  the worker reads the two newest bars of that chart and the quote (`copy_rates_from_pos(sym, tf, 0, 2)`,
+  `symbol_info_tick`) and posts them to the new door `tick`. The state message is built, sent and answered as
+  before, one second after the one before it was done; **commands arrive in its answer only.** A small message is
+  not sent when the terminal has no link to the broker (its memory is not the market), when a result waits to be
+  delivered, or when there is no bar or no quote. One that fails, or takes longer than its own pace, stops them for
+  30 s, so a slow door can hold a state message back once in that time and no more.
+- **The platform:** door `POST /webhooks/tt/bridge/tick` and route `GET /trading-terminal/live.json`
+  (`app/services/tt/live.py`, new; `app/routers/trade_terminal.py`). A tick is stored only for the account of the
+  calling service, the credential in use, a connected account and the chart a page has open; a row that is not a bar
+  is dropped, never mended. It hands out no command and does not keep the link LIVE (`last_sync_at` stays the state
+  message's). The state answer gains two keys, `tick_s` and `book` (append-only; `chart` keeps its shape).
+  `live.json` gives the tick when it is not older than 3 s, else the last two bars of the state message's own
+  series with THEIR age: so a service that sends no tick still moves the chart with every state message.
+- **The page (`app/templates/dash/tt/_tt_chart.js`):** reads `live.json` every 250 ms and draws the newest end with
+  ONE update of the last bar; a new bar is added only when the answer also holds the bar before it and that is the
+  chart's last one, otherwise the whole series is read (**bars missing in between are read, never bridged**). A
+  whole-series answer is laid over the drawn one BY TIME: no redraw when only the end differs, and an answer older
+  than the drawn end no longer steps the candle back. The whole series is read every 10 s while the live end is
+  fresh, every 2 s when it is not. The bid and ask LINES of the chart follow the live quote while it is fresh.
+  **Nothing is smoothed, eased or built from quotes: every bar drawn is a bar the service read from the broker.**
+- **UNCHANGED, on purpose:** the Sell / Buy prices, the ticket, the Market Watch and every check read the state's
+  quote (about once a second), as before. A price an order is made from is not taken from the display cache.
+- **A side panel, right of the chart (`_tt_side.js`, new; the button "Panel"):** *Symbol* — the Sell and Buy prices
+  (they open the ticket, as the toolbar's do), spread, the server day's high and low (only when the chart's bars
+  reach back before that day; else "—"), the depth of market, the next calendar events with Actual / Consensus /
+  Previous and impact bars. *DoM* — the whole book. *Calendar* — every stored event. Display only: it sends
+  nothing. It hides behind the ticket and on a phone (the phone keeps its four views). The depth of market is asked
+  of the service only while the panel is open; an old book says STALE; a terminal that gives none says so.
+- **Links, not copies (his word of 31 Dec, later the same day: "From signalmash bring this ASSET RADAR , Outlook,
+  ◨ Decision ⬓ Toolbox and Decision ✦ Ask AI just link show here is good idea sir? So no need to make double
+  anything is it?"):** a fourth tab of the panel, *SignalMesh*, holds six links and nothing else. Asset Radar
+  (`/early-move`), Market Outlook (`/market-outlook`) and News (`/news`) are pages of this platform; Decision,
+  Toolbox and Ask AI are three parts of ONE page, the main Terminal (`/terminal/`). Each opens in a new tab. Nothing
+  of them is read, computed or drawn a second time. **What a link cannot do:** choose the symbol or the part in the
+  main Terminal. That page reads nothing from a link (read in its code at 2.42.0 and in its draft 2.43.0); it opens
+  as he left it. To open it on the chart's symbol needs a change in ITS repository, which is another window's.
+- **A false sentence of this window, corrected:** the first answer and the first form of this entry said "the
+  platform has no source of headlines". It has one: `app/services/geo_news.py`, shown on `/news` (5.58). The News
+  tab of his picture is therefore NOT a missing feed; it is a link in the tab above, and no second news list is built.
+
+### 3. Measured after (same stand, same counting)
+- **The real service code 1.1.0 on the repository's MADE-UP broker (price changing ten times a second), M15:** the
+  forming candle changed 169 times in 60 s, once in **0.25 s** (median; 9 of 10 within 0.50 s; longest 0.74 s); the
+  bid line the same, at the same moments. Whole-series redraws 0, single updates 169. Tasks over 50 ms: 0. Page
+  errors: none. With every study switched on, M1, 150 s: once in 0.25 s, longest 1.00 s, redraws 0.
+- **The platform and page of 5.317 with a service that sends no small message (as 1.0.1 does):** round 1.3 s →
+  the candle once in 1.25 s, longest 1.50 s; round 1.7 s → once in 1.75 s, longest 3.50 s. Every state message is
+  shown when it arrives, candle and bid line together.
+- The side panel at 1600 px: prices, spread, high / low, a (made-up) book, the calendar; the three tabs; the Buy
+  tile opens the ticket and the panel gives way. At 390 px: no panel, no button, the page as before. Errors: none.
+- Block U28 on a stand-in (made-up docker and git, the real tree): the good path, already on 5.317, and five
+  refusals. Block W-TT23 on a stand-in (PowerShell 7.4.6, made-up task, process and fetch commands): eleven cases.
+
+### 4. NOT SEEN, NOT KNOWN
+- **Nothing of this ran on his boxes.** His chart in his browser after 5.317: NOT SEEN.
+- **v1.1.0 never ran beside a real MetaTrader.** What four reads a second cost there, and whether the state message
+  keeps its second: NOT SEEN (`agents/terminal_bridge/README.md`, items 15 and 16).
+- **The depth of market on a real terminal: NEVER RUN.** Whether his broker's MetaTrader gives a book for any
+  symbol: NOT KNOWN. The made-up broker has no book functions; the book in the stand's pictures was made up.
+- A stand in one container has no network between the service and the platform. What his link adds: NOT KNOWN.
+- The made-up broker's own price changes once a second; the stand changed it four to ten times a second to have
+  something to measure. A real quote stream is irregular: a quiet market moves the candle only when the price moves.
+
+### 5. Tests
+`tests/test_tt_live_5317.py`, 49 tests (the last two: the links tab holds six links and no script of the page reads
+one of those pages; each platform page it names answers a signed-in user): the door and the route (stored only for the open chart; no command, no
+LIVE; another service, another credential, a disconnected account, a row that is not a bar; an old tick is not
+served as live; the book only while asked for; the owner only; the switch), the service's worker on the made-up
+broker with a made-up clock (three small messages between two states; none without a pace, a chart, a link, a bar
+or a quote; a failed one and a slow one; after a command the next message is a state message; the book read only
+when asked, the rows nearest the spread kept, a terminal without a book), and the page's own code run in node
+against a series that throws where the chart library throws. Full suite: the count is in the pull request.
+
 ## 5.316 — TRADING TERMINAL, the page: ONE INDICATOR NAMED "SIGNALMESH" (a with-trend pullback shown as a LIMIT plan; rule `signalmesh-pb-v1`) (31 Dec 2026)
 
 **Merged on his word ("Merge 5.316") on 31 Dec 2026, 06:56 UTC (pull request 244, merge `47c0ec4`; the merged tree is

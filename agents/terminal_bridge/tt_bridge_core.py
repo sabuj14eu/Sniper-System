@@ -26,11 +26,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 
 FAST_S = 1.0                 # state cadence while a browser is looking (the reply says `fast`)
 SLOW_S = 4.0                 # state cadence otherwise. It MUST stay under half of the platform's "LIVE" window (10 s):
                              # at 15 s a terminal nobody was looking at read STALE, and so did the first 15 s of a page.
+TICK_MIN_S = 0.1             # 1.1.0 - the chart's small messages (door `tick`) between two state messages: the platform
+TICK_MAX_S = 1.0             # names the pace (`tick_s` in a state answer); it is held inside these two bounds here
+BOOK_ROWS = 64               # at most this many rows of the broker's depth of market in one message
+TICK_HOLD_S = 30.0           # after a small message that failed or was slow, none is sent for this long
 FULL_EVERY_S = 30.0          # account + positions + orders flagged `full`
 SYMBOLS_EVERY_S = 60.0       # contract rules for the watch list
 HISTORY_EVERY_S = 10.0       # deals / history orders
@@ -127,6 +131,12 @@ def _i(v: Any) -> int | None:
 def _nz(v: Any) -> Any:
     """MetaTrader writes 0 for "there is none" in a trade result (no deal, no order, no price). 0 → None."""
     return v if v else None
+
+
+def _tick_pace(v: Any) -> float | None:
+    """The platform's pace for the chart's small messages, held inside this file's own bounds; None = send none."""
+    x = _f(v)
+    return None if x is None or x <= 0 else max(TICK_MIN_S, min(TICK_MAX_S, x))
 
 
 def _is_num(v: Any) -> bool:
@@ -417,6 +427,13 @@ class Worker:
         self.watch: list[str] = []
         self.chart: dict | None = None
         self.fast = False
+        self.tick_s: float | None = None         # 1.1.0: the pace of the chart's small messages; None = none are sent
+        self._last_state_at = -1e9               # clock() when the last state message was done (its answer handled)
+        self._tick_hold_until = -1e9             # no small message before this clock() (one failed, or was slow)
+        self._tick_n = 0
+        self.book_wanted = False                 # the page has the depth-of-market panel open (the state answer says so)
+        self._book_sym: str | None = None        # the symbol whose depth of market this terminal is subscribed to
+        self._book_none: str | None = None       # the symbol for which the terminal refused a subscription
         self.history_from = 0
         self._quotes: dict[str, dict] = {}       # symbol -> {"key": (time_msc, bid, ask), "changed_at": mono | None}
         self._points: dict[str, float] = {}      # symbol -> point, for spread_points
@@ -594,6 +611,9 @@ class Worker:
         if self.ended:
             return None
         now = self.clock()
+        if self._tick_due(now):
+            return self._tick(now)               # 1.1.0: a small message for the chart; the state keeps its own pace
+        self._last_state_at = now
         if not self.initialized and not self._path_refused and now >= self._next_connect_at:
             self._connect()
         msg = self._build_state()
@@ -629,10 +649,116 @@ class Worker:
         if did:
             # Right after a command the platform wants the broker's own books: positions, orders, history.
             self._history_due = True
+            self._last_state_at = -1e9           # 1.1.0: the next step is a state message, not a chart message
             return 0.0
         if not self.initialized:
             return max(1.0, min(SLOW_S, self._next_connect_at - self.clock()))
+        if self._ticking():
+            # The state message waits FAST_S from here, exactly as in 1.0.1; the small messages go INTO that wait.
+            self._last_state_at = self.clock()
+            return min(self.tick_s, FAST_S)      # the first small message; `_tick` then counts down to the next state
         return FAST_S if self.fast else SLOW_S
+
+    # -- 1.1.0: the chart's small messages ---------------------------------------------------------------------------
+    # Between two state messages, while a browser has a chart open and the platform named a pace, the two newest bars
+    # of that chart and the quote read beside them go to the door `tick`. Nothing else changes: the state message is
+    # built and sent as before, FAST_S after the one before it was done, and commands arrive only in ITS answer. A
+    # small message that is refused stops them until a state answer offers the pace again; one that fails or takes
+    # longer than its own pace stops them for TICK_HOLD_S, so a slow door can hold a state message back once in that
+    # time and no more. What a failure MEANS (401, 404, a lost link) stays the state message's business.
+    def _ticking(self) -> bool:
+        return (self.tick_s is not None and self.fast and self.chart is not None and self.initialized
+                and self.status == "connected" and not self._unsent_results)
+
+    def _tick_due(self, now: float) -> bool:
+        return self._ticking() and 0.0 <= now - self._last_state_at < FAST_S
+
+    def _tick(self, now: float) -> float:
+        chart = self.chart or {}
+        left = max(0.0, FAST_S - (now - self._last_state_at))       # until the next state message is due
+        ti = self._safe("terminal_info")
+        if ti is None or not getattr(ti, "connected", False):
+            # Without a link to the broker the terminal still answers reads, from its memory. Old numbers are not sent.
+            self.tick_s = None
+            return left
+        tf_const = getattr(self.mt5, f"TIMEFRAME_{chart.get('tf')}", None)
+        rates = self._safe("copy_rates_from_pos", chart.get("symbol"), tf_const, 0, 2) if tf_const is not None else None
+        tick = self._safe("symbol_info_tick", chart.get("symbol"))
+        rows: list = []
+        try:
+            # Bar times are the broker's server seconds and leave here exactly as MetaTrader gave them.
+            rows = [[int(r["time"]), float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"]),
+                     int(r["tick_volume"])] for r in (rates if rates is not None else [])]
+        except Exception:
+            rows = []
+        bid, ask = (_f(getattr(tick, "bid", None)), _f(getattr(tick, "ask", None))) if tick is not None else (None, None)
+        if not rows or not bid or not ask:
+            self.tick_s = None                   # nothing true to say: wait for the state message
+            return left
+        self._tick_n += 1
+        msg: dict[str, Any] = {"account_id": self.account_id, "cred_revision": self.cred_revision, "n": self._tick_n,
+                               "symbol": chart["symbol"], "tf": chart["tf"], "bars": rows,
+                               "tick": {"bid": bid, "ask": ask, "last": _f(getattr(tick, "last", None)),
+                                        "time": _i(getattr(tick, "time", None)), "time_msc": _i(getattr(tick, "time_msc", None))}}
+        if self.book_wanted:
+            book = self._read_book(chart["symbol"])
+            if book is not None:
+                msg["book"] = book
+            elif self._book_none == chart["symbol"]:
+                msg["book_state"] = "none"       # the terminal gave no depth of market for this symbol
+        pace = self.tick_s
+        try:
+            reply = self.post("tick", msg)
+        except Exception as exc:
+            self.log.info("account %s: chart message not delivered (%s); none is sent for %d s",
+                          self.account_id, type(exc).__name__, TICK_HOLD_S)
+            self.tick_s = None
+            self._tick_hold_until = self.clock() + TICK_HOLD_S
+            return max(0.0, FAST_S - (self.clock() - self._last_state_at))
+        self.tick_s = _tick_pace(reply.get("tick_s") if isinstance(reply, dict) else None)
+        done = self.clock()
+        if done - now > pace:                    # slower than its own pace: it would only push the state message back
+            self.tick_s = None
+            self._tick_hold_until = done + TICK_HOLD_S
+        left = max(0.0, FAST_S - (done - self._last_state_at))
+        return left if self.tick_s is None else min(self.tick_s, left)
+
+    def _read_book(self, sym: str) -> list | None:
+        """The broker's depth of market for one symbol: [[side, price, volume], ...] as the terminal orders it, or
+        None. The terminal needs a subscription first; one that it refuses is not asked again for that symbol."""
+        if self._book_sym != sym:
+            self._book_release()
+            if self._book_none == sym:
+                return None
+            if self._safe("market_book_add", sym):
+                self._book_sym = sym
+            else:
+                self._book_none = sym
+                return None
+        try:
+            rows = getattr(self.mt5, "market_book_get")(sym)
+            if rows is None:
+                return None
+            sells, buys = [], []
+            for r in rows:
+                side = {1: "SELL", 2: "BUY", 3: "SELL", 4: "BUY"}.get(_i(getattr(r, "type", None)))
+                price, vol = _f(getattr(r, "price", None)), _f(getattr(r, "volume_dbl", None))
+                if vol is None:
+                    vol = _f(getattr(r, "volume", None))
+                if side and price and vol is not None:
+                    (sells if side == "SELL" else buys).append([side, price, vol])
+            # The rows nearest to the spread are kept when the book is deeper than one message carries.
+            sells.sort(key=lambda r: r[1])
+            buys.sort(key=lambda r: -r[1])
+            half = BOOK_ROWS // 2
+            return sells[:half][::-1] + buys[:half]          # asks from the farthest down to the best, then bids
+        except Exception:
+            return None
+
+    def _book_release(self) -> None:
+        if self._book_sym is not None:
+            self._safe("market_book_release", self._book_sym)
+            self._book_sym = None
 
     def run(self, sleep: Callable[[float], None] = time.sleep) -> None:
         while True:
@@ -655,6 +781,13 @@ class Worker:
         chart = reply.get("chart")
         self.chart = chart if isinstance(chart, dict) and chart.get("symbol") and chart.get("tf") in TIMEFRAMES else None
         self.fast = bool(reply.get("fast"))
+        self.tick_s = (_tick_pace(reply.get("tick_s"))
+                       if self.chart is not None and self.clock() >= self._tick_hold_until else None)
+        self.book_wanted = self.chart is not None and reply.get("book") is True
+        if self._book_sym is not None and not (self.book_wanted and self.chart.get("symbol") == self._book_sym):
+            self._book_release()                 # the depth panel was closed, or the chart went to another symbol
+        if not self.book_wanted:
+            self._book_none = None               # asked again when the panel is opened again
         hf = _i(reply.get("history_from"))
         self.history_from = hf if hf and hf > 0 else 0
 

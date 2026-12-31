@@ -153,6 +153,25 @@ class TTBars(Base):
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class TTLive(Base):
+    """5.317 — the newest end of the chart a person has open: the forming bar (and the one before it) with the quote
+    they were read beside, sent by the service a few times a second between two state messages. ONE row per account,
+    overwritten. A display cache like `tt_bars`: only the chart reads it; no check, no limit and no order ever does,
+    and it does not keep the link LIVE (only a state message can)."""
+    __tablename__ = "tt_live"
+
+    account_id: Mapped[int] = mapped_column(ForeignKey("tt_accounts.id"), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), default="")
+    tf: Mapped[str] = mapped_column(String(4), default="")
+    bars: Mapped[list] = mapped_column(JSON, default=list)                 # the newest rows of the chart, at most 3
+    tick: Mapped[dict | None] = mapped_column(JSON, nullable=True)         # {bid, ask, last, time, time_msc}: broker's own
+    book: Mapped[list | None] = mapped_column(JSON, nullable=True)         # depth of market: [[side, price, volume], ...]
+    book_state: Mapped[str] = mapped_column(String(16), default="")        # "" not asked · ok · none (the broker gave no book)
+    book_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    n: Mapped[int] = mapped_column(_Big, default=0)                        # the service's own count of these messages
+    at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)   # when it ARRIVED here
+
+
 class TTCommand(Base):
     """One order intent and everything that happened to it. Rows are never deleted.
 

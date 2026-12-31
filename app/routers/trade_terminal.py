@@ -26,7 +26,7 @@ from app.deps import current_user
 from app.models.tt import TTAccount, TTBars, TTBridge, TTCommand, TTState, TTStrategy
 from app.models.user import User
 from app.services.audit import audit
-from app.services.tt import algo, bridge_door, core, history, news as tt_news, orders, risk as risk_mod, watch as watch_mod
+from app.services.tt import algo, bridge_door, core, history, live, news as tt_news, orders, risk as risk_mod, watch as watch_mod
 from app.templating import templates
 from app.version import VERSION
 
@@ -197,17 +197,30 @@ def bars_json(request: Request, user: User = Depends(current_user), db: Session 
     if not orders._SYMBOL.match(symbol) or tf not in core.TIMEFRAMES:
         return _refuse("unknown symbol or timeframe", 400)
     now = core.now_utc()
-    ch = acc.chart or {}
-    try:
-        stale = (now - core.aware(datetime.fromisoformat(ch.get("at")))).total_seconds() > 10
-    except (TypeError, ValueError):
-        stale = True
-    if ch.get("symbol") != symbol or ch.get("tf") != tf or stale:
-        acc.chart = {"symbol": symbol, "tf": tf, "at": core.iso(now)}      # the bridge sends bars for the chart a person has open
+    if live.note_chart(acc, symbol, tf, None, now):      # the bridge sends bars for the chart a person has open
         db.commit()
     row = db.query(TTBars).filter_by(account_id=acc.id, symbol=symbol, tf=tf).first()
     return _j({"symbol": symbol, "tf": tf, "bars": row.bars if row else [], "age_s": core.age_s(row.updated_at, now) if row else None,
                "waiting": row is None, "time_is": "broker server time"})
+
+
+@router.get(PREFIX + "/live.json")
+def live_json(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """5.317 — the newest end of the chart, read a few times a second: the forming bar, the quote read beside it and,
+    with `book=1`, the broker's depth of market. Display only (`app/services/tt/live.py`)."""
+    if not core.flags(db)["module"]:
+        return _off()
+    p = request.query_params
+    acc = core.user_account(db, user, p.get("account"))
+    if acc is None:
+        return _j({"detail": "not your account"}, 403)
+    symbol, tf = (p.get("symbol") or "")[:32], (p.get("tf") or "")[:4]
+    if not orders._SYMBOL.match(symbol) or tf not in core.TIMEFRAMES:
+        return _refuse("unknown symbol or timeframe", 400)
+    now = core.now_utc()
+    if live.note_chart(acc, symbol, tf, p.get("book") == "1", now):
+        db.commit()
+    return _j(live.read(db, acc, symbol, tf, now))
 
 
 @router.get(PREFIX + "/history.json")
@@ -677,6 +690,16 @@ def bridge_state(request: Request, body: dict = Body(default={}), db: Session = 
     if no:
         return no
     status, out = bridge_door.state(db, b, body, core.now_utc())
+    return _j(out, status)
+
+
+@router.post(BRIDGE + "/tick")
+def bridge_tick(request: Request, body: dict = Body(default={}), db: Session = Depends(get_db)):
+    """5.317 — the chart's newest end between two state messages. It hands out nothing (`app/services/tt/live.py`)."""
+    b, no = _bridge(request, db)
+    if no:
+        return no
+    status, out = live.tick(db, b, body, core.now_utc())
     return _j(out, status)
 
 

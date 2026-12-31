@@ -4,7 +4,10 @@ The Windows service that sits beside MetaTrader 5 and is the ONLY program that s
 Terminal. It asks the platform for work over HTTPS (it opens no port), logs accounts in, pushes what the broker
 shows, runs order commands and reports what the BROKER answered. Wire: `docs/TRADING_TERMINAL_CONTRACT.md` §1-2.
 
-**State of this code (v1.0.1 since 5.310; written at v1.0.0, 5.306): never run beside a real MetaTrader.** Every test ran against `fake_mt5.py`, a
+**State of this code (v1.1.0 since 5.317; v1.0.1 since 5.310; written at v1.0.0, 5.306). v1.0.1 runs beside a real
+MetaTrader on the Windows box since 30 Dec 2026 (`docs/TRADING_TERMINAL_GUARD.md`). What v1.1.0 adds — the chart's
+small messages (door `tick`) and the depth of market (`market_book_add`, `market_book_get`, `market_book_release`) —
+has NEVER run beside a real MetaTrader.** Every test ran against `fake_mt5.py`, a
 made-up broker. The list "NOT SEEN on a real terminal" at the end is what the first DEMO run has to witness.
 Nothing here is installed anywhere until Shyam says so, and the box's live state is read before any command is given.
 
@@ -186,3 +189,11 @@ two accounts side by side are not in it. Tests: `python -m pytest tests/test_tt_
     refuses an unnamed request that comes with a keywords dictionary, an EMPTY one too; `_safe` handed one over.
     Fixed in v1.0.1 (5.310), tested against a real built-in function that refuses the same way. What the broker
     answers AFTER the check has never been seen: R6 is NOT RUN.
+15. (v1.1.0, 5.317) The chart's small messages: `copy_rates_from_pos(symbol, tf, 0, 2)`, `symbol_info_tick` and
+    `terminal_info` about four times a second beside the state message's own reads. On the made-up broker a round of
+    state plus three small messages was measured; what the real package costs per call, and whether the state
+    message keeps its second under that load, is NOT SEEN.
+16. (v1.1.0) The depth of market: `market_book_add` / `market_book_get` / `market_book_release`. The made-up broker
+    has no book functions at all (the service then says "none"). Whether this broker's MetaTrader gives a book for
+    any symbol, what `type` and `volume_dbl` hold there, and whether an unreleased subscription survives the
+    service's end: NOT KNOWN. The page says "this broker's terminal gave no depth of market" when none comes.

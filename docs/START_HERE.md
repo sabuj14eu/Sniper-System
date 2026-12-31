@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
-Repo version when this page was last checked: 5.316
-Last checked: 2026-12-31 10:15 UTC. Box 5.316 (U27). FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2026-12-30_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
+Repo version when this page was last checked: 5.317
+Last checked: 2026-12-31 21:10 UTC. Box 5.316 (U27); 5.317 is a DRAFT. FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2026-12-30_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -92,6 +92,9 @@ and you correct this page in the same commit.
   neither. R1 to R5 and R8 passed 29 Dec; R6 and R7 NOT RUN. Live trading is NOT BUILT.
 - **Every rule that page shows is DISPLAY and UNTESTED** (the Plan, the Setups tab, the indicator named SignalMesh
   of 5.316). Nothing is connected to Algo, to the strategy gate or to an order; no LLM ever may be.
+- **5.317 is a DRAFT, on no box** (his word: "our chart is not smoothly run. sleep, jump"): the chart's newest end
+  four times a second, a side panel. Its service file v1.1.0 never ran beside a real MetaTrader. Blocks U28 and
+  W-TT23 are filed, NOT handed. Merge and W-TT23: each on his word.
 - Windows box `VMI3230873`: the Terminal's service v1.0.1 starts by the scheduled task `SignalMesh TT Bridge`
   (`tt_bridge_core.py` `024bb9ae973f`, served unchanged in U27). The reporter and executor services: last read
   22 Dec (W1 paste). Both boxes stopped on 30 Dec: why NOT KNOWN.
@@ -114,7 +117,7 @@ and you correct this page in the same commit.
 1. His rulings: `C:\MT5_real` trades real money while the acceptance text says "DEMO ONLY"; order sending ON
    before R6. Nothing was touched.
 2. Trading Terminal: R6 on a demo account of its own, then R7. NOT SEEN: the SignalMesh indicator on his broker's
-   bars (it is OFF until he ticks it), a real phone, an order from a setup's ticket.
+   bars (it is OFF until he ticks it), a real phone, an order from a setup's ticket, his chart after 5.317.
 3. The two RED watchers above; why both boxes stopped on 30 Dec. No candle is written without his word.
 4. Asked or noted, NOT built, each needs his word: Algo ON/OFF per setup (`CLAUDE.md` does not allow it yet);
    the account inside the main Terminal; his REAL account; the look of his sample picture; softer words on an
