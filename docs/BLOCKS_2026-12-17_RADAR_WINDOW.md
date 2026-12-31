@@ -6113,3 +6113,178 @@ What it hides: log lines over 200 characters are cut; the last 6 new lines of ea
 ```powershell
 "== W-TT23: the service file of 5.317, v1.1.0: the chart's small messages (END the task SignalMesh TT Bridge in Task Scheduler FIRST: this block stops nothing; WRITES one file in C:\SignalMeshTerminal\bridge; STARTS that task as it is; removes only its own side folder _incoming; it does not read or change the order switch of the platform; no order is sent by it) =="; (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC (this box)'; $b='C:\SignalMeshTerminal\bridge'; $u='https://app.signalmesh.dev/downloads/'; $tn='SignalMesh TT Bridge'; $list=@(,@('tt-bridge-core.py','tt_bridge_core.py','c37851c3f8f910086a9d2147ba90e28e98a6614e7f1a62c1228472382b208556')); $main='01aad078bee76872393cb6a1090c83d393a5741f860edb0b3c0951a9a6285622'; try{ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12 }catch{}; function Svc { @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*tt_bridge.py*' }) }; '-- 1 this box and the task, as they are --'; try{ '   Windows started: '+(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')+' UTC' }catch{ '   Windows started: NOT READ' }; try{ $ti=Get-ScheduledTaskInfo -TaskName $tn -ErrorAction Stop; '   the task last ran: '+$ti.LastRunTime+' (this box''s clock)   its result code: '+$ti.LastTaskResult+' (267009 = it is running, 0 = it ended well, 267011 = it never ran)' }catch{ '   the task: NOT READ: '+$_.Exception.Message }; $run=Svc; '   service processes running: '+$run.Count+' (0 is correct)'; if($run.Count){ '   REFUSED: the service still runs. Open Task Scheduler, choose the task '+$tn+', press End, wait 10 s, then paste this block again.'; '-- 2 NOTHING WAS FETCHED, NOTHING WAS CHANGED, NOTHING WAS STARTED --' } else { '-- 2 the file: fetched beside the folder first, put in place only when it matches three ways --'; $t=Join-Path $b '_incoming'; if(Test-Path $t){ Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory -Force $t | Out-Null; $ok=$true; foreach($e in $list){ $p=Join-Path $t $e[1]; try{ Invoke-WebRequest -Uri ($u+$e[0]) -UseBasicParsing -TimeoutSec 60 -OutFile $p; $g=(Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower(); $s=(''+(Invoke-WebRequest -Uri ($u+$e[0]+'.sha256') -UseBasicParsing -TimeoutSec 20).Content).Trim().ToLower(); $m=(($g -eq $e[2]) -and ($s -eq $e[2])); '   '+$e[1]+'   '+(Get-Item $p).Length+' bytes   sha256 '+$g.Substring(0,12)+'...   '+$(if($m){ 'MATCH' }else{ 'DOES NOT MATCH (file '+$g.Substring(0,12)+' platform '+$(if($s.Length -ge 12){ $s.Substring(0,12) }else{ 'no hash' })+' expected '+$e[2].Substring(0,12)+')' }); if(-not $m){ $ok=$false } }catch{ '   '+$e[1]+'   NOT FETCHED: '+$_.Exception.Message; $ok=$false } }; if($ok){ foreach($e in $list){ Move-Item -Force (Join-Path $t $e[1]) (Join-Path $b $e[1]) }; Remove-Item -Recurse -Force $t; '   it matches: in place in '+$b } else { Remove-Item -Recurse -Force $t; '   NO MATCH: nothing was put in place; the old file stays as it was' }; '-- 3 what is there now --'; $bad=@(); $c=Get-Command python -ErrorAction SilentlyContinue; $py=$(if($c){ ''+$c.Source }else{ '' }); '   python: '+$(if($py){ $py }else{ 'NOT FOUND' }); if(-not $py){ $bad+='python is not found' }; foreach($e in @(@('tt_bridge_core.py',$list[0][2],'5.317'),@('tt_bridge.py',$main,'5.309, unchanged'))){ $p=Join-Path $b $e[0]; $g=$(if(Test-Path $p){ (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLower() }else{ 'NOT-THERE' }); '   '+$e[0]+' is the file of '+$e[2]+': '+($g -eq $e[1]); if($g -ne $e[1]){ $bad+=$e[0]+' is not the file of '+$e[2] } }; foreach($n in @('config.json','bridge_key.pem','token.txt')){ $there=Test-Path (Join-Path $b $n); '   '+$n+' there: '+$there; if(-not $there){ $bad+=$n+' is not there' } }; try{ $k=Get-ScheduledTask -TaskName $tn -ErrorAction Stop; '   the task is there: True' }catch{ $k=$null; '   the task is there: False'; $bad+='the task '+$tn+' is not there (block W-TT20 writes it)' }; if($bad.Count){ foreach($x in $bad){ '   REFUSED: '+$x }; '-- 4 NOTHING WAS CHANGED, NOTHING WAS STARTED: THE SERVICE IS NOT RUNNING --' } else { '-- 4 the task, as it is (this block does not change it) --'; try{ $ka=@((Get-ScheduledTask -TaskName $tn -ErrorAction Stop).Actions)[0]; '   it runs: '+$ka.Execute+' '+$ka.Arguments+'   in: '+$ka.WorkingDirectory }catch{ '   NOT READ: '+$_.Exception.Message }; '-- 5 the service is started by its task; its words are read from its log files (up to 60 s) --'; $lf=@{}; foreach($f in @('supervisor.log','worker_1.log')){ $lp=Join-Path $b ('logs\'+$f); $lf[$f]=$(if(Test-Path $lp){ @(Get-Content -Path $lp -ErrorAction SilentlyContinue).Count }else{ 0 }) }; function Fresh($f){ $lp=Join-Path $b ('logs\'+$f); if(Test-Path $lp){ $all=@(Get-Content -Path $lp -ErrorAction SilentlyContinue); if($all.Count -ge $lf[$f]){ @($all | Select-Object -Skip $lf[$f]) }else{ $all } }else{ @() } }; try{ Start-ScheduledTask -TaskName $tn -ErrorAction Stop; '   the task was asked to start' }catch{ '   NOT STARTED: '+$_.Exception.Message }; $n=0; $seen=$false; while($n -lt 20 -and -not $seen){ Start-Sleep -Seconds 3; $n++; $seen=[bool](@(Fresh 'worker_1.log') -match ': connected') }; '   service processes running: '+(Svc).Count+' (2 is correct: the service and one worker)'; foreach($f in @('supervisor.log','worker_1.log')){ $nl=@(Fresh $f); '   -- '+$f+': '+$nl.Count+' new lines since the start; the last 6 --'; $nl | Select-Object -Last 6 | ForEach-Object { '   '+$(if($_.Length -gt 200){ $_.Substring(0,200) }else{ $_ }) } }; '   the service names its version: '+$(if(@(Fresh 'supervisor.log') -match 'bridge 1\.1\.0 starting'){ '1.1.0' }else{ 'NOT SEEN in the new lines' }); '   the worker said connected: '+$seen } }; "== W-TT23 done =="
 ```
+
+## HIS WORD "Yes Merge and give update box command" AND THE MERGE (filed 2026-12-31 21:31 UTC)
+
+Word for word: "Yes Merge and give update box command"
+
+- Before: pull request 246 open, draft, head `0a45414` (the tested commit: 3994 passed, 0 failed, 50 skipped, full
+  suite on a clean Python holding exactly the locked packages, ended 21:20 UTC), base
+  `claude/quirky-davinci-8wvfxd` at `017b841`, an ancestor of the head.
+- Merged 2026-12-31 21:29:37 UTC, merge commit `bc29ccc`. The merged tree equals the tested tree: True.
+- **5.317 is NOT on the box.** "give update box command": block U28 is NOT handed with this answer. It waits for an
+  S0 paste of the same hour (LIVE BEFORE COMMAND); the S0 block was given to him with this answer and he was told so.
+- W-TT23 (the Windows service file) is NOT handed and was not asked for: "update box" is read as the Linux box.
+  The reading is his to correct.
+
+## HIS S0 PASTE OF 31 DEC 2026, 21:32 UTC, AND U28 HANDED (filed 2026-12-31 21:35 UTC)
+
+Word for word:
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2026-12-31 21:32:12 UTC
+branch claude/quirky-davinci-8wvfxd  head 47c0ec4
+app 5.316  sweeper 5.316
+-- 1 the containers --
+app  Up 12 hours (healthy)
+cryptohunter  Up 33 hours
+db  Up 33 hours (healthy)
+redis  Up 33 hours
+stockhunter  Up 33 hours
+sweeper  Up 12 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 12-31 21:30 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+candle_freshness · RED · 12-31 21:30 UTC · no 15m candles: GER40 5h · retired: US10Y (retired 2026-08-27 20:58 UTC)
+mt5_outside_witness · RED · 12-31 21:30 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 3 of 310 series differ · 310 series (307 MATCH, 3 DIFFERENCES, 0 NOT COMPARED), 264456 bars compared, 264453 identical, MISSING
+watcher rows: 20   GREEN 17   newest run 12-31 21:30 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-31 02:21 | 52834417 | 310 | 3 | 264456 | 0 | 0 | 3 | 0 | AGREE
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261230-2222.dump  bytes 1411798537  ok True  finished 2026-12-30T22:39:22Z  reason
+off-server receipt: file brotherbot-20261230-2222.dump  host VMI3230873  at 2026-12-30T23:20:13Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 106G free of 193G, 46% used
+== S0 done ==
+```
+
+Read back:
+- Branch `claude/quirky-davinci-8wvfxd`, head `47c0ec4`, app 5.316 and sweeper 5.316, both up 12 hours: the box is
+  where U27 left it, one merge behind the branch (`bc29ccc`, 5.317). Every container Up.
+- Watchers 20, GREEN 17: the same three rows as the S0 of 09:18 UTC (`shared_signal_ids` AMBER, `candle_freshness`
+  RED "GER40 5h", `mt5_outside_witness` RED 3 of 310). Nothing new. None is touched by 5.317.
+- Backup of 30 Dec ok, the off-server receipt names it with the same sha256. **Tonight's backup has not run yet**
+  (the file name says it starts at 22:22 UTC and the last one took 17 minutes). U28 does not touch the database
+  container; he was told to run it before 22:15 UTC or after 22:45 UTC, so that a build and a dump do not share the disk.
+- Traceback 0 / 0 in 24 hours; disk 106G free.
+- **U28 handed** with this answer (21:35 UTC, the same hour as the paste), word for word as filed above.
+
+## THIS WINDOW'S FAULT: U28 WAS HANDED WITHOUT ITS LAST THREE CHARACTERS (filed 2026-12-31 21:41 UTC)
+
+His paste, word for word (the end of the block, then the shell's waiting prompts): `" $5 " used"}')" ; echo "== U28 done =="`
+followed by four lines `>`, and his words: "code problem".
+
+- **The fault:** the block in the answer ended `echo "== U28 done =="`. The filed and tried block ends
+  `echo "== U28 done ==" ; }`: the answer lost the last three characters (` ; }`), which close the group opened
+  before `-- 1 the containers --`. The block was typed into the answer; it was not compared with the file after.
+- **What the box did:** nothing. The shell had read an unfinished command and waited (`>`); no part of a command
+  runs before the whole command is read. Nothing was pulled, built or started. (Reasoned from how the shell reads a
+  command; the box's own state after it: NOT SEEN until his next paste.)
+- **The way out, tried on the stand-in before it was said (21:38 UTC):** the block as pasted, four empty lines, then
+  one line `}`: reads as one complete command and runs as U28 does (`app 5.317  sweeper 5.317`, `tables: 10 of 10`,
+  `== U28 done ==`, exit 0). He was told: type `}` and press Enter; or Ctrl+C to leave without running anything.
+- **The rule for the next window:** a block in an answer is compared with the filed line, first and last 40
+  characters and its length, after the answer is written and before it is sent.
+
+## HIS U28 PASTE OF 31 DEC 2026: THE BOX RUNS 5.317 (filed 2026-12-31 21:52 UTC)
+
+He typed `}` at the waiting prompt and the block ran. His paste, word for word, from where it begins (the lines
+before `[+] Building 1/1` were not pasted: the start time of the block and the "running ... head before" line are
+NOT SEEN):
+
+```
+[+] Building 1/1
+ ✔ brotherbot-sweeper  Built                                                                                       0.0s
+[+] Running 3/3
+ ✔ Container brotherbot-db-1       Healthy                                                                        19.5s
+ ✔ Container brotherbot-app-1      Started                                                                        21.9s
+ ✔ Container brotherbot-sweeper-1  Started                                                                        22.0s
+app 5.317  sweeper 5.317  head bc29ccc
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 33 hours
+db  Up 33 hours (healthy)
+redis  Up 33 hours
+stockhunter  Up 33 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 10 of 10 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_live tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 6
+  the page of 5.317 in this build: the live end of the chart True | bars laid over by time True | the side panel True | on the page True | the SignalMesh rule still there True
+  the chart's small messages: the pace the service is told 0.25 s | a small message counts as live for 3.0 s | rows in tt_live: 0 (a row is written only while a browser has a chart open AND the Windows service is 1.1.0; until then the chart moves about once a second, by the state message)
+  the broker clock: rows the page is given for the last 45 days [[None, 7200]] | accounts whose clock is known: 1 of 1
+  dated contracts: the broker lists 7682 names | of the dollar index and the VIX: DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7 | the Market Watch would name DXY -> DXY_H7 | VIX -> VIX_F7
+  Market Watch groups: the service sent the rules of 31 symbols | 31 of them with a folder of the broker | folders: Bonds CFDs ; Commodities\Energies\Energies Spot ; Commodities\Metals ; Crypto ; Forex\Majors ; Forex\Minors ; Indices\Indices Futures ; Indices\Indices Spot\Major Spot Indices ; Stock CFD's\Nasdaq\24HR NAS
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302 | /trading-terminal/news.json 302 | /trading-terminal/live.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py c37851c3f8f9 | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 106G free of 193G, 46% used
+== U28 done ==
+```
+
+Read back:
+- **app 5.317 AND sweeper 5.317, head `bc29ccc`** (the merge of pull request 246), both up 4 minutes, app healthy.
+  cryptohunter, stockhunter, redis, db: up 33 hours, not restarted. The `db` line under "Running" says Healthy: it
+  was waited for, not restarted.
+- `tables: 10 of 10`, `tt_live` among them: the new table was made at the start. No other table was touched by this
+  release. Rows: services 1, accounts 1, commands 6 (6 in the U27 paste too: no command was written in between).
+- Both switches ON, as he left them by his own clicks; the update changed neither.
+- The page of 5.317 is in the build (five True). Six routes answer 302 without a login, `live.json` among them.
+- `tt-bridge-core.py c37851c3f8f9` is served: v1.1.0 is ready for the Windows box. It is NOT on the Windows box:
+  the service there is still 1.0.1 (`024bb9ae973f`, last read in W-TT22). `rows in tt_live: 0` agrees with that.
+- `40 of 40 equal`; Traceback 0 and 0 since the restart; disk 106G free.
+- The time of the restart: NOT SEEN in the paste; by "Up 4 minutes" and the hour of his message, about 21:45 UTC,
+  before the nightly backup (22:22 UTC).
+- **NOT SEEN:** his chart on the page after this update. Until W-TT23 the chart's newest end comes from the state
+  message (about once a second). W-TT23: NOT handed, on his word only.
+
+## HIS WORD: "So this not possible to show here? you have permittion take data from terminl window or platform" (filed 2026-12-31 22:05 UTC)
+
+He pasted the text of the SignalMesh tab of 5.317 as his page shows it (the six links and the sentence "These three
+are parts of ONE page. The link opens the main Terminal as you left it: the symbol and the part are chosen there, not
+from here.") and wrote after it, word for word: "So this not possible to show here? you have permittion take data
+from terminl window or platform". While the work ran he also wrote: "which termina data candel real?"
+
+Read back:
+- **His paste shows the tab on his page**: 5.317 is on the box and the tab is seen by him. (His chart: still NOT SEEN.)
+- **"not possible to show here?"**: it is possible for the three parts that answer for one symbol. Built as the draft
+  5.318: Asset Radar, Market Outlook and Decision are printed in the tab for the chart's symbol. The page's browser
+  READS the main Terminal's own answers (same site, same login, GET); nothing is calculated twice and the main
+  Terminal's repository is not touched. Read only, as his leave says ("take data").
+- **Left as links, said to him:** Toolbox (sixteen tabs), News, and Ask AI. Ask AI can be built on the platform's own
+  door, but it puts an AI chat on the page where orders are sent and spends his model's calls: asked of him by name.
+- **"which termina data candel real?"** answered: both are real and they are two things. The Trading Terminal's chart
+  is the broker's own bars read live from MetaTrader on his demo account, the forming candle included: the price an
+  order gets. The main Terminal's are SignalMesh's stored candles: also from MetaTrader, a stored copy of CLOSED
+  candles, so it can be behind (his S0 of 21:32 UTC: 264453 of 264456 bars identical, 3 series differ; GER40 no
+  15m candles for 5 h). The new tab says on the page that its words are about SignalMesh's candles.
+- Nothing is merged. No block was handed.
+
+## BLOCK U29 — WRITES (filed 2026-12-31 22:05 UTC; for 5.318; NOT handed: 5.318 is a draft, there is no merge word, and no S0 of the same hour)
+
+Linux box `vmi3221804`. It RESTARTS `app` and `sweeper`. Derived from U28: versions moved (it accepts a running
+5.317 or 5.318; the pull must bring 5.318); no table is new (`10 of 10` as before); the page line reads two things
+of 5.318 first; ONE line is new, on the host: the main Terminal's data door is asked ONCE without a login
+(`curl`, 15 s at most, a GET) and the number is printed. `401` = the door is at that address and wants the login,
+which is what the tab needs; any other number is read before the tab is believed. `tt-bridge-core.py` must still
+read `c37851c3f8f9`.
+
+```bash
+cd /srv/brotherbot && echo "== U29: update the box to 5.318 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed; NO table and NO row is touched; NO file for the Windows box changes; new on the page: the SignalMesh tab READS the main Terminal from the browser, the platform itself asks it nothing) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.317" ] || [ "$v" = "5.318" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.318"' app/version.py && grep -qF 'pip install --no-cache-dir --require-hashes -r requirements.lock' Dockerfile && echo "requirements.lock: $(grep -c '==' requirements.lock) packages at one version each; the image installs these and no other" && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 10 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| an update changes neither: each stands as it was last clicked")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar())\n    import os, app as A\n    d = os.path.join(os.path.dirname(A.__file__), "templates", "dash", "tt")\n    def has(name, text):\n        try:\n            return text in open(os.path.join(d, name), encoding="utf-8").read()\n        except Exception as e:\n            return type(e).__name__\n    print("  the page of 5.318 in this build: the SignalMesh tab that reads the main Terminal", has("_tt_side.js", "function smLoad(force)"), "| its three boxes on the page", has("terminal.html", "sm-decision-box"), "| the live end of the chart", has("_tt_chart.js", "function liveApply(d)"), "| the side panel", has("_tt_side.js", "function sideInit()"), "| the SignalMesh rule still there", has("_tt_indicators.js", "signalmesh: function (b, tfSec, off)"))\n    from app.services.tt import live\n    from app.models.tt import TTLive\n    print("  the chart\'s small messages: the pace the service is told", live.TICK_S, "s | a small message counts as live for", live.LIVE_FRESH_S, "s | rows in tt_live:", db.query(func.count(TTLive.account_id)).scalar(), "(a row is written only while a browser has a chart open AND the Windows service is 1.1.0; until then the chart moves about once a second, by the state message)")\n    from datetime import datetime, timezone\n    from app.services.tt import news\n    accs = db.query(TTAccount).all()\n    print("  the broker clock: rows the page is given for the last 45 days", news.clock_offsets(datetime.now(timezone.utc)), "| accounts whose clock is known:", sum(1 for a in accs if news.clock_known(a)), "of", len(accs))\n    from app.services.tt import watch\n    from app.models.tt import TTState\n    every = set()\n    for s in db.query(TTState).all():\n        every |= set(str(x) for x in (s.all_symbols or []))\n    near = sorted(x for x in every if x.upper().startswith(("DXY", "VIX", "USDX")))\n    print("  dated contracts: the broker lists", len(every), "names | of the dollar index and the VIX:", " ".join(near) if near else "none (or the service has not sent its list since its last login)", "| the Market Watch would name DXY ->", watch.broker_name("DXY", every), "| VIX ->", watch.broker_name("VIX", every))\n    sp = {}\n    for s in db.query(TTState).all():\n        sp.update(s.symbols or {})\n    fold = sorted(set(str(v.get("path") or "").rpartition(chr(92))[0] for v in sp.values() if isinstance(v, dict)) - {""})\n    print("  Market Watch groups: the service sent the rules of", len(sp), "symbols |", sum(1 for v in sp.values() if isinstance(v, dict) and v.get("path")), "of them with a folder of the broker | folders:", " ; ".join(fold) if fold else "none")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json", "/trading-terminal/news.json", "/trading-terminal/live.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nfrom importlib import metadata\nlock, err = {}, ""\ntry:\n    for l in open("/srv/brotherbot/requirements.lock", encoding="utf-8"):\n        if "==" in l and l[:1].isalnum():\n            n, v = l.split()[0].split("==")\n            lock[n] = v\nexcept Exception as e:\n    err = type(e).__name__\nbad = []\nfor n, v in sorted(lock.items()):\n    try:\n        h = metadata.version(n)\n    except Exception:\n        h = "NOT INSTALLED"\n    if h != v:\n        bad.append(n + " " + h + " (lock " + v + ")")\nprint("  packages of this build against requirements.lock:", ("the lock could not be read: " + err) if not lock else str(len(lock) - len(bad)) + " of " + str(len(lock)) + " equal", "| differ: " + ", ".join(bad)[:260] if bad else "| none differs" if lock else "", "| running: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-520 | tail -n 30 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "the main Terminal's data door, asked from this box WITHOUT a login (401 = it is there and wants the login; anything else = read it before believing the tab): $(curl -s -o /dev/null -m 15 -w '%{http_code}' https://app.signalmesh.dev/terminal/api/terminal/early-move < /dev/null 2>/dev/null)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U29 done ==" ; }
+```
+
+Tried on the stand-in before filing (2026-12-31 22:04 UTC; the platform's real tree behind a made-up `docker`,
+`git` and `curl`): a running 5.317 → pull, two builds, start, `app 5.318  sweeper 5.318`, `tables: 10 of 10`, the page
+line five `True`, the door line `401` (the stand-in's own answer: the real door is NOT SEEN), `== U29 done ==`,
+exit 0; a running 5.318 → the same, to the done line; a running 5.316, a wrong branch, a failed pull, a failed
+build → stops, nothing started, exit 1.
+
+It hides: lines of part 2 are cut at 520 characters and only the last 30 are shown; Traceback is a count, not the
+lines; the door line shows a number only, and the address in it is the one the handoff names.

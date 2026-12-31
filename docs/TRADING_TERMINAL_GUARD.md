@@ -1,36 +1,37 @@
 # TRADING TERMINAL — THE GUARD FOR THE NEXT WINDOW (one page; `tests/test_tt_guard_5306.py` keeps it true)
 
 His words, 29 Dec 2026: "If all done them make guard that another window not make mistake."
-Rewritten 2026-12-31 20:29 UTC. It is NOT all done: section 2. Read this page before you touch the Trading Terminal.
+Rewritten 2026-12-31 22:05 UTC. It is NOT all done: section 2. Read this page before you touch the Trading Terminal.
 A document says what was true THEN; only a paste of the same hour says what is true NOW.
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
 
-- Linux box: 5.316 runs (U27). `trading_terminal` ON since 29 Dec 23:04 UTC (his click).
+- Linux box: 5.317 runs (U28). `trading_terminal` ON since 29 Dec 23:04 UTC (his click).
   **`trading_terminal_execution` ON since 30 Dec, HIS OWN click ("i make on"), before R6.** One service, key
   confirmed; one account (52901228).
 - Windows box: `C:\SignalMeshTerminal\bridge` holds `tt_bridge_core.py` of 5.310 (v1.0.1), `tt_bridge.py` of
   5.309, three files of 5.308, `config.json`, the key (a plain file) and `token.txt`. **The service runs from the
   task `SignalMesh TT Bridge` (at logon), hidden (W-TT22). To stop it: Task Scheduler, End.**
 - Windows box: `C:\SignalMeshTerminal\mt5_template` is a copy of the untouched install in Program Files
-  (W-TT4: 579 files, no account file, no Expert Advisor chart).
+  (W-TT4: 579 files, no account file, no EA chart).
 - **REAL run, 29 Dec 22:09 UTC, W-TT11: THE FIRST REAL LOGIN, on 52901228 — R1 to R5 and R8 PASS** (read-only):
   DEMO by the broker's word, our own folder, quotes and bars read, reconnected by itself, 0 orders sent.
 - **30 Dec: 52901228 CONNECTED through the service** (01:40 UTC, W-TT18; again 15:42 UTC, W-TT22, v1.0.1).
 - **30 Dec: BOTH boxes stopped by themselves** (Linux 12:17 UTC, no shutdown written; Windows up again 13:37).
-  Why: NOT KNOWN. The service came back by its task; by which logon is NOT KNOWN.
+  Why: NOT KNOWN. The service came back by its task.
 
 ## 2. What is NOT done
 
 - **R6 and R7 are NOT RUN.** **30 Dec 21:37 UTC: his order #37 (BUY 0.01 XAGUSD with SL and TP) CONFIRMED by
   the broker, seen in his paste of the page; on the v18 bot's DEMO account.** One order is not R6. ACCEPTANCE 3.
-- **5.317 = DRAFT, on no box.** Service v1.1.0 (chart ticks, book) is in the repo only, never beside a real
-  MetaTrader. W-TT23: his word only.
-- History from before our copy's first login does not come (why NOT KNOWN); a trade of 30 Dec did.
+- **Service v1.1.0** (chart ticks, book) is SERVED, not on the Windows box, never beside a real
+  MetaTrader. W-TT23: his word.
+- History from before our copy's first login does not come (why NOT KNOWN).
 - **Found by the real run, not fixed:** `ping_last` is not a ping; the clock offset has one witness.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.
-- Pulls 234 to 244: merged. PLAN, setups, SignalMesh: DISPLAY only, untested; never wire to Algo.
-- Not GREEN, not made by 5.306: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
+- PLAN, setups, SignalMesh: DISPLAY only, untested; never wire to Algo. **5.318 = DRAFT:** the tab PRINTS
+  the main Terminal's radar, outlook, decision (browser GET); never into a ticket.
+- Not GREEN, older: `mt5_outside_witness` RED, `shared_signal_ids` AMBER.
 - NOT KNOWN: why the NQ-EA sender posts one id twice (bot side).
 
 ## 3. The next step, and the order after it

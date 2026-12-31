@@ -157,6 +157,11 @@
   #sd-name { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
   .sd-px { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .sm-l { display: block; padding: 9px 10px; margin-bottom: 6px; border: 1px solid var(--line2); border-radius: 6px; text-decoration: none; color: var(--text); }
+  .sm-o { float: right; text-transform: none; letter-spacing: 0; color: var(--blue); text-decoration: none; } .sm-o:hover { text-decoration: underline; }
+  .sm-big { font-size: 14px; font-weight: 700; margin: 2px 0 4px; } .sm-p { margin: 3px 0; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
+  .sm-r { display: flex; gap: 6px; align-items: baseline; padding: 3px 0; border-bottom: 1px solid var(--line2); } .sm-r.me { background: rgba(59,130,246,.10); }
+  .sm-r b { min-width: 56px; } .sm-r span { white-space: normal; overflow-wrap: anywhere; }
+  .sm-box.old { opacity: .5; }
   .sm-l:hover, .sm-l:focus-visible { border-color: var(--blue); } .sm-l b { display: block; font-size: 12.5px; } .sm-l span { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; }
   .sd-px button { height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; }
   .sd-px button span { font-size: 10.5px; color: var(--dim); } .sd-px button b { font-size: 17px; font-variant-numeric: tabular-nums; }
@@ -459,7 +464,7 @@
     </div>
     <div class="tk-foot"><button type="button" id="tk-submit" class="submit" disabled>—</button></div>
   </aside>
-  <aside id="side" aria-label="Symbol panel: prices, depth of market, calendar, links to SignalMesh pages">
+  <aside id="side" aria-label="Symbol panel: prices, depth of market, calendar, SignalMesh">
     <div class="ph"><span id="side-tabs" role="tablist"></span><button type="button" class="mini" id="side-x" aria-label="hide the side panel">✕</button></div>
     <div class="sd-body" id="sd-sym">
       <div id="sd-name">—</div>
@@ -472,18 +477,23 @@
     </div>
     <div class="sd-body hide" id="sd-dom"><div id="sd-book-full" class="book"></div><div id="sd-book-full-note" class="fine" style="margin-top:6px"></div></div>
     <div class="sd-body hide" id="sd-cal"><div id="sd-cal-full"></div></div>
-    {# 5.317: LINKS, nothing else. These pages exist once, in the platform and in the main Terminal; nothing of them is
-       read, computed or drawn a second time here. A link opens the page as it is: it cannot choose the symbol there. #}
+    {# 5.318 (his word, 31 Dec: "this not possible to show here? you have permittion take data from terminl window or
+       platform"): the three parts that have an answer for ONE symbol are SHOWN here, read from the main Terminal's own
+       data doors (GET, the same login) and printed with its own words. Nothing is calculated here a second time.
+       News, Toolbox and Ask AI stay links. DISPLAY ONLY: nothing of this reaches the ticket, Algo or an order. #}
     <div class="sd-body hide" id="sd-sm">
-      <div class="fine" style="margin-bottom:8px">SignalMesh pages. Each opens in a new tab; nothing of them is copied here.</div>
-      <a class="sm-l" id="sm-radar" href="/early-move" target="_blank" rel="noopener"><b>🛰 Asset Radar</b><span>Which market is getting ready to move. Attention only, not a signal.</span></a>
-      <a class="sm-l" id="sm-outlook" href="/market-outlook" target="_blank" rel="noopener"><b>🧭 Market Outlook</b><span>Three questions, from closed daily candles.</span></a>
+      <div class="fine" id="sm-head">SignalMesh, read from the main Terminal.</div>
+      <div class="sd-h">🛰 Asset Radar <a class="sm-o" id="sm-radar" href="/early-move" target="_blank" rel="noopener">open the page</a></div>
+      <div class="sm-box" id="sm-radar-box"></div>
+      <div class="sd-h">🧭 Market Outlook <a class="sm-o" id="sm-outlook" href="/market-outlook" target="_blank" rel="noopener">open the page</a></div>
+      <div class="sm-box" id="sm-outlook-box"></div>
+      <div class="sd-h">◨ Decision <a class="sm-o" id="sm-decision" href="/terminal/" target="_blank" rel="noopener">open the main Terminal</a></div>
+      <div class="sm-box" id="sm-decision-box"></div>
+      <div class="sd-h">Not shown here: links</div>
       <a class="sm-l" id="sm-news" href="/news" target="_blank" rel="noopener"><b>📰 News</b><span>Geopolitical headlines, classified by word match. Evidence and context only.</span></a>
-      <div class="sd-h">In the main Terminal</div>
-      <a class="sm-l" id="sm-decision" href="/terminal/" target="_blank" rel="noopener"><b>◨ Decision</b><span>The engine’s decision for a symbol.</span></a>
-      <a class="sm-l" id="sm-toolbox" href="/terminal/" target="_blank" rel="noopener"><b>⬓ Toolbox</b><span>Its tabs at the bottom; the button “Outlook” there opens Market Outlook.</span></a>
-      <a class="sm-l" id="sm-ai" href="/terminal/" target="_blank" rel="noopener"><b>✦ Ask AI</b><span>A question about the chart. It trades nothing.</span></a>
-      <div class="fine" style="margin-top:8px">These three are parts of ONE page. The link opens the main Terminal as you left it: the symbol and the part are chosen there, not from here.</div>
+      <a class="sm-l" id="sm-toolbox" href="/terminal/" target="_blank" rel="noopener"><b>⬓ Toolbox</b><span>Sixteen tabs of the main Terminal. It opens as you left it.</span></a>
+      <a class="sm-l" id="sm-ai" href="/terminal/" target="_blank" rel="noopener"><b>✦ Ask AI</b><span>A question about the main Terminal’s chart. It trades nothing.</span></a>
+      <div class="fine" style="margin-top:8px">Radar, Outlook and Decision above are SignalMesh’s own words about ITS candles, not about this broker’s prices. Display only: nothing here reaches the ticket or an order.</div>
     </div>
   </aside>
 </div>

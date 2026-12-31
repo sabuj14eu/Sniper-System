@@ -1,0 +1,1831 @@
+{
+ "_note": "Answers of the main Terminal's data service (DESKTOPINTERFACE adapter, branch of 2.42.0, commit ae89d33) run on a test stand with ITS OWN recorded platform answers (provider \"fixture\"), read 31 Dec 2026. Recorded test data, not the market. Used by tests/test_tt_signalmesh_tab_5318.py to show the page prints what these doors answer.",
+ "radar": {
+  "rule": "radar-strip-v1",
+  "state": "ANSWERED",
+  "why": "",
+  "asked_at": "2026-12-31T21:56:05.844875+00:00",
+  "ask_every_s": 60.0,
+  "authority": "DISPLAY ONLY — SignalMesh's attention list (early-move-v1; its thresholds are hand-set and not validated). Not a signal, not an order, not a gate; nothing in the terminal reads it for a decision.",
+  "platform_rule": "early-move-v1",
+  "radar_state": "LIVE",
+  "platform_as_of": "2026-12-17T14:45:00+00:00",
+  "platform_age_s": 40,
+  "rows": [
+   {
+    "symbol": "SILVER",
+    "state": "BREAKOUT WATCH",
+    "direction": "DOWN",
+    "direction_note": "structure only",
+    "n_on": 3,
+    "summary": "volatility compression · liquidity nearby · market structure",
+    "change_pct": -0.82,
+    "price": 30.412,
+    "group": "METALS",
+    "bar_ts": "2026-12-17T14:30:00+00:00",
+    "since": "2026-12-17T14:00:00+00:00",
+    "evidence": [
+     {
+      "key": "compression",
+      "label": "Volatility compression",
+      "on": true,
+      "text": "range4 p12 · realised vol p18 · ATR14/ATR100 0.71"
+     },
+     {
+      "key": "proximity",
+      "label": "Liquidity nearby",
+      "on": true,
+      "text": "prior-day low 30.310 is 0.38 ATR below"
+     },
+     {
+      "key": "buildup",
+      "label": "Liquidity buildup",
+      "on": false,
+      "text": "fixture reading"
+     },
+     {
+      "key": "momentum",
+      "label": "Momentum preparation",
+      "on": false,
+      "text": "fixture reading"
+     },
+     {
+      "key": "structure",
+      "label": "Market structure",
+      "on": true,
+      "text": "15m LH/LL"
+     },
+     {
+      "key": "cross",
+      "label": "Cross-asset activity",
+      "on": false,
+      "text": "no related market is moving"
+     }
+    ]
+   },
+   {
+    "symbol": "ETH",
+    "state": "PREPARING",
+    "direction": "UP",
+    "direction_note": "structure only",
+    "n_on": 3,
+    "summary": "liquidity nearby · market structure · cross-asset activity",
+    "change_pct": 1.9,
+    "price": 3912.5,
+    "group": "CRYPTO",
+    "bar_ts": "2026-12-17T14:30:00+00:00",
+    "since": "2026-12-17T14:00:00+00:00",
+    "evidence": [
+     {
+      "key": "compression",
+      "label": "Volatility compression",
+      "on": false,
+      "text": "fixture reading"
+     },
+     {
+      "key": "proximity",
+      "label": "Liquidity nearby",
+      "on": true,
+      "text": "Asia high 3920.000 is 0.31 ATR above"
+     },
+     {
+      "key": "buildup",
+      "label": "Liquidity buildup",
+      "on": false,
+      "text": "fixture reading"
+     },
+     {
+      "key": "momentum",
+      "label": "Momentum preparation",
+      "on": false,
+      "text": "fixture reading"
+     },
+     {
+      "key": "structure",
+      "label": "Market structure",
+      "on": true,
+      "text": "15m HH/HL"
+     },
+     {
+      "key": "cross",
+      "label": "Cross-asset activity",
+      "on": true,
+      "text": "DOT moving up"
+     }
+    ]
+   },
+   {
+    "symbol": "GOLD",
+    "state": "PREPARING",
+    "direction": null,
+    "direction_note": "unconfirmed: structure is not directional",
+    "n_on": 3,
+    "summary": "volatility compression · liquidity buildup · momentum preparation",
+    "change_pct": 0.11,
+    "price": 2655.4,
+    "group": "METALS",
+    "bar_ts": "2026-12-17T14:30:00+00:00",
+    "since": "2026-12-17T14:00:00+00:00",
+    "evidence": [
+     {
+      "key": "compression",
+      "label": "Volatility compression",
+      "on": true,
+      "text": "range4 p15 · realised vol p22 · ATR14/ATR100 0.80"
+     },
+     {
+      "key": "proximity",
+      "label": "Liquidity nearby",
+      "on": false,
+      "text": "fixture reading"
+     },
+     {
+      "key": "buildup",
+      "label": "Liquidity buildup",
+      "on": true,
+      "text": "equal highs ×2 at 2661.20, 0.9 ATR above (buy-side)"
+     },
+     {
+      "key": "momentum",
+      "label": "Momentum preparation",
+      "on": true,
+      "text": "tick volume 1.42× the prior 20 bars"
+     },
+     {
+      "key": "structure",
+      "label": "Market structure",
+      "on": false,
+      "text": "fixture reading"
+     },
+     {
+      "key": "cross",
+      "label": "Cross-asset activity",
+      "on": false,
+      "text": "no related market is moving"
+     }
+    ]
+   },
+   {
+    "symbol": "DOT",
+    "state": "MOVING",
+    "direction": "UP",
+    "direction_note": "measured: the sign of the move",
+    "n_on": 0,
+    "summary": "already moving up · 3.4 ATR in 8 bars (p97 of its own baseline)",
+    "change_pct": 10.24,
+    "price": 8.412,
+    "group": "CRYPTO",
+    "bar_ts": "2026-12-17T14:30:00+00:00",
+    "since": "2026-12-17T14:00:00+00:00",
+    "evidence": [
+     {
+      "key": "compression",
+      "label": "Volatility compression",
+      "on": false,
+      "text": "fixture reading"
+     },
+     {
+      "key": "proximity",
+      "label": "Liquidity nearby",
+      "on": false,
+      "text": "fixture reading"
+     },
+     {
+      "key": "buildup",
+      "label": "Liquidity buildup",
+      "on": false,
+      "text": "fixture reading"
+     },
+     {
+      "key": "momentum",
+      "label": "Momentum preparation",
+      "on": false,
+      "text": "fixture reading"
+     },
+     {
+      "key": "structure",
+      "label": "Market structure",
+      "on": false,
+      "text": "fixture reading"
+     },
+     {
+      "key": "cross",
+      "label": "Cross-asset activity",
+      "on": false,
+      "text": "this asset is itself moving"
+     }
+    ]
+   }
+  ],
+  "feed": [
+   {
+    "ts": "2026-12-17T14:40:00+00:00",
+    "symbol": "DOT",
+    "from": "PREPARING",
+    "to": "MOVING",
+    "price": 8.412,
+    "n_on": 1,
+    "direction": "UP",
+    "summary": "already moving up · 3.4 ATR in 8 bars (p97 of its own baseline)",
+    "telegram": true,
+    "capped": false
+   },
+   {
+    "ts": "2026-12-17T14:25:00+00:00",
+    "symbol": "SILVER",
+    "from": "EARLY WATCH",
+    "to": "BREAKOUT WATCH",
+    "price": 30.44,
+    "n_on": 3,
+    "direction": "DOWN",
+    "summary": "volatility compression · liquidity nearby · market structure",
+    "telegram": true,
+    "capped": false
+   },
+   {
+    "ts": "2026-12-17T13:55:00+00:00",
+    "symbol": "GOLD",
+    "from": "QUIET",
+    "to": "PREPARING",
+    "price": 2654.1,
+    "n_on": 3,
+    "direction": null,
+    "summary": "volatility compression · liquidity buildup · momentum preparation",
+    "telegram": true,
+    "capped": false
+   },
+   {
+    "ts": "2026-12-17T13:10:00+00:00",
+    "symbol": "ETH",
+    "from": "QUIET",
+    "to": "EARLY WATCH",
+    "price": 3890.0,
+    "n_on": 2,
+    "direction": "UP",
+    "summary": "liquidity nearby · market structure",
+    "telegram": false,
+    "capped": false
+   }
+  ],
+  "measured": 7,
+  "not_measured": 1,
+  "closed": null,
+  "left_out": 0
+ },
+ "outlook": {
+  "state": "OK",
+  "rule": "market-scenarios-v1",
+  "terminal_rule": "outlook-views-v1: reshape of GET /api/v1/market/outlook, /api/v1/ledger/system and /api/v1/turning-points only — every word, level, state, count, rate and verdict is the platform's (market-scenarios-v1, system-daily-call-v1, analyst-ledger-v1, turning-point-record-v1); the terminal calculates none of it and adds only `decimals` for printing a price; a route the platform does not have is NOT BUILT; UNKNOWN is not a direction; not a forecast, not a signal",
+  "symbol": "GOLD",
+  "as_of": "2026-11-20T23:08:01.023396+00:00",
+  "plain": "Three questions from closed daily candles: where price HAS been heading, the level where it gets interesting, and the daily close that would prove the reading wrong. A state, not a forecast.",
+  "authority": "a description of closed daily bars and the levels on them — scenarios, not a forecast. Information only: no engine, lane, gate, v7 or brain reads it",
+  "decimals": 2,
+  "read": {
+   "rule": "market-scenarios-v1",
+   "symbol": "GOLD",
+   "tf": "1d",
+   "as_of": "2026-11-20T23:08:01.023396+00:00",
+   "state": "DOWN",
+   "reason": "",
+   "structure": "LH/LL",
+   "structure_rule": "structure-v1",
+   "bars": 120,
+   "bar_ts": "2026-11-19T22:00:00+00:00",
+   "bar_day": "2026-11-20",
+   "bar_age_days": 0.0,
+   "close": 4820.0,
+   "atr": 5.14286,
+   "above": [
+    {
+     "value": 4825.0,
+     "names": [
+      "prior day high"
+     ],
+     "date": "2026-11-20",
+     "name": "prior day high",
+     "dist": 5.0,
+     "dist_pct": 0.1037344398340249,
+     "dist_atr": 0.9722216820990656
+    },
+    {
+     "value": 4841.5,
+     "names": [
+      "prior week low"
+     ],
+     "date": "2026-11-15",
+     "name": "prior week low",
+     "dist": 21.5,
+     "dist_pct": 0.446058091286307,
+     "dist_atr": 4.180553233025982
+    },
+    {
+     "value": 4849.0,
+     "names": [
+      "last daily swing low"
+     ],
+     "date": "2026-10-31",
+     "name": "last daily swing low",
+     "dist": 29.0,
+     "dist_pct": 0.6016597510373445,
+     "dist_atr": 5.63888575617458
+    },
+    {
+     "value": 4866.0,
+     "names": [
+      "prior week high",
+      "20-day high",
+      "last daily swing high"
+     ],
+     "date": "2026-11-10",
+     "name": "prior week high · 20-day high · last daily swing high",
+     "dist": 46.0,
+     "dist_pct": 0.9543568464730291,
+     "dist_atr": 8.944439475311404
+    },
+    {
+     "value": 4879.0,
+     "names": [
+      "previous daily swing low"
+     ],
+     "date": "2026-10-11",
+     "name": "previous daily swing low",
+     "dist": 59.0,
+     "dist_pct": 1.2240663900414939,
+     "dist_atr": 11.472215848768974
+    },
+    {
+     "value": 4896.0,
+     "names": [
+      "previous daily swing high"
+     ],
+     "date": "2026-10-21",
+     "name": "previous daily swing high",
+     "dist": 76.0,
+     "dist_pct": 1.5767634854771784,
+     "dist_atr": 14.777769567905796
+    },
+    {
+     "value": 4926.0,
+     "names": [
+      "60-day high"
+     ],
+     "date": "2026-10-01",
+     "name": "60-day high",
+     "dist": 106.0,
+     "dist_pct": 2.199170124481328,
+     "dist_atr": 20.61109966050019
+    }
+   ],
+   "below": [
+    {
+     "value": 4819.0,
+     "names": [
+      "prior day low",
+      "20-day low",
+      "60-day low"
+     ],
+     "date": "2026-11-20",
+     "name": "prior day low · 20-day low · 60-day low",
+     "dist": 1.0,
+     "dist_pct": 0.02074688796680498,
+     "dist_atr": 0.1944443364198131
+    }
+   ],
+   "heading": {
+    "word": "DOWN so far",
+    "why": "lower highs and lower lows on the daily chart: the last two confirmed swing highs fell and the last two swing lows fell"
+   },
+   "interesting": [
+    {
+     "kind": "WITH THE TREND",
+     "level": {
+      "value": 4825.0,
+      "names": [
+       "prior day high"
+      ],
+      "date": "2026-11-20",
+      "name": "prior day high",
+      "dist": 5.0,
+      "dist_pct": 0.1037344398340249,
+      "dist_atr": 0.9722216820990656
+     },
+     "then": {
+      "value": 4841.5,
+      "names": [
+       "prior week low"
+      ],
+      "date": "2026-11-15",
+      "name": "prior week low",
+      "dist": 21.5,
+      "dist_pct": 0.446058091286307,
+      "dist_atr": 4.180553233025982
+     },
+     "text": "a rally up into this resistance is where a seller of rallies looks"
+    },
+    {
+     "kind": "CONTINUATION",
+     "level": {
+      "value": 4819.0,
+      "names": [
+       "prior day low",
+       "20-day low",
+       "60-day low"
+      ],
+      "date": "2026-11-20",
+      "name": "prior day low · 20-day low · 60-day low",
+      "dist": 1.0,
+      "dist_pct": 0.02074688796680498,
+      "dist_atr": 0.1944443364198131
+     },
+     "then": null,
+     "text": "a daily close below this support continues the structure"
+    }
+   ],
+   "wrong": {
+    "side": "above",
+    "value": 4866.0,
+    "text": "a daily CLOSE above the last confirmed swing high: the lower-highs structure this reading rests on would be broken",
+    "dist_pct": 0.9543568464730291,
+    "dist_atr": 8.944439475311404
+   },
+   "series_fault": "",
+   "swing_highs": [
+    4896.0,
+    4866.0
+   ],
+   "swing_lows": [
+    4879.0,
+    4849.0
+   ]
+  },
+  "overview": [
+   {
+    "symbol": "GOLD",
+    "state": "DOWN",
+    "structure": "LH/LL",
+    "close": 4820.0,
+    "bar_ts": "2026-11-19T22:00:00+00:00",
+    "bar_day": "2026-11-20",
+    "reason": "",
+    "above": {
+     "value": 4825.0,
+     "names": [
+      "prior day high"
+     ],
+     "date": "2026-11-20",
+     "name": "prior day high",
+     "dist": 5.0,
+     "dist_pct": 0.1037344398340249,
+     "dist_atr": 0.9722216820990656
+    },
+    "below": {
+     "value": 4819.0,
+     "names": [
+      "prior day low",
+      "20-day low",
+      "60-day low"
+     ],
+     "date": "2026-11-20",
+     "name": "prior day low · 20-day low · 60-day low",
+     "dist": 1.0,
+     "dist_pct": 0.02074688796680498,
+     "dist_atr": 0.1944443364198131
+    },
+    "wrong": {
+     "side": "above",
+     "value": 4866.0,
+     "text": "a daily CLOSE above the last confirmed swing high: the lower-highs structure this reading rests on would be broken",
+     "dist_pct": 0.9543568464730291,
+     "dist_atr": 8.944439475311404
+    },
+    "decimals": 2
+   },
+   {
+    "symbol": "SILVER",
+    "state": "UP",
+    "structure": "HH/HL",
+    "close": 45.99999999999966,
+    "bar_ts": "2026-11-19T22:00:00+00:00",
+    "bar_day": "2026-11-20",
+    "reason": "",
+    "above": {
+     "value": 49.44999999999966,
+     "names": [
+      "prior day high"
+     ],
+     "date": "2026-11-20",
+     "name": "prior day high",
+     "dist": 3.450000000000003,
+     "dist_pct": 7.500000000000062,
+     "dist_atr": 0.7703351739506142
+    },
+    "below": {
+     "value": 44.99999999999966,
+     "names": [
+      "prior day low"
+     ],
+     "date": "2026-11-20",
+     "name": "prior day low",
+     "dist": 1.0,
+     "dist_pct": 2.173913043478277,
+     "dist_atr": 0.22328555766684452
+    },
+    "wrong": {
+     "side": "below",
+     "value": 43.999999999999716,
+     "text": "a daily CLOSE below the last confirmed swing low: the higher-lows structure this reading rests on would be broken",
+     "dist_pct": 4.347826086956431,
+     "dist_atr": 0.4465711153336764
+    },
+    "decimals": 3
+   },
+   {
+    "symbol": "US100",
+    "state": "UNKNOWN",
+    "structure": "UNKNOWN",
+    "close": 4820.0,
+    "bar_ts": "2026-11-19T22:00:00+00:00",
+    "bar_day": "2026-11-20",
+    "reason": "40 date(s) carry TWO daily bars in the last 160 — two series under one name",
+    "above": null,
+    "below": null,
+    "wrong": null,
+    "decimals": 1
+   },
+   {
+    "symbol": "US30",
+    "state": "UNKNOWN",
+    "structure": "UNKNOWN",
+    "close": null,
+    "bar_ts": null,
+    "bar_day": null,
+    "reason": "only 0 closed daily bars stored — 60 needed before a daily structure is trustworthy",
+    "above": null,
+    "below": null,
+    "wrong": null,
+    "decimals": 1
+   },
+   {
+    "symbol": "EURUSD",
+    "state": "UNKNOWN",
+    "structure": "UNKNOWN",
+    "close": null,
+    "bar_ts": null,
+    "bar_day": null,
+    "reason": "only 0 closed daily bars stored — 60 needed before a daily structure is trustworthy",
+    "above": null,
+    "below": null,
+    "wrong": null,
+    "decimals": 5
+   },
+   {
+    "symbol": "USDJPY",
+    "state": "UNKNOWN",
+    "structure": "UNKNOWN",
+    "close": null,
+    "bar_ts": null,
+    "bar_day": null,
+    "reason": "only 0 closed daily bars stored — 60 needed before a daily structure is trustworthy",
+    "above": null,
+    "below": null,
+    "wrong": null,
+    "decimals": 3
+   },
+   {
+    "symbol": "BTC",
+    "state": "NO CLEAR TREND",
+    "structure": "MIXED",
+    "close": 946.0000000000003,
+    "bar_ts": "2026-11-19T22:00:00+00:00",
+    "bar_day": "2026-11-20",
+    "reason": "",
+    "above": {
+     "value": 954.0000000000003,
+     "names": [
+      "last daily swing low"
+     ],
+     "date": "2026-10-31",
+     "name": "last daily swing low",
+     "dist": 8.0,
+     "dist_pct": 0.8456659619450314,
+     "dist_atr": 0.5656564513825351
+    },
+    "below": {
+     "value": 945.0000000000003,
+     "names": [
+      "prior day low",
+      "20-day low",
+      "60-day low"
+     ],
+     "date": "2026-11-20",
+     "name": "prior day low · 20-day low · 60-day low",
+     "dist": 1.0,
+     "dist_pct": 0.10570824524312893,
+     "dist_atr": 0.07070705642281688
+    },
+    "wrong": null,
+    "decimals": 1
+   },
+   {
+    "symbol": "ETH",
+    "state": "UNKNOWN",
+    "structure": "UNKNOWN",
+    "close": null,
+    "bar_ts": null,
+    "bar_day": null,
+    "reason": "only 30 closed daily bars stored — 60 needed before a daily structure is trustworthy",
+    "above": null,
+    "below": null,
+    "wrong": null,
+    "decimals": 2
+   },
+   {
+    "symbol": "NVDA",
+    "state": "UNKNOWN",
+    "structure": "UNKNOWN",
+    "close": null,
+    "bar_ts": null,
+    "bar_day": null,
+    "reason": "only 0 closed daily bars stored — 60 needed before a daily structure is trustworthy",
+    "above": null,
+    "below": null,
+    "wrong": null,
+    "decimals": 2
+   }
+  ],
+  "track": {
+   "rule": "system-daily-call-v1",
+   "analyst": "SignalMesh daily",
+   "board": {
+    "calls": 6,
+    "void": 0,
+    "pending": 2,
+    "resolved": 4,
+    "hits": 1,
+    "invalidated": 1,
+    "expired": 1,
+    "both": 1,
+    "late": 0,
+    "no_invalidation": 0,
+    "hit_rate": 0.25,
+    "hit_ci": [
+     0.045586062644636216,
+     0.6993639475573634
+    ],
+    "label": "UNPROVEN",
+    "coin_n": 2,
+    "coin_hits": 1,
+    "coin_expected": 1.0,
+    "r_n": 3,
+    "r_mean": 0.06666666666666667,
+    "r_total": 0.2,
+    "r_ci": [
+     -0.8893851682832545,
+     1.0227185016165878
+    ],
+    "verdict": "UNPROVEN — 3 call(s) resolved with an invalidation level; under 20 is luck (Evidence Law)"
+   },
+   "here": {
+    "calls": 2,
+    "void": 0,
+    "pending": 1,
+    "resolved": 1,
+    "hits": 1,
+    "invalidated": 0,
+    "expired": 0,
+    "both": 0,
+    "late": 0,
+    "no_invalidation": 0,
+    "hit_rate": 1.0,
+    "hit_ci": [
+     0.20654329147389294,
+     1.0
+    ],
+    "label": "UNPROVEN",
+    "coin_n": 1,
+    "coin_hits": 1,
+    "coin_expected": 0.5,
+    "r_n": 1,
+    "r_mean": 1.0,
+    "r_total": 1.0,
+    "r_ci": null,
+    "verdict": "UNPROVEN — 1 call(s) resolved with an invalidation level; under 20 is luck (Evidence Law)"
+   },
+   "open": {
+    "symbol": "GOLD",
+    "direction": "BEARISH",
+    "target": 4294.86,
+    "invalidation": 4305.14,
+    "ref_price": 4300.0,
+    "recorded_at": "2026-11-20T23:08:00.789779+00:00",
+    "p_no_skill": 0.5,
+    "late": false,
+    "outcome": "PENDING",
+    "at": null,
+    "price": null,
+    "r": null,
+    "bars_seen": 0,
+    "stored": false
+   },
+   "atr_mult": 1.0,
+   "days": 30
+  },
+  "read_at": "2026-12-31T21:56:05.858656+00:00",
+  "is_fixture": true
+ },
+ "decision": {
+  "symbol": "GOLD",
+  "decimals": 2,
+  "provenance": {
+   "provider": "fixture",
+   "source": "MT5 via mt5_reporter (broker feed), stored as closed candles",
+   "engine_as_of": "2026-11-06T18:23:15.683376+00:00",
+   "adapter_as_of": "2026-12-31T21:56:05.873594+00:00",
+   "read_only": true
+  },
+  "session": "NEW YORK",
+  "exchanges": [
+   {
+    "name": "TOKYO",
+    "state": "CLOSED"
+   },
+   {
+    "name": "LONDON",
+    "state": "CLOSED"
+   },
+   {
+    "name": "NEW YORK",
+    "state": "ACTIVE"
+   }
+  ],
+  "engine_status": "WAIT",
+  "summary": "WAIT",
+  "summary_label": "WAIT",
+  "plan_code": null,
+  "plan_reason": "last approved plan is 41h old — EXPIRED, wait for a fresh one",
+  "plan_since": null,
+  "plan_since_basis": null,
+  "next_plan_at": null,
+  "next_plan_note": "",
+  "color": "yellow",
+  "order_type": null,
+  "entry": null,
+  "sl": null,
+  "tp1": null,
+  "tp2": null,
+  "rr1": null,
+  "rr2": null,
+  "grade": null,
+  "score": null,
+  "reason": "last approved plan is 41h old — EXPIRED, wait for a fresh one",
+  "why": [
+   "bias neutral",
+   "regime RANGE",
+   "VWAP dist 27.82 ATR",
+   "news LOW"
+  ],
+  "conflicts": [],
+  "lifecycle": null,
+  "distance_atr": null,
+  "gates": [
+   {
+    "gate": "DATA",
+    "ok": true,
+    "detail": "newest closed candle 23min old",
+    "first_block": false
+   },
+   {
+    "gate": "NEWS",
+    "ok": true,
+    "detail": "symbol news LOW (HIGH = within 60min of a high-impact event affecting this symbol)",
+    "first_block": false
+   },
+   {
+    "gate": "BRAIN_PLAN",
+    "ok": true,
+    "detail": "v18 approved, 41.7h old",
+    "first_block": false
+   },
+   {
+    "gate": "APPROVED",
+    "ok": true,
+    "detail": "approved",
+    "first_block": false
+   },
+   {
+    "gate": "LEVELS",
+    "ok": true,
+    "detail": "entry/SL/TP present",
+    "first_block": false
+   },
+   {
+    "gate": "PLAN_FRESH",
+    "ok": false,
+    "detail": "41.7h old vs 12h TTL",
+    "first_block": true
+   },
+   {
+    "gate": "BIAS_CONFLICT",
+    "ok": true,
+    "detail": "bias neutral vs plan SELL",
+    "first_block": false
+   }
+  ],
+  "bias": "neutral",
+  "structure": null,
+  "regime": "RANGE",
+  "atr": 3.6527,
+  "last_close": 4248.14963,
+  "last_bar_ts": "2026-11-06T18:00:00+00:00",
+  "tradeability": 70.0,
+  "session_change_pct": 5.21,
+  "levels_ladder": [
+   {
+    "name": "4h low",
+    "value": 4012.05,
+    "tf": "4h",
+    "lookback": 40,
+    "source": "4h 40-bar"
+   },
+   {
+    "name": "session low",
+    "value": 4032.14,
+    "tf": "15m",
+    "lookback": 0,
+    "source": "UTC day so far (00:00 → latest closed 15m bar)"
+   },
+   {
+    "name": "1h low",
+    "value": 4091.34,
+    "tf": "1h",
+    "lookback": 24,
+    "source": "1h 24-bar"
+   },
+   {
+    "name": "recent low",
+    "value": 4109.02,
+    "tf": "15m",
+    "lookback": 40,
+    "source": "15m 40-bar"
+   },
+   {
+    "name": "1h high",
+    "value": 4147.05,
+    "tf": "1h",
+    "lookback": 24,
+    "source": "1h 24-bar"
+   },
+   {
+    "name": "4h high",
+    "value": 4163.04,
+    "tf": "4h",
+    "lookback": 40,
+    "source": "4h 40-bar"
+   },
+   {
+    "name": "15m low",
+    "value": 4233.76,
+    "tf": "15m",
+    "lookback": 12,
+    "source": "15m 12-bar"
+   },
+   {
+    "name": "recent high",
+    "value": 4250.14,
+    "tf": "15m",
+    "lookback": 40,
+    "source": "15m 40-bar"
+   }
+  ],
+  "recent_high": 4250.14,
+  "recent_low": 4109.02,
+  "session_high": 4250.14,
+  "session_low": 4032.14,
+  "news_risk": "LOW",
+  "news_events": [],
+  "news_state": {
+   "rule": "news-state-v1",
+   "symbol": "GOLD",
+   "state": "UNKNOWN",
+   "reason": "no calendar post has ever been logged — the fetch clock is unknown, so the rows may be leftovers",
+   "as_of": "2026-11-06T18:23:15.828309+00:00",
+   "expires_at": "2026-11-06T18:28:15.828309+00:00",
+   "expires_min": 5,
+   "event": null,
+   "next_high": null,
+   "window_rule": "30 min either side of a HIGH event mapped to the symbol; 45 min for USD, EUR, GBP, JPY, CHF events",
+   "authority": "sensor — the platform's calendar read; the bot's own gate decides and may only ever use this to be MORE cautious; never a dispatch",
+   "calendar": {
+    "last_post_at": null,
+    "age_min": null,
+    "max_age_min": 180,
+    "events_24h_ahead": 0,
+    "high_24h_ahead": 0,
+    "rows_total": 4,
+    "fetched_at": null,
+    "source": "POST /webhooks/brain/news (bot-side hourly fetch)"
+   },
+   "fault": ""
+  },
+  "macro": {
+   "DXY": {
+    "trend": "bearish",
+    "state": "LIVE"
+   }
+  },
+  "freshness": {
+   "candles": {
+    "state": "LIVE",
+    "age_min": 23.0,
+    "limit_min": 45.0,
+    "detail": ""
+   },
+   "bias": {
+    "state": "LIVE",
+    "age_min": 1.0,
+    "limit_min": 1440.0,
+    "detail": ""
+   },
+   "news": {
+    "state": "LIVE",
+    "age_min": 0.0,
+    "limit_min": null,
+    "detail": "calendar loaded, risk LOW"
+   },
+   "plan": {
+    "state": "STALE",
+    "age_min": 2502.4,
+    "limit_min": 720.0,
+    "detail": "plan older than 12.0h — INVALID for decisions"
+   }
+  },
+  "exposure": {
+   "state": "OK",
+   "open": 0,
+   "pending": 0,
+   "net_lots": 0
+  },
+  "drift": {
+   "rule": "ref-drift-v1",
+   "threshold_atr": 1.0,
+   "snapshot_price": 4248.14963,
+   "clears_at": "2026-11-06T18:30:00+00:00",
+   "event_in_window": null,
+   "state": "MOVED",
+   "current_price": 4228.68136,
+   "delta": -19.46827,
+   "delta_pct": -0.458,
+   "drift_atr": 5.33,
+   "latest_bar_ts": "2026-11-06T18:22:00+00:00",
+   "latest_bar_tf": "1m",
+   "reason": "price moved 5.33 ATR(15m) since this reference was computed — operational threshold 1.0 ATR (BB_REFRESH_DRIFT_ATR), not a trading rule"
+  },
+  "signal": null,
+  "levels": [],
+  "levels_rule": "current levels only: the READY plan's levels, else the newest signal with status in (pending, approved, executed) that is INSIDE the engine's 12h lifecycle (planner.SIGNAL_FRESH_H). An expired signal is history (expired_plan), never a level",
+  "expired_plan": {
+   "signal": {
+    "signal_id": "SIG-20261105-0071",
+    "system": "v18",
+    "symbol": "GOLD",
+    "tf": "H4",
+    "direction": "SELL",
+    "entry": 1302.81,
+    "sl": 1309.32,
+    "tp1": 1297.6,
+    "tp2": 1292.39,
+    "rr": 1.5,
+    "grade": "A",
+    "status": "approved",
+    "confidence": 66.0,
+    "council_approve": 6,
+    "council_total": 6,
+    "created_at": "2026-11-05T00:40:50.356285+00:00",
+    "age_h": 1365.3,
+    "stale": true,
+    "bucket": "EXPIRED",
+    "reason": "Pullback trigger confirmed; structure aligned",
+    "market_structure": "LH/LL",
+    "pine": {
+     "trend": "DOWN",
+     "choch": true,
+     "inducement": "BEAR",
+     "sweep": "EQUAL_HIGHS",
+     "trap_bias": "DROP",
+     "loc_zone": "PREMIUM",
+     "killzone": "LONDON",
+     "level_src": "15m",
+     "htf_align": "FULL",
+     "ny_regime": "TREND",
+     "method": "PULLBACK",
+     "score": 7.5,
+     "rsi": 41.2,
+     "adx": 27.0
+    },
+    "sender": {
+     "system": "v18",
+     "name": "Pine v18 · council",
+     "brain": true,
+     "note": "Pine v18's signal, judged by the brain council"
+    },
+    "rr_tp1": 0.8
+   },
+   "levels": [
+    {
+     "key": "entry",
+     "label": "EXPIRED Entry",
+     "kind": "entry",
+     "value": 1302.81,
+     "stale": true,
+     "origin": "signal SIG-20261105-0071",
+     "sender": "Pine v18 · council"
+    },
+    {
+     "key": "sl",
+     "label": "EXPIRED SL",
+     "kind": "sl",
+     "value": 1309.32,
+     "stale": true,
+     "origin": "signal SIG-20261105-0071",
+     "sender": "Pine v18 · council"
+    },
+    {
+     "key": "tp1",
+     "label": "EXPIRED TP1",
+     "kind": "tp",
+     "value": 1297.6,
+     "stale": true,
+     "origin": "signal SIG-20261105-0071",
+     "sender": "Pine v18 · council"
+    },
+    {
+     "key": "tp2",
+     "label": "EXPIRED TP2",
+     "kind": "tp",
+     "value": 1292.39,
+     "stale": true,
+     "origin": "signal SIG-20261105-0071",
+     "sender": "Pine v18 · council"
+    }
+   ],
+   "note": "plan SIG-20261105-0071 is 1365.3h old — past the engine's 12h lifecycle; HISTORY, not a level. See Trade History."
+  },
+  "lane": {
+   "engine": "auto-v1",
+   "decision": "WAIT",
+   "reasons": [
+    "STRUCTURE_UNKNOWN"
+   ],
+   "structure": null,
+   "confirmation_text": "wait for structure to be MEASURED — not enough confirmed 15m swing points yet; this is UNKNOWN, not mixed: nothing was measured.",
+   "confirmation_status": "NOT CONFIRMED",
+   "stage": "NO SETUP",
+   "entry": null,
+   "sl": null,
+   "tp1": null,
+   "tp2": null,
+   "rr1": null,
+   "validity": "NO SETUP"
+  },
+  "desk_read": {
+   "state": "OK",
+   "provider_state": "",
+   "error": "",
+   "timeout_s": null,
+   "note": ""
+  },
+  "lanes": [
+   {
+    "label": "⚡ Scalp",
+    "engine": "scalp-v1",
+    "tf": "15m",
+    "decision": "WAIT",
+    "order_type": null,
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null,
+    "rr1": null,
+    "reasons": [
+     "DATA_STALE"
+    ],
+    "verdict": "NO SETUP",
+    "paper": true,
+    "structure": null,
+    "entry_state": null,
+    "stale_context": {
+     "rule": "stale-context-v1",
+     "word": "SCHEDULED BREAK",
+     "note": "GOLD's newest 15m bar is inside its limit once the learned break hours are left out — the silence is the timetable",
+     "of": "GOLD",
+     "tf": "15m",
+     "limit_min": 45,
+     "open_age_min": 12,
+     "clock": "learned",
+     "in_break_now": true,
+     "gate": "unchanged: the lane is still DATA_STALE and WAIT"
+    },
+    "own_history": null,
+    "lab_history_applies": false,
+    "verdict_v1": null,
+    "verdict_v2": null,
+    "measured_detail": "",
+    "measured_population": "",
+    "own_history_plans": null,
+    "own_history_plans_line": "",
+    "verdict_plans": null,
+    "plans_line": ""
+   },
+   {
+    "label": "🟩 Intraday",
+    "engine": "auto-v1",
+    "tf": "15m",
+    "decision": "WAIT",
+    "order_type": null,
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null,
+    "rr1": null,
+    "reasons": [
+     "STRUCTURE_UNKNOWN"
+    ],
+    "verdict": "NO SETUP",
+    "paper": true,
+    "structure": null,
+    "entry_state": null,
+    "stale_context": null,
+    "own_history": null,
+    "lab_history_applies": true,
+    "verdict_v1": null,
+    "verdict_v2": null,
+    "measured_detail": "",
+    "measured_population": "",
+    "own_history_plans": null,
+    "own_history_plans_line": "",
+    "verdict_plans": null,
+    "plans_line": ""
+   },
+   {
+    "label": "🕐 Session",
+    "engine": "session-v1",
+    "tf": "1h",
+    "decision": "BUY",
+    "order_type": "BUY LIMIT",
+    "entry": 4091.34,
+    "sl": 4087.66,
+    "tp1": 4147.05,
+    "tp2": 4150.73,
+    "rr1": 15.12,
+    "reasons": [],
+    "verdict": "WATCH ONLY — not reachable now",
+    "paper": true,
+    "structure": "HH/HL",
+    "entry_state": null,
+    "stale_context": null,
+    "own_history": {
+     "rule": "lane-history-v2",
+     "engine": "session-v1",
+     "symbol": "GOLD",
+     "key": "HH/HL-BUY",
+     "level": "session-v1 × all symbols × HH/HL-BUY — the GOLD cell holds n=9, under 20",
+     "backed_off": true,
+     "symbol_n": 9,
+     "n": 47,
+     "expectancy": 0.12,
+     "expectancy_r": 0.118,
+     "sd": 1.02,
+     "wins": 22,
+     "losses": 25,
+     "verdict": "SMALL SAMPLE",
+     "population": "this lane's own engine: resolved paper fills in lane_observations (session-v1, lane-resolve-v1: TP1 / SL / TIMEOUT)",
+     "authority": "PAPER — a hypothesis generator, never a gate authority",
+     "state": "FRESH",
+     "cells_age_s": 240
+    },
+    "lab_history_applies": false,
+    "verdict_v1": {
+     "rule": "evidence-verdict-v1",
+     "verdict": "POSITIVE",
+     "icon": "✓",
+     "tone": "good",
+     "why": "n=47 and the mean is above zero",
+     "ok": true,
+     "n": 47
+    },
+    "verdict_v2": {
+     "rule": "evidence-verdict-v2",
+     "verdict": "CANNOT SEPARATE",
+     "icon": "?",
+     "tone": "unknown",
+     "why": "the 90% interval -0.127R … +0.363R contains zero",
+     "ok": null,
+     "n": 47,
+     "floor": 20,
+     "expectancy_r": 0.118,
+     "sd_r": 1.02,
+     "lo_r": -0.127,
+     "hi_r": 0.363,
+     "level_pct": 90
+    },
+    "measured_detail": "n=47 · +0.118R · verdict CANNOT SEPARATE ? · v1 beside it: POSITIVE ✓",
+    "measured_population": "this lane's own engine: resolved paper fills in lane_observations (session-v1, lane-resolve-v1: TP1 / SL / TIMEOUT)",
+    "own_history_plans": null,
+    "own_history_plans_line": "",
+    "verdict_plans": null,
+    "plans_line": ""
+   },
+   {
+    "label": "🟪 Swing",
+    "engine": "swing-v1",
+    "tf": "4h",
+    "decision": "WAIT",
+    "order_type": null,
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null,
+    "rr1": null,
+    "reasons": [
+     "STRUCTURE_UNKNOWN"
+    ],
+    "verdict": "NO SETUP",
+    "paper": true,
+    "structure": null,
+    "entry_state": null,
+    "stale_context": null,
+    "own_history": null,
+    "lab_history_applies": false,
+    "verdict_v1": null,
+    "verdict_v2": null,
+    "measured_detail": "",
+    "measured_population": "",
+    "own_history_plans": null,
+    "own_history_plans_line": "",
+    "verdict_plans": null,
+    "plans_line": ""
+   }
+  ],
+  "verdict_board": {
+   "state": "OK",
+   "note": "",
+   "rule": "verdict-board-v1",
+   "terminal_rule": "desk-evidence-v1: reshape of GET /api/v1/market/desk only — the lane-history rule (named in each payload), evidence-verdict-v1 / v2, stale-context-v1 and verdict-board-v1 are the platform's rules and every number and word is the platform's; the terminal computes no interval, verdict, expectancy, break word, cell state or cell age; an absent key is NOT AVAILABLE, never a default and never a value from another key; PAPER research evidence, never a signal",
+   "symbol": "GOLD",
+   "rows": [
+    {
+     "engine": "scalp-v1",
+     "label": "⚡ Scalp",
+     "tf": "15m",
+     "key": "HH/HL-BUY",
+     "structure": "HH/HL",
+     "direction": "BUY",
+     "current": false,
+     "n": 132,
+     "symbol_n": 132,
+     "backed_off": false,
+     "level": "scalp-v1 × GOLD × HH/HL-BUY",
+     "expectancy_r": 0.047,
+     "sd": 1.02,
+     "wins": 63,
+     "losses": 69,
+     "lo_r": -0.099,
+     "hi_r": 0.193,
+     "v1": {
+      "rule": "evidence-verdict-v1",
+      "verdict": "POSITIVE",
+      "icon": "✓",
+      "tone": "good",
+      "why": "n=132 and the mean is above zero",
+      "ok": true,
+      "n": 132
+     },
+     "v2": {
+      "rule": "evidence-verdict-v2",
+      "verdict": "CANNOT SEPARATE",
+      "icon": "?",
+      "tone": "unknown",
+      "why": "the 90% interval -0.099R … +0.193R contains zero",
+      "ok": null,
+      "n": 132,
+      "floor": 20,
+      "expectancy_r": 0.047,
+      "sd_r": 1.02,
+      "lo_r": -0.099,
+      "hi_r": 0.193,
+      "level_pct": 90
+     },
+     "change": "TICK WITHDRAWN",
+     "change_why": "v1 says POSITIVE, v2 says CANNOT SEPARATE",
+     "cells_state": "FRESH",
+     "cells_age_s": 240.0,
+     "plans": null,
+     "plans_line": ""
+    },
+    {
+     "engine": "scalp-v1",
+     "label": "⚡ Scalp",
+     "tf": "15m",
+     "key": "LH/LL-SELL",
+     "structure": "LH/LL",
+     "direction": "SELL",
+     "current": false,
+     "n": 140,
+     "symbol_n": 140,
+     "backed_off": false,
+     "level": "scalp-v1 × GOLD × LH/LL-SELL",
+     "expectancy_r": -0.212,
+     "sd": 1.02,
+     "wins": 67,
+     "losses": 73,
+     "lo_r": -0.354,
+     "hi_r": -0.07,
+     "v1": {
+      "rule": "evidence-verdict-v1",
+      "verdict": "NEGATIVE",
+      "icon": "✗",
+      "tone": "bad",
+      "why": "n=140 and the mean is below zero",
+      "ok": false,
+      "n": 140
+     },
+     "v2": {
+      "rule": "evidence-verdict-v2",
+      "verdict": "NEGATIVE",
+      "icon": "✗",
+      "tone": "bad",
+      "why": "the 90% interval -0.354R … -0.070R excludes zero",
+      "ok": false,
+      "n": 140,
+      "floor": 20,
+      "expectancy_r": -0.212,
+      "sd_r": 1.02,
+      "lo_r": -0.354,
+      "hi_r": -0.07,
+      "level_pct": 90
+     },
+     "change": "SAME WORD",
+     "change_why": "v1 says NEGATIVE, v2 says NEGATIVE",
+     "cells_state": "FRESH",
+     "cells_age_s": 240.0,
+     "plans": null,
+     "plans_line": ""
+    },
+    {
+     "engine": "auto-v1",
+     "label": "🟩 Intraday",
+     "tf": "15m",
+     "key": "HH/HL-BUY",
+     "structure": "HH/HL",
+     "direction": "BUY",
+     "current": false,
+     "n": 88,
+     "symbol_n": 88,
+     "backed_off": false,
+     "level": "auto-v1 × GOLD × HH/HL-BUY",
+     "expectancy_r": 0.301,
+     "sd": 1.02,
+     "wins": 42,
+     "losses": 46,
+     "lo_r": 0.122,
+     "hi_r": 0.48,
+     "v1": {
+      "rule": "evidence-verdict-v1",
+      "verdict": "POSITIVE",
+      "icon": "✓",
+      "tone": "good",
+      "why": "n=88 and the mean is above zero",
+      "ok": true,
+      "n": 88
+     },
+     "v2": {
+      "rule": "evidence-verdict-v2",
+      "verdict": "POSITIVE",
+      "icon": "✓",
+      "tone": "good",
+      "why": "the 90% interval +0.122R … +0.480R excludes zero",
+      "ok": true,
+      "n": 88,
+      "floor": 20,
+      "expectancy_r": 0.301,
+      "sd_r": 1.02,
+      "lo_r": 0.122,
+      "hi_r": 0.48,
+      "level_pct": 90
+     },
+     "change": "SAME WORD",
+     "change_why": "v1 says POSITIVE, v2 says POSITIVE",
+     "cells_state": "FRESH",
+     "cells_age_s": 240.0,
+     "plans": null,
+     "plans_line": ""
+    },
+    {
+     "engine": "auto-v1",
+     "label": "🟩 Intraday",
+     "tf": "15m",
+     "key": "LH/LL-SELL",
+     "structure": "LH/LL",
+     "direction": "SELL",
+     "current": false,
+     "n": 61,
+     "symbol_n": 61,
+     "backed_off": false,
+     "level": "auto-v1 × GOLD × LH/LL-SELL",
+     "expectancy_r": -0.038,
+     "sd": 1.02,
+     "wins": 29,
+     "losses": 32,
+     "lo_r": -0.253,
+     "hi_r": 0.177,
+     "v1": {
+      "rule": "evidence-verdict-v1",
+      "verdict": "NEGATIVE",
+      "icon": "✗",
+      "tone": "bad",
+      "why": "n=61 and the mean is below zero",
+      "ok": false,
+      "n": 61
+     },
+     "v2": {
+      "rule": "evidence-verdict-v2",
+      "verdict": "CANNOT SEPARATE",
+      "icon": "?",
+      "tone": "unknown",
+      "why": "the 90% interval -0.253R … +0.177R contains zero",
+      "ok": null,
+      "n": 61,
+      "floor": 20,
+      "expectancy_r": -0.038,
+      "sd_r": 1.02,
+      "lo_r": -0.253,
+      "hi_r": 0.177,
+      "level_pct": 90
+     },
+     "change": "CROSS WITHDRAWN",
+     "change_why": "v1 says NEGATIVE, v2 says CANNOT SEPARATE",
+     "cells_state": "FRESH",
+     "cells_age_s": 240.0,
+     "plans": null,
+     "plans_line": ""
+    },
+    {
+     "engine": "session-v1",
+     "label": "🕐 Session",
+     "tf": "1h",
+     "key": "HH/HL-BUY",
+     "structure": "HH/HL",
+     "direction": "BUY",
+     "current": true,
+     "n": 47,
+     "symbol_n": 9,
+     "backed_off": true,
+     "level": "session-v1 × all symbols × HH/HL-BUY — the GOLD cell holds n=9, under 20",
+     "expectancy_r": 0.118,
+     "sd": 1.02,
+     "wins": 22,
+     "losses": 25,
+     "lo_r": -0.127,
+     "hi_r": 0.363,
+     "v1": {
+      "rule": "evidence-verdict-v1",
+      "verdict": "POSITIVE",
+      "icon": "✓",
+      "tone": "good",
+      "why": "n=47 and the mean is above zero",
+      "ok": true,
+      "n": 47
+     },
+     "v2": {
+      "rule": "evidence-verdict-v2",
+      "verdict": "CANNOT SEPARATE",
+      "icon": "?",
+      "tone": "unknown",
+      "why": "the 90% interval -0.127R … +0.363R contains zero",
+      "ok": null,
+      "n": 47,
+      "floor": 20,
+      "expectancy_r": 0.118,
+      "sd_r": 1.02,
+      "lo_r": -0.127,
+      "hi_r": 0.363,
+      "level_pct": 90
+     },
+     "change": "TICK WITHDRAWN",
+     "change_why": "v1 says POSITIVE, v2 says CANNOT SEPARATE",
+     "cells_state": "FRESH",
+     "cells_age_s": 240.0,
+     "plans": null,
+     "plans_line": ""
+    },
+    {
+     "engine": "session-v1",
+     "label": "🕐 Session",
+     "tf": "1h",
+     "key": "LH/LL-SELL",
+     "structure": "LH/LL",
+     "direction": "SELL",
+     "current": false,
+     "n": 12,
+     "symbol_n": 12,
+     "backed_off": false,
+     "level": "session-v1 × GOLD × LH/LL-SELL",
+     "expectancy_r": 0.25,
+     "sd": 1.02,
+     "wins": 5,
+     "losses": 7,
+     "lo_r": null,
+     "hi_r": null,
+     "v1": {
+      "rule": "evidence-verdict-v1",
+      "verdict": "UNKNOWN",
+      "icon": "?",
+      "tone": "unknown",
+      "why": "n=12 is under 20: luck, not evidence",
+      "ok": null,
+      "n": 12
+     },
+     "v2": {
+      "rule": "evidence-verdict-v2",
+      "verdict": "UNKNOWN",
+      "icon": "?",
+      "tone": "unknown",
+      "why": "n=12 is under 20: luck, not evidence",
+      "ok": null,
+      "n": 12,
+      "floor": 20,
+      "expectancy_r": 0.25,
+      "sd_r": null,
+      "lo_r": null,
+      "hi_r": null,
+      "level_pct": 90
+     },
+     "change": "UNDER THE FLOOR",
+     "change_why": "n=12 is under 20: neither rule speaks — luck, not evidence",
+     "cells_state": "FRESH",
+     "cells_age_s": 240.0,
+     "plans": null,
+     "plans_line": ""
+    },
+    {
+     "engine": "swing-v1",
+     "label": "🟪 Swing",
+     "tf": "4h",
+     "key": "HH/HL-BUY",
+     "structure": "HH/HL",
+     "direction": "BUY",
+     "current": false,
+     "n": 0,
+     "symbol_n": 0,
+     "backed_off": false,
+     "level": "swing-v1 × GOLD × HH/HL-BUY",
+     "expectancy_r": null,
+     "sd": null,
+     "wins": 0,
+     "losses": 0,
+     "lo_r": null,
+     "hi_r": null,
+     "v1": {
+      "rule": "evidence-verdict-v1",
+      "verdict": "UNKNOWN",
+      "icon": "?",
+      "tone": "unknown",
+      "why": "n=0 is under 20: luck, not evidence",
+      "ok": null,
+      "n": 0
+     },
+     "v2": {
+      "rule": "evidence-verdict-v2",
+      "verdict": "UNKNOWN",
+      "icon": "?",
+      "tone": "unknown",
+      "why": "n=0 is under 20: luck, not evidence",
+      "ok": null,
+      "n": 0,
+      "floor": 20,
+      "expectancy_r": null,
+      "sd_r": null,
+      "lo_r": null,
+      "hi_r": null,
+      "level_pct": 90
+     },
+     "change": "UNDER THE FLOOR",
+     "change_why": "n=0 is under 20: neither rule speaks — luck, not evidence",
+     "cells_state": "FRESH",
+     "cells_age_s": 240.0,
+     "plans": null,
+     "plans_line": ""
+    },
+    {
+     "engine": "swing-v1",
+     "label": "🟪 Swing",
+     "tf": "4h",
+     "key": "LH/LL-SELL",
+     "structure": "LH/LL",
+     "direction": "SELL",
+     "current": false,
+     "n": 23,
+     "symbol_n": 23,
+     "backed_off": false,
+     "level": "swing-v1 × GOLD × LH/LL-SELL",
+     "expectancy_r": 0.41,
+     "sd": 1.02,
+     "wins": 11,
+     "losses": 12,
+     "lo_r": 0.06,
+     "hi_r": 0.76,
+     "v1": {
+      "rule": "evidence-verdict-v1",
+      "verdict": "POSITIVE",
+      "icon": "✓",
+      "tone": "good",
+      "why": "n=23 and the mean is above zero",
+      "ok": true,
+      "n": 23
+     },
+     "v2": {
+      "rule": "evidence-verdict-v2",
+      "verdict": "POSITIVE",
+      "icon": "✓",
+      "tone": "good",
+      "why": "the 90% interval +0.060R … +0.760R excludes zero",
+      "ok": true,
+      "n": 23,
+      "floor": 20,
+      "expectancy_r": 0.41,
+      "sd_r": 1.02,
+      "lo_r": 0.06,
+      "hi_r": 0.76,
+      "level_pct": 90
+     },
+     "change": "SAME WORD",
+     "change_why": "v1 says POSITIVE, v2 says POSITIVE",
+     "cells_state": "FRESH",
+     "cells_age_s": 240.0,
+     "plans": null,
+     "plans_line": ""
+    }
+   ],
+   "summary": {
+    "cells": 8,
+    "measured": 6,
+    "under_floor": 2,
+    "backed_off": 1,
+    "v1_positive": 4,
+    "v1_negative": 2,
+    "v2_positive": 2,
+    "v2_negative": 1,
+    "v2_cannot_separate": 3,
+    "ticks_withdrawn": 2,
+    "crosses_withdrawn": 1
+   },
+   "rules": {
+    "v1": "evidence-verdict-v1 — n ≥ 20 and the sign of the mean",
+    "v2": "evidence-verdict-v2 — n ≥ 20 and the 90% interval of the mean excludes zero",
+    "cell": "lane-history-v2 — each engine's own resolved paper fills, never pooled across engines"
+   },
+   "cells_ready": true,
+   "cells_note": "history cells computed 4 min ago off the page (lane-cells-v1), refreshed about every 10 minutes",
+   "plans": null,
+   "is_not": "a comparison of two WORDS on the same numbers — not of which rule performs better; that needs the outcomes that followed each word, scored out of sample, and nothing has collected them yet",
+   "authority": "PAPER — a hypothesis generator, never a gate authority; nothing reads this board, and no lane decision, level or gate depends on it",
+   "fault": "",
+   "paper": true
+  },
+  "brain_plan": {
+   "state": "STALE",
+   "signal": {
+    "signal_id": "SIG-20261105-0071",
+    "system": "v18",
+    "symbol": "GOLD",
+    "tf": "H4",
+    "direction": "SELL",
+    "entry": 1302.81,
+    "sl": 1309.32,
+    "tp1": 1297.6,
+    "tp2": 1292.39,
+    "rr": 1.5,
+    "grade": "A",
+    "status": "approved",
+    "confidence": 66.0,
+    "council_approve": 6,
+    "council_total": 6,
+    "created_at": "2026-11-05T00:40:50.356285+00:00",
+    "age_h": 1365.3,
+    "stale": true,
+    "bucket": "EXPIRED",
+    "reason": "Pullback trigger confirmed; structure aligned",
+    "market_structure": "LH/LL",
+    "pine": {
+     "trend": "DOWN",
+     "choch": true,
+     "inducement": "BEAR",
+     "sweep": "EQUAL_HIGHS",
+     "trap_bias": "DROP",
+     "loc_zone": "PREMIUM",
+     "killzone": "LONDON",
+     "level_src": "15m",
+     "htf_align": "FULL",
+     "ny_regime": "TREND",
+     "method": "PULLBACK",
+     "score": 7.5,
+     "rsi": 41.2,
+     "adx": 27.0
+    },
+    "sender": {
+     "system": "v18",
+     "name": "Pine v18 · council",
+     "brain": true,
+     "note": "Pine v18's signal, judged by the brain council"
+    },
+    "rr_tp1": 0.8
+   },
+   "note": "EXPIRED — 1365.3h old against a 12h lifecycle; shown as history, never as a current plan",
+   "rule": "latest plan: the newest signal for the symbol with status pending / approved / executed, of ANY sender, named by its sender (signal-sender-v1) — it is called the BRAIN's only when its `system` is v18; LIVE inside the 12h lifecycle, STALE after it",
+   "sender": {
+    "system": "v18",
+    "name": "Pine v18 · council",
+    "brain": true,
+    "note": "Pine v18's signal, judged by the brain council"
+   },
+   "brain": true
+  },
+  "invalidation": [
+   "plan STALE — plan older than 12.0h — INVALID for decisions",
+   "plan SIG-20261105-0071 is 1365.3h old — past the engine's 12h lifecycle; HISTORY, not a level. See Trade History."
+  ],
+  "price": {
+   "rule": "price-contract-v1",
+   "tick": {
+    "state": "UNAVAILABLE",
+    "price": null,
+    "note": "SignalMesh stores no bid/ask/tick; nothing here is a live quote"
+   },
+   "last_closed_1m": {
+    "price": 4248.14963,
+    "tf": "1m",
+    "bar_open_ts": "2026-12-31T21:55:00+00:00",
+    "bar_close_ts": "2026-12-31T21:56:00+00:00",
+    "since_open_min": 1.1,
+    "since_close_min": 0.1,
+    "freshness": {
+     "state": "LIVE",
+     "age_min": 1.0,
+     "limit_min": 3.0,
+     "detail": "fixture"
+    },
+    "source": "FIXTURE — not a market",
+    "source_kind": "fixture",
+    "source_warning": "candle source is 'FIXTURE — not a market' — FIXTURE/SYNTHETIC, not broker data"
+   },
+   "engine_reference": {
+    "price": 4248.14963,
+    "tf": "15m",
+    "bar_open_ts": "2026-11-06T18:00:00+00:00",
+    "bar_close_ts": "2026-11-06T18:15:00+00:00",
+    "since_open_min": 79436.1,
+    "since_close_min": 79421.1,
+    "freshness": {
+     "state": "LIVE",
+     "age_min": 23.0,
+     "limit_min": 45.0,
+     "detail": ""
+    },
+    "source": "engine snapshot (scanner.build_snapshot, 15m closed bars)",
+    "source_kind": "other",
+    "source_warning": ""
+   },
+   "drift": {
+    "rule": "ref-drift-v1",
+    "threshold_atr": 1.0,
+    "snapshot_price": 4248.14963,
+    "clears_at": "2026-11-06T18:30:00+00:00",
+    "event_in_window": null,
+    "state": "MOVED",
+    "current_price": 4228.68136,
+    "delta": -19.46827,
+    "delta_pct": -0.458,
+    "drift_atr": 5.33,
+    "latest_bar_ts": "2026-11-06T18:22:00+00:00",
+    "latest_bar_tf": "1m",
+    "reason": "price moved 5.33 ATR(15m) since this reference was computed — operational threshold 1.0 ATR (BB_REFRESH_DRIFT_ATR), not a trading rule"
+   }
+  },
+  "sides": {
+   "BUY": {
+    "side": "BUY",
+    "state": "WAIT",
+    "reason": "no BUY plan — last approved plan is 41h old — EXPIRED, wait for a fresh one",
+    "lane": ""
+   },
+   "SELL": {
+    "side": "SELL",
+    "state": "INVALID",
+    "reason": "last approved plan is 41h old — EXPIRED, wait for a fresh one",
+    "lane": ""
+   }
+  },
+  "side_rule": "per side, from the engine plan only: READY = plan READY and its order type is this side; INVALID = plan NO TRADE (both sides), or plan WAIT because this side's own plan expired or conflicts with bias; WAIT = otherwise. The reason is the engine's reason verbatim"
+ }
+}
