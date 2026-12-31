@@ -5806,3 +5806,31 @@ Read back:
   the lock. Traceback lines 0 and 0 since the restart. Disk 107G free.
 - What the block hides: the folders line is cut at 520 characters; Tracebacks of the last 6 minutes only.
 - NOT SEEN: the page of 5.315 in his browser, on his MetaTrader's bars.
+
+### His picture of the page of 5.315 (sent with no words; the page's own clock reads UTC 00:11:13 on 31 Dec 2026; filed 2026-12-31 00:12 UTC)
+
+A screenshot, not text: it is read back here in words and is not kept in the repository. What it shows:
+- **The page of 5.315 on his broker's bars: SEEN.** `IC Markets EU 52901228`, DEMO, LIVE; XAGUSD M5; bars as of
+  18 s; server 02:11:12, UTC 00:11:13, his computer 01:11:13.
+- The legend: `ZIGZAG last LOW 40.348 confirmed (3 bars ago) · forming up to 40.441, NOT confirmed`;
+  `SETUPS FVG SELL VALID 40.404 · OB SELL VALID 40.402 · SWEEP BUY VALID 40.401 · FIB SELL TP1 40.428 · untested`;
+  `PLAN SELL IN PLAY · entry 40.401 · SL 40.476 · TP1 40.351 · TP2 40.311 · untested`. The tab reads `Setups 6`;
+  the Positions tab is the one open, so the tab's rows are NOT in the picture.
+- **The setups disagree with each other** (three SELL lines and one BUY line VALID near 40.40 at once). The page
+  shows each rule as it is; none is tested; which one is worth anything is what a count of results would say.
+- The ZigZag's ticks on its points and the dashed forming leg with its question mark are drawn. Fibonacci levels,
+  the Plan's lines, S/R boxes and FVG boxes are drawn. The Market Watch stands under his broker's folders
+  (`Commodities › Metals (2)`, `Forex › Majors (6)`, `Indices › Indices Spot › Major Spot Indices (4)`,
+  `Crypto (8)`, `Stock CFD's › Nasdaq › 24HR NAS (3)`, `Indices › Indices Futures (2)`); `DE40` reads stale 2 h.
+- One position: XAGUSD ticket 2204090369, BUY 0.01 at 40.474, S/L 38.000, **T/P 40.570** (his paste of 30 Dec said
+  43.000: the target was changed since, which fits the sixth command of U26's paste; by whom and how: NOT SEEN),
+  current 40.435, profit -0.39.
+- **The button reads ALGO ON.** When it was switched on: NOT SEEN. No strategy is connected to the gate, so it
+  sends nothing today (`tests/test_tt_terminal_5306.py`).
+- The New Order ticket is open on XAGUSD (the chart's symbol), BUY at market, 0.01, no stop typed, with the two
+  new boxes "price | or distance". In red: "The server refused the preview. An order needs a stop loss (your
+  setting). Without one its risk cannot be measured." That is the server's own rule (`risk.py`, NO_SL) on a ticket
+  with no stop; nothing was sent. The words read like a fault on a ticket nobody has finished typing: said to him.
+- The account's line: closed 57, win rate 43.9 % (25 of 57), profit factor 0.43, "n = 57: enough to look at, not
+  to judge". It is the v18 bot's DEMO account; these are that account's trades, not the Terminal's setups.
+- NOT in the picture: the Setups tab's rows, "Show", "Ticket", the symbol's own multiples; a phone.
