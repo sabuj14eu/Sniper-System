@@ -252,4 +252,8 @@ worst silence of the three.
 - Tried 1 Jan 2027 in the sandbox on Binance's real daily history (3,424 closed bars): the default card of BTCUSDT for
   one month reads SL 35,588.846 (the depth 103 of 114 windows did not go under, -27.9 %), TP 55,334.356 (+12.1 %, 57 of
   114), 304.65 of 1,000.00 used; one week: 441 of 489; three months: 35 of 38 (EARLY); one year: no default (9 windows).
-- On the box: NOT SEEN. The update block is U34 in `docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`.
+- **On the box since 1 Jan 2027 (his U34 paste, word for word in `docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`):** app and
+  sweeper 5.323 at `0bedc92`, rules `ip-v3`, 0 plans. The card with nothing typed, worked out on the box and neither
+  saved nor sent, reads as in the sandbox (SL 35,588.846, "103 of 114"; TP 55,334.356, "57 of 114"). The job is in the
+  sweeper's own build. The page was seen in his browser the same evening with a default card for SILVER (his paste,
+  21:52 UTC). NOT SEEN: a run of the job in the sweeper's log, a saved plan, a message in his Telegram.

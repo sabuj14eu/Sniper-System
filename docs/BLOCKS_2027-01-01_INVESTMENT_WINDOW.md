@@ -652,9 +652,9 @@ Read as two orders: (1) the message when a saved plan turns; PROVEN WRONG was ad
 (2) a card without typing: amount 1000 is his word, loss 5 % and 3 steps are starting numbers of this window, the
 wrong-below price comes from the asset's own history. Built as 5.323 (`docs/INVESTMENT_PLAN.md` section 9).
 
-## BLOCK U34 — Linux box, update to 5.323 (WRITTEN AND TRIED 2027-01-01 20:33 UTC; NOT HANDED)
+## BLOCK U34 — Linux box, update to 5.323 (written and tried 2027-01-01 20:33 UTC; HANDED 21:13 UTC after his S0 paste below, RUN by him)
 
-It is handed only after his word "merge" for 5.323 AND a fresh S0 paste read back (LIVE BEFORE COMMAND). It is U33 with
+It was handed only after his word "merge" for 5.323 AND a fresh S0 paste read back (LIVE BEFORE COMMAND). It is U33 with
 the version moved, the new file and the sweeper's call checked after the pull, and the read-only part changed: the card
 with NOTHING typed, worked out on the box (not saved, not sent), and one line about the new job. **It restarts app and
 sweeper together. It makes no table and no column, touches no row, saves no plan and sends no message.** After it the
@@ -706,4 +706,188 @@ Terminated
 - a second run, from 5.323: exit 0, the same tail.
 - from 5.321 (tried on the first commit, `99f0192`; the block's own lines did not change after it): exit 1 after the line "running app 5.321"; nothing pulled, nothing built, nothing started.
 - NOT tried, because the stand-in has no Docker: the real build, the real restart, Postgres.
+
+## HIS WORD FOR 5.323, THE MERGE, AND THE S0 BEFORE THE UPDATE (1 Jan 2027; filed 2027-01-01 21:51 UTC)
+
+Word for word: "Merge 254". GitHub's two `test` checks on `11ebf26` ended `success` at 20:57 and 21:00 UTC; pull
+request 254 was merged at 21:00:38 UTC as `0bedc92`, and the merged tree equals the tested tree. Block S0 was given.
+He answered with "give update command for box." and this paste.
+
+## HIS S0 PASTE (box clock 21:12:33 UTC) — WORD FOR WORD
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2027-01-01 21:12:33 UTC
+branch claude/quirky-davinci-8wvfxd  head 6a7c01b
+app 5.322  sweeper 5.322
+-- 1 the containers --
+app  Up 4 hours (healthy)
+cryptohunter  Up 2 days
+db  Up 2 days (healthy)
+redis  Up 2 days
+stockhunter  Up 2 days
+sweeper  Up 4 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 01-01 21:11 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+candle_freshness · RED · 01-01 21:11 UTC · no 15m candles: AAPL 5h, ANT 5h, AUDUSD 5h, DXY 5h, EURGBP 5h, EURJPY 5h, EURUSD 5h, GBPJPY 5h · retired: US10Y (retired 2026-08-27 20:58 UTC)
+mt5_outside_witness · RED · 01-01 21:11 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 3 of 310 series differ · 310 series (307 MATCH, 3 DIFFERENCES, 0 NOT COMPARED), 266772 bars compared, 266769 identical, MISSING
+watcher rows: 20   GREEN 17   newest run 01-01 21:11 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+01-01 02:19 | 52834417 | 310 | 3 | 266772 | 0 | 0 | 3 | 0 | AGREE
+12-31 02:21 | 52834417 | 310 | 3 | 264456 | 0 | 0 | 3 | 0 | AGREE
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261231-2222.dump  bytes 1430581997  ok True  finished 2026-12-31T22:41:55Z  reason
+off-server receipt: file brotherbot-20261231-2222.dump  host VMI3230873  at 2026-12-31T23:20:13Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 105G free of 193G, 46% used
+== S0 done ==
+```
+
+Read back: the right branch, head `6a7c01b`, app and sweeper 5.322, six containers Up, the backup of 31 Dec ok with
+its off-server copy, Traceback 0 and 0, 105G free. The same three watchers not GREEN as at 14:07 and 16:43 UTC; why
+eight symbols have no 15m candles for 5 hours is NOT KNOWN. At 21:13 UTC the branch on GitHub ended at `0bedc92`,
+7 commits ahead of the box, and U34 in the merged document equalled the tried block. U34 was handed.
+
+## HIS U34 PASTE — WORD FOR WORD (the lines above "app 5.323" were not pasted), followed by "so all done sir"
+
+```
+app 5.323  sweeper 5.323  head 0bedc92
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 2 days
+db  Up 2 days (healthy)
+redis  Up 2 days
+stockhunter  Up 2 days
+sweeper  Up 4 minutes
+-- 2 the Investment Plan: its tables, what it reads on this box, the card with nothing typed, the job of the sweeper (READ-ONLY) --
+  tables: 2 of 2 | ip_plan_revisions ip_plans
+  rules: ip-v3 aeec9a309ab1 (ip-v3 = the rules with the default numbers)
+  rows: plans 0 | revisions 0 (an update writes none; rows appear only when a plan is saved on the page)
+  Trading Terminal switches, not changed by an update: trading_terminal ON | trading_terminal_execution ON
+  CRYPTO: 105 assets listed (the list stops at 400) | read BTCUSDT from binance | grade GOOD | not GOOD: none | independent 30-day windows: 114 JUDGEABLE
+  STOCK: 400 assets listed (the list stops at 400) | read AAPL from alpaca | grade THIN | not GOOD: Last closed daily bar = THIN | independent 30-day windows: 65 EARLY
+  MT5: 32 assets listed (the list stops at 400) | read AAPL from mt5:52834417 | grade THIN | not GOOD: Stored daily history = THIN; Liquidity (median money a day, newest 30 bars) = NOT MEASURED | independent 30-day windows: 14 LUCK
+  the card with NOTHING typed (BTCUSDT, 30 days, data GOOD; DEFAULT numbers (the field was empty): amount 1000, loss 5 %, 3 steps, wrong-below price 35588.846; worked out here, NOT saved, NOT sent):
+    ENTRY: step 1 at 49,382.95 (101.55) · step 2 at 43,175.603 (101.55) · step 3 at 36,968.256 (101.55) — 304.65 of 1,000.00 if every step fills; step 1 is at the close the plan was sized on
+    SL: 35,588.846 — the plan is wrong at a daily CLOSE under it; loss there with every step filled about 50.00 (5.00 % of the amount), larger on a gap. This price is a DEFAULT from history: the depth that 103 of 114 independent windows of 30 days did not go under (-27.9 % under the starting close, JUDGEABLE); a description of the past, not a promise that the price holds there
+    TP: 55,334.356 (+12.1 %) — from this asset's own history: in 57 of 114 independent windows of 30 days the price rose at least this far (JUDGEABLE); not a forecast. Gain there with step 1 only 12.24, with every step filled 91.29; gain to loss with every step filled 1.83 to 1
+    DURATION: 30 days — review on 2027-01-31
+  the message when a saved plan turns: the job is in this build, at most every 30 minutes | it is NOT run by this block | rows of kind STATE (one per message): 0 | card messages (SEND): 0 | users with a verified bot of their own: 1 | the switch investment_plan is in the list
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there; /readyz 200 = the app says it is ready): /investment 302 | /crypto-hunter/investment 302 | /trading-terminal 302 | /readyz 200
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 105G free of 193G, 47% used
+the sweeper's own build has the job: yes, every 30 minutes
+== U34 done ==
+```
+
+Read back: app and sweeper 5.323 at `0bedc92`; tables 2 of 2; rules `ip-v3 aeec9a309ab1`; 0 plans, 0 revisions; the
+two Trading Terminal switches ON and ON, unchanged (his own clicks); the card with nothing typed has its four lines and
+the same numbers as in the sandbox (SL 35,588.846 "103 of 114 ... did not go under", TP 55,334.356 "57 of 114"); the
+job is in the app's build and in the sweeper's own build; 0 rows of kind STATE, 0 card messages, ONE user with a
+verified bot; `/investment` 302, `/readyz` 200; 40 of 40 packages; Traceback 0 and 0. Stocks THIN (the last bar is
+old), MetaTrader THIN with 14 windows (LUCK). NOT SEEN: the build's own output and the time of the run (not pasted);
+a run of the job in the sweeper's log; a saved plan; a card or a state message in his Telegram.
+
+## THE PAGE ON 5.323 IN HIS BROWSER — HIS PASTE, WORD FOR WORD (read 21:52 UTC; filed 2027-01-01 21:53 UTC)
+
+Pasted with no other words, after the update. SILVER from MetaTrader, one month, nothing typed.
+
+```
+🧭 Investment Plan — crypto and stocks
+rules ip-v3 · aeec9a309ab1
+For holding an asset for weeks to months. research support only — not advice, not a recommendation; a description of stored past prices and the arithmetic of your own numbers; this page sends no order: you place every order yourself. No code can know where a price turns; what is shown is where the price stands in its own stored history and how much evidence stands behind each number.
+
+Source
+MT5 (IC Markets EU)
+Asset
+SILVER
+Hold for
+1 month
+Days (read only with "my own number of days": 5 to 730)
+7
+Show
+32 asset(s) of this source have stored daily bars. An asset with none stops at the data check below.
+1 · DATA QUALITY — SILVER · MT5 (IC Markets EU)
+THIN source mt5:52834417 · read 2027-01-01 21:52 UTC
+The grade is the worst single check. THIN is shown on everything below. NOT USABLE stops the page here: nothing is estimated from data that did not pass.
+Check	Grade	What was found	Limit
+Last closed daily bar	GOOD	closed 23.9 h ago	closed at most 100 h ago
+Stored daily history	GOOD	6368 closed daily bars from 2002-09-15 to 2026-12-31; nothing before that is known here	GOOD from 1095 days (3 years); NOT USABLE under 365 days
+Missing days	THIN	67 missing (1.04 %), 0 of them in the newest 400 days; weekdays missing between two neighbouring bars, counted when 2 or more are missing in a row (no exchange calendar is held for a broker symbol; one missing weekday is read as a holiday); newest: 2017-04-11	GOOD: none in the newest 400 days and at most 0.5 % overall; NOT USABLE above 5.0 %
+Unsound bars	GOOD	none	none
+Liquidity (median money a day, newest 30 bars)	NOT MEASURED	NOT MEASURED — a broker's tick volume is not money; this line is neither a pass nor a fail	not applied to a broker CFD
+One-day step (an unadjusted split)	GOOD	none	no close-to-close change at or beyond -45 % or +80 %
+· the broker's own daily bars; a bar's day is the BROKER's day (New York + 7 hours), not the UTC day
+· a CFD price is the broker's quote: spread and the swap for holding overnight are NOT KNOWN here and are not counted
+2 · WHERE THE PRICE STANDS THIN
+A description of the stored past — not a forecast.
+Last daily close (2026-12-31)	42.23
+Against the highest stored close (2026-01-28)	-63.8 %
+Share of stored daily closes at or below the last close	95 of 100
+Against the 200-day average (61.854275)	-31.7 %
+Realised volatility a year, from the newest 30 days / the newest year	51.5 % / 65.1 %
+6368 stored closed daily bars. Nothing before the first of them is known here.
+3 · WHAT HISTORY DID OVER 30 DAYS THIN
+Stored bars 2002-09-15 to 2026-12-31. Counted on independent windows of at most 30 calendar days (from a closed bar back to the earliest bar within the holding time): no two share a day, so n is the real amount of evidence.
+Windows	n	Evidence	Median	10th .. 90th	Ended higher	Median fall inside	Worst fall inside
+All independent windows	310	JUDGEABLE enough to judge	+0.1 %	-8.8 % .. +12.3 %	50 %	-4.6 %	-38.2 %
+Windows that began in a state like today	86	EARLY not enough to judge	-0.6 %	-6.7 % .. +8.9 %	49 %	-4.7 %	-32.5 %
+Today's state: the close is more than 50 % under the highest stored close, and below the 200-day average.
+Windows like today against the other windows: CANNOT SEPARATE difference of the medians -3.3 % .. +2.2 % (95 of 100 resamples; 224 other windows)
+Read DIFFERENT with care: about 1 table in 20 reads DIFFERENT by chance alone, and trying many assets and holding times finds exactly those. One DIFFERENT is a note to check, not a finding.
+n under 20 is LUCK; 20 to 99 is EARLY; from 100 it can be judged. A fall inside a window is the lowest low after the start against the starting close. a description of this asset's own stored past, not a forecast; the buckets were fixed before looking. every number comes from independent windows only (no two share a day); percentile method: linear interpolation.
+4 · YOUR PLAN — your numbers, arithmetic only THIN
+A buying plan. The steps are sized so that, if every step fills and the price then reaches your wrong-below price, the loss is the loss you accept. It never uses more than the amount. Units here are units of the instrument as the broker quotes it, NOT lots: the contract size of this symbol is NOT KNOWN here, so the lot size is yours to work out.
+Amount (in the asset's quote currency; empty = 1000)
+1000
+Loss I accept, % of the amount (0.5 to 50; 5 means 5 %, not money; empty = 5)
+5
+Buying steps (1 to 5; empty = 3)
+3
+The plan is wrong below (price; empty = from this asset's history)
+36.426841
+Target price, TP (empty = from this asset's history)
+Work out the plan
+Prices you may take the wrong-below price from (ESTIMATES from stored bars; none of these is chosen for you, and none is a promise that price holds there; with the box empty the default named under the form is used):
+40.129 (-5.0 % against the last close) — lowest stored low of the last 30 days
+38.193 (-9.6 % against the last close) — lowest stored low of the last 60 days
+31.651 (-25.1 % against the last close) — lowest low of a 7-bar block that is lower than the two blocks before it and the two after it (block from 2025-05-08)
+30.803 (-27.1 % against the last close) — lowest low of a 7-bar block that is lower than the two blocks before it and the two after it (block from 2025-02-27)
+28.218 (-33.2 % against the last close) — lowest low of a 7-bar block that is lower than the two blocks before it and the two after it (block from 2025-03-28)
+DEFAULT numbers (the field was empty): amount 1000, loss 5 %, 3 steps, wrong-below price 36.426841 — the depth that 279 of 310 independent windows of 30 days did not go under (-13.7 % under the starting close, JUDGEABLE); a description of the past, not a promise that the price holds there. Type your own number in any box and press "Work out the plan" to change it; a box you leave empty keeps its default. These are starting numbers, not advice.
+THE CARD
+ENTRY step 1 at 42.23 (213.99) · step 2 at 39.618578 (213.99) · step 3 at 37.007157 (213.99) — 641.96 of 1,000.00 if every step fills; step 1 is at the close the plan was sized on
+SL 36.426841 — the plan is wrong at a daily CLOSE under it; loss there with every step filled about 50.00 (5.00 % of the amount), larger on a gap. This price is a DEFAULT from history: the depth that 279 of 310 independent windows of 30 days did not go under (-13.7 % under the starting close, JUDGEABLE); a description of the past, not a promise that the price holds there
+TP 44.79599 (+6.1 %) — from this asset's own history: in 155 of 310 independent windows of 30 days the price rose at least this far (JUDGEABLE); not a forecast. Gain there with step 1 only 13.00, with every step filled 86.00; gain to loss with every step filled 1.72 to 1
+DURATION 30 days — review on 2027-01-31
+a target is a price, not a forecast: the count beside it says in how many windows of the stored history the price rose that far inside the holding time. How often the price first closed under the wrong-below price is not counted here. If the price rises without falling first, only step 1 is bought, so the gain at the target is the smaller figure. Saving sends this card to your own Telegram, if your bot is verified on the Telegram page.
+Step	Buy at	Money	Share of the amount	Units	Loss of this step at 36.426841
+Step 1 (the last close)	42.23	213.99	21.4 %	5.0671432	−29.41
+Step 2	39.618578	213.99	21.4 %	5.4011392	−17.24
+Step 3	37.007157	213.99	21.4 %	5.7822722	−3.36
+Money used if every step fills: 641.96 · kept in cash: 358.04
+Loss if every step fills and the price reaches 36.426841: −50.00 (5.00 % of the amount; you accept 50.00)
+Costs for buying and later selling, ASSUMED: NOT KNOWN for this source (the broker's spread and the swap for holding overnight are not counted)
+If the worst fall inside any stretch of 30 days of the stored history (-45.2 %, from the close of 2026-01-28 to the low of 2026-02-06) came again from here, the price would be 23.159413 and the steps it reaches would be down −265.60 — 5.3 times the loss you accept. That fall is looked for from every start day, not only in the independent windows counted above, so it can be deeper than the table's worst.
+the loss above is at exactly the wrong-below price; the plan counts as wrong only at a daily CLOSE below it, so with every step filled the loss at that close is larger than the figure above, and a gap makes it larger still. Review day: 2027-01-31.
+How it is worked out: step 1 at the last close, the others evenly spaced down to 10 % of the way above the wrong-below price; equal money per step; the money is scaled so that Σ units × (step price − wrong-below price) = amount × accepted loss, and never above the amount.
+Your note (why this asset, what would change your mind)
+Save this plan (append-only)
+Saving writes a note of your numbers and of what the stored bars said today, and sends the card to your own Telegram if your bot is verified there. It places no order anywhere.
+5 · YOUR SAVED PLANS
+No saved plan yet. A saved plan is read again on every visit against the closed daily bars stored since it was made.
+```
+
+Read back: rules `ip-v3 aeec9a309ab1`; the card appeared with nothing typed, and the page names all four defaults
+(amount 1000, loss 5 %, 3 steps, wrong-below price 36.426841, "279 of 310 independent windows ... did not go under");
+TP 44.79599 (+6.1 %, "155 of 310"); 641.96 of 1,000.00 used. The data reads THIN because 67 weekdays are missing
+(1.04 %, the newest in 2017), and the page says so on every part. For a broker symbol the units are NOT lots, and
+spread and swap are NOT KNOWN: the page says both. No plan is saved. **So the page on 5.323 IS SEEN in his browser.**
+NOT KNOWN from a paste of text: whether the four numbers in the boxes are the grey hints or typed numbers; the line
+"DEFAULT numbers (the field was empty)" says they were empty.
 
