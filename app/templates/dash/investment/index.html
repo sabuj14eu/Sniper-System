@@ -84,18 +84,18 @@
   <div class="text-[11px] text-slate-500 mb-3">A buying plan. The steps are sized so that, if every step fills and the price then reaches your wrong-below price, the loss is the loss you accept. It never uses more than the amount.{% if market == 'MT5' %} Units here are units of the instrument as the broker quotes it, NOT lots: the contract size of this symbol is NOT KNOWN here, so the lot size is yours to work out.{% endif %}</div>
   <form method="get" action="{{ prefix }}" class="flex flex-wrap gap-3 text-xs items-end">
     <input type="hidden" name="market" value="{{ market }}"><input type="hidden" name="symbol" value="{{ symbol }}"><input type="hidden" name="hold" value="{{ hold }}"><input type="hidden" name="days" value="{{ days }}">
-    <label>Amount (in the asset's quote currency; empty = {{ '%g'|format(rules.auto_amount) }})<input name="amount" value="{{ form.amount }}" inputmode="decimal" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 w-36"></label>
-    <label>Loss I accept, % of the amount ({{ rules.loss_pct_range[0] }} to {{ rules.loss_pct_range[1] }}; 5 means 5 %, not money; empty = {{ '%g'|format(rules.auto_loss_pct) }})<input name="loss_pct" value="{{ form.loss_pct }}" inputmode="decimal" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 w-28"></label>
-    <label>Buying steps ({{ rules.steps_range[0] }} to {{ rules.steps_range[1] }}; empty = {{ rules.auto_steps }})<input name="steps" value="{{ form.steps }}" inputmode="numeric" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 w-20"></label>
-    <label>The plan is wrong below (price; empty = from this asset's history)<input name="wrong_below" value="{{ form.wrong_below }}" list="ip-wrong" inputmode="decimal" autocomplete="off" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 w-40">
+    <label>Amount (in the asset's quote currency; empty = {{ '%g'|format(rules.auto_amount) }})<input name="amount" value="{{ form.amount }}" placeholder="{{ auto.amount }}" inputmode="decimal" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 w-36"></label>
+    <label>Loss I accept, % of the amount ({{ rules.loss_pct_range[0] }} to {{ rules.loss_pct_range[1] }}; 5 means 5 %, not money; empty = {{ '%g'|format(rules.auto_loss_pct) }})<input name="loss_pct" value="{{ form.loss_pct }}" placeholder="{{ auto.loss_pct }}" inputmode="decimal" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 w-28"></label>
+    <label>Buying steps ({{ rules.steps_range[0] }} to {{ rules.steps_range[1] }}; empty = {{ rules.auto_steps }})<input name="steps" value="{{ form.steps }}" placeholder="{{ auto.steps }}" inputmode="numeric" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 w-20"></label>
+    <label>The plan is wrong below (price; empty = from this asset's history)<input name="wrong_below" value="{{ form.wrong_below }}" placeholder="{{ auto.wrong_below or 'type a price' }}" list="ip-wrong" inputmode="decimal" autocomplete="off" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 w-40">
       <datalist id="ip-wrong">{% for c in r.choices %}<option value="{{ '%.8g'|format(c.price) }}">{{ c.method }}</option>{% endfor %}</datalist></label>
     <label>Target price, TP (empty = from this asset's history)<input name="target" value="{{ form.target }}" inputmode="decimal" autocomplete="off" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 w-40"></label>
     <button class="bg-brand text-slate-950 font-bold px-4 py-1.5 rounded-lg">Work out the plan</button>
   </form>
-  <div class="text-xs text-slate-400 mt-3">Prices you may take the wrong-below price from (ESTIMATES from stored bars; none is chosen for you, and none is a promise that price holds there):
+  <div class="text-xs text-slate-400 mt-3">Prices you may take the wrong-below price from (ESTIMATES from stored bars; none of these is chosen for you, and none is a promise that price holds there; with the box empty the default named under the form is used):
     {% if r.choices %}{% for c in r.choices %}<div><b class="text-slate-200">{{ num(c.price) }}</b> ({{ c.pct_below }} % against the last close) — {{ c.method }}</div>{% endfor %}{% else %}<span class="text-slate-500">none below the last close in the stored bars — type your own.</span>{% endif %}</div>
 
-  {% if default_note %}<div class="mt-3 text-xs text-sky-300">{{ default_note }}. Type your own number in any field and press "Work out the plan" to change it; these are starting numbers, not advice.</div>{% endif %}
+  {% if default_note %}<div class="mt-3 text-xs text-sky-300">{{ default_note }}. Type your own number in any box and press "Work out the plan" to change it; a box you leave empty keeps its default. These are starting numbers, not advice.</div>{% endif %}
   {% if plan_error %}<div class="mt-3 text-sm text-amber-400">No plan: {{ plan_error }}.</div>{% endif %}
   {% if plan %}
   {% if card %}{{ cardbox(card) }}
@@ -113,7 +113,7 @@
   </div>
   <form method="post" action="{{ prefix }}/plan" class="mt-3 flex flex-wrap gap-2 items-end text-xs">
     <input type="hidden" name="market" value="{{ market }}"><input type="hidden" name="symbol" value="{{ symbol }}"><input type="hidden" name="hold" value="{{ hold }}"><input type="hidden" name="days" value="{{ days }}">
-    <input type="hidden" name="amount" value="{{ form.amount }}"><input type="hidden" name="loss_pct" value="{{ form.loss_pct }}"><input type="hidden" name="steps" value="{{ form.steps }}"><input type="hidden" name="wrong_below" value="{{ form.wrong_below }}"><input type="hidden" name="target" value="{{ form.target }}"><input type="hidden" name="defaults" value="{{ defaults|join(',') }}">
+    <input type="hidden" name="amount" value="{{ form.amount }}"><input type="hidden" name="loss_pct" value="{{ form.loss_pct }}"><input type="hidden" name="steps" value="{{ form.steps }}"><input type="hidden" name="wrong_below" value="{{ form.wrong_below }}"><input type="hidden" name="target" value="{{ form.target }}">
     <label class="grow">Your note (why this asset, what would change your mind)<input name="note" maxlength="4000" class="mt-1 block w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
     <button class="bg-emerald-500 text-slate-950 font-bold px-4 py-1.5 rounded-lg">Save this plan (append-only)</button>
   </form>

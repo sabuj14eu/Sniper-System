@@ -12,7 +12,14 @@ file as the card of 5.322 (`investplan_message.send_card`), so the user's own sw
 ONCE means: one message per plan and state. What came back is appended to the plan's history as a row of kind STATE.
 "sent" and "skipped" (no verified bot, or the switch is off) end it. "failed" is tried again on a later run, three times
 in all — except "no answer", which may have arrived: a second one could be a double. A state a review already recorded
-is not told, and DUE is not told for a plan whose review is recorded. NOT KNOWN (the newest bar is too old) tells nothing.
+is not told, and DUE is not told for a plan whose review is recorded. A plan that is not yet due and whose newest bar is too
+old reads NOT KNOWN and is told nothing; DUE is a fact of the clock and is told with the age of the bars it counts. A
+series that itself reads NOT USABLE (an unsound bar, a step that reads as a split, too many missing days) tells nothing:
+a message cannot be taken back. A try that failed leaves no note in the app; the note is written once, with the try
+that ends it.
+
+What is NOT guarded: two sweeper processes on one database could both send (there is one sweeper); and if the row
+cannot be written after a message WAS sent, a restart of the sweeper sends it once more.
 """
 from __future__ import annotations
 
@@ -26,7 +33,7 @@ from app.services.audit import audit
 from app.services.investplan_message import send_card
 from investplan import card
 from investplan.models import IpPlan, IpPlanRevision
-from investplan.page import card_of, judge_plan
+from investplan.page import card_of, data_sound, judge_plan
 from investplan.rules import RULES_HASH
 
 log = logging.getLogger("investplan_watch")
@@ -40,6 +47,7 @@ FINAL = ("PROVEN WRONG", "TARGET REACHED")          # the bars cannot take these
 DAY_OF = {"PROVEN WRONG": "proven_wrong_day", "TARGET REACHED": "target_day", "DUE": "marked_day"}
 _last_run = {"at": -1e12}
 _unrecorded: set[tuple[int, str]] = set()           # sent but the row could not be written: never sent again by this process
+_attempts: dict[tuple[int, str], int] = {}          # sends this process tried and could NOT record, per plan and state
 
 
 def _settled(row: dict) -> bool:
@@ -56,57 +64,62 @@ def maybe_run(db: Session, now: datetime | None = None) -> dict | None:
 
 def run(db: Session, now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
-    out = {"plans": 0, "told": 0, "finished": 0, "unreadable": 0, "faults": 0}
+    out = {"plans": 0, "told": 0, "finished": 0, "unreadable": 0, "unsound": 0, "faults": 0}
     plans = db.query(IpPlan).order_by(IpPlan.id.desc()).limit(MAX_PLANS).all()
-    if not plans:
-        return out
-    seen: dict[int, list[tuple[str, dict]]] = {}
-    for pid, kind, j in db.query(IpPlanRevision.plan_id, IpPlanRevision.kind, IpPlanRevision.judgement).filter(
-            IpPlanRevision.kind.in_(("STATE", "REVIEW")), IpPlanRevision.plan_id.in_([p.id for p in plans])).all():
-        seen.setdefault(pid, []).append((kind, j or {}))
     cache: dict = {}
+    sends = 0
     for p in plans:
         out["plans"] += 1
-        hist = seen.get(p.id, [])
-        told = [j for k, j in hist if k == "STATE"]
-        if any(j.get("state") in FINAL and _settled(j) for j in told):
-            out["finished"] += 1
-            continue
         try:
+            db.refresh(p)                                         # a review recorded a moment ago counts
+            hist = [(k, j or {}) for k, j in db.query(IpPlanRevision.kind, IpPlanRevision.judgement).filter(
+                IpPlanRevision.plan_id == p.id, IpPlanRevision.kind.in_(("STATE", "REVIEW"))).all()]
+            told = [j for k, j in hist if k == "STATE"]
+            if any(j.get("state") in FINAL and _settled(j) for j in told):
+                out["finished"] += 1
+                continue
             first = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id).order_by(IpPlanRevision.seq).first()
             j = judge_plan(db, p, first, now, cache)
-            state = j["state"]
-            if state not in TOLD or (state == "DUE" and p.state == "REVIEWED") or (p.id, state) in _unrecorded:
+            state, key = j["state"], (p.id, j["state"])
+            if state not in TOLD or (state == "DUE" and p.state == "REVIEWED") or key in _unrecorded:
                 continue
             if any(k == "REVIEW" and r.get("state") == state for k, r in hist):
                 continue                                          # he has seen it: a review recorded this very state
             tries = [r for r in told if r.get("state") == state]
-            if any(_settled(r) for r in tries) or len(tries) >= MAX_TRIES:
+            if any(_settled(r) for r in tries) or len(tries) + _attempts.get(key, 0) >= MAX_TRIES:
                 continue
-            if out["told"] >= MAX_TOLD:
+            if not data_sound(db, p.market, p.symbol, now, cache):
+                out["unsound"] += 1                               # the series itself reads NOT USABLE: nothing is told from it
+                continue
+            if sends >= MAX_TOLD:
                 continue                                          # the next run takes it
             c = card_of(first.steps, symbol=p.symbol, market=p.market, hold_days=p.hold_days, made=p.created_at, review_at=p.review_at, grade=first.data_grade)
             c["lead"] = card.state_words(j, wrong_below=first.steps["wrong_below"], review_day=c["duration"]["review_day"])
-            plain, html, day = card.text(c), card.html(c), j.get(DAY_OF[state])
+            plain, html, day, user_id, last_try = card.text(c), card.html(c), j.get(DAY_OF[state]), p.user_id, len(tries) + 1 >= MAX_TRIES
         except (KeyError, TypeError, ValueError, AttributeError, IndexError):
             out["unreadable"] += 1
             continue
         try:
+            sends += 1
+            _attempts[key] = _attempts.get(key, 0) + 1            # counted before the send; forgotten once its row is written
             got = send_card(db, p.user_id, f"Investment Plan — {p.symbol}: {state}", plain, html)
             if got["telegram"] == "sent":
-                _unrecorded.add((p.id, state))                    # taken out again below, once the row is written
+                _unrecorded.add(key)                              # taken out again below, once the row is written
+            elif got["telegram"] == "failed" and not _settled(got) and not last_try:
+                db.rollback()                                     # the note in the app is kept ONCE, with the try that ends it
             db.refresh(p, with_for_update=True)                   # as in the router: one number per row
             p.current_seq += 1
             db.add(IpPlanRevision(plan_id=p.id, seq=p.current_seq, kind="STATE", inputs={}, steps={}, research={},
                                   judgement={"state": state, "day": str(day) if day else "", "telegram": got["telegram"], "why": got["why"]},
                                   rules_hash=RULES_HASH, data_grade="", note="", reason=f"the plan turned {state}", actor="sweeper", created_at=now))
             audit(db, "investplan.state", f"plan {p.id} {p.market} {p.symbol} turned {state}: message to the owner's Telegram {got['telegram']}"
-                                          f"{' (' + got['why'] + ')' if got['why'] else ''}", user_id=p.user_id, actor="system", commit=False)
+                                          f"{' (' + got['why'] + ')' if got['why'] else ''}", user_id=user_id, actor="system", commit=False)
             db.commit()
-            _unrecorded.discard((p.id, state))
+            _unrecorded.discard(key)
+            _attempts.pop(key, None)                              # the row carries the count from here on
             out["told"] += 1
         except Exception:  # noqa: BLE001 — one plan's fault must not stop the others, and never the sweep
             db.rollback()
             out["faults"] += 1
-            log.exception("investment plan %s: the state message could not be recorded", p.id)
+            log.exception("investment plan %s: the state message could not be recorded", key[0])
     return out

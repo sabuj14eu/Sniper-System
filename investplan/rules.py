@@ -54,7 +54,7 @@ RULES: dict = {
     "auto_amount": 1000.0,
     "auto_loss_pct": 5.0,
     "auto_steps": 3,
-    "auto_keep_share": 0.9,           # the default wrong-below price: the fall that at least this share of the independent windows stayed above
+    "auto_keep_share": 0.9,           # the default wrong-below price: the fall that at least this share of the independent windows did not go under
     # stocks: what a daily bar means after the overnight session began (2026-12-06) is not witnessed
     "stock_history_cap": "2026-12-04",
     "stock_after_23x5_witnessed": False,

@@ -153,8 +153,9 @@ def target(windows: list[dict]) -> dict:
 
 
 def floor(windows: list[dict]) -> dict:
-    """The wrong-below price a plan takes when the user types none: the deepest fall that at least RULES['auto_keep_share']
-    of the independent windows stayed above — a fall that happened, picked by count. None (with the reason in `why`) with
+    """The wrong-below price a plan takes when the user types none: the fall that at least RULES['auto_keep_share'] of the
+    independent windows did NOT go under (the smallest such fall; only about one window in ten fell deeper) — a fall that
+    happened, picked by count. `kept` counts the windows whose lowest low was at or above it. None (with the reason in `why`) with
     fewer than `luck_n` windows, and none when that fall is not under the starting close. A description of the past: the
     price was under it inside about one window in ten, and nothing says it holds there."""
     keep = RULES["auto_keep_share"]

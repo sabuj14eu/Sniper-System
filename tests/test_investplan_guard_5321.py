@@ -31,7 +31,7 @@ ALLOWED = {
     "app/services/investplan_message.py": {"sqlalchemy.orm": None, "app.services.notify": {"notify_user"}},
     # 5.323 — the sweeper's job that tells the OWNER of a saved plan when it turns (his word of 1 Jan 2027). It sends through the one file above.
     "app/services/investplan_watch.py": {"sqlalchemy.orm": None, "app.services.audit": {"audit"}, "app.services.investplan_message": {"send_card"}, "investplan": {"card"},
-                                         "investplan.models": {"IpPlan", "IpPlanRevision"}, "investplan.page": {"card_of", "judge_plan"}, "investplan.rules": {"RULES_HASH"}},
+                                         "investplan.models": {"IpPlan", "IpPlanRevision"}, "investplan.page": {"card_of", "data_sound", "judge_plan"}, "investplan.rules": {"RULES_HASH"}},
     "scripts/investplan_fetch_daily.py": {"app.database": {"SessionLocal"}, "cryptohunter.candles": {"upsert_candles", "validate_coverage"},
                                           "cryptohunter.clock": {"aware"}, "cryptohunter.history": {"page_klines"}, "cryptohunter.models": {"ChCandle"},
                                           "cryptohunter.provider.base": {"ProviderError"}, "cryptohunter.provider.binance": {"BinanceProvider"}},
@@ -166,7 +166,8 @@ def test_the_job_that_tells_a_plans_owner_appends_one_kind_of_row_and_sends_thro
     assert not re.search(r"\.state\s*=[^=]", src) and "IpPlan(" not in src, "the plan itself is never changed or made here: a review is the user's act"
     assert re.search(r"\.state\s*=[^=]", "p.state = 'REVIEWED'") and not re.search(r"\.state\s*=[^=]", "p.state == 'REVIEWED'")
     users = sorted(str(p.relative_to(ROOT)) for d in ("app", "investplan", "agents", "scripts") for p in (ROOT / d).rglob("*.py")
-                   if "investplan_watch" in p.read_text(encoding="utf-8") and p.name != "investplan_watch.py")
+                   if p.name != "investplan_watch.py" and "investplan_watch" in p.read_text(encoding="utf-8")
+                   and any("investplan_watch" in f"{m}.{n}" for m, n in imports(p.read_text(encoding="utf-8"))))      # an import, not a mention in a docstring
     assert users == ["app/services/sweeper.py"], f"called from {users}"
     planted = src.replace("from investplan.rules import RULES_HASH", "from investplan.rules import RULES_HASH\nfrom app.services.tt import gate")
     assert violations(planted, ALLOWED["app/services/investplan_watch.py"]) == ["app.services.tt.gate"]

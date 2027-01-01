@@ -74,13 +74,14 @@ def _auto_values(res: dict) -> tuple[dict, str, str]:
     if f.get("pct") is None or not last:
         return d, "", f"{f.get('why') or 'the stored history gives no wrong-below price'}: type the price below which the plan is wrong — no number is made up"
     d["wrong_below"] = f"{last * (1 + f['pct']):.8g}"
-    return d, (f"the depth that {f['kept']} of {f['n']} independent windows of {res['hold_days']} days stayed above ({f['pct'] * 100:.1f} % under the "
+    return d, (f"the depth that {f['kept']} of {f['n']} independent windows of {res['hold_days']} days did not go under ({f['pct'] * 100:.1f} % under the "
                f"starting close, {f['label']}); a description of the past, not a promise that the price holds there"), ""
 
 
 def auto_fill(res: dict, form) -> tuple[dict, list[str], str, str]:
     """His word of 1 Jan 2027: "make auto card idea with 1000 amount. should not need full details to give." A field left
-    empty takes its default; a field he typed is his. Returns (the four fields as text, the names that are defaults, how
+    empty takes its default; a field he typed is his. The page keeps an empty box EMPTY (the default is a hint inside it), so a
+    default never comes back as a typed number when he changes another field. Returns (the four fields as text, the names that are defaults, how
     the default wrong-below price was found, why there is none). With too little history there is NO default wrong-below
     price: the field stays empty and the page asks for it."""
     d, how, why = _auto_values(res)
@@ -93,19 +94,9 @@ def auto_fill(res: dict, form) -> tuple[dict, list[str], str, str]:
     return out, used, (how if "wrong_below" in used else ""), ("" if out["wrong_below"] else why)
 
 
-def auto_claimed(res: dict, form) -> tuple[list[str], str]:
-    """Which of the posted numbers ARE the defaults of this research: a name the form claims counts only when its number
-    equals the default worked out here, so a saved plan never calls a typed number a default."""
-    d, how, _ = _auto_values(res)
-    claimed = {k.strip() for k in str(form.get("defaults") or "").split(",")}
-    kept = []
-    for k in AUTO_FIELDS:
-        try:
-            if k in claimed and k in d and float(str(form.get(k))) == float(d[k]):
-                kept.append(k)
-        except (TypeError, ValueError):
-            pass
-    return kept, (how if "wrong_below" in kept else "")
+def auto_hints(res: dict) -> dict:
+    """The default of each field as text, for the hint inside an empty box. No wrong-below key when history gives none."""
+    return _auto_values(res)[0]
 
 
 def auto_note(filled: dict, used: list[str]) -> str:
@@ -147,9 +138,19 @@ def _series_and_fresh(db: Session, market: str, symbol: str, now: datetime, cach
     s = adapters.load(db, market, symbol, now)
     q = quality.grade(s.bars, market, now, expected_days=s.expected_days, sessions_behind=s.sessions_behind, not_witnessed=s.not_witnessed)
     fresh = next((c["grade"] for c in q["checks"] if c["key"] == "last_bar"), "NOT USABLE") != "NOT USABLE"
+    s.sound = all(c["grade"] != "NOT USABLE" for c in q["checks"] if c["key"] in SOUND_KEYS)
     if cache is not None:
         cache[key] = (s, fresh)
     return s, fresh
+
+
+SOUND_KEYS = ("gaps", "bad_bars", "jump")       # a fault of the BARS themselves (not their age, their length or their liquidity)
+
+
+def data_sound(db: Session, market: str, symbol: str, now: datetime, cache: dict | None = None) -> bool:
+    """False when the stored series itself reads NOT USABLE (an unsound bar, a one-day step that reads as a split, too
+    many missing days). The sweeper's job tells nothing from such a series: a message cannot be taken back."""
+    return bool(_series_and_fresh(db, market, symbol, now, cache)[0].sound)
 
 
 def judge_plan(db: Session, p: IpPlan, first: IpPlanRevision, now: datetime, cache: dict | None = None) -> dict:

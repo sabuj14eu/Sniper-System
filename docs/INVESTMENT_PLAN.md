@@ -208,7 +208,7 @@ takes its default and the page names every default in one line; a number he type
 | Amount | 1000 | his word |
 | Loss he accepts | 5 % of the amount | a starting number of this window, NOT his word; the box now says "5 means 5 %, not money" |
 | Buying steps | 3 | a starting number of this window, NOT his word |
-| Wrong-below price (SL) | from the asset's own history | the deepest fall that at least 9 of 10 independent windows of the holding time stayed above (`history.floor`) |
+| Wrong-below price (SL) | from the asset's own history | the fall that at least 9 of 10 independent windows of the holding time did not go under; only about one window in ten fell deeper (`history.floor`) |
 | Target (TP) | from the asset's own history | as in 5.322: the rise at least half of the windows reached |
 
 - The default wrong-below price is a fall that HAPPENED, picked by count, exactly as the target is. It describes the past:
@@ -216,8 +216,9 @@ takes its default and the page names every default in one line; a number he type
   a default and gives the count ("103 of 114").
 - With fewer than 20 independent windows there is NO default wrong-below price: the box stays empty and the page asks for
   it. No number is made up. (One year on Bitcoin: 9 windows, so he must type it.)
-- A saved plan keeps which of its numbers were defaults (`inputs.defaults`), and a number counts as a default only when
-  it equals the default worked out at that moment.
+- An empty box stays EMPTY on the page (the default is a hint inside it), so a number is his only when he typed it, and
+  changing one number leaves the others named as defaults. The defaults are worked out again at the moment of saving,
+  on the bars of that moment, and the saved plan keeps which of its numbers were defaults (`inputs.defaults`).
 - The defaults are rules (`auto_amount`, `auto_loss_pct`, `auto_steps`, `auto_keep_share`), so the rules are `ip-v3`.
   A plan saved under `ip-v2` is read exactly as before.
 - NOT a recommendation and NOT a selection: the page still picks no asset, and the default numbers are a place to start.
@@ -232,10 +233,16 @@ worst silence of the three.
   `investment_plan`, with an in-app notification beside it. The message leads with what happened and the day, then the card.
 - ONCE: one message per plan and state. What came back is appended to the plan's history as a row of kind `STATE`
   (no schema change: a new value of the existing column). "sent" and "skipped" end it; "failed" is tried again on a
-  later run, three times in all, except "no answer", which may have arrived. A user with no verified bot gets the
-  in-app notification only, and no second message when he verifies one later.
-- A state a review already recorded is not told, and DUE is not told for a plan whose review is recorded. NOT KNOWN
-  (the newest bar is too old) tells nothing: a stale bar is not a state.
+  later run, three times in all, except "no answer", which may have arrived. The note in the app is written once, with
+  the try that ends it. A user with no verified bot gets that note only, and no second message when he verifies one later.
+- A state a review already recorded is not told, and DUE is not told for a plan whose review is recorded.
+- Freshness: a plan that is not yet due and whose newest bar is too old reads NOT KNOWN and is told nothing. DUE is a
+  fact of the clock and is told even then, with the words that the bars are too old and since when. A series that itself
+  reads NOT USABLE (an unsound bar, a one-day step that reads as a split, too many missing days) tells nothing, and is
+  read again on the next run: a message cannot be taken back.
+- NOT guarded, and said here: two sweeper processes on one database could both send (there is one sweeper); if a
+  message WAS sent and its row cannot be written, a restart of the sweeper sends it once more; the job tells states,
+  not changes, so its first run tells every saved plan that already reads DUE or ended (0 plans on the box on 1 Jan).
 - It changes no plan: the state of a plan stays the user's own review. It is not a signal: nothing reads it, and no
   account, lane, executor or other user receives anything.
 - How soon: the bars are daily, so a TARGET REACHED or PROVEN WRONG of one day is told after that day's bar has closed
@@ -243,6 +250,6 @@ worst silence of the three.
 - Bounds: the newest 2,000 plans a run, at most 20 messages a run (the rest on the next run). With no plan saved it is
   one small query every 30 minutes.
 - Tried 1 Jan 2027 in the sandbox on Binance's real daily history (3,424 closed bars): the default card of BTCUSDT for
-  one month reads SL 35,588.846 (the depth 103 of 114 windows stayed above, -27.9 %), TP 55,334.356 (+12.1 %, 57 of
+  one month reads SL 35,588.846 (the depth 103 of 114 windows did not go under, -27.9 %), TP 55,334.356 (+12.1 %, 57 of
   114), 304.65 of 1,000.00 used; one week: 441 of 489; three months: 35 of 38 (EARLY); one year: no default (9 windows).
 - On the box: NOT SEEN. The update block is U34 in `docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`.

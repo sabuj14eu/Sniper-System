@@ -80,11 +80,11 @@ def _flash(plans: list[dict], saved, reviewed, sent=None) -> str:
 @router.get(PREFIX, response_class=HTMLResponse)
 def investment_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     from investplan import card
-    from investplan.page import auto_fill, auto_note, card_of, page_context, preview
+    from investplan.page import auto_fill, auto_hints, auto_note, card_of, page_context, preview
 
     p = request.query_params
     ctx = page_context(db, user.id, p.get("market", "CRYPTO"), _symbol(p.get("symbol")), p.get("hold", "1m"), p.get("days", ""), _now())
-    ctx.update({"plan": None, "plan_error": None, "defaults": [], "default_note": "", "form": {k: p.get(k, "") for k in ("amount", "loss_pct", "steps", "wrong_below", "target", "note")}, "card": None, "result_words": _result_words,
+    ctx.update({"plan": None, "plan_error": None, "auto": {}, "default_note": "", "form": {k: p.get(k, "") for k in ("amount", "loss_pct", "steps", "wrong_below", "target", "note")}, "card": None, "result_words": _result_words,
                 "flash_ok": _flash(ctx["plans"], p.get("saved"), p.get("reviewed"), p.get("sent")), "flash_err": str(p.get("err") or "")[:300]})
     res = ctx["research"]
     ctx["review_day"] = (ctx["now"] + timedelta(days=ctx["hold_days"])).strftime("%Y-%m-%d") if ctx["hold_days"] else ""
@@ -92,8 +92,8 @@ def investment_page(request: Request, db: Session = Depends(get_db), user: User 
         # 5.323: a card without typing anything. An empty field takes its default and the page names it; with too little
         # history there is no default wrong-below price, and then there is no plan until he types one.
         filled, used, how, why = auto_fill(res, p)
-        ctx["form"].update(filled)
-        ctx["defaults"], ctx["default_note"] = used, auto_note(filled, used) + (f" — {how}" if how else "")
+        ctx["auto"] = auto_hints(res)                             # shown INSIDE an empty box; the box itself stays empty
+        ctx["default_note"] = auto_note(filled, used) + (f" — {how}" if how else "")
         if why:
             ctx["plan_error"] = why
         else:
@@ -107,7 +107,7 @@ def investment_page(request: Request, db: Session = Depends(get_db), user: User 
 @router.post(PREFIX + "/plan")
 async def investment_save(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     from investplan.models import IpPlan, IpPlanRevision
-    from investplan.page import AUTO_FIELDS, auto_claimed, auto_fill, jsonable, preview, research
+    from investplan.page import auto_fill, jsonable, preview, research
     from investplan.rules import MARKETS, RULES_HASH, hold_days
 
     f = await request.form()
@@ -120,12 +120,10 @@ async def investment_save(request: Request, db: Session = Depends(get_db), user:
     res = research(db, market, symbol, hd, now)
     if res["quality"]["stop"]:
         return _back(**where, err="the data is NOT USABLE for this asset")
-    filled, used, how, why = auto_fill(res, f)                   # an empty field takes its default here too (5.323)
+    filled, defaults, how, why = auto_fill(res, f)               # an empty field takes its default HERE, on the bars of this moment (5.323)
     if why:
         return _back(**where, err=why)
-    claimed, how2 = auto_claimed(res, f)                          # a number the form calls a default counts only when it IS the default
-    defaults = [k for k in AUTO_FIELDS if k in used or k in claimed]
-    plan, err = preview(res, filled["amount"], filled["loss_pct"], filled["steps"], filled["wrong_below"], f.get("target") or "", how or how2)
+    plan, err = preview(res, filled["amount"], filled["loss_pct"], filled["steps"], filled["wrong_below"], f.get("target") or "", how)
     if plan is None:
         return _back(**where, err=str(err))
     item = IpPlan(user_id=user.id, market=market, symbol=symbol, hold_days=hd, created_at=now, review_at=now + timedelta(days=hd), state="OPEN", current_seq=1)

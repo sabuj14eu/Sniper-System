@@ -507,3 +507,203 @@ the example card has its four lines, TP +12.1 % "in 57 of 114", the same numbers
 `/investment` 302, `/readyz` 200; 40 of 40 packages; Traceback 0 and 0. NOT SEEN: the build's own output and the time
 of the run (not pasted); the page in his browser; a card in his Telegram.
 
+## AFTER U33: WHAT HE PASTED FROM HIS BROWSER, AND HIS WORD FOR 5.323 (1 Jan 2027; filed 2027-01-01 20:08 UTC)
+
+First he pasted the OLDER page, `/crypto-hunter/investment`, with no other words; he was told it is not the page with
+the card and that its first link leads there. Then "Merge 253" (the documents-only pull request; merged 19:36 UTC as
+`2903546`, both checks green, the merged tree equal to the tested tree). Then the message below: his order, and the
+new page `/investment` as his browser showed it on 5.322 — **so the page IS SEEN in his browser** (read 19:44 UTC,
+rules `ip-v2 9c5bbc2571da`, BTCUSDT GOOD, 114 windows JUDGEABLE). He had typed 500 in the loss box and got "No plan".
+
+### His paste of the older page — word for word
+
+```
+💎 Crypto Investment Plan — long-term research
+🧭 Investment Plan for crypto and stocks (holding time, evidence count, a sized plan) → · ← intraday screener (a different thing)
+Research support for evaluating assets over months to years. It reads stored daily candles and the universe snapshot; everything the exchange's data cannot support is marked UNAVAILABLE or QUALITATIVE, never invented. An intraday signal never becomes a thesis here. Not individualised financial advice; no guarantee of suitability or return; zones are analytical estimates, not guaranteed support; no capital amount is assumed.
+
+🪙 CRYPTO HUNTER · RESEARCH — NON-EXECUTABLE
+Service LIVE
+Last scan scan-20270101-185032-11d7e4 COMPLETE 10 pairs · 1 qualified · 0 review · 0 gate-fail · 0 missed · 0 stale · data to 2027-01-01 18:50Z
+Market data LIVE binance BTC 2.8m ETH 2.8m
+Last candle 2027-01-01 18:50Z
+Latest signal 2027-01-01 18:45Z
+Book STALE 128s of 120s (stored)
+Config d832372a4fed UNTESTED
+alerts ON · operator channel ON
+admin →
+Asset (pair)
+BTCUSDT
+or type e.g. BTCUSDT
+Research
+BTC · BTCUSDT · BINANCE_SPOT
+WATCHLIST data confidence HIGH · as of 2027-01-01 18:52Z
+volatility MEDIUM, current drawdown -60.39% — monitor; fundamentals UNAVAILABLE here
+liquidity LOW or confidence LOW → NOT_RECOMMENDED_NOW; volatility HIGH/EXTREME or drawdown < −60% → WATCHLIST; else FURTHER_RESEARCH (research-suitability only)
+Criterion	Status	Value	Note
+Last daily close	VERIFIED	49382.95	closed 1d candle 2026-12-31 (source binance); 18.9 h old
+Stored daily history	VERIFIED	3424.0	3423 closed 1d candles from 2017-08-17; nothing before that is known here
+Liquidity (24h quote volume, last universe snapshot)	VERIFIED	702855666.6437777	class HIGH; spread 0.002 bps at snapshot 2027-01-01 17:00Z
+Realised volatility (annualised, daily closes)	VERIFIED	30d 0.896 1y 0.5	class MEDIUM (1y window where available)
+Drawdown history (stored closes)	VERIFIED	max_drawdown_pct -83.19 peak_index 121 trough_index 484 current_drawdown_pct -60.39	max drawdown -83.19% peak 2017-12-16 → trough 2018-12-15; now -60.39% below the highest stored close
+200-day EMA reference	VERIFIED	67095.79345736	price vs the 200-day EMA: -26.4%
+Trailing returns (closes)	VERIFIED	30d -17.28 90d -41.57 1y -43.66	past returns are not forecasts
+Asset purpose and utility	QUALITATIVE	—	QUALITATIVE — entered in the thesis by the researcher; not computed
+Network activity and adoption	UNAVAILABLE	—	UNAVAILABLE — no on-chain / adoption data provider is configured (none purchased); not invented
+Token supply and dilution	UNAVAILABLE	—	UNAVAILABLE — supply schedules are not served by Binance market data; no provider configured; not invented
+Concentration and unlock risk	UNAVAILABLE	—	UNAVAILABLE — requires a tokenomics / holder-distribution source; none configured; not invented
+Security, governance and protocol risk	QUALITATIVE	—	QUALITATIVE — entered in the thesis; not computed
+Competitive position	QUALITATIVE	—	QUALITATIVE — entered in the thesis; not computed
+Dependence on market cycles	PARTIAL	—	PARTIAL — the drawdown history below is the only measured input; interpretation is the researcher's
+Potential accumulation zones (ANALYTICAL ESTIMATES from stored candles — not guaranteed support)
+40832.87 (-17.3%) — weekly pivot low of 2026-12-04 ESTIMATE
+research support only — not individualised financial advice, no guarantee of suitability or return; zones are analytical estimates, not guaranteed support
+Save / revise the thesis for BTC
+Horizon
+SHORT_WATCH (review every 30 days)
+Suitability
+WATCHLIST
+Research thesis
+purpose, utility, why it matters over the horizon
+
+Main supporting evidence (say which facts are verified vs. your estimate)
+
+Main risks
+
+Conditions that invalidate the plan
+
+Reason for this revision
+original thesis / what changed and why
+Save revision (append-only)
+Your research watchlist
+Nothing on the watchlist
+Research an asset above and save a thesis. Every later change is appended as a revision with its reason; nothing is overwritten.
+```
+
+### His order with the new page — word for word
+
+```
+build the Telegram message when a plan turns DUE or TARGET REACHED and 🧭 Investment Plan — crypto and stocks
+rules ip-v2 · 9c5bbc2571da
+For holding an asset for weeks to months. research support only — not advice, not a recommendation; a description of stored past prices and the arithmetic of your own numbers; this page sends no order: you place every order yourself. No code can know where a price turns; what is shown is where the price stands in its own stored history and how much evidence stands behind each number.
+
+Source
+Crypto (Binance spot)
+Asset
+BTCUSDT
+Hold for
+1 month
+Days (read only with "my own number of days": 5 to 730)
+7
+Show
+105 asset(s) of this source have stored daily bars. An asset with none stops at the data check below.
+1 · DATA QUALITY — BTCUSDT · Crypto (Binance spot)
+GOOD source binance · read 2027-01-01 19:44 UTC
+The grade is the worst single check. THIN is shown on everything below. NOT USABLE stops the page here: nothing is estimated from data that did not pass.
+Check	Grade	What was found	Limit
+Last closed daily bar	GOOD	closed 19.7 h ago	closed at most 48 h ago
+Stored daily history	GOOD	3423 closed daily bars from 2017-08-17 to 2026-12-31; nothing before that is known here	GOOD from 1095 days (3 years); NOT USABLE under 365 days
+Missing days	GOOD	1 missing (0.03 %), 0 of them in the newest 400 days; against the market's own calendar; newest: 2018-02-08	GOOD: none in the newest 400 days and at most 0.5 % overall; NOT USABLE above 5.0 %
+Unsound bars	GOOD	none	none
+Liquidity (median money a day, newest 30 bars)	GOOD	median 1,229,768,916 a day from the same stored bars	GOOD from 500,000,000; NOT USABLE under 50,000,000
+One-day step (an unadjusted split)	GOOD	not applied	not applied to Binance spot (no splits; real one-day falls near 40 % have happened)
+· Binance spot daily candles (UTC days); returns are price returns
+2 · WHERE THE PRICE STANDS
+A description of the stored past — not a forecast.
+Last daily close (2026-12-31)	49382.95
+Against the highest stored close (2025-10-06)	-60.4 %
+Share of stored daily closes at or below the last close	65 of 100
+Against the 200-day average (68075.114)	-27.5 %
+Realised volatility a year, from the newest 30 days / the newest year	91.2 % / 50.1 %
+3423 stored closed daily bars. Nothing before the first of them is known here.
+3 · WHAT HISTORY DID OVER 30 DAYS
+Stored bars 2017-08-17 to 2026-12-31. Counted on independent windows of at most 30 calendar days (from a closed bar back to the earliest bar within the holding time): no two share a day, so n is the real amount of evidence.
+Windows	n	Evidence	Median	10th .. 90th	Ended higher	Median fall inside	Worst fall inside
+All independent windows	114	JUDGEABLE enough to judge	+1.6 %	-18.3 % .. +31.3 %	56 %	-8.3 %	-57.4 %
+Windows that began in a state like today	29	EARLY not enough to judge	+1.9 %	-17.7 % .. +20.9 %	62 %	-6.5 %	-50.1 %
+Today's state: the close is more than 50 % under the highest stored close, and below the 200-day average.
+Windows like today against the other windows: CANNOT SEPARATE difference of the medians -6.4 % .. +4.0 % (95 of 100 resamples; 85 other windows)
+Read DIFFERENT with care: about 1 table in 20 reads DIFFERENT by chance alone, and trying many assets and holding times finds exactly those. One DIFFERENT is a note to check, not a finding.
+n under 20 is LUCK; 20 to 99 is EARLY; from 100 it can be judged. A fall inside a window is the lowest low after the start against the starting close. a description of this asset's own stored past, not a forecast; the buckets were fixed before looking. every number comes from independent windows only (no two share a day); percentile method: linear interpolation.
+4 · YOUR PLAN — your numbers, arithmetic only
+A buying plan. The steps are sized so that, if every step fills and the price then reaches your wrong-below price, the loss is the loss you accept. It never uses more than the amount.
+Amount (in the asset's quote currency)
+1000
+Loss I accept, % of the amount (0.5 to 50)
+500
+Buying steps (1 to 5)
+1
+The plan is wrong below (price)
+38555
+Target price, TP (empty = from this asset's history)
+60000
+Work out the plan
+Prices you may take the wrong-below price from (ESTIMATES from stored bars; none is chosen for you, and none is a promise that price holds there):
+49000 (-0.8 % against the last close) — lowest low of a 7-bar block that is lower than the two blocks before it and the two after it (block from 2024-08-02)
+40832.87 (-17.3 % against the last close) — lowest stored low of the last 30 days
+38555 (-21.9 % against the last close) — lowest low of a 7-bar block that is lower than the two blocks before it and the two after it (block from 2024-01-19)
+24901 (-49.6 % against the last close) — lowest low of a 7-bar block that is lower than the two blocks before it and the two after it (block from 2023-09-08)
+No plan: The loss you accept must be between 0.5 % and 50 % of the amount.
+5 · YOUR SAVED PLANS
+No saved plan yet. A saved plan is read again on every visit against the closed daily bars stored since it was made. make auto card idea with 1000 amount . should not need full details to give.
+```
+
+Read as two orders: (1) the message when a saved plan turns; PROVEN WRONG was added by this window and said so;
+(2) a card without typing: amount 1000 is his word, loss 5 % and 3 steps are starting numbers of this window, the
+wrong-below price comes from the asset's own history. Built as 5.323 (`docs/INVESTMENT_PLAN.md` section 9).
+
+## BLOCK U34 — Linux box, update to 5.323 (WRITTEN AND TRIED 2027-01-01 20:08 UTC; NOT HANDED)
+
+It is handed only after his word "merge" for 5.323 AND a fresh S0 paste read back (LIVE BEFORE COMMAND). It is U33 with
+the version moved, the new file and the sweeper's call checked after the pull, and the read-only part changed: the card
+with NOTHING typed, worked out on the box (not saved, not sent), and one line about the new job. **It restarts app and
+sweeper together. It makes no table and no column, touches no row, saves no plan and sends no message.** After it the
+sweeper reads the saved plans every 30 minutes; with 0 plans saved that is one small query. What it hides: the check's
+output is cut at 560 characters a line and to its last 34 lines; the sweeper's own line shows its last line only, cut
+at 120 characters; the build's own output is shown whole.
+
+```
+cd /srv/brotherbot && echo "== U34: update the box to 5.323 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed; NO table and NO column is made; NO row is touched; NO file for the Windows box changes; new: on /investment a card from DEFAULT numbers when you type none, and a job of the sweeper that tells the OWNER of a saved plan once when it turns DUE, TARGET REACHED or PROVEN WRONG; THIS BLOCK SAVES NO PLAN AND SENDS NO MESSAGE; after it the sweeper reads the saved plans every 30 minutes) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.322" ] || [ "$v" = "5.323" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.323"' app/version.py && [ -f investplan/card.py ] && [ -f app/services/investplan_watch.py ] && grep -qF 'investplan_watch import maybe_run' app/services/sweeper.py && grep -qF 'COPY investplan ./investplan' Dockerfile && grep -qF 'pip install --no-cache-dir --require-hashes -r requirements.lock' Dockerfile && echo "requirements.lock: $(grep -c '==' requirements.lock) packages at one version each; the image installs these and no other" && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Investment Plan: its tables, what it reads on this box, the card with nothing typed, the job of the sweeper (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom datetime import datetime, timedelta, timezone\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("ip_"))\nprint("  tables:", len(names), "of 2 |", " ".join(names) if names else "NONE")\nfrom investplan import adapters, card, page, rules\nfrom app.models.platform import TELEGRAM_EVENTS, TelegramSettings\nfrom investplan.models import IpPlan, IpPlanRevision\nfrom app.services.tt import core\nprint("  rules:", rules.RULES_VERSION, rules.RULES_HASH[:12], "(ip-v3 = the rules with the default numbers)")\ndb = SessionLocal()\ntry:\n    print("  rows: plans", db.query(func.count(IpPlan.id)).scalar(), "| revisions", db.query(func.count(IpPlanRevision.id)).scalar(), "(an update writes none; rows appear only when a plan is saved on the page)")\n    f = core.flags(db)\n    print("  Trading Terminal switches, not changed by an update: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF")\n    now = datetime.now(timezone.utc)\n    for m, want in (("CRYPTO", "BTCUSDT"), ("STOCK", "AAPL"), ("MT5", "XAUUSD")):\n        try:\n            ch = adapters.choices(db, m)\n            if not ch:\n                print("  " + m + ": 0 assets with a stored daily bar: the page will say NOT USABLE for this market")\n                continue\n            sym = want if want in ch else ch[0]\n            r = page.research(db, m, sym, 30, now)\n            q = r["quality"]\n            bad = [c["label"] + " = " + c["grade"] for c in q["checks"] if c["grade"] != "GOOD"]\n            t = r.get("table") or {}\n            a = t.get("all") or {}\n            print("  " + m + ":", len(ch), "assets listed (the list stops at 400) | read", sym, "from", r["source"], "| grade", q["grade"], "| not GOOD:", "; ".join(bad)[:200] if bad else "none", "| independent 30-day windows:", a.get("n", "no table"), a.get("label", ""))\n        except Exception as e:\n            print("  " + m + ": FAILED", type(e).__name__, str(e)[:160])\n    try:\n        r = page.research(db, "CRYPTO", "BTCUSDT", 30, now)\n        if r["quality"]["grade"] == "NOT USABLE" or not r.get("position"):\n            print("  the card with NOTHING typed: BTCUSDT reads NOT USABLE on this box, so no card is made")\n        else:\n            filled, used, how, why = page.auto_fill(r, {})\n            p, err = (None, why) if why else page.preview(r, filled["amount"], filled["loss_pct"], filled["steps"], filled["wrong_below"], "", how)\n            if p is None:\n                print("  the card with NOTHING typed: no plan:", err)\n            else:\n                print("  the card with NOTHING typed (BTCUSDT, 30 days, data", r["quality"]["grade"] + "; " + page.auto_note(filled, used) + "; worked out here, NOT saved, NOT sent):")\n                for k, v in card.lines(page.card_of(p, symbol="BTCUSDT", market="CRYPTO", hold_days=30, made=now, review_at=now + timedelta(days=30), grade=r["quality"]["grade"])):\n                    print("    " + k + ": " + v)\n    except Exception as e:\n        print("  the card with NOTHING typed: FAILED", type(e).__name__, str(e)[:160])\n    try:\n        from app.services import investplan_watch as w\n        kinds = dict(db.query(IpPlanRevision.kind, func.count(IpPlanRevision.id)).group_by(IpPlanRevision.kind).all())\n        print("  the message when a saved plan turns: the job is in this build, at most every", w.EVERY_S // 60, "minutes | it is NOT run by this block | rows of kind STATE (one per message):", kinds.get("STATE", 0), "| card messages (SEND):", kinds.get("SEND", 0), "| users with a verified bot of their own:", db.query(func.count(TelegramSettings.id)).filter(TelegramSettings.verified.is_(True)).scalar(), "| the switch investment_plan is", "in the list" if "investment_plan" in TELEGRAM_EVENTS else "MISSING")\n    except Exception as e:\n        print("  the message when a saved plan turns: FAILED", type(e).__name__, str(e)[:160])\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/investment", "/crypto-hunter/investment", "/trading-terminal", "/readyz"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there; /readyz 200 = the app says it is ready):", " | ".join(out))\nimport fastapi, starlette\nfrom importlib import metadata\nlock, err = {}, ""\ntry:\n    for l in open("/srv/brotherbot/requirements.lock", encoding="utf-8"):\n        if "==" in l and l[:1].isalnum():\n            n, v = l.split()[0].split("==")\n            lock[n] = v\nexcept Exception as e:\n    err = type(e).__name__\nbad = []\nfor n, v in sorted(lock.items()):\n    try:\n        h = metadata.version(n)\n    except Exception:\n        h = "NOT INSTALLED"\n    if h != v:\n        bad.append(n + " " + h + " (lock " + v + ")")\nprint("  packages of this build against requirements.lock:", ("the lock could not be read: " + err) if not lock else str(len(lock) - len(bad)) + " of " + str(len(lock)) + " equal", "| differ: " + ", ".join(bad)[:260] if bad else "| none differs" if lock else "", "| running: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-560 | tail -n 34 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "the sweeper's own build has the job: $(docker compose exec -T sweeper python -c 'from app.services import investplan_watch as w, sweeper as s; print("yes, every", w.EVERY_S // 60, "minutes") if "investplan_watch" in open(s.__file__, encoding="utf-8").read() else print("NO")' < /dev/null 2>&1 | tail -n 1 | cut -c1-120)" ; echo "== U34 done ==" ; }
+```
+
+Tried on the stand-in box (a real checkout of this branch, a real app on 127.0.0.1:8000 over sqlite, a made-up `docker`
+that copies what the Dockerfile copies; Binance's real BTCUSDT days, MADE-UP stock and MetaTrader rows for the stand-in
+only), on commit `99f0192`:
+- from 5.322: exit 0, app and sweeper 5.323, and this tail (lines cut at 400 characters here):
+
+```
+app 5.323  sweeper 5.323  head 99f0192
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 2 days
+db  Up 2 days (healthy)
+redis  Up 2 days
+stockhunter  Up 2 days
+sweeper  Up 4 minutes
+-- 2 the Investment Plan: its tables, what it reads on this box, the card with nothing typed, the job of the sweeper (READ-ONLY) --
+  tables: 2 of 2 | ip_plan_revisions ip_plans
+  rules: ip-v3 aeec9a309ab1 (ip-v3 = the rules with the default numbers)
+  rows: plans 0 | revisions 0 (an update writes none; rows appear only when a plan is saved on the page)
+  Trading Terminal switches, not changed by an update: trading_terminal OFF | trading_terminal_execution OFF
+  CRYPTO: 1 assets listed (the list stops at 400) | read BTCUSDT from binance | grade GOOD | not GOOD: none | independent 30-day windows: 114 JUDGEABLE
+  STOCK: 1 assets listed (the list stops at 400) | read AAPL from standin | grade THIN | not GOOD: Last closed daily bar = THIN | independent 30-day windows: 50 EARLY
+  MT5: 1 assets listed (the list stops at 400) | read XAUUSD from mt5:52834417 | grade GOOD | not GOOD: Liquidity (median money a day, newest 30 bars) = NOT MEASURED | independent 30-day windows: 51 EARLY
+  the card with NOTHING typed (BTCUSDT, 30 days, data GOOD; DEFAULT numbers (the field was empty): amount 1000, loss 5 %, 3 steps, wrong-below price 35588.846; worked out here, NOT saved, NOT sent):
+    ENTRY: step 1 at 49,382.95 (101.55) · step 2 at 43,175.603 (101.55) · step 3 at 36,968.256 (101.55) — 304.65 of 1,000.00 if every step fills; step 1 is at the close the plan was sized on
+    SL: 35,588.846 — the plan is wrong at a daily CLOSE under it; loss there with every step filled about 50.00 (5.00 % of the amount), larger on a gap. This price is a DEFAULT from history: the depth that 103 of 114 independent windows of 30 days stayed above (-27.9 % under the starting close, JUDGEABLE); a description of the past, not a promise that the price holds there
+    TP: 55,334.356 (+12.1 %) — from this asset's own history: in 57 of 114 independent windows of 30 days the price rose at least this far (JUDGEABLE); not a forecast. Gain there with step 1 only 12.24, with every step filled 91.29; gain to loss with every step filled 1.83 to 1
+    DURATION: 30 days — review on 2027-01-31
+  the message when a saved plan turns: the job is in this build, at most every 30 minutes | it is NOT run by this block | rows of kind STATE (one per message): 0 | card messages (SEND): 0 | users with a verified bot of their own: 0 | the switch investment_plan is in the list
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there; /readyz 200 = the app says it is ready): /investment 302 | /crypto-hunter/investment 302 | /trading-terminal 302 | /readyz 200
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 60G free of 252G, 15% used
+the sweeper's own build has the job: yes, every 30 minutes
+== U34 done ==
+Terminated
+```
+
+- a second run, from 5.323: exit 0, the same tail.
+- from 5.321: exit 1 after the line "running app 5.321"; nothing pulled, nothing built, nothing started.
+- NOT tried, because the stand-in has no Docker: the real build, the real restart, Postgres.
+

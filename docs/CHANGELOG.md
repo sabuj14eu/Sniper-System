@@ -8,23 +8,30 @@ no order and touches nothing of the bot or the Trading Terminal.
 
 - **A card without typing.** An asset and a holding time are enough. A field left empty takes its default and the page names each default in one
   line: amount 1000 (his word), loss 5 % and 3 steps (starting numbers of this window, NOT his word), and the wrong-below price from the asset's own
-  history — the deepest fall that at least 9 of 10 independent windows of the holding time stayed above (`investplan.history.floor`), a fall that
-  happened, picked by count. The card's SL line says it is a default and gives the count. Under 20 windows there is NO default wrong-below price: the
-  page asks for it and makes up no number. A saved plan keeps which numbers were defaults (`inputs.defaults`). The loss box now says "5 means 5 %, not money".
+  history — the fall that at least 9 of 10 independent windows of the holding time did not go under (`investplan.history.floor`), a fall that
+  happened, picked by count; only about one window in ten fell deeper. The card's SL line says it is a default and gives the count. Under 20 windows there is NO default wrong-below price: the
+  page asks for it and makes up no number. An empty box stays empty (the default is a hint inside it), so changing one number leaves the others
+  named as defaults; a saved plan keeps which numbers were defaults (`inputs.defaults`). The loss box now says "5 means 5 %, not money".
 - **One message when a saved plan turns.** `app/services/investplan_watch.py`, called by the sweeper at most every 30 minutes on its own session. It
   judges each saved plan exactly as the page does and tells the OWNER once when the plan reads DUE, TARGET REACHED or PROVEN WRONG (the third was not
   in his sentence; silence about it would be the worst of the three). It sends through the one file of 5.322, so the user's own switch
   `investment_plan` stops it; what came back is appended to the plan's history as a row of kind `STATE`. A failure is tried three times in all; "no
-  answer" is not sent twice; NOT KNOWN tells nothing; a state a review already recorded is not told. It changes no plan and is no signal.
+  answer" is not sent twice; a state a review already recorded is not told. Freshness: old bars tell nothing for a plan not yet due, a DUE told
+  on old bars says so, and a series that reads NOT USABLE tells nothing. It changes no plan and is no signal.
 - **Rules `ip-v3`** (`auto_amount`, `auto_loss_pct`, `auto_steps`, `auto_keep_share`). A plan saved under `ip-v2` is read exactly as before.
 - **Migration note: NO schema change.** No table and no column. `STATE` is a new value of the existing `ip_plan_revisions.kind` column (8 characters
   wide), and `defaults` / `wrong_how` live in the JSON of a plan's first row. The update restarts app AND sweeper together (block U34).
 - **Risk:** no limit, lot size or stop of any account is touched. The defaults are numbers on a research page and each is named as a default.
-- **Tests:** `tests/test_investplan_auto_5323.py` (17, each seen failing on the 5.322 code first); the guard (`tests/test_investplan_guard_5321.py`)
+- **Tests:** `tests/test_investplan_auto_5323.py` (21; the first 17 seen failing on the 5.322 code, the four of the review seen failing before their fix); the guard (`tests/test_investplan_guard_5321.py`)
   gains the new job: it appends one kind of row, sends through the one file, changes no plan, and only the sweeper calls it.
 - **NOT built:** a live price alert (the bars are daily); any system that picks an asset; deeper history for stocks and MetaTrader.
 - **Tried in the sandbox on Binance's real daily history** (3,424 closed bars of BTCUSDT): the default one-month card reads SL 35,588.846 (103 of 114
-  windows stayed above it), TP 55,334.356 (+12.1 %, 57 of 114). On the box: NOT SEEN.
+  windows did not go under it), TP 55,334.356 (+12.1 %, 57 of 114). On the box: NOT SEEN.
+- **An independent review (a second reader with no part in writing it): no critical fault, five important ones,** each fixed with a test that failed
+  first: a default turned into "his own number" as soon as he changed one field (the boxes now stay empty); a DUE told on old bars did not say so;
+  PROVEN WRONG could be pushed from a series the page itself grades NOT USABLE; three failed tries wrote three notes in the app; and the first
+  commit failed one test of the suite (a one-page document 11 bytes too long). Not fixed, and written in section 9 of `docs/INVESTMENT_PLAN.md`:
+  two sweepers on one database, a restart after a sent-but-unrecorded message, the newest 2,000 plans only.
 
 ## 5.322 — INVESTMENT PLAN: the card (entry, SL, TP, duration) and its message to the owner's own Telegram (1 Jan 2027)
 

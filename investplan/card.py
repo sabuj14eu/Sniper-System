@@ -76,11 +76,12 @@ def state_words(j: dict, *, wrong_below, review_day: str) -> str:
         got += f"; marked at the close of {j.get('marked_day')}: result {_n(j['result'], 2)}" + (f" ({float(j['result_pct']):+.1f} %)" if j.get("result_pct") is not None else "")
     if state == "PROVEN WRONG":
         both = " On that day the price also touched the target; a daily bar does not say which came first, so the worse reading is taken." if j.get("both_on_day") else ""
-        return f"PROVEN WRONG on {j.get('proven_wrong_day')}: a daily close under {_n(wrong_below)}, the price you said the plan is wrong below. {got}.{both} Nothing was sold for you."
+        return f"PROVEN WRONG on {j.get('proven_wrong_day')}: a daily close under {_n(wrong_below)}, the plan's wrong-below price. {got}.{both} Nothing was sold for you."
     if state == "TARGET REACHED":
-        return f"TARGET REACHED on {j.get('target_day')}: a daily high at {_n(j.get('target'))}. {got}. Whether you sold there is yours to know; nothing was sent anywhere."
+        return f"TARGET REACHED on {j.get('target_day')}: a daily high at or above the target {_n(j.get('target'))}. {got}. Whether you sold there is yours to know; nothing was sent anywhere."
     if state == "DUE":
-        return f"DUE: the review day {review_day} has passed. {got}. Open the page, look at the plan again and record your review."
+        stale = f" The newest stored bar is too old to say where the plan stands today ({j['stale_words']})." if j.get("stale_words") else ""
+        return f"DUE: the review day {review_day} has passed. {got}.{stale} Open the page, look at the plan again and record your review."
     return ""
 
 

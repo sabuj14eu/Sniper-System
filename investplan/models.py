@@ -1,7 +1,8 @@
 """Investment Plan tables — two, both new, both prefixed ip_. No existing table gains a column.
 
 `create_all` creates them; the startup schema guard sees them through `app.models` (one import line).
-Written only by the user's own page (`app/routers/investment.py`), each write with an audit row.
+Written by the user's own page (`app/routers/investment.py`) and, since 5.323, by the sweeper's job that appends rows of
+kind STATE (`app/services/investplan_watch.py`); each write with an audit row.
 A revision is never updated: a change, and a review, is a NEW revision (append-only).
 
 No column here holds an order id, a ticket, a lot, an account or a key: a plan is a note of the user's own
