@@ -1,6 +1,6 @@
 ## 5.322 — INVESTMENT PLAN: the card (entry, SL, TP, duration) and its message to the owner's own Telegram (1 Jan 2027)
 
-**NOT merged. NOT on the box.** A draft pull request against `claude/quirky-davinci-8wvfxd`. SUITE_LINE
+**NOT merged. NOT on the box.** A draft pull request against `claude/quirky-davinci-8wvfxd`. **Full suite, one process, Python 3.12 with exactly the locked packages (in the sandbox, not in the image), on commit `13de5d6`, ended 1 Jan 2027 16:24 UTC: 4193 passed, 0 failed, 50 skipped.** The first full run, before the review's fixes, ended 16:06 UTC with 3 failed (named under Tests below). After the last run only this paragraph was written, and the document tests were run again.
 
 **His word (1 Jan 2027):** "run the full history tool for crypto sir it should do everything and when he did got confirmation then should make
 card entry, sl, tp duration time maybe. also send this invetment entry to Telegram massage sir. super intelegent system sir", then "Do erything
