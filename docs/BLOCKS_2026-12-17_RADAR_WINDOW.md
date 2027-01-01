@@ -6746,3 +6746,11 @@ Word for word: "Merge 248". Witnessed before anything: pull request 248 open, a 
   UTC (so the corrected test ran inside the half hour in which it had failed): **4052 passed, 0 failed, 51 skipped.**
   One pass fewer and one skip more than at 23:52: `tests/test_honest_words.py` skips itself, in its own words, "under
   90 minutes into the UTC day". (Written 2027-01-01 00:28 UTC, after the run ended.)
+
+## PULL REQUEST 248 MERGED ON HIS WORD (filed 2027-01-01 00:38 UTC)
+
+After the corrected test was pushed (`def468b`), GitHub's own run on it ended in success (both jobs). Pull request
+248 was then marked ready and merged at that commit: **1 Jan 2027 00:38:30 UTC, merge `82a8d60`**, into
+`claude/quirky-davinci-8wvfxd`. Read back from the branch: `VERSION = "5.320"`; the merged tree equals the tested one.
+It carries 5.319 (connect form), 5.320 (MetaTrader's ZigZag), the corrected test and the records.
+**The box still runs 5.318.** Block S0 was handed to him; U31 is handed only after his S0 paste has been read.
