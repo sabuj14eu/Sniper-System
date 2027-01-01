@@ -1,0 +1,110 @@
+"""INVESTMENT PLAN (5.321) — one page for crypto, stocks and the broker's own daily bars, at /investment.
+
+READ-ONLY over stored closed daily bars (`ch_candles`, `sh_bars`, `candles`, through `investplan.adapters`),
+except two audited writes to the user's OWN rows: saving a plan and recording a review of it.
+
+There is no POST here that touches a scan, a signal, an alert, an exchange, a broker, an executor or an
+account. The page describes the past and does arithmetic on the user's numbers; he places every order himself.
+"""
+from __future__ import annotations
+
+import re
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.deps import current_user
+from app.models.user import User
+from app.services.audit import audit
+from app.templating import templates
+
+router = APIRouter(tags=["investment"])
+PREFIX = "/investment"
+_SYMBOL = re.compile(r"^[A-Z0-9._#\-]{1,32}$")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _symbol(v) -> str:
+    s = str(v or "").upper().strip()
+    return s if _SYMBOL.match(s) else ""
+
+
+def _back(**q) -> RedirectResponse:
+    return RedirectResponse(PREFIX + "?" + urlencode({k: v for k, v in q.items() if v not in (None, "")}), status_code=302)
+
+
+@router.get(PREFIX, response_class=HTMLResponse)
+def investment_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    from investplan.page import page_context, preview
+
+    p = request.query_params
+    ctx = page_context(db, user.id, p.get("market", "CRYPTO"), _symbol(p.get("symbol")), p.get("hold", "1m"), p.get("days", ""), _now())
+    ctx.update({"plan": None, "plan_error": None, "form": {k: p.get(k, "") for k in ("amount", "loss_pct", "steps", "wrong_below", "note")}, "msg": p.get("msg", "")})
+    res = ctx["research"]
+    ctx["review_day"] = (ctx["now"] + timedelta(days=ctx["hold_days"])).strftime("%Y-%m-%d") if ctx["hold_days"] else ""
+    if res and not res["quality"]["stop"] and p.get("amount") is not None:
+        ctx["plan"], ctx["plan_error"] = preview(res, p.get("amount"), p.get("loss_pct"), p.get("steps"), p.get("wrong_below"))
+    return templates.TemplateResponse(request, "dash/investment/index.html", {"user": user, "active": "investment", "prefix": PREFIX, **ctx})
+
+
+@router.post(PREFIX + "/plan")
+async def investment_save(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    from investplan.models import IpPlan, IpPlanRevision
+    from investplan.page import jsonable, preview, research
+    from investplan.rules import MARKETS, RULES_HASH, hold_days
+
+    f = await request.form()
+    market, symbol, hold, days = str(f.get("market") or ""), _symbol(f.get("symbol")), str(f.get("hold") or ""), str(f.get("days") or "")
+    where = {"market": market, "symbol": symbol, "hold": hold, "days": days}
+    hd = hold_days(hold, days)
+    if market not in MARKETS or not symbol or hd is None:
+        return _back(**where, msg="Nothing saved: pick a source, an asset and a holding time first")
+    now = _now()
+    res = research(db, market, symbol, hd, now)
+    if res["quality"]["stop"]:
+        return _back(**where, msg="Nothing saved: the data is NOT USABLE for this asset")
+    plan, err = preview(res, f.get("amount"), f.get("loss_pct"), f.get("steps"), f.get("wrong_below"))
+    if plan is None:
+        return _back(**where, msg=f"Nothing saved: {err}")
+    item = IpPlan(user_id=user.id, market=market, symbol=symbol, hold_days=hd, created_at=now, review_at=now + timedelta(days=hd), state="OPEN", current_seq=1)
+    db.add(item)
+    db.flush()
+    inputs = {"amount": plan["amount"], "loss_pct": plan["loss_pct"], "steps": len(plan["steps"]), "wrong_below": plan["wrong_below"], "hold_days": hd}
+    db.add(IpPlanRevision(plan_id=item.id, seq=1, kind="CREATE", inputs=inputs, steps=jsonable(plan),
+                          research=jsonable({k: res[k] for k in ("market", "symbol", "hold_days", "source", "as_of", "quality", "position", "table", "notes")}),
+                          judgement={}, rules_hash=RULES_HASH, data_grade=res["quality"]["grade"], note=str(f.get("note") or "")[:4000], reason="the plan as first made",
+                          actor=f"user:{user.id}", created_at=now))
+    audit(db, "investplan.create", f"plan {item.id} {market} {symbol} hold {hd}d amount {plan['amount']:g} accepted loss {plan['loss_pct']:g}% steps {len(plan['steps'])} "
+                                   f"wrong below {plan['wrong_below']:g} grade {res['quality']['grade']} rules {RULES_HASH}", user_id=user.id, request=request, commit=False)
+    db.commit()
+    return _back(**where, msg=f"Plan {item.id} saved (append-only)")
+
+
+@router.post(PREFIX + "/plan/{plan_id}/review")
+async def investment_review(plan_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    from investplan.models import IpPlan, IpPlanRevision
+    from investplan.page import jsonable, judge_plan
+    from investplan.rules import RULES_HASH
+
+    item = db.query(IpPlan).filter(IpPlan.id == plan_id, IpPlan.user_id == user.id).first()
+    if item is None:
+        raise HTTPException(status_code=404, detail="No such plan")
+    first = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == item.id).order_by(IpPlanRevision.seq).first()
+    f = await request.form()
+    now = _now()
+    verdict = jsonable(judge_plan(db, item, first, now)) if first else {}
+    item.current_seq += 1
+    item.state = "REVIEWED"
+    db.add(IpPlanRevision(plan_id=item.id, seq=item.current_seq, kind="REVIEW", inputs={}, steps={}, research={}, judgement=verdict, rules_hash=RULES_HASH,
+                          data_grade="", note=str(f.get("note") or "")[:4000], reason="review recorded", actor=f"user:{user.id}", created_at=now))
+    audit(db, "investplan.review", f"plan {item.id} {item.market} {item.symbol} review seq {item.current_seq} state {verdict.get('state', '—')} "
+                                   f"steps {verdict.get('steps_reached', '—')}/{verdict.get('steps_total', '—')}", user_id=user.id, request=request, commit=False)
+    db.commit()
+    return _back(msg=f"Review of plan {item.id} recorded")

@@ -27,6 +27,7 @@ from app.routers import (
     chart,
     crypto_hunter,
     crypto_hunter_api,
+    investment,
     crypto_viewer,
     trade_terminal,
     dashboard,
@@ -288,6 +289,7 @@ for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, f
                settings_bot, trading, billing, account_misc, admin, api_v1, webhooks,
                stocks, stocks_api,    # v5.162 STOCK HUNTER pages + read-only API
                crypto_hunter, crypto_hunter_api,   # v5.185 CRYPTO HUNTER pages + read-only API (own namespace)
+               investment,                         # v5.321 INVESTMENT PLAN: research + the user's own plan rows; sends no order
                crypto_viewer,                      # v5.304 any-asset viewer: display only, nothing stored
                trade_terminal,                     # v5.306 Trading Terminal (own switch, off until an admin turns it on)
                feed,                 # v5.186 Signal Feed (read-only)
