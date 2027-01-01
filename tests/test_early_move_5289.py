@@ -286,8 +286,9 @@ def test_the_message_says_what_it_is(db):
 def test_the_event_is_appended_and_listed_on_the_settings_page(user_client):
     from app.models.platform import NOTIFICATION_TYPES, TELEGRAM_EVENTS
 
-    assert TELEGRAM_EVENTS[-1] == "early_move" and "early_move" in NOTIFICATION_TYPES
-    assert TELEGRAM_EVENTS.index("sensor_watch") == len(TELEGRAM_EVENTS) - 2          # append-only
+    # 5.322 appended "investment_plan" after it (append-only): nothing before it moved
+    assert TELEGRAM_EVENTS[-2:] == ["early_move", "investment_plan"] and "early_move" in NOTIFICATION_TYPES
+    assert TELEGRAM_EVENTS.index("sensor_watch") == TELEGRAM_EVENTS.index("early_move") - 1          # append-only
     assert "Asset Radar" in user_client.get("/telegram").text
 
 

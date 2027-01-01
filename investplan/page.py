@@ -59,11 +59,18 @@ def target_for(res: dict, typed) -> dict | None:
         return {"price": price, "source": "YOURS", "reach_share": share, "n": t.get("n"), "label": t.get("label")}
     if t.get("pct") is None:
         return None
-    return {"price": res["position"]["last_close"] * (1 + t["pct"]), "source": "HISTORY", "reach_share": t["share"], "n": t["n"], "label": t["label"]}
+    return {"price": res["position"]["last_close"] * (1 + t["pct"]), "source": "HISTORY", "reach_share": t["reached"] / t["n"], "n": t["n"], "label": t["label"]}
 
 
-def card_of(steps: dict, *, symbol: str, market: str, hold_days: int, made: datetime, review_at: datetime, grade: str) -> dict:
-    return card_mod.build(steps, symbol=symbol, market_words=MARKET_WORDS.get(market, market), hold_days=hold_days, made=made, review_at=review_at, grade=grade)
+def last_card_age_s(db: Session, plan_id: int, now: datetime) -> float | None:
+    """Seconds since this plan's card was last sent (its newest row of kind SEND); None when it never was."""
+    row = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == plan_id, IpPlanRevision.kind == "SEND").order_by(IpPlanRevision.seq.desc()).first()
+    return None if row is None else (adapters.aware(now) - adapters.aware(row.created_at)).total_seconds()
+
+
+def card_of(steps: dict, *, symbol: str, market: str, hold_days: int, made: datetime, review_at: datetime, grade: str, state_line: str = "") -> dict:
+    return card_mod.build(steps, symbol=symbol, market_words=MARKET_WORDS.get(market, market), hold_days=hold_days, made=adapters.aware(made),
+                          review_at=adapters.aware(review_at), grade=grade, state_line=state_line)
 
 
 def preview(res: dict, amount, loss_pct, steps, wrong_below, target="") -> tuple[dict | None, str | None]:
@@ -72,8 +79,11 @@ def preview(res: dict, amount, loss_pct, steps, wrong_below, target="") -> tuple
         return None, "NOT USABLE data — no plan is built on it"
     worst = (res["table"].get("worst_any") or {}).get("fall") if res.get("table") else None     # from EVERY start day, not the grid's own
     try:
-        return plan_mod.build(res["position"]["last_close"], amount, loss_pct, steps, wrong_below, res["cost_pct"], worst_fall=worst,
-                              target=target_for(res, target)), None
+        out = plan_mod.build(res["position"]["last_close"], amount, loss_pct, steps, wrong_below, res["cost_pct"], worst_fall=worst,
+                             target=target_for(res, target))
+        if out["target"] is None:
+            out["target_why"] = ((res.get("table") or {}).get("target") or {}).get("why") or ""        # why history gives none: the card says it
+        return out, None
     except plan_mod.PlanError as exc:
         return None, str(exc)
 

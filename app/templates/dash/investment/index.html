@@ -98,7 +98,7 @@
   {% if plan_error %}<div class="mt-3 text-sm text-amber-400">No plan: {{ plan_error }}.</div>{% endif %}
   {% if plan %}
   {% if card %}{{ cardbox(card) }}
-  <div class="text-[11px] text-slate-500 mt-1">{% if plan.target %}{{ plan.target.words }}.{% else %}History gives no target here (fewer than {{ rules.luck_n }} independent windows). Type your own target price, or save the plan without one.{% endif %} Saving sends this card to your own Telegram, if your bot is verified on the Telegram page.</div>{% endif %}
+  <div class="text-[11px] text-slate-500 mt-1">{% if plan.target %}{{ plan.target.words }}.{% else %}History gives no target here{% if plan.target_why %} ({{ plan.target_why }}){% endif %}. Type your own target price, or save the plan without one.{% endif %} Saving sends this card to your own Telegram, if your bot is verified on the Telegram page.</div>{% endif %}
   <table class="w-full text-xs mt-4"><thead class="text-slate-500 border-b border-slate-800"><tr><th class="text-left py-1">Step</th><th class="text-left py-1">Buy at</th><th class="text-left py-1">Money</th><th class="text-left py-1">Share of the amount</th><th class="text-left py-1">Units</th><th class="text-left py-1">Loss of this step at {{ num(plan.wrong_below) }}</th></tr></thead>
   <tbody>{% for s in plan.steps %}<tr class="border-b border-slate-800/60"><td class="py-1 text-slate-300">Step {{ s.n }}{% if s.n == 1 %} (the last close){% endif %}</td><td class="py-1 text-white">{{ num(s.price) }}</td><td class="py-1 text-white">{{ num(s.money, 2) }}</td><td class="py-1 text-slate-200">{{ num(s.share_pct, 1) }} %</td><td class="py-1 text-slate-200">{{ num(s.units) }}</td><td class="py-1 text-rose-400">−{{ num(s.units * (s.price - plan.wrong_below), 2) }}</td></tr>{% endfor %}</tbody></table>
   <div class="grid md:grid-cols-2 gap-3 mt-3 text-xs">
@@ -116,7 +116,7 @@
     <label class="grow">Your note (why this asset, what would change your mind)<input name="note" maxlength="4000" class="mt-1 block w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
     <button class="bg-emerald-500 text-slate-950 font-bold px-4 py-1.5 rounded-lg">Save this plan (append-only)</button>
   </form>
-  <div class="text-[11px] text-slate-500 mt-1">Saving writes a note of your numbers and of what the stored bars said today, and sends the card to your own Telegram. It places no order anywhere.</div>
+  <div class="text-[11px] text-slate-500 mt-1">Saving writes a note of your numbers and of what the stored bars said today, and sends the card to your own Telegram if your bot is verified there. It places no order anywhere.</div>
   {% endif %}
 </div>
 {% endif %}{% endif %}
@@ -142,7 +142,7 @@
       {% if j.state == 'NOT KNOWN' %} The newest stored bar is too old to say where this plan stands.{% endif %}</div>
       <div class="text-[11px] text-slate-500">Only bars that closed after the plan was made are read. The bar that was forming at that moment counts by its close alone (its low may have come before the plan); step 1 is taken as bought at the close the plan was sized on.</div>{% endif %}
     <div class="text-slate-500 mt-2 mb-1">History of this plan (append-only)</div>
-    <table class="w-full text-[11px]"><tbody>{% for rv in w.revisions %}<tr class="border-b border-slate-800/60"><td class="py-0.5 pr-2">#{{ rv.seq }}</td><td class="py-0.5 pr-2 whitespace-nowrap">{{ rv.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</td><td class="py-0.5 pr-2">{{ rv.kind }}</td><td class="py-0.5 pr-2 text-slate-300">{{ rv.reason }}{% if rv.kind == 'SEND' and rv.judgement %} — {% if rv.judgement.telegram == 'sent' %}sent{% else %}NOT sent ({{ rv.judgement.telegram }}{% if rv.judgement.why %}: {{ rv.judgement.why }}{% endif %}){% endif %}{% endif %}{% if rv.kind == 'REVIEW' and rv.judgement %} — {{ rv.judgement.state }}{% if rv.judgement.steps_total is defined %}, steps {{ rv.judgement.steps_reached }} of {{ rv.judgement.steps_total }}{% if rv.judgement.result is not none %}, result {{ num(rv.judgement.result, 2) }}{% endif %}{% endif %}{% endif %}</td><td class="py-0.5 text-slate-400">{{ rv.note }}</td></tr>{% endfor %}</tbody></table>
+    <table class="w-full text-[11px]"><tbody>{% for rv in w.revisions %}<tr class="border-b border-slate-800/60"><td class="py-0.5 pr-2">#{{ rv.seq }}</td><td class="py-0.5 pr-2 whitespace-nowrap">{{ rv.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</td><td class="py-0.5 pr-2">{{ rv.kind }}</td><td class="py-0.5 pr-2 text-slate-300">{{ rv.reason }}{% if rv.kind == 'SEND' %} — {{ result_words(rv.judgement) }}{% endif %}{% if rv.kind == 'REVIEW' and rv.judgement %} — {{ rv.judgement.state }}{% if rv.judgement.steps_total is defined %}, steps {{ rv.judgement.steps_reached }} of {{ rv.judgement.steps_total }}{% if rv.judgement.result is not none %}, result {{ num(rv.judgement.result, 2) }}{% endif %}{% endif %}{% endif %}</td><td class="py-0.5 text-slate-400">{{ rv.note }}</td></tr>{% endfor %}</tbody></table>
     <form method="post" action="{{ prefix }}/plan/{{ w.id }}/review" class="mt-2 flex flex-wrap gap-2 items-end">
       <label class="grow">Review note<input name="note" maxlength="4000" class="mt-1 block w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
       <button class="bg-slate-700 text-white font-bold px-3 py-1.5 rounded-lg">Record review</button>

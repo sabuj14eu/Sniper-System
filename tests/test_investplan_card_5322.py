@@ -10,6 +10,7 @@ this invetment entry to Telegram massage sir." What these tests hold:
   written as an append-only row: "sent" is the Bot API's answer, never an assumption.
 """
 import re
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -18,6 +19,50 @@ from tests.ip_series import D0, bar, series
 from tests.test_investplan_page_5321 import SYM, _content, _db, _last_close, _seed, _wipe_plans
 
 UTC = timezone.utc
+
+
+
+@pytest.fixture(autouse=True)
+def _no_message_leaves_a_test(monkeypatch):
+    """Since 5.322 saving a plan sends its card. No test may reach the Bot API, whatever bot an earlier test left with the
+    demo user: here the Bot API "answers" False, and a test that wants another answer sets its own."""
+    from app.services import notify
+
+    monkeypatch.setattr(notify, "send_telegram", lambda *a, **k: False)
+
+
+@contextmanager
+def _bot_of_the_demo_user(db, verified: bool, events=None):
+    """Give the demo user a verified stand-in bot (or none) for one test, and put back what was there before."""
+    from app.models.platform import NotificationPrefs, TelegramSettings
+    from app.models.user import User
+    from app.security import encrypt_secret
+
+    me = db.query(User).filter(User.phone == "+10000000001").one()
+    row = db.query(TelegramSettings).filter(TelegramSettings.user_id == me.id).first()
+    prefs = db.query(NotificationPrefs).filter(NotificationPrefs.user_id == me.id).first()
+    kept = None if row is None else (row.bot_token_enc, row.chat_id, row.events, row.verified)
+    kept_prefs = None if prefs is None else prefs.telegram_enabled
+    if row is None:
+        row = TelegramSettings(user_id=me.id)
+        db.add(row)
+    row.bot_token_enc, row.chat_id, row.events, row.verified = (encrypt_secret("1:stand-in"), "4242", dict(events or {}), True) if verified else ("", "", {}, False)
+    if prefs is not None:
+        prefs.telegram_enabled = True
+    db.commit()
+    try:
+        yield row
+    finally:
+        db.rollback()
+        db.expire_all()
+        row = db.query(TelegramSettings).filter(TelegramSettings.user_id == me.id).first()
+        if kept is None:
+            db.delete(row)
+        else:
+            row.bot_token_enc, row.chat_id, row.events, row.verified = kept
+        if kept_prefs is not None:
+            db.query(NotificationPrefs).filter(NotificationPrefs.user_id == me.id).first().telegram_enabled = kept_prefs
+        db.commit()
 
 
 # ---------------------------------------------------------------- history: the rise inside a window
@@ -59,7 +104,7 @@ def test_a_plan_with_a_target_says_what_it_gains_there_and_against_what_loss():
 def test_a_target_at_or_under_the_last_close_makes_no_plan():
     from investplan.plan import PlanError, build
 
-    for bad in (100.0, 90.0, float("nan"), "abc"):
+    for bad in (100.0, 90.0, float("nan"), "abc", 1e308, 100.0 * 1001):
         with pytest.raises(PlanError) as e:
             build(100, 1000, 5, 3, 80, 0.25, target={"price": bad, "source": "YOURS", "reach_share": None, "n": 0, "label": "LUCK"})
         assert "target" in str(e.value).lower()
@@ -118,7 +163,7 @@ def test_the_card_has_entry_sl_tp_and_duration_and_says_what_each_is():
     assert [e["n"] for e in c["entry"]] == [1, 2, 3] and c["sl"]["price"] == 80.0 and c["tp"]["price"] == 120.0 and c["duration"]["days"] == 30
     assert c["duration"]["review_day"] == "2027-01-31"
     t = card.text(c)
-    for w in ("BTCUSDT", "ENTRY", "SL", "TP", "DURATION", "30 days", "2027-01-31", "daily CLOSE", "half of 114", "not a forecast", "sends no order"):
+    for w in ("BTCUSDT", "ENTRY", "SL", "TP", "DURATION", "30 days", "2027-01-31", "daily CLOSE", "in 57 of 114", "the close the plan was sized on", "not a forecast", "sends no order"):
         assert w in t, w
     assert "buy now" not in t.lower() and "guarante" not in t.lower() and "will " not in t.lower()
 
@@ -140,6 +185,7 @@ def test_the_message_form_of_the_card_escapes_what_it_carries():
     c = card.build(_plan(), symbol="A<B", market_words="x & y", hold_days=30, made=made, review_at=made + timedelta(days=30), grade="GOOD")
     h = card.html(c)
     assert "A&lt;B" in h and "x &amp; y" in h and "A<B" not in h and "<b>" in h
+    assert "asset's own history" in h and "&#x27;" not in h, "an apostrophe needs no entity in a Telegram message"
 
 
 # ---------------------------------------------------------------- the page
@@ -155,7 +201,7 @@ def test_the_preview_shows_the_card_with_a_target_from_history(user_client):
     lc = _last_close(db)
     db.close()
     t = _content(user_client.get(_url(lc)).text)
-    for w in ("THE CARD", "ENTRY", "SL", "TP", "DURATION", "own history: in half of", "not a forecast"):
+    for w in ("THE CARD", "ENTRY", "SL", "TP", "DURATION", "own history: in ", "independent windows of 30 days the price rose at least this far", "not a forecast"):
         assert w in t, w
     assert 'name="target"' in user_client.get(_url(lc)).text
 
@@ -175,6 +221,14 @@ def _save(user_client, lc, **more):
     data = {"market": "CRYPTO", "symbol": SYM, "hold": "1m", "amount": "1000", "loss_pct": "5", "steps": "3", "wrong_below": str(lc * 0.7)}
     data.update(more)
     return user_client.post("/investment/plan", data=data, follow_redirects=False)
+
+
+def _age_the_last_send(db, plan_id, minutes=5):
+    from investplan.models import IpPlanRevision
+
+    row = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == plan_id, IpPlanRevision.kind == "SEND").order_by(IpPlanRevision.seq.desc()).first()
+    row.created_at = row.created_at - timedelta(minutes=minutes)
+    db.commit()
 
 
 def test_saving_sends_the_card_and_writes_what_came_back(user_client, monkeypatch):
@@ -203,6 +257,8 @@ def test_saving_sends_the_card_and_writes_what_came_back(user_client, monkeypatc
     assert revs[0].steps["target"]["source"] == "HISTORY" and revs[0].steps["target"]["price"] > lc
     assert revs[1].judgement == {"telegram": "sent", "why": ""}
     assert got["event"] == "investment_plan" and SYM in got["title"]
+    assert got["user_id"] == p.user_id and got["commit"] is False, "the card goes to the plan's owner, and the sender commits nothing by itself"
+    assert "rises" not in revs[0].research and "rises" not in revs[0].research["table"]["target"], "the list of rises is not saved with the plan"
     for w in (SYM, "ENTRY", "SL", "TP", "DURATION"):
         assert w in got["text"] and w in got["body"], w
     assert db.query(AuditLog).filter(AuditLog.action == "investplan.message").count() == before + 1
@@ -219,7 +275,8 @@ def test_without_a_verified_bot_the_page_says_not_sent_and_the_plan_is_still_sav
     _seed(db)
     _wipe_plans(db)
     lc = _last_close(db)
-    r = _save(user_client, lc)
+    with _bot_of_the_demo_user(db, verified=False):
+        r = _save(user_client, lc)
     db.expire_all()
     p = db.query(IpPlan).filter(IpPlan.symbol == SYM).one()
     send = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id, IpPlanRevision.kind == "SEND").one()
@@ -261,6 +318,9 @@ def test_the_card_can_be_sent_again_and_only_by_its_owner(user_client, admin_cli
     db.expire_all()
     p = db.query(IpPlan).filter(IpPlan.symbol == SYM).one()
     assert admin_client.post(f"/investment/plan/{p.id}/send", follow_redirects=False).status_code == 404
+    r = user_client.post(f"/investment/plan/{p.id}/send", follow_redirects=False)
+    assert r.status_code == 302 and "sent=" not in r.headers["location"] and "less+than+a+minute" in r.headers["location"]     # a double click sends nothing
+    _age_the_last_send(db, p.id)
     r = user_client.post(f"/investment/plan/{p.id}/send", follow_redirects=False)
     assert r.status_code == 302 and f"sent={p.id}" in r.headers["location"]
     db.expire_all()
@@ -308,3 +368,160 @@ def test_the_rules_carry_the_target_rule_and_a_new_version():
     from investplan.rules import RULES, RULES_VERSION
 
     assert RULES["target_reach_share"] == 0.5 and RULES_VERSION == "ip-v2" and RULES["version"] == "ip-v2"
+
+
+# ---------------------------------------------------------------- after the independent review (1 Jan 2027)
+def test_the_history_target_is_a_rise_that_at_least_half_of_the_windows_really_reached():
+    from investplan.history import reach_share, target
+
+    for n in (20, 21, 57, 114):
+        rises = [i / 100 for i in range(1, n + 1)]
+        t = target([{"rise": x} for x in reversed(rises)])
+        assert t["pct"] in rises, "the target is a rise that happened, not a value between two"
+        assert t["reached"] == sum(1 for x in rises if x >= t["pct"]) and t["reached"] * 2 >= n and (t["reached"] - 1) * 2 < n, (n, t["reached"])
+        assert reach_share(t["rises"], t["pct"]) == t["reached"] / n
+
+
+def test_a_history_that_did_not_rise_gives_no_target_and_says_why():
+    from investplan.history import target
+
+    for rises in ([0.0] * 30, [-0.01] * 15 + [0.0] * 10 + [0.2] * 5):
+        t = target([{"rise": x} for x in rises])
+        assert t["pct"] is None and "did not rise" in t["why"] and t["label"] == "EARLY"
+    assert "fewer than 20" in target([{"rise": 0.1}] * 5)["why"]
+
+
+def _card(plan, **kw):
+    from investplan import card
+
+    made = datetime(2027, 1, 1, 15, tzinfo=UTC)
+    return card.build(plan, symbol="BTCUSDT", market_words="Crypto (Binance spot)", hold_days=30, made=made, review_at=made + timedelta(days=30), grade="GOOD", **kw)
+
+
+def test_the_card_says_why_there_is_no_target_and_never_one_reason_for_another():
+    from investplan import card
+
+    flat = dict(_plan(target=False), target_why="in at least half of the 39 independent windows the price did not rise above its starting close")
+    assert "did not rise above its starting close" in card.text(_card(flat)) and "fewer than 20" not in card.text(_card(flat))
+    old = {k: v for k, v in _plan(target=False).items() if k != "target"}                 # a plan saved under 5.321 has no such key
+    t = card.text(_card(old))
+    assert "TP: none" in t and "saved before" in t and "NOT KNOWN" not in t and "fewer than 20" not in t
+
+
+def test_a_typed_target_with_too_few_windows_gets_no_percentage():
+    from investplan import card
+    from investplan.plan import build
+
+    p = build(100, 1000, 5, 3, 80, 0.25, target={"price": 120.0, "source": "YOURS", "reach_share": 2 / 3, "n": 3, "label": "LUCK"})
+    t = card.text(_card(p))
+    assert "too few" in t and "67 %" not in t and "2 of 3" not in t
+    p = build(100, 1000, 5, 3, 80, 0.25, target={"price": 120.0, "source": "YOURS", "reach_share": 10 / 38, "n": 38, "label": "EARLY"})
+    assert "10 of 38" in card.text(_card(p))
+
+
+def test_a_card_sent_again_says_when_and_what_the_plan_reads_today(user_client, monkeypatch):
+    from app.services import investplan_message
+    from investplan.models import IpPlan
+
+    seen = []
+
+    def fake(db, user_id, type, title, body="", telegram_event=None, commit=True, telegram_text=None):
+        seen.append((body, telegram_text))
+        return {"telegram": "sent", "why": ""}
+
+    monkeypatch.setattr(investplan_message, "notify_user", fake)
+    db = _db()
+    _seed(db)
+    _wipe_plans(db)
+    _save(user_client, _last_close(db))
+    db.expire_all()
+    p = db.query(IpPlan).filter(IpPlan.symbol == SYM).one()
+    assert "sent again" not in seen[0][0] and "state today" not in seen[0][0]
+    _age_the_last_send(db, p.id)
+    user_client.post(f"/investment/plan/{p.id}/send", follow_redirects=False)
+    assert len(seen) == 2
+    for form in seen[1]:
+        assert "sent again" in form and "state today: OPEN" in form, form[-300:]
+    _wipe_plans(db)
+    db.close()
+
+
+def test_no_answer_from_the_bot_api_is_not_called_not_sent(user_client, monkeypatch):
+    from app.services import investplan_message
+
+    monkeypatch.setattr(investplan_message, "notify_user", lambda *a, **k: {"telegram": "failed", "why": "no answer (ReadTimeout)"})
+    db = _db()
+    _seed(db)
+    _wipe_plans(db)
+    r = _save(user_client, _last_close(db))
+    t = _content(user_client.get(r.headers["location"]).text)
+    assert "is saved" in t and "NOT CONFIRMED" in t and "it may have arrived" in t and "Telegram: NOT sent" not in t and "Telegram: sent" not in t
+    _wipe_plans(db)
+    db.close()
+
+
+def test_a_fault_while_recording_the_message_still_leaves_a_saved_plan_and_says_so(user_client, monkeypatch):
+    from app.routers import investment
+    from investplan.models import IpPlan, IpPlanRevision
+
+    def boom(*a, **k):
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(investment, "_send", boom)
+    db = _db()
+    _seed(db)
+    _wipe_plans(db)
+    r = _save(user_client, _last_close(db))
+    assert r.status_code == 302 and "saved=" in r.headers["location"]
+    db.expire_all()
+    p = db.query(IpPlan).filter(IpPlan.symbol == SYM).one()
+    assert [x.kind for x in db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id).all()] == ["CREATE"]
+    t = _content(user_client.get(r.headers["location"]).text)
+    assert "is saved" in t and "nothing is recorded" in t and "Telegram: sent" not in t
+    _wipe_plans(db)
+    db.close()
+
+
+def test_with_a_verified_bot_the_escaped_card_leaves_and_the_switch_stops_it(user_client, monkeypatch):
+    from app.services import notify
+    from investplan.models import IpPlan, IpPlanRevision
+
+    left = []
+
+    def fake_send(token, chat_id, text, *a, **k):
+        left.append((chat_id, text))
+        return True
+
+    monkeypatch.setattr(notify, "send_telegram", fake_send)
+    db = _db()
+    _seed(db)
+    _wipe_plans(db)
+    lc = _last_close(db)
+    with _bot_of_the_demo_user(db, verified=True) as tg:
+        r = _save(user_client, lc)
+        db.expire_all()
+        p = db.query(IpPlan).filter(IpPlan.symbol == SYM).one()
+        send = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id, IpPlanRevision.kind == "SEND").one()
+        assert send.judgement == {"telegram": "sent", "why": ""}
+        assert len(left) == 1 and left[0][0] == "4242" and "<b>ENTRY</b>" in left[0][1] and "<b>SL</b>" in left[0][1] and SYM in left[0][1]
+        assert "Telegram: sent" in _content(user_client.get(r.headers["location"]).text)
+        tg.events = {"investment_plan": False}
+        db.commit()
+        _wipe_plans(db)
+        _save(user_client, lc)
+        db.expire_all()
+        p = db.query(IpPlan).filter(IpPlan.symbol == SYM).one()
+        send = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id, IpPlanRevision.kind == "SEND").one()
+        assert send.judgement["telegram"] == "skipped" and len(left) == 1, "switched off on the Telegram page: nothing leaves"
+    _wipe_plans(db)
+    db.close()
+
+
+def test_the_sending_never_runs_on_the_event_loop_of_the_web_worker():
+    """The Bot API call is a blocking HTTP call of up to tens of seconds; inside an `async def` it would stop every other
+    request of that worker. Both handlers hand `_send` to the thread pool."""
+    from pathlib import Path
+
+    src = (Path(__file__).resolve().parents[1] / "app/routers/investment.py").read_text(encoding="utf-8")
+    assert src.count("await run_in_threadpool(_send, ") == 2
+    assert re.findall(r"(?<!def )(?<!threadpool\()\b_send\(", src) == [], "a direct call of _send in the router"

@@ -17,8 +17,10 @@ GAP_WORDS = ("the loss above is at exactly the wrong-below price; the plan count
              "filled the loss at that close is larger than the figure above, and a gap makes it larger still")
 
 
-TARGET_WORDS = ("a target is a price of the past, not a forecast: it says how often the stored history rose that far inside the holding time; if the "
-                "price rises without falling first, only step 1 is bought, so the gain at the target is the smaller figure")
+TARGET_MAX_TIMES = 1000.0
+TARGET_WORDS = ("a target is a price, not a forecast: the count beside it says in how many windows of the stored history the price rose that far inside the "
+                "holding time. How often the price first closed under the wrong-below price is not counted here. If the price rises without falling "
+                "first, only step 1 is bought, so the gain at the target is the smaller figure")
 
 
 class PlanError(ValueError):
@@ -90,6 +92,8 @@ def build(last_close, amount, loss_pct, steps, wrong_below, cost_pct, worst_fall
         tp = _num(tgt.get("price"), "The target price")
         if tp <= last:
             raise PlanError(f"The target price must be above the last close ({last:g}); this page makes buying plans only")
+        if tp > last * TARGET_MAX_TIMES:
+            raise PlanError(f"The target price is more than {TARGET_MAX_TIMES:g} times the last close ({last:g}): not a target this page can count")
     k = int(k_f)
     floor = w + RULES["last_step_above_wrong"] * (last - w)
     prices = [last] if k == 1 else [last - (last - floor) * i / (k - 1) for i in range(k)]

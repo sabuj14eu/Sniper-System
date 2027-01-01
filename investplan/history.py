@@ -133,12 +133,23 @@ def reach_share(rises: list[float], pct: float) -> float | None:
 
 
 def target(windows: list[dict]) -> dict:
-    """The TP a card takes from history: the rise reached inside at least RULES['target_reach_share'] of the independent
-    windows. With fewer than `luck_n` windows there is none: a number from a handful of windows would look like knowledge."""
+    """The TP a card takes from history: the largest rise that at least RULES['target_reach_share'] of the independent
+    windows reached — a rise that happened, picked by count, not a value between two. There is none (pct None, with the
+    reason in `why`) with fewer than `luck_n` windows, and none when that rise is not above the starting close: a number
+    from a handful of windows, or a "target" at or under the price, would look like knowledge."""
     share = RULES["target_reach_share"]
     n = len(windows)
     rises = sorted(w["rise"] for w in windows)
-    return {"pct": _pct(rises, 1 - share) if label(n) != "LUCK" else None, "n": n, "label": label(n), "share": share, "rises": rises}
+    out = {"pct": None, "n": n, "label": label(n), "share": share, "reached": None, "why": "", "rises": rises}
+    if label(n) == "LUCK":
+        out["why"] = f"fewer than {RULES['luck_n']} independent windows in the stored history ({n})"
+        return out
+    pct = rises[n - math.ceil(share * n)]
+    if pct <= 0:
+        out["why"] = f"in at least half of the {n} independent windows the price did not rise above its starting close"
+        return out
+    out["pct"], out["reached"] = pct, sum(1 for r in rises if r >= pct)
+    return out
 
 
 def _pct(sorted_vals: list[float], q: float) -> float | None:

@@ -23,7 +23,7 @@ ALLOWED = {
                                "stockhunter.models": {"ShBar"}, "stockhunter.clock": None, "app.models.trading": {"Candle"},
                                "app.services.broker_clock": {"offset_s"}},
     "investplan/page.py": {"sqlalchemy.orm": None, "investplan": None, "investplan.models": None, "investplan.rules": None},
-    "app/routers/investment.py": {"fastapi": None, "fastapi.responses": None, "sqlalchemy.orm": None, "app.database": {"get_db"}, "app.deps": {"current_user"},
+    "app/routers/investment.py": {"fastapi": None, "fastapi.concurrency": {"run_in_threadpool"}, "fastapi.responses": None, "sqlalchemy.orm": None, "app.database": {"get_db"}, "app.deps": {"current_user"},
                                   "app.models.user": {"User"}, "app.services.audit": {"audit"}, "app.templating": {"templates"}, "investplan.models": None,
                                   "investplan.page": None, "investplan.rules": None, "urllib.parse": {"urlencode"}, "investplan": {"card"},
                                   "app.services.investplan_message": {"send_card"}},

@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.services.notify import notify_user
 
 EVENT = "investment_plan"
-SKIPPED_WORDS = "no verified bot of your own, or this message is switched off on the Telegram page"
+SKIPPED_WORDS = "no verified bot of your own, or this message or Telegram is switched off in your settings"
 
 
 def send_card(db: Session, user_id: int, title: str, plain: str, html: str) -> dict:

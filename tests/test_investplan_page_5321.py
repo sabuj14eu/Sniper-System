@@ -3,8 +3,19 @@ append-only and his own, and the page never says what it cannot know."""
 import re
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 UTC = timezone.utc
 SYM = "IPTGUSDT"
+
+
+@pytest.fixture(autouse=True)
+def _no_message_leaves_a_test(monkeypatch):
+    """Since 5.322 saving a plan sends its card. No test may reach the Bot API, whatever bot an earlier test left with the
+    demo user: here the Bot API "answers" False, and a test that wants another answer sets its own."""
+    from app.services import notify
+
+    monkeypatch.setattr(notify, "send_telegram", lambda *a, **k: False)
 
 
 def _db():

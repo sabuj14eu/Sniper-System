@@ -152,10 +152,13 @@ out-of-sample proof first. The design: `docs/superpowers/specs/2027-01-01-invest
 - **ENTRY** — the buying steps of the plan, unchanged. **SL** — his wrong-below price; the card says it is a daily
   CLOSE under it, not a resting stop, and that a gap loses more. **DURATION** — his holding time and the review day.
 - **TP** — one of two, and the card says which:
-  - from history: the rise that the price reached INSIDE at least half of the independent windows of that holding
-    time (`RULES["target_reach_share"]`, 0.5), above the last close. Only with 20 windows or more; with fewer the card
-    reads **TP: NOT KNOWN** and no number is made up.
-  - his own: a price he types. The card then says in what share of the windows history rose that far.
+  - from history: the largest rise that at least half of the independent windows of that holding time reached INSIDE
+    the window (`RULES["target_reach_share"]`, 0.5), above the last close. It is a rise that happened, picked by
+    count, and the card prints the count ("in 57 of 114 independent windows"). Only with 20 windows or more, and only
+    when that rise is above the starting close; otherwise the card reads **TP: NOT KNOWN** with the reason of the
+    two that applies, and no number is made up.
+  - his own: a price he types. The card then says in how many of the windows history rose that far; with fewer than
+    20 windows it says they are too few and prints no share. A price above 1000 times the last close is refused.
   A target is a count of the past, not a forecast. The gain at the target is printed twice: with step 1 only (the
   price rises without falling first) and with every step filled.
 - **TARGET REACHED** — a saved plan with a target is read against later bars like the wrong-below price: the first
@@ -166,7 +169,12 @@ out-of-sample proof first. The design: `docs/superpowers/specs/2027-01-01-invest
   FIRST, then sends; what came back is an append-only row of the plan (kind `SEND`: sent, skipped or failed with the
   reason) and an audit row `investplan.message`. "sent" is the Bot API's answer for that message. A sender that
   fails or raises does not undo the plan. The user can switch this message off on the Telegram page
-  (`investment_plan`), and can send a card again from the saved plan.
+  (`investment_plan`), and can send a card again from the saved plan: not inside one minute of the last one, and a
+  card sent again carries the time and what the plan reads that day (OPEN, DUE, PROVEN WRONG, TARGET REACHED, NOT
+  KNOWN), because it is the plan as first made. No answer from the Bot API (a timeout) reads **NOT CONFIRMED — it may
+  have arrived**, never "not sent". The Bot API call is a blocking call of up to tens of seconds: both handlers hand
+  it to the thread pool, so a slow Telegram does not stop the other requests of that worker.
+- A plan saved under 5.321 has no target: its card reads "TP: none — this plan was saved before targets existed".
 - It is a note to the person who made the plan about his own numbers. It is not a signal: nothing reads it, and no
   account, lane, executor or other user receives anything.
 - NOT built: a message when a saved plan turns DUE, PROVEN WRONG or TARGET REACHED. The state is worked out when the
@@ -174,7 +182,12 @@ out-of-sample proof first. The design: `docs/superpowers/specs/2027-01-01-invest
 - The rules are `ip-v2`. A plan saved under `ip-v1` has no target and is read exactly as before.
 - No schema change: the target and the card live in the JSON of the plan's first row, and `SEND` is a new value of
   the existing `kind` column.
-- Tried 1 Jan 2027 in the sandbox on Binance's real daily history: BTCUSDT one month, TP +11.8 % (half of 114
-  windows, JUDGEABLE); three months with his own target +41.7 %: "26 % of 38 windows (EARLY)"; one year: TP NOT KNOWN
-  (9 windows). On the box: NOT SEEN.
+- Tried 1 Jan 2027 in the sandbox on Binance's real daily history: BTCUSDT one week, TP +4.9 % (245 of 489 windows,
+  JUDGEABLE); one month, TP +12.1 % (57 of 114, JUDGEABLE); three months with his own target +41.7 % (38 windows,
+  EARLY); one year: TP NOT KNOWN (9 windows). On the box: NOT SEEN.
+- An independent review of the change (1 Jan 2027, a second reader with no part in writing it): no critical fault,
+  five important ones — the Bot API call on the worker's event loop; a false reason on the card of a 5.321 plan; no
+  plan possible on a history that did not rise; a card sent again that read as fresh; two rows able to take one
+  number — each fixed with a test that failed first (`tests/test_investplan_card_5322.py`, its last section).
+  Its check of the judgement: 20,000 random cases without a target against the 5.321 code, 0 differences.
 
