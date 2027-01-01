@@ -34,6 +34,9 @@ COPY cryptohunter ./cryptohunter
 # v5.188 — TURNING POINT: the app imports its two tables, so the package ships; the model code
 # under turning_point/kronos_vendor is imported only by the separate research image
 COPY turning_point ./turning_point
+# v5.321 — INVESTMENT PLAN: the app imports its two tables and its page logic at start, so the package ships
+# (`tests/test_investplan_guard_5321.py` fails when a package app/ imports is not copied here)
+COPY investplan ./investplan
 # v5.167 — the Stock Hunter verification runs its lifecycle tests inside the container (sqlite test db)
 COPY tests ./tests
 # v5.257 — /admin/engineering shows what the last window wrote down: the two record files ship with the build

@@ -18,6 +18,8 @@ COPY scripts ./scripts
 COPY stockhunter ./stockhunter
 COPY cryptohunter ./cryptohunter
 COPY turning_point ./turning_point
+# v5.321: app/models/__init__.py imports investplan.models, so every image that copies app/ copies it too
+COPY investplan ./investplan
 
 RUN mkdir -p /srv/brotherbot/models /srv/brotherbot/state
 RUN useradd -m brotherbot && chown -R brotherbot /srv/brotherbot
