@@ -1,6 +1,9 @@
 ## 5.321 — INVESTMENT PLAN: one page for crypto, stocks and the broker's daily bars, with the evidence counted (1 Jan 2027)
 
-**NOT merged. NOT on the box.** Draft pull request 250 against `claude/quirky-davinci-8wvfxd`. FULLRUN_LINE
+**NOT merged. NOT on the box.** Draft pull request 250 against `claude/quirky-davinci-8wvfxd`. **Full suite, one process, Python 3.12 with exactly the
+locked packages (in the sandbox, not in the image), on commit `322c619`, ended 1 Jan 2027 13:45 UTC: 4164 passed, 0 failed, 50 skipped.** The
+run before the review's fixes, on `57bae51`, ended 13:23 UTC: 4151 passed, 0 failed, 50 skipped. After the last run only this
+paragraph was written, and the document tests were run again. GitHub's checks do not start on this private repository.
 Asked by Shyam on 1 Jan 2027, word for word: "Make something that i can trade crypto and stock also with confidently. thanks"; on the holding
 time: "Keep weekly, Monthly or even if possible flaxible time. but better quality sir."; on the design: "Also you can collect data from mt5
 icmarket eu from windows if need . Think better and approved for you all no need to ask sir." My reading, his to correct: "better quality"
