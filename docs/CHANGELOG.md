@@ -1,6 +1,6 @@
 ## 5.323 — INVESTMENT PLAN: a card from default numbers, and one message when a saved plan turns (1 Jan 2027)
 
-**NOT merged. NOT on the box.** A draft pull request against `claude/quirky-davinci-8wvfxd`. SUITE_LINE
+**NOT merged. NOT on the box.** A draft pull request against `claude/quirky-davinci-8wvfxd`. **Full suite, one process, Python 3.12 with exactly the locked packages (in the sandbox, not in the image), on commit `2f64da5`, ended 1 Jan 2027 20:45 UTC: 4215 passed, 0 failed, 50 skipped** (the 50: `tests/test_indicator_reference.py`, which needs `numpy` and `talib`; neither is in `requirements.lock`). After it only this paragraph was written.
 
 **His word (1 Jan 2027), after he opened `/investment` on 5.322, typed 500 in the loss box and got "No plan":** "build the Telegram message when a plan
 turns DUE or TARGET REACHED" and "make auto card idea with 1000 amount . should not need full details to give." A build he ordered by name; it sends
