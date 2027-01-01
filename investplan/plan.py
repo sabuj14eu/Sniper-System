@@ -17,6 +17,12 @@ GAP_WORDS = ("the loss above is at exactly the wrong-below price; the plan count
              "filled the loss at that close is larger than the figure above, and a gap makes it larger still")
 
 
+TARGET_MAX_TIMES = 1000.0
+TARGET_WORDS = ("a target is a price, not a forecast: the count beside it says in how many windows of the stored history the price rose that far inside the "
+                "holding time. How often the price first closed under the wrong-below price is not counted here. If the price rises without falling "
+                "first, only step 1 is bought, so the gain at the target is the smaller figure")
+
+
 class PlanError(ValueError):
     """The numbers cannot make a plan. The message is the sentence shown to the user."""
 
@@ -60,7 +66,7 @@ def wrong_below_choices(bars: list[Bar], hold_days: int) -> list[dict]:
     return out
 
 
-def build(last_close, amount, loss_pct, steps, wrong_below, cost_pct, worst_fall=None) -> dict:
+def build(last_close, amount, loss_pct, steps, wrong_below, cost_pct, worst_fall=None, target: dict | None = None) -> dict:
     """Size a buying plan. Raises PlanError with a plain sentence when the numbers cannot make one."""
     last = _num(last_close, "The last close")
     a = _num(amount, "The amount")
@@ -81,6 +87,13 @@ def build(last_close, amount, loss_pct, steps, wrong_below, cost_pct, worst_fall
         raise PlanError("The wrong-below price must be above 0")
     if w >= last:
         raise PlanError(f"The wrong-below price must be below the last close ({last:g}); this page makes buying plans only")
+    tp, tgt = None, target                       # `target` is reused below for the loss the user accepts
+    if tgt is not None:
+        tp = _num(tgt.get("price"), "The target price")
+        if tp <= last:
+            raise PlanError(f"The target price must be above the last close ({last:g}); this page makes buying plans only")
+        if tp > last * TARGET_MAX_TIMES:
+            raise PlanError(f"The target price is more than {TARGET_MAX_TIMES:g} times the last close ({last:g}): not a target this page can count")
     k = int(k_f)
     floor = w + RULES["last_step_above_wrong"] * (last - w)
     prices = [last] if k == 1 else [last - (last - floor) * i / (k - 1) for i in range(k)]
@@ -94,7 +107,12 @@ def build(last_close, amount, loss_pct, steps, wrong_below, cost_pct, worst_fall
     out = {"steps": rows, "used": used, "kept": a - used, "loss_target": target, "loss_at_wrong": loss, "loss_pct_of_amount": 100.0 * loss / a,
            "capped": scale >= 1.0 and loss < target - 1e-9, "cost": None if cost_pct is None else used * float(cost_pct) / 100.0, "cost_pct": cost_pct,
            "wrong_below": w, "last_close": last, "amount": a, "loss_pct": lp, "worst_fall": worst_fall, "worst_fall_loss": None, "worst_fall_times": None,
-           "worst_fall_price": None, "formula": FORMULA, "gap_words": GAP_WORDS}
+           "worst_fall_price": None, "formula": FORMULA, "gap_words": GAP_WORDS, "target": None}
+    if tp is not None:
+        gain_all = sum(r["units"] * (tp - r["price"]) for r in rows)
+        out["target"] = {"price": tp, "pct_above": (tp / last - 1) * 100, "source": tgt.get("source"), "reach_share": tgt.get("reach_share"),
+                         "n": tgt.get("n"), "label": tgt.get("label"), "gain_step1": rows[0]["units"] * (tp - rows[0]["price"]), "gain_all": gain_all,
+                         "ratio": gain_all / loss if loss > 0 else None, "words": TARGET_WORDS}
     if worst_fall is not None and math.isfinite(worst_fall) and worst_fall < 0:
         px = last * (1 + worst_fall)
         wf = sum(r["units"] * (r["price"] - px) for r in rows if r["price"] >= px)

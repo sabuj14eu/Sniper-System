@@ -97,3 +97,327 @@ Read back: app and sweeper 5.321 at `672afbd`; every container Up; both tables; 
 as at every update since 30 Dec (`docs/TRADING_TERMINAL_GUARD.md`); `/investment` 302; 40 of 40 packages; Traceback
 0 / 0. All three assets read are THIN and the MetaTrader one has 14 windows (LUCK): section 7 of
 `docs/INVESTMENT_PLAN.md`. The box clock of the run and the lines before the restart: NOT SEEN (not pasted).
+
+## HIS WORD FOR THE HISTORY TOOL, AND FOR THE CARD (1 Jan 2027, about 15:15 UTC; filed 2027-01-01 15:53 UTC)
+
+Word for word: "run the full history tool for crypto sir it  should do everything and when he did got confirmation then
+should make card entry, sl, tp duration time maybe. also send this invetment entry to Telegram massage sir. super
+intelegent system sir". "It should do everything" was read as every stored pair. The two effects of the write outside
+the Investment Plan (section 5 of `docs/INVESTMENT_PLAN.md`) were written to him before H2.
+
+## BLOCK H1 — Linux box, the history tool as a DRY RUN (READ-ONLY)
+
+Run from the `app` container (same image as `cryptohunter`, which was not rebuilt): no service is restarted. Tried on
+the stand-in with three pairs of 1000 days and one pair Binance does not serve: the row count was the same before and
+after H1 (3001); H2 added the missing days (9181) and a second H2 added 0; the unserved pair printed FAILED.
+
+```
+cd /srv/brotherbot && echo "== H1: the FULL daily history of every stored crypto pair from Binance — DRY RUN (READ-ONLY: nothing is written; it asks Binance's public market-data host and counts) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "branch claude/quirky-davinci-8wvfxd  head $(git rev-parse --short HEAD)  app $v" && [ "$v" = "5.321" ] && L="$(docker compose exec -T app python -c $'from app.database import SessionLocal\nfrom investplan import adapters\ndb = SessionLocal()\ntry:\n    print(",".join(adapters.choices(db, "CRYPTO", limit=2000)))\nfinally:\n    db.close()' < /dev/null 2>/dev/null | tail -n 1)" && echo "pairs with a stored daily candle: $(echo "$L" | tr ',' '\n' | grep -c .)   (silent for some minutes now: the tool prints when every pair is read)" && [ -n "$L" ] && { o="$(docker compose exec -T app python -m scripts.investplan_fetch_daily --symbols "$L" < /dev/null 2>&1 | cut -c1-330)" ; echo "$o" ; echo "pairs answered: $(echo "$o" | grep -c ' served ')   FAILED: $(echo "$o" | grep -c 'FAILED')   days that would be added in all: $(echo "$o" | sed -n 's/.* would add \([0-9][0-9]*\).*/\1/p' | awk '{s+=$1} END {print s+0}')" ; date -u "+%Y-%m-%d %H:%M:%S UTC" ; echo "== H1 done ==" ; }
+```
+
+## HIS H1 PASTE — WORD FOR WORD
+
+With it he wrote: "Do erything best from your side sir. do you need any github repo help or anyother web can help this
+make build better."
+
+```
+== H1: the FULL daily history of every stored crypto pair from Binance — DRY RUN (READ-ONLY: nothing is written; it asks Binance's public market-data host and counts) ==
+2027-01-01 15:29:06 UTC
+branch claude/quirky-davinci-8wvfxd  head 672afbd  app 5.321
+pairs with a stored daily candle: 105   (silent for some minutes now: the tool prints when every pair is read)
+== Investment Plan: daily history from Binance · DRY RUN · asked from 2017-01-01 · read 2027-01-01 15:29 UTC ==
+AAVEUSDT: served 2269 closed days 2020-10-15 .. 2026-12-31 (forming day dropped: 1) · stored before 1012 · would add 1257
+ADAUSDT: served 3181 closed days 2018-04-17 .. 2026-12-31 (forming day dropped: 1) · stored before 1070 · would add 2111
+AIUSDT: served 1093 closed days 2024-01-04 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 1024
+ALGOUSDT: served 2750 closed days 2019-06-22 .. 2026-12-31 (forming day dropped: 1) · stored before 999 · would add 1751
+ALLOUSDT: served 416 closed days 2025-11-11 .. 2026-12-31 (forming day dropped: 1) · stored before 394 · would add 22
+ALTUSDT: served 1072 closed days 2024-01-25 .. 2026-12-31 (forming day dropped: 1) · stored before 1000 · would add 72
+ANTBUSDT: served 43 closed days 2026-11-19 .. 2026-12-31 (forming day dropped: 1) · stored before 33 · would add 10
+ARBUSDT: served 1380 closed days 2023-03-23 .. 2026-12-31 (forming day dropped: 1) · stored before 1020 · would add 360
+ARKUSDT: served 1197 closed days 2023-09-22 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 1128
+ASTERUSDT: served 452 closed days 2025-10-06 .. 2026-12-31 (forming day dropped: 1) · stored before 424 · would add 28
+ATUSDT: served 400 closed days 2025-11-27 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 331
+AVAXUSDT: served 2292 closed days 2020-09-22 .. 2026-12-31 (forming day dropped: 1) · stored before 1045 · would add 1247
+BANANAUSDT: served 895 closed days 2024-07-20 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 826
+BANKUSDT: served 414 closed days 2025-11-13 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 345
+BARDUSDT: served 470 closed days 2025-09-18 .. 2026-12-31 (forming day dropped: 1) · stored before 422 · would add 48
+BCHUSDT: served 2591 closed days 2019-11-28 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2522
+BEAMXUSDT: served 1144 closed days 2023-11-14 .. 2026-12-31 (forming day dropped: 1) · stored before 1001 · would add 143
+BFUSDUSDT: served 506 closed days 2025-08-13 .. 2026-12-31 (forming day dropped: 1) · stored before 479 · would add 27
+BMTUSDT: served 654 closed days 2025-03-18 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 585
+BNBUSDT: served 3343 closed days 2017-11-06 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 2272
+BREVUSDT: served 360 closed days 2026-01-06 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 291
+BTCUSDT: served 3424 closed days 2017-08-17 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 2353
+CATIUSDT: served 833 closed days 2024-09-20 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 764
+CKBUSDT: served 2166 closed days 2021-01-26 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2097
+CRCLBUSDT: served 204 closed days 2026-06-11 .. 2026-12-31 (forming day dropped: 1) · stored before 133 · would add 71
+CYBERUSDT: served 1235 closed days 2023-08-15 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 1166
+DIAUSDT: served 2310 closed days 2020-09-04 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2241
+DOGEUSDT: served 2737 closed days 2019-07-05 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 1666
+DOTUSDT: served 2327 closed days 2020-08-18 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2258
+EDENUSDT: served 458 closed days 2025-09-30 .. 2026-12-31 (forming day dropped: 1) · stored before 446 · would add 12
+ENAUSDT: served 1004 closed days 2024-04-02 .. 2026-12-31 (forming day dropped: 1) · stored before 1004 · would add 0
+ENJUSDT: served 2815 closed days 2019-04-18 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2746
+ERAUSDT: served 533 closed days 2025-07-17 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 464
+ETHUSDT: served 3424 closed days 2017-08-17 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 2353
+EULUSDT: served 445 closed days 2025-10-13 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 376
+FETUSDT: served 2864 closed days 2019-02-28 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2795
+FILUSDT: served 2269 closed days 2020-10-15 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2200
+GOOGLBUSDT: served 178 closed days 2026-07-07 .. 2026-12-31 (forming day dropped: 1) · stored before 137 · would add 41
+GRAMUSDT: served 183 closed days 2026-07-02 .. 2026-12-31 (forming day dropped: 1) · stored before 134 · would add 49
+HAEDALUSDT: served 590 closed days 2025-05-21 .. 2026-12-31 (forming day dropped: 1) · stored before 556 · would add 34
+HBARUSDT: served 2651 closed days 2019-09-29 .. 2026-12-31 (forming day dropped: 1) · stored before 1037 · would add 1614
+HOMEUSDT: served 568 closed days 2025-06-12 .. 2026-12-31 (forming day dropped: 1) · stored before 568 · would add 0
+HYPEUSDT: served 99 closed days 2026-09-24 .. 2026-12-31 (forming day dropped: 1) · stored before 99 · would add 0
+INITUSDT: served 617 closed days 2025-04-24 .. 2026-12-31 (forming day dropped: 1) · stored before 607 · would add 10
+INJUSDT: served 2263 closed days 2020-10-21 .. 2026-12-31 (forming day dropped: 1) · stored before 1027 · would add 1236
+INTCBUSDT: served 192 closed days 2026-06-23 .. 2026-12-31 (forming day dropped: 1) · stored before 133 · would add 59
+IOSTUSDT: served 2842 closed days 2019-03-22 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2773
+IOTXUSDT: served 2605 closed days 2019-11-14 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2536
+KAVAUSDT: served 2625 closed days 2019-10-25 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2556
+KITEUSDT: served 424 closed days 2025-11-03 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 355
+KORUBUSDT: served 163 closed days 2026-07-22 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 94
+LINKUSDT: served 2907 closed days 2019-01-16 .. 2026-12-31 (forming day dropped: 1) · stored before 1045 · would add 1862
+LSKUSDT: served 2521 closed days 2020-02-06 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2452
+LTCUSDT: served 3306 closed days 2017-12-13 .. 2026-12-31 (forming day dropped: 1) · stored before 1049 · would add 2257
+MANTRAUSDT: served 303 closed days 2026-03-04 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 234
+MARSCOINUSDT: served 119 closed days 2026-09-04 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 50
+MEMEUSDT: served 1155 closed days 2023-11-03 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 1086
+MIRAUSDT: served 462 closed days 2025-09-26 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 393
+MMTUSDT: served 423 closed days 2025-11-04 .. 2026-12-31 (forming day dropped: 1) · stored before 388 · would add 35
+MSTRBUSDT: served 192 closed days 2026-06-23 .. 2026-12-31 (forming day dropped: 1) · stored before 168 · would add 24
+MUBUSDT: served 204 closed days 2026-06-11 .. 2026-12-31 (forming day dropped: 1) · stored before 175 · would add 29
+NEARUSDT: served 2270 closed days 2020-10-14 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 1199
+NILUSDT: served 648 closed days 2025-03-24 .. 2026-12-31 (forming day dropped: 1) · stored before 583 · would add 65
+NOTUSDT: served 960 closed days 2024-05-16 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 891
+NVDABUSDT: served 204 closed days 2026-06-11 .. 2026-12-31 (forming day dropped: 1) · stored before 197 · would add 7
+ONDOUSDT: served 630 closed days 2025-04-11 .. 2026-12-31 (forming day dropped: 1) · stored before 621 · would add 9
+ONEUSDT: served 2771 closed days 2019-06-01 .. 2026-12-31 (forming day dropped: 1) · stored before 1003 · would add 1768
+PARTIUSDT: served 647 closed days 2025-03-25 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 578
+PEPEUSDT: served 1337 closed days 2023-05-05 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 1268
+PORTALUSDT: served 1037 closed days 2024-02-29 .. 2026-12-31 (forming day dropped: 1) · stored before 999 · would add 38
+PREDICTUSDT: served 21 closed days 2026-12-11 .. 2026-12-31 (forming day dropped: 1) · stored before 1 · would add 20
+PROMUSDT: served 1386 closed days 2023-03-17 .. 2026-12-31 (forming day dropped: 1) · stored before 999 · would add 387
+PUMPUSDT: served 477 closed days 2025-09-11 .. 2026-12-31 (forming day dropped: 1) · stored before 477 · would add 0
+QNTUSDT: served 1982 closed days 2021-07-29 .. 2026-12-31 (forming day dropped: 1) · stored before 1004 · would add 978
+QQQBUSDT: served 185 closed days 2026-06-30 .. 2026-12-31 (forming day dropped: 1) · stored before 144 · would add 41
+RAREUSDT: served 1908 closed days 2021-10-11 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 1839
+REDUSDT: served 672 closed days 2025-02-28 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 603
+RLUSDUSDT: served 344 closed days 2026-01-22 .. 2026-12-31 (forming day dropped: 1) · stored before 273 · would add 71
+RWUSDUSDT: served 80 closed days 2026-10-13 .. 2026-12-31 (forming day dropped: 1) · stored before 65 · would add 15
+SHELLUSDT: served 673 closed days 2025-02-27 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 604
+SKHYBUSDT: served 172 closed days 2026-07-13 .. 2026-12-31 (forming day dropped: 1) · stored before 142 · would add 30
+SKYUSDT: served 471 closed days 2025-09-17 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 402
+SNDKBUSDT: served 204 closed days 2026-06-11 .. 2026-12-31 (forming day dropped: 1) · stored before 133 · would add 71
+SOLUSDT: served 2334 closed days 2020-08-11 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 1263
+SOPHUSDT: served 583 closed days 2025-05-28 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 514
+SOXLBUSDT: served 178 closed days 2026-07-07 .. 2026-12-31 (forming day dropped: 1) · stored before 107 · would add 71
+SOXSBUSDT: served 156 closed days 2026-07-29 .. 2026-12-31 (forming day dropped: 1) · stored before 122 · would add 34
+SPCXBUSDT: served 203 closed days 2026-06-12 .. 2026-12-31 (forming day dropped: 1) · stored before 132 · would add 71
+STRKUSDT: served 1046 closed days 2024-02-20 .. 2026-12-31 (forming day dropped: 1) · stored before 1046 · would add 0
+SUIUSDT: served 1339 closed days 2023-05-03 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 268
+TAOUSDT: served 995 closed days 2024-04-11 .. 2026-12-31 (forming day dropped: 1) · stored before 995 · would add 0
+TRUMPUSDT: served 712 closed days 2025-01-19 .. 2026-12-31 (forming day dropped: 1) · stored before 656 · would add 56
+TRXUSDT: served 3126 closed days 2018-06-11 .. 2026-12-31 (forming day dropped: 1) · stored before 1063 · would add 2063
+UNIUSDT: served 2297 closed days 2020-09-17 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 1226
+USD1USDT: served 589 closed days 2025-05-22 .. 2026-12-31 (forming day dropped: 1) · stored before 518 · would add 71
+UUSDT: served 353 closed days 2026-01-13 .. 2026-12-31 (forming day dropped: 1) · stored before 353 · would add 0
+WINUSDT: served 2710 closed days 2019-08-01 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2641
+WLDUSDT: served 1257 closed days 2023-07-24 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 186
+WLFIUSDT: served 487 closed days 2025-09-01 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 418
+XAUTUSDT: served 281 closed days 2026-03-26 .. 2026-12-31 (forming day dropped: 1) · stored before 260 · would add 21
+XLMUSDT: served 3137 closed days 2018-05-31 .. 2026-12-31 (forming day dropped: 1) · stored before 999 · would add 2138
+XPLUSDT: served 463 closed days 2025-09-25 .. 2026-12-31 (forming day dropped: 1) · stored before 437 · would add 26
+XRPUSDT: served 3164 closed days 2018-05-04 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 2093
+ZECUSDT: served 2843 closed days 2019-03-21 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 1772
+ZROUSDT: served 925 closed days 2024-06-20 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 856
+DRY RUN — nothing written
+pairs answered: 105   FAILED: 0   days that would be added in all: 86413
+2027-01-01 15:30:28 UTC
+== H1 done ==
+```
+
+Read back: branch right, app 5.321, 105 pairs answered, 0 FAILED, 86,413 days would be added, nothing written. Many
+pairs held 69 daily candles.
+
+## BLOCK H2 — Linux box, the history tool WRITES (inserts only; handed after the H1 paste)
+
+```
+cd /srv/brotherbot && echo "== H2: the FULL daily history of every stored crypto pair from Binance — WRITES: it INSERTS the closed days that are not stored into ch_candles and re-reads each pair's daily row in ch_coverage; no stored candle is changed or deleted; no restart; no other table ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "branch claude/quirky-davinci-8wvfxd  head $(git rev-parse --short HEAD)  app $v" && [ "$v" = "5.321" ] && L="$(docker compose exec -T app python -c $'from app.database import SessionLocal\nfrom investplan import adapters\ndb = SessionLocal()\ntry:\n    print(",".join(adapters.choices(db, "CRYPTO", limit=2000)))\nfinally:\n    db.close()' < /dev/null 2>/dev/null | tail -n 1)" && echo "pairs with a stored daily candle: $(echo "$L" | tr ',' '\n' | grep -c .)   (silent for some minutes now: the tool prints when every pair is read)" && [ -n "$L" ] && { o="$(docker compose exec -T app python -m scripts.investplan_fetch_daily --symbols "$L" --write < /dev/null 2>&1 | cut -c1-330)" ; echo "$o" ; echo "pairs answered: $(echo "$o" | grep -c ' served ')   FAILED: $(echo "$o" | grep -c 'FAILED')   days inserted in all: $(echo "$o" | sed -n 's/.* inserted \([0-9][0-9]*\) .*/\1/p' | awk '{s+=$1} END {print s+0}')   refused in all: $(echo "$o" | sed -n 's/.* refused \([0-9][0-9]*\) .*/\1/p' | awk '{s+=$1} END {print s+0}')   lines that DO NOT MATCH: $(echo "$o" | grep -c 'DOES NOT MATCH')   coverage GAPPED: $(echo "$o" | grep -c 'coverage GAPPED')   VALIDATED: $(echo "$o" | grep -c 'coverage VALIDATED')" ; date -u "+%Y-%m-%d %H:%M:%S UTC" ; echo "== H2 done ==" ; }
+```
+
+## HIS H2 PASTE — WORD FOR WORD
+
+```
+== H2: the FULL daily history of every stored crypto pair from Binance — WRITES: it INSERTS the closed days that are not stored into ch_candles and re-reads each pair's daily row in ch_coverage; no stored candle is changed or deleted; no restart; no other table ==
+2027-01-01 15:37:33 UTC
+branch claude/quirky-davinci-8wvfxd  head 672afbd  app 5.321
+pairs with a stored daily candle: 105   (silent for some minutes now: the tool prints when every pair is read)
+== Investment Plan: daily history from Binance · WRITE · asked from 2017-01-01 · read 2027-01-01 15:37 UTC ==
+AAVEUSDT: served 2269 closed days 2020-10-15 .. 2026-12-31 (forming day dropped: 1) · stored before 1012 · would add 1257 · inserted 1257 · refused 0 · stored now 2269 · coverage VALIDATED n=2269 gaps=0 · MATCHES
+ADAUSDT: served 3181 closed days 2018-04-17 .. 2026-12-31 (forming day dropped: 1) · stored before 1070 · would add 2111 · inserted 2111 · refused 0 · stored now 3181 · coverage VALIDATED n=3181 gaps=0 · MATCHES
+AIUSDT: served 1093 closed days 2024-01-04 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 1024 · inserted 1024 · refused 0 · stored now 1093 · coverage VALIDATED n=1093 gaps=0 · MATCHES
+ALGOUSDT: served 2750 closed days 2019-06-22 .. 2026-12-31 (forming day dropped: 1) · stored before 999 · would add 1751 · inserted 1751 · refused 0 · stored now 2750 · coverage VALIDATED n=2750 gaps=0 · MATCHES
+ALLOUSDT: served 416 closed days 2025-11-11 .. 2026-12-31 (forming day dropped: 1) · stored before 394 · would add 22 · inserted 22 · refused 0 · stored now 416 · coverage VALIDATED n=416 gaps=0 · MATCHES
+ALTUSDT: served 1072 closed days 2024-01-25 .. 2026-12-31 (forming day dropped: 1) · stored before 1000 · would add 72 · inserted 72 · refused 0 · stored now 1072 · coverage VALIDATED n=1072 gaps=0 · MATCHES
+ANTBUSDT: served 43 closed days 2026-11-19 .. 2026-12-31 (forming day dropped: 1) · stored before 33 · would add 10 · inserted 10 · refused 0 · stored now 43 · coverage VALIDATED n=43 gaps=0 · MATCHES
+ARBUSDT: served 1380 closed days 2023-03-23 .. 2026-12-31 (forming day dropped: 1) · stored before 1020 · would add 360 · inserted 360 · refused 0 · stored now 1380 · coverage VALIDATED n=1380 gaps=0 · MATCHES
+ARKUSDT: served 1197 closed days 2023-09-22 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 1128 · inserted 1128 · refused 0 · stored now 1197 · coverage VALIDATED n=1197 gaps=0 · MATCHES
+ASTERUSDT: served 452 closed days 2025-10-06 .. 2026-12-31 (forming day dropped: 1) · stored before 424 · would add 28 · inserted 28 · refused 0 · stored now 452 · coverage VALIDATED n=452 gaps=0 · MATCHES
+ATUSDT: served 400 closed days 2025-11-27 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 331 · inserted 331 · refused 0 · stored now 400 · coverage VALIDATED n=400 gaps=0 · MATCHES
+AVAXUSDT: served 2292 closed days 2020-09-22 .. 2026-12-31 (forming day dropped: 1) · stored before 1045 · would add 1247 · inserted 1247 · refused 0 · stored now 2292 · coverage VALIDATED n=2292 gaps=0 · MATCHES
+BANANAUSDT: served 895 closed days 2024-07-20 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 826 · inserted 826 · refused 0 · stored now 895 · coverage VALIDATED n=895 gaps=0 · MATCHES
+BANKUSDT: served 414 closed days 2025-11-13 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 345 · inserted 345 · refused 0 · stored now 414 · coverage VALIDATED n=414 gaps=0 · MATCHES
+BARDUSDT: served 470 closed days 2025-09-18 .. 2026-12-31 (forming day dropped: 1) · stored before 422 · would add 48 · inserted 48 · refused 0 · stored now 470 · coverage VALIDATED n=470 gaps=0 · MATCHES
+BCHUSDT: served 2591 closed days 2019-11-28 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2522 · inserted 2522 · refused 0 · stored now 2591 · coverage VALIDATED n=2591 gaps=0 · MATCHES
+BEAMXUSDT: served 1144 closed days 2023-11-14 .. 2026-12-31 (forming day dropped: 1) · stored before 1001 · would add 143 · inserted 143 · refused 0 · stored now 1144 · coverage VALIDATED n=1144 gaps=0 · MATCHES
+BFUSDUSDT: served 506 closed days 2025-08-13 .. 2026-12-31 (forming day dropped: 1) · stored before 479 · would add 27 · inserted 27 · refused 0 · stored now 506 · coverage VALIDATED n=506 gaps=0 · MATCHES
+BMTUSDT: served 654 closed days 2025-03-18 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 585 · inserted 585 · refused 0 · stored now 654 · coverage VALIDATED n=654 gaps=0 · MATCHES
+BNBUSDT: served 3343 closed days 2017-11-06 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 2272 · inserted 2271 · refused 1 · stored now 3342 · coverage GAPPED n=3342 gaps=1 · MATCHES · first refusals: ['candle integrity: close time 2018-02-08T00:28:15.787000+00:00 is not open + 1d at 2018-02-08T
+BREVUSDT: served 360 closed days 2026-01-06 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 291 · inserted 291 · refused 0 · stored now 360 · coverage VALIDATED n=360 gaps=0 · MATCHES
+BTCUSDT: served 3424 closed days 2017-08-17 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 2353 · inserted 2352 · refused 1 · stored now 3423 · coverage GAPPED n=3423 gaps=1 · MATCHES · first refusals: ['candle integrity: close time 2018-02-08T00:28:14.789000+00:00 is not open + 1d at 2018-02-08T
+CATIUSDT: served 833 closed days 2024-09-20 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 764 · inserted 764 · refused 0 · stored now 833 · coverage VALIDATED n=833 gaps=0 · MATCHES
+CKBUSDT: served 2166 closed days 2021-01-26 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2097 · inserted 2097 · refused 0 · stored now 2166 · coverage VALIDATED n=2166 gaps=0 · MATCHES
+CRCLBUSDT: served 204 closed days 2026-06-11 .. 2026-12-31 (forming day dropped: 1) · stored before 133 · would add 71 · inserted 71 · refused 0 · stored now 204 · coverage VALIDATED n=204 gaps=0 · MATCHES
+CYBERUSDT: served 1235 closed days 2023-08-15 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 1166 · inserted 1166 · refused 0 · stored now 1235 · coverage VALIDATED n=1235 gaps=0 · MATCHES
+DIAUSDT: served 2310 closed days 2020-09-04 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2241 · inserted 2241 · refused 0 · stored now 2310 · coverage VALIDATED n=2310 gaps=0 · MATCHES
+DOGEUSDT: served 2737 closed days 2019-07-05 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 1666 · inserted 1666 · refused 0 · stored now 2737 · coverage VALIDATED n=2737 gaps=0 · MATCHES
+DOTUSDT: served 2327 closed days 2020-08-18 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2258 · inserted 2258 · refused 0 · stored now 2327 · coverage VALIDATED n=2327 gaps=0 · MATCHES
+EDENUSDT: served 458 closed days 2025-09-30 .. 2026-12-31 (forming day dropped: 1) · stored before 446 · would add 12 · inserted 12 · refused 0 · stored now 458 · coverage VALIDATED n=458 gaps=0 · MATCHES
+ENAUSDT: served 1004 closed days 2024-04-02 .. 2026-12-31 (forming day dropped: 1) · stored before 1004 · would add 0 · inserted 0 · refused 0 · stored now 1004 · coverage VALIDATED n=1004 gaps=0 · MATCHES
+ENJUSDT: served 2815 closed days 2019-04-18 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2746 · inserted 2746 · refused 0 · stored now 2815 · coverage VALIDATED n=2815 gaps=0 · MATCHES
+ERAUSDT: served 533 closed days 2025-07-17 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 464 · inserted 464 · refused 0 · stored now 533 · coverage VALIDATED n=533 gaps=0 · MATCHES
+ETHUSDT: served 3424 closed days 2017-08-17 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 2353 · inserted 2352 · refused 1 · stored now 3423 · coverage GAPPED n=3423 gaps=1 · MATCHES · first refusals: ['candle integrity: close time 2018-02-08T00:28:14.800000+00:00 is not open + 1d at 2018-02-08T
+EULUSDT: served 445 closed days 2025-10-13 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 376 · inserted 376 · refused 0 · stored now 445 · coverage VALIDATED n=445 gaps=0 · MATCHES
+FETUSDT: served 2864 closed days 2019-02-28 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2795 · inserted 2795 · refused 0 · stored now 2864 · coverage VALIDATED n=2864 gaps=0 · MATCHES
+FILUSDT: served 2269 closed days 2020-10-15 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2200 · inserted 2200 · refused 0 · stored now 2269 · coverage VALIDATED n=2269 gaps=0 · MATCHES
+GOOGLBUSDT: served 178 closed days 2026-07-07 .. 2026-12-31 (forming day dropped: 1) · stored before 137 · would add 41 · inserted 41 · refused 0 · stored now 178 · coverage VALIDATED n=178 gaps=0 · MATCHES
+GRAMUSDT: served 183 closed days 2026-07-02 .. 2026-12-31 (forming day dropped: 1) · stored before 134 · would add 49 · inserted 49 · refused 0 · stored now 183 · coverage VALIDATED n=183 gaps=0 · MATCHES
+HAEDALUSDT: served 590 closed days 2025-05-21 .. 2026-12-31 (forming day dropped: 1) · stored before 556 · would add 34 · inserted 34 · refused 0 · stored now 590 · coverage VALIDATED n=590 gaps=0 · MATCHES
+HBARUSDT: served 2651 closed days 2019-09-29 .. 2026-12-31 (forming day dropped: 1) · stored before 1037 · would add 1614 · inserted 1614 · refused 0 · stored now 2651 · coverage VALIDATED n=2651 gaps=0 · MATCHES
+HOMEUSDT: served 568 closed days 2025-06-12 .. 2026-12-31 (forming day dropped: 1) · stored before 568 · would add 0 · inserted 0 · refused 0 · stored now 568 · coverage VALIDATED n=568 gaps=0 · MATCHES
+HYPEUSDT: served 99 closed days 2026-09-24 .. 2026-12-31 (forming day dropped: 1) · stored before 99 · would add 0 · inserted 0 · refused 0 · stored now 99 · coverage VALIDATED n=99 gaps=0 · MATCHES
+INITUSDT: served 617 closed days 2025-04-24 .. 2026-12-31 (forming day dropped: 1) · stored before 607 · would add 10 · inserted 10 · refused 0 · stored now 617 · coverage VALIDATED n=617 gaps=0 · MATCHES
+INJUSDT: served 2263 closed days 2020-10-21 .. 2026-12-31 (forming day dropped: 1) · stored before 1027 · would add 1236 · inserted 1236 · refused 0 · stored now 2263 · coverage VALIDATED n=2263 gaps=0 · MATCHES
+INTCBUSDT: served 192 closed days 2026-06-23 .. 2026-12-31 (forming day dropped: 1) · stored before 133 · would add 59 · inserted 59 · refused 0 · stored now 192 · coverage VALIDATED n=192 gaps=0 · MATCHES
+IOSTUSDT: served 2842 closed days 2019-03-22 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2773 · inserted 2773 · refused 0 · stored now 2842 · coverage VALIDATED n=2842 gaps=0 · MATCHES
+IOTXUSDT: served 2605 closed days 2019-11-14 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2536 · inserted 2536 · refused 0 · stored now 2605 · coverage VALIDATED n=2605 gaps=0 · MATCHES
+KAVAUSDT: served 2625 closed days 2019-10-25 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2556 · inserted 2556 · refused 0 · stored now 2625 · coverage VALIDATED n=2625 gaps=0 · MATCHES
+KITEUSDT: served 424 closed days 2025-11-03 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 355 · inserted 355 · refused 0 · stored now 424 · coverage VALIDATED n=424 gaps=0 · MATCHES
+KORUBUSDT: served 163 closed days 2026-07-22 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 94 · inserted 94 · refused 0 · stored now 163 · coverage VALIDATED n=163 gaps=0 · MATCHES
+LINKUSDT: served 2907 closed days 2019-01-16 .. 2026-12-31 (forming day dropped: 1) · stored before 1045 · would add 1862 · inserted 1862 · refused 0 · stored now 2907 · coverage VALIDATED n=2907 gaps=0 · MATCHES
+LSKUSDT: served 2521 closed days 2020-02-06 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2452 · inserted 2452 · refused 0 · stored now 2521 · coverage VALIDATED n=2521 gaps=0 · MATCHES
+LTCUSDT: served 3306 closed days 2017-12-13 .. 2026-12-31 (forming day dropped: 1) · stored before 1049 · would add 2257 · inserted 2256 · refused 1 · stored now 3305 · coverage GAPPED n=3305 gaps=1 · MATCHES · first refusals: ['candle integrity: close time 2018-02-08T00:28:16.812000+00:00 is not open + 1d at 2018-02-08T
+MANTRAUSDT: served 303 closed days 2026-03-04 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 234 · inserted 234 · refused 0 · stored now 303 · coverage VALIDATED n=303 gaps=0 · MATCHES
+MARSCOINUSDT: served 119 closed days 2026-09-04 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 50 · inserted 50 · refused 0 · stored now 119 · coverage VALIDATED n=119 gaps=0 · MATCHES
+MEMEUSDT: served 1155 closed days 2023-11-03 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 1086 · inserted 1086 · refused 0 · stored now 1155 · coverage VALIDATED n=1155 gaps=0 · MATCHES
+MIRAUSDT: served 462 closed days 2025-09-26 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 393 · inserted 393 · refused 0 · stored now 462 · coverage VALIDATED n=462 gaps=0 · MATCHES
+MMTUSDT: served 423 closed days 2025-11-04 .. 2026-12-31 (forming day dropped: 1) · stored before 388 · would add 35 · inserted 35 · refused 0 · stored now 423 · coverage VALIDATED n=423 gaps=0 · MATCHES
+MSTRBUSDT: served 192 closed days 2026-06-23 .. 2026-12-31 (forming day dropped: 1) · stored before 168 · would add 24 · inserted 24 · refused 0 · stored now 192 · coverage VALIDATED n=192 gaps=0 · MATCHES
+MUBUSDT: served 204 closed days 2026-06-11 .. 2026-12-31 (forming day dropped: 1) · stored before 175 · would add 29 · inserted 29 · refused 0 · stored now 204 · coverage VALIDATED n=204 gaps=0 · MATCHES
+NEARUSDT: served 2270 closed days 2020-10-14 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 1199 · inserted 1199 · refused 0 · stored now 2270 · coverage VALIDATED n=2270 gaps=0 · MATCHES
+NILUSDT: served 648 closed days 2025-03-24 .. 2026-12-31 (forming day dropped: 1) · stored before 583 · would add 65 · inserted 65 · refused 0 · stored now 648 · coverage VALIDATED n=648 gaps=0 · MATCHES
+NOTUSDT: served 960 closed days 2024-05-16 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 891 · inserted 891 · refused 0 · stored now 960 · coverage VALIDATED n=960 gaps=0 · MATCHES
+NVDABUSDT: served 204 closed days 2026-06-11 .. 2026-12-31 (forming day dropped: 1) · stored before 197 · would add 7 · inserted 7 · refused 0 · stored now 204 · coverage VALIDATED n=204 gaps=0 · MATCHES
+ONDOUSDT: served 630 closed days 2025-04-11 .. 2026-12-31 (forming day dropped: 1) · stored before 621 · would add 9 · inserted 9 · refused 0 · stored now 630 · coverage VALIDATED n=630 gaps=0 · MATCHES
+ONEUSDT: served 2771 closed days 2019-06-01 .. 2026-12-31 (forming day dropped: 1) · stored before 1003 · would add 1768 · inserted 1768 · refused 0 · stored now 2771 · coverage VALIDATED n=2771 gaps=0 · MATCHES
+PARTIUSDT: served 647 closed days 2025-03-25 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 578 · inserted 578 · refused 0 · stored now 647 · coverage VALIDATED n=647 gaps=0 · MATCHES
+PEPEUSDT: served 1337 closed days 2023-05-05 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 1268 · inserted 1268 · refused 0 · stored now 1337 · coverage VALIDATED n=1337 gaps=0 · MATCHES
+PORTALUSDT: served 1037 closed days 2024-02-29 .. 2026-12-31 (forming day dropped: 1) · stored before 999 · would add 38 · inserted 38 · refused 0 · stored now 1037 · coverage VALIDATED n=1037 gaps=0 · MATCHES
+PREDICTUSDT: served 21 closed days 2026-12-11 .. 2026-12-31 (forming day dropped: 1) · stored before 1 · would add 20 · inserted 20 · refused 0 · stored now 21 · coverage VALIDATED n=21 gaps=0 · MATCHES
+PROMUSDT: served 1386 closed days 2023-03-17 .. 2026-12-31 (forming day dropped: 1) · stored before 999 · would add 387 · inserted 387 · refused 0 · stored now 1386 · coverage VALIDATED n=1386 gaps=0 · MATCHES
+PUMPUSDT: served 477 closed days 2025-09-11 .. 2026-12-31 (forming day dropped: 1) · stored before 477 · would add 0 · inserted 0 · refused 0 · stored now 477 · coverage VALIDATED n=477 gaps=0 · MATCHES
+QNTUSDT: served 1982 closed days 2021-07-29 .. 2026-12-31 (forming day dropped: 1) · stored before 1004 · would add 978 · inserted 978 · refused 0 · stored now 1982 · coverage VALIDATED n=1982 gaps=0 · MATCHES
+QQQBUSDT: served 185 closed days 2026-06-30 .. 2026-12-31 (forming day dropped: 1) · stored before 144 · would add 41 · inserted 41 · refused 0 · stored now 185 · coverage VALIDATED n=185 gaps=0 · MATCHES
+RAREUSDT: served 1908 closed days 2021-10-11 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 1839 · inserted 1839 · refused 0 · stored now 1908 · coverage VALIDATED n=1908 gaps=0 · MATCHES
+REDUSDT: served 672 closed days 2025-02-28 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 603 · inserted 603 · refused 0 · stored now 672 · coverage VALIDATED n=672 gaps=0 · MATCHES
+RLUSDUSDT: served 344 closed days 2026-01-22 .. 2026-12-31 (forming day dropped: 1) · stored before 273 · would add 71 · inserted 71 · refused 0 · stored now 344 · coverage VALIDATED n=344 gaps=0 · MATCHES
+RWUSDUSDT: served 80 closed days 2026-10-13 .. 2026-12-31 (forming day dropped: 1) · stored before 65 · would add 15 · inserted 15 · refused 0 · stored now 80 · coverage VALIDATED n=80 gaps=0 · MATCHES
+SHELLUSDT: served 673 closed days 2025-02-27 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 604 · inserted 604 · refused 0 · stored now 673 · coverage VALIDATED n=673 gaps=0 · MATCHES
+SKHYBUSDT: served 172 closed days 2026-07-13 .. 2026-12-31 (forming day dropped: 1) · stored before 142 · would add 30 · inserted 30 · refused 0 · stored now 172 · coverage VALIDATED n=172 gaps=0 · MATCHES
+SKYUSDT: served 471 closed days 2025-09-17 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 402 · inserted 402 · refused 0 · stored now 471 · coverage VALIDATED n=471 gaps=0 · MATCHES
+SNDKBUSDT: served 204 closed days 2026-06-11 .. 2026-12-31 (forming day dropped: 1) · stored before 133 · would add 71 · inserted 71 · refused 0 · stored now 204 · coverage VALIDATED n=204 gaps=0 · MATCHES
+SOLUSDT: served 2334 closed days 2020-08-11 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 1263 · inserted 1263 · refused 0 · stored now 2334 · coverage VALIDATED n=2334 gaps=0 · MATCHES
+SOPHUSDT: served 583 closed days 2025-05-28 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 514 · inserted 514 · refused 0 · stored now 583 · coverage VALIDATED n=583 gaps=0 · MATCHES
+SOXLBUSDT: served 178 closed days 2026-07-07 .. 2026-12-31 (forming day dropped: 1) · stored before 107 · would add 71 · inserted 71 · refused 0 · stored now 178 · coverage VALIDATED n=178 gaps=0 · MATCHES
+SOXSBUSDT: served 156 closed days 2026-07-29 .. 2026-12-31 (forming day dropped: 1) · stored before 122 · would add 34 · inserted 34 · refused 0 · stored now 156 · coverage VALIDATED n=156 gaps=0 · MATCHES
+SPCXBUSDT: served 203 closed days 2026-06-12 .. 2026-12-31 (forming day dropped: 1) · stored before 132 · would add 71 · inserted 71 · refused 0 · stored now 203 · coverage VALIDATED n=203 gaps=0 · MATCHES
+STRKUSDT: served 1046 closed days 2024-02-20 .. 2026-12-31 (forming day dropped: 1) · stored before 1046 · would add 0 · inserted 0 · refused 0 · stored now 1046 · coverage VALIDATED n=1046 gaps=0 · MATCHES
+SUIUSDT: served 1339 closed days 2023-05-03 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 268 · inserted 268 · refused 0 · stored now 1339 · coverage VALIDATED n=1339 gaps=0 · MATCHES
+TAOUSDT: served 995 closed days 2024-04-11 .. 2026-12-31 (forming day dropped: 1) · stored before 995 · would add 0 · inserted 0 · refused 0 · stored now 995 · coverage VALIDATED n=995 gaps=0 · MATCHES
+TRUMPUSDT: served 712 closed days 2025-01-19 .. 2026-12-31 (forming day dropped: 1) · stored before 656 · would add 56 · inserted 56 · refused 0 · stored now 712 · coverage VALIDATED n=712 gaps=0 · MATCHES
+TRXUSDT: served 3126 closed days 2018-06-11 .. 2026-12-31 (forming day dropped: 1) · stored before 1063 · would add 2063 · inserted 2063 · refused 0 · stored now 3126 · coverage VALIDATED n=3126 gaps=0 · MATCHES
+UNIUSDT: served 2297 closed days 2020-09-17 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 1226 · inserted 1226 · refused 0 · stored now 2297 · coverage VALIDATED n=2297 gaps=0 · MATCHES
+USD1USDT: served 589 closed days 2025-05-22 .. 2026-12-31 (forming day dropped: 1) · stored before 518 · would add 71 · inserted 71 · refused 0 · stored now 589 · coverage VALIDATED n=589 gaps=0 · MATCHES
+UUSDT: served 353 closed days 2026-01-13 .. 2026-12-31 (forming day dropped: 1) · stored before 353 · would add 0 · inserted 0 · refused 0 · stored now 353 · coverage VALIDATED n=353 gaps=0 · MATCHES
+WINUSDT: served 2710 closed days 2019-08-01 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 2641 · inserted 2641 · refused 0 · stored now 2710 · coverage VALIDATED n=2710 gaps=0 · MATCHES
+WLDUSDT: served 1257 closed days 2023-07-24 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 186 · inserted 186 · refused 0 · stored now 1257 · coverage VALIDATED n=1257 gaps=0 · MATCHES
+WLFIUSDT: served 487 closed days 2025-09-01 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 418 · inserted 418 · refused 0 · stored now 487 · coverage VALIDATED n=487 gaps=0 · MATCHES
+XAUTUSDT: served 281 closed days 2026-03-26 .. 2026-12-31 (forming day dropped: 1) · stored before 260 · would add 21 · inserted 21 · refused 0 · stored now 281 · coverage VALIDATED n=281 gaps=0 · MATCHES
+XLMUSDT: served 3137 closed days 2018-05-31 .. 2026-12-31 (forming day dropped: 1) · stored before 999 · would add 2138 · inserted 2138 · refused 0 · stored now 3137 · coverage VALIDATED n=3137 gaps=0 · MATCHES
+XPLUSDT: served 463 closed days 2025-09-25 .. 2026-12-31 (forming day dropped: 1) · stored before 437 · would add 26 · inserted 26 · refused 0 · stored now 463 · coverage VALIDATED n=463 gaps=0 · MATCHES
+XRPUSDT: served 3164 closed days 2018-05-04 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 2093 · inserted 2093 · refused 0 · stored now 3164 · coverage VALIDATED n=3164 gaps=0 · MATCHES
+ZECUSDT: served 2843 closed days 2019-03-21 .. 2026-12-31 (forming day dropped: 1) · stored before 1071 · would add 1772 · inserted 1772 · refused 0 · stored now 2843 · coverage VALIDATED n=2843 gaps=0 · MATCHES
+ZROUSDT: served 925 closed days 2024-06-20 .. 2026-12-31 (forming day dropped: 1) · stored before 69 · would add 856 · inserted 856 · refused 0 · stored now 925 · coverage VALIDATED n=925 gaps=0 · MATCHES
+pairs answered: 105   FAILED: 0   days inserted in all: 86409   refused in all: 4   lines that DO NOT MATCH: 0   coverage GAPPED: 4   VALIDATED: 101
+2027-01-01 15:39:33 UTC
+== H2 done ==
+```
+
+Read back: 105 pairs answered, 0 FAILED, 86,409 days inserted (86,413 less the 4 refused), 0 lines that do not match,
+coverage GAPPED for BNBUSDT, BTCUSDT, ETHUSDT and LTCUSDT (the candle of 2018-02-08) and VALIDATED for 101. Two minutes.
+What the older `/crypto-hunter/investment` page shows after it: NOT SEEN.
+
+## BLOCK U33 — Linux box, update to 5.322 (WRITTEN AND TRIED 2027-01-01 16:13 UTC; NOT HANDED)
+
+It is handed only after his word "merge" for 5.322 AND a fresh S0 paste read back (LIVE BEFORE COMMAND). It is U32 with
+the version moved, two files checked after the pull, and one more read-only part: the card of an EXAMPLE plan worked out
+on the box (not saved, not sent) and the Telegram line. **It restarts app and sweeper together. It makes no table and
+no column, touches no row, saves no plan and sends no message.** What it hides: the check's output is cut at 560
+characters a line and 34 lines; the build's own output is shown whole.
+
+```
+cd /srv/brotherbot && echo "== U33: update the box to 5.322 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed; NO table and NO column is made; NO row is touched; NO file for the Windows box changes; new: on /investment the CARD of a plan, entry, SL, TP, duration, and its message to your own Telegram when YOU save a plan; THIS BLOCK SAVES NO PLAN AND SENDS NO MESSAGE) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.321" ] || [ "$v" = "5.322" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.322"' app/version.py && [ -f investplan/card.py ] && [ -f app/services/investplan_message.py ] && grep -qF 'COPY investplan ./investplan' Dockerfile && grep -qF 'pip install --no-cache-dir --require-hashes -r requirements.lock' Dockerfile && echo "requirements.lock: $(grep -c '==' requirements.lock) packages at one version each; the image installs these and no other" && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Investment Plan: its tables, what it reads on this box, the card of an example plan (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom datetime import datetime, timedelta, timezone\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("ip_"))\nprint("  tables:", len(names), "of 2 |", " ".join(names) if names else "NONE")\nfrom investplan import adapters, card, page, rules\nfrom app.models.platform import TELEGRAM_EVENTS, TelegramSettings\nfrom investplan.models import IpPlan, IpPlanRevision\nfrom app.services.tt import core\nprint("  rules:", rules.RULES_VERSION, rules.RULES_HASH[:12], "(ip-v2 = the rules with the target)")\ndb = SessionLocal()\ntry:\n    print("  rows: plans", db.query(func.count(IpPlan.id)).scalar(), "| revisions", db.query(func.count(IpPlanRevision.id)).scalar(), "(an update writes none; rows appear only when a plan is saved on the page)")\n    f = core.flags(db)\n    print("  Trading Terminal switches, not changed by an update: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF")\n    now = datetime.now(timezone.utc)\n    for m, want in (("CRYPTO", "BTCUSDT"), ("STOCK", "AAPL"), ("MT5", "XAUUSD")):\n        try:\n            ch = adapters.choices(db, m)\n            if not ch:\n                print("  " + m + ": 0 assets with a stored daily bar: the page will say NOT USABLE for this market")\n                continue\n            sym = want if want in ch else ch[0]\n            r = page.research(db, m, sym, 30, now)\n            q = r["quality"]\n            bad = [c["label"] + " = " + c["grade"] for c in q["checks"] if c["grade"] != "GOOD"]\n            t = r.get("table") or {}\n            a = t.get("all") or {}\n            print("  " + m + ":", len(ch), "assets listed (the list stops at 400) | read", sym, "from", r["source"], "| grade", q["grade"], "| not GOOD:", "; ".join(bad)[:200] if bad else "none", "| independent 30-day windows:", a.get("n", "no table"), a.get("label", ""))\n        except Exception as e:\n            print("  " + m + ": FAILED", type(e).__name__, str(e)[:160])\n    try:\n        r = page.research(db, "CRYPTO", "BTCUSDT", 30, now)\n        if r["quality"]["grade"] == "NOT USABLE" or not r.get("position"):\n            print("  the card of an EXAMPLE plan: BTCUSDT reads NOT USABLE on this box, so no card is made")\n        else:\n            p, err = page.preview(r, 1000, 5, 3, round(r["position"]["last_close"] * 0.8, 2))\n            if p is None:\n                print("  the card of an EXAMPLE plan: no plan:", err)\n            else:\n                print("  the card of an EXAMPLE plan (BTCUSDT, 30 days, amount 1000, loss 5 %, 3 steps, wrong below 80 % of the last close, data", r["quality"]["grade"] + "; worked out here, NOT saved, NOT sent):")\n                for k, v in card.lines(page.card_of(p, symbol="BTCUSDT", market="CRYPTO", hold_days=30, made=now, review_at=now + timedelta(days=30), grade=r["quality"]["grade"])):\n                    print("    " + k + ": " + v)\n    except Exception as e:\n        print("  the card of an EXAMPLE plan: FAILED", type(e).__name__, str(e)[:160])\n    try:\n        print("  Telegram: the switch investment_plan is", "in the list" if "investment_plan" in TELEGRAM_EVENTS else "MISSING", "| users with a verified bot of their own:", db.query(func.count(TelegramSettings.id)).filter(TelegramSettings.verified.is_(True)).scalar(), "| card messages recorded (rows of kind SEND):", db.query(func.count(IpPlanRevision.id)).filter(IpPlanRevision.kind == "SEND").scalar(), "| this block sends none")\n    except Exception as e:\n        print("  Telegram: FAILED", type(e).__name__, str(e)[:160])\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/investment", "/crypto-hunter/investment", "/trading-terminal", "/readyz"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there; /readyz 200 = the app says it is ready):", " | ".join(out))\nimport fastapi, starlette\nfrom importlib import metadata\nlock, err = {}, ""\ntry:\n    for l in open("/srv/brotherbot/requirements.lock", encoding="utf-8"):\n        if "==" in l and l[:1].isalnum():\n            n, v = l.split()[0].split("==")\n            lock[n] = v\nexcept Exception as e:\n    err = type(e).__name__\nbad = []\nfor n, v in sorted(lock.items()):\n    try:\n        h = metadata.version(n)\n    except Exception:\n        h = "NOT INSTALLED"\n    if h != v:\n        bad.append(n + " " + h + " (lock " + v + ")")\nprint("  packages of this build against requirements.lock:", ("the lock could not be read: " + err) if not lock else str(len(lock) - len(bad)) + " of " + str(len(lock)) + " equal", "| differ: " + ", ".join(bad)[:260] if bad else "| none differs" if lock else "", "| running: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-560 | tail -n 34 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U33 done ==" ; }
+```
+
+Tried on the stand-in box (a real checkout of this branch, a real app on 127.0.0.1:8000 over sqlite, a made-up `docker`
+that copies what the Dockerfile copies; Binance's real BTCUSDT days, MADE-UP stock and MetaTrader rows for the stand-in
+only), on commit `84d50c2`:
+- from 5.321: exit 0, app and sweeper 5.322, and this tail (lines cut at 400 characters here):
+
+```
+app 5.322  sweeper 5.322  head 84d50c2
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 2 days
+db  Up 2 days (healthy)
+redis  Up 2 days
+stockhunter  Up 2 days
+sweeper  Up 4 minutes
+-- 2 the Investment Plan: its tables, what it reads on this box, the card of an example plan (READ-ONLY) --
+  tables: 2 of 2 | ip_plan_revisions ip_plans
+  rules: ip-v2 9c5bbc2571da (ip-v2 = the rules with the target)
+  rows: plans 0 | revisions 0 (an update writes none; rows appear only when a plan is saved on the page)
+  Trading Terminal switches, not changed by an update: trading_terminal OFF | trading_terminal_execution OFF
+  CRYPTO: 1 assets listed (the list stops at 400) | read BTCUSDT from binance | grade GOOD | not GOOD: none | independent 30-day windows: 114 JUDGEABLE
+  STOCK: 1 assets listed (the list stops at 400) | read AAPL from standin | grade THIN | not GOOD: Last closed daily bar = THIN | independent 30-day windows: 50 EARLY
+  MT5: 1 assets listed (the list stops at 400) | read XAUUSD from mt5:52834417 | grade GOOD | not GOOD: Liquidity (median money a day, newest 30 bars) = NOT MEASURED | independent 30-day windows: 51 EARLY
+  the card of an EXAMPLE plan (BTCUSDT, 30 days, amount 1000, loss 5 %, 3 steps, wrong below 80 % of the last close, data GOOD; worked out here, NOT saved, NOT sent):
+    ENTRY: step 1 at 49,382.95 (144.81) · step 2 at 44,938.484 (144.81) · step 3 at 40,494.019 (144.81) — 434.44 of 1,000.00 if every step fills; step 1 is at the close the plan was sized on
+    SL: 39,506.36 — the plan is wrong at a daily CLOSE under it; loss there with every step filled about 50.00 (5.00 % of the amount), larger on a gap
+    TP: 55,334.356 (+12.1 %) — from this asset's own history: in 57 of 114 independent windows of 30 days the price rose at least this far (JUDGEABLE); not a forecast. Gain there with step 1 only 17.45, with every step filled 104.03; gain to loss with every step filled 2.08 to 1
+    DURATION: 30 days — review on 2027-01-31
+  Telegram: the switch investment_plan is in the list | users with a verified bot of their own: 0 | card messages recorded (rows of kind SEND): 0 | this block sends none
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there; /readyz 200 = the app says it is ready): /investment 302 | /crypto-hunter/investment 302 | /trading-terminal 302 | /readyz 200
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 60G free of 252G, 15% used
+== U33 done ==
+Terminated
+```
+
+- a second run, from 5.322: exit 0, the same tail.
+- from 5.320: exit 1 after the line "running app 5.320", nothing pulled, nothing built, nothing started.
+The stand-in proves the block's own logic. It does not prove the box: the container lines, the switches, the counts and
+the disk are the stand-in's.
+

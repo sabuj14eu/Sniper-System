@@ -1,11 +1,11 @@
-# INVESTMENT PLAN — `/investment` (5.321)
+# INVESTMENT PLAN — `/investment` (5.321; the card and its message 5.322)
 
 Built 1 Jan 2027 on Shyam's order: "Make something that i can trade crypto and stock also with confidently", then
 "Keep weekly, Monthly or even if possible flaxible time. but better quality sir.", then "Also you can collect data
 from mt5 icmarket eu from windows if need. Think better and approved for you all no need to ask sir."
 
 The design and its reasons: `docs/superpowers/specs/2027-01-01-investment-plan-design.md`. The rules as numbers:
-`investplan/rules.py` (version `ip-v1`; the page prints the fingerprint of the rules it ran on). This page is what
+`investplan/rules.py` (version `ip-v2` since 5.322, `ip-v1` before; the page prints the fingerprint of the rules it ran on). This page is what
 a window reads before it changes any of it.
 
 ## 1. What it is, in one paragraph
@@ -14,7 +14,8 @@ One page for holding an asset for weeks to months: crypto (Binance spot), US sto
 bars from MetaTrader. It is **research support**. It reads stored CLOSED daily bars, describes where the price
 stands in its own history, counts what that history did over the holding time he picked, and does the arithmetic
 of a buying plan from HIS numbers. It sends no order, emits no signal, ranks nothing, and says nowhere that a
-price has turned: no code can know that. He places every order himself. "Better quality" was built as **fewer
+price has turned: no code can know that. He places every order himself. Since 5.322 a plan is also laid out as a
+CARD (entry, SL, TP, duration) and the card of a saved plan is sent to its owner's own Telegram (section 8). "Better quality" was built as **fewer
 claims on checked data with the evidence counted**, not as more signals.
 
 ## 2. What the page prints, top to bottom
@@ -134,4 +135,61 @@ merge `672afbd`, after both of GitHub's `test` runs on its head ended in success
 - So on 1 Jan 2027 nothing that was read is GOOD, and the page says so in its first section. More crypto history
   is the tool of section 5, on his word. More stock or MetaTrader history: not built, not proposed before a D1 paste.
 - NOT SEEN: the page in his browser; a saved plan; block D1 (never pasted); which stock bars are old and by how much.
+- **The full Binance daily history is in (his H2 paste, 1 Jan 2027, 15:37 to 15:39 UTC; word for word in the blocks
+  file).** 105 pairs answered, 0 failed; 86,409 closed days inserted; 4 refused (the candle of 2018-02-08 of BNBUSDT,
+  BTCUSDT, ETHUSDT and LTCUSDT, which closes at 00:28); every line MATCHES; coverage VALIDATED for 101 pairs and GAPPED
+  for those 4. Before it many pairs held 69 daily candles (the dry run H1, 15:29 UTC). The page on the box after it:
+  NOT SEEN. A pair younger than a year still reads NOT USABLE (HYPEUSDT: 99 days), which is the truth about it.
+
+## 8. The card and its message (5.322)
+
+His word, 1 Jan 2027: "when he did got confirmation then should make card entry, sl, tp duration time maybe. also send
+this invetment entry to Telegram massage sir. super intelegent system sir", then "Do erything best from your side sir".
+Read as: lay the plan out as a card, and send the card of a saved plan to his Telegram. NOT read as a system that
+picks assets by itself and sends entries: that was said to him before building, and by the QUANT LAB LAW it needs
+out-of-sample proof first. The design: `docs/superpowers/specs/2027-01-01-investment-card-design.md`.
+
+- **ENTRY** — the buying steps of the plan, unchanged. **SL** — his wrong-below price; the card says it is a daily
+  CLOSE under it, not a resting stop, and that a gap loses more. **DURATION** — his holding time and the review day.
+- **TP** — one of two, and the card says which:
+  - from history: the largest rise that at least half of the independent windows of that holding time reached INSIDE
+    the window (`RULES["target_reach_share"]`, 0.5), above the last close. It is a rise that happened, picked by
+    count, and the card prints the count ("in 57 of 114 independent windows"). Only with 20 windows or more, and only
+    when that rise is above the starting close; otherwise the card reads **TP: NOT KNOWN** with the reason of the
+    two that applies, and no number is made up.
+  - his own: a price he types. The card then says in how many of the windows history rose that far; with fewer than
+    20 windows it says they are too few and prints no share. A price above 1000 times the last close is refused.
+  A target is a count of the past, not a forecast. The gain at the target is printed twice: with step 1 only (the
+  price rises without falling first) and with every step filled.
+- **TARGET REACHED** — a saved plan with a target is read against later bars like the wrong-below price: the first
+  daily HIGH at or above it (for the bar forming when the plan was made: its close). A day that reaches the target
+  AND closes under the wrong-below price reads PROVEN WRONG: a daily bar does not say which came first.
+- **The message** — `app/services/investplan_message.py`, the one file of this module that may reach the platform's
+  sender (`notify.notify_user`: ONE user id, that user's own verified bot, his own chat). Saving a plan saves it
+  FIRST, then sends; what came back is an append-only row of the plan (kind `SEND`: sent, skipped or failed with the
+  reason) and an audit row `investplan.message`. "sent" is the Bot API's answer for that message. A sender that
+  fails or raises does not undo the plan. The user can switch this message off on the Telegram page
+  (`investment_plan`), and can send a card again from the saved plan: not inside one minute of the last one, and a
+  card sent again carries the time and what the plan reads that day (OPEN, DUE, PROVEN WRONG, TARGET REACHED, NOT
+  KNOWN), because it is the plan as first made. No answer from the Bot API (a timeout) reads **NOT CONFIRMED — it may
+  have arrived**, never "not sent". The Bot API call is a blocking call of up to tens of seconds: both handlers hand
+  it to the thread pool, so a slow Telegram does not stop the other requests of that worker.
+- A plan saved under 5.321 has no target: its card reads "TP: none — this plan was saved before targets existed".
+- It is a note to the person who made the plan about his own numbers. It is not a signal: nothing reads it, and no
+  account, lane, executor or other user receives anything.
+- NOT built: a message when a saved plan turns DUE, PROVEN WRONG or TARGET REACHED. The state is worked out when the
+  page is opened; a message at that moment needs a job in the sweeper, and the sweeper is not touched without his word.
+- The rules are `ip-v2`. A plan saved under `ip-v1` has no target and is read exactly as before.
+- No schema change: the target and the card live in the JSON of the plan's first row, and `SEND` is a new value of
+  the existing `kind` column.
+- Tried 1 Jan 2027 in the sandbox on Binance's real daily history: BTCUSDT one week, TP +4.9 % (245 of 489 windows,
+  JUDGEABLE); one month, TP +12.1 % (57 of 114, JUDGEABLE); three months with his own target +41.7 % (38 windows,
+  EARLY); one year: TP NOT KNOWN (9 windows). On the box: NOT SEEN.
+- The update block is U33 in `docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`: written and tried on the stand-in, NOT handed
+  (it waits for his "merge" and a fresh S0).
+- An independent review of the change (1 Jan 2027, a second reader with no part in writing it): no critical fault,
+  five important ones — the Bot API call on the worker's event loop; a false reason on the card of a 5.321 plan; no
+  plan possible on a history that did not rise; a card sent again that read as fresh; two rows able to take one
+  number — each fixed with a test that failed first (`tests/test_investplan_card_5322.py`, its last section).
+  Its check of the judgement: 20,000 random cases without a target against the 5.321 code, 0 differences.
 

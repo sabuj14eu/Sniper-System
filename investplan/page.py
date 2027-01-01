@@ -9,7 +9,7 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
-from investplan import adapters, history, judge as judge_mod, plan as plan_mod, quality
+from investplan import adapters, card as card_mod, history, judge as judge_mod, plan as plan_mod, quality
 from investplan.models import IpPlan, IpPlanRevision
 from investplan.rules import HOLD_PRESETS, HOLD_WORDS, LABEL_WORDS, MARKET_WORDS, MARKETS, RULES, RULES_HASH, RULES_VERSION
 
@@ -43,16 +43,47 @@ def research(db: Session, market: str, symbol: str, hold_days: int, now: datetim
     out["table"] = history.table(s.hist_bars, hold_days, today_state=today)
     out["table"]["state_words"] = history.state_words(today)
     out["choices"] = plan_mod.wrong_below_choices(s.bars, hold_days)
+    out["rises"] = out["table"]["target"].pop("rises")            # for a target the user types; not part of what is saved
     return out
 
 
-def preview(res: dict, amount, loss_pct, steps, wrong_below) -> tuple[dict | None, str | None]:
+def target_for(res: dict, typed) -> dict | None:
+    """The target of a plan: the user's own price when he typed one, else the one history gives, else none (NOT KNOWN)."""
+    t = (res.get("table") or {}).get("target") or {}
+    if str(typed or "").strip():
+        try:
+            price = float(typed)
+            share = history.reach_share(res.get("rises") or [], price / res["position"]["last_close"] - 1)
+        except (TypeError, ValueError, ZeroDivisionError):
+            price, share = typed, None                            # plan.build says why it is not a price
+        return {"price": price, "source": "YOURS", "reach_share": share, "n": t.get("n"), "label": t.get("label")}
+    if t.get("pct") is None:
+        return None
+    return {"price": res["position"]["last_close"] * (1 + t["pct"]), "source": "HISTORY", "reach_share": t["reached"] / t["n"], "n": t["n"], "label": t["label"]}
+
+
+def last_card_age_s(db: Session, plan_id: int, now: datetime) -> float | None:
+    """Seconds since this plan's card was last sent (its newest row of kind SEND); None when it never was."""
+    row = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == plan_id, IpPlanRevision.kind == "SEND").order_by(IpPlanRevision.seq.desc()).first()
+    return None if row is None else (adapters.aware(now) - adapters.aware(row.created_at)).total_seconds()
+
+
+def card_of(steps: dict, *, symbol: str, market: str, hold_days: int, made: datetime, review_at: datetime, grade: str, state_line: str = "") -> dict:
+    return card_mod.build(steps, symbol=symbol, market_words=MARKET_WORDS.get(market, market), hold_days=hold_days, made=adapters.aware(made),
+                          review_at=adapters.aware(review_at), grade=grade, state_line=state_line)
+
+
+def preview(res: dict, amount, loss_pct, steps, wrong_below, target="") -> tuple[dict | None, str | None]:
     """The plan for the user's numbers on this research, or the sentence that says why there is none."""
     if res["quality"]["stop"] or not res.get("position"):
         return None, "NOT USABLE data — no plan is built on it"
     worst = (res["table"].get("worst_any") or {}).get("fall") if res.get("table") else None     # from EVERY start day, not the grid's own
     try:
-        return plan_mod.build(res["position"]["last_close"], amount, loss_pct, steps, wrong_below, res["cost_pct"], worst_fall=worst), None
+        out = plan_mod.build(res["position"]["last_close"], amount, loss_pct, steps, wrong_below, res["cost_pct"], worst_fall=worst,
+                             target=target_for(res, target))
+        if out["target"] is None:
+            out["target_why"] = ((res.get("table") or {}).get("target") or {}).get("why") or ""        # why history gives none: the card says it
+        return out, None
     except plan_mod.PlanError as exc:
         return None, str(exc)
 
@@ -74,7 +105,9 @@ def judge_plan(db: Session, p: IpPlan, first: IpPlanRevision, now: datetime, cac
     s, fresh = _series_and_fresh(db, p.market, p.symbol, now, cache)
     made = adapters.aware(p.created_at)
     due = adapters.aware(now) >= adapters.aware(p.review_at)
-    return judge_mod.judge(first.steps["steps"], first.steps["wrong_below"], made, adapters.market_day(p.market, made), due, s.bars, fresh)
+    tp = (first.steps.get("target") or {}).get("price")             # a plan saved before 5.322 has none
+    return judge_mod.judge(first.steps["steps"], first.steps["wrong_below"], made, adapters.market_day(p.market, made), due, s.bars, fresh,
+                           target=float(tp) if tp is not None else None)
 
 
 def saved_plans(db: Session, user_id: int, now: datetime, limit: int = 50) -> list[dict]:
@@ -86,7 +119,8 @@ def saved_plans(db: Session, user_id: int, now: datetime, limit: int = 50) -> li
         revs = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id).order_by(IpPlanRevision.seq).all()
         first = revs[0] if revs else None
         row = {"id": p.id, "market": p.market, "market_words": MARKET_WORDS.get(p.market, p.market), "symbol": p.symbol, "hold_days": p.hold_days,
-               "created_at": p.created_at, "review_at": p.review_at, "state": p.state, "revisions": revs, "first": first, "judgement": None, "judge_error": None}
+               "created_at": p.created_at, "review_at": p.review_at, "state": p.state, "revisions": revs, "first": first, "judgement": None, "judge_error": None, "card": None,
+               "sent": next((r.judgement for r in reversed(revs) if r.kind == "SEND"), None)}
         try:
             if first is None:
                 raise ValueError("the plan has no first revision")
@@ -94,6 +128,8 @@ def saved_plans(db: Session, user_id: int, now: datetime, limit: int = 50) -> li
                 float(st["price"]), float(st["money"]), float(st["units"]), int(st["n"])
             float(first.inputs["amount"]), float(first.inputs["loss_pct"]), float(first.inputs["wrong_below"])
             row["judgement"] = judge_plan(db, p, first, now, cache)
+            row["card"] = card_mod.lines(card_of(first.steps, symbol=p.symbol, market=p.market, hold_days=p.hold_days, made=adapters.aware(p.created_at),
+                                                 review_at=adapters.aware(p.review_at), grade=first.data_grade))
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             row["judge_error"] = f"this plan cannot be judged: its stored row is not readable ({type(exc).__name__})"
         out.append(row)

@@ -77,8 +77,9 @@ yet: to trade from SignalMesh on his REAL account too, and a menu of strategies 
 - `agents/terminal_bridge/` — the Trading Terminal's execution service for the
   Windows box (5.306; the one exception to Rule 1, see above). Not installed
   anywhere until Shyam says so.
-- `investplan/` — the Investment Plan page `/investment` (5.321): research support over stored daily bars,
-  sends nothing. Read `docs/INVESTMENT_PLAN.md` first.
+- `investplan/` — the Investment Plan page `/investment` (5.321): research support over stored daily bars. It sends no
+  order; since 5.322 the card of a user's OWN saved plan goes to that user's own Telegram, from one file
+  (`app/services/investplan_message.py`). Read `docs/INVESTMENT_PLAN.md` first.
 - `cryptohunter/`, `stockhunter/`, `turning_point/` — separate containers /
   studies with their own images. `pine/` — the TradingView sensor (see below).
 - `scripts/seed.py` — seed plans, symbols, demo admin + demo data. It REFUSES

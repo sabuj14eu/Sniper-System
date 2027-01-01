@@ -18,6 +18,7 @@ TELEGRAM_EVENTS = [
     "session_cards",      # v5.102 — the session's 1–3 pending-order cards (append-only)
     "sensor_watch",       # v5.257 — WATCH ONLY: a new MT5 sensor EA signal, traded by nobody here (append-only)
     "early_move",         # v5.289 — Asset Radar: an asset entered PREPARING / BREAKOUT WATCH / MOVING (append-only)
+    "investment_plan",    # v5.322 — the card of the user's OWN saved Investment Plan (entry, SL, TP, duration); not a signal (append-only)
 ]
 
 NOTIFICATION_TYPES = [
