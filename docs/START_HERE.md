@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.321
-Last checked: 2027-01-01 13:10 UTC. Box 5.320 (U31, 1 Jan 2027); 5.321 (docs/INVESTMENT_PLAN.md) NOT on the box. FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2027-01-01_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
+Last checked: 2027-01-01 14:48 UTC. Box 5.321 (U32, 1 Jan 2027; docs/INVESTMENT_PLAN.md section 7). FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2027-01-01_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -81,8 +81,8 @@ and you correct this page in the same commit.
 
 ## 4. The state when this page was last checked (fact · who saw it, when)
 
-- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.320, head
-  `82a8d60`, Traceback 0 and 0 · his U31 paste, 1 Jan 2027 about 00:50 UTC. The image installs `requirements.lock`
+- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.321, head
+  `672afbd`, Traceback 0 and 0 · his U32 paste, 1 Jan 2027 about 14:45 UTC. The image installs `requirements.lock`
   (`40 of 40 equal`). cryptohunter and stockhunter: running, their versions NOT READ since 17 Dec.
 - **app and sweeper are restarted TOGETHER on every update, also when no sweeper code changed.** U3 of 19 Dec
   restarted `app` only: three days on two versions. `tests/test_update_blocks_5293.py` refuses such a block.
