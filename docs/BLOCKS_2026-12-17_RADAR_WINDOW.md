@@ -6861,3 +6861,16 @@ Answered:
   account through the new form), then decide by what was seen.
 - The advice for 2027 was taken from his own record (the evidence lines of the system's constitution), said as HIS
   measured numbers of their dates, not measured again today, and with no promise of profit.
+
+## HIS WORDS "have one big jobs that is investment plan so can you solve that or new window" (filed 2027-01-01 11:38 UTC)
+
+Word for word: "have one big jobs that is investment plan so can you solve that or new window". Before it, also on 1
+Jan: "New account connect only done no need again Execution services (bridges) create is it? last time you end tt
+bridges in vps it also no problem is it". Answered to the second: yes to both (one service serves many accounts and
+makes each account's MetaTrader folder from the template by itself, read in `tt_bridge.py`; the task he ended was
+started again by W-TT24, his own paste); whether the service runs at this minute: NOT SEEN.
+
+Answered to the first: a NEW WINDOW is advised. This window is long and was already summarised once; the investment
+page belongs to Crypto Hunter, with its own handoff; and what he wants in the plan is NOT KNOWN and must be asked
+before anything is designed. `docs/HANDOFF_2027-01-01_WINDOW.md` was written for that window and
+`docs/START_HERE.md` points to it. Nothing was built.
