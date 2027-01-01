@@ -186,10 +186,13 @@ Windows and independence:
   `20 to 99 EARLY — not enough to judge`, `≥ 100 JUDGEABLE`.
 - The "state like today's" row is the SUBSET of that grid whose starting day was in today's state. Its n is
   smaller, and that is the point (a split sample is a smaller sample).
-- The difference "state row minus all row" (median return): resample the grid's windows with replacement
-  (2000 times, fixed seed, the window is the block), recompute both medians each time, take the 2.5th and
-  97.5th percentile of the difference. Written inside `investplan/`; nothing is imported from the hunters. If
-  the interval holds 0, or the state row is LUCK, the page prints **CANNOT SEPARATE**. It never prints "edge".
+- The difference is "windows like today's MINUS THE OTHER windows" (median return), not minus all windows
+  (corrected during the build: a subset compared with its own superset hides a real difference once the
+  subset is a large share of it). Resample the grid's windows with replacement (2000 times, fixed seed, the
+  window is the block), recompute both medians each time, take the 2.5th and 97.5th percentile of the
+  difference. Written inside `investplan/`; nothing is imported from the hunters. If the interval holds 0, or
+  EITHER group is LUCK (under 20 windows), the page prints **CANNOT SEPARATE**. Otherwise it prints DIFFERENT
+  with the interval. It never prints "edge".
 - Every table carries: "a description of this asset's own past over the stored history; the buckets were fixed
   before looking; stocks: survivorship — a name that was delisted is not here".
 
