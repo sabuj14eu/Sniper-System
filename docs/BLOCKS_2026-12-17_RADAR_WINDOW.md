@@ -6754,3 +6754,47 @@ After the corrected test was pushed (`def468b`), GitHub's own run on it ended in
 `claude/quirky-davinci-8wvfxd`. Read back from the branch: `VERSION = "5.320"`; the merged tree equals the tested one.
 It carries 5.319 (connect form), 5.320 (MetaTrader's ZigZag), the corrected test and the records.
 **The box still runs 5.318.** Block S0 was handed to him; U31 is handed only after his S0 paste has been read.
+
+## HIS S0 PASTE OF 1 JAN 2027, 00:42 UTC, READ BACK; U31 HANDED (filed 2027-01-01 00:43 UTC)
+
+Word for word:
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2027-01-01 00:42:10 UTC
+branch claude/quirky-davinci-8wvfxd  head 073d418
+app 5.318  sweeper 5.318
+-- 1 the containers --
+app  Up 2 hours (healthy)
+cryptohunter  Up 36 hours
+db  Up 36 hours (healthy)
+redis  Up 36 hours
+stockhunter  Up 36 hours
+sweeper  Up 2 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 01-01 00:41 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+candle_freshness · RED · 01-01 00:41 UTC · no 15m candles: GER40 5h · retired: US10Y (retired 2026-08-27 20:58 UTC)
+mt5_outside_witness · RED · 01-01 00:41 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 3 of 310 series differ · 310 series (307 MATCH, 3 DIFFERENCES, 0 NOT COMPARED), 264456 bars compared, 264453 identical, MISSING
+watcher rows: 20   GREEN 17   newest run 01-01 00:41 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-31 02:21 | 52834417 | 310 | 3 | 264456 | 0 | 0 | 3 | 0 | AGREE
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261231-2222.dump  bytes 1430581997  ok True  finished 2026-12-31T22:41:55Z  reason
+off-server receipt: file brotherbot-20261231-2222.dump  host VMI3230873  at 2026-12-31T23:20:13Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 106G free of 193G, 46% used
+== S0 done ==
+```
+
+Read back: the branch U31 asks for, head `073d418` (the merge of 247; the pull will bring `82a8d60`), app and sweeper
+5.318 (a version U31 accepts), every container Up, the same three rows not GREEN as at 23:21, the backup of 31 Dec ok
+with its off-server copy, Traceback 0 / 0, disk 106G free. The nightly backup starts at 22:22 UTC: 00:42 is far from
+it. "GER40 5h" reads 5 h at every paste since 09:18 on 31 Dec: the watcher's own words, not understood; NOT KNOWN why.
+
+U31 was handed word for word from the filed line (8,338 characters, one line; the filed line, the copy in the merged
+branch and the file tried on the stand-in are equal).
