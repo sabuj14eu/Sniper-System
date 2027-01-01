@@ -185,6 +185,8 @@ out-of-sample proof first. The design: `docs/superpowers/specs/2027-01-01-invest
 - Tried 1 Jan 2027 in the sandbox on Binance's real daily history: BTCUSDT one week, TP +4.9 % (245 of 489 windows,
   JUDGEABLE); one month, TP +12.1 % (57 of 114, JUDGEABLE); three months with his own target +41.7 % (38 windows,
   EARLY); one year: TP NOT KNOWN (9 windows). On the box: NOT SEEN.
+- The update block is U33 in `docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`: written and tried on the stand-in, NOT handed
+  (it waits for his "merge" and a fresh S0).
 - An independent review of the change (1 Jan 2027, a second reader with no part in writing it): no critical fault,
   five important ones — the Bot API call on the worker's event loop; a false reason on the card of a 5.321 plan; no
   plan possible on a history that did not rise; a card sent again that read as fresh; two rows able to take one
