@@ -652,7 +652,7 @@ Read as two orders: (1) the message when a saved plan turns; PROVEN WRONG was ad
 (2) a card without typing: amount 1000 is his word, loss 5 % and 3 steps are starting numbers of this window, the
 wrong-below price comes from the asset's own history. Built as 5.323 (`docs/INVESTMENT_PLAN.md` section 9).
 
-## BLOCK U34 — Linux box, update to 5.323 (WRITTEN AND TRIED 2027-01-01 20:08 UTC; NOT HANDED)
+## BLOCK U34 — Linux box, update to 5.323 (WRITTEN AND TRIED 2027-01-01 20:33 UTC; NOT HANDED)
 
 It is handed only after his word "merge" for 5.323 AND a fresh S0 paste read back (LIVE BEFORE COMMAND). It is U33 with
 the version moved, the new file and the sweeper's call checked after the pull, and the read-only part changed: the card
@@ -668,11 +668,11 @@ cd /srv/brotherbot && echo "== U34: update the box to 5.323 (RESTARTS app and sw
 
 Tried on the stand-in box (a real checkout of this branch, a real app on 127.0.0.1:8000 over sqlite, a made-up `docker`
 that copies what the Dockerfile copies; Binance's real BTCUSDT days, MADE-UP stock and MetaTrader rows for the stand-in
-only), on commit `99f0192`:
+only), on commit `c871d95` (the code after the review's fixes):
 - from 5.322: exit 0, app and sweeper 5.323, and this tail (lines cut at 400 characters here):
 
 ```
-app 5.323  sweeper 5.323  head 99f0192
+app 5.323  sweeper 5.323  head c871d95
 -- 1 the containers --
 app  Up 4 minutes (healthy)
 cryptohunter  Up 2 days
@@ -690,20 +690,20 @@ sweeper  Up 4 minutes
   MT5: 1 assets listed (the list stops at 400) | read XAUUSD from mt5:52834417 | grade GOOD | not GOOD: Liquidity (median money a day, newest 30 bars) = NOT MEASURED | independent 30-day windows: 51 EARLY
   the card with NOTHING typed (BTCUSDT, 30 days, data GOOD; DEFAULT numbers (the field was empty): amount 1000, loss 5 %, 3 steps, wrong-below price 35588.846; worked out here, NOT saved, NOT sent):
     ENTRY: step 1 at 49,382.95 (101.55) · step 2 at 43,175.603 (101.55) · step 3 at 36,968.256 (101.55) — 304.65 of 1,000.00 if every step fills; step 1 is at the close the plan was sized on
-    SL: 35,588.846 — the plan is wrong at a daily CLOSE under it; loss there with every step filled about 50.00 (5.00 % of the amount), larger on a gap. This price is a DEFAULT from history: the depth that 103 of 114 independent windows of 30 days stayed above (-27.9 % under the starting close, JUDGEABLE); a description of the past, not a promise that the price holds there
+    SL: 35,588.846 — the plan is wrong at a daily CLOSE under it; loss there with every step filled about 50.00 (5.00 % of the amount), larger on a gap. This price is a DEFAULT from history: the depth that 103 of 114 independent windows of 30 days did not go under (-27.9 % under the starting close, JUDGEABLE); a description of the past, not a promise that the price holds there
     TP: 55,334.356 (+12.1 %) — from this asset's own history: in 57 of 114 independent windows of 30 days the price rose at least this far (JUDGEABLE); not a forecast. Gain there with step 1 only 12.24, with every step filled 91.29; gain to loss with every step filled 1.83 to 1
     DURATION: 30 days — review on 2027-01-31
   the message when a saved plan turns: the job is in this build, at most every 30 minutes | it is NOT run by this block | rows of kind STATE (one per message): 0 | card messages (SEND): 0 | users with a verified bot of their own: 0 | the switch investment_plan is in the list
   without a login (302 or 303 = sent to the login page; 404 = the route is not there; /readyz 200 = the app says it is ready): /investment 302 | /crypto-hunter/investment 302 | /trading-terminal 302 | /readyz 200
   packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
 Traceback lines since the restart: app 0  sweeper 0
-disk: 60G free of 252G, 15% used
+disk: 59G free of 252G, 15% used
 the sweeper's own build has the job: yes, every 30 minutes
 == U34 done ==
 Terminated
 ```
 
 - a second run, from 5.323: exit 0, the same tail.
-- from 5.321: exit 1 after the line "running app 5.321"; nothing pulled, nothing built, nothing started.
+- from 5.321 (tried on the first commit, `99f0192`; the block's own lines did not change after it): exit 1 after the line "running app 5.321"; nothing pulled, nothing built, nothing started.
 - NOT tried, because the stand-in has no Docker: the real build, the real restart, Postgres.
 
