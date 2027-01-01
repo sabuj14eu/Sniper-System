@@ -184,12 +184,14 @@ out-of-sample proof first. The design: `docs/superpowers/specs/2027-01-01-invest
   the existing `kind` column.
 - Tried 1 Jan 2027 in the sandbox on Binance's real daily history: BTCUSDT one week, TP +4.9 % (245 of 489 windows,
   JUDGEABLE); one month, TP +12.1 % (57 of 114, JUDGEABLE); three months with his own target +41.7 % (38 windows,
-  EARLY); one year: TP NOT KNOWN (9 windows). On the box: NOT SEEN.
-- The update block is U33 in `docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`: written and tried on the stand-in, NOT handed
-  (it waits for his "merge" and a fresh S0).
+  EARLY); one year: TP NOT KNOWN (9 windows).
+- **On the box since 1 Jan 2027 (his U33 paste, word for word in `docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`):** app and
+  sweeper 5.322 at `6a7c01b`, rules `ip-v2`, both tables, 0 plans. The card of an example BTCUSDT plan, worked out on
+  the box and neither saved nor sent, reads as in the sandbox: TP +12.1 %, "in 57 of 114 independent windows"
+  (JUDGEABLE), data GOOD. One user has a verified bot of his own; 0 card messages so far. NOT SEEN: the page in his
+  browser, a saved plan, a card in his Telegram.
 - An independent review of the change (1 Jan 2027, a second reader with no part in writing it): no critical fault,
   five important ones — the Bot API call on the worker's event loop; a false reason on the card of a 5.321 plan; no
   plan possible on a history that did not rise; a card sent again that read as fresh; two rows able to take one
   number — each fixed with a test that failed first (`tests/test_investplan_card_5322.py`, its last section).
   Its check of the judgement: 20,000 random cases without a target against the 5.321 code, 0 differences.
-

@@ -368,9 +368,9 @@ Read back: 105 pairs answered, 0 FAILED, 86,409 days inserted (86,413 less the 4
 coverage GAPPED for BNBUSDT, BTCUSDT, ETHUSDT and LTCUSDT (the candle of 2018-02-08) and VALIDATED for 101. Two minutes.
 What the older `/crypto-hunter/investment` page shows after it: NOT SEEN.
 
-## BLOCK U33 — Linux box, update to 5.322 (WRITTEN AND TRIED 2027-01-01 16:13 UTC; NOT HANDED)
+## BLOCK U33 — Linux box, update to 5.322 (written and tried 2027-01-01 16:13 UTC; HANDED 16:57 UTC after his S0 paste below, RUN by him)
 
-It is handed only after his word "merge" for 5.322 AND a fresh S0 paste read back (LIVE BEFORE COMMAND). It is U32 with
+It was handed only after his word "merge" for 5.322 AND a fresh S0 paste read back (LIVE BEFORE COMMAND). It is U32 with
 the version moved, two files checked after the pull, and one more read-only part: the card of an EXAMPLE plan worked out
 on the box (not saved, not sent) and the Telegram line. **It restarts app and sweeper together. It makes no table and
 no column, touches no row, saves no plan and sends no message.** What it hides: the check's output is cut at 560
@@ -420,4 +420,90 @@ Terminated
 - from 5.320: exit 1 after the line "running app 5.320", nothing pulled, nothing built, nothing started.
 The stand-in proves the block's own logic. It does not prove the box: the container lines, the switches, the counts and
 the disk are the stand-in's.
+
+## HIS WORD FOR 5.322, THE MERGE, AND THE S0 BEFORE THE UPDATE (1 Jan 2027; filed 2027-01-01 17:31 UTC)
+
+Word for word: "why sir 50 skipped? Merge". The 50: all in `tests/test_indicator_reference.py` (45 need `numpy`, 5 need
+`talib`; neither is in `requirements.lock`; the file was run by itself to count them). GitHub's two `test` checks on
+`540eeba` ended `success` at 16:38 and 16:40 UTC; pull request 252 was merged at 16:40:36 UTC as `6a7c01b`, and the
+merged tree equals the tested tree. Then block S0 (section 6 of `docs/START_HERE.md`) was given.
+
+## HIS S0 PASTE (box clock 16:43:05 UTC) — WORD FOR WORD
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2027-01-01 16:43:05 UTC
+branch claude/quirky-davinci-8wvfxd  head 672afbd
+app 5.321  sweeper 5.321
+-- 1 the containers --
+app  Up 2 hours (healthy)
+cryptohunter  Up 2 days
+db  Up 2 days (healthy)
+redis  Up 2 days
+stockhunter  Up 2 days
+sweeper  Up 2 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 01-01 16:41 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+candle_freshness · RED · 01-01 16:41 UTC · no 15m candles: AAPL 5h, ANT 5h, AUDUSD 5h, DXY 5h, EURGBP 5h, EURJPY 5h, EURUSD 5h, GBPJPY 5h · retired: US10Y (retired 2026-08-27 20:58 UTC)
+mt5_outside_witness · RED · 01-01 16:41 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 3 of 310 series differ · 310 series (307 MATCH, 3 DIFFERENCES, 0 NOT COMPARED), 266772 bars compared, 266769 identical, MISSING
+watcher rows: 20   GREEN 17   newest run 01-01 16:41 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+01-01 02:19 | 52834417 | 310 | 3 | 266772 | 0 | 0 | 3 | 0 | AGREE
+12-31 02:21 | 52834417 | 310 | 3 | 264456 | 0 | 0 | 3 | 0 | AGREE
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261231-2222.dump  bytes 1430581997  ok True  finished 2026-12-31T22:41:55Z  reason
+off-server receipt: file brotherbot-20261231-2222.dump  host VMI3230873  at 2026-12-31T23:20:13Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 105G free of 193G, 46% used
+== S0 done ==
+```
+
+Read back: the right branch, head `672afbd`, app and sweeper 5.321, six containers Up, the backup of 31 Dec ok with
+its off-server copy, Traceback 0 and 0, 105G free. Three watchers not GREEN, reading as at 14:07 UTC; why eight symbols
+have no 15m candles for 5 hours is NOT KNOWN. U33 was handed after it (16:57 UTC; the branch ended at `6a7c01b`).
+
+## HIS U33 PASTE — WORD FOR WORD (the lines above "app 5.322" were not pasted)
+
+Before it he pasted the block itself, with no output; he was asked for the output and sent this.
+
+```
+app 5.322  sweeper 5.322  head 6a7c01b
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 2 days
+db  Up 2 days (healthy)
+redis  Up 2 days
+stockhunter  Up 2 days
+sweeper  Up 4 minutes
+-- 2 the Investment Plan: its tables, what it reads on this box, the card of an example plan (READ-ONLY) --
+  tables: 2 of 2 | ip_plan_revisions ip_plans
+  rules: ip-v2 9c5bbc2571da (ip-v2 = the rules with the target)
+  rows: plans 0 | revisions 0 (an update writes none; rows appear only when a plan is saved on the page)
+  Trading Terminal switches, not changed by an update: trading_terminal ON | trading_terminal_execution ON
+  CRYPTO: 105 assets listed (the list stops at 400) | read BTCUSDT from binance | grade GOOD | not GOOD: none | independent 30-day windows: 114 JUDGEABLE
+  STOCK: 400 assets listed (the list stops at 400) | read AAPL from alpaca | grade THIN | not GOOD: Last closed daily bar = THIN | independent 30-day windows: 65 EARLY
+  MT5: 32 assets listed (the list stops at 400) | read AAPL from mt5:52834417 | grade THIN | not GOOD: Stored daily history = THIN; Liquidity (median money a day, newest 30 bars) = NOT MEASURED | independent 30-day windows: 14 LUCK
+  the card of an EXAMPLE plan (BTCUSDT, 30 days, amount 1000, loss 5 %, 3 steps, wrong below 80 % of the last close, data GOOD; worked out here, NOT saved, NOT sent):
+    ENTRY: step 1 at 49,382.95 (144.81) · step 2 at 44,938.484 (144.81) · step 3 at 40,494.019 (144.81) — 434.44 of 1,000.00 if every step fills; step 1 is at the close the plan was sized on
+    SL: 39,506.36 — the plan is wrong at a daily CLOSE under it; loss there with every step filled about 50.00 (5.00 % of the amount), larger on a gap
+    TP: 55,334.356 (+12.1 %) — from this asset's own history: in 57 of 114 independent windows of 30 days the price rose at least this far (JUDGEABLE); not a forecast. Gain there with step 1 only 17.45, with every step filled 104.03; gain to loss with every step filled 2.08 to 1
+    DURATION: 30 days — review on 2027-01-31
+  Telegram: the switch investment_plan is in the list | users with a verified bot of their own: 1 | card messages recorded (rows of kind SEND): 0 | this block sends none
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there; /readyz 200 = the app says it is ready): /investment 302 | /crypto-hunter/investment 302 | /trading-terminal 302 | /readyz 200
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 105G free of 193G, 46% used
+== U33 done ==
+```
+
+Read back: app and sweeper 5.322 at `6a7c01b`; tables 2 of 2; rules `ip-v2`; 0 plans, 0 revisions; the two Trading
+Terminal switches ON and ON, unchanged (his own clicks); BTCUSDT GOOD with 114 independent 30-day windows (JUDGEABLE);
+the example card has its four lines, TP +12.1 % "in 57 of 114", the same numbers as in the sandbox; stocks THIN
+(the last bar is old), MetaTrader THIN with 14 windows (LUCK); ONE user has a verified bot of his own; 0 card messages;
+`/investment` 302, `/readyz` 200; 40 of 40 packages; Traceback 0 and 0. NOT SEEN: the build's own output and the time
+of the run (not pasted); the page in his browser; a card in his Telegram.
 
