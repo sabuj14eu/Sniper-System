@@ -1,3 +1,45 @@
+## 5.322 — INVESTMENT PLAN: the card (entry, SL, TP, duration) and its message to the owner's own Telegram (1 Jan 2027)
+
+**NOT merged. NOT on the box.** A draft pull request against `claude/quirky-davinci-8wvfxd`. SUITE_LINE
+
+**His word (1 Jan 2027):** "run the full history tool for crypto sir it should do everything and when he did got confirmation then should make
+card entry, sl, tp duration time maybe. also send this invetment entry to Telegram massage sir. super intelegent system sir", then "Do erything
+best from your side sir". The history tool ran on the box the same day (his H1 and H2 pastes, word for word in
+`docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`: 105 pairs, 86,409 days inserted, 4 refused, 0 mismatches). This release is the card and the message.
+What was NOT built, and was said to him before building: a system that picks assets by itself and sends entries.
+
+**What changed**
+- `investplan/history.py` — each independent window carries `rise` (the highest high inside it against its starting close); `table()["target"]`:
+  the rise reached inside at least half of the windows, and None under 20 windows; `reach_share`.
+- `investplan/rules.py` — `target_reach_share` 0.5; the rules are `ip-v2` (a saved plan keeps the fingerprint it was made under).
+- `investplan/plan.py` — `build(..., target=)`: price, distance, source (HISTORY or YOURS), the share of windows that reached it, the gain there with
+  step 1 only and with every step filled, gain to loss. A target at or under the last close makes no plan.
+- `investplan/judge.py` — `judge(..., target=)`: **TARGET REACHED** at the first later daily high at or above it (the forming bar: its close). A day
+  that reaches the target and closes under the wrong-below price reads PROVEN WRONG. Without a target nothing changes.
+- `investplan/card.py` (new, standard library only) — the card, its text, its escaped message form.
+- `app/services/investplan_message.py` (new) — the ONE file of the module that calls `notify.notify_user`; returns sent, skipped or failed with the reason.
+- `app/routers/investment.py` — saving commits the plan FIRST, then sends the card, then appends a row of kind `SEND` with what came back and an audit
+  row `investplan.message`; `POST /investment/plan/{id}/send` sends again (owner only, 404 otherwise).
+- `app/templates/dash/investment/index.html` — the target box, THE CARD before saving and on every saved plan, the TARGET REACHED state, the button.
+- `app/models/platform.py`, `app/templates/dash/telegram.html` — `investment_plan` appended to `TELEGRAM_EVENTS` with its switch on the Telegram page.
+- `CLAUDE.md` (LAYOUT line of `investplan/`), `docs/INVESTMENT_PLAN.md` (section 7: the history is in; section 8: the card), the design
+  `docs/superpowers/specs/2027-01-01-investment-card-design.md`, `docs/START_HERE.md`, `docs/OPEN_ITEMS.md`.
+
+**Schema: no change.** No table, no column. The target and the card are inside the JSON of the plan's first row; `SEND` is a new value of the existing
+`kind` column (8 characters). Plans saved under 5.321 (on the box: 0 at U32) have no target and are read exactly as before.
+
+**Tests.** New: `tests/test_investplan_card_5322.py` (20). Changed, each because a saved plan now has a second, append-only row:
+`tests/test_investplan_page_5321.py` — `test_saving_writes_one_plan_its_first_revision_and_one_audit_row` (was `..._one_revision_...`; `current_seq` 2),
+`test_a_review_is_a_new_revision_and_another_user_gets_404` (kinds CREATE, SEND, REVIEW), two tests that read the first row by `kind == "CREATE"`, and
+the page test that read "rules ip-v1". `tests/test_investplan_guard_5321.py` — `card` joins the pure files; the router's import list gains the card and
+`send_card`; the sender has its own list (`notify_user` and nothing else); a new test holds that one call leaves the sender and that no other file of
+the module names the notifier; the router's writes are three POSTs and the page has three forms (the test's name says three).
+Five faults were planted in a copy and each failed the guard: a commit inside the sender, the raw Telegram call imported, the Terminal's gate
+imported, the notifier imported by the page module, a second call in the sender.
+
+**NOT built, his word needed:** a message when a saved plan turns DUE, PROVEN WRONG or TARGET REACHED (a job in the sweeper). **NOT SEEN:** the card on
+the box; a card in his Telegram (in the sandbox no bot exists: the row reads "skipped" with the reason, and the sender was replaced in one test).
+
 ## 5.321 — INVESTMENT PLAN: one page for crypto, stocks and the broker's daily bars, with the evidence counted (1 Jan 2027)
 
 **NOT merged. NOT on the box.** Draft pull request 250 against `claude/quirky-davinci-8wvfxd`. **Full suite, one process, Python 3.12 with exactly the

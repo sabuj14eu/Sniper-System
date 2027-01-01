@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PURE = ("rules", "quality", "history", "plan", "judge")
+PURE = ("rules", "quality", "history", "plan", "judge", "card")
 STDLIB = set(sys.stdlib_module_names)
 NETWORK = {"httpx", "requests", "urllib3", "aiohttp", "socket", "http", "websockets", "websocket", "smtplib", "ftplib", "subprocess", "asyncio", "xmlrpc", "ssl",
            "telnetlib", "poplib", "imaplib", "nntplib", "socketserver", "multiprocessing", "ctypes"}
@@ -25,12 +25,16 @@ ALLOWED = {
     "investplan/page.py": {"sqlalchemy.orm": None, "investplan": None, "investplan.models": None, "investplan.rules": None},
     "app/routers/investment.py": {"fastapi": None, "fastapi.responses": None, "sqlalchemy.orm": None, "app.database": {"get_db"}, "app.deps": {"current_user"},
                                   "app.models.user": {"User"}, "app.services.audit": {"audit"}, "app.templating": {"templates"}, "investplan.models": None,
-                                  "investplan.page": None, "investplan.rules": None, "urllib.parse": {"urlencode"}},
+                                  "investplan.page": None, "investplan.rules": None, "urllib.parse": {"urlencode"}, "investplan": {"card"},
+                                  "app.services.investplan_message": {"send_card"}},
+    # 5.322 — the ONE file of it that may reach the platform's sender (his word of 1 Jan 2027: the card goes to his Telegram)
+    "app/services/investplan_message.py": {"sqlalchemy.orm": None, "app.services.notify": {"notify_user"}},
     "scripts/investplan_fetch_daily.py": {"app.database": {"SessionLocal"}, "cryptohunter.candles": {"upsert_candles", "validate_coverage"},
                                           "cryptohunter.clock": {"aware"}, "cryptohunter.history": {"page_klines"}, "cryptohunter.models": {"ChCandle"},
                                           "cryptohunter.provider.base": {"ProviderError"}, "cryptohunter.provider.binance": {"BinanceProvider"}},
 }
 BANNED_NAME = re.compile(r"signal|dispatch|executor|order_send|place_order|intent|candidate|\blane|strateg|anthropic|openai|\bllm\b|gemini|webhook|telegram|notify", re.I)
+BANNED_IN_THE_SENDER = re.compile(r"signal|dispatch|executor|order_send|place_order|intent|candidate|\blane|strateg|anthropic|openai|\bllm\b|gemini|webhook", re.I)
 
 
 def imports(source: str) -> list[tuple[str, str | None]]:
@@ -130,6 +134,20 @@ def test_every_other_file_imports_only_what_is_written_down_for_it():
     assert not violations(_src("investplan/__init__.py"), {})
 
 
+def test_one_file_sends_the_card_and_it_reaches_the_users_own_chat_only():
+    """5.322. The sender is `notify_user` and nothing else: it takes ONE user id, so the card of a plan cannot go to another
+    user, a channel or a service; the file holds no session call of its own and names nothing of a signal or an executor."""
+    src = _src("app/services/investplan_message.py")
+    hit = sorted(i for i in identifiers(src) if BANNED_IN_THE_SENDER.search(i))
+    assert not hit, f"the sender uses {hit}"
+    assert not calls(src), f"the sender calls the session itself: {sorted(calls(src))}"
+    sends = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
+    assert [n.func.id for n in sends if n.func.id not in ("str", "type")] == ["notify_user"], "one call leaves this file, and it is notify_user"
+    only = [rel for rel in list(ALLOWED) + [f"investplan/{n}.py" for n in PURE] if "notify" in _src(rel) and rel != "app/services/investplan_message.py"]
+    assert not only, f"{only} names the notifier: only app/services/investplan_message.py may"
+    assert _src("app/routers/investment.py").count("send_card(") == 1, "the router sends a card in one place (_send)"
+
+
 def test_no_code_of_it_names_a_signal_a_lane_an_executor_a_strategy_a_notifier_or_a_language_model():
     for rel in [f"investplan/{n}.py" for n in PURE] + ["investplan/models.py", "investplan/adapters.py", "investplan/page.py", "app/routers/investment.py"]:
         hit = sorted(i for i in identifiers(_src(rel)) if BANNED_NAME.search(i))
@@ -161,12 +179,12 @@ def test_only_the_router_writes_and_only_the_two_plan_tables():
     assert not calls(_src("app/routers/investment.py")) & {"delete", "merge", "execute", "update", "add_all"}      # append-only: no row is changed or removed
     assert ".delete(" not in _src("app/routers/investment.py") and ".delete(" not in _src("investplan/page.py")
     posts = re.findall(r"@router\.(post|put|patch|delete)\(([^)]*)\)", _src("app/routers/investment.py"))
-    assert posts == [("post", 'PREFIX + "/plan"'), ("post", 'PREFIX + "/plan/{plan_id}/review"')]
+    assert posts == [("post", 'PREFIX + "/plan"'), ("post", 'PREFIX + "/plan/{plan_id}/send"'), ("post", 'PREFIX + "/plan/{plan_id}/review"')]
 
 
-def test_the_page_has_two_forms_that_write_and_runs_no_script_of_its_own():
+def test_the_page_has_three_forms_that_write_and_runs_no_script_of_its_own():
     html = _src("app/templates/dash/investment/index.html")
-    assert re.findall(r'<form method="post" action="([^"]+)"', html) == ["{{ prefix }}/plan", "{{ prefix }}/plan/{{ w.id }}/review"]
+    assert re.findall(r'<form method="post" action="([^"]+)"', html) == ["{{ prefix }}/plan", "{{ prefix }}/plan/{{ w.id }}/review", "{{ prefix }}/plan/{{ w.id }}/send"]
     assert "<script" not in html and "fetch(" not in html and "XMLHttpRequest" not in html
 
 

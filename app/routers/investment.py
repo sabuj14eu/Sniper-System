@@ -1,10 +1,12 @@
 """INVESTMENT PLAN (5.321) — one page for crypto, stocks and the broker's own daily bars, at /investment.
 
 READ-ONLY over stored closed daily bars (`ch_candles`, `sh_bars`, `candles`, through `investplan.adapters`),
-except two audited writes to the user's OWN rows: saving a plan and recording a review of it.
+except audited writes to the user's OWN rows: saving a plan, recording a review of it, and (5.322) the row that
+says what came back when its card was sent to his own Telegram.
 
-There is no POST here that touches a scan, a signal, an alert, an exchange, a broker, an executor or an
-account. The page describes the past and does arithmetic on the user's numbers; he places every order himself.
+There is no POST here that touches a scan, a signal, an exchange, a broker, an executor or an account. The page
+describes the past and does arithmetic on the user's numbers; he places every order himself. The one thing that
+leaves the platform is the card of his own plan, to his own bot (`app/services/investplan_message.py`).
 """
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ from app.database import get_db
 from app.deps import current_user
 from app.models.user import User
 from app.services.audit import audit
+from app.services.investplan_message import send_card
 from app.templating import templates
 
 router = APIRouter(tags=["investment"])
@@ -40,11 +43,24 @@ def _back(**q) -> RedirectResponse:
     return RedirectResponse(PREFIX + "?" + urlencode({k: v for k, v in q.items() if v not in (None, "")}), status_code=302)
 
 
-def _flash(plans: list[dict], saved, reviewed) -> str:
+def _tg_words(row: dict) -> str:
+    """What came back from the sender for this plan's card, from the stored row — never from the address."""
+    got = row.get("sent")
+    if not got:
+        return "Telegram: no message was attempted"
+    if got.get("telegram") == "sent":
+        return "Telegram: sent"
+    why = got.get("why") or ""
+    return f"Telegram: NOT sent ({got.get('telegram')}{': ' + why if why else ''})"
+
+
+def _flash(plans: list[dict], saved, reviewed, sent=None) -> str:
     """The green line says "saved" only for a plan that IS among this user's plans: the address alone proves nothing."""
     mine = {str(w["id"]): w for w in plans}
     if saved and str(saved) in mine:
-        return f"Plan {saved} is saved (append-only)"
+        return f"Plan {saved} is saved (append-only) · {_tg_words(mine[str(saved)])}"
+    if sent and str(sent) in mine:
+        return f"The card of plan {sent} · {_tg_words(mine[str(sent)])}"
     if reviewed and str(reviewed) in mine and mine[str(reviewed)]["state"] == "REVIEWED":
         return f"The review of plan {reviewed} is recorded"
     return ""
@@ -52,16 +68,20 @@ def _flash(plans: list[dict], saved, reviewed) -> str:
 
 @router.get(PREFIX, response_class=HTMLResponse)
 def investment_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    from investplan.page import page_context, preview
+    from investplan import card
+    from investplan.page import card_of, page_context, preview
 
     p = request.query_params
     ctx = page_context(db, user.id, p.get("market", "CRYPTO"), _symbol(p.get("symbol")), p.get("hold", "1m"), p.get("days", ""), _now())
-    ctx.update({"plan": None, "plan_error": None, "form": {k: p.get(k, "") for k in ("amount", "loss_pct", "steps", "wrong_below", "note")},
-                "flash_ok": _flash(ctx["plans"], p.get("saved"), p.get("reviewed")), "flash_err": str(p.get("err") or "")[:300]})
+    ctx.update({"plan": None, "plan_error": None, "form": {k: p.get(k, "") for k in ("amount", "loss_pct", "steps", "wrong_below", "target", "note")}, "card": None,
+                "flash_ok": _flash(ctx["plans"], p.get("saved"), p.get("reviewed"), p.get("sent")), "flash_err": str(p.get("err") or "")[:300]})
     res = ctx["research"]
     ctx["review_day"] = (ctx["now"] + timedelta(days=ctx["hold_days"])).strftime("%Y-%m-%d") if ctx["hold_days"] else ""
     if res and not res["quality"]["stop"] and p.get("amount") is not None:
-        ctx["plan"], ctx["plan_error"] = preview(res, p.get("amount"), p.get("loss_pct"), p.get("steps"), p.get("wrong_below"))
+        ctx["plan"], ctx["plan_error"] = preview(res, p.get("amount"), p.get("loss_pct"), p.get("steps"), p.get("wrong_below"), p.get("target", ""))
+        if ctx["plan"]:
+            ctx["card"] = card.lines(card_of(ctx["plan"], symbol=res["symbol"], market=res["market"], hold_days=ctx["hold_days"], made=ctx["now"],
+                                             review_at=ctx["now"] + timedelta(days=ctx["hold_days"]), grade=res["quality"]["grade"]))
     return templates.TemplateResponse(request, "dash/investment/index.html", {"user": user, "active": "investment", "prefix": PREFIX, **ctx})
 
 
@@ -81,7 +101,7 @@ async def investment_save(request: Request, db: Session = Depends(get_db), user:
     res = research(db, market, symbol, hd, now)
     if res["quality"]["stop"]:
         return _back(**where, err="the data is NOT USABLE for this asset")
-    plan, err = preview(res, f.get("amount"), f.get("loss_pct"), f.get("steps"), f.get("wrong_below"))
+    plan, err = preview(res, f.get("amount"), f.get("loss_pct"), f.get("steps"), f.get("wrong_below"), f.get("target") or "")
     if plan is None:
         return _back(**where, err=str(err))
     item = IpPlan(user_id=user.id, market=market, symbol=symbol, hold_days=hd, created_at=now, review_at=now + timedelta(days=hd), state="OPEN", current_seq=1)
@@ -94,8 +114,43 @@ async def investment_save(request: Request, db: Session = Depends(get_db), user:
                           actor=f"user:{user.id}", created_at=now))
     audit(db, "investplan.create", f"plan {item.id} {market} {symbol} hold {hd}d amount {plan['amount']:g} accepted loss {plan['loss_pct']:g}% steps {len(plan['steps'])} "
                                    f"wrong below {plan['wrong_below']:g} grade {res['quality']['grade']} rules {RULES_HASH}", user_id=user.id, request=request, commit=False)
-    db.commit()
+    db.commit()                                                   # the plan is saved BEFORE anything is sent: a message that fails must not undo it
+    _send(db, item, request, user)
     return _back(**where, saved=item.id)
+
+
+def _send(db: Session, item, request: Request, user: User) -> dict:
+    """Send the card of a saved plan to its owner's own Telegram and append what came back (a new row; nothing is changed)."""
+    from investplan import card
+    from investplan.models import IpPlanRevision
+    from investplan.page import card_of
+    from investplan.rules import RULES_HASH
+
+    first = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == item.id).order_by(IpPlanRevision.seq).first()
+    now = _now()
+    try:
+        c = card_of(first.steps, symbol=item.symbol, market=item.market, hold_days=item.hold_days, made=item.created_at, review_at=item.review_at, grade=first.data_grade)
+        got = send_card(db, user.id, f"Investment Plan — {item.symbol}", card.text(c), card.html(c))
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        got = {"telegram": "failed", "why": f"the stored plan row is not readable ({type(exc).__name__})"}
+    item.current_seq += 1
+    db.add(IpPlanRevision(plan_id=item.id, seq=item.current_seq, kind="SEND", inputs={}, steps={}, research={}, judgement=got, rules_hash=RULES_HASH, data_grade="",
+                          note="", reason="the card, to the owner's own Telegram", actor=f"user:{user.id}", created_at=now))
+    audit(db, "investplan.message", f"plan {item.id} {item.market} {item.symbol} card to the owner's Telegram: {got['telegram']}{' (' + got['why'] + ')' if got['why'] else ''}",
+          user_id=user.id, request=request, commit=False)
+    db.commit()
+    return got
+
+
+@router.post(PREFIX + "/plan/{plan_id}/send")
+async def investment_send(plan_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    from investplan.models import IpPlan
+
+    item = db.query(IpPlan).filter(IpPlan.id == plan_id, IpPlan.user_id == user.id).first()
+    if item is None:
+        raise HTTPException(status_code=404, detail="No such plan")
+    _send(db, item, request, user)
+    return _back(sent=item.id)
 
 
 @router.post(PREFIX + "/plan/{plan_id}/review")

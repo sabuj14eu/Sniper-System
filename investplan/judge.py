@@ -11,6 +11,9 @@ Then:
   bar, its close) is at or below its price;
 - the plan is PROVEN WRONG at the first counted daily CLOSE below its wrong-below price (a low below it is not enough:
   that is the rule the plan was saved with); steps first touched after that day do not count;
+- TARGET REACHED (5.322, a plan saved with a target) at the first counted daily HIGH at or above it (for the forming bar:
+  its close). The first of the two events in time ends the reading. A day that does both — a high at the target AND a close
+  under the wrong-below price — reads PROVEN WRONG: daily bars do not say which came first, and the worse one is taken;
 - DUE when the caller's clock has passed the review day; stale bars read NOT KNOWN, never OPEN.
 Standard library only.
 """
@@ -21,21 +24,28 @@ from datetime import date, datetime
 from investplan.rules import Bar
 
 
-def judge(steps: list[dict], wrong_below: float, created_at: datetime, created_day: date, review_due: bool, bars: list[Bar], fresh: bool) -> dict:
+def judge(steps: list[dict], wrong_below: float, created_at: datetime, created_day: date, review_due: bool, bars: list[Bar], fresh: bool,
+          target: float | None = None) -> dict:
     """`created_day` is the MARKET's day at `created_at` (UTC day for crypto, New York day for stocks, the broker's day for
     MetaTrader): bars dated after it opened after the plan was made."""
     counted = [b for b in bars if b.closed_at > created_at]
     reached = {1}
-    wrong_day = None
+    wrong_day = target_day = both_day = None
     mark = mark_day = None
     for b in counted:
-        touched = b.low if b.day > created_day else b.close
+        later = b.day > created_day
+        touched = b.low if later else b.close
         for s in steps:
             if s["n"] > 1 and touched <= s["price"]:
                 reached.add(s["n"])
         mark, mark_day = b.close, b.day
+        hit = target is not None and (b.high if later else b.close) >= target
         if b.close < wrong_below:
             wrong_day = b.day
+            both_day = b.day if hit else None
+            break
+        if hit:
+            target_day = b.day
             break
     got = [s for s in steps if s["n"] in reached]
     units = sum(s["units"] for s in got)
@@ -43,7 +53,7 @@ def judge(steps: list[dict], wrong_below: float, created_at: datetime, created_d
     known = counted[-1].day if counted else None
     value = units * mark if mark is not None else None
     result = value - paid if value is not None else None
-    state = "PROVEN WRONG" if wrong_day else "DUE" if review_due else "OPEN" if fresh else "NOT KNOWN"
-    return {"state": state, "steps_reached": len(got), "steps_total": len(steps), "proven_wrong_day": wrong_day, "units": units, "paid": paid,
+    state = "PROVEN WRONG" if wrong_day else "TARGET REACHED" if target_day else "DUE" if review_due else "OPEN" if fresh else "NOT KNOWN"
+    return {"state": state, "target": target, "target_day": target_day, "both_on_day": both_day, "steps_reached": len(got), "steps_total": len(steps), "proven_wrong_day": wrong_day, "units": units, "paid": paid,
             "value": value, "result": result, "result_pct": (result / paid * 100) if (result is not None and paid > 0) else None,
             "known_until": known, "marked_at": mark, "marked_day": mark_day, "stale_words": "" if fresh else f"NOT KNOWN SINCE {known or created_day}"}

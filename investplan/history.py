@@ -96,7 +96,8 @@ def grid(bars: list[Bar], hold_days: int) -> list[dict]:
         c0 = bars[s].close
         if c0 > 0:
             out.append({"start_i": s, "end_i": e, "start_day": days[s], "end_day": days[e], "ret": bars[e].close / c0 - 1,
-                        "fall": min(b.low for b in bars[s + 1:e + 1]) / c0 - 1})
+                        "fall": min(b.low for b in bars[s + 1:e + 1]) / c0 - 1,
+                        "rise": max(b.high for b in bars[s + 1:e + 1]) / c0 - 1})
         e = s
     return out
 
@@ -123,6 +124,21 @@ def worst_fall_any(bars: list[Bar], hold_days: int) -> dict | None:
         return None
     j = lows.index(best["low"], best["start_i"] + 1, best["hi"])
     return {"fall": best["fall"], "start_day": best["start_day"], "low_day": days[j]}
+
+
+def reach_share(rises: list[float], pct: float) -> float | None:
+    """The share of the independent windows in which the price rose at least `pct` above its starting close at some
+    point. A count of the past, not a chance of the future."""
+    return None if not rises else sum(1 for r in rises if r >= pct) / len(rises)
+
+
+def target(windows: list[dict]) -> dict:
+    """The TP a card takes from history: the rise reached inside at least RULES['target_reach_share'] of the independent
+    windows. With fewer than `luck_n` windows there is none: a number from a handful of windows would look like knowledge."""
+    share = RULES["target_reach_share"]
+    n = len(windows)
+    rises = sorted(w["rise"] for w in windows)
+    return {"pct": _pct(rises, 1 - share) if label(n) != "LUCK" else None, "n": n, "label": label(n), "share": share, "rises": rises}
 
 
 def _pct(sorted_vals: list[float], q: float) -> float | None:
@@ -170,7 +186,7 @@ def table(bars: list[Bar], hold_days: int, today_state: tuple[int, bool] | None 
     notes = ["a description of this asset's own stored past, not a forecast; the buckets were fixed before looking",
              f"every number comes from independent windows only (no two share a day); percentile method: linear interpolation"]
     out = {"hold_days": hold_days, "all": _row(windows), "state": None, "state_words": state_words(today), "notes": notes,
-           "diff": {"lo": None, "hi": None, "verdict": "CANNOT SEPARATE", "n_other": None}, "worst_any": worst_fall_any(bars, hold_days), "first_day": bars[0].day if bars else None, "last_day": bars[-1].day if bars else None}
+           "diff": {"lo": None, "hi": None, "verdict": "CANNOT SEPARATE", "n_other": None}, "worst_any": worst_fall_any(bars, hold_days), "target": target(windows), "first_day": bars[0].day if bars else None, "last_day": bars[-1].day if bars else None}
     if today is None:
         notes.append(f"the state row is not computed: fewer than {RULES['sma_days']} stored daily bars, so today's state is NOT KNOWN")
         return out

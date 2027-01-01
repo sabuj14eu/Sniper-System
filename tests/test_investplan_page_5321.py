@@ -82,7 +82,7 @@ def test_a_good_asset_shows_the_gate_the_position_the_table_and_the_plan_form(us
     r = user_client.get(f"/investment?market=CRYPTO&symbol={SYM}&hold=1m")
     t = _content(r.text)
     assert r.status_code == 200
-    for w in ("DATA QUALITY", "GOOD", "WHERE THE PRICE STANDS", "WHAT HISTORY DID OVER 30 DAYS", "independent windows", "EARLY", "YOUR PLAN", "rules ip-v1"):
+    for w in ("DATA QUALITY", "GOOD", "WHERE THE PRICE STANDS", "WHAT HISTORY DID OVER 30 DAYS", "independent windows", "EARLY", "YOUR PLAN", "rules ip-v2"):
         assert w in t, w
     assert 'name="amount"' in r.text and 'name="wrong_below"' in r.text
     assert "CANNOT SEPARATE" in t or "DIFFERENT" in t
@@ -137,7 +137,8 @@ def test_a_preview_prints_the_steps_and_the_loss_with_its_formula(user_client):
     assert "Σ units" in t
 
 
-def test_saving_writes_one_plan_one_revision_and_one_audit_row(user_client):
+def test_saving_writes_one_plan_its_first_revision_and_one_audit_row(user_client):
+    """Since 5.322 a second, append-only row says what came back when the card was sent (tests/test_investplan_card_5322.py)."""
     from app.models.user import AuditLog
     from investplan.models import IpPlan, IpPlanRevision
     from investplan.rules import RULES_HASH
@@ -152,8 +153,8 @@ def test_saving_writes_one_plan_one_revision_and_one_audit_row(user_client):
     assert r.status_code == 302 and re.search(r"[?&]saved=\d+", r.headers["location"]) and "err=" not in r.headers["location"]
     db.expire_all()
     p = db.query(IpPlan).filter(IpPlan.symbol == SYM).one()
-    rev = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id).one()
-    assert p.market == "CRYPTO" and p.hold_days == 30 and p.state == "OPEN" and p.current_seq == 1
+    rev = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id, IpPlanRevision.kind == "CREATE").one()
+    assert p.market == "CRYPTO" and p.hold_days == 30 and p.state == "OPEN" and p.current_seq == 2          # 1 the plan, 2 the message row
     assert (p.review_at.replace(tzinfo=None) - p.created_at.replace(tzinfo=None)).days == 30
     assert rev.kind == "CREATE" and rev.seq == 1 and rev.rules_hash == RULES_HASH and rev.data_grade == "GOOD" and rev.note == "my first plan"
     assert len(rev.steps["steps"]) == 3 and rev.inputs["amount"] == 1000.0 and rev.research["quality"]["grade"] == "GOOD"
@@ -199,9 +200,9 @@ def test_a_review_is_a_new_revision_and_another_user_gets_404(user_client, admin
     assert r.status_code == 302
     db.expire_all()
     revs = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id).order_by(IpPlanRevision.seq).all()
-    assert [x.kind for x in revs] == ["CREATE", "REVIEW"] and revs[1].judgement["steps_total"] == 2 and revs[1].note == "looked at it"
+    assert [x.kind for x in revs] == ["CREATE", "SEND", "REVIEW"] and revs[2].judgement["steps_total"] == 2 and revs[2].note == "looked at it"
     assert revs[0].steps == db.query(IpPlanRevision).get(revs[0].id).steps            # the first revision is untouched
-    assert db.query(IpPlan).get(p.id).state == "REVIEWED" and db.query(IpPlan).get(p.id).current_seq == 2
+    assert db.query(IpPlan).get(p.id).state == "REVIEWED" and db.query(IpPlan).get(p.id).current_seq == 3
     assert SYM not in _content(admin_client.get("/investment").text)                   # a user sees only his own plans
     _wipe_plans(db)
     db.close()
@@ -245,7 +246,7 @@ def test_a_plan_is_not_judged_on_bars_from_before_it_was_made(user_client):
 
     db = _db()
     p, _ = _make_plan(user_client, db)
-    rev = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id).one()
+    rev = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id, IpPlanRevision.kind == "CREATE").one()
     research = dict(rev.research)
     research["position"] = dict(research["position"], last_day=(datetime.now(UTC) - timedelta(days=40)).date().isoformat())    # as if sized on a 40-day-old bar
     steps = dict(rev.steps, wrong_below=rev.steps["last_close"] * 5)                                                          # every stored close is under this
@@ -289,7 +290,7 @@ def test_one_saved_plan_that_cannot_be_read_does_not_take_the_page_down(user_cli
 
     db = _db()
     p, _ = _make_plan(user_client, db)
-    rev = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id).one()
+    rev = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id, IpPlanRevision.kind == "CREATE").one()
     rev.steps = {"steps": [{"n": 1}]}                                    # a row no code of today writes
     db.commit()
     r = user_client.get("/investment")
