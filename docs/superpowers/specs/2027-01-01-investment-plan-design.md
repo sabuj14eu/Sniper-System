@@ -1,6 +1,9 @@
 # Investment Plan for crypto and stocks — design (2027-01-01)
 
-Status: DRAFT, waits for Shyam's approval. Nothing is built.
+Status: APPROVED by Shyam on 2027-01-01 ("Think better and approved for you all no need to ask sir"), with his
+addition of the same message: "Also you can collect data from mt5 icmarket eu from windows if need" (section 5.5).
+His approval covers the design and its open question (5.4: yes). It is not the word "merge" and not a command
+for the box.
 Base: branch `claude/quirky-davinci-8wvfxd` at repo 5.320. Target release: 5.321.
 
 ## 1. Intent and the why
@@ -27,7 +30,9 @@ with its sample size, and (d) a written plan that is judged later against what h
 ## 2. Goals, non-goals, anti-goals
 
 Goals
-1. One page, `/investment`, for crypto AND stocks, with one set of rules for both.
+1. One page, `/investment`, for crypto AND stocks, with one set of rules for both. Three sources: Binance
+   (crypto), Stock Hunter's daily bars (US stocks), and the daily bars the platform already holds from his
+   IC Markets EU MetaTrader (section 5.5).
 2. A holding time he chooses: 1 week, 1 month, 3 months, 6 months, 1 year, or custom days (5 to 730).
 3. A data-quality gate that decides first. A plan is built only on data that passed it.
 4. "Where the price stands in its own history" and "what history did over this holding time", each with its
@@ -131,7 +136,7 @@ Data quality (section 1 of the page). Every check prints its value and its limit
 | Gaps (missing days against the market's own calendar) | 0 in the last 400 days and ≤ 0.5 % overall | more | > 5 % overall |
 | Bad bars (high < low, close outside high..low, price ≤ 0) | 0 | — | any |
 | Liquidity (from the SAME stored daily bars: median of the last 30 bars' quote volume; stock = volume × close) | ≥ 10 × the floor | ≥ the floor | below the floor or not computable |
-| One-day jump, STOCKS only (note 3) | none | — | a close-to-close change ≤ −40 % or ≥ +66 % anywhere in the series |
+| One-day jump, STOCK and MT5 sources (note 3) | none | — | a close-to-close change ≤ −45 % or ≥ +80 % anywhere in the series |
 
 Floors (constants, in the rules hash): crypto 50,000,000 USDT a day (today's `min_quote_volume_24h_liquid`);
 stock 20,000,000 USD a day (today's `min_avg_dollar_volume_20d`). They are copied into `investplan/rules.py`, not
@@ -153,8 +158,9 @@ Note 3 (MY CALL). Stored stock bars are never updated (`stockhunter/bars.py`), a
 fetches made on different days, so a split AFTER a fetch leaves a false step of −50 % to −90 % in it. That
 would move the drawdown bucket, the worst fall and a saved plan's PROVEN WRONG. A stock series with such a
 one-day step is NOT USABLE and the page prints the date and "possible unadjusted split; not used until a
-person has looked". A real one-day fall of 40 % is also stopped by this: that is the safe side. Crypto has no
-splits and real one-day moves of that size, so the check is not applied to crypto.
+person has looked". A real one-day fall of 45 % is also stopped by this: that is the safe side. The limits sit
+below a 2-for-1 split (−50 %) and a 1-for-2 reverse split (+100 %). Binance crypto has no splits and has had
+real one-day falls near 40 %, so the check is not applied to the Binance source.
 
 The grade is the WORST single check. THIN builds the page and prints THIN on every block and on the saved plan.
 NOT USABLE builds nothing below it and no plan can be saved.
@@ -253,10 +259,26 @@ days from 2017-08-17): with the FULL history a 1-week hold has 489 independent w
 (JUDGEABLE), 3 months 38 (EARLY), 1 year 9 (LUCK). With only 1000 stored days every crypto asset reads THIN
 (under 3 years), 1 month has about 33 windows (EARLY) and 1 year has 2.
 
-**QUESTION FOR SHYAM (the only one):** may this release include a tool that fetches the FULL daily history
+**QUESTION FOR SHYAM (the only one; ANSWERED YES on 2027-01-01, "approved for you all"):** may this release include a tool that fetches the FULL daily history
 from Binance for the crypto assets he names — closed days only, it only ADDS days that are not stored,
 it changes and deletes nothing, it prints a dry run first and runs on his word on the box? Recommended: yes;
 without it the crypto half is THIN. The same question for stocks is asked only after D1 shows what is stored.
+
+### 5.5 The third source: his MetaTrader (IC Markets EU) — added on his word of 2027-01-01
+
+The platform already holds daily bars that the Windows reporter sends from his MetaTrader (`candles`, tf `1d`,
+`source` names the feed). This release READS them as a third market, "MT5 (IC Markets EU)", so a plan can be made
+on the broker's own prices for what he trades there. What differs, and is printed:
+- The day of a bar is the BROKER's day (New York + 7 hours, `CLAUDE.md`), not the UTC day.
+- Tick volume is not money, so liquidity reads NOT MEASURED for this source; it does not lower the grade and is
+  not counted as a pass either (the line says so).
+- Gaps: no exchange calendar is held per broker symbol, so a gap is "more than 4 calendar days between two
+  neighbouring bars". Freshness: the newest bar closed at most 100 hours ago (a weekend plus a day).
+- A CFD price is the broker's quote; costs (spread, swap for holding overnight) are NOT KNOWN here and the
+  plan prints that swap is not counted.
+Nothing is changed on the Windows box and the reporter is not touched in this release. How many daily bars
+the box holds from MetaTrader is NOT KNOWN: block D1 reads it. Collecting MORE history from MetaTrader is a
+later step (it writes candles through the reporter) and is proposed only after D1 shows it is needed.
 
 ## 6. Left to the builder
 
