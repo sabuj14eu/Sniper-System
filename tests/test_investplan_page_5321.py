@@ -93,7 +93,7 @@ def test_a_good_asset_shows_the_gate_the_position_the_table_and_the_plan_form(us
     r = user_client.get(f"/investment?market=CRYPTO&symbol={SYM}&hold=1m")
     t = _content(r.text)
     assert r.status_code == 200
-    for w in ("DATA QUALITY", "GOOD", "WHERE THE PRICE STANDS", "WHAT HISTORY DID OVER 30 DAYS", "independent windows", "EARLY", "YOUR PLAN", "rules ip-v3"):
+    for w in ("DATA QUALITY", "GOOD", "WHERE THE PRICE STANDS", "WHAT HISTORY DID OVER 30 DAYS", "independent windows", "EARLY", "YOUR PLAN", "rules ip-v4"):
         assert w in t, w
     assert 'name="amount"' in r.text and 'name="wrong_below"' in r.text
     assert "CANNOT SEPARATE" in t or "DIFFERENT" in t

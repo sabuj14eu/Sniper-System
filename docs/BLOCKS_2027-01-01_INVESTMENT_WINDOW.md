@@ -891,3 +891,79 @@ spread and swap are NOT KNOWN: the page says both. No plan is saved. **So the pa
 NOT KNOWN from a paste of text: whether the four numbers in the boxes are the grey hints or typed numbers; the line
 "DEFAULT numbers (the field was empty)" says they were empty.
 
+## HIS FIRST SAVED PLAN — HIS PASTE FROM THE PAGE, WORD FOR WORD (saved 22:32 UTC; filed 2027-01-01 22:55 UTC)
+
+Pasted after pull request 255 was merged, ending with the words "so all done."
+
+```
+BTCUSDT
+Crypto (Binance spot) · hold 30 days · made 2027-01-01 · review 2027-01-31
+OPEN
+steps reached 1 of 3
+Made on data graded GOOD under rules aeec9a309ab1 · amount 1000.00 · accepted loss 5.0 % · wrong below 35588.846
+Steps: 49382.95 (101.55) · 43175.603 (101.55) · 36968.256 (101.55)
+THE CARD
+ENTRY step 1 at 49,382.95 (101.55) · step 2 at 43,175.603 (101.55) · step 3 at 36,968.256 (101.55) — 304.65 of 1,000.00 if every step fills; step 1 is at the close the plan was sized on
+SL 35,588.846 — the plan is wrong at a daily CLOSE under it; loss there with every step filled about 50.00 (5.00 % of the amount), larger on a gap. This price is a DEFAULT from history: the depth that 103 of 114 independent windows of 30 days did not go under (-27.9 % under the starting close, JUDGEABLE); a description of the past, not a promise that the price holds there
+TP 55,334.356 (+12.1 %) — from this asset's own history: in 57 of 114 independent windows of 30 days the price rose at least this far (JUDGEABLE); not a forecast. Gain there with step 1 only 12.24, with every step filled 91.29; gain to loss with every step filled 1.83 to 1
+DURATION 30 days — review on 2027-01-31
+Step 3	36968.256 BTC
+No daily bar has closed since the plan was made: nothing to judge yet.
+Only bars that closed after the plan was made are read. The bar that was forming at that moment counts by its close alone (its low may have come before the plan); step 1 is taken as bought at the close the plan was sized on.
+History of this plan (append-only)
+#1	2027-01-01 22:32 UTC	CREATE	the plan as first made	Step 3 36968.256 BTC
+#2	2027-01-01 22:32 UTC	SEND	the card, to the owner's own Telegram — NOT sent (skipped: no verified bot of your own, or this message or Telegram is switched off in your settings)	 so all done.
+```
+
+Read back: plan BTCUSDT saved 22:32 UTC from the default numbers (OPEN, steps 49382.95 / 43175.603 / 36968.256, SL
+35,588.846, TP 55,334.356, review 2027-01-31). Row #2: the card was NOT sent — skipped, so no send was tried. The page
+names three possible causes and cannot tell which. "Step 3 36968.256 BTC" is the note he typed. So it was not "all done".
+
+## BLOCK T1 — Linux box, why the card was not sent (READ-ONLY; written, tried and handed 22:45 UTC)
+
+```bash
+cd /srv/brotherbot && echo "== T1: why the card of the saved plan was not sent to Telegram (READ-ONLY: it saves nothing, sends nothing, restarts nothing) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)" ; docker compose exec -T app python -c $'from datetime import timezone\nfrom sqlalchemy import func, text\nfrom app.database import SessionLocal\nfrom app.models.platform import NotificationPrefs, TelegramSettings\nfrom app.models.user import User\nfrom investplan.models import IpPlan, IpPlanRevision\ndb = SessionLocal()\ntry:\n    if db.get_bind().dialect.name == "postgresql":\n        db.execute(text("SET TRANSACTION READ ONLY"))\n    def utc(d):\n        return "no time" if d is None else (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).strftime("%m-%d %H:%M UTC")\n    print("-- 1 the newest saved plans (at most 5) and what each row says about Telegram --")\n    plans = db.query(IpPlan).order_by(IpPlan.id.desc()).limit(5).all()\n    if not plans:\n        print("  NO saved plan")\n    for p in plans:\n        print("  plan", p.id, "| user", p.user_id, "|", p.market, p.symbol, "|", p.state, "| made", utc(p.created_at))\n        for r in db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == p.id).order_by(IpPlanRevision.seq).all():\n            j = r.judgement or {}\n            print("    #" + str(r.seq), utc(r.created_at), r.kind, ("| telegram " + str(j.get("telegram")) + (" | why: " + str(j.get("why"))[:140] if j.get("why") else "")) if r.kind in ("SEND", "STATE") else "")\n    print("-- 2 the owner of each plan, and every user with Telegram settings (no token, no chat id, no e-mail is printed) --")\n    owners = {p.user_id for p in plans}\n    rows = {t.user_id: t for t in db.query(TelegramSettings).order_by(TelegramSettings.user_id).limit(20).all()}\n    print("  Telegram settings rows in all:", db.query(func.count(TelegramSettings.id)).scalar(), "(at most 20 are shown)")\n    for uid in sorted(owners | set(rows)):\n        u = db.get(User, uid)\n        t = rows.get(uid) or db.query(TelegramSettings).filter_by(user_id=uid).first()\n        n = db.query(NotificationPrefs).filter_by(user_id=uid).first()\n        if u is None:\n            print("  user", uid, "| NO SUCH USER")\n            continue\n        ev = None if t is None else (t.events or {}).get("investment_plan")\n        if not u.has_access:\n            v = "STOPPED: this account has no access (" + u.account_status + (", banned" if u.is_banned else "") + ")"\n        elif n is not None and not n.telegram_enabled:\n            v = "STOPPED: Telegram is switched OFF in the notification settings of this user"\n        elif t is None:\n            v = "STOPPED: this user has NO Telegram settings: no bot was ever saved under this login"\n        elif not t.bot_token_enc:\n            v = "STOPPED: no bot token is stored for this user"\n        elif not t.verified:\n            v = "STOPPED: a bot is saved but NOT verified: press Send test message on the Telegram page"\n        elif ev is False:\n            v = "STOPPED: the switch of the Investment Plan message is OFF on the Telegram page"\n        else:\n            v = "nothing stops it: a card WOULD BE SENT"\n        print("  user", uid, "(" + u.role + ")", "| owner of a plan above:", "YES" if uid in owners else "no", "| access:", "yes" if u.has_access else "NO",\n              "| Telegram in notification settings:", "no row (= on)" if n is None else ("on" if n.telegram_enabled else "OFF"),\n              "| Telegram settings:", "NONE" if t is None else "saved", "| verified:", "-" if t is None else ("yes" if t.verified else "NO"),\n              "| token stored:", "-" if t is None else ("yes" if t.bot_token_enc else "NO"), "| chat id stored:", "-" if t is None else ("yes" if t.chat_id else "NO"),\n              "| Investment Plan switch:", "-" if t is None else ("not in the list (= on)" if ev is None else ("on" if ev else "OFF")))\n        print("    ->", v)\nfinally:\n    db.rollback()\n    db.close()' < /dev/null 2>&1 | cut -c1-420 | tail -n 60 ; echo "== T1 done =="
+```
+
+Tried on the stand-in in eight states (no plan; the verified bot under ANOTHER login; bot not verified; the switch off;
+Telegram off in the notification settings; no token; account suspended; nothing stops it): each printed its own verdict,
+exit 0, and the database file was the same before and after every run. On a Postgres 16 in the sandbox the same check
+ran in three states, and a write inside its read-only transaction was refused (`ReadOnlySqlTransaction`). It prints user
+numbers and roles only: no token, no chat id, no e-mail. It hides: lines cut at 420 characters, the last 60 lines, at
+most 5 plans and 20 Telegram rows.
+
+## HIS T1 PASTE (box clock 22:47:10 UTC) — WORD FOR WORD, AND HIS WORDS UNDER IT
+
+```
+== T1: why the card of the saved plan was not sent to Telegram (READ-ONLY: it saves nothing, sends nothing, restarts nothing) ==
+box clock 2027-01-01 22:47:10 UTC
+app 5.323
+-- 1 the newest saved plans (at most 5) and what each row says about Telegram --
+  plan 1 | user 4 | CRYPTO BTCUSDT | OPEN | made 01-01 22:32 UTC
+    #1 01-01 22:32 UTC CREATE
+    #2 01-01 22:32 UTC SEND | telegram skipped | why: no verified bot of your own, or this message or Telegram is switched off in your settings
+-- 2 the owner of each plan, and every user with Telegram settings (no token, no chat id, no e-mail is printed) --
+  Telegram settings rows in all: 6 (at most 20 are shown)
+  user 1 (superadmin) | owner of a plan above: no | access: NO | Telegram in notification settings: on | Telegram settings: saved | verified: NO | token stored: NO | chat id stored: NO | Investment Plan switch: not in the list (= on)
+    -> STOPPED: this account has no access (SUSPENDED)
+  user 2 (user) | owner of a plan above: no | access: yes | Telegram in notification settings: on | Telegram settings: saved | verified: NO | token stored: NO | chat id stored: NO | Investment Plan switch: not in the list (= on)
+    -> STOPPED: no bot token is stored for this user
+  user 3 (user) | owner of a plan above: no | access: yes | Telegram in notification settings: on | Telegram settings: saved | verified: yes | token stored: yes | chat id stored: yes | Investment Plan switch: not in the list (= on)
+    -> nothing stops it: a card WOULD BE SENT
+  user 4 (superadmin) | owner of a plan above: YES | access: yes | Telegram in notification settings: on | Telegram settings: saved | verified: NO | token stored: NO | chat id stored: NO | Investment Plan switch: not in the list (= on)
+    -> STOPPED: no bot token is stored for this user
+  user 14 (user) | owner of a plan above: no | access: yes | Telegram in notification settings: on | Telegram settings: saved | verified: NO | token stored: NO | chat id stored: NO | Investment Plan switch: not in the list (= on)
+    -> STOPPED: no bot token is stored for this user
+  user 115 (user) | owner of a plan above: no | access: yes | Telegram in notification settings: on | Telegram settings: saved | verified: NO | token stored: NO | chat id stored: NO | Investment Plan switch: not in the list (= on)
+    -> STOPPED: no bot token is stored for this user
+== T1 done ==
+```
+
+His words, right after the last line, word for word: "this massage should go when price near plan and that time also this plan valid then send is it . if now send then we will forget is it?"
+
+Read back: the plan belongs to user 4 (superadmin: the login he saved it with). That login has NO bot stored (token NO,
+verified NO, chat id NO), so nothing can reach Telegram from it: not the card, not a state message. The ONE verified bot
+is user 3's, a standard user. User 1 (superadmin) reads SUSPENDED. Six Telegram rows in all; five hold no token.
+His words were read as the order for 5.324: a message when the price comes near a buying step while the plan still
+stands. That reading is his to confirm or take back at the merge.
+

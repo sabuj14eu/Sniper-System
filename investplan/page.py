@@ -163,6 +163,12 @@ def judge_plan(db: Session, p: IpPlan, first: IpPlanRevision, now: datetime, cac
                            target=float(tp) if tp is not None else None)
 
 
+def near_steps(db: Session, p: IpPlan, first: IpPlanRevision, j: dict, now: datetime, cache: dict | None = None) -> list[dict]:
+    """The buying steps after the first that the price has come to, for a plan that still stands (`judge.near`)."""
+    s, _ = _series_and_fresh(db, p.market, p.symbol, now, cache)
+    return judge_mod.near(first.steps["steps"], j, judge_mod.day_move(s.bars, RULES["near_window"], RULES["near_least"]))
+
+
 def saved_plans(db: Session, user_id: int, now: datetime, limit: int = 50) -> list[dict]:
     """The user's own plans, newest first, each judged against the closed daily bars stored since it was made. One plan
     whose stored row cannot be read says so on its own line; the others are still shown."""

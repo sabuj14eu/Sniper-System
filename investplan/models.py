@@ -40,7 +40,7 @@ class IpPlanRevision(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     plan_id: Mapped[int] = mapped_column(Integer, index=True)
     seq: Mapped[int] = mapped_column(Integer)
-    kind: Mapped[str] = mapped_column(String(8))                    # CREATE | REVISE | REVIEW | SEND (5.322: the card) | STATE (5.323: the plan turned)
+    kind: Mapped[str] = mapped_column(String(8))                    # CREATE | REVISE | REVIEW | SEND (5.322: the card) | STATE (5.323: the plan turned) | NEAR (5.324: the price came to a buying step)
     inputs: Mapped[dict] = mapped_column(JSON, default=dict)        # the user's own numbers
     steps: Mapped[dict] = mapped_column(JSON, default=dict)         # the computed plan (investplan.plan.build)
     research: Mapped[dict] = mapped_column(JSON, default=dict)      # quality, position and the table AS SHOWN that day

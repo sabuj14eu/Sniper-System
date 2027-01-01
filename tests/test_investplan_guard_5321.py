@@ -31,7 +31,7 @@ ALLOWED = {
     "app/services/investplan_message.py": {"sqlalchemy.orm": None, "app.services.notify": {"notify_user"}},
     # 5.323 — the sweeper's job that tells the OWNER of a saved plan when it turns (his word of 1 Jan 2027). It sends through the one file above.
     "app/services/investplan_watch.py": {"sqlalchemy.orm": None, "app.services.audit": {"audit"}, "app.services.investplan_message": {"send_card"}, "investplan": {"card"},
-                                         "investplan.models": {"IpPlan", "IpPlanRevision"}, "investplan.page": {"card_of", "data_sound", "judge_plan"}, "investplan.rules": {"RULES_HASH"}},
+                                         "investplan.models": {"IpPlan", "IpPlanRevision"}, "investplan.page": {"card_of", "data_sound", "judge_plan", "near_steps"}, "investplan.rules": {"RULES", "RULES_HASH"}},
     "scripts/investplan_fetch_daily.py": {"app.database": {"SessionLocal"}, "cryptohunter.candles": {"upsert_candles", "validate_coverage"},
                                           "cryptohunter.clock": {"aware"}, "cryptohunter.history": {"page_klines"}, "cryptohunter.models": {"ChCandle"},
                                           "cryptohunter.provider.base": {"ProviderError"}, "cryptohunter.provider.binance": {"BinanceProvider"}},
@@ -153,7 +153,8 @@ def test_one_file_sends_the_card_and_it_reaches_the_users_own_chat_only():
 
 def test_the_job_that_tells_a_plans_owner_appends_one_kind_of_row_and_sends_through_the_one_file():
     """5.323. The sweeper's job reads the plans, sends through `send_card` (so: to the plan's own user, under his own
-    switch) and appends a row of kind STATE. It changes no plan's state, removes nothing, and only the sweeper calls it."""
+    switch) and appends a row of kind STATE — since 5.324 also of kind NEAR (the price came to a buying step), and of no
+    third kind. It changes no plan's state, removes nothing, and only the sweeper calls it."""
     src = _src("app/services/investplan_watch.py")
     hit = sorted(i for i in identifiers(src) if BANNED_IN_THE_SENDER.search(i))
     assert not hit, f"the job uses {hit}"
@@ -161,7 +162,11 @@ def test_the_job_that_tells_a_plans_owner_appends_one_kind_of_row_and_sends_thro
     tree = ast.parse(src)
     added = [ast.unparse(n.args[0].func) for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "add"
              and isinstance(n.func.value, ast.Name) and n.func.value.id == "db"]
-    assert added == ["IpPlanRevision"] and src.count('kind="STATE"') == 1, f"the job adds {added}"
+    assert added == ["IpPlanRevision"], f"the job adds {added}"
+    row = next(n.args[0] for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "add")
+    assert ast.unparse(next(k.value for k in row.keywords if k.arg == "kind")) == "kind", "the row's kind is the one name set just above"
+    kinds = sorted(ast.literal_eval(n.value) for n in ast.walk(tree) if isinstance(n, ast.Assign) and [ast.unparse(t) for t in n.targets] == ["kind"])
+    assert kinds == ["NEAR", "STATE"], f"the job writes rows of kind {kinds}"
     assert src.count("send_card(") == 1 and "p.user_id" in src[src.index("send_card("):][:40], "one message, to the plan's own user"
     assert not re.search(r"\.state\s*=[^=]", src) and "IpPlan(" not in src, "the plan itself is never changed or made here: a review is the user's act"
     assert re.search(r"\.state\s*=[^=]", "p.state = 'REVIEWED'") and not re.search(r"\.state\s*=[^=]", "p.state == 'REVIEWED'")
@@ -169,7 +174,7 @@ def test_the_job_that_tells_a_plans_owner_appends_one_kind_of_row_and_sends_thro
                    if p.name != "investplan_watch.py" and "investplan_watch" in p.read_text(encoding="utf-8")
                    and any("investplan_watch" in f"{m}.{n}" for m, n in imports(p.read_text(encoding="utf-8"))))      # an import, not a mention in a docstring
     assert users == ["app/services/sweeper.py"], f"called from {users}"
-    planted = src.replace("from investplan.rules import RULES_HASH", "from investplan.rules import RULES_HASH\nfrom app.services.tt import gate")
+    planted = src.replace("from investplan.rules import RULES, RULES_HASH", "from investplan.rules import RULES, RULES_HASH\nfrom app.services.tt import gate")
     assert violations(planted, ALLOWED["app/services/investplan_watch.py"]) == ["app.services.tt.gate"]
     assert violations(src.replace("from app.services.audit import audit", "from app.services.notify import send_telegram"), ALLOWED["app/services/investplan_watch.py"])
 

@@ -1,3 +1,39 @@
+## 5.324 — INVESTMENT PLAN: one message when the price comes near a buying step, while the plan still stands (1 Jan 2027)
+
+**NOT merged. NOT on the box.** A draft pull request against `claude/quirky-davinci-8wvfxd`. SUITE_LINE
+
+**Why.** He saved his first plan on the box (BTCUSDT, 22:32 UTC); its card was not sent (block T1: the login he saved it
+with has no bot stored). Under the T1 paste he wrote: "this massage should go when price near plan and that time also
+this plan valid then send is it . if now send then we will forget is it?" It was read as the order for this release.
+
+**What changed.**
+- `investplan/judge.py`: `judge` also returns `reached` (for each step after the first: the day and the price at which
+  a counted bar first came to it); new `day_move` (the ORDINARY DAY: the median close-to-close change of the newest
+  bars) and `near` (for a plan that reads OPEN: REACHED, or NEAR when the newest counted close is within one ordinary
+  day above a step). Standard library only.
+- `investplan/rules.py`: `near_window` 90, `near_least` 30; the rules are `ip-v4` (`cede81b31f0b`). A plan saved under
+  `ip-v3` is read exactly as before.
+- `investplan/card.py`: `near_words`, `near_title` — the first line of the message: what was read, why the plan still
+  stands, and that the price at this moment is NOT KNOWN here. `investplan/page.py`: `near_steps`.
+- `app/services/investplan_watch.py`: for a plan that reads OPEN and has no review recorded, one message per buying step
+  after the first (NEAR or REACHED, whichever comes first; steps that come together in one message), through the same
+  one file (`send_card`), with a row of kind `NEAR` and an audit line `investplan.near`. Three tries on a failure, "no
+  answer" not repeated, nothing from a series that reads NOT USABLE. The state messages of 5.323 are unchanged.
+- The page shows the row of kind NEAR with what Telegram answered, and says under the save button which messages follow.
+  The switch on the Telegram page names the near message too.
+
+**Schema.** None. `ip_plan_revisions.kind` takes the new value `NEAR` (4 characters in a column of 8). No migration.
+
+**What it is NOT.** Not a live price alert: it reads CLOSED daily bars, so it can be up to a day late, and the message
+says the price now is not known. Not a signal: it sends no order and nothing reads it. "skipped" still ends a message:
+a user with no verified bot gets the note in the app only (his own login has no bot stored: his click on `/telegram`).
+
+**Tests.** New `tests/test_investplan_near_5324.py` (12), written first and run against the code of 5.323: 11 failed.
+The one that passed there only forbids a message (a plan that no longer stands); it was then checked by breaking the
+code on purpose in a copy, three ways: a reviewed plan allowed (that test failed), any state allowed (2 failed), a step
+told again after it was told (3 or more failed). `tests/test_investplan_guard_5321.py`: the job may import `near_steps` and
+`RULES`, and writes rows of kind STATE and NEAR and of no third kind.
+
 ## 5.323 — INVESTMENT PLAN: a card from default numbers, and one message when a saved plan turns (1 Jan 2027)
 
 **Written later the same day: MERGED on his word (pull request 254, 21:00 UTC, `0bedc92`) and ON THE BOX (his U34 paste: app and sweeper 5.323).** When this

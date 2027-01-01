@@ -85,6 +85,28 @@ def state_words(j: dict, *, wrong_below, review_day: str) -> str:
     return ""
 
 
+def near_title(events: list[dict]) -> str:
+    return " · ".join(f"STEP {e['n']} REACHED" if e["what"] == "REACHED" else f"NEAR STEP {e['n']}" for e in events)
+
+
+def near_words(events: list[dict], *, wrong_below, target, review_day: str, window: int) -> str:
+    """The first line of the message a saved plan gets when the price comes to a buying step after the first (5.324).
+    `events` is what `investplan.judge.near` returned, so the plan reads OPEN: the line says why it still stands, what was
+    read, and that the price at this moment is not known here."""
+    if not events:
+        return ""
+    parts = []
+    for e in events:
+        if e["what"] == "REACHED":
+            parts.append(f"STEP {e['n']} REACHED on {e['day']}: the daily bar went to {_n(e['at'])}, at or under step {e['n']} at {_n(e['price'])}.")
+        else:
+            parts.append(f"NEAR STEP {e['n']}: the daily close of {e['day']}, {_n(e['at'])}, is {float(e['above_pct']):.1f} % above step {e['n']} at {_n(e['price'])} — within "
+                         f"one ordinary day of this asset ({float(e['move_pct']):.1f} %, the median daily change of its newest {window} closed bars).")
+    tp = f", the target {_n(target)} is not reached" if target is not None else ""
+    return (" ".join(parts) + f" The plan still stands: no daily close under {_n(wrong_below)}{tp}, the review day {review_day} has not passed. "
+            "Read from CLOSED daily bars only: the price at this moment is NOT KNOWN here. Nothing was bought for you; whether you buy is yours to decide.")
+
+
 def _tail(c: dict) -> list[str]:
     return ([c["state_line"]] if c.get("state_line") else []) + [c["foot"]]
 
