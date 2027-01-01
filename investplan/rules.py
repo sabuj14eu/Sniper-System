@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass
 from datetime import date, datetime
 
-RULES_VERSION = "ip-v2"      # ip-v2 (5.322): the target rule. A plan keeps the fingerprint of the rules it was made under.
+RULES_VERSION = "ip-v3"      # ip-v2 (5.322): the target rule. ip-v3 (5.323): the default numbers. A plan keeps the fingerprint of its rules.
 MARKETS = ("CRYPTO", "STOCK", "MT5")
 MARKET_WORDS = {"CRYPTO": "Crypto (Binance spot)", "STOCK": "US stocks (Stock Hunter daily bars)", "MT5": "MT5 (IC Markets EU)"}
 HOLD_PRESETS = {"1w": 7, "1m": 30, "3m": 90, "6m": 180, "1y": 365}
@@ -50,6 +50,11 @@ RULES: dict = {
     "steps_range": [1, 5],
     "hold_range": [5, 730],
     "target_reach_share": 0.5,        # the TP from history: the rise reached inside at least this share of the independent windows
+    # a field the user leaves empty (5.323, his word "auto card idea with 1000 amount"): defaults, named as defaults on the page
+    "auto_amount": 1000.0,
+    "auto_loss_pct": 5.0,
+    "auto_steps": 3,
+    "auto_keep_share": 0.9,           # the default wrong-below price: the fall that at least this share of the independent windows did not go under
     # stocks: what a daily bar means after the overnight session began (2026-12-06) is not witnessed
     "stock_history_cap": "2026-12-04",
     "stock_after_23x5_witnessed": False,

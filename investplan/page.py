@@ -62,6 +62,47 @@ def target_for(res: dict, typed) -> dict | None:
     return {"price": res["position"]["last_close"] * (1 + t["pct"]), "source": "HISTORY", "reach_share": t["reached"] / t["n"], "n": t["n"], "label": t["label"]}
 
 
+AUTO_FIELDS = ("amount", "loss_pct", "steps", "wrong_below")
+AUTO_WORDS = {"amount": "amount {}", "loss_pct": "loss {} %", "steps": "{} steps", "wrong_below": "wrong-below price {}"}
+
+
+def _auto_values(res: dict) -> tuple[dict, str, str]:
+    """The default of each field for this research: ({field: text}, how the wrong-below price was found, why there is none)."""
+    d = {"amount": f"{RULES['auto_amount']:g}", "loss_pct": f"{RULES['auto_loss_pct']:g}", "steps": f"{RULES['auto_steps']:g}"}
+    f = (res.get("table") or {}).get("floor") or {}
+    last = (res.get("position") or {}).get("last_close")
+    if f.get("pct") is None or not last:
+        return d, "", f"{f.get('why') or 'the stored history gives no wrong-below price'}: type the price below which the plan is wrong — no number is made up"
+    d["wrong_below"] = f"{last * (1 + f['pct']):.8g}"
+    return d, (f"the depth that {f['kept']} of {f['n']} independent windows of {res['hold_days']} days did not go under ({f['pct'] * 100:.1f} % under the "
+               f"starting close, {f['label']}); a description of the past, not a promise that the price holds there"), ""
+
+
+def auto_fill(res: dict, form) -> tuple[dict, list[str], str, str]:
+    """His word of 1 Jan 2027: "make auto card idea with 1000 amount. should not need full details to give." A field left
+    empty takes its default; a field he typed is his. The page keeps an empty box EMPTY (the default is a hint inside it), so a
+    default never comes back as a typed number when he changes another field. Returns (the four fields as text, the names that are defaults, how
+    the default wrong-below price was found, why there is none). With too little history there is NO default wrong-below
+    price: the field stays empty and the page asks for it."""
+    d, how, why = _auto_values(res)
+    out = {k: str(form.get(k) or "").strip() for k in AUTO_FIELDS}
+    used = []
+    for k in AUTO_FIELDS:
+        if not out[k] and k in d:
+            out[k] = d[k]
+            used.append(k)
+    return out, used, (how if "wrong_below" in used else ""), ("" if out["wrong_below"] else why)
+
+
+def auto_hints(res: dict) -> dict:
+    """The default of each field as text, for the hint inside an empty box. No wrong-below key when history gives none."""
+    return _auto_values(res)[0]
+
+
+def auto_note(filled: dict, used: list[str]) -> str:
+    return "" if not used else "DEFAULT numbers (the field was empty): " + ", ".join(AUTO_WORDS[k].format(filled[k]) for k in used)
+
+
 def last_card_age_s(db: Session, plan_id: int, now: datetime) -> float | None:
     """Seconds since this plan's card was last sent (its newest row of kind SEND); None when it never was."""
     row = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == plan_id, IpPlanRevision.kind == "SEND").order_by(IpPlanRevision.seq.desc()).first()
@@ -73,7 +114,7 @@ def card_of(steps: dict, *, symbol: str, market: str, hold_days: int, made: date
                           review_at=adapters.aware(review_at), grade=grade, state_line=state_line)
 
 
-def preview(res: dict, amount, loss_pct, steps, wrong_below, target="") -> tuple[dict | None, str | None]:
+def preview(res: dict, amount, loss_pct, steps, wrong_below, target="", wrong_how: str = "") -> tuple[dict | None, str | None]:
     """The plan for the user's numbers on this research, or the sentence that says why there is none."""
     if res["quality"]["stop"] or not res.get("position"):
         return None, "NOT USABLE data — no plan is built on it"
@@ -83,6 +124,8 @@ def preview(res: dict, amount, loss_pct, steps, wrong_below, target="") -> tuple
                              target=target_for(res, target))
         if out["target"] is None:
             out["target_why"] = ((res.get("table") or {}).get("target") or {}).get("why") or ""        # why history gives none: the card says it
+        if wrong_how:
+            out["wrong_how"] = wrong_how                          # the wrong-below price is a default from history: the card says so
         return out, None
     except plan_mod.PlanError as exc:
         return None, str(exc)
@@ -95,9 +138,19 @@ def _series_and_fresh(db: Session, market: str, symbol: str, now: datetime, cach
     s = adapters.load(db, market, symbol, now)
     q = quality.grade(s.bars, market, now, expected_days=s.expected_days, sessions_behind=s.sessions_behind, not_witnessed=s.not_witnessed)
     fresh = next((c["grade"] for c in q["checks"] if c["key"] == "last_bar"), "NOT USABLE") != "NOT USABLE"
+    s.sound = all(c["grade"] != "NOT USABLE" for c in q["checks"] if c["key"] in SOUND_KEYS)
     if cache is not None:
         cache[key] = (s, fresh)
     return s, fresh
+
+
+SOUND_KEYS = ("gaps", "bad_bars", "jump")       # a fault of the BARS themselves (not their age, their length or their liquidity)
+
+
+def data_sound(db: Session, market: str, symbol: str, now: datetime, cache: dict | None = None) -> bool:
+    """False when the stored series itself reads NOT USABLE (an unsound bar, a one-day step that reads as a split, too
+    many missing days). The sweeper's job tells nothing from such a series: a message cannot be taken back."""
+    return bool(_series_and_fresh(db, market, symbol, now, cache)[0].sound)
 
 
 def judge_plan(db: Session, p: IpPlan, first: IpPlanRevision, now: datetime, cache: dict | None = None) -> dict:

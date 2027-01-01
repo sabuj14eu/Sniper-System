@@ -79,7 +79,8 @@ yet: to trade from SignalMesh on his REAL account too, and a menu of strategies 
   anywhere until Shyam says so.
 - `investplan/` — the Investment Plan page `/investment` (5.321): research support over stored daily bars. It sends no
   order; since 5.322 the card of a user's OWN saved plan goes to that user's own Telegram, from one file
-  (`app/services/investplan_message.py`). Read `docs/INVESTMENT_PLAN.md` first.
+  (`app/services/investplan_message.py`); since 5.323 a job of the sweeper
+  (`app/services/investplan_watch.py`) tells that user once when his plan turns DUE, TARGET REACHED or PROVEN WRONG. Read `docs/INVESTMENT_PLAN.md` first.
 - `cryptohunter/`, `stockhunter/`, `turning_point/` — separate containers /
   studies with their own images. `pine/` — the TradingView sensor (see below).
 - `scripts/seed.py` — seed plans, symbols, demo admin + demo data. It REFUSES

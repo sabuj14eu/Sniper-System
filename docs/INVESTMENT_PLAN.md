@@ -1,11 +1,11 @@
-# INVESTMENT PLAN — `/investment` (5.321; the card and its message 5.322)
+# INVESTMENT PLAN — `/investment` (5.321; the card and its message 5.322; default numbers and the state message 5.323)
 
 Built 1 Jan 2027 on Shyam's order: "Make something that i can trade crypto and stock also with confidently", then
 "Keep weekly, Monthly or even if possible flaxible time. but better quality sir.", then "Also you can collect data
 from mt5 icmarket eu from windows if need. Think better and approved for you all no need to ask sir."
 
 The design and its reasons: `docs/superpowers/specs/2027-01-01-investment-plan-design.md`. The rules as numbers:
-`investplan/rules.py` (version `ip-v2` since 5.322, `ip-v1` before; the page prints the fingerprint of the rules it ran on). This page is what
+`investplan/rules.py` (version `ip-v3` since 5.323, `ip-v2` in 5.322, `ip-v1` before; the page prints the fingerprint of the rules it ran on). This page is what
 a window reads before it changes any of it.
 
 ## 1. What it is, in one paragraph
@@ -177,9 +177,8 @@ out-of-sample proof first. The design: `docs/superpowers/specs/2027-01-01-invest
 - A plan saved under 5.321 has no target: its card reads "TP: none — this plan was saved before targets existed".
 - It is a note to the person who made the plan about his own numbers. It is not a signal: nothing reads it, and no
   account, lane, executor or other user receives anything.
-- NOT built: a message when a saved plan turns DUE, PROVEN WRONG or TARGET REACHED. The state is worked out when the
-  page is opened; a message at that moment needs a job in the sweeper, and the sweeper is not touched without his word.
-- The rules are `ip-v2`. A plan saved under `ip-v1` has no target and is read exactly as before.
+- A message when a saved plan turns DUE, PROVEN WRONG or TARGET REACHED: built in 5.323 on his word (section 9).
+- The rules of 5.322 were `ip-v2`. A plan saved under `ip-v1` has no target and is read exactly as before.
 - No schema change: the target and the card live in the JSON of the plan's first row, and `SEND` is a new value of
   the existing `kind` column.
 - Tried 1 Jan 2027 in the sandbox on Binance's real daily history: BTCUSDT one week, TP +4.9 % (245 of 489 windows,
@@ -195,3 +194,62 @@ out-of-sample proof first. The design: `docs/superpowers/specs/2027-01-01-invest
   plan possible on a history that did not rise; a card sent again that read as fresh; two rows able to take one
   number — each fixed with a test that failed first (`tests/test_investplan_card_5322.py`, its last section).
   Its check of the judgement: 20,000 random cases without a target against the 5.321 code, 0 differences.
+
+## 9. A card without typing, and the message when a plan turns (5.323)
+
+His word, 1 Jan 2027: "build the Telegram message when a plan turns DUE or TARGET REACHED" and "make auto card idea with
+1000 amount . should not need full details to give." (He had typed 500 in the loss box and got "No plan".)
+
+**The default numbers.** Picking an asset and a holding time is enough: the card appears at once. A field left empty
+takes its default and the page names every default in one line; a number he types is his and is never called a default.
+
+| Field | Default | Where it comes from |
+| --- | --- | --- |
+| Amount | 1000 | his word |
+| Loss he accepts | 5 % of the amount | a starting number of this window, NOT his word; the box now says "5 means 5 %, not money" |
+| Buying steps | 3 | a starting number of this window, NOT his word |
+| Wrong-below price (SL) | from the asset's own history | the fall that at least 9 of 10 independent windows of the holding time did not go under; only about one window in ten fell deeper (`history.floor`) |
+| Target (TP) | from the asset's own history | as in 5.322: the rise at least half of the windows reached |
+
+- The default wrong-below price is a fall that HAPPENED, picked by count, exactly as the target is. It describes the past:
+  the price was under it inside about one window in ten, and nothing says it holds there. The card's SL line says it is
+  a default and gives the count ("103 of 114").
+- With fewer than 20 independent windows there is NO default wrong-below price: the box stays empty and the page asks for
+  it. No number is made up. (One year on Bitcoin: 9 windows, so he must type it.)
+- An empty box stays EMPTY on the page (the default is a hint inside it), so a number is his only when he typed it, and
+  changing one number leaves the others named as defaults. The defaults are worked out again at the moment of saving,
+  on the bars of that moment, and the saved plan keeps which of its numbers were defaults (`inputs.defaults`).
+- The defaults are rules (`auto_amount`, `auto_loss_pct`, `auto_steps`, `auto_keep_share`), so the rules are `ip-v3`.
+  A plan saved under `ip-v2` is read exactly as before.
+- NOT a recommendation and NOT a selection: the page still picks no asset, and the default numbers are a place to start.
+
+**The message when a saved plan turns.** `app/services/investplan_watch.py`, called by the sweeper at most every 30
+minutes on a session of its own. It reads each saved plan against the closed daily bars stored since it was made — the
+same judgement the page prints — and tells the plan's OWNER once when it reads DUE, TARGET REACHED or PROVEN WRONG.
+PROVEN WRONG was not in his sentence; it is told because a plan that is proven wrong and says nothing would be the
+worst silence of the three.
+
+- It sends through the one file of 5.322 (`send_card`): to the user who made the plan, under his own switch
+  `investment_plan`, with an in-app notification beside it. The message leads with what happened and the day, then the card.
+- ONCE: one message per plan and state. What came back is appended to the plan's history as a row of kind `STATE`
+  (no schema change: a new value of the existing column). "sent" and "skipped" end it; "failed" is tried again on a
+  later run, three times in all, except "no answer", which may have arrived. The note in the app is written once, with
+  the try that ends it. A user with no verified bot gets that note only, and no second message when he verifies one later.
+- A state a review already recorded is not told, and DUE is not told for a plan whose review is recorded.
+- Freshness: a plan that is not yet due and whose newest bar is too old reads NOT KNOWN and is told nothing. DUE is a
+  fact of the clock and is told even then, with the words that the bars are too old and since when. A series that itself
+  reads NOT USABLE (an unsound bar, a one-day step that reads as a split, too many missing days) tells nothing, and is
+  read again on the next run: a message cannot be taken back.
+- NOT guarded, and said here: two sweeper processes on one database could both send (there is one sweeper); if a
+  message WAS sent and its row cannot be written, a restart of the sweeper sends it once more; the job tells states,
+  not changes, so its first run tells every saved plan that already reads DUE or ended (0 plans on the box on 1 Jan).
+- It changes no plan: the state of a plan stays the user's own review. It is not a signal: nothing reads it, and no
+  account, lane, executor or other user receives anything.
+- How soon: the bars are daily, so a TARGET REACHED or PROVEN WRONG of one day is told after that day's bar has closed
+  and been stored, within about half an hour of the next run. It is not a live price alert.
+- Bounds: the newest 2,000 plans a run, at most 20 messages a run (the rest on the next run). With no plan saved it is
+  one small query every 30 minutes.
+- Tried 1 Jan 2027 in the sandbox on Binance's real daily history (3,424 closed bars): the default card of BTCUSDT for
+  one month reads SL 35,588.846 (the depth 103 of 114 windows did not go under, -27.9 %), TP 55,334.356 (+12.1 %, 57 of
+  114), 304.65 of 1,000.00 used; one week: 441 of 489; three months: 35 of 38 (EARLY); one year: no default (9 windows).
+- On the box: NOT SEEN. The update block is U34 in `docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`.
