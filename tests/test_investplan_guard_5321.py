@@ -29,6 +29,9 @@ ALLOWED = {
                                   "app.services.investplan_message": {"send_card"}},
     # 5.322 — the ONE file of it that may reach the platform's sender (his word of 1 Jan 2027: the card goes to his Telegram)
     "app/services/investplan_message.py": {"sqlalchemy.orm": None, "app.services.notify": {"notify_user"}},
+    # 5.323 — the sweeper's job that tells the OWNER of a saved plan when it turns (his word of 1 Jan 2027). It sends through the one file above.
+    "app/services/investplan_watch.py": {"sqlalchemy.orm": None, "app.services.audit": {"audit"}, "app.services.investplan_message": {"send_card"}, "investplan": {"card"},
+                                         "investplan.models": {"IpPlan", "IpPlanRevision"}, "investplan.page": {"card_of", "judge_plan"}, "investplan.rules": {"RULES_HASH"}},
     "scripts/investplan_fetch_daily.py": {"app.database": {"SessionLocal"}, "cryptohunter.candles": {"upsert_candles", "validate_coverage"},
                                           "cryptohunter.clock": {"aware"}, "cryptohunter.history": {"page_klines"}, "cryptohunter.models": {"ChCandle"},
                                           "cryptohunter.provider.base": {"ProviderError"}, "cryptohunter.provider.binance": {"BinanceProvider"}},
@@ -148,6 +151,28 @@ def test_one_file_sends_the_card_and_it_reaches_the_users_own_chat_only():
     assert _src("app/routers/investment.py").count("send_card(") == 1, "the router sends a card in one place (_send)"
 
 
+def test_the_job_that_tells_a_plans_owner_appends_one_kind_of_row_and_sends_through_the_one_file():
+    """5.323. The sweeper's job reads the plans, sends through `send_card` (so: to the plan's own user, under his own
+    switch) and appends a row of kind STATE. It changes no plan's state, removes nothing, and only the sweeper calls it."""
+    src = _src("app/services/investplan_watch.py")
+    hit = sorted(i for i in identifiers(src) if BANNED_IN_THE_SENDER.search(i))
+    assert not hit, f"the job uses {hit}"
+    assert session_names(src) == {"db"} and not calls(src) & {"delete", "merge", "execute", "update", "add_all", "bulk_insert_mappings", "bulk_save_objects"}
+    tree = ast.parse(src)
+    added = [ast.unparse(n.args[0].func) for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "add"
+             and isinstance(n.func.value, ast.Name) and n.func.value.id == "db"]
+    assert added == ["IpPlanRevision"] and src.count('kind="STATE"') == 1, f"the job adds {added}"
+    assert src.count("send_card(") == 1 and "p.user_id" in src[src.index("send_card("):][:40], "one message, to the plan's own user"
+    assert not re.search(r"\.state\s*=[^=]", src) and "IpPlan(" not in src, "the plan itself is never changed or made here: a review is the user's act"
+    assert re.search(r"\.state\s*=[^=]", "p.state = 'REVIEWED'") and not re.search(r"\.state\s*=[^=]", "p.state == 'REVIEWED'")
+    users = sorted(str(p.relative_to(ROOT)) for d in ("app", "investplan", "agents", "scripts") for p in (ROOT / d).rglob("*.py")
+                   if "investplan_watch" in p.read_text(encoding="utf-8") and p.name != "investplan_watch.py")
+    assert users == ["app/services/sweeper.py"], f"called from {users}"
+    planted = src.replace("from investplan.rules import RULES_HASH", "from investplan.rules import RULES_HASH\nfrom app.services.tt import gate")
+    assert violations(planted, ALLOWED["app/services/investplan_watch.py"]) == ["app.services.tt.gate"]
+    assert violations(src.replace("from app.services.audit import audit", "from app.services.notify import send_telegram"), ALLOWED["app/services/investplan_watch.py"])
+
+
 def test_no_code_of_it_names_a_signal_a_lane_an_executor_a_strategy_a_notifier_or_a_language_model():
     for rel in [f"investplan/{n}.py" for n in PURE] + ["investplan/models.py", "investplan/adapters.py", "investplan/page.py", "app/routers/investment.py"]:
         hit = sorted(i for i in identifiers(_src(rel)) if BANNED_NAME.search(i))
@@ -157,6 +182,7 @@ def test_no_code_of_it_names_a_signal_a_lane_an_executor_a_strategy_a_notifier_o
 
 
 def test_only_the_router_writes_and_only_the_two_plan_tables():
+    """(Since 5.323 the sweeper's job appends rows of kind STATE too: its own test is above.)"""
     writes = {"add", "add_all", "commit", "flush", "delete", "merge", "execute", "bulk_insert_mappings", "bulk_save_objects", "update"}
     for name in PURE + ("adapters", "page"):
         assert session_names(_src(f"investplan/{name}.py")) <= {"db"}, f"investplan/{name}.py holds a session under another name than db"

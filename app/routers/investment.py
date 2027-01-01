@@ -80,16 +80,24 @@ def _flash(plans: list[dict], saved, reviewed, sent=None) -> str:
 @router.get(PREFIX, response_class=HTMLResponse)
 def investment_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     from investplan import card
-    from investplan.page import card_of, page_context, preview
+    from investplan.page import auto_fill, auto_note, card_of, page_context, preview
 
     p = request.query_params
     ctx = page_context(db, user.id, p.get("market", "CRYPTO"), _symbol(p.get("symbol")), p.get("hold", "1m"), p.get("days", ""), _now())
-    ctx.update({"plan": None, "plan_error": None, "form": {k: p.get(k, "") for k in ("amount", "loss_pct", "steps", "wrong_below", "target", "note")}, "card": None, "result_words": _result_words,
+    ctx.update({"plan": None, "plan_error": None, "defaults": [], "default_note": "", "form": {k: p.get(k, "") for k in ("amount", "loss_pct", "steps", "wrong_below", "target", "note")}, "card": None, "result_words": _result_words,
                 "flash_ok": _flash(ctx["plans"], p.get("saved"), p.get("reviewed"), p.get("sent")), "flash_err": str(p.get("err") or "")[:300]})
     res = ctx["research"]
     ctx["review_day"] = (ctx["now"] + timedelta(days=ctx["hold_days"])).strftime("%Y-%m-%d") if ctx["hold_days"] else ""
-    if res and not res["quality"]["stop"] and p.get("amount") is not None:
-        ctx["plan"], ctx["plan_error"] = preview(res, p.get("amount"), p.get("loss_pct"), p.get("steps"), p.get("wrong_below"), p.get("target", ""))
+    if res and not res["quality"]["stop"]:
+        # 5.323: a card without typing anything. An empty field takes its default and the page names it; with too little
+        # history there is no default wrong-below price, and then there is no plan until he types one.
+        filled, used, how, why = auto_fill(res, p)
+        ctx["form"].update(filled)
+        ctx["defaults"], ctx["default_note"] = used, auto_note(filled, used) + (f" — {how}" if how else "")
+        if why:
+            ctx["plan_error"] = why
+        else:
+            ctx["plan"], ctx["plan_error"] = preview(res, filled["amount"], filled["loss_pct"], filled["steps"], filled["wrong_below"], p.get("target", ""), how)
         if ctx["plan"]:
             ctx["card"] = card.lines(card_of(ctx["plan"], symbol=res["symbol"], market=res["market"], hold_days=ctx["hold_days"], made=ctx["now"],
                                              review_at=ctx["now"] + timedelta(days=ctx["hold_days"]), grade=res["quality"]["grade"]))
@@ -99,7 +107,7 @@ def investment_page(request: Request, db: Session = Depends(get_db), user: User 
 @router.post(PREFIX + "/plan")
 async def investment_save(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     from investplan.models import IpPlan, IpPlanRevision
-    from investplan.page import jsonable, preview, research
+    from investplan.page import AUTO_FIELDS, auto_claimed, auto_fill, jsonable, preview, research
     from investplan.rules import MARKETS, RULES_HASH, hold_days
 
     f = await request.form()
@@ -112,19 +120,25 @@ async def investment_save(request: Request, db: Session = Depends(get_db), user:
     res = research(db, market, symbol, hd, now)
     if res["quality"]["stop"]:
         return _back(**where, err="the data is NOT USABLE for this asset")
-    plan, err = preview(res, f.get("amount"), f.get("loss_pct"), f.get("steps"), f.get("wrong_below"), f.get("target") or "")
+    filled, used, how, why = auto_fill(res, f)                   # an empty field takes its default here too (5.323)
+    if why:
+        return _back(**where, err=why)
+    claimed, how2 = auto_claimed(res, f)                          # a number the form calls a default counts only when it IS the default
+    defaults = [k for k in AUTO_FIELDS if k in used or k in claimed]
+    plan, err = preview(res, filled["amount"], filled["loss_pct"], filled["steps"], filled["wrong_below"], f.get("target") or "", how or how2)
     if plan is None:
         return _back(**where, err=str(err))
     item = IpPlan(user_id=user.id, market=market, symbol=symbol, hold_days=hd, created_at=now, review_at=now + timedelta(days=hd), state="OPEN", current_seq=1)
     db.add(item)
     db.flush()
-    inputs = {"amount": plan["amount"], "loss_pct": plan["loss_pct"], "steps": len(plan["steps"]), "wrong_below": plan["wrong_below"], "hold_days": hd}
+    inputs = {"amount": plan["amount"], "loss_pct": plan["loss_pct"], "steps": len(plan["steps"]), "wrong_below": plan["wrong_below"], "hold_days": hd,
+              "defaults": defaults}
     db.add(IpPlanRevision(plan_id=item.id, seq=1, kind="CREATE", inputs=inputs, steps=jsonable(plan),
                           research=jsonable({k: res[k] for k in ("market", "symbol", "hold_days", "source", "as_of", "quality", "position", "table", "notes")}),
                           judgement={}, rules_hash=RULES_HASH, data_grade=res["quality"]["grade"], note=str(f.get("note") or "")[:4000], reason="the plan as first made",
                           actor=f"user:{user.id}", created_at=now))
     audit(db, "investplan.create", f"plan {item.id} {market} {symbol} hold {hd}d amount {plan['amount']:g} accepted loss {plan['loss_pct']:g}% steps {len(plan['steps'])} "
-                                   f"wrong below {plan['wrong_below']:g} grade {res['quality']['grade']} rules {RULES_HASH}", user_id=user.id, request=request, commit=False)
+                                   f"wrong below {plan['wrong_below']:g} grade {res['quality']['grade']} rules {RULES_HASH}" + (f" defaults {','.join(defaults)}" if defaults else ""), user_id=user.id, request=request, commit=False)
     db.commit()                                                   # the plan is saved BEFORE anything is sent: a message that fails must not undo it
     try:
         await run_in_threadpool(_send, db, item, request, user)   # a blocking call to the Bot API: never on the worker's event loop

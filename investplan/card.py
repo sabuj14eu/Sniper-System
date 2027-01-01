@@ -44,7 +44,7 @@ def build(plan: dict, *, symbol: str, market_words: str, hold_days: int, made: d
         tp_none = f"NOT KNOWN — {plan.get('target_why') or 'the stored history gives no target'}, and no target of your own: no number is made up"
     return {"symbol": symbol, "market_words": market_words, "grade": grade, "made": made.strftime("%Y-%m-%d %H:%M UTC"),
             "entry": [{"n": s["n"], "price": s["price"], "money": s["money"], "units": s["units"]} for s in plan["steps"]],
-            "sl": {"price": plan["wrong_below"], "loss": plan["loss_at_wrong"], "loss_pct": plan["loss_pct_of_amount"]},
+            "sl": {"price": plan["wrong_below"], "loss": plan["loss_at_wrong"], "loss_pct": plan["loss_pct_of_amount"], "how": plan.get("wrong_how") or ""},
             "tp": tp, "tp_none": tp_none, "duration": {"days": hold_days, "review_day": review_at.strftime("%Y-%m-%d")},
             "amount": plan["amount"], "used": plan["used"], "state_line": state_line, "foot": FOOT}
 
@@ -54,7 +54,8 @@ def lines(c: dict) -> list[tuple[str, str]]:
     out = [("ENTRY", " · ".join(f"step {e['n']} at {_n(e['price'])} ({_n(e['money'], 2)})" for e in c["entry"])
             + f" — {_n(c['used'], 2)} of {_n(c['amount'], 2)} if every step fills; step 1 is at the close the plan was sized on")]
     out.append(("SL", f"{_n(c['sl']['price'])} — the plan is wrong at a daily CLOSE under it; loss there with every step filled about "
-                      f"{_n(c['sl']['loss'], 2)} ({_n(c['sl']['loss_pct'], 2)} % of the amount), larger on a gap"))
+                      f"{_n(c['sl']['loss'], 2)} ({_n(c['sl']['loss_pct'], 2)} % of the amount), larger on a gap"
+                      + (f". This price is a DEFAULT from history: {c['sl']['how']}" if c["sl"].get("how") else "")))
     if c["tp"]:
         tp = c["tp"]
         ratio = "" if tp["ratio"] is None else f"; gain to loss with every step filled {_n(tp['ratio'], 2)} to 1"
@@ -66,13 +67,30 @@ def lines(c: dict) -> list[tuple[str, str]]:
     return out
 
 
+def state_words(j: dict, *, wrong_below, review_day: str) -> str:
+    """The first line of the message a saved plan gets when it turns (5.323): what happened, on which day, and what the
+    steps reached were worth there. Empty for a state nobody is told about. `j` is what `investplan.judge.judge` returned."""
+    state = j.get("state")
+    got = f"steps reached {j.get('steps_reached')} of {j.get('steps_total')}"
+    if j.get("result") is not None:
+        got += f"; marked at the close of {j.get('marked_day')}: result {_n(j['result'], 2)}" + (f" ({float(j['result_pct']):+.1f} %)" if j.get("result_pct") is not None else "")
+    if state == "PROVEN WRONG":
+        both = " On that day the price also touched the target; a daily bar does not say which came first, so the worse reading is taken." if j.get("both_on_day") else ""
+        return f"PROVEN WRONG on {j.get('proven_wrong_day')}: a daily close under {_n(wrong_below)}, the price you said the plan is wrong below. {got}.{both} Nothing was sold for you."
+    if state == "TARGET REACHED":
+        return f"TARGET REACHED on {j.get('target_day')}: a daily high at {_n(j.get('target'))}. {got}. Whether you sold there is yours to know; nothing was sent anywhere."
+    if state == "DUE":
+        return f"DUE: the review day {review_day} has passed. {got}. Open the page, look at the plan again and record your review."
+    return ""
+
+
 def _tail(c: dict) -> list[str]:
     return ([c["state_line"]] if c.get("state_line") else []) + [c["foot"]]
 
 
 def text(c: dict) -> str:
     head = f"Investment Plan — {c['symbol']} · {c['market_words']} · data {c['grade']} · made {c['made']}"
-    return "\n".join([head] + [f"{k}: {v}" for k, v in lines(c)] + _tail(c))
+    return "\n".join([head] + ([c["lead"]] if c.get("lead") else []) + [f"{k}: {v}" for k, v in lines(c)] + _tail(c))
 
 
 def html(c: dict) -> str:
@@ -80,4 +98,4 @@ def html(c: dict) -> str:
     needs no entity in a message's text)."""
     e = lambda v: escape(str(v), quote=False)  # noqa: E731
     head = f"🧭 <b>Investment Plan — {e(c['symbol'])}</b>\n{e(c['market_words'])} · data {e(c['grade'])} · made {e(c['made'])}"
-    return "\n".join([head] + [f"<b>{k}</b>: {e(v)}" for k, v in lines(c)] + [f"<i>{e(v)}</i>" for v in _tail(c)])
+    return "\n".join([head] + ([f"<b>{e(c['lead'])}</b>"] if c.get("lead") else []) + [f"<b>{k}</b>: {e(v)}" for k, v in lines(c)] + [f"<i>{e(v)}</i>" for v in _tail(c)])

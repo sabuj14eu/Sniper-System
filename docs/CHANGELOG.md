@@ -1,3 +1,31 @@
+## 5.323 — INVESTMENT PLAN: a card from default numbers, and one message when a saved plan turns (1 Jan 2027)
+
+**NOT merged. NOT on the box.** A draft pull request against `claude/quirky-davinci-8wvfxd`. SUITE_LINE
+
+**His word (1 Jan 2027), after he opened `/investment` on 5.322, typed 500 in the loss box and got "No plan":** "build the Telegram message when a plan
+turns DUE or TARGET REACHED" and "make auto card idea with 1000 amount . should not need full details to give." A build he ordered by name; it sends
+no order and touches nothing of the bot or the Trading Terminal.
+
+- **A card without typing.** An asset and a holding time are enough. A field left empty takes its default and the page names each default in one
+  line: amount 1000 (his word), loss 5 % and 3 steps (starting numbers of this window, NOT his word), and the wrong-below price from the asset's own
+  history — the deepest fall that at least 9 of 10 independent windows of the holding time stayed above (`investplan.history.floor`), a fall that
+  happened, picked by count. The card's SL line says it is a default and gives the count. Under 20 windows there is NO default wrong-below price: the
+  page asks for it and makes up no number. A saved plan keeps which numbers were defaults (`inputs.defaults`). The loss box now says "5 means 5 %, not money".
+- **One message when a saved plan turns.** `app/services/investplan_watch.py`, called by the sweeper at most every 30 minutes on its own session. It
+  judges each saved plan exactly as the page does and tells the OWNER once when the plan reads DUE, TARGET REACHED or PROVEN WRONG (the third was not
+  in his sentence; silence about it would be the worst of the three). It sends through the one file of 5.322, so the user's own switch
+  `investment_plan` stops it; what came back is appended to the plan's history as a row of kind `STATE`. A failure is tried three times in all; "no
+  answer" is not sent twice; NOT KNOWN tells nothing; a state a review already recorded is not told. It changes no plan and is no signal.
+- **Rules `ip-v3`** (`auto_amount`, `auto_loss_pct`, `auto_steps`, `auto_keep_share`). A plan saved under `ip-v2` is read exactly as before.
+- **Migration note: NO schema change.** No table and no column. `STATE` is a new value of the existing `ip_plan_revisions.kind` column (8 characters
+  wide), and `defaults` / `wrong_how` live in the JSON of a plan's first row. The update restarts app AND sweeper together (block U34).
+- **Risk:** no limit, lot size or stop of any account is touched. The defaults are numbers on a research page and each is named as a default.
+- **Tests:** `tests/test_investplan_auto_5323.py` (17, each seen failing on the 5.322 code first); the guard (`tests/test_investplan_guard_5321.py`)
+  gains the new job: it appends one kind of row, sends through the one file, changes no plan, and only the sweeper calls it.
+- **NOT built:** a live price alert (the bars are daily); any system that picks an asset; deeper history for stocks and MetaTrader.
+- **Tried in the sandbox on Binance's real daily history** (3,424 closed bars of BTCUSDT): the default one-month card reads SL 35,588.846 (103 of 114
+  windows stayed above it), TP 55,334.356 (+12.1 %, 57 of 114). On the box: NOT SEEN.
+
 ## 5.322 — INVESTMENT PLAN: the card (entry, SL, TP, duration) and its message to the owner's own Telegram (1 Jan 2027)
 
 **Written later the same day: MERGED on his word (pull request 252, 16:40 UTC, `6a7c01b`) and ON THE BOX (his U33 paste: app and sweeper 5.322).** When this

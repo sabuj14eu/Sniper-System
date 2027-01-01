@@ -513,6 +513,22 @@ def run_sweep(db: Session) -> dict:
             rdb.close()
     except Exception:
         log.exception("macro reactions record failed")
+    # v5.323 — Investment Plan: tell the OWNER of a saved plan once when it turns DUE, TARGET REACHED or PROVEN WRONG
+    # (his word of 1 Jan 2027). A note to the person who made the plan: no signal, no order, nothing reads it. At most
+    # every 30 minutes, on its own session, and a fault of it costs this step only.
+    try:
+        from app.database import SessionLocal as _SL3
+        from app.services.investplan_watch import maybe_run as _ip_watch
+
+        idb = _SL3()
+        try:
+            told = _ip_watch(idb)
+            if told and told.get("told"):
+                result["investplan_told"] = told["told"]
+        finally:
+            idb.close()
+    except Exception:
+        log.exception("investment plan watch failed")
     # v5.135 — one immutable soak record per soak day, by the sweeper, on
     # its own session for the same reason as the watchers above: the
     # board is computed over seven days of rows and its commit must never

@@ -152,6 +152,27 @@ def target(windows: list[dict]) -> dict:
     return out
 
 
+def floor(windows: list[dict]) -> dict:
+    """The wrong-below price a plan takes when the user types none: the deepest fall that at least RULES['auto_keep_share']
+    of the independent windows stayed above — a fall that happened, picked by count. None (with the reason in `why`) with
+    fewer than `luck_n` windows, and none when that fall is not under the starting close. A description of the past: the
+    price was under it inside about one window in ten, and nothing says it holds there."""
+    keep = RULES["auto_keep_share"]
+    n = len(windows)
+    falls = sorted((w["fall"] for w in windows), reverse=True)            # the smallest fall first
+    out = {"pct": None, "n": n, "label": label(n), "share": keep, "kept": None, "why": ""}
+    if label(n) == "LUCK":
+        out["why"] = f"fewer than {RULES['luck_n']} independent windows in the stored history ({n})"
+        return out
+    pct = falls[math.ceil(round(keep * n, 9)) - 1]
+    if pct >= 0 or pct <= -1:
+        out["why"] = (f"in at least nine of ten of the {n} independent windows the price did not fall under its starting close" if pct >= 0
+                      else f"more than one in ten of the {n} independent windows fell to nothing")
+        return out
+    out["pct"], out["kept"] = pct, sum(1 for f in falls if f >= pct)
+    return out
+
+
 def _pct(sorted_vals: list[float], q: float) -> float | None:
     """Percentile by linear interpolation between order statistics (q in 0..1)."""
     if not sorted_vals:
@@ -197,7 +218,7 @@ def table(bars: list[Bar], hold_days: int, today_state: tuple[int, bool] | None 
     notes = ["a description of this asset's own stored past, not a forecast; the buckets were fixed before looking",
              f"every number comes from independent windows only (no two share a day); percentile method: linear interpolation"]
     out = {"hold_days": hold_days, "all": _row(windows), "state": None, "state_words": state_words(today), "notes": notes,
-           "diff": {"lo": None, "hi": None, "verdict": "CANNOT SEPARATE", "n_other": None}, "worst_any": worst_fall_any(bars, hold_days), "target": target(windows), "first_day": bars[0].day if bars else None, "last_day": bars[-1].day if bars else None}
+           "diff": {"lo": None, "hi": None, "verdict": "CANNOT SEPARATE", "n_other": None}, "worst_any": worst_fall_any(bars, hold_days), "target": target(windows), "floor": floor(windows), "first_day": bars[0].day if bars else None, "last_day": bars[-1].day if bars else None}
     if today is None:
         notes.append(f"the state row is not computed: fewer than {RULES['sma_days']} stored daily bars, so today's state is NOT KNOWN")
         return out
