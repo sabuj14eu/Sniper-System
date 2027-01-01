@@ -6663,3 +6663,65 @@ Read back, and what was found by READING the main Terminal's repository (`DESKTO
   ZigZag and parts of Smart Money would stand twice on one chart, from two different sets of bars, unless said apart.
 - **NOT built.** It is a build of its own (the next release), and he asked a question, not an order by name. He was
   asked for the order.
+
+## HIS PICTURE OF A METATRADER CHART AND "this ZigZag line not work as like mt5", AND RELEASE 5.320, A DRAFT (filed 2026-12-31 23:51 UTC)
+
+Word for word, with one picture: "HH and HH this ZigZag line not work as like mt5 - zigzag colour line because this
+one is my lovely indicator jus look. this picture sould be addtional so alwasyy show trade . this all indicator should
+this terminal wishe not store candel sir."
+
+The picture, read back: a MetaTrader chart, prices 3566 to 3589 (which symbol and timeframe: NOT SEEN, the picture
+does not show them). On it: a line in two colours, blue up and red down, through the large turns; labels HH, HL, LH,
+LL; "CHoCH ▲ R 3577.07", "CHoCH ▼ S 3574.09", "BREAK ▲ R 3581.31"; "QML SELL LIMIT SL 3581.90", "QML SELL LIMIT
+3578.81", "QML SELL LIMIT TP1 3575.72"; "ASIA HIGH broken 3579.39", "NY LOW 3565.19", "VWAP 3563.68", "NEXT ▲"; rows
+of dots and crosses; small up and down arrows; two band lines. In his hand, in red: circles round the top HH and round
+two LL, "BUY" at the first LL, "TP / SELL" at a HH.
+
+Read as three things:
+1. the terminal's ZigZag line does not look like MetaTrader's "ZigZag Color" line, which he likes: make it so;
+2. what the picture shows should be an ADDITIONAL study of the terminal that always shows the trade (entry, SL, TP);
+3. every indicator should be calculated in this terminal on its own bars, not from stored candles. This answers the
+   limit he was told an hour before ("the studies are made from SignalMesh's stored closed bars").
+That 2 means his EA's picture is this window's reading.
+
+Found by reading (nothing changed anywhere):
+- The picture is his EA plus one MetaTrader indicator. His EA's repository (`NRTR_BOSS_LearningPanel.mq5`, private; it
+  was attached to this session READ ONLY for this) holds `NRTR_QML_MetalScalper.mq5`, 10,342 lines: it writes HH / HL
+  / LH / LL with `InpSwingStrength = 3`, the BREAK and CHoCH marks, the session levels, VWAP, "NEXT" and the QML plan.
+  It draws NO ZigZag line. So the blue and red line is MetaTrader's own "ZigZag Color" example on the same chart.
+- The terminal's ZigZag of 5.314 runs through every swing of `IND.sw.n` bars (3): many small legs. MetaTrader's takes
+  the extreme of Depth 12 bars: few large legs. That is the difference he sees. It is not a fault of 5.314; it is
+  another rule.
+- Every study of the Trading Terminal is ALREADY calculated in the browser from the chart's bars, which are the
+  broker's. Only the SignalMesh tab (5.318) and what he asked for an hour before read the main Terminal.
+
+Built, release 5.320 (a draft): the study "ZigZag as MetaTrader draws it (ZigZag Color)", Depth 12 / Deviation 5 /
+Backstep 3, blue up, red down, HH / LH / HL / LL at its turns, ON until switched off; the newest turn dashed with a
+question mark and never called final. The CHANGELOG entry has the rest.
+
+NOT built, and said to him:
+- **A trade from the ZigZag.** "BUY at the LL" is known only after price has left the low; the line redraws its last
+  point. No rule was invented.
+- **His EA's picture as a study** and **the main Terminal's sixteen studies on the broker's bars.** Each its own
+  release.
+
+NOT SEEN: the line beside his MetaTrader chart (MetaTrader's file was not open here; the rule is the published one);
+his page.
+
+## BLOCK U31 — Linux box, update to 5.320 (filed 2026-12-31 23:51 UTC; NOT handed: 5.320 is a draft and he has not written "merge")
+
+Takes the box from 5.318, 5.319 or 5.320 to 5.320. It is U30 with the version moved and two checks more in the page
+line (nine `True`). It RESTARTS app and sweeper. Tried on the stand-in: good from 5.318, 5.319 and 5.320 (`== U31 done
+==`, exit 0); from 5.317, from another branch, with a failed pull and with a failed build it stops with exit 1 and
+starts nothing. Before it: an S0 paste of the same hour. U30 is not needed when U31 is run.
+
+```
+cd /srv/brotherbot && echo "== U31: update the box to 5.320 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed; NO table and NO row is touched; NO file for the Windows box changes; NO Python of the platform changes; new on the chart: the ZigZag as MetaTrader draws it; new on the Account Manager page: three fields to connect an account, and its steps shown after Connect) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.318" ] || [ "$v" = "5.319" ] || [ "$v" = "5.320" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.320"' app/version.py && grep -qF 'pip install --no-cache-dir --require-hashes -r requirements.lock' Dockerfile && echo "requirements.lock: $(grep -c '==' requirements.lock) packages at one version each; the image installs these and no other" && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom sqlalchemy import func, inspect\nfrom app.database import SessionLocal, engine\nfrom app.models.tt import TTAccount, TTBridge, TTCommand\nfrom app.services.tt import core\nnames = sorted(t for t in inspect(engine).get_table_names() if t.startswith("tt_"))\nprint("  tables:", len(names), "of 10 |", " ".join(names))\ndb = SessionLocal()\ntry:\n    f = core.flags(db)\n    print("  switches: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF", "| an update changes neither: each stands as it was last clicked")\n    print("  rows: execution services", db.query(func.count(TTBridge.id)).scalar(), "| accounts", db.query(func.count(TTAccount.id)).scalar(), "| commands", db.query(func.count(TTCommand.id)).scalar())\n    import os, app as A\n    d = os.path.join(os.path.dirname(A.__file__), "templates", "dash", "tt")\n    def has(name, text):\n        try:\n            return text in open(os.path.join(d, name), encoding="utf-8").read()\n        except Exception as e:\n            return type(e).__name__\n    print("  the pages of 5.320 in this build: the ZigZag as MetaTrader draws it", has("_tt_indicators.js", "zigzagMT: function (b, depth, dev, back, point)"), "| its words under the chart", has("_tt_plan.js", "function zzmLegend()"), "| the steps after Connect", has("accounts.html", "function connectSteps(a)"), "| the way from the account chooser to the form", has("_tt_panels.js", "/accounts#connect"), "| the SignalMesh tab that reads the main Terminal", has("_tt_side.js", "function smLoad(force)"), "| its three boxes on the page", has("terminal.html", "sm-decision-box"), "| the live end of the chart", has("_tt_chart.js", "function liveApply(d)"), "| the side panel", has("_tt_side.js", "function sideInit()"), "| the SignalMesh rule still there", has("_tt_indicators.js", "signalmesh: function (b, tfSec, off)"))\n    from app.services.tt import live\n    from app.models.tt import TTLive\n    print("  the chart\'s small messages: the pace the service is told", live.TICK_S, "s | a small message counts as live for", live.LIVE_FRESH_S, "s | rows in tt_live:", db.query(func.count(TTLive.account_id)).scalar(), "(a row is written only while a browser has a chart open AND the Windows service is 1.1.0; until then the chart moves about once a second, by the state message)")\n    from datetime import datetime, timezone\n    from app.services.tt import news\n    accs = db.query(TTAccount).all()\n    print("  the broker clock: rows the page is given for the last 45 days", news.clock_offsets(datetime.now(timezone.utc)), "| accounts whose clock is known:", sum(1 for a in accs if news.clock_known(a)), "of", len(accs))\n    from app.services.tt import watch\n    from app.models.tt import TTState\n    every = set()\n    for s in db.query(TTState).all():\n        every |= set(str(x) for x in (s.all_symbols or []))\n    near = sorted(x for x in every if x.upper().startswith(("DXY", "VIX", "USDX")))\n    print("  dated contracts: the broker lists", len(every), "names | of the dollar index and the VIX:", " ".join(near) if near else "none (or the service has not sent its list since its last login)", "| the Market Watch would name DXY ->", watch.broker_name("DXY", every), "| VIX ->", watch.broker_name("VIX", every))\n    sp = {}\n    for s in db.query(TTState).all():\n        sp.update(s.symbols or {})\n    fold = sorted(set(str(v.get("path") or "").rpartition(chr(92))[0] for v in sp.values() if isinstance(v, dict)) - {""})\n    print("  Market Watch groups: the service sent the rules of", len(sp), "symbols |", sum(1 for v in sp.values() if isinstance(v, dict) and v.get("path")), "of them with a folder of the broker | folders:", " ; ".join(fold) if fold else "none")\nfinally:\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/trading-terminal", "/trading-terminal/accounts", "/trading-terminal/strategies", "/trading-terminal/state.json", "/trading-terminal/news.json", "/trading-terminal/live.json"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there):", " | ".join(out))\ndl = []\nfor n in ("tt-accept.py", "tt-bridge.py", "tt-bridge-core.py", "tt-fake-mt5.py", "tt-requirements.txt"):\n    try:\n        h = o.open("http://127.0.0.1:8000/downloads/" + n + ".sha256", timeout=15).read().decode().strip()\n    except Exception as e:\n        h = type(e).__name__\n    dl.append(n + " " + (h[:12] if len(h) == 64 else "NOT SERVED (" + h[:20] + ")"))\nprint("  files for the Windows box, each with its hash:", " | ".join(dl))\nimport fastapi, starlette\nfrom importlib import metadata\nlock, err = {}, ""\ntry:\n    for l in open("/srv/brotherbot/requirements.lock", encoding="utf-8"):\n        if "==" in l and l[:1].isalnum():\n            n, v = l.split()[0].split("==")\n            lock[n] = v\nexcept Exception as e:\n    err = type(e).__name__\nbad = []\nfor n, v in sorted(lock.items()):\n    try:\n        h = metadata.version(n)\n    except Exception:\n        h = "NOT INSTALLED"\n    if h != v:\n        bad.append(n + " " + h + " (lock " + v + ")")\nprint("  packages of this build against requirements.lock:", ("the lock could not be read: " + err) if not lock else str(len(lock) - len(bad)) + " of " + str(len(lock)) + " equal", "| differ: " + ", ".join(bad)[:260] if bad else "| none differs" if lock else "", "| running: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-520 | tail -n 30 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "the main Terminal's data door, asked from this box WITHOUT a login (401 = it is there and wants the login; anything else = read it before believing the tab): $(curl -s -o /dev/null -m 15 -w '%{http_code}' https://app.signalmesh.dev/terminal/api/terminal/early-move < /dev/null 2>/dev/null)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "== U31 done ==" ; }
+```
+
+## THE FULL SUITE FOR 5.320 (filed 2027-01-01 00:03 UTC)
+
+One `pytest -q` process, a clean Python holding exactly `requirements.lock`, after `rm -f .env test_brotherbot.db`,
+started 31 Dec 2026 23:52 UTC, ended 1 Jan 2027 00:02 UTC: **4053 passed, 0 failed, 50 skipped** (609 s). 4038 of
+5.319 plus the 15 of `tests/test_tt_zigzag_5320.py`. Nothing in the tree changed while it ran; this section and one
+sentence of the CHANGELOG were written after it ended.

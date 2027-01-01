@@ -3,7 +3,7 @@
   // Bar times are the BROKER'S SERVER TIME. The chart library prints a timestamp as UTC, so the seconds are handed
   // to it unchanged and the axis reads exactly what the broker gave; the corner says "server time".
   var CH = {chart: null, candle: null, marks: null, sym: '', tf: UI.tf, bars: [], sig: '', fit: true, seq: 0, busy: false, timer: null,
-            plots: [], lines: {}, zones: [], plan: null, fib: null, setups: null, zz: null, sm: null, shown: null, age: null, gotAt: null, waiting: false, err: '', lastVis: null, redraw: function () {}, hover: null, freshAt: null};
+            plots: [], lines: {}, zones: [], plan: null, fib: null, setups: null, zz: null, zzm: null, sm: null, shown: null, age: null, gotAt: null, waiting: false, err: '', lastVis: null, redraw: function () {}, hover: null, freshAt: null};
   // 5.317: the chart's newest end, read four times a second (`live.json`). `okAt`: when a reading last agreed with or moved the chart's end.
   var LV = {busy: false, timer: null, sig: '', src: null, tick: null, okAt: null, indAt: 0, indTimer: null, book: null, bookState: '', bookAge: null, bookAt: null, bookWanted: false, onBook: null};
   var LIVE_MS = 250, LIVE_FRESH_S = 3, STALE_ROW_S = 15, FRESH_WAIT_MS = 5000;
@@ -12,7 +12,7 @@
                  bb: {on: false, p: 20, k: 2}, vwap: {on: false}, st: {on: false, p: 10, k: 3}, vol: {on: false},
                  atr: {on: false, p: 14}, rsi: {on: false, p: 14}, macd: {on: false, f: 12, s: 26, g: 9},
                  sw: {on: false, n: 3}, bos: {on: false}, fvg: {on: false}, ob: {on: false}, lq: {on: false}, sr: {on: false},
-                 plan: {on: true, sl: 1.5, tp1: 1, tp2: 1.8}, news: {on: true}, zz: {on: false}, fib: {on: false}, sm: {on: false}};   // 5.313: the plan and the news circles are ON until switched off
+                 plan: {on: true, sl: 1.5, tp1: 1, tp2: 1.8}, news: {on: true}, zz: {on: false}, fib: {on: false}, sm: {on: false}, zzm: {on: true, d: 12, v: 5, s: 3}};   // 5.313: the plan and the news circles are ON until switched off
   var IND = (function () {
     var saved = lsGet('bb-tt-ind.' + UID, {}) || {}, out = JSON.parse(JSON.stringify(IND_DEF));
     Object.keys(out).forEach(function (k) {
@@ -241,6 +241,14 @@
       if (x.b.length > 2 * n + 3) { var lv = TA.zigzagLive(x.b, TA.zigzag(TA.structure(x.b, n).swings)); if (lv) { a[lv.from.i] = lv.from.price; a[lv.to.i] = lv.to.price; } }
       return a;
     });
+    // 5.320: the ZigZag as MetaTrader draws it. Blue leg up, red leg down; the leg to the LAST point is dashed, because that point still moves.
+    if (IND.zzm.on) {
+      var zm = function (x) { return memo(x, 'zzm', function () { return zzmPoints(x.b); }); };
+      add(LW.LineSeries, lineOpt(ZZ_UP, {lineWidth: 2}), 0, function (x) { var a = x.b.map(function () { return null; }); zm(x).slice(0, -1).forEach(function (p) { a[p.i] = p.price; }); return a; }, null, null,
+        function (x, i) { return zzmLeg(zm(x), i); });
+      add(LW.LineSeries, lineOpt(ZZ_UP, {lineWidth: 2, lineStyle: 2}), 0, function (x) { var a = x.b.map(function () { return null; }); zm(x).slice(-2).forEach(function (p) { a[p.i] = p.price; }); return a; }, null, null,
+        function (x) { var z = zm(x); return z.length && z[z.length - 1].hi ? ZZ_UP : ZZ_DOWN; });
+    }
     if (IND.vol.on) {
       add(LW.HistogramSeries, {priceScaleId: 'vol', priceFormat: {type: 'volume'}, lastValueVisible: false, priceLineVisible: false}, 0, function (x) { return x.b.map(function (k) { return k.volume; }); }, null, null,
         function (x, i) { return x.b[i].close >= x.b[i].open ? 'rgba(38,166,154,0.4)' : 'rgba(239,83,80,0.4)'; });
@@ -264,6 +272,11 @@
     for (var i = 1; i < ps.length; i++) ps[i].setStretchFactor(1.3);
     if (ps[0]) ps[0].setStretchFactor(Math.max(4.5, 3.5 + ps.length));
   }
+  // 5.320: MetaTrader's ZigZag on the bars of this chart. The deviation is in POINTS of this symbol, as in MetaTrader.
+  var ZZ_UP = '#1e90ff', ZZ_DOWN = '#ff3b30';
+  function zzmPoints(b) { return TA.zigzagMT(b, IND.zzm.d, IND.zzm.v, IND.zzm.s, Math.pow(10, -digitsOf(CH.sym))); }
+  // the colour of the leg that STARTS at bar i: up when the next point is a high
+  function zzmLeg(z, i) { for (var q = 0; q < z.length - 1; q++) if (z[q].i === i) return z[q + 1].hi ? ZZ_UP : ZZ_DOWN; return ZZ_UP; }
   function indCompute() {
     if (!CH.chart) return;
     var b = CH.bars, x = {b: b, c: b.map(function (k) { return k.close; }), memo: {}};
@@ -273,7 +286,11 @@
       p.arr = arr; p.s.setData(pts);
     });
     var marks = [], zones = [], n = Math.max(2, Math.min(10, IND.sw.n | 0));
-    CH.plan = null; CH.fib = null; CH.setups = null; CH.zz = null;
+    CH.plan = null; CH.fib = null; CH.setups = null; CH.zz = null; CH.zzm = null;
+    if (IND.zzm.on && b.length) {                                         // 5.320: HH / LH / HL / LL on MetaTrader's ZigZag; the last point carries a question mark
+      CH.zzm = {points: zzmPoints(b), d: IND.zzm.d, v: IND.zzm.v, s: IND.zzm.s};
+      CH.zzm.points.slice(-16).forEach(function (p) { marks.push({time: p.time, position: p.hi ? 'aboveBar' : 'belowBar', color: p.moves ? AMBER : p.label === 'HH' || p.label === 'HL' ? UP : p.label === 'LL' || p.label === 'LH' ? DOWN : GREY, shape: 'circle', text: p.label + (p.moves ? ' ?' : ''), size: 0.4}); });
+    }
     CH.sm = IND.sm.on && b.length > 2 ? TA.signalmesh(b, TF_SEC[CH.tf], smOffset()) : null;      // 5.316: its own frozen rule; it reads no setting of this menu
     if ((IND.sw.on || IND.bos.on || IND.fvg.on || IND.ob.on || IND.lq.on || IND.sr.on || IND.plan.on || IND.fib.on || IND.zz.on) && b.length > 2 * n + 3) {
       var s = TA.structure(b, n), zz = TA.zigzag(s.swings);
@@ -344,6 +361,8 @@
     row('Support / Resistance', IND.sr, 'rgba(59,130,246,0.7)', null, def('sr'));
     row('ZigZag line', IND.zz, '#22d3ee', null, def('zz'));
     row('Fibonacci of the last ZigZag leg', IND.fib, '#f59e0b', null, def('fib'));
+    box.appendChild(el('h5', null, 'MetaTrader\'s ZigZag — every bar, the forming one too; its last point moves; display only'));
+    row('ZigZag as MetaTrader draws it (ZigZag Color)', IND.zzm, ZZ_UP, [{k: 'd', name: 'Depth', min: 2, max: 500}, {k: 'v', name: 'Deviation in points', min: 0, max: 100000}, {k: 's', name: 'Backstep', min: 1, max: 100}], zzmDef());
     box.appendChild(el('h5', null, 'Plan and news — display only, untested, never an order'));
     var kk = function (k, name) { return {k: k, name: name, min: 0.2, max: 10, dec: true}; };
     row('Plan: BUY / SELL with entry, SL, TP', IND.plan, '#e2e8f0', [kk('sl', 'stop in ATR'), kk('tp1', 'TP1 in ATR'), kk('tp2', 'TP2 in ATR')], planDef());
@@ -365,7 +384,7 @@
     var chips = '', nn = IND.sw.n;
     [['sw', 'HH/HL/LH/LL'], ['bos', 'BOS/CHoCH'], ['fvg', 'FVG'], ['ob', 'OB'], ['lq', 'Sweeps'], ['sr', 'S/R'], ['zz', 'ZigZag'], ['fib', 'Fib']].forEach(function (s) { if (IND[s[0]].on) chips += '<span class="chip" title="' + esc(STUDY_DEFS[s[0]].replace(/\{n\}/g, nn)) + '">' + esc(s[1]) + '</span>'; });
     if (chips) h += '<div class="dim">' + chips + '<span>untested · closed bars</span></div>';
-    h += smLegend() + zzLegend() + setupsLegend() + planLegend() + newsLegend(i);
+    h += smLegend() + zzLegend() + zzmLegend() + setupsLegend() + planLegend() + newsLegend(i);
     box.innerHTML = h;
   }
 

@@ -1,3 +1,56 @@
+## 5.320 — TRADING TERMINAL: the ZigZag as MetaTrader draws it, on the chart's own bars (31 Dec 2026)
+
+**A DRAFT: not merged, on no box. Full suite, one process, clean Python with exactly the locked packages, ended 1 Jan
+2027 00:02 UTC: 4053 passed, 0 failed, 50 skipped.** Asked by Shyam on 31 Dec 2026 with a picture of his MetaTrader
+chart, word for word: "HH and HH this ZigZag line not work as like mt5 - zigzag colour line because this one is my lovely indicator jus
+look. this picture sould be addtional so alwasyy show trade . this all indicator should this terminal wishe not store
+candel sir."
+
+**No schema change.** No table, no column, no row. No Python of the platform. No file for the Windows box. No switch.
+Three page scripts of the Trading Terminal and one test file.
+
+What was found first. His picture is two things on one MetaTrader chart: his own EA (the NRTR QML scalper; its
+repository was read, nothing in it was changed), which writes HH / HL / LH / LL with a swing of 3 bars, the CHoCH and
+BREAK marks, the session levels, VWAP and its QML plan with entry, SL and TP; and MetaTrader's own "ZigZag Color"
+indicator, the blue and red line. The EA draws no ZigZag line of its own. The terminal's ZigZag of 5.314 goes through
+EVERY swing of 3 bars: that is why it did not look like MetaTrader's, which takes the extreme of 12 bars.
+
+What changed.
+- **A new study, "ZigZag as MetaTrader draws it (ZigZag Color)"**: MetaTrader's rule (Depth 12, Deviation 5 points,
+  Backstep 3; the three numbers can be changed in the Indicators menu), calculated in the browser from the bars on the
+  chart, which are this account's broker's. **It reads no stored candle and nothing of SignalMesh.** Blue leg up, red
+  leg down, HH / LH / HL / LL at its turns, one line of words under the chart.
+- **It is ON until switched off** (his word: "always show"). The older ZigZag is as it was, still starts off, and the
+  Fibonacci study and the Setups still stand on it: nothing of theirs was moved.
+- **The newest turn is never called final.** Its leg is dashed and it carries a question mark, because MetaTrader's
+  line redraws its last point until the opposite one appears. So a low is not known at the moment it is made, and the
+  line looks better in the past than it could have been traded. The page says this in words.
+
+What is NOT in this release, and why.
+- **"always show trade": no trade is drawn from this line.** He wrote BUY at a low and SELL / TP at a high on his
+  picture. Those points are known only after price has left them, so an entry AT them would be a false picture. No
+  rule for a trade from the ZigZag was invented. The Plan (5.313) still shows its BUY and SELL with entry, SL and TP.
+- **His EA's picture as a study of the terminal, and the main Terminal's sixteen studies on the broker's bars**: asked
+  in the same message, not built. Each is a release of its own; the EA is 10,342 lines and the studies about 2,000.
+
+Checked.
+- `tests/test_tt_zigzag_5320.py`, 15 tests: the page's code and a second writing of MetaTrader's rule in Python agree
+  on every point of 60 made-up series (five settings); a point is always a bar's own high or low and highs and lows
+  take turns; on a clean wave the points are the turns; fewer than 100 bars give no line, as in MetaTrader.
+- Measured, and printed on the page as measured: over 19,200 added bars the last point moved in 5,723, and a point
+  BEFORE the last changed in 4.
+- The real page in Chromium on a stand with a made-up broker: blue up, red down, the last leg dashed, the labels, the
+  line of words, no page error.
+- Block U31 on a stand-in: good from 5.318, 5.319 and 5.320; stops with nothing started from 5.317, another branch, a
+  failed pull, a failed build.
+
+NOT SEEN.
+- **The line beside his MetaTrader chart.** The rule was written from the published rule; MetaTrader's file was not
+  open here. On the same symbol and timeframe the turns must be on the same candles: where they are not, it is a fault
+  here. MetaTrader calculates on all its history and this page on the loaded bars, so the oldest one or two turns on
+  the left can differ.
+- His page, a phone, a real broker's bars.
+
 ## 5.319 — TRADING TERMINAL: connecting a new account is made easy (three fields, and the steps shown) (31 Dec 2026)
 
 **A DRAFT: not merged, on no box. Full suite, one process, clean Python with exactly the locked packages, ended 31 Dec

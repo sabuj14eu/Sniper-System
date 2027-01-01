@@ -6,7 +6,7 @@ A document says what was true THEN; only a paste of the same hour says what is t
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
 
-- Linux box: 5.318 runs (U29); 5.319 DRAFT. `trading_terminal` ON since 29 Dec 23:04 UTC (his click).
+- Linux box: 5.318 (U29); 5.319, 5.320 DRAFT. `trading_terminal` ON since 29 Dec 23:04 (his click).
   **`trading_terminal_execution` ON since 30 Dec, HIS OWN click ("i make on"), before R6.** One service, key
   confirmed; one account (52901228).
 - Windows box: `C:\SignalMeshTerminal\bridge` holds `tt_bridge_core.py` of 5.310 (v1.0.1), `tt_bridge.py` of
