@@ -6798,3 +6798,46 @@ it. "GER40 5h" reads 5 h at every paste since 09:18 on 31 Dec: the watcher's own
 
 U31 was handed word for word from the filed line (8,338 characters, one line; the filed line, the copy in the merged
 branch and the file tried on the stand-in are equal).
+
+## HIS U31 PASTE: THE LINUX BOX RUNS 5.320 (filed 2027-01-01 00:51 UTC)
+
+Pasted after his S0 of 00:42 UTC on 1 Jan 2027; the hour of the paste itself is not in it (it begins at the line
+after the build, so the block's first lines, with its clock and "head before", were NOT pasted). Word for word:
+
+```
+app 5.320  sweeper 5.320  head 82a8d60
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 36 hours
+db  Up 37 hours (healthy)
+redis  Up 36 hours
+stockhunter  Up 37 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 10 of 10 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_live tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 6
+  the pages of 5.320 in this build: the ZigZag as MetaTrader draws it True | its words under the chart True | the steps after Connect True | the way from the account chooser to the form True | the SignalMesh tab that reads the main Terminal True | its three boxes on the page True | the live end of the chart True | the side panel True | the SignalMesh rule still there True
+  the chart's small messages: the pace the service is told 0.25 s | a small message counts as live for 3.0 s | rows in tt_live: 1 (a row is written only while a browser has a chart open AND the Windows service is 1.1.0; until then the chart moves about once a second, by the state message)
+  the broker clock: rows the page is given for the last 45 days [[None, 7200]] | accounts whose clock is known: 1 of 1
+  dated contracts: the broker lists 7683 names | of the dollar index and the VIX: DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7 | the Market Watch would name DXY -> DXY_H7 | VIX -> VIX_F7
+  Market Watch groups: the service sent the rules of 31 symbols | 31 of them with a folder of the broker | folders: Bonds CFDs ; Commodities\Energies\Energies Spot ; Commodities\Metals ; Crypto ; Forex\Majors ; Forex\Minors ; Indices\Indices Futures ; Indices\Indices Spot\Major Spot Indices ; Stock CFD's\Nasdaq\24HR NAS
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302 | /trading-terminal/news.json 302 | /trading-terminal/live.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py c37851c3f8f9 | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+the main Terminal's data door, asked from this box WITHOUT a login (401 = it is there and wants the login; anything else = read it before believing the tab): 401
+disk: 105G free of 193G, 46% used
+== U31 done ==
+```
+
+Read back:
+- **App 5.320, sweeper 5.320, head `82a8d60`**, both up 4 minutes; the other containers were not restarted.
+- Tables 10 of 10; both switches ON as he left them; one service, one account, 6 commands: as at U29, nothing added.
+- The page line: nine `True`. Six pages 302. The five files for the Windows box carry the hashes of U29
+  (`tt-bridge-core.py c37851c3f8f9`): no file for the Windows box changed. 40 of 40 packages equal.
+- Traceback 0 / 0 since the restart. The main Terminal's door 401. Disk 105G free.
+- **NEW: `rows in tt_live: 1`.** At U29 it was 0. A row is written only when the Windows service v1.1.0 sends its
+  small message while a browser has a chart open, so v1.1.0's small messages HAVE arrived at least once. How old the
+  row is, and how often they arrive: NOT SEEN (the block prints a count only).
+- NOT SEEN: the ZigZag and the connect form on his page; the line beside his MetaTrader chart.
