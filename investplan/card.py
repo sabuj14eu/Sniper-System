@@ -85,6 +85,38 @@ def state_words(j: dict, *, wrong_below, review_day: str) -> str:
     return ""
 
 
+NEAR_TITLES = {"REACHED": "STEP {} REACHED", "NEAR": "NEAR STEP {}", "UNDER": "UNDER STEP {}"}
+
+
+def near_title(events: list[dict]) -> str:
+    return " · ".join(NEAR_TITLES[e["what"]].format(e["n"]) for e in events)
+
+
+def near_words(events: list[dict], *, wrong_below, target, review_day: str, window: int) -> str:
+    """The first line of the message a saved plan gets when the price comes to a buying step after the first (5.324).
+    `events` is what `investplan.judge.near` returned, so the plan reads OPEN: the line says why it still stands, what was
+    read, and that the price at this moment is not known here."""
+    if not events:
+        return ""
+    parts = []
+    for e in events:
+        n, price = e["n"], _n(e["price"])
+        first = f" The step was first reached on {e['first_day']}." if e.get("first_day") else ""
+        if e["what"] == "REACHED" and e.get("by") == "close":
+            parts.append(f"STEP {n} REACHED on {e['day']}: the daily close, {_n(e['at'])}, was at or under step {n} at {price} (the plan was made while that bar was "
+                         "forming, so only its close counts).")
+        elif e["what"] == "REACHED":
+            parts.append(f"STEP {n} REACHED on {e['day']}: the daily low, {_n(e['at'])}, was at or under step {n} at {price}.")
+        elif e["what"] == "UNDER":
+            parts.append(f"UNDER STEP {n}: the daily close of {e['day']}, {_n(e['at'])}, is {float(e['under_pct']):.1f} % under step {n} at {price}.{first}")
+        else:
+            parts.append(f"NEAR STEP {n}: the daily close of {e['day']}, {_n(e['at'])}, is {float(e['above_pct']):.1f} % above step {n} at {price} — within one ordinary day "
+                         f"of this asset ({float(e['move_pct']):.1f} %, the median daily change of its newest closed bars, {window} at most).{first}")
+    tp = f", the target {_n(target)} is not reached" if target is not None else ""
+    return (" ".join(parts) + f" The plan still stands: no daily close under {_n(wrong_below)}{tp}, the review day {review_day} has not passed. "
+            "Read from CLOSED daily bars only: the price at this moment is NOT KNOWN here. Nothing was bought for you; whether you buy is yours to decide.")
+
+
 def _tail(c: dict) -> list[str]:
     return ([c["state_line"]] if c.get("state_line") else []) + [c["foot"]]
 

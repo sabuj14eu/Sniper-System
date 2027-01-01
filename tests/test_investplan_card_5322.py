@@ -367,7 +367,7 @@ def test_the_user_can_switch_this_message_off_like_any_other():
 def test_the_rules_carry_the_target_rule_and_a_new_version():
     from investplan.rules import RULES, RULES_VERSION
 
-    assert RULES["target_reach_share"] == 0.5 and RULES_VERSION == "ip-v3" and RULES["version"] == "ip-v3"     # ip-v2 when this was written; ip-v3 since 5.323
+    assert RULES["target_reach_share"] == 0.5 and RULES_VERSION == "ip-v4" and RULES["version"] == "ip-v4"     # ip-v2 when this was written; ip-v3 since 5.323
 
 
 # ---------------------------------------------------------------- after the independent review (1 Jan 2027)

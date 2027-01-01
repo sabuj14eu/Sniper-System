@@ -5,7 +5,7 @@ Built 1 Jan 2027 on Shyam's order: "Make something that i can trade crypto and s
 from mt5 icmarket eu from windows if need. Think better and approved for you all no need to ask sir."
 
 The design and its reasons: `docs/superpowers/specs/2027-01-01-investment-plan-design.md`. The rules as numbers:
-`investplan/rules.py` (version `ip-v3` since 5.323, `ip-v2` in 5.322, `ip-v1` before; the page prints the fingerprint of the rules it ran on). This page is what
+`investplan/rules.py` (version `ip-v4` since 5.324, `ip-v3` in 5.323, `ip-v2` in 5.322, `ip-v1` before; the page prints the fingerprint of the rules it ran on). This page is what
 a window reads before it changes any of it.
 
 ## 1. What it is, in one paragraph
@@ -257,3 +257,52 @@ worst silence of the three.
   saved nor sent, reads as in the sandbox (SL 35,588.846, "103 of 114"; TP 55,334.356, "57 of 114"). The job is in the
   sweeper's own build. The page was seen in his browser the same evening with a default card for SILVER (his paste,
   21:52 UTC). NOT SEEN: a run of the job in the sweeper's log, a saved plan, a message in his Telegram.
+
+## 10. The message when the price comes near a buying step (5.324)
+
+His word, 1 Jan 2027, under his T1 paste, after his first saved plan: "this massage should go when price near plan and
+that time also this plan valid then send is it . if now send then we will forget is it?" It was read as the order for
+this message. The card at the moment of saving stays as it was.
+
+**What it is.** The sweeper's job of section 9 now also tells the plan's OWNER when the price is at a buying step AFTER
+the first (step 1 is at the close the plan was made on, so the card at saving is its message). It looks at the NEWEST
+counted daily bar:
+
+| Message | When |
+| --- | --- |
+| NEAR STEP n | that bar's CLOSE is within one ORDINARY DAY of the asset above the step |
+| STEP n REACHED | that bar went to the step (its low; for the bar that was forming when the plan was made, its close) |
+| UNDER STEP n | an OLDER bar had reached the step and was not told, and that bar's close is at or under the step |
+
+- **The ordinary day** is the median close-to-close change of the asset's newest closed bars, 90 at most
+  (`judge.day_move`; rules `near_window` 90, `near_least` 30, so the rules are `ip-v4`). It scales by itself: on
+  1 Jan 2027 it was 1.31 % for BTCUSDT on Binance's real history, so NEAR STEP 2 of his plan (43,175.603) is told at a
+  daily close at or under about 43,740. Under 30 changes there is no ordinary day and NEAR is not told: no number is
+  made up. REACHED and UNDER need none.
+- **Only while the plan still stands:** it reads OPEN — fresh bars, no daily close under the wrong-below price, the
+  target not reached, the review day not passed — and he has recorded no review. On old bars the plan reads NOT KNOWN
+  and nothing is told: stale data never becomes "the price is near". The message says why the plan still stands.
+- **Not "now" (review of this release).** A step that lay within one ordinary day of the plan's own starting close is
+  not NEAR before it was reached: that message would go on the first bar, even when the price rose. Such a step is told
+  when it is reached. (His plan of 1 Jan is not of this kind: its steps are 12.6 % apart.)
+- **An old touch is not news (review of this release).** A low of an older day is not sent today as "REACHED". It is
+  told only when the newest close is still near the step (NEAR) or under it (UNDER), and the message gives both days
+  ("first reached on ..."). A step that was touched and left again stays untold until the price is back at it.
+- **Once per step**, whichever comes first; a step told as NEAR is not told again when it is reached. Steps that come
+  together, and have failed equally often, go in one message. Its row in the plan's history is of kind `NEAR` (a new
+  value of the existing column, no schema change) and shows what Telegram answered. The rules of section 9 hold for
+  it: three tries on a failure, "no answer" not repeated, nothing from a series that reads NOT USABLE, the plan itself
+  never changed. What the job remembers of a send is kept per step: one step's fault does not silence the next.
+- **"skipped" ends it, as in section 9.** A user with no verified bot gets the note in the app only, and no second
+  message for that step when he verifies a bot later. On 1 Jan 2027 the login he saves plans with had NO bot stored
+  (block T1): until he saves one on `/telegram` and presses Send test message, every message of a plan is skipped.
+- **It is read from CLOSED daily bars, and it is late by design.** The price at the moment of the message is not read
+  anywhere and the message says so ("NOT KNOWN here"). The bar it reads is the newest stored one, which the page's own
+  freshness gate allows to be up to 48 hours old for crypto, 100 hours for MetaTrader and one session behind for
+  stocks; the message names that bar's day. A step that is neared and left again inside one day is not seen. It is not
+  a live price alert, and no intraday price is read (NOT BUILT).
+- It is not a signal and sends no order: nothing reads it, and no account, lane, executor or other user receives
+  anything. "Nothing was bought for you; whether you buy is yours to decide."
+- NOT guarded, as in section 9: two sweepers on one database could both send; a restart after a sent message whose row
+  could not be written sends it once more.
+- On the box: NOT SEEN. The update block is U35 in `docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`.

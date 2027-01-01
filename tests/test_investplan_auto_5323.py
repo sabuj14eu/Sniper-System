@@ -46,7 +46,7 @@ def test_the_rules_carry_the_defaults_and_a_new_version():
     from investplan.rules import RULES, RULES_VERSION
 
     assert (RULES["auto_amount"], RULES["auto_loss_pct"], RULES["auto_steps"], RULES["auto_keep_share"]) == (1000.0, 5.0, 3, 0.9)
-    assert RULES_VERSION == "ip-v3" and RULES["version"] == "ip-v3"
+    assert RULES_VERSION == "ip-v4" and RULES["version"] == "ip-v4"      # ip-v4 since 5.324 (the ordinary day)
 
 
 # ---------------------------------------------------------------- the page: a card without typing anything
