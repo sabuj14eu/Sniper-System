@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.320
-Last checked: 2026-12-31 23:51 UTC. Box 5.318 (U29); 5.319, 5.320 DRAFTS. FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2026-12-30_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
+Last checked: 2027-01-01 11:38 UTC. Box 5.320 (U31, 1 Jan 2027). FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2027-01-01_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -81,8 +81,8 @@ and you correct this page in the same commit.
 
 ## 4. The state when this page was last checked (fact · who saw it, when)
 
-- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.318, head
-  `073d418`, Traceback 0 and 0 · his U29 paste, 31 Dec about 22:35 UTC. The image installs `requirements.lock`
+- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.320, head
+  `82a8d60`, Traceback 0 and 0 · his U31 paste, 1 Jan 2027 about 00:50 UTC. The image installs `requirements.lock`
   (`40 of 40 equal`). cryptohunter and stockhunter: running, their versions NOT READ since 17 Dec.
 - **app and sweeper are restarted TOGETHER on every update, also when no sweeper code changed.** U3 of 19 Dec
   restarted `app` only: three days on two versions. `tests/test_update_blocks_5293.py` refuses such a block.
@@ -94,9 +94,9 @@ and you correct this page in the same commit.
   of 5.316). Nothing is connected to Algo, to the strategy gate or to an order; no LLM ever may be.
 - **5.317 (on the box since U28)** (his word: "our chart is not smoothly run"): a side panel, and the chart's newest
   end four times a second with service v1.1.0: ON the Windows box since W-TT24 (his paste, 31 Dec 22:54 UTC:
-  `1.1.0 starting`, worker `connected`). The small messages and his chart: NOT SEEN. No order through it yet.
+  `1.1.0 starting`, worker `connected`). Small messages: 1 row in `tt_live` (U31); his chart NOT SEEN. No order through it yet.
 - **5.318 (on the box, U29):** the SignalMesh tab PRINTS the main Terminal's radar, outlook and decision (display
-  only); SEEN on his page. **DRAFTS, on no box:** 5.319 connect form; 5.320 MetaTrader's ZigZag; U31 filed.
+  only); SEEN on his page. **On the box since U31 (1 Jan):** 5.319 connect form; 5.320 MetaTrader's ZigZag. On his page: NOT SEEN.
 - Windows box `VMI3230873`: the Terminal's service v1.1.0 starts by the scheduled task `SignalMesh TT Bridge`
   (`tt_bridge_core.py` `c37851c3f8f9`; the old file is kept beside it). The reporter and executor services: last read
   22 Dec (W1 paste). Both boxes stopped on 30 Dec: why NOT KNOWN.

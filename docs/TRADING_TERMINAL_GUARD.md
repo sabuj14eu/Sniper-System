@@ -6,7 +6,7 @@ A document says what was true THEN; only a paste of the same hour says what is t
 
 ## 1. Where it stands (each line has its witness in `docs/BLOCKS_2026-12-17_RADAR_WINDOW.md`)
 
-- Linux box: 5.318 (U29); 5.319, 5.320 DRAFT. `trading_terminal` ON since 29 Dec 23:04 (his click).
+- Linux box: 5.320 runs (U31, 1 Jan 2027). `trading_terminal` ON since 29 Dec (his click).
   **`trading_terminal_execution` ON since 30 Dec, HIS OWN click ("i make on"), before R6.** One service, key
   confirmed; one account (52901228).
 - Windows box: `C:\SignalMeshTerminal\bridge` holds `tt_bridge_core.py` of 5.310 (v1.0.1), `tt_bridge.py` of
@@ -25,7 +25,7 @@ A document says what was true THEN; only a paste of the same hour says what is t
 - **R6 and R7 are NOT RUN.** **30 Dec 21:37 UTC: his order #37 (BUY 0.01 XAGUSD with SL and TP) CONFIRMED by
   the broker, seen in his paste of the page; on the v18 bot's DEMO account.** One order is not R6. ACCEPTANCE 3.
 - **Service v1.1.0** (chart ticks, book) RUNS on the Windows box (W-TT24, 31 Dec): connected.
-  Its ticks, the book, an order through it: NOT SEEN.
+  Ticks: 1 `tt_live` row (U31). Book, an order: NOT SEEN.
 - History from before our copy's first login does not come (why NOT KNOWN).
 - **Found by the real run, not fixed:** `ping_last` is not a ping; the clock offset has one witness.
 - The main Terminal's TRADE button: DESKTOPINTERFACE draft pull request 83. Not merged, not on its box.

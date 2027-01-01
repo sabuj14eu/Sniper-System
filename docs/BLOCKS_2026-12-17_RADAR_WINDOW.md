@@ -6746,3 +6746,131 @@ Word for word: "Merge 248". Witnessed before anything: pull request 248 open, a 
   UTC (so the corrected test ran inside the half hour in which it had failed): **4052 passed, 0 failed, 51 skipped.**
   One pass fewer and one skip more than at 23:52: `tests/test_honest_words.py` skips itself, in its own words, "under
   90 minutes into the UTC day". (Written 2027-01-01 00:28 UTC, after the run ended.)
+
+## PULL REQUEST 248 MERGED ON HIS WORD (filed 2027-01-01 00:38 UTC)
+
+After the corrected test was pushed (`def468b`), GitHub's own run on it ended in success (both jobs). Pull request
+248 was then marked ready and merged at that commit: **1 Jan 2027 00:38:30 UTC, merge `82a8d60`**, into
+`claude/quirky-davinci-8wvfxd`. Read back from the branch: `VERSION = "5.320"`; the merged tree equals the tested one.
+It carries 5.319 (connect form), 5.320 (MetaTrader's ZigZag), the corrected test and the records.
+**The box still runs 5.318.** Block S0 was handed to him; U31 is handed only after his S0 paste has been read.
+
+## HIS S0 PASTE OF 1 JAN 2027, 00:42 UTC, READ BACK; U31 HANDED (filed 2027-01-01 00:43 UTC)
+
+Word for word:
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2027-01-01 00:42:10 UTC
+branch claude/quirky-davinci-8wvfxd  head 073d418
+app 5.318  sweeper 5.318
+-- 1 the containers --
+app  Up 2 hours (healthy)
+cryptohunter  Up 36 hours
+db  Up 36 hours (healthy)
+redis  Up 36 hours
+stockhunter  Up 36 hours
+sweeper  Up 2 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 01-01 00:41 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+candle_freshness · RED · 01-01 00:41 UTC · no 15m candles: GER40 5h · retired: US10Y (retired 2026-08-27 20:58 UTC)
+mt5_outside_witness · RED · 01-01 00:41 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 3 of 310 series differ · 310 series (307 MATCH, 3 DIFFERENCES, 0 NOT COMPARED), 264456 bars compared, 264453 identical, MISSING
+watcher rows: 20   GREEN 17   newest run 01-01 00:41 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+12-31 02:21 | 52834417 | 310 | 3 | 264456 | 0 | 0 | 3 | 0 | AGREE
+12-30 02:21 | 52834417 | 310 | 2 | 264740 | 0 | 0 | 2 | 0 | AGREE
+12-29 02:20 | 52834417 | 310 | 3 | 265088 | 0 | 0 | 10 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20261231-2222.dump  bytes 1430581997  ok True  finished 2026-12-31T22:41:55Z  reason
+off-server receipt: file brotherbot-20261231-2222.dump  host VMI3230873  at 2026-12-31T23:20:13Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 106G free of 193G, 46% used
+== S0 done ==
+```
+
+Read back: the branch U31 asks for, head `073d418` (the merge of 247; the pull will bring `82a8d60`), app and sweeper
+5.318 (a version U31 accepts), every container Up, the same three rows not GREEN as at 23:21, the backup of 31 Dec ok
+with its off-server copy, Traceback 0 / 0, disk 106G free. The nightly backup starts at 22:22 UTC: 00:42 is far from
+it. "GER40 5h" reads 5 h at every paste since 09:18 on 31 Dec: the watcher's own words, not understood; NOT KNOWN why.
+
+U31 was handed word for word from the filed line (8,338 characters, one line; the filed line, the copy in the merged
+branch and the file tried on the stand-in are equal).
+
+## HIS U31 PASTE: THE LINUX BOX RUNS 5.320 (filed 2027-01-01 00:51 UTC)
+
+Pasted after his S0 of 00:42 UTC on 1 Jan 2027; the hour of the paste itself is not in it (it begins at the line
+after the build, so the block's first lines, with its clock and "head before", were NOT pasted). Word for word:
+
+```
+app 5.320  sweeper 5.320  head 82a8d60
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 36 hours
+db  Up 37 hours (healthy)
+redis  Up 36 hours
+stockhunter  Up 37 hours
+sweeper  Up 4 minutes
+-- 2 the Trading Terminal: its tables, its two switches, its pages (READ-ONLY) --
+  tables: 10 of 10 | tt_accounts tt_bars tt_bridges tt_commands tt_deals tt_events tt_hist_orders tt_live tt_state tt_strategies
+  switches: trading_terminal ON | trading_terminal_execution ON | an update changes neither: each stands as it was last clicked
+  rows: execution services 1 | accounts 1 | commands 6
+  the pages of 5.320 in this build: the ZigZag as MetaTrader draws it True | its words under the chart True | the steps after Connect True | the way from the account chooser to the form True | the SignalMesh tab that reads the main Terminal True | its three boxes on the page True | the live end of the chart True | the side panel True | the SignalMesh rule still there True
+  the chart's small messages: the pace the service is told 0.25 s | a small message counts as live for 3.0 s | rows in tt_live: 1 (a row is written only while a browser has a chart open AND the Windows service is 1.1.0; until then the chart moves about once a second, by the state message)
+  the broker clock: rows the page is given for the last 45 days [[None, 7200]] | accounts whose clock is known: 1 of 1
+  dated contracts: the broker lists 7683 names | of the dollar index and the VIX: DXYZ.NYSE-24 DXY_H7 DXY_Z6 VIX_F7 | the Market Watch would name DXY -> DXY_H7 | VIX -> VIX_F7
+  Market Watch groups: the service sent the rules of 31 symbols | 31 of them with a folder of the broker | folders: Bonds CFDs ; Commodities\Energies\Energies Spot ; Commodities\Metals ; Crypto ; Forex\Majors ; Forex\Minors ; Indices\Indices Futures ; Indices\Indices Spot\Major Spot Indices ; Stock CFD's\Nasdaq\24HR NAS
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there): /trading-terminal 302 | /trading-terminal/accounts 302 | /trading-terminal/strategies 302 | /trading-terminal/state.json 302 | /trading-terminal/news.json 302 | /trading-terminal/live.json 302
+  files for the Windows box, each with its hash: tt-accept.py 0a46610acb13 | tt-bridge.py 01aad078bee7 | tt-bridge-core.py c37851c3f8f9 | tt-fake-mt5.py c4cf301ff761 | tt-requirements.txt 0c33071a62c6
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+the main Terminal's data door, asked from this box WITHOUT a login (401 = it is there and wants the login; anything else = read it before believing the tab): 401
+disk: 105G free of 193G, 46% used
+== U31 done ==
+```
+
+Read back:
+- **App 5.320, sweeper 5.320, head `82a8d60`**, both up 4 minutes; the other containers were not restarted.
+- Tables 10 of 10; both switches ON as he left them; one service, one account, 6 commands: as at U29, nothing added.
+- The page line: nine `True`. Six pages 302. The five files for the Windows box carry the hashes of U29
+  (`tt-bridge-core.py c37851c3f8f9`): no file for the Windows box changed. 40 of 40 packages equal.
+- Traceback 0 / 0 since the restart. The main Terminal's door 401. Disk 105G free.
+- **NEW: `rows in tt_live: 1`.** At U29 it was 0. A row is written only when the Windows service v1.1.0 sends its
+  small message while a browser has a chart open, so v1.1.0's small messages HAVE arrived at least once. How old the
+  row is, and how often they arrive: NOT SEEN (the block prints a count only).
+- NOT SEEN: the ZigZag and the connect form on his page; the line beside his MetaTrader chart.
+
+## HIS WORDS "No need sir. If you have any better plan then can do ..." (filed 2027-01-01 11:14 UTC)
+
+Word for word, in answer to "Shall I build your EA's QML plan (entry, SL, TP) into the Trading Terminal next?": "No
+need sir. If you have any better plan then can do .also tell some advice how can i trade 2027 and fix login issuse for
+new account.  is that right"
+
+Read as: (1) the EA's QML plan is NOT to be built into the terminal; (2) a better plan may be proposed; (3) he asks for
+advice on how to trade in 2027; (4) "fix login issue for new account, is that right" is read as a QUESTION: was the
+trouble with a new account's login fixed. That reading is this window's; it may be an order to fix a fault he met.
+
+Answered:
+- Nothing was built. No fault in the login of a new account was ever found: on the stand two accounts connected before
+  5.319 was written; 5.319 made the form shorter and prints the broker's own answer. On his box the count of accounts
+  is still 1 (his U31 paste), so no second account has been tried there. If he met a fault he was asked for the words
+  the page printed under "Connect".
+- The plan proposed: build nothing more for some days; look (the chart, the ZigZag beside MetaTrader, one second DEMO
+  account through the new form), then decide by what was seen.
+- The advice for 2027 was taken from his own record (the evidence lines of the system's constitution), said as HIS
+  measured numbers of their dates, not measured again today, and with no promise of profit.
+
+## HIS WORDS "have one big jobs that is investment plan so can you solve that or new window" (filed 2027-01-01 11:38 UTC)
+
+Word for word: "have one big jobs that is investment plan so can you solve that or new window". Before it, also on 1
+Jan: "New account connect only done no need again Execution services (bridges) create is it? last time you end tt
+bridges in vps it also no problem is it". Answered to the second: yes to both (one service serves many accounts and
+makes each account's MetaTrader folder from the template by itself, read in `tt_bridge.py`; the task he ended was
+started again by W-TT24, his own paste); whether the service runs at this minute: NOT SEEN.
+
+Answered to the first: a NEW WINDOW is advised. This window is long and was already summarised once; the investment
+page belongs to Crypto Hunter, with its own handoff; and what he wants in the plan is NOT KNOWN and must be asked
+before anything is designed. `docs/HANDOFF_2027-01-01_WINDOW.md` was written for that window and
+`docs/START_HERE.md` points to it. Nothing was built.

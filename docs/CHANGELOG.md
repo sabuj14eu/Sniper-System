@@ -1,6 +1,6 @@
 ## 5.320 — TRADING TERMINAL: the ZigZag as MetaTrader draws it, on the chart's own bars (31 Dec 2026)
 
-**A DRAFT: not merged, on no box. Full suite, one process, clean Python with exactly the locked packages, ended 1 Jan
+**Merged 1 Jan 2027 00:38 UTC (pull request 248, merge `82a8d60`). On the box since U31, 1 Jan 2027 (his paste: app 5.320, sweeper 5.320, head `82a8d60`).** **Full suite, one process, clean Python with exactly the locked packages, ended 1 Jan
 2027 00:02 UTC: 4053 passed, 0 failed, 50 skipped; again after one test was corrected (below), ended 00:27 UTC: 4052
 passed, 0 failed, 51 skipped (one test skips itself in the first 90 minutes of a UTC day).** Asked by Shyam on 31 Dec 2026 with a picture of his MetaTrader
 chart, word for word: "HH and HH this ZigZag line not work as like mt5 - zigzag colour line because this one is my lovely indicator jus
@@ -61,7 +61,7 @@ NOT SEEN.
 
 ## 5.319 — TRADING TERMINAL: connecting a new account is made easy (three fields, and the steps shown) (31 Dec 2026)
 
-**A DRAFT: not merged, on no box. Full suite, one process, clean Python with exactly the locked packages, ended 31 Dec
+**Merged 1 Jan 2027 00:38 UTC (pull request 248, merge `82a8d60`). On the box since U31, 1 Jan 2027 (his paste: app 5.320, sweeper 5.320, head `82a8d60`).** **Full suite, one process, clean Python with exactly the locked packages, ended 31 Dec
 2026 23:29 UTC: 4038 passed, 0 failed, 50 skipped.** Asked by Shyam on 31 Dec 2026, word for word: "Also need to make easy way new
 account connect." He was asked twice which step was hard and answered "so now go for next", so the way was TRIED
 before anything was built: the real page in a browser and the real service (`tt_bridge.py run`, v1.1.0) against the
