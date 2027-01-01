@@ -86,7 +86,7 @@
     <button class="bg-brand text-slate-950 font-bold px-4 py-1.5 rounded-lg">Work out the plan</button>
   </form>
   <div class="text-xs text-slate-400 mt-3">Prices you may take the wrong-below price from (ESTIMATES from stored bars; none is chosen for you, and none is a promise that price holds there):
-    {% if r.choices %}{% for c in r.choices %}<div><b class="text-slate-200">{{ num(c.price) }}</b> ({{ c.pct_below }} % under the last close) — {{ c.method }}</div>{% endfor %}{% else %}<span class="text-slate-500">none below the last close in the stored bars — type your own.</span>{% endif %}</div>
+    {% if r.choices %}{% for c in r.choices %}<div><b class="text-slate-200">{{ num(c.price) }}</b> ({{ c.pct_below }} % against the last close) — {{ c.method }}</div>{% endfor %}{% else %}<span class="text-slate-500">none below the last close in the stored bars — type your own.</span>{% endif %}</div>
 
   {% if plan_error %}<div class="mt-3 text-sm text-amber-400">No plan: {{ plan_error }}.</div>{% endif %}
   {% if plan %}

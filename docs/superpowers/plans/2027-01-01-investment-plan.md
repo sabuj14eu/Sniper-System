@@ -91,7 +91,7 @@ returning `{"grade", "checks": [{"key", "label", "grade", "value", "limit", "not
 - `position(bars, periods_per_year: float) -> dict` — `last_close`, `last_day`, `below_high_pct`, `range_pos` (percent of stored closes at or below the last close), `vs_sma200_pct` or None, `vol_30d`, `vol_1y`.
 - `grid(bars, hold_days) -> list[dict]` — independent windows newest first: `{"start_i", "end_i", "start_day", "end_day", "ret", "fall"}`; `ret = close[end]/close[start] - 1`; `fall = min(low[start+1..end])/close[start] - 1`; `start` = the last bar with `day <= end.day - hold_days`; the next window ends at this window's start.
 - `table(bars, hold_days, today_state=None) -> dict` — `{"all": row, "state": row | None, "state_words", "diff": {"lo", "hi", "verdict"}, "hold_days", "notes"}`; `row = {"n", "label", "median", "p10", "p90", "share_up", "median_fall", "worst_fall"}` (percentile: linear interpolation between order statistics). `verdict` is `"CANNOT SEPARATE"` unless the state row is not LUCK and the bootstrap interval of (state median − all median) excludes 0, then `"DIFFERENT"`. `today_state` defaults to the last bar's state.
-- `BUCKET_WORDS = ["0 to −10 %", "−10 to −25 %", "−25 to −50 %", "below −50 %"]`.
+- `BUCKET_WORDS = ["0 to 10 %", "10 to 25 %", "25 to 50 %", "more than 50 %"]` (read as "the close is … under the highest stored close").
 
 - [ ] Tests: a straight line rising 1 % a day for 400 days, H=30 → every window `ret` equal, `share_up == 1.0`,
   `n == 13` windows (399 // 30), no two windows share a day except the boundary bar; point-in-time: `states(bars[:300]) == states(bars)[:300]` and `grid(bars[:300], 30)` equals the part of a grid built to end at bar 299;

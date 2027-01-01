@@ -75,3 +75,17 @@ def test_no_choices_from_no_bars():
     from investplan.plan import wrong_below_choices
 
     assert wrong_below_choices([], 30) == []
+
+
+def test_older_weekly_pivot_lows_under_the_price_are_offered_even_when_the_newest_pivots_are_above_it():
+    """A long rise with dips, then a fall under the newest dips: the pivots offered are the newest ones BELOW the price."""
+    from investplan.plan import wrong_below_choices
+
+    closes = []
+    for k in range(12):                                   # twelve 35-day waves, each higher than the one before
+        base = 100.0 + 20.0 * k
+        closes += [base + 10.0] * 14 + [base] * 7 + [base + 10.0] * 14
+    closes += [150.0] * 10                                # now under the dips of the last eight waves, above the first three
+    ch = wrong_below_choices(series(closes), 30)
+    pivots = [c for c in ch if "weekly pivot low" in c["method"]]
+    assert pivots and all(c["price"] < 150.0 for c in pivots) and len(pivots) <= 4

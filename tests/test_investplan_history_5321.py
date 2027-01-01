@@ -124,3 +124,11 @@ def test_where_the_price_stands():
     assert p["last_close"] == 150.0 and p["below_high_pct"] == pytest.approx(-25.0)
     assert p["range_pos"] == pytest.approx(100.0 * 301 / 302, abs=0.01)
     assert p["vs_sma200_pct"] is not None and p["vol_1y"] is not None
+
+
+def test_the_words_for_a_state_read_as_a_sentence():
+    from investplan.history import state_words
+
+    assert state_words((3, False)) == "the close is more than 50 % under the highest stored close, and below the 200-day average"
+    assert state_words((0, True)) == "the close is 0 to 10 % under the highest stored close, and at or above the 200-day average"
+    assert "NOT KNOWN" in state_words(None)

@@ -16,7 +16,7 @@ from statistics import median
 
 from investplan.rules import RULES, Bar, label
 
-BUCKET_WORDS = ["0 to −10 %", "−10 to −25 %", "−25 to −50 %", "below −50 %"]
+BUCKET_WORDS = ["0 to 10 %", "10 to 25 %", "25 to 50 %", "more than 50 %"]
 
 
 def _bucket(dd: float) -> int:
@@ -47,7 +47,7 @@ def states(bars: list[Bar]) -> list[tuple[int, bool] | None]:
 def state_words(state: tuple[int, bool] | None) -> str:
     if state is None:
         return f"NOT KNOWN — fewer than {RULES['sma_days']} stored daily bars"
-    return f"{BUCKET_WORDS[state[0]]} below the highest stored close, and {'at or above' if state[1] else 'below'} the {RULES['sma_days']}-day average"
+    return f"the close is {BUCKET_WORDS[state[0]]} under the highest stored close, and {'at or above' if state[1] else 'below'} the {RULES['sma_days']}-day average"
 
 
 def _vol(closes: list[float], periods_per_year: float) -> float | None:

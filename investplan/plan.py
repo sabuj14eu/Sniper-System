@@ -47,7 +47,7 @@ def wrong_below_choices(bars: list[Bar], hold_days: int) -> list[dict]:
     weeks = [bars[i:i + 7] for i in range(0, len(bars) - 6, 7)]
     wl = [min(b.low for b in w) for w in weeks]
     pivots = [(wl[i], weeks[i][0].day) for i in range(2, len(wl) - 2) if wl[i] < min(wl[i - 2], wl[i - 1]) and wl[i] < min(wl[i + 1], wl[i + 2])]
-    found += [(lv, f"weekly pivot low of the week of {d}") for lv, d in pivots[-4:]]
+    found += [(lv, f"weekly pivot low of the week of {d}") for lv, d in [x for x in pivots if x[0] < last.close][-4:]]   # the newest four UNDER the price
     out, seen = [], set()
     for price, method in sorted(found, key=lambda x: -x[0]):
         key = float(f"{price:.8g}")
