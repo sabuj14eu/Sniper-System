@@ -174,6 +174,65 @@
       }
       return best ? {from: last, to: best, beyond: beyond} : null;
     },
+    // ZIGZAG AS METATRADER DRAWS IT (5.320). Shyam, 31 Dec 2026: "this ZigZag line not work as like mt5 - zigzag colour
+    // line because this one is my lovely indicator". This is the rule of MetaTrader 5's own "ZigZag Color" example
+    // (Depth, Deviation in points, Backstep), step for step. It was written from the published rule; that file was not
+    // open here and the line was NOT compared with a MetaTrader chart. Two things are MetaTrader's and not this page's
+    // habit: it runs over ALL the bars, the forming one too, and it needs 100 bars. It starts at the first loaded bar
+    // every time, which is what MetaTrader shows after a chart is opened anew.
+    //   pass 1  a bar is a candidate LOW when its low is the lowest low of the last `depth` bars, that lowest is not the
+    //           value found on the bar before, and the bar's low is within `dev` points of it; a HIGHER candidate low
+    //           in the `back` bars before it is dropped. Candidate highs are the mirror.
+    //   pass 2  from candidate to candidate in turn: while a HIGH is looked for, a lower candidate low REPLACES the
+    //           last low; a candidate high (on a bar that is not also a candidate low) is the next point. And the mirror.
+    // So the LAST point is never final: it moves until the opposite point appears. `moves` says so.
+    zigzagMT: function (b, depth, dev, back, point) {
+      var n = b.length, out = [], s, k, val, res;
+      depth = Math.max(2, Math.min(500, depth | 0)); back = Math.max(1, Math.min(back | 0, depth - 1));
+      dev = Math.max(0, +dev || 0) * (point > 0 ? point : 0);
+      if (n < 100) return out;
+      var hm = [], lm = [], pk = [], bt = [], lastLow = 0, lastHigh = 0;
+      for (s = 0; s < n; s++) { hm.push(0); lm.push(0); pk.push(0); bt.push(0); }
+      for (s = depth - 1; s < n; s++) {
+        val = b[s].low; for (k = s - 1; k > s - depth && k >= 0; k--) if (b[k].low < val) val = b[k].low;
+        if (val === lastLow) val = 0;
+        else {
+          lastLow = val;
+          if (b[s].low - val > dev) val = 0;
+          else for (k = back; k >= 1; k--) { res = lm[s - k]; if (res !== 0 && res > val) lm[s - k] = 0; }
+        }
+        lm[s] = b[s].low === val ? val : 0;
+        val = b[s].high; for (k = s - 1; k > s - depth && k >= 0; k--) if (b[k].high > val) val = b[k].high;
+        if (val === lastHigh) val = 0;
+        else {
+          lastHigh = val;
+          if (val - b[s].high > dev) val = 0;
+          else for (k = back; k >= 1; k--) { res = hm[s - k]; if (res !== 0 && res < val) hm[s - k] = 0; }
+        }
+        hm[s] = b[s].high === val ? val : 0;
+      }
+      var mode = 0, lh = 0, ll = 0, lhp = 0, llp = 0;                    // mode 1: a high is looked for; -1: a low
+      for (s = depth - 1; s < n; s++) {
+        if (mode === 0) {
+          if (hm[s] !== 0) { lh = b[s].high; lhp = s; mode = -1; pk[s] = lh; }
+          if (lm[s] !== 0) { ll = b[s].low; llp = s; mode = 1; bt[s] = ll; }
+        } else if (mode === 1) {
+          if (lm[s] !== 0 && lm[s] < ll && hm[s] === 0) { bt[llp] = 0; llp = s; ll = lm[s]; bt[s] = ll; }
+          if (hm[s] !== 0 && lm[s] === 0) { lh = hm[s]; lhp = s; pk[s] = lh; mode = -1; }
+        } else {
+          if (hm[s] !== 0 && hm[s] > lh && lm[s] === 0) { pk[lhp] = 0; lhp = s; lh = hm[s]; pk[s] = lh; }
+          if (lm[s] !== 0 && hm[s] === 0) { ll = lm[s]; llp = s; bt[s] = ll; mode = 1; }
+        }
+      }
+      var prevH = null, prevL = null;
+      for (s = 0; s < n; s++) {
+        // one bar can be both only as the very first point; the low is the one the line goes on from, so it is kept
+        if (bt[s] !== 0) { out.push({i: s, time: b[s].time, hi: false, price: bt[s], label: prevL == null ? 'L' : bt[s] < prevL ? 'LL' : 'HL'}); prevL = bt[s]; }
+        else if (pk[s] !== 0) { out.push({i: s, time: b[s].time, hi: true, price: pk[s], label: prevH == null ? 'H' : pk[s] > prevH ? 'HH' : 'LH'}); prevH = pk[s]; }
+      }
+      if (out.length) out[out.length - 1].moves = true;
+      return out;
+    },
     // THE WALK (5.315): what the closed bars from..m-1 did to one level plan p {dir, entry, sl, tp1, tp2}. The PLAN's
     // own rules, word for word: the entry is a retest of the level; a stop and a target in one bar count as the stop;
     // no target is counted in the bar of the retest.
@@ -380,6 +439,7 @@
     ob: 'Order block (simple): for every BOS / CHoCH, the last candle that closed against the break, at most 20 bars before the breaking bar; the box is that candle\'s high and low. It is removed when a later bar closes through its far side.',
     lq: 'Liquidity sweep: the first bar whose wick goes beyond the newest swing high or low and which CLOSES back inside it (a close beyond is a break, not a sweep).',
     zz: 'ZigZag: one line through the swing highs and lows above (width {n}), in turn. Of two swing highs with no swing low between them the higher is kept; of two lows the lower. Every point is a CONFIRMED swing, so the line ends {n} bars or more before the newest bar. Its last point can still move to a newer, more extreme swing of the same kind; the points before it never move. Solid line and a tick: confirmed. The DASHED leg with a question mark runs from the last confirmed point to the most extreme price since: it is NOT confirmed and moves with every bar.',
+    zzm: 'ZigZag as MetaTrader draws it: the rule of MetaTrader 5\'s own "ZigZag Color" indicator with Depth {d}, Deviation {v} points and Backstep {s}, calculated in this browser on the bars of THIS chart (this account\'s broker), the forming bar too. A low is a candidate when it is the lowest low of the last {d} bars and the bar is within {v} points of it; a higher candidate low in the {s} bars before it is dropped; highs are the mirror. The line goes from candidate to candidate in turn: while it waits for a high, a lower candidate low REPLACES the last low, and the other way round. Blue leg: up. Red leg: down. HH / LH: a high above / not above the high before it. HL / LL: a low not below / below the low before it. THE LAST POINT IS NOT FINAL: it moves to a more extreme price until the opposite point appears (dashed leg, question mark), as the line in MetaTrader redraws. So a low is never known at the moment it is made, and the line looks better in the past than it could have been traded. On made-up series the point before the last changed too in 4 of 19,200 added bars. It needs 100 bars and starts at the first loaded bar, as MetaTrader after a chart is opened anew. Written from the published rule and NOT compared with a MetaTrader chart: where the two differ on the same symbol and timeframe, that is a fault here.',
     fib: 'Fibonacci: the retracement levels 0.236, 0.382, 0.5, 0.618 and 0.786 of the LAST ZigZag leg, measured from the end of the leg (0) back to its start (1). The levels move when a new swing is confirmed. They are arithmetic on two swing prices: nothing here says price will turn at one of them.',
     sm: 'SignalMesh (rule signalmesh-pb-v1, fixed: none of its numbers is a setting). A with-trend pullback, shown as a LIMIT plan before price reaches the level. Trend: on completed H1 bars EMA20 is above EMA50 and the H1 close is above EMA20, AND the chart\'s swings (width 5) are rising; the mirror for a SELL; with the trend only. Level: the lowest low (BUY) or highest high (SELL) of the last 24 closed bars. Entry: the level plus 0.15 x ATR(14) toward price, armed only when price is 0.4 x ATR or more away, and then frozen. Stop: 1.5 x ATR beyond the level. TP1: 1.0 x ATR from the entry when it armed in the Asia session (00:00 to 09:00 UTC), else 1.8 x ATR; TP2: 1.8 times that distance. WAITING: the entry has not been reached. VALID: it was reached, and neither the stop nor TP1 since. A waiting plan is CANCELLED when the trend is no longer with it and EXPIRED after 90 bars; once a plan has reached TP1, the next one may take its place. The trend words in the line are the trend NOW. "needs N % wins" is arithmetic on the plan\'s own stop and TP1: the share of wins at which it neither earns nor loses, before costs. Why this rule: in the record of 6 Dec 2026 this kind of signal was the one whose direction was right more often than not, and it lost by being entered late with a market order. Whether a limit at this entry does better is NOT measured: UNTESTED, no result has been counted. Shown on M15, M30 and H1, and only for a broker whose clock against UTC is known. On M15 the H1 averages are built from the chart\'s 500 bars (about 125 H1 bars), so they can differ a little from a chart with a longer history. Display only, never an order.',
     setups: 'Setups: one line for each study that is switched on, never an order. ONE rule for all of them: the entry is a RETEST of the study\'s level (fair value gap: the edge of the newest gap; order block: the edge of the newest block; sweep: the swept level, traded the other way; Fibonacci: the 0.618 level of the last ZigZag leg, traded with the leg), the stop is {sl} x ATR(14) beyond the entry, the targets are {tp1} and {tp2} x ATR(14), fixed at the bar the level was formed on. WAITING: the entry has not been reached. VALID: it was reached, and neither the stop nor TP1 has been reached since. Then TP1, TP2 or STOPPED. A setup stands on the NEWEST level of its study: when the study shows a newer one, the line is of the newer one and starts again. VALID says the rule\'s condition is met; it does NOT say the trade wins. Closed bars only. UNTESTED: no result of any of these rules has been counted. Support / resistance gives no setup, because its levels can change later.',

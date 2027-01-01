@@ -124,6 +124,16 @@
     return '<div class="dim"><span class="chip" title="' + esc(STUDY_DEFS.zz.replace(/\{n\}/g, IND.sw.n)) + '">ZIGZAG</span>' + esc('last ' + (last.hi ? 'HIGH ' : 'LOW ') + fPrice(last.price, d) + ' confirmed (' + ago + ' bars ago)' +
       (lv ? ' · forming ' + (lv.to.hi ? 'up' : 'down') + ' to ' + fPrice(lv.to.price, d) + ', NOT confirmed' : '') + (lv && lv.beyond ? ' · price is past the last point: it will move' : '')) + '</div>';
   }
+  // 5.320: MetaTrader's ZigZag in words. The last point is said to MOVE, every time: it is never called confirmed.
+  function zzmDef() { return STUDY_DEFS.zzm.replace(/\{d\}/g, IND.zzm.d).replace(/\{v\}/g, IND.zzm.v).replace(/\{s\}/g, IND.zzm.s); }
+  function zzmLegend() {
+    if (!IND.zzm.on || !CH.zzm) return '';
+    var z = CH.zzm.points, d = digitsOf(CH.sym), head = '<div class="dim"><span class="chip" title="' + esc(zzmDef()) + '">ZIGZAG MT ' + esc(CH.zzm.d + ' / ' + CH.zzm.v + ' / ' + CH.zzm.s) + '</span>';
+    if (!z.length) return head + esc(CH.bars.length < 100 ? 'needs 100 bars, ' + CH.bars.length + ' are loaded' : 'no turn in the loaded bars') + '</div>';
+    var last = z[z.length - 1], prev = z.length > 1 ? z[z.length - 2] : null, ago = CH.bars.length - 1 - last.i;
+    return head + esc('newest turn ' + last.label + ' ' + fPrice(last.price, d) + (ago === 0 ? ' on the forming bar' : ' ' + ago + ' bar' + (ago === 1 ? '' : 's') + ' ago') + ': NOT final, it moves' +
+      (prev ? ' · before it ' + prev.label + ' ' + fPrice(prev.price, d) : '')) + '</div>';
+  }
   // The plan's lines on the chart. A waiting side draws ONE dotted line (the level a bar must close beyond).
   function planLines(put) {
     if (!IND.plan.on || !planCurrent()) return;

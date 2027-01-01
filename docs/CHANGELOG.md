@@ -1,6 +1,124 @@
+## 5.320 — TRADING TERMINAL: the ZigZag as MetaTrader draws it, on the chart's own bars (31 Dec 2026)
+
+**A DRAFT: not merged, on no box. Full suite, one process, clean Python with exactly the locked packages, ended 1 Jan
+2027 00:02 UTC: 4053 passed, 0 failed, 50 skipped; again after one test was corrected (below), ended 00:27 UTC: 4052
+passed, 0 failed, 51 skipped (one test skips itself in the first 90 minutes of a UTC day).** Asked by Shyam on 31 Dec 2026 with a picture of his MetaTrader
+chart, word for word: "HH and HH this ZigZag line not work as like mt5 - zigzag colour line because this one is my lovely indicator jus
+look. this picture sould be addtional so alwasyy show trade . this all indicator should this terminal wishe not store
+candel sir."
+
+**No schema change.** No table, no column, no row. No Python of the platform. No file for the Windows box. No switch.
+Three page scripts of the Trading Terminal and one test file.
+
+What was found first. His picture is two things on one MetaTrader chart: his own EA (the NRTR QML scalper; its
+repository was read, nothing in it was changed), which writes HH / HL / LH / LL with a swing of 3 bars, the CHoCH and
+BREAK marks, the session levels, VWAP and its QML plan with entry, SL and TP; and MetaTrader's own "ZigZag Color"
+indicator, the blue and red line. The EA draws no ZigZag line of its own. The terminal's ZigZag of 5.314 goes through
+EVERY swing of 3 bars: that is why it did not look like MetaTrader's, which takes the extreme of 12 bars.
+
+What changed.
+- **A new study, "ZigZag as MetaTrader draws it (ZigZag Color)"**: MetaTrader's rule (Depth 12, Deviation 5 points,
+  Backstep 3; the three numbers can be changed in the Indicators menu), calculated in the browser from the bars on the
+  chart, which are this account's broker's. **It reads no stored candle and nothing of SignalMesh.** Blue leg up, red
+  leg down, HH / LH / HL / LL at its turns, one line of words under the chart.
+- **It is ON until switched off** (his word: "always show"). The older ZigZag is as it was, still starts off, and the
+  Fibonacci study and the Setups still stand on it: nothing of theirs was moved.
+- **The newest turn is never called final.** Its leg is dashed and it carries a question mark, because MetaTrader's
+  line redraws its last point until the opposite one appears. So a low is not known at the moment it is made, and the
+  line looks better in the past than it could have been traded. The page says this in words.
+
+What is NOT in this release, and why.
+- **"always show trade": no trade is drawn from this line.** He wrote BUY at a low and SELL / TP at a high on his
+  picture. Those points are known only after price has left them, so an entry AT them would be a false picture. No
+  rule for a trade from the ZigZag was invented. The Plan (5.313) still shows its BUY and SELL with entry, SL and TP.
+- **His EA's picture as a study of the terminal, and the main Terminal's sixteen studies on the broker's bars**: asked
+  in the same message, not built. Each is a release of its own; the EA is 10,342 lines and the studies about 2,000.
+
+Checked.
+- `tests/test_tt_zigzag_5320.py`, 15 tests: the page's code and a second writing of MetaTrader's rule in Python agree
+  on every point of 60 made-up series (five settings); a point is always a bar's own high or low and highs and lows
+  take turns; on a clean wave the points are the turns; fewer than 100 bars give no line, as in MetaTrader.
+- Measured, and printed on the page as measured: over 19,200 added bars the last point moved in 5,723, and a point
+  BEFORE the last changed in 4.
+- The real page in Chromium on a stand with a made-up broker: blue up, red down, the last leg dashed, the labels, the
+  line of words, no page error.
+- Block U31 on a stand-in: good from 5.318, 5.319 and 5.320; stops with nothing started from 5.317, another branch, a
+  failed pull, a failed build.
+
+One test corrected (1 Jan 2027), no product code. `tests/test_closed_candles.py::test_backtest_route_never_sees_forming_candle`
+compared the YEAR of the newest closed bar with the year of the forming bar as a "sanity" line. In the first half hour
+of a year the two are in different years: it failed on GitHub at 00:05 UTC on 1 Jan 2027 and here at 00:16, with the
+product's answer right (`assert '2027' in '2026-12-31'`). The line now asks that the two are at most two days apart; the
+strict check under it (the dataset ends BEFORE the forming bar) is as it was. Whether another test has the same kind
+of fault at another boundary of the calendar: NOT KNOWN.
+
+NOT SEEN.
+- **The line beside his MetaTrader chart.** The rule was written from the published rule; MetaTrader's file was not
+  open here. On the same symbol and timeframe the turns must be on the same candles: where they are not, it is a fault
+  here. MetaTrader calculates on all its history and this page on the loaded bars, so the oldest one or two turns on
+  the left can differ.
+- His page, a phone, a real broker's bars.
+
+## 5.319 — TRADING TERMINAL: connecting a new account is made easy (three fields, and the steps shown) (31 Dec 2026)
+
+**A DRAFT: not merged, on no box. Full suite, one process, clean Python with exactly the locked packages, ended 31 Dec
+2026 23:29 UTC: 4038 passed, 0 failed, 50 skipped.** Asked by Shyam on 31 Dec 2026, word for word: "Also need to make easy way new
+account connect." He was asked twice which step was hard and answered "so now go for next", so the way was TRIED
+before anything was built: the real page in a browser and the real service (`tt_bridge.py run`, v1.1.0) against the
+repository's made-up MetaTrader, on a stand. **The way already worked:** two accounts were connected through the form
+of the Account Manager, both were `connected` and DEMO within seconds, both stood in the terminal's account chooser, and
+no step on the Windows side was needed for the second account. Three things were clumsy, and only those changed. That
+they are what HE finds hard is this window's reading, not his word: his to confirm or take back at the merge.
+
+**No schema change. No migration.** No table, no column, no row. **No Python of the platform changes** and no file of
+the Windows service (`tt_bridge_core.py` stays v1.1.0, `c37851c3f8f9`): this release is two templates
+(`dash/tt/accounts.html`, `dash/tt/_tt_panels.js`), one test file and records. No switch, no setting.
+
+**What changed**
+- **Three things are typed: login, password, server.** They stand first, numbered. Broker, label, "demo or live" and the
+  execution service are filled in and sit under "More", whose closed line says what is filled in ("broker IC Markets EU
+  · no label · you say demo · execution service windows-box-1"). The broker is taken from the user's own newest
+  account when he has one. A field under "More" that stops the form opens it; a choice between two services is never
+  left folded away.
+- **The servers of the accounts he already connected are buttons** under the Server field: a click types the name and
+  does nothing else. A wrong server still shows as a refused login, as before.
+- **After Connect the steps are shown where the button is**, in place of "watch the Connection column": 1 the password
+  locked and stored, 2 the execution service online, 3 the broker's answer to the login, 4 what the broker says the
+  account is, then "Open the terminal with this account". Every word comes from `accounts.json` (what the service last
+  reported); the seconds in the heading are counted on the device from the press of the button.
+- **A refused login** prints the service's own words and then which button repairs it (New password, or Remove and
+  connect again).
+- **The terminal's account chooser ends with "+ connect another account…"**: it opens the Account Manager at the form
+  with the cursor in the login field. It sends nothing.
+
+**What is NOT ticked.** The platform says the WORDS "NOT KNOWN" for an account's mode until the broker has answered;
+the first draft printed a tick beside "The broker says this account is NOT KNOWN" (found on the stand, fixed, and held
+by a test). A status word `connected` without a LIVE link is not done. STALE, OFFLINE and `never` are never a tick. A
+REAL account is named REAL without a green tick, and says that no order can be placed.
+
+**What it does not do.** It does not change how a password travels (locked in the browser to the service's confirmed
+key; a plain password is still refused by the platform, held by a test). It does not make a first login faster. It
+does not touch order code, the two switches, Algo, or the execution service.
+
+**Checked**
+- `tests/test_tt_connect_5319.py` (22 tests): the steps for every state the service can report, run with the page's
+  own functions in node; the form's order; that the new code sends and reads nothing; the chooser; the platform's
+  refusal of a plain password; the page as served.
+- On the stand, in Chromium: from the terminal's chooser to the form (cursor in the login field); one account with a
+  password the made-up broker takes (connected, DEMO, four ticks after about 5 s) and one it refuses (step 3 in red
+  with the service's words, heading "NOT connected"); an empty broker opens "More". Pictures were taken with a browser
+  build of the style library's NEWER version, because the page's own style host is not reachable from here: **the
+  exact look on his page is NOT SEEN.**
+- Block U30 (the box update) on the stand-in: from 5.318 and from 5.319 to its done line; from 5.317, on another
+  branch, with a failed pull and a failed build it stops and starts nothing.
+- NOT SEEN: a second account on HIS box (how long the first login of a new account takes there; whether the Windows
+  box has the memory for a second MetaTrader), a real broker's refusal, a phone.
+
 ## 5.318 — TRADING TERMINAL: the SignalMesh tab SHOWS Asset Radar, Market Outlook and Decision for the chart's symbol (31 Dec 2026)
 
-**A DRAFT when this was written (31 Dec 2026, 22:05 UTC): not merged, not on any box.** Asked by Shyam the same day,
+**Merged on his word ("Merge 247") on 31 Dec 2026, 22:21 UTC (pull request 247, merge `073d418`; the merged tree is
+the tested tree: 4016 passed, 0 failed, 50 skipped). On the box since U29 (his paste, 31 Dec about 22:35 UTC: app and
+sweeper 5.318, head `073d418`; the main Terminal's door answered 401 from the box).** Asked by Shyam the same day,
 after he saw the tab of links of 5.317 on his page; he pasted its text and wrote, word for word: "So this not
 possible to show here? you have permittion take data from terminl window or platform". Read as: show these parts
 inside the Trading Terminal, and his leave to read the main Terminal's and the platform's data for it. The reading is
@@ -71,7 +189,9 @@ quote read beside them, the depth of market). It is made by `create_all` at the 
 table or row is touched.** It is a DISPLAY cache: emptying it loses nothing, and nothing that checks or builds an
 order reads it (`tests/test_tt_live_5317.py` fails when something does). No switch, no setting.
 **ONE file of the Windows box changes:** `tt_bridge_core.py` (now `VERSION = "1.1.0"`, sha256 `c37851c3f8f9…`); the
-other four keep their sha256. The Linux box only SERVES it (block U28); the Windows box takes it with block W-TT23,
+other four keep their sha256. The Linux box only SERVES it (block U28); the Windows box takes it with block W-TT23
+(handed as W-TT24, which also keeps the old file; ON the Windows box since 31 Dec 22:54 UTC, his paste: `1.1.0
+starting`, worker `connected`),
 **on his word only: it means ending the service by hand and starting it again.** Both blocks are filed in the blocks
 record, tried on stand-ins, NOT handed. **Without the new service file the platform and the page of 5.317 work with
 the service of 1.0.1 as it runs today** (measured below: about one step a second in place of one in 2 to 4).
