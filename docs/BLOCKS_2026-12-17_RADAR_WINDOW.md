@@ -6841,3 +6841,23 @@ Read back:
   small message while a browser has a chart open, so v1.1.0's small messages HAVE arrived at least once. How old the
   row is, and how often they arrive: NOT SEEN (the block prints a count only).
 - NOT SEEN: the ZigZag and the connect form on his page; the line beside his MetaTrader chart.
+
+## HIS WORDS "No need sir. If you have any better plan then can do ..." (filed 2027-01-01 11:14 UTC)
+
+Word for word, in answer to "Shall I build your EA's QML plan (entry, SL, TP) into the Trading Terminal next?": "No
+need sir. If you have any better plan then can do .also tell some advice how can i trade 2027 and fix login issuse for
+new account.  is that right"
+
+Read as: (1) the EA's QML plan is NOT to be built into the terminal; (2) a better plan may be proposed; (3) he asks for
+advice on how to trade in 2027; (4) "fix login issue for new account, is that right" is read as a QUESTION: was the
+trouble with a new account's login fixed. That reading is this window's; it may be an order to fix a fault he met.
+
+Answered:
+- Nothing was built. No fault in the login of a new account was ever found: on the stand two accounts connected before
+  5.319 was written; 5.319 made the form shorter and prints the broker's own answer. On his box the count of accounts
+  is still 1 (his U31 paste), so no second account has been tried there. If he met a fault he was asked for the words
+  the page printed under "Connect".
+- The plan proposed: build nothing more for some days; look (the chart, the ZigZag beside MetaTrader, one second DEMO
+  account through the new form), then decide by what was seen.
+- The advice for 2027 was taken from his own record (the evidence lines of the system's constitution), said as HIS
+  measured numbers of their dates, not measured again today, and with no promise of profit.
