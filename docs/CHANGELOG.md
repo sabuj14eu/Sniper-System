@@ -1,3 +1,58 @@
+## 5.321 — INVESTMENT PLAN: one page for crypto, stocks and the broker's daily bars, with the evidence counted (1 Jan 2027)
+
+**NOT merged. NOT on the box.** Draft pull request 250 against `claude/quirky-davinci-8wvfxd`. FULLRUN_LINE
+Asked by Shyam on 1 Jan 2027, word for word: "Make something that i can trade crypto and stock also with confidently. thanks"; on the holding
+time: "Keep weekly, Monthly or even if possible flaxible time. but better quality sir."; on the design: "Also you can collect data from mt5
+icmarket eu from windows if need . Think better and approved for you all no need to ask sir." My reading, his to correct: "better quality"
+is fewer claims on checked data with the evidence counted, not more signals. Read first: `docs/INVESTMENT_PLAN.md`.
+
+**Schema: two NEW tables, `ip_plans` and `ip_plan_revisions`, made by `create_all` at the start. No column is added to an existing table:
+no `ALTER`, nothing for `schema_guard`.** No row of any existing table is written, moved or deleted. No file for the Windows box. No
+switch. No setting. Nothing of the bot side, the Terminal or the Trading Terminal is touched.
+
+**What it is.** `/investment` (menu: INVESTMENT → Investment Plan; a link from `/crypto-hunter/investment`). Research support over stored
+CLOSED daily bars of three stores: `ch_candles` (Binance spot), `sh_bars` (US stocks), `candles` (MetaTrader, the broker's own bars). It
+sends no order, emits no signal, alerts nobody, ranks nothing and calls no model. He places every order himself. Buying plans only.
+1. DATA QUALITY decides first: six checks, the grade is the worst of them (GOOD / THIN / NOT USABLE). NOT USABLE stops the page and no
+   plan can be saved on it.
+2. WHERE THE PRICE STANDS: a description of the stored past.
+3. WHAT HISTORY DID over his holding time (1 week, 1 month, 3 months, 6 months, 1 year, or 5 to 730 days of his own), counted on
+   INDEPENDENT windows so that n is the real amount of evidence; LUCK under 20, EARLY to 99, JUDGEABLE from 100; windows that began in a
+   state like today against the other windows: DIFFERENT only with 20 in both groups and a bootstrap interval that excludes zero,
+   otherwise CANNOT SEPARATE.
+4. YOUR PLAN: arithmetic on HIS amount, the loss he accepts, 1 to 5 steps and the price below which the plan is wrong. Never more than
+   the amount. Costs ASSUMED and named (MetaTrader: NOT KNOWN).
+5. YOUR SAVED PLANS: append-only revisions; judged on every visit against the closed bars stored since (OPEN / DUE / PROVEN WRONG).
+   Saving and reviewing are the only two writes; each is in the audit log with its actor.
+
+**Files.** New: `investplan/` (rules, quality, history, plan, judge — pure; adapters, page, models), `app/routers/investment.py`,
+`app/templates/dash/investment/index.html`, `scripts/investplan_fetch_daily.py`, `docs/INVESTMENT_PLAN.md`, nine test files
+`tests/test_investplan_*_5321.py` with `tests/ip_series.py`, the design and the plan under `docs/superpowers/`. Changed: `app/main.py`
+(the router), `app/models/__init__.py` (the two tables), `app/templates/dash/_base.html` (the menu entry),
+`app/templates/dash/cryptohunter/investment.html` (one link), `Dockerfile` (one `COPY`), `CLAUDE.md` (one layout line).
+
+**The history tool.** `scripts/investplan_fetch_daily.py`: the full daily history of named pairs from Binance's public host. A DRY RUN
+unless `--write`; insert-only; it prints what it stored against what it said it would add. NOT run on the box. Tried in the sandbox on
+1 Jan: BTCUSDT and ETHUSDT 3,424 closed days served from 2017-08-17, 3,423 stored (the exchange's candle of 2018-02-08 closes at 00:28
+and the hunter's integrity check refuses it; the page counts one missing day), SOLUSDT 2,334 of 2,334; a second run added 0.
+
+**Found before any update, and it would have stopped the app:** the Dockerfile copies NAMED folders and `investplan/` was not one of
+them, while `app/models/__init__.py` imports it at start. One `COPY` line; a test now reads every top-level package `app/` imports
+against the Dockerfile. The image itself was NOT built here (no Docker daemon in the sandbox). Instead, exactly what the Dockerfile copies was put in an
+empty folder and the app was started there on Python 3.12 with the locked packages: it started with the folder, and without it failed
+with `No module named 'investplan'`. The first real build is on the box.
+
+**Found by reading the page on that real history, and fixed with a test each:** the state read "below −50 % below the highest"; the
+weekly pivot lows offered were the newest four, then filtered, so none was left under the price; the page's own words "on top of"
+tripped its banned-word test. **A ruling of mine in the build:** "a state like today" is compared with the OTHER windows, not with all
+windows (a subset against its own superset hid a built-in difference); both groups need 20.
+
+**What is NOT known and NOT done.** The page on the box's own bars: NOT SEEN (block D1 of the document reads what is stored; no paste
+yet). Stock daily bars after 2026-12-04 are NOT WITNESSED, so the history table stops there and such a stock is capped at THIN. Stocks
+are not dividend-adjusted and a delisted name is not in the store. MetaTrader spread and swap: NOT KNOWN. The page has never been judged
+against an outcome: n = 0. It is closed to `standard` users (the allow list was not changed). Deeper stock or MetaTrader history: not
+proposed before a D1 paste. Tests ran here on Python 3.12 with the locked packages, not in the image.
+
 ## 5.320 — TRADING TERMINAL: the ZigZag as MetaTrader draws it, on the chart's own bars (31 Dec 2026)
 
 **Merged 1 Jan 2027 00:38 UTC (pull request 248, merge `82a8d60`). On the box since U31, 1 Jan 2027 (his paste: app 5.320, sweeper 5.320, head `82a8d60`).** **Full suite, one process, clean Python with exactly the locked packages, ended 1 Jan

@@ -187,3 +187,61 @@ def test_the_tables_are_made_at_start_and_carry_no_column_of_another_table():
     assert {"ip_plans", "ip_plan_revisions"} <= set(Base.metadata.tables)
     for t in ("ip_plans", "ip_plan_revisions"):
         assert not Base.metadata.tables[t].foreign_keys, f"{t}: no foreign key, so no other table's delete can cascade into a saved plan"
+
+
+def _d1() -> str:
+    lines = [ln for ln in _src("docs/INVESTMENT_PLAN.md").splitlines() if ln.startswith('cd /srv/brotherbot && echo "== D1')]
+    assert len(lines) == 1, "the document holds exactly one D1 block, on one physical line"
+    return lines[0]
+
+
+def test_block_d1_is_one_named_line_and_cannot_change_anything():
+    """The same proof tests/test_start_here.py gives for S0: read-only connection, SELECT only, nothing written to a file."""
+    line = _d1()
+    low = line.lower()
+    assert line.endswith('echo "== D1 done =="') and "READ-ONLY" in line.split(";")[0] and "default_transaction_read_only=on" in line
+    for word in ("git pull", "git checkout", "git merge", "git reset", "git fetch", " up -d", "restart", " build", "insert ", "update ", "delete ",
+                 "truncate", "drop ", "alter ", "create ", "docker compose down", "docker compose stop", "chmod", "chown", "--write"):
+        assert word not in low, word
+    for command in ("rm", "mv", "cp", "tee", "kill", "sudo", "curl", "wget", "pip", "dd", "touch", "mkdir", "sed", "python", "python3"):
+        assert not re.search(r"(?<![a-z0-9_.-])" + command + r"(?![a-z0-9_.-])", low), command
+    bare = line.replace("2>&1", "").replace(">=", "").replace("< /dev/null", "")
+    assert ">" not in bare.replace("date > date", "")          # one SQL comparison: session day > date '2026-12-04'
+    assert line.count("psql") == 1
+    sqls = re.findall(r'P -Atc "(.*?)" 2>&1', line)
+    assert len(sqls) == len(re.findall(r"P -Atc", line)) == 9
+    for sql in sqls:
+        assert sql.startswith("select "), sql[:40]
+    assert "query_to_xml('select count(*) as c from ip_plans'" in line       # the one nested statement is a count
+
+
+def test_block_d1_reads_daily_bars_of_the_three_stores_only():
+    line = _d1()
+    tables = set(re.findall(r"\bfrom ([a-z_]+)\b", line)) - {"q"}
+    assert tables == {"ch_candles", "sh_bars", "candles", "ip_plans"}, tables
+    assert line.count("tf='1d'") == 8 and "2026-12-04" in line
+
+
+def test_the_document_names_the_rules_and_every_path_it_names_exists():
+    from investplan.rules import RULES, RULES_VERSION
+
+    doc = _src("docs/INVESTMENT_PLAN.md")
+    assert f"`{RULES_VERSION}`" in doc and RULES["stock_history_cap"] in doc and "stock_after_23x5_witnessed" in doc
+    assert RULES["stock_after_23x5_witnessed"] is False, "the flag moved: section 3 of docs/INVESTMENT_PLAN.md and this line move with it, on a D1 paste"
+    for path in re.findall(r"`((?:docs|tests|scripts|investplan|app)/[A-Za-z0-9_./\-]+\.(?:md|py))`", doc):
+        assert (ROOT / path).exists(), path
+
+
+def test_the_image_ships_the_package_the_app_imports_at_start():
+    """`app/models/__init__.py` imports `investplan.models`: an image without the folder is an app that does not start.
+    The Dockerfile copies NAMED folders, so a new top-level package is absent until someone writes its line (found 1 Jan 2027,
+    before any update). Read from the Dockerfile, and from every import of a top-level package under app/."""
+    copied = {m.group(1) for m in re.finditer(r"^COPY ([A-Za-z0-9_]+) \./\1\s*$", _src("Dockerfile"), re.M)}
+    assert "investplan" in copied, "Dockerfile does not COPY investplan/: the app would fail at import on the box"
+    assert "scripts" in copied and "cryptohunter" in copied          # the history tool runs in the cryptohunter container
+    local = {p.name for p in ROOT.iterdir() if p.is_dir() and (p / "__init__.py").exists()}
+    used = set()
+    for py in (ROOT / "app").rglob("*.py"):
+        used |= {mod.split(".")[0] for mod, _ in imports(py.read_text(encoding="utf-8"))}
+    missing = (used & local) - copied
+    assert not missing, f"app/ imports {sorted(missing)} and the Dockerfile does not COPY it"
