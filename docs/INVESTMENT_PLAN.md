@@ -110,8 +110,28 @@ one-month, 38 three-month and 9 one-year: a one-year holding time is LUCK by cou
 
 - Two new tables, `ip_plans` and `ip_plan_revisions`, made by `create_all` at the start. No column is added to an
   existing table, so there is no `ALTER` and `schema_guard` has nothing new to miss.
-- The update is the usual one (app and sweeper together), written only after a fresh S0 paste. Not written here.
+- The update is the usual one (app and sweeper together), written only after a fresh S0 paste: block U32, run 1 Jan
+  2027 (section 7; `docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`).
   The history tool runs in the `cryptohunter` container, which is built from the same Dockerfile: it holds the
   tool only after THAT service is rebuilt too. `Dockerfile.turning_point` copies `investplan/` as well.
-- Open, each on his word: "merge"; the update; `--write` of section 5 and for which pairs; deeper stock and
+- Open, each on his word: `--write` of section 5 and for which pairs; deeper stock and
   MetaTrader history (proposed only after a D1 paste shows what is stored); opening the page to standard users.
+
+## 7. On the box: what was witnessed (1 Jan 2027)
+
+Merged on his word ("So if done all then merge sir and give update command for box"): pull request 250, 14:01 UTC,
+merge `672afbd`, after both of GitHub's `test` runs on its head ended in success. Block U32 then ran on the Linux box
+(his paste, word for word in `docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`):
+- app and sweeper 5.321, head `672afbd`; both tables there; 0 plans, 0 revisions; `/investment` answers 302 without a
+  login; packages 40 of 40 equal to the lock; Traceback 0 and 0. The image built: the first real build.
+- The two switches of the Trading Terminal read ON and ON, as at every update since 30 Dec (his own clicks). An
+  update changes neither.
+- What the page's own code read on the box's bars, 30 days, one asset a market:
+  - Crypto: 105 pairs. BTCUSDT from `binance`: **THIN** (stored daily history), 35 independent windows (EARLY).
+  - Stocks: 400 or more (the list stops at 400). AAPL from `alpaca`: **THIN** (last closed daily bar), 65 windows (EARLY).
+  - MetaTrader: 32 assets from `mt5:52834417`; no XAUUSD by that name, so the first by name was read. AAPL: **THIN**
+    (stored daily history), 14 windows (**LUCK**); liquidity NOT MEASURED.
+- So on 1 Jan 2027 nothing that was read is GOOD, and the page says so in its first section. More crypto history
+  is the tool of section 5, on his word. More stock or MetaTrader history: not built, not proposed before a D1 paste.
+- NOT SEEN: the page in his browser; a saved plan; block D1 (never pasted); which stock bars are old and by how much.
+
