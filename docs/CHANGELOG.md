@@ -1,6 +1,9 @@
 ## 5.324 — INVESTMENT PLAN: one message when the price comes near a buying step, while the plan still stands (1 Jan 2027)
 
-**NOT merged. NOT on the box.** A draft pull request against `claude/quirky-davinci-8wvfxd`. SUITE_LINE
+**NOT merged. NOT on the box.** A draft pull request against `claude/quirky-davinci-8wvfxd`. **Full suite, one process, Python 3.12 with exactly the locked
+packages (in the sandbox, not in the image), on commit `b06e8e3` (the code of this release; the commit after it changes
+documents only): 4235 passed, 0 failed, 50 skipped, 23:13 to 23:25 UTC.** The 50 skipped are in `tests/test_indicator_reference.py`: 45 need
+`numpy` and 5 need `talib`; neither is in `requirements.lock` (seen again at 23:30 UTC).
 
 **Why.** He saved his first plan on the box (BTCUSDT, 22:32 UTC); its card was not sent (block T1: the login he saved it
 with has no bot stored). Under the T1 paste he wrote: "this massage should go when price near plan and that time also
