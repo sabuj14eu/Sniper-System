@@ -73,3 +73,5 @@ import cryptohunter.models  # noqa: E402,F401
 import turning_point.models  # noqa: E402,F401
 # v5.306 — TRADING TERMINAL tables (tt_*): written by the app itself (the browser's intents, the bridge's reports).
 import app.models.tt  # noqa: E402,F401
+# v5.321 — INVESTMENT PLAN tables (ip_plans, ip_plan_revisions): written by the user's own page, each write audited.
+import investplan.models  # noqa: E402,F401
