@@ -163,7 +163,8 @@ def test_the_job_that_tells_a_plans_owner_appends_one_kind_of_row_and_sends_thro
     added = [ast.unparse(n.args[0].func) for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "add"
              and isinstance(n.func.value, ast.Name) and n.func.value.id == "db"]
     assert added == ["IpPlanRevision"], f"the job adds {added}"
-    row = next(n.args[0] for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "add")
+    row = next(n.args[0] for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "add"
+               and isinstance(n.func.value, ast.Name) and n.func.value.id == "db")
     assert ast.unparse(next(k.value for k in row.keywords if k.arg == "kind")) == "kind", "the row's kind is the one name set just above"
     kinds = sorted(ast.literal_eval(n.value) for n in ast.walk(tree) if isinstance(n, ast.Assign) and [ast.unparse(t) for t in n.targets] == ["kind"])
     assert kinds == ["NEAR", "STATE"], f"the job writes rows of kind {kinds}"

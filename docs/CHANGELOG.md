@@ -8,15 +8,16 @@ this plan valid then send is it . if now send then we will forget is it?" It was
 
 **What changed.**
 - `investplan/judge.py`: `judge` also returns `reached` (for each step after the first: the day and the price at which
-  a counted bar first came to it); new `day_move` (the ORDINARY DAY: the median close-to-close change of the newest
-  bars) and `near` (for a plan that reads OPEN: REACHED, or NEAR when the newest counted close is within one ordinary
-  day above a step). Standard library only.
+  a counted bar first came to it, and whether by its low or its close); new `day_move` (the ORDINARY DAY: the median
+  close-to-close change of the newest bars) and `near` (for a plan that reads OPEN, from the NEWEST counted bar:
+  REACHED when that bar went to a step, NEAR when its close is within one ordinary day above it, UNDER when its close
+  is under a step an older bar had reached). Standard library only.
 - `investplan/rules.py`: `near_window` 90, `near_least` 30; the rules are `ip-v4` (`cede81b31f0b`). A plan saved under
   `ip-v3` is read exactly as before.
 - `investplan/card.py`: `near_words`, `near_title` — the first line of the message: what was read, why the plan still
   stands, and that the price at this moment is NOT KNOWN here. `investplan/page.py`: `near_steps`.
 - `app/services/investplan_watch.py`: for a plan that reads OPEN and has no review recorded, one message per buying step
-  after the first (NEAR or REACHED, whichever comes first; steps that come together in one message), through the same
+  after the first (NEAR, REACHED or UNDER, whichever comes first; steps that come together in one message), through the same
   one file (`send_card`), with a row of kind `NEAR` and an audit line `investplan.near`. Three tries on a failure, "no
   answer" not repeated, nothing from a series that reads NOT USABLE. The state messages of 5.323 are unchanged.
 - The page shows the row of kind NEAR with what Telegram answered, and says under the save button which messages follow.
@@ -24,15 +25,32 @@ this plan valid then send is it . if now send then we will forget is it?" It was
 
 **Schema.** None. `ip_plan_revisions.kind` takes the new value `NEAR` (4 characters in a column of 8). No migration.
 
-**What it is NOT.** Not a live price alert: it reads CLOSED daily bars, so it can be up to a day late, and the message
-says the price now is not known. Not a signal: it sends no order and nothing reads it. "skipped" still ends a message:
+**What it is NOT.** Not a live price alert: it reads CLOSED daily bars (the newest stored one, which the page's own gate
+allows to be up to 48 hours old for crypto and 100 for MetaTrader), and the message says the price now is not known. Not a signal: it sends no order and nothing reads it. "skipped" still ends a message:
 a user with no verified bot gets the note in the app only (his own login has no bot stored: his click on `/telegram`).
 
-**Tests.** New `tests/test_investplan_near_5324.py` (12), written first and run against the code of 5.323: 11 failed.
-The one that passed there only forbids a message (a plan that no longer stands); it was then checked by breaking the
-code on purpose in a copy, three ways: a reviewed plan allowed (that test failed), any state allowed (2 failed), a step
-told again after it was told (3 or more failed). `tests/test_investplan_guard_5321.py`: the job may import `near_steps` and
-`RULES`, and writes rows of kind STATE and NEAR and of no third kind.
+**Review.** One independent review of the first commit (`8142f2e`), by a reader who had not seen the work. No Critical
+finding; three Important, each fixed with a test written first and seen failing:
+1. With steps closer than one ordinary day, NEAR went on the first bar, even when the price rose — the "now" message he
+   did not want. A step that lay within one ordinary day of the plan's starting close is now told when it is reached.
+2. (Freshness) a low of fifteen days ago was sent today as "STEP 2 REACHED" while the price stood far above. REACHED is
+   now only the newest counted bar; an older touch is told only beside a newest close that is still near the step or
+   under it (new word UNDER), with both days.
+3. What the job remembers of a send was kept per plan: one step's message whose row could not be written silenced every
+   later step until the sweeper restarted. It is kept per step now.
+Smaller ones taken: steps that have failed unequally often are not put in one message (it left two notes in the app for
+one step); "the daily bar went to X" printed a CLOSE for the bar that was forming — the words now say low or close; "its
+newest 90 closed bars" was printed whatever was read — now "90 at most"; the document said "up to a day late" where the
+gate allows 48 and 100 hours. NOT changed, and said in the document: "skipped" still ends a step for a user with no
+bot; the two unguarded cases of 5.323.
+
+**Tests.** New `tests/test_investplan_near_5324.py` (20). The first 12 were written before the code and run against the
+code of 5.323: 11 failed (the twelfth only forbids a message). The 8 of the review were written before their fixes: 7
+failed (one had wrong numbers and was corrected before the fix). The finished code was then broken on purpose in a copy,
+eight ways (the first touch day, the count of unrecorded tries, the memory of a sent step, the last-try note, the
+not-"now" rule, the old-touch rule, the grouping, the per-step key): each was caught by at least one test.
+`tests/test_investplan_guard_5321.py`: the job may import `near_steps` and `RULES`, and writes rows of kind STATE and
+NEAR and of no third kind.
 
 ## 5.323 — INVESTMENT PLAN: a card from default numbers, and one message when a saved plan turns (1 Jan 2027)
 
