@@ -58,8 +58,15 @@ def _gaps(bars: list[Bar], expected_days: list[date] | None) -> dict:
         missing = [d for d in want if d not in have]
         base, how = max(1, len(want)), "against the market's own calendar"
     else:
-        missing = [b.day for a, b in zip(bars, bars[1:]) if (b.day - a.day).days > RULES["mt5_gap_days"]]
-        base, how = max(1, len(bars)), f"a gap is more than {RULES['mt5_gap_days']} calendar days between two neighbouring bars (no exchange calendar is held for a broker symbol)"
+        k = RULES["mt5_gap_weekdays"]
+        missing = []
+        for a, b in zip(bars, bars[1:]):
+            between = [a.day + timedelta(days=i) for i in range(1, (b.day - a.day).days)]
+            lost = [d for d in between if d.weekday() < 5]
+            if len(lost) >= k:                       # one missing weekday is a holiday; two or more are missing days
+                missing += lost
+        base = max(1, len(bars) + len(missing))
+        how = f"weekdays missing between two neighbouring bars, counted when {k} or more are missing in a row (no exchange calendar is held for a broker symbol; one missing weekday is read as a holiday)"
     pct = round(100.0 * len(missing) / base, 2)
     recent = [d for d in missing if d >= recent_from]
     lim = f"GOOD: none in the newest {RULES['gap_recent_days']} days and at most {RULES['gap_good_pct']} % overall; NOT USABLE above {RULES['gap_unusable_pct']} %"
@@ -78,8 +85,13 @@ def _gaps(bars: list[Bar], expected_days: list[date] | None) -> dict:
 def _bad(bars: list[Bar]) -> dict:
     bad = [b.day for b in bars if not all(isinstance(v, (int, float)) and math.isfinite(v) and v > 0 for v in (b.open, b.high, b.low, b.close))
            or b.high < b.low or not (b.low <= b.close <= b.high)]
-    note = "none" if not bad else f"{len(bad)} bars are not sound (price not above 0, high below low, or close outside high..low); first: {bad[0]}"
-    return _c("bad_bars", "Unsound bars", "NOT USABLE" if bad else "GOOD", len(bad), "none", note)
+    twice = [b.day for a, b in zip(bars, bars[1:]) if b.day <= a.day]
+    notes = []
+    if bad:
+        notes.append(f"{len(bad)} bars are not sound (price not above 0, high below low, or close outside high..low); first: {bad[0]}")
+    if twice:
+        notes.append(f"two bars on one day, or days out of order, {len(twice)} times (two feeds mixed in one series?); first: {twice[0]}")
+    return _c("bad_bars", "Unsound bars", "NOT USABLE" if (bad or twice) else "GOOD", len(bad) + len(twice), "none", "; ".join(notes) or "none")
 
 
 def _liquidity(bars: list[Bar], market: str) -> dict:

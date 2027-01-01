@@ -1,5 +1,5 @@
 """5.321 — a saved plan is judged later on CLOSED daily bars: steps reached, proven wrong, due for review."""
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
 import pytest
 
@@ -10,10 +10,12 @@ STEPS = [{"n": 1, "price": 100.0, "money": 100.0, "units": 1.0}, {"n": 2, "price
          {"n": 3, "price": 80.0, "money": 80.0, "units": 1.0}]
 
 
-def _j(bars, fresh=True, review=C + timedelta(days=30)):
+def _j(bars, fresh=True, due=False, made=None):
+    """A plan made at 12:00 UTC on day C (so the bar of C is still forming when it is made), unless `made` says otherwise."""
     from investplan.judge import judge
 
-    return judge(STEPS, 70.0, C, review, bars, fresh)
+    made = made or datetime.combine(C, time(12), tzinfo=timezone.utc)
+    return judge(STEPS, 70.0, made, made.date(), due, bars, fresh)
 
 
 def _d(n):
@@ -46,18 +48,49 @@ def test_a_low_below_the_wrong_price_is_not_a_close_below_it():
     assert r["state"] == "OPEN" and r["steps_reached"] == 3
 
 
-def test_past_the_review_day_the_plan_is_due():
-    r = _j([bar(_d(1), 101.0), bar(_d(31), 110.0)])
-    assert r["state"] == "DUE" and r["result"] == pytest.approx(10.0)
+def test_due_comes_from_the_clock_and_not_from_the_bars():
+    """F6: with stale bars the review day still passes. DUE is told by the caller's clock."""
+    assert _j([bar(_d(1), 101.0)], due=True)["state"] == "DUE"
+    assert _j([], due=True, fresh=False)["state"] == "DUE"
+    assert _j([bar(_d(1), 101.0), bar(_d(31), 110.0)], due=False)["state"] == "OPEN"
+    assert _j([bar(_d(1), 101.0), bar(_d(31), 110.0)], due=True)["result"] == pytest.approx(10.0)
 
 
-def test_stale_bars_say_not_known_since_and_never_look_fine():
+def test_stale_bars_never_read_open():
+    """F6: a plan whose bars stopped coming is NOT KNOWN, not OPEN."""
     r = _j([bar(_d(1), 101.0)], fresh=False)
-    assert r["stale_words"] == f"NOT KNOWN SINCE {_d(1)}" and r["state"] == "OPEN"
-    assert _j([], fresh=False)["stale_words"] == f"NOT KNOWN SINCE {C}"
-    assert _j([bar(_d(1), 101.0)])["stale_words"] == ""
+    assert r["stale_words"] == f"NOT KNOWN SINCE {_d(1)}" and r["state"] == "NOT KNOWN"
+    assert _j([], fresh=False)["stale_words"] == f"NOT KNOWN SINCE {C}" and _j([], fresh=False)["state"] == "NOT KNOWN"
+    assert _j([bar(_d(1), 101.0)])["stale_words"] == "" and _j([bar(_d(1), 101.0)])["state"] == "OPEN"
+    wrong = _j([bar(_d(1), 60.0, low=55.0, high=99.0)], fresh=False)
+    assert wrong["state"] == "PROVEN WRONG"                 # what the stored bars already proved stays proved
 
 
-def test_bars_on_or_before_the_day_of_creation_are_ignored():
-    r = _j([bar(C - timedelta(days=1), 50.0, low=40.0, high=60.0), bar(C, 60.0, low=50.0, high=70.0)])
-    assert r["state"] == "OPEN" and r["steps_reached"] == 1 and r["known_until"] is None
+def test_a_bar_that_closed_before_the_plan_was_made_is_not_evidence_about_it():
+    """F1: the plan is sized on the last stored close, which can be two days old. A bar that arrives later but CLOSED before
+    the plan was made says nothing about the plan: no step reached by it, not proven wrong by it."""
+    made = datetime.combine(_d(2), time(20), tzinfo=timezone.utc)                    # made on day 2 at 20:00 UTC
+    before = bar(_d(1), 60.0, low=50.0, high=99.0)                                   # day 1: closed at day 2 00:00, before the plan
+    r = _j([bar(C, 100.0), before], made=made)
+    assert r["state"] == "OPEN" and r["steps_reached"] == 1 and r["proven_wrong_day"] is None and r["value"] is None and r["known_until"] is None
+
+
+def test_the_bar_that_was_forming_when_the_plan_was_made_counts_by_its_close_only():
+    """F1: its low may have come before the plan. Its close came after: that one price is known."""
+    forming = bar(C, 95.0, low=75.0, high=101.0)                                     # low 75 (under steps 2 and 3): when? not known
+    r = _j([forming])
+    assert r["steps_reached"] == 1 and r["state"] == "OPEN" and r["marked_at"] == 95.0 and r["marked_day"] == C
+    r = _j([bar(C, 88.0, low=75.0, high=101.0)])                                     # it CLOSED at 88: step 2 (90) was reachable after the plan
+    assert r["steps_reached"] == 2
+    r = _j([bar(C, 69.0, low=65.0, high=101.0)])                                     # it closed under the wrong-below price
+    assert r["state"] == "PROVEN WRONG" and r["proven_wrong_day"] == C and r["steps_reached"] == 3
+    full = _j([bar(C, 95.0, low=75.0, high=101.0), bar(_d(1), 95.0, low=85.0, high=96.0)])
+    assert full["steps_reached"] == 2                                                # the next day is after the plan: its low counts
+
+
+def test_the_mark_names_its_own_day():
+    """F6: a plan proven wrong is marked at the close of THAT day, and the result says which day."""
+    bars = [bar(_d(1), 92.0, low=89.0, high=99.0), bar(_d(5), 69.0, low=81.0, high=92.0), bar(_d(7), 120.0, low=60.0, high=125.0)]
+    r = _j(bars)
+    assert r["marked_at"] == 69.0 and r["marked_day"] == _d(5) and r["known_until"] == _d(7)
+    assert _j([bar(_d(1), 98.0)])["marked_day"] == _d(1) and _j([])["marked_day"] is None

@@ -28,7 +28,7 @@ RULES: dict = {
     "crypto_max_age_h": 48,
     "mt5_max_age_h": 100,             # a weekend plus a day
     "stock_max_sessions_behind": 1,   # the daily bar is stored at the NEXT session's universe build
-    "mt5_gap_days": 4,                # no exchange calendar per broker symbol: a gap is > 4 calendar days
+    "mt5_gap_weekdays": 2,          # MT5: two or more weekdays missing between neighbouring bars are missing days (one is a holiday)
     "liq_floor": {"CRYPTO": 50_000_000, "STOCK": 20_000_000},   # money a day, median of the newest bars
     "liq_good_mult": 10,
     "liq_bars": 30,

@@ -47,6 +47,30 @@ weekly pivot lows offered were the newest four, then filtered, so none was left 
 tripped its banned-word test. **A ruling of mine in the build:** "a state like today" is compared with the OTHER windows, not with all
 windows (a subset against its own superset hid a built-in difference); both groups need 20.
 
+**An independent review of the whole change (a fresh reader, 1 Jan) found these; each is fixed with a test that failed first:**
+- A saved plan was judged on every bar dated after the bar it was SIZED on, so a bar that closed before the plan existed could
+  "prove it wrong" (for stocks the normal case: sized on Friday's bar, made on Monday). Now only bars that closed after the moment the
+  plan was made are read; the bar forming at that moment counts by its close alone.
+- The MetaTrader reader took every daily row of `candles` whatever its source: two feeds gave two bars a day, graded GOOD. Now `mt5:`
+  sources only, one feed, and two bars on one day are NOT USABLE.
+- The MetaTrader gap rule (more than 4 calendar days) graded a series with bars on Mondays and Fridays only as GOOD. Now two or more
+  missing weekdays in a row are missing days.
+- "If the worst fall came again" used the worst of the independent windows only: a fall that straddles two of them was not seen
+  (medians of -40 % against -45 % at 30 days in the reviewer's trial). Now looked for from every start day.
+- `Dockerfile.turning_point` copies `app/` and did not copy `investplan/`: the research image would not have started.
+- A plan proven wrong was marked at that day's close while the line named the newest bar; DUE came from the bars, not the clock; a plan
+  with stale bars showed OPEN beside "NOT KNOWN SINCE". Now the mark names its day, DUE is the clock, stale reads NOT KNOWN.
+- The green "saved" line was taken from the address. Now it is shown only for a plan that is among the user's own.
+- One stored plan row that cannot be read took the whole page down. Now it says so on its own line.
+- Block D1 classed depth by bar count while the page grades calendar days (300 stock bars: D1 said NOT USABLE, the page THIN). Now days.
+- Windows were "H days or up to two more" on a series without weekends while the page said H. Now never longer than H, and the page
+  says "at most". A line under the table says that about 1 table in 20 reads DIFFERENT by chance. The pivot lows are named as what
+  they are (7-bar blocks, counted back from the newest bar). MetaTrader plans say that units are not lots.
+- `--write` has two effects outside this page (the older `/crypto-hunter/investment` reads every stored daily candle, so its numbers
+  move; the pair's coverage row can turn GAPPED): now written in section 5 of the document, before the word is asked for.
+Not fixed, written down: a double click on Save makes two plans; a number typed in "Days" while a preset is chosen is not read (the
+label says so); an amount near 1e307 is not refused; `1_000` is read as 1000.
+
 **What is NOT known and NOT done.** The page on the box's own bars: NOT SEEN (block D1 of the document reads what is stored; no paste
 yet). Stock daily bars after 2026-12-04 are NOT WITNESSED, so the history table stops there and such a stock is capped at THIN. Stocks
 are not dividend-adjusted and a delisted name is not in the store. MetaTrader spread and swap: NOT KNOWN. The page has never been judged

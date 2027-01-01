@@ -77,23 +77,52 @@ def position(bars: list[Bar], periods_per_year: float) -> dict:
 
 
 def grid(bars: list[Bar], hold_days: int) -> list[dict]:
-    """Independent windows, newest first. A window starts at the last bar dated at or before its end minus
-    `hold_days`; the next (older) window ENDS where this one starts. Only fully closed windows exist."""
+    """Independent windows, newest first. A window ENDS at a closed bar and STARTS at the earliest bar dated no more than
+    `hold_days` before it, so it is never longer than the holding time (on a series without weekends it is up to two days
+    shorter); the next (older) window ends where this one starts. Only fully closed windows exist."""
     out: list[dict] = []
     if len(bars) < 2 or hold_days <= 0:
         return out
     days = [b.day for b in bars]
     e = len(bars) - 1
     while e > 0:
-        s = bisect.bisect_right(days, days[e] - timedelta(days=hold_days), 0, e) - 1
-        if s < 0:
+        first = days[e] - timedelta(days=hold_days)
+        if first < days[0]:              # the stored history does not reach back a whole holding time from here: no more windows
             break
+        s = bisect.bisect_left(days, first, 0, e)
+        if s >= e:                       # no bar within the holding time before this one (a hole): no window ends here
+            e -= 1
+            continue
         c0 = bars[s].close
         if c0 > 0:
             out.append({"start_i": s, "end_i": e, "start_day": days[s], "end_day": days[e], "ret": bars[e].close / c0 - 1,
                         "fall": min(b.low for b in bars[s + 1:e + 1]) / c0 - 1})
         e = s
     return out
+
+
+def worst_fall_any(bars: list[Bar], hold_days: int) -> dict | None:
+    """The deepest fall from a close to a later low within `hold_days`, looked for from EVERY start day. Not a count of
+    evidence (the stretches overlap): one extreme, and an extreme needs no independence. The grid's own worst fall misses
+    a fall that straddles two of its windows (review of 1 Jan 2027: medians of -40 % against -45 % at 30 days)."""
+    if len(bars) < 2 or hold_days <= 0:
+        return None
+    days = [b.day for b in bars]
+    lows = [b.low for b in bars]
+    best = None
+    for i in range(len(bars) - 1):
+        c0 = bars[i].close
+        hi = bisect.bisect_right(days, days[i] + timedelta(days=hold_days), i + 1)
+        if hi <= i + 1 or c0 <= 0:
+            continue
+        lo = min(lows[i + 1:hi])
+        fall = lo / c0 - 1
+        if best is None or fall < best["fall"]:
+            best = {"fall": fall, "start_day": days[i], "start_i": i, "low": lo, "hi": hi}
+    if best is None:
+        return None
+    j = lows.index(best["low"], best["start_i"] + 1, best["hi"])
+    return {"fall": best["fall"], "start_day": best["start_day"], "low_day": days[j]}
 
 
 def _pct(sorted_vals: list[float], q: float) -> float | None:
@@ -141,7 +170,7 @@ def table(bars: list[Bar], hold_days: int, today_state: tuple[int, bool] | None 
     notes = ["a description of this asset's own stored past, not a forecast; the buckets were fixed before looking",
              f"every number comes from independent windows only (no two share a day); percentile method: linear interpolation"]
     out = {"hold_days": hold_days, "all": _row(windows), "state": None, "state_words": state_words(today), "notes": notes,
-           "diff": {"lo": None, "hi": None, "verdict": "CANNOT SEPARATE", "n_other": None}, "first_day": bars[0].day if bars else None, "last_day": bars[-1].day if bars else None}
+           "diff": {"lo": None, "hi": None, "verdict": "CANNOT SEPARATE", "n_other": None}, "worst_any": worst_fall_any(bars, hold_days), "first_day": bars[0].day if bars else None, "last_day": bars[-1].day if bars else None}
     if today is None:
         notes.append(f"the state row is not computed: fewer than {RULES['sma_days']} stored daily bars, so today's state is NOT KNOWN")
         return out

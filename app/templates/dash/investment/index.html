@@ -5,7 +5,7 @@
 {% macro frac(x, d=1) -%}{{ pct(x * 100 if x is not none else none, d) }}{%- endmacro %}
 {% macro chip(g) -%}
 {% set tones = {'GOOD':'bg-emerald-500/15 text-emerald-400','JUDGEABLE':'bg-emerald-500/15 text-emerald-400','THIN':'bg-amber-500/15 text-amber-400','EARLY':'bg-amber-500/15 text-amber-400','DUE':'bg-amber-500/15 text-amber-400',
-                'NOT USABLE':'bg-rose-500/15 text-rose-400','LUCK':'bg-rose-500/15 text-rose-400','PROVEN WRONG':'bg-rose-500/15 text-rose-400','OPEN':'bg-sky-500/15 text-sky-400','DIFFERENT':'bg-sky-500/15 text-sky-400'} %}
+                'NOT KNOWN':'bg-amber-500/15 text-amber-400','NOT USABLE':'bg-rose-500/15 text-rose-400','LUCK':'bg-rose-500/15 text-rose-400','PROVEN WRONG':'bg-rose-500/15 text-rose-400','OPEN':'bg-sky-500/15 text-sky-400','DIFFERENT':'bg-sky-500/15 text-sky-400'} %}
 <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap {{ tones.get(g, 'bg-slate-500/15 text-slate-400') }}">{{ g or '—' }}</span>
 {%- endmacro %}
 {% macro tablerow(name, r, words) -%}
@@ -22,16 +22,17 @@
   <div class="text-xs text-slate-500">rules {{ rules_version }} · {{ rules_hash }}</div>
 </div>
 <p class="text-sm text-slate-500 mb-4">For holding an asset for weeks to months. {{ disclaimer }}. No code can know where a price turns; what is shown is where the price stands in its own stored history and how much evidence stands behind each number.</p>
-{% if msg %}<div class="mb-3 text-sm {{ 'text-amber-400' if msg.startswith('Nothing saved') else 'text-emerald-400' }}">{{ msg }}</div>{% endif %}
+{% if flash_ok %}<div class="mb-3 text-sm text-emerald-400">{{ flash_ok }}.</div>{% endif %}
+{% if flash_err %}<div class="mb-3 text-sm text-amber-400">Nothing saved: {{ flash_err }}.</div>{% endif %}
 
 <form method="get" action="{{ prefix }}" class="flex flex-wrap gap-3 text-xs mb-4 items-end bg-slate-900 border border-slate-800 rounded-xl p-4">
   <label>Source<select name="market" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5" onchange="this.form.symbol.value='';this.form.submit()">{% for m, w in markets %}<option value="{{ m }}" {{ 'selected' if m == market }}>{{ w }}</option>{% endfor %}</select></label>
   <label>Asset<input name="symbol" value="{{ symbol }}" list="ip-assets" placeholder="pick or type" autocomplete="off" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 w-40 uppercase">
     <datalist id="ip-assets">{% for c in asset_choices %}<option value="{{ c }}">{% endfor %}</datalist></label>
   <label>Hold for<select name="hold" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">{% for k, w in holds %}<option value="{{ k }}" {{ 'selected' if k == hold }}>{{ w }}</option>{% endfor %}<option value="custom" {{ 'selected' if hold == 'custom' }}>my own number of days</option></select></label>
-  <label>Days (own number, {{ rules.hold_range[0] }} to {{ rules.hold_range[1] }})<input name="days" value="{{ days }}" inputmode="numeric" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 w-24"></label>
+  <label>Days (read only with "my own number of days": {{ rules.hold_range[0] }} to {{ rules.hold_range[1] }})<input name="days" value="{{ days }}" inputmode="numeric" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 w-24"></label>
   <button class="bg-brand text-slate-950 font-bold px-4 py-1.5 rounded-lg">Show</button>
-  <div class="text-slate-500 basis-full">{{ asset_choices|length }} asset(s) of this source have stored daily bars. An asset with none stops at the data check below.</div>
+  <div class="text-slate-500 basis-full">{% if asset_choices|length >= choices_max %}The first {{ choices_max }} assets of this source by name are listed; any other can be typed.{% else %}{{ asset_choices|length }} asset(s) of this source have stored daily bars.{% endif %} An asset with none stops at the data check below.</div>
 </form>
 {% if hold_error %}<div class="mb-4 text-sm text-amber-400">{{ hold_error }}.</div>{% endif %}
 
@@ -62,20 +63,21 @@
 
   <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
     <div class="font-semibold text-white">3 · WHAT HISTORY DID OVER {{ t.hold_days }} DAYS {% if q.grade == 'THIN' %}{{ chip('THIN') }}{% endif %}</div>
-    <div class="text-[11px] text-slate-500 mb-2">Stored bars {{ t.first_day }} to {{ t.last_day }}. Counted on independent windows of {{ t.hold_days }} calendar days: no two share a day, so n is the real amount of evidence.</div>
+    <div class="text-[11px] text-slate-500 mb-2">Stored bars {{ t.first_day }} to {{ t.last_day }}. Counted on independent windows of at most {{ t.hold_days }} calendar days (from a closed bar back to the earliest bar within the holding time): no two share a day, so n is the real amount of evidence.</div>
     <div class="overflow-x-auto"><table class="w-full text-xs"><thead class="text-slate-500 border-b border-slate-800"><tr><th class="text-left py-1">Windows</th><th class="text-left py-1">n</th><th class="text-left py-1">Evidence</th><th class="text-left py-1">Median</th><th class="text-left py-1">10th .. 90th</th><th class="text-left py-1">Ended higher</th><th class="text-left py-1">Median fall inside</th><th class="text-left py-1">Worst fall inside</th></tr></thead>
     <tbody>{{ tablerow('All independent windows', t.all, r.label_words) }}
     {% if t.state %}{{ tablerow('Windows that began in a state like today', t.state, r.label_words) }}{% endif %}</tbody></table></div>
     <div class="text-xs text-slate-300 mt-2">Today's state: {{ t.state_words }}.</div>
     <div class="text-xs mt-1">Windows like today against the other windows: {{ chip(t.diff.verdict) }}
-      {% if t.diff.lo is not none %}<span class="text-slate-400">difference of the medians {{ frac(t.diff.lo) }} .. {{ frac(t.diff.hi) }} (95 of 100 resamples; {{ t.diff.n_other }} other windows)</span>{% else %}<span class="text-slate-500">one of the two groups has fewer than {{ rules.luck_n }} windows, so no difference is claimed</span>{% endif %}</div>
+      {% if t.diff.lo is not none %}<span class="text-slate-400">difference of the medians {{ frac(t.diff.lo) }} .. {{ frac(t.diff.hi) }} (95 of 100 resamples; {{ t.diff.n_other }} other windows)</span>{% elif not t.state %}<span class="text-slate-500">today's state is NOT KNOWN, so there is nothing to compare</span>{% else %}<span class="text-slate-500">one of the two groups has fewer than {{ rules.luck_n }} windows, so no difference is claimed</span>{% endif %}</div>
+    <div class="text-[11px] text-slate-500 mt-1">Read DIFFERENT with care: about 1 table in 20 reads DIFFERENT by chance alone, and trying many assets and holding times finds exactly those. One DIFFERENT is a note to check, not a finding.</div>
     <div class="text-[11px] text-slate-500 mt-2">n under {{ rules.luck_n }} is LUCK; {{ rules.luck_n }} to {{ rules.judge_n - 1 }} is EARLY; from {{ rules.judge_n }} it can be judged. A fall inside a window is the lowest low after the start against the starting close. {% for n in t.notes %}{{ n }}. {% endfor %}</div>
   </div>
 </div>
 
 <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-sm mb-4">
   <div class="font-semibold text-white">4 · YOUR PLAN — your numbers, arithmetic only {% if q.grade == 'THIN' %}{{ chip('THIN') }}{% endif %}</div>
-  <div class="text-[11px] text-slate-500 mb-3">A buying plan. The steps are sized so that, if every step fills and the price then reaches your wrong-below price, the loss is the loss you accept. It never uses more than the amount.</div>
+  <div class="text-[11px] text-slate-500 mb-3">A buying plan. The steps are sized so that, if every step fills and the price then reaches your wrong-below price, the loss is the loss you accept. It never uses more than the amount.{% if market == 'MT5' %} Units here are units of the instrument as the broker quotes it, NOT lots: the contract size of this symbol is NOT KNOWN here, so the lot size is yours to work out.{% endif %}</div>
   <form method="get" action="{{ prefix }}" class="flex flex-wrap gap-3 text-xs items-end">
     <input type="hidden" name="market" value="{{ market }}"><input type="hidden" name="symbol" value="{{ symbol }}"><input type="hidden" name="hold" value="{{ hold }}"><input type="hidden" name="days" value="{{ days }}">
     <label>Amount (in the asset's quote currency)<input name="amount" value="{{ form.amount }}" inputmode="decimal" class="mt-1 block bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 w-36"></label>
@@ -97,7 +99,7 @@
       <div class="text-slate-300">Loss if every step fills and the price reaches {{ num(plan.wrong_below) }}: <b class="text-rose-400">−{{ num(plan.loss_at_wrong, 2) }}</b> ({{ num(plan.loss_pct_of_amount, 2) }} % of the amount; you accept {{ num(plan.loss_target, 2) }})</div>
       {% if plan.capped %}<div class="text-amber-400">The whole amount is used and the loss at that price is still smaller than the loss you accept: the amount, not the loss, set the size.</div>{% endif %}
       <div class="text-slate-300">Costs for buying and later selling, ASSUMED: {% if plan.cost is none %}<span class="text-slate-500">NOT KNOWN for this source (the broker's spread and the swap for holding overnight are not counted)</span>{% else %}<b class="text-white">{{ num(plan.cost, 2) }}</b> ({{ plan.cost_pct }} % of the money used; your own fee is NOT KNOWN here) — added to the loss above, not inside it{% endif %}</div></div>
-    <div>{% if plan.worst_fall_loss is not none %}<div class="text-slate-300">If the worst fall inside a {{ r.hold_days }}-day window of the stored history ({{ frac(plan.worst_fall) }}) came again from here, the price would be {{ num(plan.worst_fall_price) }} and the steps it reaches would be down <b class="text-rose-400">−{{ num(plan.worst_fall_loss, 2) }}</b> — {{ num(plan.worst_fall_times, 1) }} times the loss you accept.</div>{% endif %}
+    <div>{% if plan.worst_fall_loss is not none %}<div class="text-slate-300">If the worst fall inside any stretch of {{ r.hold_days }} days of the stored history ({{ frac(plan.worst_fall) }}{% if t.worst_any %}, from the close of {{ t.worst_any.start_day }} to the low of {{ t.worst_any.low_day }}{% endif %}) came again from here, the price would be {{ num(plan.worst_fall_price) }} and the steps it reaches would be down <b class="text-rose-400">−{{ num(plan.worst_fall_loss, 2) }}</b> — {{ num(plan.worst_fall_times, 1) }} times the loss you accept. That fall is looked for from every start day, not only in the independent windows counted above, so it can be deeper than the table's worst.</div>{% endif %}
       <div class="text-slate-500">{{ plan.gap_words }}. Review day: {{ review_day }}.</div>
       <div class="text-[11px] text-slate-500 mt-1">How it is worked out: {{ plan.formula }}.</div></div>
   </div>
@@ -118,16 +120,19 @@
 <details class="bg-slate-900 border border-slate-800 rounded-xl" {{ 'open' if loop.first }}>
   <summary class="px-4 py-3 text-sm cursor-pointer flex flex-wrap items-center gap-3"><b class="text-white">{{ w.symbol }}</b> <span class="text-slate-500">{{ w.market_words }} · hold {{ w.hold_days }} days · made {{ w.created_at.strftime('%Y-%m-%d') }} · review {{ w.review_at.strftime('%Y-%m-%d') }}</span>
     {% if j %}{{ chip(j.state) }} <span class="text-xs text-slate-300">steps reached {{ j.steps_reached }} of {{ j.steps_total }}</span>{% if j.stale_words %} <span class="text-xs text-amber-400">{{ j.stale_words }}</span>{% endif %}{% endif %}
+    {% if w.judge_error %}<span class="text-xs text-rose-400">{{ w.judge_error }}</span>{% endif %}
     {% if w.state == 'REVIEWED' %}<span class="text-xs text-slate-500">review recorded</span>{% endif %}</summary>
   <div class="px-4 pb-4 text-xs">
-    {% if f %}<div class="text-slate-400">Made on data graded {{ chip(f.data_grade) }} under rules {{ f.rules_hash }} · amount {{ num(f.inputs.amount, 2) }} · accepted loss {{ f.inputs.loss_pct }} % · wrong below {{ num(f.inputs.wrong_below) }}</div>
+    {% if f and not w.judge_error %}<div class="text-slate-400">Made on data graded {{ chip(f.data_grade) }} under rules {{ f.rules_hash }} · amount {{ num(f.inputs.amount, 2) }} · accepted loss {{ f.inputs.loss_pct }} % · wrong below {{ num(f.inputs.wrong_below) }}</div>
     <div class="text-slate-400">Steps: {% for s in f.steps.steps %}<span class="text-slate-200">{{ num(s.price) }}</span> ({{ num(s.money, 2) }}){% if not loop.last %} · {% endif %}{% endfor %}</div>
     {% if f.note %}<div class="text-slate-300 whitespace-pre-wrap mt-1">{{ f.note }}</div>{% endif %}{% endif %}
-    {% if j %}<div class="mt-2 text-slate-300">{% if j.known_until %}Stored bars read up to {{ j.known_until }}: paid {{ num(j.paid, 2) }} for the steps reached, worth {{ num(j.value, 2) }} at the close of {{ num(j.marked_at) }} — result {{ num(j.result, 2) }} ({{ pct(j.result_pct) }}).{% else %}No closed daily bar is stored after the day the plan was sized on: nothing to judge yet.{% endif %}
-      {% if j.proven_wrong_day %} A daily close under the wrong-below price came on {{ j.proven_wrong_day }}: by its own rule the plan is PROVEN WRONG.{% endif %}
-      {% if j.state == 'DUE' %} The review day has passed: look at it again and record the review.{% endif %}</div>{% endif %}
+    {% if j %}<div class="mt-2 text-slate-300">{% if j.known_until %}Closed daily bars since the plan was made, read up to {{ j.known_until }}: paid {{ num(j.paid, 2) }} for the steps reached, worth {{ num(j.value, 2) }} at the close of {{ j.marked_day }} ({{ num(j.marked_at) }}) — result {{ num(j.result, 2) }} ({{ pct(j.result_pct) }}).{% else %}No daily bar has closed since the plan was made: nothing to judge yet.{% endif %}
+      {% if j.proven_wrong_day %} A daily close under the wrong-below price came on {{ j.proven_wrong_day }}: by its own rule the plan is PROVEN WRONG, and it is marked at that day's close.{% endif %}
+      {% if j.state == 'DUE' %} The review day has passed: look at it again and record the review.{% endif %}
+      {% if j.state == 'NOT KNOWN' %} The newest stored bar is too old to say where this plan stands.{% endif %}</div>
+      <div class="text-[11px] text-slate-500">Only bars that closed after the plan was made are read. The bar that was forming at that moment counts by its close alone (its low may have come before the plan); step 1 is taken as bought at the close the plan was sized on.</div>{% endif %}
     <div class="text-slate-500 mt-2 mb-1">History of this plan (append-only)</div>
-    <table class="w-full text-[11px]"><tbody>{% for rv in w.revisions %}<tr class="border-b border-slate-800/60"><td class="py-0.5 pr-2">#{{ rv.seq }}</td><td class="py-0.5 pr-2 whitespace-nowrap">{{ rv.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</td><td class="py-0.5 pr-2">{{ rv.kind }}</td><td class="py-0.5 pr-2 text-slate-300">{{ rv.reason }}{% if rv.kind == 'REVIEW' and rv.judgement %} — {{ rv.judgement.state }}, steps {{ rv.judgement.steps_reached }} of {{ rv.judgement.steps_total }}{% if rv.judgement.result is not none %}, result {{ num(rv.judgement.result, 2) }}{% endif %}{% endif %}</td><td class="py-0.5 text-slate-400">{{ rv.note }}</td></tr>{% endfor %}</tbody></table>
+    <table class="w-full text-[11px]"><tbody>{% for rv in w.revisions %}<tr class="border-b border-slate-800/60"><td class="py-0.5 pr-2">#{{ rv.seq }}</td><td class="py-0.5 pr-2 whitespace-nowrap">{{ rv.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</td><td class="py-0.5 pr-2">{{ rv.kind }}</td><td class="py-0.5 pr-2 text-slate-300">{{ rv.reason }}{% if rv.kind == 'REVIEW' and rv.judgement %} — {{ rv.judgement.state }}{% if rv.judgement.steps_total is defined %}, steps {{ rv.judgement.steps_reached }} of {{ rv.judgement.steps_total }}{% if rv.judgement.result is not none %}, result {{ num(rv.judgement.result, 2) }}{% endif %}{% endif %}{% endif %}</td><td class="py-0.5 text-slate-400">{{ rv.note }}</td></tr>{% endfor %}</tbody></table>
     <form method="post" action="{{ prefix }}/plan/{{ w.id }}/review" class="mt-2 flex flex-wrap gap-2 items-end">
       <label class="grow">Review note<input name="note" maxlength="4000" class="mt-1 block w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5"></label>
       <button class="bg-slate-700 text-white font-bold px-3 py-1.5 rounded-lg">Record review</button>

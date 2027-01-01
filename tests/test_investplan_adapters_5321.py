@@ -141,3 +141,42 @@ def test_the_choices_list_only_assets_that_have_daily_bars(client):
     assert choices(db, "NONSENSE") == []
     _wipe(db)
     db.close()
+
+
+def test_the_metatrader_reader_takes_the_brokers_rows_only_and_one_feed_only(client):
+    """F2 (review of 1 Jan): the `candles` table also holds daily rows that are not the broker's (a Treasury yield series,
+    a TradingView feed). Read as "MT5" they made 2 bars a day, graded GOOD, and a "200-day" average of 100 days."""
+    from app.models.trading import Candle
+    from investplan.adapters import choices, load
+
+    db = _db()
+    _wipe(db)
+    for i in range(6):
+        ts = datetime(2026, 11, 15 + i, 22, 0, tzinfo=UTC)
+        db.add(Candle(symbol="IPTMIX", tf="1d", ts=ts, open=10, high=11, low=9, close=10.0 + i, volume=1, source="mt5:52834417"))
+        db.add(Candle(symbol="IPTMIX", tf="1d", ts=ts + timedelta(hours=2), open=50, high=51, low=49, close=50.0, volume=1, source="tradingview"))
+    for i in range(3):                                                                  # an OLDER broker feed of the same symbol
+        db.add(Candle(symbol="IPTMIX", tf="1d", ts=datetime(2026, 11, 1 + i, 22, 0, tzinfo=UTC), open=7, high=8, low=6, close=7.0, volume=1, source="mt5:52901228"))
+    db.add(Candle(symbol="IPTYLD", tf="1d", ts=datetime(2026, 11, 20, 0, 0, tzinfo=UTC), open=4, high=4, low=4, close=4.0, volume=0, source="us-treasury-par-yield-v1"))
+    db.commit()
+    s = load(db, "MT5", "IPTMIX", datetime(2026, 11, 25, 12, 0, tzinfo=UTC))
+    assert s.source == "mt5:52834417" and [b.close for b in s.bars] == [10.0, 11.0, 12.0, 13.0, 14.0, 15.0]
+    assert len({b.day for b in s.bars}) == len(s.bars) == 6
+    assert any("9 daily rows of this symbol from other feeds are not read" in n for n in s.notes), s.notes
+    assert load(db, "MT5", "IPTYLD", datetime(2026, 11, 25, 12, 0, tzinfo=UTC)).bars == []      # not the broker's: nothing to plan on
+    listed = choices(db, "MT5")
+    assert "IPTMIX" in listed and "IPTYLD" not in listed
+    _wipe(db)
+    db.close()
+
+
+def test_the_markets_day_at_a_moment():
+    """F1: which bars opened after a plan was made is a question about the MARKET's day, not the UTC day."""
+    from investplan.adapters import market_day
+
+    late = datetime(2027, 1, 5, 2, 0, tzinfo=UTC)                   # 02:00 UTC = 21:00 New York the evening before
+    assert market_day("CRYPTO", late) == date(2027, 1, 5)
+    assert market_day("STOCK", late) == date(2027, 1, 4)
+    assert market_day("MT5", datetime(2027, 1, 5, 21, 0, tzinfo=UTC)) == date(2027, 1, 5)     # the broker is UTC+2 in the US winter
+    assert market_day("MT5", datetime(2027, 1, 5, 22, 30, tzinfo=UTC)) == date(2027, 1, 6)
+    assert market_day("CRYPTO", datetime(2027, 1, 5, 2, 0)) == date(2027, 1, 5)               # a naive time from SQLite is UTC

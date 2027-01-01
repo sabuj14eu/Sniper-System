@@ -13,7 +13,8 @@ from investplan.rules import RULES, Bar
 
 FORMULA = ("step 1 at the last close, the others evenly spaced down to 10 % of the way above the wrong-below price; equal money per step; "
            "the money is scaled so that Σ units × (step price − wrong-below price) = amount × accepted loss, and never above the amount")
-GAP_WORDS = "prices between daily closes can pass the wrong-below price; a gap can make the loss larger than planned"
+GAP_WORDS = ("the loss above is at exactly the wrong-below price; the plan counts as wrong only at a daily CLOSE below it, so with every step "
+             "filled the loss at that close is larger than the figure above, and a gap makes it larger still")
 
 
 class PlanError(ValueError):
@@ -44,10 +45,12 @@ def wrong_below_choices(bars: list[Bar], hold_days: int) -> list[dict]:
     n_sma = RULES["sma_days"]
     if len(bars) >= n_sma:
         found.append((sum(b.close for b in bars[-n_sma:]) / n_sma, f"{n_sma}-day average"))
-    weeks = [bars[i:i + 7] for i in range(0, len(bars) - 6, 7)]
-    wl = [min(b.low for b in w) for w in weeks]
-    pivots = [(wl[i], weeks[i][0].day) for i in range(2, len(wl) - 2) if wl[i] < min(wl[i - 2], wl[i - 1]) and wl[i] < min(wl[i + 1], wl[i + 2])]
-    found += [(lv, f"weekly pivot low of the week of {d}") for lv, d in [x for x in pivots if x[0] < last.close][-4:]]   # the newest four UNDER the price
+    off = len(bars) % 7                                   # blocks of 7 bars counted back from the NEWEST bar: older history added later moves none
+    blocks = [bars[i:i + 7] for i in range(off, len(bars), 7)]
+    bl = [min(b.low for b in w) for w in blocks]
+    pivots = [(bl[i], blocks[i][0].day) for i in range(2, len(bl) - 2) if bl[i] < min(bl[i - 2], bl[i - 1]) and bl[i] < min(bl[i + 1], bl[i + 2])]
+    found += [(lv, f"lowest low of a 7-bar block that is lower than the two blocks before it and the two after it (block from {d})")
+              for lv, d in [x for x in pivots if x[0] < last.close][-4:]]                   # the newest four UNDER the price
     out, seen = [], set()
     for price, method in sorted(found, key=lambda x: -x[0]):
         key = float(f"{price:.8g}")

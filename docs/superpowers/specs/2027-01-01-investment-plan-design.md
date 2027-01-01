@@ -176,6 +176,10 @@ The "state like today's" is two facts, both fixed:
 Both are computed point-in-time for every past day (only bars up to that day).
 
 Windows and independence:
+- (As built, after the review of 1 Jan: the grid is laid from the newest bar backwards; a window ends at a closed
+  bar and starts at the earliest bar no more than H days before it, so it is never longer than H. The sentence
+  "if the worst fall came again" uses the worst fall from EVERY start day, not the grid's: a fall that straddles
+  two grid windows is invisible to the grid.)
 - A window starts at a closed day d and ends at the last closed bar at or before d + H days. Only windows that
   have fully closed are counted. Return = close(end) / close(d) − 1. Fall inside = lowest LOW in the window /
   close(d) − 1.
@@ -222,6 +226,8 @@ Saved plans and their later judgement:
   service.
 - On every page view (no background job in this release) a saved plan is read against closed daily bars SINCE
   its creation: a step counts as reached when a daily LOW is at or below its price (step 1 counts at creation);
+  (as built, after the review of 1 Jan: only bars that CLOSED after the moment the plan was made are read; the bar
+  forming at that moment counts by its close alone; DUE comes from the clock; stale bars read NOT KNOWN, not OPEN)
   the plan is PROVEN WRONG when a daily CLOSE is below W; at the review date it becomes DUE and shows the result
   of the reached steps marked to the last close. These are derived on read and stored only when he presses
   "Record review" (a new revision). Stale bars: the judgement prints NOT KNOWN SINCE <date>, never "fine".
@@ -275,8 +281,14 @@ on the broker's own prices for what he trades there. What differs, and is printe
 - The day of a bar is the BROKER's day (New York + 7 hours, `CLAUDE.md`), not the UTC day.
 - Tick volume is not money, so liquidity reads NOT MEASURED for this source; it does not lower the grade and is
   not counted as a pass either (the line says so).
-- Gaps: no exchange calendar is held per broker symbol, so a gap is "more than 4 calendar days between two
-  neighbouring bars". Freshness: the newest bar closed at most 100 hours ago (a weekend plus a day).
+- Gaps: no exchange calendar is held per broker symbol. CHANGED after the review of 1 Jan (the first rule, "more
+  than 4 calendar days between two neighbouring bars", graded a series with bars on Mondays and Fridays only as
+  GOOD): the weekdays missing between two neighbouring bars are missing days when two or more are missing in a row;
+  one missing weekday is read as a holiday. Freshness: the newest bar closed at most 100 hours ago (a weekend plus
+  a day).
+- ONE feed: only rows whose `source` begins `mt5:` are read, and of those the one feed with the newest closed bar.
+  CHANGED after the same review: the table also holds daily rows that are not the broker's, and read together
+  they gave two bars a day graded GOOD. Two bars on one day are NOT USABLE for every source.
 - A CFD price is the broker's quote; costs (spread, swap for holding overnight) are NOT KNOWN here and the
   plan prints that swap is not counted.
 Nothing is changed on the Windows box and the reporter is not touched in this release. How many daily bars

@@ -3,7 +3,7 @@ import random
 
 import pytest
 
-from tests.ip_series import series
+from tests.ip_series import bar, series
 
 
 def _walk(n=3000, seed=7):
@@ -132,3 +132,38 @@ def test_the_words_for_a_state_read_as_a_sentence():
     assert state_words((3, False)) == "the close is more than 50 % under the highest stored close, and below the 200-day average"
     assert state_words((0, True)) == "the close is 0 to 10 % under the highest stored close, and at or above the 200-day average"
     assert "NOT KNOWN" in state_words(None)
+
+
+def test_a_window_is_never_longer_than_the_holding_time():
+    """The design, section 5.2: a window ends at the last closed bar at or before start + H days. On a weekday series the
+    first build made windows of H to H + 2 days while the page said H (review of 1 Jan)."""
+    from investplan.history import grid
+
+    weekdays = [b for b in series([100.0 + i * 0.01 for i in range(900)]) if b.day.weekday() < 5]
+    for hold in (5, 7, 30):
+        g = grid(weekdays, hold)
+        assert g and all(0 < (w["end_day"] - w["start_day"]).days <= hold for w in g), hold
+        assert all(a["start_i"] >= b["end_i"] for a, b in zip(g, g[1:]))               # still independent, newest first
+    daily = series([100.0 + i for i in range(100)])
+    assert all((w["end_day"] - w["start_day"]).days == 7 for w in grid(daily, 7))       # a daily series: exactly H, as before
+
+
+def test_the_worst_fall_is_looked_for_from_every_start_day_not_only_on_the_grid():
+    """F4: a fall that straddles two grid windows is invisible to the grid. The sentence "if the worst fall came again" must
+    use the worst fall of ANY stretch of H days: a maximum needs no independence."""
+    from investplan.history import grid, table, worst_fall_any
+
+    bars = series([100.0] * 300)
+    crash = [bar(b.day, 100.0, low=100.0, high=100.0) for b in bars]
+    for i in range(255, 285):                                                          # 30 days down, across the grid's border at 269
+        crash[i] = bar(bars[i].day, 100.0 - (i - 254) * 1.5, low=100.0 - (i - 254) * 1.5 - 0.5)
+    for i in range(285, 300):
+        crash[i] = bar(bars[i].day, 100.0, low=100.0, high=100.0)
+    on_grid = min(w["fall"] for w in grid(crash, 30))
+    w = worst_fall_any(crash, 30)
+    assert w["fall"] == pytest.approx(54.5 / 100.0 - 1) and w["start_day"] == bars[254].day and w["low_day"] == bars[284].day
+    assert w["fall"] < on_grid - 0.05                                                  # the grid saw a smaller fall
+    t = table(crash, 30)
+    assert t["worst_any"] == w and t["all"]["worst_fall"] == pytest.approx(on_grid)
+    assert worst_fall_any([], 30) is None and worst_fall_any(bars[:1], 30) is None
+    assert worst_fall_any(series([100.0] * 10), 400)["fall"] == pytest.approx(-0.01)      # shorter than H: what there is

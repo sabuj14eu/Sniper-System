@@ -20,6 +20,10 @@ WHAT IT DOES, and nothing else:
 
 It sends no order, reads no key (public market data), and touches no table but `ch_candles` and the pair's
 own `ch_coverage` row.
+
+TWO EFFECTS OUTSIDE THE INVESTMENT PLAN (docs/INVESTMENT_PLAN.md, section 5): `/crypto-hunter/investment` reads
+every stored daily candle, so its numbers move with the deeper history; and the pair's daily coverage row can
+turn GAPPED (Binance's own candle of 2018-02-08 is refused by the integrity check: one missing day).
 """
 from __future__ import annotations
 

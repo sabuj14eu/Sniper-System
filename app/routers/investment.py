@@ -40,13 +40,24 @@ def _back(**q) -> RedirectResponse:
     return RedirectResponse(PREFIX + "?" + urlencode({k: v for k, v in q.items() if v not in (None, "")}), status_code=302)
 
 
+def _flash(plans: list[dict], saved, reviewed) -> str:
+    """The green line says "saved" only for a plan that IS among this user's plans: the address alone proves nothing."""
+    mine = {str(w["id"]): w for w in plans}
+    if saved and str(saved) in mine:
+        return f"Plan {saved} is saved (append-only)"
+    if reviewed and str(reviewed) in mine and mine[str(reviewed)]["state"] == "REVIEWED":
+        return f"The review of plan {reviewed} is recorded"
+    return ""
+
+
 @router.get(PREFIX, response_class=HTMLResponse)
 def investment_page(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
     from investplan.page import page_context, preview
 
     p = request.query_params
     ctx = page_context(db, user.id, p.get("market", "CRYPTO"), _symbol(p.get("symbol")), p.get("hold", "1m"), p.get("days", ""), _now())
-    ctx.update({"plan": None, "plan_error": None, "form": {k: p.get(k, "") for k in ("amount", "loss_pct", "steps", "wrong_below", "note")}, "msg": p.get("msg", "")})
+    ctx.update({"plan": None, "plan_error": None, "form": {k: p.get(k, "") for k in ("amount", "loss_pct", "steps", "wrong_below", "note")},
+                "flash_ok": _flash(ctx["plans"], p.get("saved"), p.get("reviewed")), "flash_err": str(p.get("err") or "")[:300]})
     res = ctx["research"]
     ctx["review_day"] = (ctx["now"] + timedelta(days=ctx["hold_days"])).strftime("%Y-%m-%d") if ctx["hold_days"] else ""
     if res and not res["quality"]["stop"] and p.get("amount") is not None:
@@ -65,14 +76,14 @@ async def investment_save(request: Request, db: Session = Depends(get_db), user:
     where = {"market": market, "symbol": symbol, "hold": hold, "days": days}
     hd = hold_days(hold, days)
     if market not in MARKETS or not symbol or hd is None:
-        return _back(**where, msg="Nothing saved: pick a source, an asset and a holding time first")
+        return _back(**where, err="pick a source, an asset and a holding time first")
     now = _now()
     res = research(db, market, symbol, hd, now)
     if res["quality"]["stop"]:
-        return _back(**where, msg="Nothing saved: the data is NOT USABLE for this asset")
+        return _back(**where, err="the data is NOT USABLE for this asset")
     plan, err = preview(res, f.get("amount"), f.get("loss_pct"), f.get("steps"), f.get("wrong_below"))
     if plan is None:
-        return _back(**where, msg=f"Nothing saved: {err}")
+        return _back(**where, err=str(err))
     item = IpPlan(user_id=user.id, market=market, symbol=symbol, hold_days=hd, created_at=now, review_at=now + timedelta(days=hd), state="OPEN", current_seq=1)
     db.add(item)
     db.flush()
@@ -84,7 +95,7 @@ async def investment_save(request: Request, db: Session = Depends(get_db), user:
     audit(db, "investplan.create", f"plan {item.id} {market} {symbol} hold {hd}d amount {plan['amount']:g} accepted loss {plan['loss_pct']:g}% steps {len(plan['steps'])} "
                                    f"wrong below {plan['wrong_below']:g} grade {res['quality']['grade']} rules {RULES_HASH}", user_id=user.id, request=request, commit=False)
     db.commit()
-    return _back(**where, msg=f"Plan {item.id} saved (append-only)")
+    return _back(**where, saved=item.id)
 
 
 @router.post(PREFIX + "/plan/{plan_id}/review")
@@ -99,7 +110,10 @@ async def investment_review(plan_id: int, request: Request, db: Session = Depend
     first = db.query(IpPlanRevision).filter(IpPlanRevision.plan_id == item.id).order_by(IpPlanRevision.seq).first()
     f = await request.form()
     now = _now()
-    verdict = jsonable(judge_plan(db, item, first, now)) if first else {}
+    try:
+        verdict = jsonable(judge_plan(db, item, first, now)) if first else {}
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        verdict = {"state": "CANNOT BE JUDGED", "why": f"the stored plan row is not readable ({type(exc).__name__})"}
     item.current_seq += 1
     item.state = "REVIEWED"
     db.add(IpPlanRevision(plan_id=item.id, seq=item.current_seq, kind="REVIEW", inputs={}, steps={}, research={}, judgement=verdict, rules_hash=RULES_HASH,
@@ -107,4 +121,4 @@ async def investment_review(plan_id: int, request: Request, db: Session = Depend
     audit(db, "investplan.review", f"plan {item.id} {item.market} {item.symbol} review seq {item.current_seq} state {verdict.get('state', '—')} "
                                    f"steps {verdict.get('steps_reached', '—')}/{verdict.get('steps_total', '—')}", user_id=user.id, request=request, commit=False)
     db.commit()
-    return _back(msg=f"Review of plan {item.id} recorded")
+    return _back(reviewed=item.id)

@@ -38,6 +38,9 @@ def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
+aware = _aware
+
+
 def _sound(o, h, lo, c) -> bool:
     return None not in (o, h, lo, c)
 
@@ -101,24 +104,49 @@ def _stock(db: Session, symbol: str, now: datetime) -> Series:
     return s
 
 
+MT5_PREFIX = "mt5:"      # the reporter labels the broker's own bars "mt5:<login>"; the table holds other daily series too
+
+
 def _mt5(db: Session, symbol: str, now: datetime) -> Series:
+    """The BROKER's daily bars of one symbol, from ONE feed: the `mt5:` source whose closed bars are the newest. Rows of any
+    other source (another account's feed, a TradingView series, a Treasury yield) are not read, and the page says how many."""
     from app.models.trading import Candle
     from app.services.broker_clock import offset_s
 
     s = Series("MT5", symbol, periods_per_year=252.0)
     rows = db.execute(select(Candle.ts, Candle.open, Candle.high, Candle.low, Candle.close, Candle.source)
                       .where(Candle.symbol == symbol, Candle.tf == "1d").order_by(Candle.ts)).all()
+    by_feed: dict[str, list[Bar]] = {}
     for ts, o, h, lo, c, src in rows:
         ts = _aware(ts)
         closed = ts + timedelta(days=1)
-        if not _sound(o, h, lo, c) or closed > now:
+        if not (src or "").startswith(MT5_PREFIX) or not _sound(o, h, lo, c) or closed > now:
             continue
-        s.bars.append(Bar((ts + timedelta(seconds=offset_s(ts))).date(), closed, float(o), float(h), float(lo), float(c), None))
-        s.source = src or s.source
+        by_feed.setdefault(src, []).append(Bar((ts + timedelta(seconds=offset_s(ts))).date(), closed, float(o), float(h), float(lo), float(c), None))
+    if by_feed:
+        s.source = max(by_feed, key=lambda k: (by_feed[k][-1].closed_at, len(by_feed[k]), k))
+        s.bars = by_feed[s.source]
+        other = sum(1 for r in rows if r[5] != s.source)
+        if other:
+            s.notes.append(f"{other} daily rows of this symbol from other feeds are not read (one feed only: {s.source}, the broker feed with the newest closed bar)")
     s.hist_bars = s.bars
     s.notes.append("the broker's own daily bars; a bar's day is the BROKER's day (New York + 7 hours), not the UTC day")
     s.notes.append("a CFD price is the broker's quote: spread and the swap for holding overnight are NOT KNOWN here and are not counted")
     return s
+
+
+def market_day(market: str, when: datetime) -> date:
+    """The market's own day at a moment: the UTC day for crypto, the New York day for stocks, the broker's day for MetaTrader."""
+    when = _aware(when)
+    if market == "STOCK":
+        from stockhunter.clock import to_et
+
+        return to_et(when).date()
+    if market == "MT5":
+        from app.services.broker_clock import offset_s
+
+        return (when + timedelta(seconds=offset_s(when))).date()
+    return when.astimezone(UTC).date()
 
 
 _LOADERS = {"CRYPTO": _crypto, "STOCK": _stock, "MT5": _mt5}
@@ -141,4 +169,5 @@ def choices(db: Session, market: str, limit: int = 400) -> list[str]:
         from stockhunter.models import ShBar as T
     else:
         from app.models.trading import Candle as T
-    return [r[0] for r in db.execute(select(T.symbol).where(T.tf == "1d").distinct().order_by(T.symbol).limit(limit)).all()]
+    feed = T.source.like(MT5_PREFIX + "%") if market == "MT5" else (T.tf == "1d")      # MetaTrader: the broker's own rows only
+    return [r[0] for r in db.execute(select(T.symbol).where(T.tf == "1d", feed).distinct().order_by(T.symbol).limit(limit)).all()]

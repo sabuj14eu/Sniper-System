@@ -94,12 +94,31 @@ def test_mt5_liquidity_is_not_measured_and_neither_lowers_nor_passes():
     assert liq["grade"] == "NOT MEASURED" and res["grade"] == "GOOD" and "tick volume" in liq["note"]
 
 
-def test_mt5_gap_is_more_than_four_calendar_days_and_weekends_are_not_gaps():
+def test_mt5_weekends_and_one_holiday_are_not_gaps_and_two_missing_weekdays_are():
     closes = [100.0] * 1700
     weekdays = [b for b in series(closes) if b.day.weekday() < 5]
     assert _check(_g(weekdays, "MT5", hours=1), "gaps")["grade"] == "GOOD"
+    one = [b for i, b in enumerate(weekdays) if i != len(weekdays) - 500]                # one weekday missing, long ago: a holiday
+    assert _check(_g(one, "MT5", hours=1), "gaps")["value"] == 0
     holed = [b for b in weekdays if not (weekdays[-50].day <= b.day <= weekdays[-44].day)]
-    assert _check(_g(holed, "MT5"), "gaps")["grade"] == "THIN"
+    c = _check(_g(holed, "MT5"), "gaps")
+    assert c["grade"] == "THIN" and c["value"] == 7                                    # seven weekdays missing, counted as seven
+
+
+def test_mt5_bars_on_mondays_and_fridays_only_are_not_good():
+    """F3 (review of 1 Jan): Tuesday, Wednesday and Thursday missing every week passed the old rule (no 5-day hole) as GOOD."""
+    mon_fri = [b for b in series([100.0] * 1900) if b.day.weekday() in (0, 4)]
+    c = _check(_g(mon_fri, "MT5", hours=1), "gaps")
+    assert c["grade"] == "NOT USABLE" and c["value"] > 700
+    assert _g(mon_fri, "MT5", hours=1)["grade"] == "NOT USABLE" and _g(mon_fri, "MT5", hours=1)["stop"] is True
+
+
+def test_two_bars_on_one_day_are_not_usable():
+    """F2: a series that mixes two feeds has two bars on a day; every average and window would be wrong."""
+    bars = series([100.0] * 1200)
+    doubled = sorted(bars + [bars[-10]], key=lambda b: b.day)
+    c = _check(_g(doubled, "CRYPTO"), "bad_bars")
+    assert c["grade"] == "NOT USABLE" and "two bars on one day" in c["note"]
 
 
 def test_mt5_bar_is_fresh_over_a_weekend_and_stale_after_100_hours():

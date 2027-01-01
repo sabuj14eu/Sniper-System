@@ -13,7 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PURE = ("rules", "quality", "history", "plan", "judge")
 STDLIB = set(sys.stdlib_module_names)
-NETWORK = {"httpx", "requests", "urllib3", "aiohttp", "socket", "http", "websockets", "websocket", "smtplib", "ftplib", "subprocess"}
+NETWORK = {"httpx", "requests", "urllib3", "aiohttp", "socket", "http", "websockets", "websocket", "smtplib", "ftplib", "subprocess", "asyncio", "xmlrpc", "ssl",
+           "telnetlib", "poplib", "imaplib", "nntplib", "socketserver", "multiprocessing", "ctypes"}
 
 # module -> {imported module: names allowed from it (None = any)}; a module not listed here may not be imported at all.
 ALLOWED = {
@@ -51,7 +52,9 @@ def violations(source: str, allowed: dict) -> list[str]:
         if mod in allowed:
             if allowed[mod] is not None and name is not None and name not in allowed[mod]:
                 bad.append(f"{mod}.{name}")
-        elif top in STDLIB and top not in NETWORK and mod != "urllib.request":
+        elif mod == "urllib.request" or (mod == "urllib" and name in (None, "request")):       # `import urllib.request`, `from urllib import request`
+            bad.append("urllib.request")
+        elif top in STDLIB and top not in NETWORK:
             continue
         else:
             bad.append(mod if name is None else f"{mod}.{name}")
@@ -102,6 +105,9 @@ def test_the_guard_itself_catches_what_it_is_for():
     assert violations("from cryptohunter.models import ChSignal\n", {"cryptohunter.models": {"ChCandle"}}) == ["cryptohunter.models.ChSignal"]
     assert violations("import urllib.request\nimport math\nfrom datetime import date\n", {}) == ["urllib.request"]
     assert violations("from cryptohunter.models import ChCandle\nimport json\n", {"cryptohunter.models": {"ChCandle"}}) == []
+    assert violations("from urllib import request\n", {}) == ["urllib.request"]            # three holes the review of 1 Jan walked through
+    assert violations("import asyncio\n", {}) == ["asyncio"] and violations("import xmlrpc.client\n", {}) == ["xmlrpc.client"]
+    assert violations("from urllib.parse import urlencode\n", {"urllib.parse": {"urlencode"}}) == []
     assert {"send_order", "mt5"} <= identifiers("def go(mt5):\n    '''no signal here'''\n    return mt5.send_order(1)\n")
     assert "signal" not in " ".join(identifiers("def go():\n    '''no signal here'''\n    return 1  # signal\n")).lower()
     assert calls("db.add(x)\ndb.commit()\nseen.add(1)\n") == {"add", "commit"}
@@ -238,6 +244,9 @@ def test_the_image_ships_the_package_the_app_imports_at_start():
     before any update). Read from the Dockerfile, and from every import of a top-level package under app/."""
     copied = {m.group(1) for m in re.finditer(r"^COPY ([A-Za-z0-9_]+) \./\1\s*$", _src("Dockerfile"), re.M)}
     assert "investplan" in copied, "Dockerfile does not COPY investplan/: the app would fail at import on the box"
+    # the research image copies app/ too, and `from app.models...` runs app/models/__init__.py (review of 1 Jan)
+    research = {m.group(1) for m in re.finditer(r"^COPY ([A-Za-z0-9_]+) \./\1\s*$", _src("Dockerfile.turning_point"), re.M)}
+    assert "app" in research and "investplan" in research, "Dockerfile.turning_point copies app/ without investplan/: turning_point.run would not start"
     assert "scripts" in copied and "cryptohunter" in copied          # the history tool runs in the cryptohunter container
     local = {p.name for p in ROOT.iterdir() if p.is_dir() and (p / "__init__.py").exists()}
     used = set()
