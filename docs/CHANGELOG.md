@@ -1,7 +1,8 @@
 ## 5.320 — TRADING TERMINAL: the ZigZag as MetaTrader draws it, on the chart's own bars (31 Dec 2026)
 
 **A DRAFT: not merged, on no box. Full suite, one process, clean Python with exactly the locked packages, ended 1 Jan
-2027 00:02 UTC: 4053 passed, 0 failed, 50 skipped.** Asked by Shyam on 31 Dec 2026 with a picture of his MetaTrader
+2027 00:02 UTC: 4053 passed, 0 failed, 50 skipped; again after one test was corrected (below), ended 00:27 UTC: 4052
+passed, 0 failed, 51 skipped (one test skips itself in the first 90 minutes of a UTC day).** Asked by Shyam on 31 Dec 2026 with a picture of his MetaTrader
 chart, word for word: "HH and HH this ZigZag line not work as like mt5 - zigzag colour line because this one is my lovely indicator jus
 look. this picture sould be addtional so alwasyy show trade . this all indicator should this terminal wishe not store
 candel sir."
@@ -43,6 +44,13 @@ Checked.
   line of words, no page error.
 - Block U31 on a stand-in: good from 5.318, 5.319 and 5.320; stops with nothing started from 5.317, another branch, a
   failed pull, a failed build.
+
+One test corrected (1 Jan 2027), no product code. `tests/test_closed_candles.py::test_backtest_route_never_sees_forming_candle`
+compared the YEAR of the newest closed bar with the year of the forming bar as a "sanity" line. In the first half hour
+of a year the two are in different years: it failed on GitHub at 00:05 UTC on 1 Jan 2027 and here at 00:16, with the
+product's answer right (`assert '2027' in '2026-12-31'`). The line now asks that the two are at most two days apart; the
+strict check under it (the dataset ends BEFORE the forming bar) is as it was. Whether another test has the same kind
+of fault at another boundary of the calendar: NOT KNOWN.
 
 NOT SEEN.
 - **The line beside his MetaTrader chart.** The rule was written from the published rule; MetaTrader's file was not

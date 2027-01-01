@@ -88,11 +88,13 @@ def test_backtest_route_never_sees_forming_candle(client, user_client):
     assert run.name == "Closed Only Proof"
     # Dataset ends at the last CLOSED bar — the planted forming bar is invisible.
     end = run.params["validation"]["end"]
-    assert str(forming_ts.year) in str(end)  # sanity: same era, then strict check:
     end_dt = datetime.fromisoformat(str(end))
     if end_dt.tzinfo is None:
         end_dt = end_dt.replace(tzinfo=timezone.utc)
-    assert end_dt < forming_ts
+    # sanity: same era. Until 1 Jan 2027 this compared the two YEARS, and failed in the first half hour of that year
+    # (the newest closed bar was of 31 Dec 2026, the forming one of 2027). The product was right; the test was not.
+    assert forming_ts - end_dt <= timedelta(days=2)
+    assert end_dt < forming_ts                      # the strict check
 
 
 def test_scanner_snapshot_ignores_forming_candle(user_client):

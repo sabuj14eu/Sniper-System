@@ -6725,3 +6725,24 @@ One `pytest -q` process, a clean Python holding exactly `requirements.lock`, aft
 started 31 Dec 2026 23:52 UTC, ended 1 Jan 2027 00:02 UTC: **4053 passed, 0 failed, 50 skipped** (609 s). 4038 of
 5.319 plus the 15 of `tests/test_tt_zigzag_5320.py`. Nothing in the tree changed while it ran; this section and one
 sentence of the CHANGELOG were written after it ended.
+
+## HIS WORD "Merge 248", AND WHY IT WAS NOT MERGED AT ONCE (filed 2027-01-01 00:18 UTC)
+
+Word for word: "Merge 248". Witnessed before anything: pull request 248 open, a draft, head `0c1d1d5`, base
+`claude/quirky-davinci-8wvfxd` at `073d418`, 15 files, mergeable; GitHub's own test run on the head still running.
+- It was waited for. It ended 1 Jan 2027 00:16 UTC with **1 failed, 4051 passed, 51 skipped**:
+  `tests/test_closed_candles.py::test_backtest_route_never_sees_forming_candle`, `assert '2027' in '2026-12-31'`.
+- Root cause, found before any change: the test's "sanity" line compares the YEAR of the newest closed 15m bar with
+  the year of a bar that opened one minute ago. The newest closed bar is 30 minutes old, so from 00:00 to 00:30 UTC on
+  1 January the years differ. GitHub ran it at 00:05:52. Run here at 00:17:33 it failed the same way. The file is not
+  in pull request 248 and was last changed at 5.142. The product's answer (the dataset ends 2026-12-31, before the
+  forming bar) was right.
+- This window's own full suite had passed because it started at 23:52 on 31 Dec and ran this test before midnight.
+- Fixed in the test only: the line now asks that the two moments are at most two days apart; the strict check under
+  it is unchanged. Red at 00:17:33, green at 00:17:46, both inside the same half hour. No test was skipped, switched
+  off or set aside.
+- Whether another test has a fault of this kind at another boundary of the calendar: NOT KNOWN.
+- The full suite again, one process, a clean Python holding exactly `requirements.lock`, 1 Jan 2027 00:18 to 00:27
+  UTC (so the corrected test ran inside the half hour in which it had failed): **4052 passed, 0 failed, 51 skipped.**
+  One pass fewer and one skip more than at 23:52: `tests/test_honest_words.py` skips itself, in its own words, "under
+  90 minutes into the UTC day". (Written 2027-01-01 00:28 UTC, after the run ended.)
