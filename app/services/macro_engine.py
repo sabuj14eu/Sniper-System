@@ -925,10 +925,14 @@ def track_record(db: Session) -> dict:
     for asset in ASSETS:
         rows = (db.query(MacroPrediction).filter(MacroPrediction.rule == f"{RULE}:{asset}")
                 .order_by(MacroPrediction.made_at.desc()).limit(300).all())
+        # v5.325 — a row the dollar call's scorer judged (see `misjudged`) is counted nowhere until it is re-scored
+        wrong = [r for r in rows if misjudged(r)]
+        rows = [r for r in rows if not misjudged(r)]
         scored = [r for r in rows if r.outcome in ("HIT", "MISS")]
         hits = sum(1 for r in scored if r.outcome == "HIT")
         n = len(scored)
         out[asset] = {"n": n, "hits": hits, "hit_rate": round(hits / n * 100) if n else None,
+                      "misjudged": len(wrong),
                       "pending": sum(1 for r in rows if r.outcome == "PENDING"),
                       "unscorable": sum(1 for r in rows if r.outcome == "UNSCORABLE"),
                       "flat": sum(1 for r in rows if r.outcome == "FLAT"),
@@ -937,6 +941,59 @@ def track_record(db: Session) -> dict:
                                  f"MEASURED (n={n}; ~100 to judge)"),
                       "wilson": _wilson(hits, n)}
     return out
+
+
+# v5.325 — THE WRONG JUDGE. Until 5.325 `macro_scorecard.score_due` took every pending row of `macro_predictions`,
+# and the macro page runs it BEFORE this module's own `score_due`. An engine call it took was judged against DXY's
+# close with the asset's own reference price (GOLD at 2000 against a DXY of 100 reads "-95 %"), and the engine's
+# word "UP" was read as a call for a falling dollar. Such a row is known by the other scorer's own sentences in
+# `outcome_note`; this module never writes any of them.
+_OTHER_JUDGE = ("over the horizon", "noise band", "non-directional call", "1d close of", "1d candle at or before")
+
+
+def misjudged(row) -> bool:
+    """True for an engine call whose outcome was written by the dollar call's scorer."""
+    if not str(getattr(row, "rule", "") or "").startswith(f"{RULE}:") or row.outcome in (None, "PENDING"):
+        return False
+    note = row.outcome_note or ""
+    return any(s in note for s in _OTHER_JUDGE)
+
+
+def rescore_misjudged(db: Session, apply: bool = False, flat_pct: float | None = None) -> dict:
+    """Judge every misjudged engine call again by THIS module's own rule, from its stored reference price and the
+    asset's own stored daily close at its expiry. Dry run by default: it lists what would change and writes nothing.
+    `apply=True` rewrites outcome fields of real rows — Shyam's word first, and a fresh backup."""
+    from app.models.trading import Candle, MacroPrediction
+
+    band = FLAT_PCT if flat_pct is None else flat_pct
+    rows = [r for r in db.query(MacroPrediction).filter(MacroPrediction.rule.like(f"{RULE}:%"))
+            .order_by(MacroPrediction.made_at.asc()).all() if misjudged(r)]
+    changes = []
+    for row in rows:
+        symbol = (row.inputs or {}).get("symbol") or "DXY"
+        settle = (db.query(Candle).filter(Candle.symbol == symbol, Candle.tf == "1d",
+                                          Candle.ts <= aware(row.resolves_at))
+                  .order_by(Candle.ts.desc()).first())
+        if row.direction in ("NEUTRAL", "UNKNOWN"):
+            new, note = "UNSCORABLE", f"the call was {row.direction}: nothing to be right about"
+        elif settle is None or row.ref_price in (None, 0):
+            new, note = "UNSCORABLE", f"no stored {symbol} 1d candle to settle against"
+        else:
+            move = (settle.close - row.ref_price) / row.ref_price * 100
+            if abs(move) < band:
+                new, note = "FLAT", f"{symbol} moved {move:+.2f}%, inside ±{band}%"
+            else:
+                new = "HIT" if (move > 0) == (row.direction == "UP") else "MISS"
+                note = f"{symbol} moved {move:+.2f}% over {HORIZON_DAYS} days"
+        changes.append({"id": row.id, "rule": row.rule, "made_at": aware(row.made_at).isoformat(),
+                        "direction": row.direction, "was": row.outcome, "now": new, "note": note})
+        if apply:
+            row.outcome, row.outcome_note = new, (note + " · re-scored 5.325")[:255]
+            row.settle_price = settle.close if settle else None
+    if apply and rows:
+        db.commit()
+    return {"rows": len(rows), "changed": sum(1 for c in changes if c["was"] != c["now"]),
+            "applied": bool(apply and rows), "changes": changes}
 
 
 def _wilson(k: int, n: int, z: float = 1.96) -> dict | None:

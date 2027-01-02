@@ -199,8 +199,13 @@ def test_read_only_login_gated_and_the_context_law_holds(client):
     src = svc.read_text()
     assert "db.add(" not in src and "db.commit(" not in src and ".delete(" not in src
     readers = [f.name for f in ROOT.glob("app/**/*.py") if "market_scenarios" in f.read_text()
-               and f.name not in ("market_scenarios.py", "market_outlook.py", "analyst_ledger.py", "api_outlook.py")]   # 5.210: the ledger records the reading as a call
-    assert readers == [], f"only the page and the ledger's own recorder may read the daily scenarios: {readers}"
+               and f.name not in ("market_scenarios.py", "market_outlook.py", "analyst_ledger.py", "api_outlook.py",
+                                  "asset_reading.py")]   # 5.210: the ledger records the reading as a call
+    # v5.325 — ONE more reader, by name: `asset_reading`, the quick view's boxes 7 to 10 and the per-asset
+    # reading. Shyam, 2 Jan 2027, naming this page among ten: "all come to Quick view". It prints the word as
+    # CONTEXT that gives no point, and what IT may import and who may read IT is pinned in
+    # tests/test_asset_reading_5325.py (no plan, gate, lane, engine or order code).
+    assert readers == [], f"only the page, the ledger's own recorder and the asset reading may read the daily scenarios: {readers}"
     assert TestClient(app).get("/market-outlook", follow_redirects=False).status_code in (302, 303, 307, 401)
 
 

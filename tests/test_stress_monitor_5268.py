@@ -533,8 +533,12 @@ class TestThePage:
 
 
 class TestItIsADisplayNotAGate:
+    # v5.325 — ONE more reader, by name: `asset_reading`, the quick view's boxes 7 to 10 and the per-asset
+    # reading. Shyam, 2 Jan 2027, naming this page among ten: "all come to Quick view". It prints the word as
+    # CONTEXT that gives no point, and what IT may import and who may read IT is pinned in
+    # tests/test_asset_reading_5325.py (no plan, gate, lane, engine or order code).
     ALLOWED = {"app/routers/api_v1.py", "app/services/sweeper.py", "app/services/stress_monitor.py",
-               "app/routers/stress_page.py"}
+               "app/routers/stress_page.py", "app/services/asset_reading.py"}
 
     def test_nothing_that_decides_imports_it(self):
         """Only the read route and the sweeper's scheduler may name the module."""

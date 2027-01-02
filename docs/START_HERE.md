@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
-Repo version when this page was last checked: 5.324
-Last checked: 2027-01-02 11:00 UTC. Box 5.324 (U35, 2 Jan 2027; docs/INVESTMENT_PLAN.md section 10). FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2027-01-02_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
+Repo version when this page was last checked: 5.325
+Last checked: 2027-01-02 16:20 UTC. Box 5.324 (U35, 2 Jan). 5.325 (docs/ASSET_READING.md) merged, NOT on the box: U36. FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2027-01-02_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -59,7 +59,7 @@ and you correct this page in the same commit.
 7. **A secret in chat or in the repo.** Never: `.env`, tokens, passwords, API keys, the Windows box's address, the
    account registry. The only logins that may be written are 52834417 and 52901228.
 8. **A subset of the tests before a commit.** `rm -f .env test_brotherbot.db`, then the FULL `pytest -q`, one
-   process at a time, about 19 minutes here. Last count: 3316 passed, 50 skipped (TA-Lib, not installed), 0 failed (Thu 24 Dec 13:06 UTC, 10 min, the merged tree). The 50 run in the check
+   process at a time, about 19 minutes here. Last count: 4262 passed, 50 skipped (TA-Lib, not installed), 0 failed (Sat 2 Jan 16:39 UTC, 14 min, 5.325). The 50 run in the check
    `reference`; in the first 90 minutes of a UTC day one fewer passes and one more is skipped. A lower
    count is a finding.
 9. **Half a release.** A release moves FIVE lines together: `app/version.py`, the heading in `docs/CHANGELOG.md`,
@@ -100,8 +100,8 @@ and you correct this page in the same commit.
 - Windows box `VMI3230873`: the Terminal's service v1.1.0 starts by the scheduled task `SignalMesh TT Bridge`
   (`tt_bridge_core.py` `c37851c3f8f9`; the old file is kept beside it). The reporter and executor services: last read
   22 Dec (W1 paste). Both boxes stopped on 30 Dec: why NOT KNOWN.
-- Watchers · his S0 paste, 2 Jan 09:11 UTC: 20 rows, 17 GREEN. RED `candle_freshness` (eight symbols, no 15m candles
-  5 h; why NOT KNOWN, a closed market day is a guess). RED `mt5_outside_witness` (3 of 310 series differ; which:
+- Watchers · his S0 paste, 2 Jan 15:52 UTC: 20 rows, 17 GREEN. RED `candle_freshness` (8 names = a cut list, "5h" =
+  a capped age: how many, how old, why: NOT SEEN). RED `mt5_outside_witness` (3 of 310 series differ; which:
   NOT SEEN). AMBER `shared_signal_ids`.
 - Backup · same paste: `brotherbot-20270101-2222.dump` ok, off-server receipt with the same sha256. Restore drill:
   passed once (16 Dec), not scheduled. Disk 104 of 193 GB free.

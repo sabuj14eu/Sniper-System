@@ -1,0 +1,43 @@
+{# 🧪 ASSET READING (v5.325) — one reading per asset and its test record. Display only. Every number is read
+   from asset_reading.readings(); nothing is computed in this template. #}
+{% set rd = reading %}
+{% set tone_cls = {'bull':'text-emerald-300', 'bear':'text-rose-300', 'warn':'text-amber-300', 'flat':'text-slate-200', 'unknown':'text-slate-400'} %}
+{% macro witness(w) %}{% if w.value is none %}<span class="text-slate-500">{{ w.word }}</span>{% elif w.value > 0 %}<b class="text-emerald-300">↑ {{ w.word }}</b>{% elif w.value < 0 %}<b class="text-rose-300">↓ {{ w.word }}</b>{% else %}<b class="text-slate-300">· {{ w.word }}</b>{% endif %}{% endmacro %}
+{% macro tested(j) %}
+  {%- if not j or not j.n %}<span class="text-slate-500">NO RECORD</span>
+  {%- else %}<span class="text-slate-200">{{ j.hits }} of {{ j.n }} hit</span> <span class="text-slate-500">· coincidence {{ j.coincidence_hits }}</span>
+    <span class="block {{ 'text-emerald-400' if j.verdict.startswith('ABOVE') else 'text-amber-400/80' }}">{{ j.verdict }}</span>
+    <span class="block text-slate-500">bullish {{ j.cells.bullish.hits }}/{{ j.cells.bullish.n }} · bearish {{ j.cells.bearish.hits }}/{{ j.cells.bearish.n }} · both {{ j.cells['both witnesses'].hits }}/{{ j.cells['both witnesses'].n }} · one {{ j.cells['one witness'].hits }}/{{ j.cells['one witness'].n }}</span>
+  {%- endif %}
+{% endmacro %}
+<h2 id="reading" class="text-sm font-bold text-slate-200 mb-1">🧪 One reading per asset — UNTESTED until its record says otherwise</h2>
+<p class="text-[11px] text-slate-500 mb-1">{{ rd.authority }}. {{ rd.rule }}</p>
+<p class="text-[11px] text-slate-500 mb-2">{{ rd.scale }}</p>
+{% for f in rd.faults %}<div class="rounded-lg border border-amber-700 bg-slate-900/60 p-2 mb-2 text-[11px] text-amber-300">{{ f }}</div>{% endfor %}
+<div class="rounded-lg border border-slate-700 bg-slate-900/60 p-2 mb-2 text-[11px] text-slate-400">the same for every asset — {% for c in rd.shared %}<span class="mr-3"><span class="text-slate-500">{{ c.area }}:</span> {{ c.text }}</span>{% endfor %}
+  {% for c in rd.shared %}{% if c.caution %}<span class="block text-amber-300">⚠ {{ c.caution }}</span>{% endif %}{% endfor %}</div>
+<div class="rounded-xl border border-slate-700 bg-slate-900/70 p-3 mb-2 overflow-x-auto">
+  <table class="w-full text-[11px]">
+    <tr class="text-slate-500 text-left"><th class="font-normal py-0.5 pr-2">asset</th><th class="font-normal pr-2">reading</th><th class="font-normal pr-2">macro witness</th><th class="font-normal pr-2">price witness (daily)</th><th class="font-normal pr-2">context — gives no point</th><th class="font-normal pr-2">tested: next daily bar</th><th class="font-normal">tested: fifth daily bar</th></tr>
+    {% for x in rd.rows %}
+    <tr class="asset-reading border-t border-slate-800 align-top" data-asset="{{ x.asset }}" data-score="{{ x.score_text }}">
+      <td class="py-1 pr-2"><b class="text-slate-100">{{ x.label }}</b><span class="block text-slate-500">{{ x.evidence }}</span></td>
+      <td class="pr-2"><b class="text-sm {{ tone_cls[x.tone] }}">{{ x.score_text }}</b> <b class="{{ tone_cls[x.tone] }}">{{ x.word }}</b><span class="block text-slate-400">{{ x.text }}</span></td>
+      <td class="pr-2">{{ witness(x.macro) }}<span class="block text-slate-500">{{ x.macro.why }}</span></td>
+      <td class="pr-2">{{ witness(x.price) }}<span class="block text-slate-500">{{ x.price.why }}{% if x.price.bar_day %} · bar of {{ x.price.bar_day }}{% endif %}</span></td>
+      <td class="pr-2">{% for c in x.context[:2] %}<span class="block text-slate-400"><span class="text-slate-500">{{ c.area }}:</span> {{ c.text }}{% if c.state in ('STALE', 'UNKNOWN') and c.state not in c.text %} <b class="text-amber-400/80">{{ c.state }}</b>{% endif %}</span>{% endfor %}
+        {% for c in x.cautions %}<span class="block text-amber-300">⚠ {{ c }}</span>{% endfor %}</td>
+      <td class="pr-2">{{ tested(x.record.h1 if x.record else none) }}{% if x.record %}<span class="block text-slate-500">{{ x.record.rows }} row(s){% if x.record.late %} · {{ x.record.late }} late, not counted{% endif %}{% if x.record.pending %} · {{ x.record.pending }} waiting{% endif %}</span>{% endif %}</td>
+      <td>{{ tested(x.record.h5 if x.record else none) }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<p class="text-[11px] text-slate-500 mb-1">{{ rd.how_to_read }}</p>
+<p class="text-[11px] text-slate-500 mb-2">{{ rd.selection }} A move under {{ rd.flat_atr }} of the bar's own ATR is FLAT and counts for nobody. Five-bar windows that overlap are counted once.</p>
+<details class="rounded-lg border border-slate-700 bg-slate-900/60 p-2 mb-6 text-[11px] text-slate-400">
+  <summary class="cursor-pointer text-slate-300">What stands behind each area you named, and where nothing does ({{ rd.no_source }} of {{ rd.coverage | length }} have NO SOURCE)</summary>
+  <table class="w-full mt-2">
+    {% for c in rd.coverage %}<tr class="border-t border-slate-800"><td class="py-0.5 pr-2 text-slate-200">{{ c.area }}</td><td class="pr-2 {{ 'text-emerald-300' if c.state == 'MEASURED' else 'text-amber-300' if c.state == 'PARTLY' else 'text-rose-300' }}">{{ c.state }}</td><td>{{ c.what }}</td></tr>{% endfor %}
+  </table>
+</details>

@@ -529,6 +529,23 @@ def run_sweep(db: Session) -> dict:
             idb.close()
     except Exception:
         log.exception("investment plan watch failed")
+    # v5.325 — the asset reading's TEST RECORD (his word of 2 Jan 2027: "make another test engine"): once per closed
+    # daily bar the reading of each asset is written down, and scored by the next daily bar and the fifth. A record,
+    # never a signal: no plan, gate, lane or order reads it. At most every ten minutes, on its own session, and a
+    # fault of it costs this step only.
+    try:
+        from app.database import SessionLocal as _SL4
+        from app.services.asset_reading import maybe_run as _reading_pass
+
+        adb = _SL4()
+        try:
+            did = _reading_pass(adb)
+            if did and (did.get("written") or did.get("scored")):
+                result["asset_readings"] = {"written": did["written"], "scored": did["scored"]}
+        finally:
+            adb.close()
+    except Exception:
+        log.exception("asset reading record failed")
     # v5.135 — one immutable soak record per soak day, by the sweeper, on
     # its own session for the same reason as the watchers above: the
     # board is computed over seven days of rows and its commit must never

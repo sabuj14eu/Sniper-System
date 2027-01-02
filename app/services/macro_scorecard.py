@@ -709,8 +709,13 @@ def score_due(db: Session, now: datetime | None = None) -> int:
     from app.models.trading import MacroPrediction
 
     now = aware(now) if now else datetime.now(timezone.utc)
+    # v5.325 — ITS OWN RULE ONLY. Until then this scorer took EVERY pending row of the table, and the macro page
+    # calls it before the engine's own scorer: each call of `macro-engine-v1:<asset>` was judged here, against
+    # DXY's close with the asset's own reference price, and its "UP" read as a call for a falling dollar (this
+    # scorer's word is "USD_UP"). Proven by a run on 2 Jan 2027; see macro_engine.misjudged.
     due = (db.query(MacroPrediction)
-           .filter(MacroPrediction.outcome == PENDING,
+           .filter(MacroPrediction.rule == PREDICTION_RULE,
+                   MacroPrediction.outcome == PENDING,
                    MacroPrediction.resolves_at <= now).all())
     for row in due:
         settle, note = _dxy_close(db, aware(row.resolves_at))
