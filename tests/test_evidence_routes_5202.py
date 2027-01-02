@@ -376,8 +376,12 @@ def test_no_decider_reads_the_evidence_board_or_the_cot_board():
         if "services.cot import" in text or "services import cot" in text:
             cot_readers.add(rel)
     assert board_readers == {"app/routers/evidence_board.py", "app/routers/api_evidence.py"}, board_readers
+    # v5.325 — ONE more reader, by name: `asset_reading`, the quick view's boxes 7 to 10 and the per-asset
+    # reading. Shyam, 2 Jan 2027, naming this page among ten: "all come to Quick view". It prints the word as
+    # CONTEXT that gives no point, and what IT may import and who may read IT is pinned in
+    # tests/test_asset_reading_5325.py (no plan, gate, lane, engine or order code).
     assert cot_readers <= {"app/routers/intel.py", "app/services/alignment.py", "app/services/sweeper.py",
-                           "app/routers/api_evidence.py"}, cot_readers
+                           "app/routers/api_evidence.py", "app/services/asset_reading.py"}, cot_readers
     for rel in ("app/routers/planner.py", "app/services/autonomous.py", "app/services/collector.py"):
         text = (ROOT / rel).read_text()
         assert "evidence_board" not in text and "api_evidence" not in text and "services.cot" not in text, rel

@@ -1928,6 +1928,47 @@ class AnalystCall(Base):
     void_reason: Mapped[str] = mapped_column(Text, default="")
 
 
+class AssetReading(Base):
+    """🧪 ASSET READING — THE TEST RECORD (v5.325, rule `asset-reading-v1`): one row per asset per CLOSED daily bar.
+
+    Shyam, 2 Jan 2027: "all come to Quick view … signalmash should understand trade with this so maybe you can make
+    another test engine". The row is the reading as it stood when that daily bar had closed: the score (-2 to +2, or
+    NULL = UNKNOWN), its two witnesses, and every input with its own time. APPEND-ONLY: nothing on it is edited
+    afterwards except the two outcomes, each filled ONCE from closed daily bars that opened after `bar_ts`.
+
+    IT DECIDES NOTHING. No lot, ticket, order or account column; no plan, gate, lane, engine or executor reads it
+    (Iron Rule 1; tested). It exists so that the reading can be WRONG in public before anybody trusts it.
+    """
+
+    __tablename__ = "asset_readings"
+    __table_args__ = (UniqueConstraint("rule", "asset", "bar_ts", name="uq_asset_reading_bar"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    rule: Mapped[str] = mapped_column(String(32), default="asset-reading-v1", index=True)
+    asset: Mapped[str] = mapped_column(String(16), index=True)          # the name on the page (USD, EURUSD, GOLD ...)
+    symbol: Mapped[str] = mapped_column(String(32))                     # the stored daily series it is scored on
+    bar_ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)   # OPEN time of the closed bar
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    late: Mapped[bool] = mapped_column(Boolean, default=False)          # written long after the bar closed: not counted
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)   # -2..+2; NULL = UNKNOWN (no witness measured)
+    word: Mapped[str] = mapped_column(String(64), default="")
+    macro: Mapped[int | None] = mapped_column(Integer, nullable=True)   # the macro witness: +1 / 0 / -1 / NULL
+    price: Mapped[int | None] = mapped_column(Integer, nullable=True)   # the price witness: +1 / 0 / -1 / NULL
+    inputs: Mapped[dict] = mapped_column(JSON, default=dict)
+    ref_close: Mapped[float] = mapped_column(Float)
+    atr_pct: Mapped[float] = mapped_column(Float)                       # 14-bar ATR of that bar, in % of its close
+    # Filled ONCE each; NULL while the bar it waits for has not closed.
+    h1_bar_ts: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    h1_close: Mapped[float | None] = mapped_column(Float, nullable=True)
+    h1_move_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    h1_outcome: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    h5_bar_ts: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    h5_close: Mapped[float | None] = mapped_column(Float, nullable=True)
+    h5_move_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    h5_outcome: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class TerminalV18Signal(Base):
     """v5.235 — the SignalMesh Terminal's v18 engine fires (the Pine v18.12 recalculated by the terminal on
     SignalMesh's own closed bars), COPIED here once a minute by `services.terminal_v18.pull`.

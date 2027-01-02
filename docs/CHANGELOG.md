@@ -1,3 +1,75 @@
+## 5.325 — EVIDENCE: ten boxes in the quick view, one reading per asset with its own test record, and a scorer that judged the wrong calls (2 Jan 2027)
+
+**Written on 2 Jan 2027: merged on his word of that day ("you can merge and give update command"), NOT on the box (block U36, `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`, not run). Full suite, one process, Python 3.12 with exactly the locked packages (in the sandbox, not in the image), on the tree of this release before the lines that state this count were written: 4262 passed, 0 failed, 50 skipped, 16:25 to 16:39 UTC.** The 50 skipped are in `tests/test_indicator_reference.py` (they need `numpy` or `talib`; neither is in `requirements.lock`). Report: `docs/ASSET_READING.md`.
+
+**Why.** His words of 2 Jan 2027 about the ten EVIDENCE pages: "signalmash did not understand this record for trade",
+and, after the question of `docs/HANDOFF_2027-01-02_WINDOW.md` section 1.3 was put to him: "all come to Quick view — six
+boxes to maybe 10 box and signalmash should understand trade with this so maybe you can make another test engine …
+you can merge and give update command. you think what way better". The way taken is the second of the four: ONE
+READING, display only, scored before anyone trusts it. Not a filter and not a strategy: `CLAUDE.md` allows neither
+without evidence, and there is none yet. His longer text (a "Global Market Intelligence Engine", 17 areas) was sent
+"for understanding only": every area is listed on the page with what stands behind it here, or NO SOURCE.
+
+**A fault found on the way, proven by a run before it was fixed.** `macro_scorecard.score_due` took EVERY pending row
+of `macro_predictions`, not only its own rule, and the macro page calls it BEFORE the engine's scorer. So each call
+of `macro-engine-v1:<asset>` was judged by the dollar call's scorer: against DXY's close with the asset's own
+reference price (gold at 2000 against a DXY of 102 read "DXY moved -94.90%"), and the engine's word "UP" was read as a
+call for a falling dollar. In the stand-in: USD called UP, DXY rose 2 %, outcome MISS; GOLD called UP, outcome HIT
+from the wrong instrument. How many rows on the box carry this: NOT SEEN (block M1 of
+`docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md` counts them, read-only).
+
+**What changed.**
+- `app/services/asset_reading.py` (NEW, rule `asset-reading-v1`): the four more boxes (Positioning, Market pressure,
+  Price structure, What has been tested); one reading per asset for USD, EURUSD, GBPUSD, USDJPY, GOLD, SILVER, OIL,
+  US100, US500, BTC, ETH; the record and its scoreboard. The score is the sum of two witnesses: the macro engine's
+  word for the asset (for a dollar pair the DOLLAR's word turned to the pair's side, marked "dollar leg only") and the
+  daily structure of closed bars. +2 or -2 needs both; the two against each other are 0 and CONFLICT; no witness is
+  UNKNOWN, never 0. OIL, US500, BTC and ETH have no macro weights in the engine and none was invented.
+  Positioning, pressure, news and calendar are CONTEXT: a caution line, never a point (tested).
+- The record: once per CLOSED daily bar (read 30 minutes after its close) the reading of each asset is written with
+  the bar's close and its 14-bar ATR; scored ONCE by the next closed daily bar and by the fifth. A move under a
+  quarter of that ATR is FLAT. A row written more than 3 hours after the close is LATE and counted nowhere. The
+  scoreboard prints hits beside what COINCIDENCE would have given on the same bars, a Wilson interval, n in each
+  cell (bullish, bearish, both witnesses, one witness), and no verdict under 20 scored calls. Five-bar windows that
+  overlap are counted once.
+- `app/services/sweeper.py`: the record pass, at most every ten minutes, on its own session.
+- `app/routers/evidence_board.py`, `app/templates/dash/_market_intel.html`, `dash/_asset_reading.html` (NEW): the page.
+  The heading counts the boxes it shows. The reading is built in the ROUTE, not in the panel: the panel goes verbatim
+  to the bot side's research layer (`GET /api/v1/evidence/board`), and that body is unchanged (tested).
+- `app/services/macro_scorecard.py`: `score_due` judges its own rule only.
+- `app/services/macro_engine.py`: `misjudged(row)` knows a call the other scorer judged by that scorer's own
+  sentences; `track_record` counts such a row nowhere and says how many (`misjudged`); `rescore_misjudged(db)` lists
+  what each would be by the engine's own rule and writes NOTHING unless `apply=True`. Nobody calls it with
+  `apply=True`: rewriting outcome fields of real rows needs his word and a fresh backup.
+
+**Fences widened by ONE named reader each, on my reading of his words "all come to Quick view" (his to take back):**
+the closed reader lists of the stress module (`tests/test_stress_monitor_5268.py`, `_5270.py`), of the COT board
+(`tests/test_cot_5109.py`, `tests/test_evidence_routes_5202.py`) and of the daily scenarios
+(`tests/test_market_outlook_5209.py`) now name `app/services/asset_reading.py`. What that module may import and who
+may read IT is pinned in `tests/test_asset_reading_5325.py`: its only readers are the page's route and the sweeper.
+Source Cards, Call Ledger, Turning Point and Live Journal are NOT read: their fences are untouched and box 10 points
+to their pages.
+
+**Schema: ONE NEW table, `asset_readings`, made by `create_all` at the start. No column is added to an existing
+table: no `ALTER`, nothing for `schema_guard`.** No row of any existing table is written, moved or deleted by the update.
+
+**What it is NOT.** Not a signal, not a filter, not a gate, not a strategy, not a forecast with a percentage. The plan
+(`planner.build_plan`), the Trading Terminal, the lanes and every executor do not read it. No LLM. No new data source:
+six of his 17 areas are measured, seven partly, four have NO SOURCE (ETF flows for metals and for crypto, crypto
+liquidations and derivatives, the other central banks). NOT built: his alerts, a transmission model beyond the
+engine's printed weights, a per-event "catalyst or coincidence" judgement (the scoreboard compares the READING with
+coincidence, not each event), the reading inside the Trading Terminal. The macro witness rests on weights that were
+never validated: until the record says otherwise, every reading is a hypothesis, and the page says so.
+
+**Known and not fixed.** The first rows on the box are written at the first pass after the update: for a bar that
+closed more than 3 hours before, they are LATE and not counted. A hole in the stored daily bars makes "the fifth bar"
+later in the calendar; the settle bar's own time is on the row. `candle_freshness` prints at most eight names and
+caps the age at 5 h (his S0 paste of 15:52 UTC read the same "5h" as at 09:11): how many symbols and how old is NOT
+SEEN from that line. The page was rendered and read as text here; its look in a browser is NOT SEEN (the stylesheet
+comes from a host this sandbox cannot reach).
+
+**Tests.** `tests/test_asset_reading_5325.py` (21). Five older fence tests name the new reader.
+
 ## 5.324 — INVESTMENT PLAN: one message when the price comes near a buying step, while the plan still stands (1 Jan 2027)
 
 **Written on 2 Jan 2027: MERGED on his word (pull request 256, 1 Jan 23:41 UTC, `47ba61d`) and ON THE BOX (his U35 paste, 2 Jan: app and sweeper 5.324).** When this

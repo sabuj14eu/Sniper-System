@@ -13,8 +13,10 @@
   {%- if c.n %}<span class="block {{ 'text-emerald-400' if c.reliable else 'text-amber-400/80' }}">{{ c.status }} · {{ c.label }}{% if c.sealed %} · {{ c.sealed }} more sealed{% endif %}</span>{% endif %}
 {% endmacro %}
 
-<h2 id="quick" class="text-sm font-bold text-slate-200 mb-1">⚡ Quick view — six boxes</h2>
-<p class="text-[11px] text-slate-500 mb-2">One word per evidence area, from released figures only. The word is about the DOLLAR; UNKNOWN is the absence of a reading, never Neutral. {{ qi.rule }}</p>
+{% set more = reading.boxes if (reading is defined and reading and reading.boxes) else [] %}
+<h2 id="quick" class="text-sm font-bold text-slate-200 mb-1">⚡ Quick view — {{ (qi.boxes | length) + (more | length) }} boxes</h2>
+<p class="text-[11px] text-slate-500 mb-2">One word per evidence area. The first five are about the DOLLAR, from released figures only; UNKNOWN is the absence of a reading, never Neutral. {{ qi.rule }}{% if more %} · boxes 7 to 10: {{ reading.rule }}, each from its own page{% endif %}</p>
+{% if reading is defined and reading and reading.fault %}<div class="rounded-lg border border-amber-700 bg-slate-900/60 p-2 mb-2 text-[11px] text-amber-300">{{ reading.fault }}</div>{% endif %}
 {% if qi.fault %}<div class="rounded-lg border border-amber-700 bg-slate-900/60 p-2 mb-4 text-[11px] text-amber-300">{{ qi.fault }}</div>{% endif %}
 <div class="grid gap-3 md:grid-cols-3 mb-6">
   {% for x in qi.boxes %}
@@ -31,7 +33,21 @@
     {% if x.next %}<div class="mt-2 border-t border-slate-800 pt-1 text-[11px] text-slate-400">next: <b class="text-slate-200">{{ x.next.label }}</b> {{ x.next.at.strftime('%a %d %b %H:%M') }} UTC{% if x.next.consensus %} · forecast {{ x.next.consensus }} vs {{ x.next.previous or '—' }}{% endif %}</div>{% endif %}
   </div>
   {% endfor %}
+  {# v5.325 — four more boxes: positioning, market pressure, price structure, what has been tested #}
+  {% for x in more %}
+  <div class="reading-box rounded-xl border {{ box_tone[x.tone].split(' ')[0] }} bg-slate-900/60 p-3" data-box="{{ x.key }}" data-word="{{ x.word }}">
+    <div class="flex items-baseline justify-between gap-2">
+      <a href="{{ x.href }}" class="text-sm font-black text-white hover:underline">{{ x.label }}</a>
+      <span class="text-sm font-black {{ box_tone[x.tone].split(' ')[1] }}">{{ x.word }}</span>
+    </div>
+    <div class="mt-1 text-[11px] text-slate-300">{{ x.text }}</div>
+    <div class="mt-1 text-[11px] text-slate-400"><b>{{ x.coverage }}</b></div>
+    {% for line in x.lines %}<div class="mt-1 text-[11px] text-slate-400">{{ line }}</div>{% endfor %}
+    <div class="mt-2 border-t border-slate-800 pt-1 text-[11px] text-slate-500">{{ x.note }}</div>
+  </div>
+  {% endfor %}
 </div>
+{% if reading is defined and reading and reading.rows %}{% include "dash/_asset_reading.html" %}{% endif %}
 
 {% set br = qi.briefing %}
 <h2 id="intel" class="text-sm font-bold text-slate-200 mb-1">🗞 Before the next release — market intel</h2>

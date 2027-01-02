@@ -449,8 +449,12 @@ class TestHistoryIsLoadedOnceNotPerAnswer:
 class TestTheTradingSideIsUntouched:
     """The monitor reads; nothing that decides, sizes, gates or sends reads the monitor."""
 
+    # v5.325 — ONE more reader, by name: `asset_reading`, the quick view's boxes 7 to 10 and the per-asset
+    # reading. Shyam, 2 Jan 2027, naming this page among ten: "all come to Quick view". It prints the word as
+    # CONTEXT that gives no point, and what IT may import and who may read IT is pinned in
+    # tests/test_asset_reading_5325.py (no plan, gate, lane, engine or order code).
     ALLOWED = {"app/routers/api_v1.py", "app/services/sweeper.py", "app/services/stress_monitor.py",
-               "app/routers/stress_page.py"}
+               "app/routers/stress_page.py", "app/services/asset_reading.py"}
     WORDS = re.compile(r"stress_monitor|market/stress|GOLD_SILVER_RATIO|SILVER_VOL|asset-own-v1|stress-monitor-v1")
 
     def test_no_other_source_file_names_the_module_its_route_or_its_readings(self):

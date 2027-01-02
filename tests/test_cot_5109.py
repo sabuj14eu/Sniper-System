@@ -222,8 +222,12 @@ def test_the_cot_module_names_no_decider_and_no_decider_imports_it():
     # layer records it" (Shyam's delegation, 2026-11-18). `api_evidence` is the one new reader: a GET
     # router that hands the board out verbatim. What it may import and declare is pinned in
     # tests/test_evidence_routes_5202.py, so the set below can grow by that name and no other.
+    # v5.325 — ONE more reader, by name: `asset_reading`, the quick view's boxes 7 to 10 and the per-asset
+    # reading. Shyam, 2 Jan 2027, naming this page among ten: "all come to Quick view". It prints the word as
+    # CONTEXT that gives no point, and what IT may import and who may read IT is pinned in
+    # tests/test_asset_reading_5325.py (no plan, gate, lane, engine or order code).
     assert readers <= {"app/routers/intel.py", "app/services/alignment.py", "app/services/sweeper.py",
-                       "app/routers/api_evidence.py"}, readers
+                       "app/routers/api_evidence.py", "app/services/asset_reading.py"}, readers
     log = (ROOT / "docs/CHANGELOG.md").read_text()
     assert "## 5.109" in log and "cot_reports" in log, "a new table ships with its migration note"
 
