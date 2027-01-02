@@ -8,8 +8,17 @@ plan. After: the stop is checked against every stored CLOSED 15m bar since
 the plan was made (INVALIDATED with the bar, or WAIT/UNKNOWN when the bars
 are not all there), and the order type is the one the plan was born with.
 The round recorder (`ai_analyst.bot_snapshot`) is deliberately NOT moved.
+
+THE CLOCK OF THIS FILE (2 Jan 2027, his word: "fix the two Saturday tests"). Until then the file made its bars at the
+REAL clock, and the two tests of (d) failed on every Saturday (UTC) and on no other day: found 19 Dec 2026, seen again
+2 Jan 2027. The cause is not the tests' subject but their stage: `plan_validity.stop_check` judges a hole by
+`terminal_v18._gap_ok`, which reads a gap that begins on a Saturday as "the weekend" — and on a Saturday the metals
+market IS closed, so bars around a hole at that hour cannot exist on the box at all. The stage was impossible on one
+day of the week. Now every clock on the plan's path says one Wednesday, so the file reads the same on every day.
+No assertion of (a) to (d) was changed. What the weekend rule does on a Saturday, and with a hole that begins before
+the Friday close, is pinned at the end of the file as it IS today (`test_KNOWN_GAP_...`), not as it should be.
 """
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from app.models.user import utcnow
 from app.services.precision import px
@@ -25,8 +34,9 @@ import pytest
 @pytest.fixture(scope="module", autouse=True)
 def _leave_no_trace(client):
     """After this file: its GOLD candles, its SE01 signals, their events and its decision records are gone, so the
-    tests that run after it see the database the suite had before."""
+    tests that run after it see the database the suite had before. And no module still holds this file's clock."""
     yield
+    assert not _holders(_fixed_now), "a module kept the fixed clock of this file: every later test would read a Wednesday"
     from app.database import SessionLocal
     from app.models.trading import Candle, DecisionRecord, Signal, SignalEvent
 
@@ -41,6 +51,50 @@ def _leave_no_trace(client):
         db.commit()
     finally:
         db.close()
+
+
+WEDNESDAY = datetime(2026, 12, 16, 10, 7, 30, tzinfo=timezone.utc)     # the market open, far from any break
+SATURDAY = datetime(2026, 12, 19, 10, 7, 30, tzinfo=timezone.utc)
+_NOW = {"t": WEDNESDAY}
+
+
+def _fixed_now():
+    return _NOW["t"]
+
+
+def _holders(clock) -> list:
+    """The loaded modules of the app (and this file) whose `utcnow` is `clock`."""
+    import sys
+
+    return [m for name, m in list(sys.modules.items()) if (name.startswith("app.") or name == __name__) and getattr(m, "utcnow", None) is clock]
+
+
+@pytest.fixture(autouse=True)
+def _one_clock(client, monkeypatch):
+    """Every clock the plan's path reads says `_NOW["t"]`: `utcnow` wherever a loaded module of the app (or this file)
+    holds it, and `datetime.now` inside `market_time`. A test moves the day with `monkeypatch.setitem(_NOW, "t", ...)`.
+    AFTER the test the clock is taken back from EVERY module that holds it — also from one that was imported for the
+    first time during the test and so took the fixed clock as its own (that left eight later tests of the suite on a
+    Wednesday of December when this fixture was first written)."""
+    from app.models import user as users
+    from app.services import market_time
+
+    real = users.utcnow
+    held = _holders(real)
+    assert len(held) >= 4, "the planner, the scanner, the model and this file hold the clock"
+    for m in held:
+        m.utcnow = _fixed_now
+
+    class Fixed(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return _NOW["t"] if tz is not None else _NOW["t"].replace(tzinfo=None)
+
+    monkeypatch.setattr(market_time, "datetime", Fixed)
+    monkeypatch.setitem(_NOW, "t", WEDNESDAY)
+    yield
+    for m in _holders(_fixed_now):
+        m.utcnow = real
 
 
 def _db():
@@ -305,3 +359,54 @@ def test_e_the_pages_and_the_telegram_board(user_client, client):
     why = next(i["why"] for i in board["invalid"] if i["source"] == "PINE")
     assert why.startswith("INVALIDATED: stop") and touched in why
     db.close()
+
+
+# ------------------------------------------------------------------ the weekend rule, as it IS
+def test_the_clock_of_this_file_is_a_weekday_whatever_the_real_day(client):
+    from app.routers import planner
+    from app.services import market_time, scanner
+
+    assert utcnow() == WEDNESDAY == planner.utcnow() == scanner.utcnow() and WEDNESDAY.weekday() == 2
+    assert market_time.market_reference_time(SYM) == WEDNESDAY, "the market clock runs: the market is open"
+
+
+def test_KNOWN_GAP_the_weekend_rule_as_it_is_today(client, monkeypatch):
+    """NOT a wish: the behaviour of today, pinned (docs/OPEN_ITEMS.md, OPEN 5 of 19 Dec 2026; audit-area code, the
+    owner's word first). A red test here means the rule moved: a finding for the owner, not a number to update.
+      1. The stage of (d) on a Saturday: the hole is read as "the weekend" and the plan stays READY. This is why the two
+         tests of (d) failed on every Saturday while the file read the real clock.
+      2. The rule itself, asked directly (`terminal_v18._gap_ok`, which `plan_validity.stop_check` uses): a gap longer
+         than 2 hours is excused when it is at most 3 days AND (it begins on a Saturday OR it is at least 24 hours
+         long and a Saturday lies a whole number of days after its first bar). So, as run on 2 Jan 2027:
+           - a hole that begins on a Saturday is excused, whatever the symbol (also one that trades on the weekend);
+           - bars that stop on Friday 19:00, three hours before the weekly close, read as a HOLE for 24 hours and as
+             "the weekend" from Saturday 19:00 until the next bar comes;
+           - a COMPLETE Friday (last bar 21:45) also reads as a hole on Saturday until 21:45."""
+    from app.models.trading import Candle
+    from app.services.terminal_v18 import _gap_ok
+
+    monkeypatch.setitem(_NOW, "t", SATURDAY)
+    db = _db()
+    _setup(db)
+    newest = (_grid(utcnow()) - STEP).replace(tzinfo=None)
+    for c in db.query(Candle).filter(Candle.symbol == SYM, Candle.tf == "15m").all():
+        if newest - timedelta(hours=3, minutes=30) < c.ts.replace(tzinfo=None) < newest - STEP:
+            db.delete(c)
+    db.commit()
+    p = _plan(db)
+    assert p["status"] == "READY" and p["validity"]["state"] == "INTACT", "1: a three-hour hole, excused because it begins on a Saturday"
+    db.close()
+
+    def at(day, h, m=0):                                                 # December 2026: the 16th a Wednesday, the 19th a Saturday
+        return int(datetime(2026, 12, day, h, m, tzinfo=timezone.utc).timestamp())
+
+    asked = [("Sat 06:00 to Sat 09:45", at(19, 6), at(19, 9, 45), True),
+             ("Wed 06:00 to Wed 09:45", at(16, 6), at(16, 9, 45), False),
+             ("Fri 19:00 to Sat 09:45", at(18, 19), at(19, 9, 45), False),
+             ("Fri 19:00 to Sat 19:00", at(18, 19), at(19, 19), True),
+             ("Fri 19:00 to Mon 08:00", at(18, 19), at(21, 8), True),
+             ("Fri 21:45 to Sat 09:45", at(18, 21, 45), at(19, 9, 45), False),
+             ("Fri 21:45 to Sun 22:00", at(18, 21, 45), at(20, 22), True),
+             ("Thu 12:00 to Sat 09:45", at(17, 12), at(19, 9, 45), False)]
+    got = [(name, _gap_ok(a, b, 900)) for name, a, b, _ in asked]
+    assert got == [(name, want) for name, _, _, want in asked], "2: True = excused as a market break, False = a hole"

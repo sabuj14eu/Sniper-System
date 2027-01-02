@@ -116,21 +116,23 @@ Trading Terminal's SignalMesh tab, or the platform's own plan) is NOT KNOWN: ask
    have a finished outcome, and how old the newest is. A page with under 20 finished records cannot be judged yet.
 4. Then a design on one page for him, with what it is NOT, before any code.
 
-## 2. Two facts about the test suite (he asked: "tell this fail and why 50 skiped")
+## 2. Two facts about the test suite (he asked: "tell this fail and why 50 skiped"), and what was done the same day
 
-- **Two tests fail on a Saturday (UTC) and on no other day:** `tests/test_audit_se01_5240.py`
-  `::test_d_missing_candles_are_not_ready` and `::test_d_no_candles_at_all_in_the_window`. Seen again on 2 Jan 2027, a
-  Saturday: 4233 passed, 2 failed, in the sandbox and in both GitHub checks; the same code gave 4235 passed on Friday
-  evening. Cause (read 19 Dec, `docs/OPEN_ITEMS.md` OPEN 5 and item 2.4): the tests make their bars at the real clock
-  and delete three hours of them; `plan_validity.stop_check` uses `terminal_v18._gap_ok`, which excuses a gap that
-  begins on a Saturday as "the weekend", so the plan reads READY where the tests expect WAIT. Two things are open and
-  NOT changed: the tests need a fixed weekday clock; and the rule also excuses a REAL hole that begins before the
-  weekend (a reporter that dies on Friday reads as "weekend" until Monday). That is audit-area code: his word first.
-  A test is never changed to get green.
-- **50 tests are skipped on every run:** all in `tests/test_indicator_reference.py`. 45 need `numpy` and 5 need
-  `talib` (TA-Lib): they compare the platform's own indicators with those libraries. Neither is in
-  `requirements.lock`, so neither is in the image nor in the checks, and the tests say "skipped" instead of failing.
-  To run them, both libraries would have to be installed where the tests run; whether to do that is his decision.
+Rewritten 2 Jan 2027 after his next word: "fix the two Saturday tests ... and installing the missing dependencies in
+the test environment". Tests and checks only; no product code; nothing for the box. Details: `docs/CHANGELOG.md`, in
+the entry of 5.324.
+
+- **The two Saturday tests are fixed.** `tests/test_audit_se01_5240.py` made its bars at the real clock; on a Saturday
+  the weekend rule (`terminal_v18._gap_ok`, used by `plan_validity.stop_check`) excused their hole and the plan read
+  READY. The file now has one fixed weekday clock. The yearly market close was not the cause (the suite passed on
+  Friday 1 Jan; the rule and `market_time` know no holiday).
+- **The weekend rule is NOT changed** and is pinned as it is (`test_KNOWN_GAP_the_weekend_rule_as_it_is_today`): a hole
+  that begins on a Saturday is excused at once, for every symbol; bars that stop on a Friday read as a hole for 24
+  hours and as "the weekend" after them. Changing it is audit-area code: his word first.
+- **The 50 skipped tests** (`tests/test_indicator_reference.py`, TA-Lib as a second witness; TA-Lib needs numpy) still
+  say "skipped" in the whole suite, by design: that suite runs on the image's packages and nothing else
+  (`tests/test_pinned_build_5312.py`). They now RUN in a check of their own, `reference`
+  (`requirements-reference.lock`: numpy 2.6.0, TA-Lib 0.8.3): 81 passed, 0 skipped.
 
 ## 3. What this window leaves open
 

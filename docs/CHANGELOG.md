@@ -56,6 +56,40 @@ not-"now" rule, the old-touch rule, the grouping, the per-step key): each was ca
 `tests/test_investplan_guard_5321.py`: the job may import `near_steps` and `RULES`, and writes rows of kind STATE and
 NEAR and of no third kind.
 
+**Tests and checks only (2 Jan 2027), no product code, no version, nothing for the box.** His word: "fix the two
+Saturday tests ... and installing the missing dependencies in the test environment: NumPy ... TA-Lib".
+1. **The two Saturday tests** (`tests/test_audit_se01_5240.py`, the two of (d); `docs/OPEN_ITEMS.md` OPEN 5 of 19 Dec).
+   They made their bars at the real clock. On a Saturday the weekend rule (`terminal_v18._gap_ok`, used by
+   `plan_validity.stop_check`) reads a gap that begins on a Saturday as "the weekend", so their hole was excused and
+   the plan read READY. The file now has ONE fixed clock (a Wednesday) for everything on the plan's path; no assertion
+   of the old tests was changed. Proof, on a real Saturday: the file passes (12); with the fixed clock taken out in a
+   copy the same two fail again. **The yearly market close is not the cause:** on Friday 1 Jan the suite passed. The
+   rule and the market clock (`market_time`) know no holiday; `exchange_clock` knows holidays from the news feed and
+   is not read by them (not touched).
+2. **The weekend rule itself is NOT changed** (audit-area code: his word first). It is pinned as it IS in
+   `test_KNOWN_GAP_the_weekend_rule_as_it_is_today`, asked directly with eight gaps. What the run showed, and it
+   corrects the sentence of 19 Dec ("a reporter that died on Friday afternoon reads as weekend until Monday"): such
+   a series reads as a HOLE for the first 24 hours and as "the weekend" only after them; a hole that BEGINS on a
+   Saturday is excused at once, whatever the symbol (also one that trades on the weekend); and a complete Friday
+   reads as a hole on Saturday until 21:45 UTC. With the excuse taken out in a copy, that test fails.
+3. **The 50 skipped tests** are all in `tests/test_indicator_reference.py` and all need TA-Lib (45 stop at numpy, which
+   TA-Lib needs, 5 at TA-Lib itself). The two libraries can NOT go into the environment of the whole suite: since
+   5.312 that environment holds the image's packages and nothing else (`tests/test_pinned_build_5312.py`), so that
+   "tested" means "tested on what runs". They get a check of their own: new `requirements-reference.txt` and
+   `requirements-reference.lock` (numpy 2.6.0, TA-Lib 0.8.3 — the version the check of 3 Dec was made with — each
+   with hashes; the image never installs them), and a second job `reference` in `.github/workflows/ci.yml` that
+   installs the lock, then that file, and runs only the indicator file with `INDICATOR_REFERENCE=required`, where a
+   missing library is an error and not a skip. Run in the sandbox exactly so: **81 passed, 0 skipped** — the first
+   run of those 50 since 3 Dec, and none failed. In the whole suite they still say "50 skipped", by design.
+4. New `tests/test_reference_check_5324.py` (4; 3 failed before the files existed).
+5. **A fault of this work, found by the whole suite and fixed before anything was pushed:** the first form of the fixed
+   clock stayed in a module that was imported for the first time during a test, and eight later tests of the suite
+   (`test_candidate_funnel` 3, `test_news_scenarios` 3, `test_gate_audit` 1, `test_control_page_5257` 1) read a
+   Wednesday of December: 8 failed on `8f12fe9`. The clock is now taken back from every module after each test, and the
+   file's own clean-up fails when one still holds it (seen failing in a copy with the take-back cut short).
+**Full suite, one process, Python 3.12 with exactly the locked packages, on commit `6c7fd40`, Saturday 2 Jan 2027, 11:17 to
+11:31 UTC: 4241 passed, 0 failed, 50 skipped.** The commit after it changes documents only.
+
 ## 5.323 — INVESTMENT PLAN: a card from default numbers, and one message when a saved plan turns (1 Jan 2027)
 
 **Written later the same day: MERGED on his word (pull request 254, 21:00 UTC, `0bedc92`) and ON THE BOX (his U34 paste: app and sweeper 5.323).** When this

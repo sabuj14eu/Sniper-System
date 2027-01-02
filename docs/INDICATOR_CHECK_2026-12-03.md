@@ -65,3 +65,7 @@ Verdicts: IDENTICAL · DIFFERS · NO STANDARD EXISTS (a house rule, stated) · C
   `tf_candidate` against a database. Row 12 is arithmetic; no live 1m snapshot was taken.
 - Percent differences on real market series (random walks have no gaps, sessions or fat tails; the real gap to Wilder may be larger).
 - `pandas-ta` / `ta`: not used (`ta` failed to build; `pandas-ta` not tried).
+
+**2 Jan 2027:** the TA-Lib comparisons of `tests/test_indicator_reference.py` run in the check `reference` of
+`.github/workflows/ci.yml` (TA-Lib 0.8.3 with numpy 2.6.0, `requirements-reference.lock`; neither is in the image). Run
+that day in the sandbox: 81 passed, 0 skipped. No number of this table moved.

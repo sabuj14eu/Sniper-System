@@ -1091,3 +1091,22 @@ Read back:
   owner. Whose it is today is not printed by U35: NOT KNOWN from this paste.
 - NOT SEEN: a run of the job in the sweeper's log; a row of kind NEAR or STATE (0 and 0); a message in his Telegram.
 
+## HIS WORD OF 2 JAN 2027, 10:50 UTC: THE TWO SATURDAY TESTS AND THE TWO LIBRARIES (filed 2027-01-02 11:00 UTC)
+
+Before it, at 10:13 UTC, he wrote "Merge 257 and i have another problem ..." (word for word in
+`docs/HANDOFF_2027-01-02_WINDOW.md`, section 1.1). Pull request 257 was merged at 10:31:21 UTC as `c60e6d6`, with both
+checks RED on exactly the two Saturday tests (4233 passed, 2 failed, 50 skipped); he had been told so before his word.
+Then, word for word:
+
+```
+fix the two Saturday tests sir maybe this for weekend gap and yearly market close and installing the missing dependencies in the test environment:
+
+* NumPy: 45 tests.
+* TA-Lib: 5 tests. so will you do this or new windoe sir
+```
+
+Answered: done in this window. Read as an order by name for the tests and the checks, not for the weekend rule itself.
+What was done and what was found: `docs/CHANGELOG.md`, in the entry of 5.324 ("Tests and checks only"). Two of his
+guesses, answered from runs: the yearly market close is not the cause; and the 50 do not split into 45 for numpy and
+5 for TA-Lib — all 50 need TA-Lib, 45 of them stop one line earlier at numpy, which TA-Lib needs.
+

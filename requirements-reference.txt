@@ -1,0 +1,7 @@
+# requirements-reference.txt — the SECOND WITNESS of tests/test_indicator_reference.py, and nothing of the platform.
+# NOT installed in the image and NOT in the check that runs the whole suite (tests/test_pinned_build_5312.py: the suite
+# runs on the image's packages only). Installed by the check `reference` of .github/workflows/ci.yml, on top of
+# requirements.lock, to run that one file. TA-Lib 0.8.3 is the version the check of 3 Dec 2026 was made with
+# (docs/INDICATOR_CHECK_2026-12-03.md); TA-Lib needs numpy.
+numpy
+TA-Lib==0.8.3

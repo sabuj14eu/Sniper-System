@@ -17,3 +17,20 @@ jobs:
       # 5.312: the same packages as the image (tests/test_pinned_build_5312.py fails on any other)
       - run: pip install --require-hashes -r requirements.lock
       - run: python -m pytest -q
+
+  # The SECOND WITNESS (2 Jan 2027): the 50 tests of tests/test_indicator_reference.py that compare the platform's
+  # indicators with TA-Lib. numpy and TA-Lib are not in the image, so they are NOT installed in the job above (there
+  # those 50 say "skipped"); here they are, and only that file runs. A missing library is an error here, not a skip.
+  reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install --require-hashes -r requirements.lock
+      - run: pip install --require-hashes -r requirements-reference.lock
+      - run: python -m pytest -q tests/test_indicator_reference.py
+        env:
+          INDICATOR_REFERENCE: required
