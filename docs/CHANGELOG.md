@@ -1,6 +1,7 @@
 ## 5.324 — INVESTMENT PLAN: one message when the price comes near a buying step, while the plan still stands (1 Jan 2027)
 
-**NOT merged. NOT on the box.** A draft pull request against `claude/quirky-davinci-8wvfxd`. **Full suite, one process, Python 3.12 with exactly the locked
+**Written on 2 Jan 2027: MERGED on his word (pull request 256, 1 Jan 23:41 UTC, `47ba61d`) and ON THE BOX (his U35 paste, 2 Jan: app and sweeper 5.324).** When this
+entry was written it was not merged and not on the box: a draft pull request against `claude/quirky-davinci-8wvfxd`. **Full suite, one process, Python 3.12 with exactly the locked
 packages (in the sandbox, not in the image), on commit `b06e8e3` (the code of this release; the commit after it changes
 documents only): 4235 passed, 0 failed, 50 skipped, 23:13 to 23:25 UTC.** The 50 skipped are in `tests/test_indicator_reference.py`: 45 need
 `numpy` and 5 need `talib`; neither is in `requirements.lock` (seen again at 23:30 UTC).

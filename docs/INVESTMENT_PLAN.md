@@ -305,4 +305,9 @@ counted daily bar:
   anything. "Nothing was bought for you; whether you buy is yours to decide."
 - NOT guarded, as in section 9: two sweepers on one database could both send; a restart after a sent message whose row
   could not be written sends it once more.
-- On the box: NOT SEEN. The update block is U35 in `docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`.
+- **On the box since 2 Jan 2027 (his U35 paste, word for word in `docs/BLOCKS_2027-01-01_INVESTMENT_WINDOW.md`):** app and
+  sweeper 5.324 at `47ba61d`, rules `ip-v4`, 1 plan. His plan as the job read it there, worked out and NOT sent: OPEN,
+  steps reached 1 of 3, last counted close 47,381.01 on 1 Jan 2027, ordinary day 1.33 %, NEAR STEP 2 from a daily close
+  at or under 43,751.854, NEAR STEP 3 from 37,461.66, "the job would tell now: nothing near". The job with the near
+  message is in the sweeper's own build. One user has a verified bot; by block T1 it is not the plan's owner. NOT SEEN:
+  a run of the job in the sweeper's log, a row of kind NEAR, a message in his Telegram.

@@ -967,9 +967,9 @@ is user 3's, a standard user. User 1 (superadmin) reads SUSPENDED. Six Telegram 
 His words were read as the order for 5.324: a message when the price comes near a buying step while the plan still
 stands. That reading is his to confirm or take back at the merge.
 
-## BLOCK U35 — Linux box, update to 5.324 (WRITTEN 2027-01-01 23:13 UTC; NOT HANDED)
+## BLOCK U35 — Linux box, update to 5.324 (written and tried 2027-01-01 23:13 UTC; HANDED 2 Jan 2027 after his S0 paste below, RUN by him)
 
-It is handed only after his word "merge" for 5.324 AND a fresh S0 paste read back (LIVE BEFORE COMMAND). It is U34 with
+It was handed only after his word "merge" for 5.324 AND a fresh S0 paste read back (LIVE BEFORE COMMAND). It is U34 with
 the versions moved (it starts from 5.323 or 5.324 and refuses any other), two more checks before the build (the job
 holds `near_steps`, the judge holds `day_move`), and in place of "the card with nothing typed" one line for each saved
 plan as the job reads it now: its state, the ordinary day of its asset, the close from which each later step is NEAR,
@@ -990,4 +990,104 @@ its database and one plan saved there as the page saves it (the default numbers)
   exit 0, `Already up to date.`, and `the job would tell now: NEAR STEP 2`.
 - From 5.322 at `6a7c01b`: exit 1 after the line `running app 5.322 ...`; nothing pulled, built or started.
 NOT tried: a real Docker build, a real restart, Postgres. The block sends nothing, so no message was seen in it.
+
+## HIS WORD FOR 5.324, THE MERGE, AND THE S0 BEFORE THE UPDATE (1 and 2 Jan 2027; filed 2027-01-02 09:31 UTC)
+
+- 1 Jan 2027, 23:32:58 UTC, his whole message: "Merge 256".
+- Pull request 256, head `10d872b`: the two GitHub checks named `test` ended `success` at 23:36:39 and 23:40:41 UTC. Marked
+  ready and merged at 23:41:09 UTC as `47ba61d` (parents `088c1c6` and `10d872b`). The merged tree equals the tested tree
+  (`0a7aa11191ec`); `app/version.py` there reads 5.324.
+- Block S0 was handed at once, word for word from `docs/START_HERE.md` section 6. He pasted it the next morning.
+- Before U35 was handed it was run once more on the stand-in, 2 Jan 09:12 UTC, from 5.323 at `0bedc92` up to the MERGED
+  commit `47ba61d`: exit 0, 58 lines, `app 5.324  sweeper 5.324  head 47ba61d`, rules `ip-v4 cede81b31f0b`, Traceback 0
+  and 0. The block names no commit, and the one in this document equals the one that was run. NOT tried: a real Docker
+  build, a real restart, Postgres.
+
+## HIS S0 PASTE (box clock 2027-01-02 09:11:19 UTC) — WORD FOR WORD, followed by "Done sir?"
+
+```
+== S0: the live state a new window starts from (READ-ONLY) ==
+box clock 2027-01-02 09:11:19 UTC
+branch claude/quirky-davinci-8wvfxd  head 0bedc92
+app 5.323  sweeper 5.323
+-- 1 the containers --
+app  Up 11 hours (healthy)
+cryptohunter  Up 2 days
+db  Up 2 days (healthy)
+redis  Up 2 days
+stockhunter  Up 2 days
+sweeper  Up 11 hours
+-- 2 the platform's watchers that are not GREEN --
+shared_signal_ids · AMBER · 01-02 09:10 UTC · last 7 days: 6 sender id(s) named more than one signal, each kept as its own row (identity-v1: one signal = arm + id + symbol) · e.g. PB-SELL-20261228194500, PB-SELL-20261230143000, SS-SELL-2026122810
+candle_freshness · RED · 01-02 09:10 UTC · no 15m candles: AAPL 5h, ANT 5h, AUDUSD 5h, DXY 5h, EURGBP 5h, EURJPY 5h, EURUSD 5h, GBPJPY 5h · retired: US10Y (retired 2026-08-27 20:58 UTC)
+mt5_outside_witness · RED · 01-02 09:10 UTC · DIFFERENCES FOUND — MT5 52834417: DIFFERENCES FOUND — DIFFERENCES FOUND: 3 of 310 series differ · 310 series (307 MATCH, 3 DIFFERENCES, 0 NOT COMPARED), 266615 bars compared, 266612 identical, MISSING
+watcher rows: 20   GREEN 17   newest run 01-02 09:10 UTC
+-- 3 the newest three comparisons of MT5 against the platform --
+received (UTC) | login | series | differ | compared | missing | extra | different | shifted | clock
+01-02 02:26 | 52834417 | 310 | 3 | 266615 | 0 | 0 | 3 | 0 | AGREE
+01-01 02:19 | 52834417 | 310 | 3 | 266772 | 0 | 0 | 3 | 0 | AGREE
+12-31 02:21 | 52834417 | 310 | 3 | 264456 | 0 | 0 | 3 | 0 | AGREE
+-- 4 the nightly backup and its off-server receipt --
+last backup: file brotherbot-20270101-2222.dump  bytes 1439223893  ok True  finished 2027-01-01T22:43:54Z  reason
+off-server receipt: file brotherbot-20270101-2222.dump  host VMI3230873  at 2027-01-01T23:20:24Z
+  the receipt names the last backup: True   same sha256: True
+-- 5 the last 24 hours --
+Traceback lines: app 0  sweeper 0
+disk: 105G free of 193G, 46% used
+== S0 done == Done sir?
+```
+
+Read back to him: branch right, head `0bedc92`, app and sweeper 5.323, six containers Up (app and sweeper 11 hours:
+since U34); the same three watchers as on 1 Jan are not GREEN (`shared_signal_ids` AMBER; `candle_freshness` RED, eight
+symbols named before the line is cut at 300 characters, cause NOT KNOWN; `mt5_outside_witness` RED, 3 of 310); the
+backup of 1 Jan ok with an off-server receipt of the same sha256; Traceback 0 and 0; 105G free. His question "Done sir?"
+was answered "Not done yet": the box still ran 5.323. Block U35 was handed between this paste and the next.
+
+## HIS U35 PASTE — WORD FOR WORD (the lines above "app 5.324" were not pasted), followed by "if done then good job."
+
+His message arrived 2 Jan 2027 09:29:57 UTC. The block's own clock line, the line `running app ...`, the pull and the
+build output were NOT pasted (he was asked for the part from `app 5.324` down), so the minute of the restart is NOT
+KNOWN from the paste.
+
+```
+app 5.324  sweeper 5.324  head 47ba61d
+-- 1 the containers --
+app  Up 4 minutes (healthy)
+cryptohunter  Up 2 days
+db  Up 2 days (healthy)
+redis  Up 2 days
+stockhunter  Up 2 days
+sweeper  Up 4 minutes
+-- 2 the Investment Plan: its tables, what it reads on this box, the card with nothing typed, the job of the sweeper (READ-ONLY) --
+  tables: 2 of 2 | ip_plan_revisions ip_plans
+  rules: ip-v4 cede81b31f0b (ip-v4 = the rules with the ordinary day)
+  rows: plans 1 | revisions 2 (an update writes none; rows appear only when a plan is saved on the page)
+  Trading Terminal switches, not changed by an update: trading_terminal ON | trading_terminal_execution ON
+  CRYPTO: 105 assets listed (the list stops at 400) | read BTCUSDT from binance | grade GOOD | not GOOD: none | independent 30-day windows: 114 JUDGEABLE
+  STOCK: 400 assets listed (the list stops at 400) | read AAPL from alpaca | grade THIN | not GOOD: Last closed daily bar = THIN | independent 30-day windows: 65 EARLY
+  MT5: 32 assets listed (the list stops at 400) | read AAPL from mt5:52834417 | grade THIN | not GOOD: Stored daily history = THIN; Liquidity (median money a day, newest 30 bars) = NOT MEASURED | independent 30-day windows: 14 LUCK
+  the saved plans as the job reads them now (at most 5; worked out here, NOTHING is sent):
+    plan 1 | user 4 | CRYPTO BTCUSDT | reads OPEN  | steps reached 1 of 3 | last counted close: 47381.01 on 2027-01-01 | ordinary day: 1.33 % | step 2 at 43175.603: NEAR from a daily close at or under 43751.854 | step 3 at 36968.256: NEAR from a daily close at or under 37461.66 | the job would tell now: nothing near
+  the message when a saved plan turns: the job is in this build, at most every 30 minutes | it is NOT run by this block | rows of kind STATE (one per message): 0 | of kind NEAR (one per message near a buying step): 0 | card messages (SEND): 1 | users with a verified bot of their own: 1 | the switch investment_plan is in the list
+  without a login (302 or 303 = sent to the login page; 404 = the route is not there; /readyz 200 = the app says it is ready): /investment 302 | /crypto-hunter/investment 302 | /trading-terminal 302 | /readyz 200
+  packages of this build against requirements.lock: 40 of 40 equal | none differs | running: fastapi 0.170.7 starlette 1.11.2
+Traceback lines since the restart: app 0  sweeper 0
+disk: 104G free of 193G, 47% used
+the sweeper's own build has the job: yes, every 30 minutes, with the near message
+== U35 done == if done then good job.
+```
+
+Read back:
+- app and sweeper 5.324 at `47ba61d`, both Up 4 minutes, the other four containers untouched; tables 2 of 2; rules
+  `ip-v4 cede81b31f0b`; 40 of 40 packages equal; Traceback 0 and 0; the sweeper's own build has the job with the near
+  message. Every line is as the hand-over said it would be.
+- The two Trading Terminal switches read ON and ON, as in his U33 and U34 pastes: not changed by the update.
+- `plans 1 | revisions 2`: his plan of 1 Jan, its first revision and the row of the card that was skipped. `card
+  messages (SEND): 1` counts that row; it is NOT a message that was sent.
+- His plan as the job reads it: OPEN, steps reached 1 of 3, last counted close 47381.01 on 2027-01-01, ordinary day
+  1.33 %, NEAR STEP 2 from a daily close at or under 43751.854, NEAR STEP 3 from 37461.66, "nothing near". Worked out
+  by the block; nothing was sent.
+- `users with a verified bot of their own: 1`: the same count as in block T1, where it was user 3 and not the plan's
+  owner. Whose it is today is not printed by U35: NOT KNOWN from this paste.
+- NOT SEEN: a run of the job in the sweeper's log; a row of kind NEAR or STATE (0 and 0); a message in his Telegram.
 
