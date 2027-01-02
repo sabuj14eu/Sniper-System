@@ -1,6 +1,46 @@
+## 5.328 — PROVING GROUND: the lane record read a second time, as the stricter resolver scored it; a 0-point bar states no cost (2 Jan 2027)
+
+**Written on 2 Jan 2027: NOT merged (his word "merge" is owed), NOT on the box (block U39, `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`, tried on the stand-in). Full suite, one process, Python 3.12 with exactly the locked packages, Saturday 2 Jan 2027, 20:13 to 20:26 UTC: 4280 passed, 0 failed, 50 skipped (TA-Lib, which the Linux check runs).**
+
+**Why.** His U38 paste (5.327 on the box) showed two things. (1) `lane rows of the v2 engines, NOT read by this rule:
+144665 | the setting that records them: on` — a whole record `/proving` did not read. (2) scalp-v1 XRP read "cost
+0.000R of 2023" while its newest bar said 21 points. And reading the code for (1) showed a third: the results
+`/proving` judged were those of lane-resolve-v1, which counts a target hit on the bar that fills the limit; the
+check of 2 Dec 2026 measured that (1,830 of 16,252 wins on the fill bar, 993 shown false by the minute bars) and a
+second resolver has scored every row since, in columns of its own. The numbers of the U38 paste are therefore the
+FLATTERING reading. This is part (a2) of step 2 in `docs/AUTONOMOUS_SYSTEM_PLAN.md`, on his standing word ("What you
+think better for signalmash do that please").
+
+**What changed.**
+- `app/services/proving.py`, **rule `proving-v3`**. Two sources now, each unit on its own, the stricter one first:
+  `paper-lane-r2` — EVERY lane engine (v1 and v2) as lane-resolve-v2 scored it (`outcome_v2`, `outcome_r_v2`);
+  `paper-lane` — the v1 engines as lane-resolve-v1 scored them, as before. Same plan definition, same cost.
+  Where the second resolver's columns are not in the database the second source is empty, never a fault.
+- **A bar that says 0 points states no cost.** Such a plan is left out of the unit's median, and a unit needs 20
+  plans whose bar states a spread; under that the cost is NOT KNOWN and the review refuses. (`proving-v2` put the
+  zeros into the median: 35 units on the box read a cost of 0.)
+- A source that cannot be read costs itself only: the other is still measured and stored, and the pass says which
+  one failed.
+- `/proving`: each unit says which reading it is; the page says to judge by the second.
+- `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`: his U38 paste read back; block U39, which prints both readings and the
+  ten largest units side by side.
+
+**Schema: no change.** The rows of `proving-v1` and `proving-v2` (129 each on the box) stay stored and are shown
+nowhere. Nothing is deleted. `lane_observations` is read, never written.
+
+**What it is NOT.** Unchanged: no unit is eligible to trade; nothing that plans, gates or sends reads the module.
+
+**Known and not fixed.** Commission is not in the data. LTC on the box reads a spread of 2.81 % of its price (cost
+4.65R): real or a wrong point size, NOT KNOWN. The second reading of an old row was made on the candles held the day
+it was read, which need not be those the first reading saw (`collector_v2`, its own text). His decision, unchanged:
+the worst-fall limit of 20R in 200 plans. What the second reading says on the box: NOT SEEN until U39.
+
+**Tests.** `tests/test_proving_5326.py` (18; two new: a 0-point bar is left out of the median; the second reading is
+a record of its own, comes first, is empty without its columns, and a failing source costs itself only).
+
 ## 5.327 — PROVING GROUND, a fault of 5.326 fixed: the cost was read in the wrong unit (2 Jan 2027)
 
-**Written on 2 Jan 2027: merged on his word of that day ("Please fix all then give final command for box sir after Merge"), NOT on the box (block U38, `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`, tried on the stand-in). Full suite, one process, Python 3.12 with exactly the locked packages (in the sandbox, not in the image), on the tree of this release before the lines that state this count were written: 4278 passed, 0 failed, 50 skipped, 19:28 to 19:40 UTC.**
+**ON THE BOX since 2 Jan 2027 (his U38 paste; merged `1eab656` on his word "Please fix all then give final command for box sir after Merge"; this line read "NOT on the box" until 5.328). Full suite, one process, Python 3.12 with exactly the locked packages (in the sandbox, not in the image), on the tree of this release before the lines that state this count were written: 4278 passed, 0 failed, 50 skipped, 19:28 to 19:40 UTC.**
 
 **What was wrong.** 5.326 took the lane row's `spread` column as a price and divided it by the stop. On the box it is
 MT5 POINTS (the bar's spread, as the reporter stores it on the candle since v4.11; 5.151 had already written "spreads
