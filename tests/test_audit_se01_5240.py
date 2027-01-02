@@ -34,8 +34,9 @@ import pytest
 @pytest.fixture(scope="module", autouse=True)
 def _leave_no_trace(client):
     """After this file: its GOLD candles, its SE01 signals, their events and its decision records are gone, so the
-    tests that run after it see the database the suite had before."""
+    tests that run after it see the database the suite had before. And no module still holds this file's clock."""
     yield
+    assert not _holders(_fixed_now), "a module kept the fixed clock of this file: every later test would read a Wednesday"
     from app.database import SessionLocal
     from app.models.trading import Candle, DecisionRecord, Signal, SignalEvent
 
@@ -57,21 +58,32 @@ SATURDAY = datetime(2026, 12, 19, 10, 7, 30, tzinfo=timezone.utc)
 _NOW = {"t": WEDNESDAY}
 
 
+def _fixed_now():
+    return _NOW["t"]
+
+
+def _holders(clock) -> list:
+    """The loaded modules of the app (and this file) whose `utcnow` is `clock`."""
+    import sys
+
+    return [m for name, m in list(sys.modules.items()) if (name.startswith("app.") or name == __name__) and getattr(m, "utcnow", None) is clock]
+
+
 @pytest.fixture(autouse=True)
 def _one_clock(client, monkeypatch):
     """Every clock the plan's path reads says `_NOW["t"]`: `utcnow` wherever a loaded module of the app (or this file)
-    holds it, and `datetime.now` inside `market_time`. A test moves the day with `monkeypatch.setitem(_NOW, "t", ...)`."""
-    import sys
-
+    holds it, and `datetime.now` inside `market_time`. A test moves the day with `monkeypatch.setitem(_NOW, "t", ...)`.
+    AFTER the test the clock is taken back from EVERY module that holds it — also from one that was imported for the
+    first time during the test and so took the fixed clock as its own (that left eight later tests of the suite on a
+    Wednesday of December when this fixture was first written)."""
     from app.models import user as users
     from app.services import market_time
 
-    real, held = users.utcnow, 0
-    for name, mod in list(sys.modules.items()):
-        if (name.startswith("app.") or name == __name__) and getattr(mod, "utcnow", None) is real:
-            monkeypatch.setattr(mod, "utcnow", lambda: _NOW["t"])
-            held += 1
-    assert held >= 4, "the planner, the scanner, the model and this file hold the clock"
+    real = users.utcnow
+    held = _holders(real)
+    assert len(held) >= 4, "the planner, the scanner, the model and this file hold the clock"
+    for m in held:
+        m.utcnow = _fixed_now
 
     class Fixed(datetime):
         @classmethod
@@ -80,6 +92,9 @@ def _one_clock(client, monkeypatch):
 
     monkeypatch.setattr(market_time, "datetime", Fixed)
     monkeypatch.setitem(_NOW, "t", WEDNESDAY)
+    yield
+    for m in _holders(_fixed_now):
+        m.utcnow = real
 
 
 def _db():
