@@ -1110,3 +1110,75 @@ What was done and what was found: `docs/CHANGELOG.md`, in the entry of 5.324 ("T
 guesses, answered from runs: the yearly market close is not the cause; and the 50 do not split into 45 for numpy and
 5 for TA-Lib — all 50 need TA-Lib, 45 of them stop one line earlier at numpy, which TA-Lib needs.
 
+## HIS LOGIN GETS A TELEGRAM BOT FROM INSIDE: BLOCKS T2 AND T3, HIS PASTES, HIS TEST MESSAGE (2 Jan 2027; filed 2027-01-02 13:04 UTC)
+
+Before it, at 11:55:45 UTC, pull request 258 (the tests and checks above) was merged on his word "Merge aannd give
+update command sir. thanks for fix error" as `5241eab`, all four checks green. No update block was handed: nothing the
+running services load had changed, and the box ran 5.324.
+
+Then he pasted the page `/telegram` of his login ("Stored now: no token stored · no chat ID") and wrote, word for word:
+"i forget id and token so give me command if need to save again sir. if not use old system can take from inside."
+Read as his order to take the connection the server already holds (his word of 23 Dec 2026 for the RED alerts: "you
+can take telegram env and can read automatic"). No token and no chat id was asked for, typed or printed.
+
+### Block T2 — Linux box, READ-ONLY (tried on the stand-in in eight states: no row changed, no secret printed)
+
+```bash
+cd /srv/brotherbot && echo "== T2: what Telegram connection the system holds inside (READ-ONLY: it saves nothing, sends nothing, restarts nothing; no token, no chat id and no e-mail is printed) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)" ; docker compose exec -T app python -c $'import re\nfrom sqlalchemy import text\nfrom app.config import get_settings\nfrom app.database import SessionLocal\nfrom app.models.platform import TelegramSettings\nfrom app.models.user import User\nfrom app.security import decrypt_secret\nfrom app.services.notify import clean_token, token_problem\nfrom app.services.watcher_alerts import operator_channel\nfrom investplan.models import IpPlan\ndb = SessionLocal()\ntry:\n    if db.get_bind().dialect.name == "postgresql":\n        db.execute(text("SET TRANSACTION READ ONLY"))\n    cfg = get_settings()\n    def has(v):\n        return "set" if (v or "").strip() else "EMPTY"\n    def kind(chat):\n        return "a group or a channel" if chat.startswith("-") else ("a public name" if chat.startswith("@") else "one person\'s chat")\n    print("-- 1 what the server itself holds (names only: no token and no chat id is printed) --")\n    print("  BB_ALERT_TELEGRAM_BOT_TOKEN:", has(cfg.alert_telegram_bot_token), "| BB_ALERT_TELEGRAM_CHAT_ID:", has(cfg.alert_telegram_chat_id),\n          "| BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN:", has(cfg.stockhunter_telegram_bot_token), "| BB_STOCKHUNTER_TELEGRAM_CHAT_ID:", has(cfg.stockhunter_telegram_chat_id),\n          "| taking Stock Hunter\'s pair when the first is empty:", "on" if cfg.alert_telegram_inherit else "OFF")\n    ch = operator_channel()\n    good = False\n    if ch is None:\n        print("  the server\'s channel: NONE (no complete pair of token and chat id)")\n    else:\n        tok, chat = clean_token(ch.token), "".join(ch.chat.split())\n        t_ok = token_problem(tok) is None\n        c_ok = bool(re.match(r"^(-?\\d{3,20}|@[A-Za-z0-9_]{4,64})$", chat))\n        good = t_ok and c_ok\n        print("  the server\'s channel:", ch.source, "| the token has the shape of a bot token:", "yes" if t_ok else "NO",\n              "| the chat id has the shape the page accepts:", "yes" if c_ok else "NO", "| that chat is:", kind(chat) if c_ok else "NOT KNOWN")\n    print("-- 2 the logins: every admin, every owner of a saved plan, every login with a stored token (at most 20; no e-mail is printed) --")\n    owners = {r[0] for r in db.query(IpPlan.user_id).distinct().all()}\n    stored = {t.user_id: t for t in db.query(TelegramSettings).all()}\n    ids = sorted({u.id for u in db.query(User).filter(User.role.in_(["admin", "superadmin"])).all()} | owners | {i for i, t in stored.items() if t.bot_token_enc})[:20]\n    can = []\n    for uid in ids:\n        u, t = db.get(User, uid), stored.get(uid)\n        if u is None:\n            print("  user", uid, "| NO SUCH USER")\n            continue\n        same_bot = same_chat = "-"\n        if t is not None and t.bot_token_enc:\n            try:\n                mine = decrypt_secret(t.bot_token_enc)\n                same_bot = "-" if ch is None else ("yes" if mine == clean_token(ch.token) else "no")\n            except Exception:\n                same_bot = "the stored token CANNOT BE READ"\n            same_chat = "-" if ch is None else ("yes" if "".join((t.chat_id or "").split()) == "".join(ch.chat.split()) else "no")\n        empty = t is None or not t.bot_token_enc\n        if empty and u.has_access and uid in owners:\n            can.append(uid)\n        print("  user", uid, "(" + u.role + ")", "| access:", "yes" if u.has_access else "NO", "| owner of a saved plan:", "YES" if uid in owners else "no",\n              "| token stored:", "NO" if empty else "yes", "| chat id stored:", "yes" if (t is not None and t.chat_id) else "NO",\n              "| verified:", "yes" if (t is not None and t.verified) else "NO", "| same bot as the server\'s channel:", same_bot, "| same chat:", same_chat)\n    print("-- 3 what a second block could do (this one does nothing) --")\n    if not good:\n        print("  NOTHING to take from inside: the server holds no usable channel. Then the token comes from @BotFather and the chat id from @userinfobot, typed on /telegram.")\n    elif not can:\n        print("  the server has a usable channel, but no owner of a saved plan is without a token: nothing to copy")\n    else:\n        print("  the server\'s channel can be stored under user", ", ".join(str(i) for i in can), "(encrypted, NOT verified); after that Send test message on /telegram decides")\nfinally:\n    db.rollback()\n    db.close()' < /dev/null 2>&1 | cut -c1-420 | tail -n 40 ; echo "== T2 done =="
+```
+
+### His T2 paste, word for word
+
+```
+== T2: what Telegram connection the system holds inside (READ-ONLY: it saves nothing, sends nothing, restarts nothing; no token, no chat id and no e-mail is printed) ==
+box clock 2027-01-02 12:40:47 UTC
+app 5.324
+-- 1 what the server itself holds (names only: no token and no chat id is printed) --
+  BB_ALERT_TELEGRAM_BOT_TOKEN: EMPTY | BB_ALERT_TELEGRAM_CHAT_ID: EMPTY | BB_STOCKHUNTER_TELEGRAM_BOT_TOKEN: set | BB_STOCKHUNTER_TELEGRAM_CHAT_ID: set | taking Stock Hunter's pair when the first is empty: on
+  the server's channel: BB_STOCKHUNTER_TELEGRAM_* (the same chat as Stock Hunter) | the token has the shape of a bot token: yes | the chat id has the shape the page accepts: yes | that chat is: one person's chat
+-- 2 the logins: every admin, every owner of a saved plan, every login with a stored token (at most 20; no e-mail is printed) --
+  user 1 (superadmin) | access: NO | owner of a saved plan: no | token stored: NO | chat id stored: NO | verified: NO | same bot as the server's channel: - | same chat: -
+  user 3 (user) | access: yes | owner of a saved plan: no | token stored: yes | chat id stored: yes | verified: yes | same bot as the server's channel: no | same chat: no
+  user 4 (superadmin) | access: yes | owner of a saved plan: YES | token stored: NO | chat id stored: NO | verified: NO | same bot as the server's channel: - | same chat: -
+-- 3 what a second block could do (this one does nothing) --
+  the server's channel can be stored under user 4 (encrypted, NOT verified); after that Send test message on /telegram decides
+== T2 done ==
+```
+
+Read back: the server holds ONE usable pair, Stock Hunter's, and that chat is one person's chat. User 4 (his login,
+the owner of plan 1) has a settings row with nothing in it. User 3 has a bot of its own: another bot, another chat.
+
+### Block T3 — Linux box, WRITES one settings row of user 4 and one audit row (tried on the stand-in in twelve states)
+
+It refuses, changing nothing, when: the server holds no complete pair · a shape is wrong · user 4 is missing, not an
+admin, without access or owns no saved plan · a token or a chat id is ALREADY stored (a second run is refused). It
+stores the token encrypted and leaves `verified` false: only Telegram's answer to Send test message sets it.
+
+```bash
+cd /srv/brotherbot && echo "== T3: store the Telegram channel the server already holds under login 4 (WRITES one settings row of user 4 and one audit row; sends nothing, restarts nothing, replaces no stored connection; no token, no chat id and no e-mail is printed) ==" ; date -u +'box clock %Y-%m-%d %H:%M:%S UTC' ; echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null 2>&1 | cut -c1-60)" ; docker compose exec -T app python -c $'import re\nfrom app.database import SessionLocal\nfrom app.models.platform import TelegramSettings\nfrom app.models.user import AuditLog, User\nfrom app.security import decrypt_secret, encrypt_secret\nfrom app.services.audit import audit\nfrom app.services.notify import clean_token, token_problem\nfrom app.services.watcher_alerts import operator_channel\nfrom investplan.models import IpPlan\nLOGIN = 4\ndb = SessionLocal()\ntry:\n    ch = operator_channel()\n    u = db.get(User, LOGIN)\n    t = db.query(TelegramSettings).filter_by(user_id=LOGIN).first()\n    tok = "" if ch is None else clean_token(ch.token)\n    chat = "" if ch is None else "".join(ch.chat.split())\n    why = None\n    if ch is None:\n        why = "the server holds no complete pair of token and chat id"\n    elif token_problem(tok) is not None or not re.match(r"^(-?\\d{3,20}|@[A-Za-z0-9_]{4,64})$", chat):\n        why = "the server\'s token or chat id does not have the shape the page accepts"\n    elif u is None:\n        why = "there is no user " + str(LOGIN)\n    elif u.role not in ("admin", "superadmin") or not u.has_access:\n        why = "user " + str(LOGIN) + " is not an admin with access (role " + u.role + ")"\n    elif db.query(IpPlan).filter(IpPlan.user_id == LOGIN).count() == 0:\n        why = "user " + str(LOGIN) + " owns no saved plan: this is not the login that was seen"\n    elif t is not None and (t.bot_token_enc or t.chat_id):\n        why = "a token or a chat id is ALREADY stored under user " + str(LOGIN) + ": a stored connection is never replaced by this block"\n    if why:\n        print("  REFUSED, nothing is changed:", why)\n    else:\n        made = t is None\n        if made:\n            t = TelegramSettings(user_id=LOGIN)\n            db.add(t)\n        t.bot_token_enc = encrypt_secret(tok)\n        t.chat_id = chat\n        t.verified = False\n        u.telegram_connected = False\n        audit(db, "setting_change", "telegram settings: the channel the server holds (" + ch.source + ") was stored under this login by box block T3, on the owner\'s word of 2 Jan 2027; not verified",\n              user_id=LOGIN, actor="box:T3", commit=False)\n        db.commit()\n        print("  STORED under user", LOGIN, "| the settings row was", "made new" if made else "there and is filled", "| source:", ch.source)\n    db.expire_all()\n    t = db.query(TelegramSettings).filter_by(user_id=LOGIN).first()\n    back = "-"\n    if t is not None and t.bot_token_enc:\n        try:\n            back = "yes" if decrypt_secret(t.bot_token_enc) == tok and tok else "NO"\n        except Exception:\n            back = "CANNOT BE READ"\n    a = db.query(AuditLog).filter(AuditLog.user_id == LOGIN, AuditLog.action == "setting_change").order_by(AuditLog.id.desc()).first()\n    print("  read back: user", LOGIN, "| token stored:", "yes" if (t is not None and t.bot_token_enc) else "NO", "| it reads back as the server\'s token:", back,\n          "| chat id stored:", "yes" if (t is not None and t.chat_id) else "NO", "| it is the server\'s chat:", "-" if (t is None or not t.chat_id or not chat) else ("yes" if t.chat_id == chat else "NO"),\n          "| verified:", "-" if t is None else ("yes" if t.verified else "NO (Send test message on /telegram decides)"))\n    print("  newest audit row of this login for a setting:", "NONE" if a is None else ("#" + str(a.id) + " by " + str(a.actor) + ": " + (a.detail or "")[:150]))\nfinally:\n    db.rollback()\n    db.close()' < /dev/null 2>&1 | cut -c1-420 | tail -n 20 ; echo "== T3 done =="
+```
+
+### His T3 paste, word for word
+
+```
+== T3: store the Telegram channel the server already holds under login 4 (WRITES one settings row of user 4 and one audit row; sends nothing, restarts nothing, replaces no stored connection; no token, no chat id and no e-mail is printed) ==
+box clock 2027-01-02 12:46:13 UTC
+app 5.324
+  STORED under user 4 | the settings row was there and is filled | source: BB_STOCKHUNTER_TELEGRAM_* (the same chat as Stock Hunter)
+  read back: user 4 | token stored: yes | it reads back as the server's token: yes | chat id stored: yes | it is the server's chat: yes | verified: NO (Send test message on /telegram decides)
+  newest audit row of this login for a setting: #628 by box:T3: telegram settings: the channel the server holds (BB_STOCKHUNTER_TELEGRAM_* (the same chat as Stock Hunter)) was stored under this login by box block T
+== T3 done ==
+```
+
+### After it
+
+He pressed Send test message on `/telegram` and pasted what arrived, word for word: "✅ SignalMesh connected. This is
+the test message you asked for — nothing else to do". That is the text of `TG_TEST_TEXT` (`app/routers/accounts.py`).
+- SEEN: the server's channel stored under user 4 (audit row #628, actor `box:T3`); the test message in his Telegram
+  (his paste). The messages of a plan will arrive in the same chat as Stock Hunter's.
+- From the code, NOT SEEN on the box: the row now reads `verified` (the page sets it from Telegram's answer); the RED
+  alerts (5.294) now go through the bot under this admin login instead of the server's channel: the same bot, the
+  same chat, and an episode already told is not told again (`_told_ids` is per episode).
+- NOT SEEN: a message of a plan in his Telegram; a run of the job in the sweeper's log; a row of kind NEAR or STATE.
+- The card of plan 1 that was skipped on 1 Jan is not sent again by itself ("skipped" ends it, `docs/INVESTMENT_PLAN.md`
+  section 9); the button on the saved plan sends it.

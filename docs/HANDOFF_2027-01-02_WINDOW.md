@@ -13,8 +13,8 @@ read-only block S0 (`docs/START_HERE.md` section 6) and read the paste back.
   plan to its owner's own Telegram (5.322), a card from default numbers and one message when a plan turns DUE, TARGET
   REACHED or PROVEN WRONG (5.323), one message when the price comes near a buying step while the plan still stands
   (5.324). All of it: `docs/INVESTMENT_PLAN.md`. It sends no order.
-- **His click owed:** the login he saves plans with (user 4) had NO bot stored on 1 Jan (block T1). Until he saves one
-  on `/telegram` and presses Send test message, every message of a plan is skipped. Never ask for the token in chat.
+- **His login (user 4) has a Telegram bot since 2 Jan 12:46 UTC:** the channel the server holds, stored by block T3
+  (audit #628); its test message arrived (his paste). Never ask for a token in chat.
 - **NOT SEEN:** a message of a plan in his Telegram; a run of the job in the sweeper's log; a row of kind NEAR.
 - **Not GREEN at S0 of 2 Jan 09:11 UTC:** `candle_freshness` RED (eight symbols, cause NOT KNOWN), `mt5_outside_witness`
   RED (3 of 310 series), `shared_signal_ids` AMBER. The backup of 1 Jan: ok, with its off-server copy.
@@ -136,7 +136,7 @@ the entry of 5.324.
 
 ## 3. What this window leaves open
 
-- His click on `/telegram` (section 0). After it, the button "Send the card" on the saved plan sends the card.
+- The card of plan 1 was skipped on 1 Jan and is not re-sent by itself: the button "Send the card" on the saved plan sends it.
 - Open on his word only: the page `/investment` for standard users; deeper stock and MetaTrader history (both read
   THIN); block D1, never pasted.
 - NOT guarded, said in `docs/INVESTMENT_PLAN.md` sections 9 and 10: two sweepers on one database could both send.
