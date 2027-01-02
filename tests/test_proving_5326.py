@@ -295,12 +295,14 @@ def test_the_pass_moves_states_and_writes_each_move_once(client):
         _wipe(db, syms)
         _plans(db, "auto-v1", "PRVB", _cycle(GOOD, 150))                 # passes
         _plans(db, "scalp-v1", "PRVC", _cycle([-1.0, 1.0, -1.0], 150))   # fails
-        _plans(db, "swing-v2", "PRVD", [1.0] * 12)                       # a v2 engine, under 20
+        _plans(db, "swing-v1", "PRVD", [1.0] * 12)                       # under 20
+        _plans(db, "swing-v2", "PRVD", [1.0] * 30, start_entry=7000.0)   # a v2 engine: its results live elsewhere
         out = pv.run(db, NOW)
         assert out["units"] >= 3 and out["created"] >= 3
         units = {u.symbol: u for u in db.query(ProvingUnit).filter(ProvingUnit.symbol.in_(syms)).all()}
         assert units["PRVB"].state == pv.PASSED and units["PRVC"].state == pv.FAILED
-        assert units["PRVD"].state == pv.INSUFFICIENT and units["PRVD"].strategy == "swing-v2"
+        assert units["PRVD"].state == pv.INSUFFICIENT and units["PRVD"].strategy == "swing-v1" and units["PRVD"].n == 12
+        assert not [k for k in pv.paper_lane_series(db) if k[0].endswith("-v2")]      # the v2 engines are not read
         assert units["PRVB"].n == 150 and units["PRVB"].metrics["net"]["word"] == "POSITIVE" and units["PRVB"].reasons == []
         ids = [u.id for u in units.values()]
         ev = db.query(ProvingEvent).filter(ProvingEvent.unit_id.in_(ids)).all()
@@ -398,6 +400,30 @@ def test_the_page_says_where_each_unit_stands_and_that_none_may_trade(client, us
         # a pass that is three hours old is said, not shown as fresh
         assert pv.board(db, datetime.now(UTC) + timedelta(hours=4))["stale"] is True
         _wipe(db, ["PRVG", "PRVH"])
+
+
+def test_a_faulting_context_source_of_the_asset_reading_rolls_the_session_back():
+    """5.327, known since 5.325: on Postgres one failed statement refuses the whole transaction."""
+    from app.services import asset_reading as ar
+
+    class Db:
+        rolled = 0
+
+        def rollback(self):
+            self.rolled += 1
+
+    db = Db()
+
+    def boom():
+        raise RuntimeError("statement failed")
+
+    value, fault = ar._safe("positioning", boom, {}, db)
+    assert value == {} and "positioning unavailable (RuntimeError" in fault and db.rolled == 1
+    assert ar._safe("calendar", lambda: 7, None, db) == (7, "") and db.rolled == 1
+    assert ar._safe("old caller", boom, None)[1]                      # without a session it still says why
+    src = (ROOT / "app/services/asset_reading.py").read_text()
+    calls = [line for line in src.splitlines() if "= _safe(" in line]
+    assert len(calls) == 6 and src.count(", db)") >= 6
 
 
 # ── 6. the fence ──────────────────────────────────────────────────────────────────────────────

@@ -48,6 +48,9 @@ Exit gate: it runs on the box for a week with no fault, and its counts are read 
 high and low, ATR. Each engine writes its candidates with entry, stop and targets to the tape the lanes already
 keep, so step 1 judges it with no change. Each is ALSO replayed on stored bars through `services/backtest.py` and
 `services/factory.py` (entries at the next open, the newest 20 % spent once) before its forward record counts.
+(a2) The v2 lane engines as a SOURCE of their own in `proving.SOURCES`: their results are in `outcome_v2` /
+`outcome_r_v2` (lane-resolve-v2), and the setting that records them is off by default. Whether they record on the
+box: block U38 prints it.
 (b) The free flow sources, as stored, dated series with their own freshness: funding and open interest (Binance
 public), gold and silver ETF holdings (the issuers' own files), COT (here already). Context first; a filter only
 after (c).

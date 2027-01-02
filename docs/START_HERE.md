@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.327
-Last checked: 2027-01-02 18:54 UTC. Box 5.326 (U37, 2 Jan), its /proving costs WRONG. 5.327 fixes, NOT merged: U38. Plan: docs/AUTONOMOUS_SYSTEM_PLAN.md. FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2027-01-02_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
+Last checked: 2027-01-02 19:28 UTC. Box 5.326 (U37, 2 Jan), its /proving costs WRONG. 5.327 fixes, merged, NOT on the box: U38. Plan: docs/AUTONOMOUS_SYSTEM_PLAN.md. FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2027-01-02_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -59,7 +59,7 @@ and you correct this page in the same commit.
 7. **A secret in chat or in the repo.** Never: `.env`, tokens, passwords, API keys, the Windows box's address, the
    account registry. The only logins that may be written are 52834417 and 52901228.
 8. **A subset of the tests before a commit.** `rm -f .env test_brotherbot.db`, then the FULL `pytest -q`, one
-   process at a time, about 19 minutes here. Last count: 4277 passed, 50 skipped (TA-Lib, not installed), 0 failed (Sat 2 Jan 19:08 UTC, 13 min, 5.327). The 50 run in the check
+   process at a time, about 19 minutes here. Last count: 4278 passed, 50 skipped (TA-Lib, not installed), 0 failed (Sat 2 Jan 19:40 UTC, 12 min, 5.327). The 50 run in the check
    `reference`; in the first 90 minutes of a UTC day one fewer passes and one more is skipped. A lower
    count is a finding.
 9. **Half a release.** A release moves FIVE lines together: `app/version.py`, the heading in `docs/CHANGELOG.md`,

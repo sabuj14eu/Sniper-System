@@ -89,7 +89,10 @@ NOT_ELIGIBLE = ("paper lanes are never a gate authority (CLAUDE.md, EVIDENCE AUT
 
 # ── the sources: each hands over {(strategy, symbol): [(when, R, cost in R or None), …]} oldest first ──────────
 def paper_lane_series(db: Session, notes: dict | None = None) -> dict:
-    """The paper lanes, by PLANS — the same definition as `lane_cells.compute_plans`, for every lane engine.
+    """The paper lanes, by PLANS — the same definition and the same rows as `lane_cells.compute_plans`: the v1
+    engines, read by lane-resolve-v1. The v2 engines keep their results in other columns (`outcome_v2`,
+    lane-resolve-v2) and are NOT read here: they are a source of their own, not built yet (5.326 said "the v1
+    and the v2 engines"; that was false, and on the box all 51,006 plans were v1).
 
     The cost of a plan: the candle's spread at the plan's first bar (MT5 points) x the point size / the stop
     distance. The lane row's own `spread` column is NOT read: it holds points from a candle or a price from a
@@ -99,9 +102,11 @@ def paper_lane_series(db: Session, notes: dict | None = None) -> dict:
 
     from app.models.trading import Candle as C, LaneObservation as L
     from app.services.lane_cells import FILLED
+    from app.services.lane_words import V2_LANE_ENGINES
     from app.services.macro_reactions import point_size
 
-    filled = (L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED), L.outcome_r.isnot(None))
+    filled = (L.engine.notin_(V2_LANE_ENGINES), L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED),
+              L.outcome_r.isnot(None))
     plan = (db.query(L.engine.label("engine"), L.symbol.label("symbol"), L.structure.label("structure"),
                      L.decision.label("decision"), L.entry.label("entry"), func.min(L.bar_ts).label("first_ts"))
             .filter(*filled).group_by(L.engine, L.symbol, L.structure, L.decision, L.entry).subquery())
@@ -126,7 +131,7 @@ def paper_lane_series(db: Session, notes: dict | None = None) -> dict:
 
 
 SOURCES = {"paper-lane": {"series": paper_lane_series, "unit": "plans",
-                          "what": "the platform's own paper lanes (lane_observations, lane-resolve-v1), one result "
+                          "what": "the platform's own paper lanes of the v1 engines (lane_observations, lane-resolve-v1), one result "
                                   "per plan; R without costs, so the spread of the plan's own bar (MT5 points x "
                                   "the broker's point size) is taken off here. Commission is not in the data"}}
 

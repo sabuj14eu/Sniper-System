@@ -1,6 +1,6 @@
 ## 5.327 — PROVING GROUND, a fault of 5.326 fixed: the cost was read in the wrong unit (2 Jan 2027)
 
-**Written on 2 Jan 2027: NOT merged (no word from him for this fix yet), NOT on the box (block U38, `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`, tried on the stand-in, not handed). Full suite, one process, Python 3.12 with exactly the locked packages (in the sandbox, not in the image), on the tree of this release before the lines that state this count were written: 4277 passed, 0 failed, 50 skipped, 18:55 to 19:08 UTC.**
+**Written on 2 Jan 2027: merged on his word of that day ("Please fix all then give final command for box sir after Merge"), NOT on the box (block U38, `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`, tried on the stand-in). Full suite, one process, Python 3.12 with exactly the locked packages (in the sandbox, not in the image), on the tree of this release before the lines that state this count were written: 4278 passed, 0 failed, 50 skipped, 19:28 to 19:40 UTC.**
 
 **What was wrong.** 5.326 took the lane row's `spread` column as a price and divided it by the stop. On the box it is
 MT5 POINTS (the bar's spread, as the reporter stores it on the candle since v4.11; 5.151 had already written "spreads
@@ -21,6 +21,12 @@ no plan, gate or order reads the table.
   where the broker shows no spread the cost is a commission, and commission is not in the data.
 - `/proving` says under its rules that every net number is BEFORE commission, and shows only the units and the
   changes of state of the current rule.
+- **A false sentence of 5.326 corrected:** it said the record was read "for the v1 and the v2 engines". Only the
+  v1 engines are read (lane-resolve-v1); the v2 engines keep their results in other columns. The source now leaves
+  them out by name, and they are written into the plan as a source of their own, not built. On the box all 51,006
+  plans were v1.
+- `app/services/asset_reading.py`, known since 5.325: a context source that faults now rolls the session back. On
+  Postgres one failed statement refused the whole transaction and took the later sources of the same page with it.
 - `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`: his U37 paste read back, block U38.
 
 **Schema: no change.** The 129 rows `proving-v1` stored on the box stay in `proving_units` (and their 129 events in
@@ -40,8 +46,9 @@ one MT5 stores for the bar, not the spread at the moment of the fill. The point 
 comes from the platform's precision table (named on the page, in the cell's title). The costs on the box: NOT SEEN
 until U38.
 
-**Tests.** `tests/test_proving_5326.py` (15; two new: the cost comes from the bar's points through the point size
-and never from the lane row's number; the first rule's rows stay stored and are shown nowhere).
+**Tests.** `tests/test_proving_5326.py` (16; three new: the cost comes from the bar's points through the point size
+and never from the lane row's number; the first rule's rows stay stored and are shown nowhere; a faulting context
+source rolls the session back).
 
 ## 5.326 — PROVING GROUND: each strategy's state from its own record, by itself; suspension and recovery by rule (2 Jan 2027)
 
@@ -66,7 +73,7 @@ as written; he wrote: "What you think better for signalmash do that please". Thi
   RECOVERY only by rule: 20 plans resolved after the suspension, their net mean above zero, the review passed again.
   Each change of state is a row of `proving_events` with the numbers it was decided on.
 - The record read: the paper lanes (`lane_observations`), by PLANS exactly as `lane_cells.compute_plans` counts them
-  (tested against it), for the v1 and the v2 engines. A new record is one function in `proving.SOURCES`.
+  (tested against it), for the v1 engines ("and the v2 engines" stood here until 5.327: false, see there). A new record is one function in `proving.SOURCES`.
 - `app/services/sweeper.py`: the pass, once an hour, on its own session.
 - `/proving` (NEW page, STRATEGY LAB menu): the counts by state, every unit of 20 plans or more with its numbers and
   the reasons it is not further, how many would pass by luck alone, every change of state. For an ADMINISTRATOR one

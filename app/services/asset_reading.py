@@ -246,12 +246,21 @@ def _news_context(news: dict | None) -> dict:
             "caution": (f"{cur} current news event(s); market direction UNKNOWN on every one") if cur else ""}
 
 
-def _safe(what: str, build, fallback):
-    """A context area that faults is UNKNOWN with its reason, and the reading still stands on its witnesses."""
+def _safe(what: str, build, fallback, db=None):
+    """A context area that faults is UNKNOWN with its reason, and the reading still stands on its witnesses.
+
+    5.327: the session is rolled back when `db` is given. On Postgres a statement that fails leaves the whole
+    transaction refused; without the rollback ONE broken source took every later source of the same request
+    down with it (known and written down in 5.325, fixed here)."""
     try:
         return build(), ""
     except Exception as exc:                        # noqa: BLE001 — said on the page, never drawn as calm
         log.exception("asset reading: %s unavailable", what)
+        if db is not None:
+            try:
+                db.rollback()
+            except Exception:                       # noqa: BLE001 — the reason below is still said
+                log.exception("asset reading: rollback after %s failed", what)
         return fallback, f"{what} unavailable ({type(exc).__name__}: {str(exc)[:100]})"
 
 
@@ -268,28 +277,28 @@ def readings(db: Session, now: datetime, engine: dict | None = None, news: dict 
             from app.services.macro_engine_snapshot import engine_context
 
             return engine_context(db)
-        engine, f = _safe("macro engine", _engine, None)
+        engine, f = _safe("macro engine", _engine, None, db)
         faults += [f] if f else []
-    cot, f = _safe("positioning", lambda: _cot_context(db, now), {})
+    cot, f = _safe("positioning", lambda: _cot_context(db, now), {}, db)
     faults += [f] if f else []
     (pressure, modules), f = _safe("market pressure", lambda: _pressure_context(db, [s["symbol"] for s in ASSETS]),
-                                   ({}, []))
+                                   ({}, []), db)
     faults += [f] if f else []
     cal, f = _safe("calendar", lambda: _calendar_context(db, now),
-                   {"state": UNKNOWN, "text": UNKNOWN, "caution": "the calendar could not be read", "hours": None})
+                   {"state": UNKNOWN, "text": UNKNOWN, "caution": "the calendar could not be read", "hours": None}, db)
     faults += [f] if f else []
     if news is None:
         def _news():
             from app.services.news_facts import board as news_board
 
             return news_board(db, "", now)
-        news, f = _safe("news feed", _news, None)
+        news, f = _safe("news feed", _news, None, db)
         faults += [f] if f else []
     nw = _news_context(news)
     record = summary(db) if with_record else {}
     rows = []
     for spec in ASSETS:
-        read, f = _safe(f"daily bars of {spec['symbol']}", lambda s=spec: daily_read(db, s["symbol"], now), None)
+        read, f = _safe(f"daily bars of {spec['symbol']}", lambda s=spec: daily_read(db, s["symbol"], now), None, db)
         faults += [f] if f else []
         m, t = macro_witness(spec, engine), price_witness(read)
         c = combine(m["value"], t["value"])
