@@ -6,7 +6,9 @@ INDEPENDENT reference written below from the textbook definition (not copied fro
   (i)  one tiny series whose answer is derived by hand in the comments, and
   (ii) five seeded random-walk series of 500 bars,
 and, where the TA-Lib wheel is installed, with TA-Lib as a SECOND witness (those tests skip when it is not;
-TA-Lib is NOT a dependency of this repository and nothing in app/ imports it).
+TA-Lib is NOT a dependency of this repository and nothing in app/ imports it). Since 2 Jan 2027 the check
+`reference` of .github/workflows/ci.yml installs it (requirements-reference.lock) and runs this file with
+INDICATOR_REFERENCE=required: there a missing library fails instead of skipping (`second_witness`).
 
 THE RESULT IS PINNED, NOT "FIXED". Where the app matches the standard the test pins the match. Where it DIFFERS
 the test is named `test_KNOWN_DEVIATION_*`, pins the CURRENT behaviour and the measured size of the difference,
@@ -16,7 +18,9 @@ a finding for the owner, not a number to update. Full table: docs/INDICATOR_CHEC
 """
 from __future__ import annotations
 
+import importlib
 import math
+import os
 import random
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -171,9 +175,17 @@ def maxabs(a, b):
     return (max(d[0] for d in ds), max(d[1] for d in ds)) if ds else (None, None)
 
 
+def second_witness(name: str):
+    """numpy or TA-Lib. Where they are not installed (the image, the whole suite) the test says "skipped". In the check
+    that exists to run them (INDICATOR_REFERENCE=required) a missing library is an ERROR: a skip there would be silence."""
+    if os.environ.get("INDICATOR_REFERENCE") == "required":
+        return importlib.import_module(name)
+    return pytest.importorskip(name)
+
+
 def tal():
-    np = pytest.importorskip("numpy")
-    talib = pytest.importorskip("talib")
+    np = second_witness("numpy")
+    talib = second_witness("talib")
     return np, talib
 
 
@@ -316,8 +328,8 @@ def test_KNOWN_DEVIATION_atr_is_not_wilders_atr(seed):
     assert mx_abs > 0.01
     assert 0.10 < mx_rel < 0.30                                              # measured 0.152-0.192 on these 5 walks
     assert abs(mine[-1] - wil[-1]) > 1e-4                                    # and at the last bar too
-    if (tl := pytest.importorskip("talib")) is not None:
-        np = pytest.importorskip("numpy")
+    if (tl := second_witness("talib")) is not None:
+        np = second_witness("numpy")
         t = tl.ATR(np.array(cols(bars)[0]), np.array(cols(bars)[1]), np.array(cols(bars)[2]), 14)
         assert abs(mine[-1] - float(t[-1])) > 1e-4                           # TA-Lib agrees it is a different number
 

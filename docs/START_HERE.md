@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.324
-Last checked: 2027-01-02 09:31 UTC. Box 5.324 (U35, 2 Jan 2027; docs/INVESTMENT_PLAN.md section 10). FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2027-01-02_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
+Last checked: 2027-01-02 11:00 UTC. Box 5.324 (U35, 2 Jan 2027; docs/INVESTMENT_PLAN.md section 10). FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2027-01-02_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -59,8 +59,8 @@ and you correct this page in the same commit.
 7. **A secret in chat or in the repo.** Never: `.env`, tokens, passwords, API keys, the Windows box's address, the
    account registry. The only logins that may be written are 52834417 and 52901228.
 8. **A subset of the tests before a commit.** `rm -f .env test_brotherbot.db`, then the FULL `pytest -q`, one
-   process at a time, about 19 minutes here. Last count: 3316 passed, 50 skipped (TA-Lib, not installed), 0 failed (Thu 24 Dec 13:06 UTC, 10 min, the merged tree). On a Saturday 2 FAIL
-   ("OPEN TODAY" 2.4); in the first 90 minutes of a UTC day one fewer passes and one more is skipped. A lower
+   process at a time, about 19 minutes here. Last count: 3316 passed, 50 skipped (TA-Lib, not installed), 0 failed (Thu 24 Dec 13:06 UTC, 10 min, the merged tree). The 50 run in the check
+   `reference`; in the first 90 minutes of a UTC day one fewer passes and one more is skipped. A lower
    count is a finding.
 9. **Half a release.** A release moves FIVE lines together: `app/version.py`, the heading in `docs/CHANGELOG.md`,
    line 225 of `tests/test_crypto_hunter_5185_investment_replay.py`, the version line of this page, and the
@@ -129,7 +129,7 @@ and you correct this page in the same commit.
 6. Audit items still open here: MD-03 / RM-02, PF-03, PF-04, PF-05, PINE-01 (part). Platform audit items need no
    item-by-item ask (his word of 1 Dec); deleting or moving real rows and anything bot-side still do.
 7. Known and not fixed: one test of `tests/test_control_page_5257.py` fails in a 22-file subset and passes in the
-   full suite; two tests fail on Saturdays; `tests/test_honest_words.py` skips itself before 01:30 UTC.
+   full suite; the weekend rule ("OPEN TODAY" 2.4); `tests/test_honest_words.py` skips itself before 01:30 UTC.
    TradingView (Pine) runs to 10 January by his word.
 
 ## 6. Block S0 — Linux box `vmi3221804`, READ-ONLY, one physical line

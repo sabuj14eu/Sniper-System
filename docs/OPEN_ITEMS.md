@@ -1,4 +1,4 @@
-## OPEN TODAY — the only list that counts · checked 2027-01-02 09:31 UTC at repo 5.324 · rewritten in place at every release, never appended to
+## OPEN TODAY — the only list that counts · checked 2027-01-02 11:00 UTC at repo 5.324 · rewritten in place at every release, never appended to
 
 **How to read this file.** This first section is the state. It was made on 23 Dec 2026 by reading the WHOLE file
 below it (10,397 lines) and deciding every item by the NEWEST entry that speaks of it; an item nobody mentioned
@@ -115,7 +115,7 @@ Newest first. "Decision" = the file says the next step is Shyam's word, yes/no, 
 2.1 5.294 — Telegram alert when a watcher turns RED, followed on `/admin/engineering` until it recovers, with its own watcher `alert_delivery`: BUILT 23 Dec on his order (CHANGELOG 5.294). On the box: see the line under this section's heading. A RED reaches him only when a Telegram bot is saved under an ADMIN account (3.27, 1.49); until then `alert_delivery` is RED and says so.
 2.2 After 5.293: read `snapshot source-cards computed in N s` and the sweeper's memory on the box — H:10, 55-57, 94-95; ACC P1-7.
 2.3 A read-only block for the off-site backup (the receipt and the Windows task) — H:9, 17-18, 213-215.
-2.4 The two Saturday tests "need a fixed weekday clock; not done here" — H:133-134.
+2.4 The weekend rule `_gap_ok`: pinned as it IS (`test_KNOWN_GAP_...`, 2 Jan), NOT changed: his word — H:133-134.
 2.5 Order-dependent tests, cause not looked for: `test_control_page_5257` — H:432, 1283; START_HERE(22 Dec):132-133 · `test_user_approval_5223` / `test_admin_notice_5226` — H:3300-3303 · flake `test_market_state_581` — H:1215, 7624.
 2.6 US500 1m stale on 18 Dec, "this side's reporter to read" — H:148-150.
 2.7 One-year stability read: Y1 never pasted back, the Windows half not written — H:565.
@@ -493,6 +493,10 @@ no row is moved.
   real hole that begins BEFORE the Friday close** (a reporter that died on Friday afternoon reads as "weekend" until
   Monday): a blind spot of that rule, pre-existing, NOT changed — audit-area code, his word item by item. The tests need
   a fixed weekday clock; not done here.
+  **2 Jan 2027, on his word ("fix the two Saturday tests"):** the file has one fixed weekday clock; the two tests pass
+  on a Saturday. The rule is NOT changed and is pinned as it is (`test_KNOWN_GAP_the_weekend_rule_as_it_is_today`). The
+  sentence above is corrected by a run: bars that stop on a Friday read as a HOLE for 24 hours and as "the weekend" only
+  after them; a hole that begins on a Saturday is excused at once, for every symbol. CHANGELOG, in the entry of 5.324.
 - **OPEN 6 — HIS ASK OF 19 Dec, NOT BUILT:** "we have /sources card and terminal have all indicator so possible to see
   what is performance all those indicator." State by reading the code: the Terminal's Forecast Journal already counts
   every study per method version / symbol / timeframe (recorded, finished, TP1, TP2, SL first, R; `journal.stats`,
