@@ -1,4 +1,4 @@
-"""🧭 PROVING GROUND (v5.326; rule `proving-v2` since 5.327) — where each strategy stands, judged by its own record, by itself.
+"""🧭 PROVING GROUND (v5.326; rule `proving-v3` since 5.328) — where each strategy stands, judged by its own record, by itself.
 
 WHY THIS EXISTS. Shyam, 2 Jan 2027: "I want SignalMesh to become a fully autonomous market intelligence, validation
 and trading decision system … automatic validation, automatic strategy selection … automatically suspend a strategy
@@ -7,9 +7,11 @@ when its validation or risk conditions deteriorate. It must never silently resum
 every later step stands on. It decides NOTHING about a trade. It decides what a RECORD is worth.
 
 WHAT IT READS. A SOURCE hands over, per strategy and asset, the scored observations in the order they happened,
-each with its result in R. One source exists today: the paper lanes (`lane_observations`), counted by PLANS exactly
-as `lane_cells.compute_plans` counts them (one entry level = one plan, its first resolved fill speaks). A new
-source is one function in `SOURCES`; nothing below it changes.
+each with its result in R. Two sources exist, both the paper lanes (`lane_observations`) counted by PLANS exactly
+as `lane_cells.compute_plans` counts them (one entry level = one plan, its first resolved fill speaks):
+  paper-lane-r2  every lane engine as lane-resolve-v2 scored it — the stricter record, the one to judge by;
+  paper-lane     the v1 engines as lane-resolve-v1 scored them — kept beside it, and known to flatter.
+A new source is one function in `SOURCES`; nothing below it changes. A source that cannot be read costs itself only.
 
 HIS THREE STAGES, word for word:
   under 20 scored observations  INSUFFICIENT EVIDENCE — trading prohibited
@@ -21,11 +23,12 @@ THE REVIEW, every number fixed before the first row was read (changing one is a 
      it was born on — MT5 POINTS, as the reporter stores them on the candle — times the broker's point size
      (`macro_reactions.point_size`, which names its source), over the distance from entry to stop. One spread a
      round trip. The unit's median is taken off every plan. No candle spread, or no point size: NOT KNOWN, and
-     NOT KNOWN refuses. A median of ZERO points refuses too: where the broker shows no spread the cost is a
-     commission, and commission is not in the data.
-     (`proving-v1`, 5.326, divided the lane row's own `spread` column by the stop as if it were a price. It is
-     points: the box printed "SOL spread 820.0, cost 2107R" on 2 Jan 2027. Its rows stay stored and are shown
-     nowhere; nothing of it was ever read by a decision.)
+     NOT KNOWN refuses. A bar that says 0 points states NO cost (where the broker shows no spread the cost is
+     a commission, which is not in the data; and a stored 0 is as often "not kept"): such a plan is left out of
+     the median, and a unit with fewer than COST_MIN_N plans that state a spread has a cost that is NOT KNOWN.
+     (History of this rule: `proving-v1`, 5.326, read the lane row's `spread` as a price — it is points; the box
+     printed "SOL cost 2107R". `proving-v2`, 5.327, read the bar's points but counted a 0 as a cost of zero
+     inside the median. Their rows stay stored and are shown nowhere; nothing of them was read by a decision.)
   2. the OLDEST 80 % of the plans: the whole 90 % interval of the net expectancy is above zero;
   3. the NEWEST 20 % of the plans, which rule 2 did not see: at least 20 of them, and their net mean above zero;
   4. the worst fall of the summed net R, from a peak, inside the newest DD_WINDOW plans is at most MAX_DD_R.
@@ -60,7 +63,7 @@ from app.services.market_time import aware
 
 log = logging.getLogger(__name__)
 
-RULE = "proving-v2"
+RULE = "proving-v3"
 N_PROVISIONAL, N_REVIEW = 20, 100      # his stages
 SEARCH_SHARE = 0.8                     # rule 2 reads the oldest 80 %; rule 3 the newest 20 %
 TAIL_MIN = 20                          # the newest part must itself be more than luck
@@ -70,6 +73,7 @@ DAYS_FLOOR = 20                        # lane_cells.DAYS_FLOOR: plans of one str
 STALE_DAYS = 14
 RECENT_N = 30                          # the window that can suspend a passed unit
 RECOVER_N = 20                         # new plans needed after a suspension
+COST_MIN_N = 20                        # fewer plans with a stated spread than this: the cost is NOT KNOWN
 EVERY_S = 3600                         # the sweeper looks once an hour
 LUCK_RATE = 0.05 * 0.5                 # rule 2 at a 90 % two-sided interval (5 % above), rule 3 about a coin
 
@@ -88,16 +92,17 @@ NOT_ELIGIBLE = ("paper lanes are never a gate authority (CLAUDE.md, EVIDENCE AUT
 
 
 # ── the sources: each hands over {(strategy, symbol): [(when, R, cost in R or None), …]} oldest first ──────────
-def paper_lane_series(db: Session, notes: dict | None = None) -> dict:
-    """The paper lanes, by PLANS — the same definition and the same rows as `lane_cells.compute_plans`: the v1
-    engines, read by lane-resolve-v1. The v2 engines keep their results in other columns (`outcome_v2`,
-    lane-resolve-v2) and are NOT read here: they are a source of their own, not built yet (5.326 said "the v1
-    and the v2 engines"; that was false, and on the box all 51,006 plans were v1).
+def _lane_plans(db: Session, notes: dict | None, second_reading: bool) -> dict:
+    """Lane plans with their result and their cost. ONE query shape for both readings of the lane tape.
 
-    The cost of a plan: the candle's spread at the plan's first bar (MT5 points) x the point size / the stop
-    distance. The lane row's own `spread` column is NOT read: it holds points from a candle or a price from a
-    heartbeat, and a row does not say which. `notes`, when given, is filled with {symbol: where its point size
-    comes from}."""
+    A plan = one ENTRY level inside engine x symbol x structure x side; the FIRST resolved fill speaks (the
+    definition of `lane_cells.compute_plans`).
+    The cost of a plan: the spread of the candle of the plan's first bar (MT5 points) x the point size / the
+    stop distance. A bar that says 0 points does NOT state a cost (5.328: on the box XRP's median was 0 points
+    while its newest bar said 21 — a stored 0 is "not kept" as often as "free"), so it is None, like a missing
+    bar. The lane row's own `spread` column is NOT read: it holds points from a candle or a price from a
+    heartbeat, and a row does not say which. `notes`, when given, is filled with {symbol: its point size and
+    where that comes from}."""
     from sqlalchemy import and_, func
 
     from app.models.trading import Candle as C, LaneObservation as L
@@ -105,12 +110,15 @@ def paper_lane_series(db: Session, notes: dict | None = None) -> dict:
     from app.services.lane_words import V2_LANE_ENGINES
     from app.services.macro_reactions import point_size
 
-    filled = (L.engine.notin_(V2_LANE_ENGINES), L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED),
-              L.outcome_r.isnot(None))
+    if second_reading:
+        word, res, who = L.outcome_v2, L.outcome_r_v2, ()
+    else:
+        word, res, who = L.outcome, L.outcome_r, (L.engine.notin_(V2_LANE_ENGINES),)
+    filled = who + (L.decision.in_(("BUY", "SELL")), word.in_(FILLED), res.isnot(None))
     plan = (db.query(L.engine.label("engine"), L.symbol.label("symbol"), L.structure.label("structure"),
                      L.decision.label("decision"), L.entry.label("entry"), func.min(L.bar_ts).label("first_ts"))
             .filter(*filled).group_by(L.engine, L.symbol, L.structure, L.decision, L.entry).subquery())
-    rows = (db.query(plan.c.engine, plan.c.symbol, plan.c.first_ts, L.outcome_r, L.entry, L.sl, C.spread)
+    rows = (db.query(plan.c.engine, plan.c.symbol, plan.c.first_ts, res, L.entry, L.sl, C.spread)
             .join(L, and_(L.engine == plan.c.engine, L.symbol == plan.c.symbol, L.bar_ts == plan.c.first_ts))
             .outerjoin(C, and_(C.symbol == L.symbol, C.tf == L.tf, C.ts == L.bar_ts))
             .all())
@@ -123,17 +131,42 @@ def paper_lane_series(db: Session, notes: dict | None = None) -> dict:
                 notes[symbol] = {"point": points[symbol][0], "source": points[symbol][1]}
         point = points[symbol][0]
         risk = abs(float(entry) - float(sl)) if entry is not None and sl is not None else 0.0
-        cost = (float(spread_pts) * point / risk) if spread_pts is not None and point and risk > 0 else None
+        stated = spread_pts is not None and float(spread_pts) > 0
+        cost = (float(spread_pts) * point / risk) if stated and point and risk > 0 else None
         out.setdefault((engine, symbol), []).append((aware(ts), float(r), cost))
     for series in out.values():
         series.sort(key=lambda x: x[0])
     return out
 
 
-SOURCES = {"paper-lane": {"series": paper_lane_series, "unit": "plans",
-                          "what": "the platform's own paper lanes of the v1 engines (lane_observations, lane-resolve-v1), one result "
-                                  "per plan; R without costs, so the spread of the plan's own bar (MT5 points x "
-                                  "the broker's point size) is taken off here. Commission is not in the data"}}
+def paper_lane_series(db: Session, notes: dict | None = None) -> dict:
+    """FIRST READING: the v1 engines as lane-resolve-v1 scored them — the same rows as `lane_cells.compute_plans`.
+    Known to flatter: that rule may credit a take-profit on the bar that fills the limit (FIVE_CHECKS of
+    2 Dec 2026: 1,830 of 16,252 wins were on the fill bar, 993 of them shown false by the minute bars)."""
+    return _lane_plans(db, notes, second_reading=False)
+
+
+def paper_lane_series_r2(db: Session, notes: dict | None = None) -> dict:
+    """SECOND READING (5.328): every lane engine, v1 and v2, as lane-resolve-v2 scored it — the target is not
+    counted on the fill bar, and a row is scored only when its window has closed. This is the stricter record
+    and the one to judge by. Empty when the v2 columns are not in this database (never a crash)."""
+    from app.services.collector_v2 import v2_columns_present
+
+    if not v2_columns_present(db):
+        return {}
+    return _lane_plans(db, notes, second_reading=True)
+
+
+SOURCES = {
+    "paper-lane-r2": {"series": paper_lane_series_r2, "unit": "plans",
+                      "what": "SECOND READING, the stricter one: every lane engine (v1 and v2) as lane-resolve-v2 "
+                              "scored it — the target is not counted on the bar that fills the limit. Cost: the "
+                              "spread of the plan's own bar (MT5 points x the broker's point size). Commission is "
+                              "not in the data"},
+    "paper-lane": {"series": paper_lane_series, "unit": "plans",
+                   "what": "FIRST READING: the v1 engines as lane-resolve-v1 scored them. It flatters: a target on "
+                           "the fill bar counts as a win there. Same cost"},
+}
 
 
 # ── the arithmetic (pure) ────────────────────────────────────────────────────────────────────────────────────
@@ -182,7 +215,7 @@ def measure(series: list[tuple], now: datetime, since_n: int | None = None) -> d
     n = len(series)
     gross = [r for _, r, _ in series]
     known = [c for _, _, c in series if c is not None]
-    cost = _median(known)
+    cost = _median(known) if len(known) >= min(COST_MIN_N, max(n, 1)) else None
     net = [r - cost for r in gross] if cost is not None else []
     days = len({t.date() for t, _, _ in series})
     wins = sum(1 for r in gross if r > 0)
@@ -221,8 +254,9 @@ def review(m: dict) -> list[str]:
     """The reasons a unit does NOT pass the review. Empty = it passes. Order: what is not known first."""
     why = []
     if m["cost_r"] is None:
-        return ["the cost is NOT KNOWN: no bar of this unit's plans carries a spread, or the point size of the "
-                "symbol is not known — and NOT KNOWN refuses"]
+        return [f"the cost is NOT KNOWN: {m['cost_known']} of {m['n']} plans have a bar that states a spread "
+                f"(under {COST_MIN_N}; a bar that says 0 points states none), or the point size of the symbol is "
+                "not known — and NOT KNOWN refuses"]
     if m["cost_r"] <= 0:
         return ["the stored spread of this unit is 0 points: its cost is a commission, which is not in the data — "
                 "NOT KNOWN refuses"]
@@ -296,46 +330,59 @@ def trading_eligible(state: str, hold: bool = False) -> tuple[bool, list[str]]:
 
 # ── the pass: measure every unit, move its state, write down every move ──────────────────────────────────────
 def run(db: Session, now: datetime | None = None) -> dict:
-    from app.models.trading import ProvingEvent, ProvingUnit
-
     now = aware(now) if now else datetime.now(timezone.utc)
     moved = created = seen = 0
+    faults = []
     for source, spec in SOURCES.items():
-        notes: dict = {}
-        series_by = spec["series"](db, notes)
-        have = {(u.strategy, u.symbol): u for u in
-                db.query(ProvingUnit).filter(ProvingUnit.rule == RULE, ProvingUnit.source == source).all()}
-        for (strategy, symbol), series in sorted(series_by.items()):
-            seen += 1
-            unit = have.get((strategy, symbol))
-            m = measure(series, now, unit.suspended_n if unit is not None else None)
-            m["cost_source"] = (notes.get(symbol) or {}).get("source", "")
-            prev = unit.state if unit is not None else ""
-            state, reasons = decide(m, prev, unit.suspended_n if unit is not None else None,
-                                    bool(unit.hold) if unit is not None else False)
-            if unit is None:
-                unit = ProvingUnit(rule=RULE, source=source, strategy=strategy, symbol=symbol, state=state,
-                                   state_since=now, reviews=0)
-                db.add(unit)
-                db.flush()
-                created += 1
-            reviewed = m["n"] >= N_REVIEW and m["n"] != (unit.n or 0)
-            if state != prev:
-                db.add(ProvingEvent(unit_id=unit.id, at=now, actor="sweeper", from_state=prev, to_state=state,
-                                    reason=("first reading" if not prev else "; ".join(reasons) or
-                                            "the review is passed" + (" again: recovered" if prev == SUSPENDED else ""))[:500],
-                                    numbers={"n": m["n"], "net": m["net"], "search": m["search"], "tail": m["tail"],
-                                             "max_dd_r": m["max_dd_r"], "cost_r": m["cost_r"]}))
-                unit.state, unit.state_since = state, now
-                if state == SUSPENDED:
-                    unit.suspended_at, unit.suspended_n = now, m["n"]
-                elif prev == SUSPENDED:
-                    unit.suspended_at, unit.suspended_n = None, None
-                moved += 1 if prev else 0
-            unit.n, unit.metrics, unit.reasons, unit.updated_at = m["n"], m, reasons, now
-            unit.reviews = (unit.reviews or 0) + (1 if reviewed else 0)
-    db.commit()
-    return {"units": seen, "created": created, "moved": moved}
+        try:
+            notes: dict = {}
+            series_by = spec["series"](db, notes)
+            s_seen, s_created, s_moved = _pass_one(db, now, source, series_by, notes)
+            db.commit()
+            seen, created, moved = seen + s_seen, created + s_created, moved + s_moved
+        except Exception as exc:                    # noqa: BLE001 — one record that cannot be read costs itself only
+            db.rollback()
+            log.exception("proving ground: source %s failed", source)
+            faults.append(f"{source}: {type(exc).__name__}")
+    return {"units": seen, "created": created, "moved": moved, "faults": faults}
+
+
+def _pass_one(db: Session, now: datetime, source: str, series_by: dict, notes: dict) -> tuple[int, int, int]:
+    from app.models.trading import ProvingEvent, ProvingUnit
+
+    moved = created = seen = 0
+    have = {(u.strategy, u.symbol): u for u in
+            db.query(ProvingUnit).filter(ProvingUnit.rule == RULE, ProvingUnit.source == source).all()}
+    for (strategy, symbol), series in sorted(series_by.items()):
+        seen += 1
+        unit = have.get((strategy, symbol))
+        m = measure(series, now, unit.suspended_n if unit is not None else None)
+        m["cost_source"] = (notes.get(symbol) or {}).get("source", "")
+        prev = unit.state if unit is not None else ""
+        state, reasons = decide(m, prev, unit.suspended_n if unit is not None else None,
+                                bool(unit.hold) if unit is not None else False)
+        if unit is None:
+            unit = ProvingUnit(rule=RULE, source=source, strategy=strategy, symbol=symbol, state=state,
+                               state_since=now, reviews=0)
+            db.add(unit)
+            db.flush()
+            created += 1
+        reviewed = m["n"] >= N_REVIEW and m["n"] != (unit.n or 0)
+        if state != prev:
+            db.add(ProvingEvent(unit_id=unit.id, at=now, actor="sweeper", from_state=prev, to_state=state,
+                                reason=("first reading" if not prev else "; ".join(reasons) or
+                                        "the review is passed" + (" again: recovered" if prev == SUSPENDED else ""))[:500],
+                                numbers={"n": m["n"], "net": m["net"], "search": m["search"], "tail": m["tail"],
+                                         "max_dd_r": m["max_dd_r"], "cost_r": m["cost_r"]}))
+            unit.state, unit.state_since = state, now
+            if state == SUSPENDED:
+                unit.suspended_at, unit.suspended_n = now, m["n"]
+            elif prev == SUSPENDED:
+                unit.suspended_at, unit.suspended_n = None, None
+            moved += 1 if prev else 0
+        unit.n, unit.metrics, unit.reasons, unit.updated_at = m["n"], m, reasons, now
+        unit.reviews = (unit.reviews or 0) + (1 if reviewed else 0)
+    return seen, created, moved
 
 
 _last_run = {"at": -1e12}
@@ -390,7 +437,9 @@ def board(db: Session, now: datetime | None = None) -> dict:
     units = db.query(ProvingUnit).filter(ProvingUnit.rule == RULE).all()
     order = {PASSED: 0, SUSPENDED: 1, FAILED: 2, PROVISIONAL: 3, INSUFFICIENT: 4}
     rows = []
-    for u in sorted(units, key=lambda u: (order.get(u.state, 9), -(u.n or 0), u.strategy, u.symbol)):
+    first = {k: i for i, k in enumerate(SOURCES)}
+    for u in sorted(units, key=lambda u: (first.get(u.source, 9), order.get(u.state, 9), -(u.n or 0), u.strategy,
+                                          u.symbol)):
         ok, why = trading_eligible(u.state, bool(u.hold))
         rows.append({"id": u.id, "source": u.source, "strategy": u.strategy, "symbol": u.symbol, "state": u.state,
                      "stage": STAGE.get(u.state, ""), "since": u.state_since, "n": u.n, "m": u.metrics or {},
@@ -416,8 +465,8 @@ def board(db: Session, now: datetime | None = None) -> dict:
         "sources": [{"key": k, "what": v["what"], "unit": v["unit"]} for k, v in SOURCES.items()],
         "rules": [
             "costs are KNOWN: the spread of each plan's own bar (MT5 points x the broker's point size), over its "
-            "stop, as the unit's median, is taken off every plan; a spread of 0 points is NOT a known cost "
-            "(commission is not in the data)",
+            f"stop, as the unit's median, is taken off every plan; a bar that says 0 points states no cost, and a "
+            f"unit needs {COST_MIN_N} plans that state one (commission is not in the data)",
             f"the oldest {int(SEARCH_SHARE * 100)} % of the plans: the whole 90 % interval of the net expectancy is above zero",
             f"the newest {100 - int(SEARCH_SHARE * 100)} %, which the rule above did not see: at least {TAIL_MIN} plans, net mean above zero",
             f"the worst fall of the summed net R inside the newest {DD_WINDOW} plans is at most {MAX_DD_R:.0f}R "

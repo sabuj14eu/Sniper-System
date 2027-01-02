@@ -246,7 +246,7 @@ def test_the_cost_is_the_bars_points_through_the_point_size_never_the_lane_rows_
         assert {round(c, 4) for _, _, c in series[("auto-v1", "PRVP")]} == {0.082}
         assert notes["PRVP"]["point"] == 0.001 and "digits=3" in notes["PRVP"]["source"]
         assert all(c is None for _, _, c in series[("auto-v1", "PRVQ")]) and notes["PRVQ"]["point"] is None
-        assert all(c == 0.0 for _, _, c in series[("auto-v1", "PRVR")])
+        assert all(c is None for _, _, c in series[("auto-v1", "PRVR")])     # 5.328: 0 points states no cost
         assert all(c is None for _, _, c in series[("auto-v1", "PRVS")])
         pv.run(db, NOW)
         u = {x.symbol: x for x in db.query(ProvingUnit).filter(ProvingUnit.symbol.in_(syms), ProvingUnit.rule == pv.RULE)}
@@ -255,18 +255,89 @@ def test_the_cost_is_the_bars_points_through_the_point_size_never_the_lane_rows_
         assert u["PRVQ"].state == pv.FAILED and "NOT KNOWN" in u["PRVQ"].reasons[0]
         assert u["PRVS"].state == pv.FAILED and "NOT KNOWN" in u["PRVS"].reasons[0]
         # a spread of zero points is not "no cost": the cost is a commission nobody stored
-        assert u["PRVR"].state == pv.FAILED and "0 points" in u["PRVR"].reasons[0] and "commission" in u["PRVR"].reasons[0]
-        assert u["PRVR"].metrics["cost_r"] == 0.0
+        assert u["PRVR"].state == pv.FAILED and "0 of 150 plans have a bar that states a spread" in u["PRVR"].reasons[0]
+        assert u["PRVR"].metrics["cost_r"] is None
         src = (ROOT / "app/services/proving.py").read_text()
         assert "L.spread" not in src and "C.spread" in src and "point_size" in src
         _wipe(db, syms)
+
+
+def test_a_bar_that_says_zero_points_is_left_out_of_the_median(client):
+    """5.328. His U38 paste: scalp-v1 XRP "0.000R of 2023" while its newest bar said 21 points. A stored 0 is
+    "not kept" as often as "free": it states no cost, and it may not pull the median to nothing."""
+    from app.models.trading import Candle, ProvingUnit
+    from app.services import proving as pv
+
+    with SessionLocal() as db:
+        _wipe(db, ["PRVU", "PRVV"])
+        _plans(db, "auto-v1", "PRVU", _cycle(GOOD, 150), points=10.0)
+        _plans(db, "auto-v1", "PRVV", _cycle(GOOD, 150), points=10.0)
+        bars = db.query(Candle).filter(Candle.symbol == "PRVU").order_by(Candle.ts).all()
+        for b in bars[:100]:                       # 100 of 150 bars say 0 points: the median of all would be 0
+            b.spread = 0.0
+        for b in db.query(Candle).filter(Candle.symbol == "PRVV").order_by(Candle.ts).all()[:140]:
+            b.spread = 0.0                         # only 10 bars state a spread: under the floor of 20
+        db.commit()
+        pv.run(db, NOW)
+        u = {x.symbol: x for x in db.query(ProvingUnit).filter(ProvingUnit.symbol.in_(["PRVU", "PRVV"]), ProvingUnit.rule == pv.RULE)}
+        assert u["PRVU"].metrics["cost_r"] == 0.01 and u["PRVU"].metrics["cost_known"] == 50
+        assert u["PRVU"].state == pv.PASSED
+        assert u["PRVV"].metrics["cost_r"] is None and u["PRVV"].metrics["cost_known"] == 10
+        assert u["PRVV"].state == pv.FAILED and "10 of 150 plans have a bar that states a spread" in u["PRVV"].reasons[0]
+        _wipe(db, ["PRVU", "PRVV"])
+
+
+def test_the_second_reading_is_a_record_of_its_own_and_comes_first(client, monkeypatch):
+    """5.328. lane-resolve-v2 does not count a target on the bar that fills the limit (FIVE_CHECKS, 2 Dec 2026:
+    993 of 16,252 wins were shown false). It scores every engine, v1 and v2, in its own columns; on the box
+    144,665 rows of the v2 engines were read by nothing here."""
+    from app.models.trading import LaneObservation, ProvingUnit
+    from app.services import collector_v2, proving as pv
+
+    with SessionLocal() as db:
+        _wipe(db, ["PRVW"])
+        _plans(db, "auto-v1", "PRVW", _cycle(GOOD, 150))                       # the first reading: +0.333R
+        rows = db.query(LaneObservation).filter_by(symbol="PRVW", engine="auto-v1").order_by(LaneObservation.bar_ts).all()
+        for i, o in enumerate(rows):                                           # the second: every third win was on the fill bar
+            r = o.outcome_r if not (o.outcome_r > 0 and i % 3 == 0) else -1.0
+            o.outcome_v2, o.outcome_r_v2 = ("TP1" if r > 0 else "SL"), r
+        _plans(db, "auto-v2", "PRVW", _cycle(GOOD, 30), start_entry=8000.0)    # a v2 engine: only the second reading has it
+        for o in db.query(LaneObservation).filter_by(symbol="PRVW", engine="auto-v2").all():
+            o.outcome_v2, o.outcome_r_v2, o.outcome, o.outcome_r = o.outcome, o.outcome_r, "PENDING", None
+        db.commit()
+        one, two = pv.paper_lane_series(db), pv.paper_lane_series_r2(db)
+        assert set(k for k in one if k[1] == "PRVW") == {("auto-v1", "PRVW")}
+        assert set(k for k in two if k[1] == "PRVW") == {("auto-v1", "PRVW"), ("auto-v2", "PRVW")}
+        assert len(two[("auto-v1", "PRVW")]) == 150 and len(two[("auto-v2", "PRVW")]) == 30
+        assert sum(r for _, r, _ in two[("auto-v1", "PRVW")]) < sum(r for _, r, _ in one[("auto-v1", "PRVW")])
+        pv.run(db, NOW)
+        units = {(u.source, u.strategy): u for u in db.query(ProvingUnit).filter_by(symbol="PRVW", rule=pv.RULE)}
+        assert set(units) == {("paper-lane", "auto-v1"), ("paper-lane-r2", "auto-v1"), ("paper-lane-r2", "auto-v2")}
+        assert units[("paper-lane", "auto-v1")].state == pv.PASSED             # the flattering reading passes
+        assert units[("paper-lane-r2", "auto-v1")].state == pv.FAILED          # the stricter one does not
+        assert units[("paper-lane-r2", "auto-v1")].metrics["gross_mean"] < 0 < units[("paper-lane", "auto-v1")].metrics["gross_mean"]
+        assert units[("paper-lane-r2", "auto-v2")].state == pv.PROVISIONAL
+        mine = [r for r in pv.board(db, NOW)["rows"] if r["symbol"] == "PRVW"]
+        assert [r["source"] for r in mine][:2] == ["paper-lane-r2", "paper-lane-r2"] and mine[-1]["source"] == "paper-lane"
+        assert list(pv.SOURCES) == ["paper-lane-r2", "paper-lane"]
+        # the columns are not in the database (code ahead of its migration): empty, never a crash
+        monkeypatch.setattr(collector_v2, "v2_columns_present", lambda db: False)
+        assert pv.paper_lane_series_r2(db) == {}
+        monkeypatch.undo()
+        # a source that cannot be read costs itself only: the other one is still measured and stored
+        def boom(db, notes=None):
+            raise RuntimeError("columns gone")
+        monkeypatch.setitem(pv.SOURCES["paper-lane-r2"], "series", boom)
+        out = pv.run(db, NOW)
+        assert out["faults"] == ["paper-lane-r2: RuntimeError"] and out["units"] >= 1
+        _wipe(db, ["PRVW"])
 
 
 def test_the_rows_of_the_first_rule_stay_stored_and_are_shown_nowhere(client):
     from app.models.trading import ProvingEvent, ProvingUnit
     from app.services import proving as pv
 
-    assert pv.RULE == "proving-v2"
+    assert pv.RULE == "proving-v3"
     with SessionLocal() as db:
         _wipe(db, ["PRVT"])
         old = ProvingUnit(rule="proving-v1", source="paper-lane", strategy="scalp-v1", symbol="PRVT",

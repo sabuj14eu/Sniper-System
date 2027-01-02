@@ -33,7 +33,7 @@ that please". That sentence is the order for steps 1 to 3. It is NOT the word fo
 
 ## 3. The steps
 
-**STEP 1 — the validation engine, in shadow. BUILT in 5.326, its cost corrected in 5.327 (rule `proving-v2`;
+**STEP 1 — the validation engine, in shadow. BUILT in 5.326, its cost corrected in 5.327 and 5.328 (rule `proving-v3`;
 `app/services/proving.py`, page `/proving`).**
 Every strategy on every asset gets a state from its own stored record, by printed rules, once an hour: his three
 stages, a review of six rules at 100, automatic suspension, recovery only by rule, every change written down. It
@@ -48,9 +48,8 @@ Exit gate: it runs on the box for a week with no fault, and its counts are read 
 high and low, ATR. Each engine writes its candidates with entry, stop and targets to the tape the lanes already
 keep, so step 1 judges it with no change. Each is ALSO replayed on stored bars through `services/backtest.py` and
 `services/factory.py` (entries at the next open, the newest 20 % spent once) before its forward record counts.
-(a2) The v2 lane engines as a SOURCE of their own in `proving.SOURCES`: their results are in `outcome_v2` /
-`outcome_r_v2` (lane-resolve-v2), and the setting that records them is off by default. Whether they record on the
-box: block U38 prints it.
+(a2) BUILT in 5.328: the lane record read a second time, as lane-resolve-v2 scored it, v2 engines included
+(`proving.paper_lane_series_r2`). On the box the v2 engines record (144,665 rows, U38 paste).
 (b) The free flow sources, as stored, dated series with their own freshness: funding and open interest (Binance
 public), gold and silver ETF holdings (the issuers' own files), COT (here already). Context first; a filter only
 after (c).
@@ -80,7 +79,7 @@ database. Real money is not part of this plan.
 |---|---|---|
 | stages | 20 and 100 scored observations | `proving.N_PROVISIONAL`, `N_REVIEW` |
 | the part that chooses / the part that confirms | oldest 80 % / newest 20 %, at least 20 | `SEARCH_SHARE`, `TAIL_MIN` |
-| cost | the bar's spread in MT5 points x the point size, over the stop; 0 points or unknown = NOT KNOWN; commission is not in the data | `proving.paper_lane_series` |
+| cost | the bar's spread in MT5 points x the point size, over the stop; a 0-point bar states none; under 20 stated = NOT KNOWN; commission is not in the data | `proving._lane_plans`, `COST_MIN_N` |
 | confidence | the whole 90 % interval of the net expectancy above zero | `verdict.evidence_verdict_v2` |
 | worst fall | 20R inside the newest 200 plans (10 % of an account at 0.5 % a trade). HIS DECISION OWED: it fails every lane that wins about 28 % at 3R, by variance alone (U37 paste: 30R to 55R) | `MAX_DD_R`, `DD_WINDOW` |
 | days | plans born on at least 20 different days | `DAYS_FLOOR` |

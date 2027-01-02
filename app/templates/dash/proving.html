@@ -1,6 +1,6 @@
 {% extends "dash/_base.html" %}
 {% block content %}
-{# 🧭 PROVING GROUND (v5.326; proving-v2 since 5.327: the cost is the candle's point spread through the point size). Every word and number comes from `proving.board` (two stored tables the
+{# 🧭 PROVING GROUND (v5.326; proving-v3 since 5.328: two readings of the lane tape, the stricter one first; the cost is the candle's point spread through the point size). Every word and number comes from `proving.board` (two stored tables the
    sweeper fills); the only text typed here is labels. The one form is the administrator's hold: it can stop a
    unit, and lifting it never makes a unit pass. No unit is eligible to trade under this rule. #}
 {% set tone = {'PASSED ON PAPER': 'border-emerald-700 text-emerald-300', 'SUSPENDED': 'border-red-600 text-red-300',
@@ -25,15 +25,15 @@
     </div>
     {% endfor %}
   </div>
-  <p class="text-[11px] text-slate-500 mb-3">{{ p.reviewed }} unit(s) hold 100 or more plans and were reviewed. Looking at that many, about <b class="text-slate-300">{{ p.lucky }}</b> would pass by luck alone; {{ p.passed }} passed. Last pass: {{ p.ran_at.strftime('%Y-%m-%d %H:%M') if p.ran_at else 'never' }} UTC.</p>
+  <p class="text-[11px] text-slate-500 mb-3">{{ p.reviewed }} unit(s) hold 100 or more plans and were reviewed. Looking at that many, about <b class="text-slate-300">{{ p.lucky }}</b> would pass by luck alone; {{ p.passed }} passed. The lane record is read twice and each reading is a unit of its own: judge by the second reading. Last pass: {{ p.ran_at.strftime('%Y-%m-%d %H:%M') if p.ran_at else 'never' }} UTC.</p>
 
   <div class="rounded-xl border border-slate-700 bg-slate-900/70 p-3 mb-3 overflow-x-auto">
     <table class="w-full text-[11px]">
       <tr class="text-slate-500 text-left"><th class="font-normal py-0.5 pr-2">strategy · asset</th><th class="font-normal pr-2">state</th><th class="font-normal pr-2 text-right">plans / days</th><th class="font-normal pr-2 text-right">win</th><th class="font-normal pr-2 text-right">gross</th><th class="font-normal pr-2 text-right">cost</th><th class="font-normal pr-2 text-right">net (90 % interval)</th><th class="font-normal pr-2 text-right">oldest 80 %</th><th class="font-normal pr-2 text-right">newest 20 %</th><th class="font-normal pr-2 text-right">worst fall</th><th class="font-normal">why it is not further</th></tr>
       {% for x in p.rows if x.n >= p.limits.n_provisional or x.state in ('SUSPENDED', 'PASSED ON PAPER') %}
       {% set m = x.m %}
-      <tr class="proving-unit border-t border-slate-800 align-top" data-unit="{{ x.strategy }}|{{ x.symbol }}" data-state="{{ x.state }}">
-        <td class="py-1 pr-2"><b class="text-slate-100">{{ x.strategy }}</b> · {{ x.symbol }}<span class="block text-slate-600">{{ x.source }}</span></td>
+      <tr class="proving-unit border-t border-slate-800 align-top" data-unit="{{ x.strategy }}|{{ x.symbol }}" data-source="{{ x.source }}" data-state="{{ x.state }}">
+        <td class="py-1 pr-2"><b class="text-slate-100">{{ x.strategy }}</b> · {{ x.symbol }}<span class="block {{ 'text-slate-400' if x.source == 'paper-lane-r2' else 'text-slate-600' }}">{{ 'second reading (stricter)' if x.source == 'paper-lane-r2' else 'first reading (flatters)' if x.source == 'paper-lane' else x.source }}</span></td>
         <td class="pr-2"><b class="{{ tone[x.state].split(' ')[1] }}">{{ x.state }}</b><span class="block text-slate-600">since {{ x.since.strftime('%d %b %H:%M') if x.since else '' }}{% if x.reviews %} · looked at {{ x.reviews }}×{% endif %}</span>
           {% if x.hold %}<span class="block text-red-300">held by {{ x.hold_by }}{% if x.hold_note %}: {{ x.hold_note }}{% endif %}</span>{% endif %}</td>
         <td class="pr-2 text-right text-slate-200">{{ x.n }} / {{ m.days }}</td>

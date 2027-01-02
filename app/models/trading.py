@@ -1970,7 +1970,7 @@ class AssetReading(Base):
 
 
 class ProvingUnit(Base):
-    """🧭 PROVING GROUND (v5.326; rule `proving-v2` since 5.327) — where ONE strategy on ONE asset stands, by its own record.
+    """🧭 PROVING GROUND (v5.326; rule `proving-v3` since 5.328) — where ONE strategy on ONE asset stands, by its own record.
 
     Shyam, 2 Jan 2027: "automatic validation, automatic strategy selection … automatically suspend a strategy when
     its validation or risk conditions deteriorate. It must never silently resume". One row per (source, strategy,
@@ -1987,8 +1987,8 @@ class ProvingUnit(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    rule: Mapped[str] = mapped_column(String(24), default="proving-v2", index=True)
-    source: Mapped[str] = mapped_column(String(24), index=True)          # which record: "paper-lane"
+    rule: Mapped[str] = mapped_column(String(24), default="proving-v3", index=True)
+    source: Mapped[str] = mapped_column(String(24), index=True)          # which record: paper-lane-r2 | paper-lane
     strategy: Mapped[str] = mapped_column(String(32), index=True)        # the engine, e.g. auto-v1
     symbol: Mapped[str] = mapped_column(String(32), index=True)
     state: Mapped[str] = mapped_column(String(32), default="INSUFFICIENT EVIDENCE", index=True)
