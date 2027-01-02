@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.324
-Last checked: 2027-01-01 22:55 UTC. Box 5.323 (U34, 1 Jan 2027); 5.324 (docs/INVESTMENT_PLAN.md section 10) NOT on the box. FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2027-01-01_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
+Last checked: 2027-01-02 09:31 UTC. Box 5.324 (U35, 2 Jan 2027; docs/INVESTMENT_PLAN.md section 10). FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2027-01-01_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
@@ -81,8 +81,8 @@ and you correct this page in the same commit.
 
 ## 4. The state when this page was last checked (fact · who saw it, when)
 
-- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.323, head
-  `0bedc92`, Traceback 0 and 0 · his U34 paste, 1 Jan 2027 about 21:30 UTC. The image installs `requirements.lock`
+- Linux box `vmi3221804`, `/srv/brotherbot`, branch `claude/quirky-davinci-8wvfxd`: app AND sweeper 5.324, head
+  `47ba61d`, Traceback 0 and 0 · his U35 paste, 2 Jan 2027 about 09:29 UTC. The image installs `requirements.lock`
   (`40 of 40 equal`). cryptohunter and stockhunter: running, their versions NOT READ since 17 Dec.
 - **app and sweeper are restarted TOGETHER on every update, also when no sweeper code changed.** U3 of 19 Dec
   restarted `app` only: three days on two versions. `tests/test_update_blocks_5293.py` refuses such a block.
@@ -100,11 +100,11 @@ and you correct this page in the same commit.
 - Windows box `VMI3230873`: the Terminal's service v1.1.0 starts by the scheduled task `SignalMesh TT Bridge`
   (`tt_bridge_core.py` `c37851c3f8f9`; the old file is kept beside it). The reporter and executor services: last read
   22 Dec (W1 paste). Both boxes stopped on 30 Dec: why NOT KNOWN.
-- Watchers · his S0 paste, 31 Dec 23:21 UTC: 20 rows, 17 GREEN. RED `candle_freshness` (no GER40 15m candles for
-  5 h; why NOT KNOWN, a closed exchange day is a guess). RED `mt5_outside_witness` (3 of 310 series differ; which:
+- Watchers · his S0 paste, 2 Jan 09:11 UTC: 20 rows, 17 GREEN. RED `candle_freshness` (eight symbols, no 15m candles
+  5 h; why NOT KNOWN, a closed market day is a guess). RED `mt5_outside_witness` (3 of 310 series differ; which:
   NOT SEEN). AMBER `shared_signal_ids`.
-- Backup · same paste: `brotherbot-20261231-2222.dump` ok, off-server receipt with the same sha256. Restore drill:
-  passed once (16 Dec), not scheduled. Disk 106 of 193 GB free.
+- Backup · same paste: `brotherbot-20270101-2222.dump` ok, off-server receipt with the same sha256. Restore drill:
+  passed once (16 Dec), not scheduled. Disk 104 of 193 GB free.
 - The box also runs Care (`/srv/care/app`, its own repository and window). The platform only reads it.
 - This repository is PRIVATE and GitHub's checks do not start (its billing message; billing is his). A release is
   merged on the full local run, by his word.
