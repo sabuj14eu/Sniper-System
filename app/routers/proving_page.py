@@ -4,7 +4,7 @@ One GET for every signed-in user: the stored verdicts of `services/proving`, rea
 fills. One POST for an ADMINISTRATOR: set or lift a hold on one unit. A hold can only STOP a unit; lifting it
 never makes a unit pass (it comes back by the recovery rule or not at all). Both are written to the audit log
 with the actor (Iron Rule 3). Nothing here plans, gates or sends an order, and no unit is eligible to trade
-under rule proving-v1.
+under rule proving-v2.
 """
 from __future__ import annotations
 

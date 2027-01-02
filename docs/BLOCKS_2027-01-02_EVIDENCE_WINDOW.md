@@ -1,4 +1,4 @@
-# BLOCKS — the evidence window (2 Jan 2027): his S0 paste read back, block U36 and his paste of it, block U37
+# BLOCKS — the evidence window (2 Jan 2027): his S0 paste read back, blocks U36 and U37 with his pastes, block U38
 
 One file per window. Nothing here is deleted. A block is handed once, after the live state it depends on was read
 (CLAUDE.md, LIVE BEFORE COMMAND). What a block HIDES and what its stand-in could NOT test is written under it.
@@ -103,7 +103,7 @@ fully autonomous system, then "What you think better for signalmash do that plea
 
 ## BLOCK U37 — Linux box, update to 5.326 (written and tried 2027-01-02 17:53 UTC)
 
-**NOT HANDED until he writes "merge" for the pull request of 5.326 and it is merged.** It starts from 5.325 or 5.326 and
+**Handed 2 Jan 2027, 18:33 UTC, after he wrote "yes sir Merge thanks" and pull request 261 was merged (`3c4cb27`, 18:32 UTC).** It starts from 5.325 or 5.326 and
 refuses any other version and any other branch. It RESTARTS app and sweeper together. TWO new tables
 (`proving_units`, `proving_events`) are made by the app at its start. Part 2 is read-only: what the sweeper stored,
 and the same measure worked out again from the tape without writing.
@@ -153,6 +153,86 @@ pass and then the largest are listed, 14 at most; the others are in the counts. 
 first, at 110 characters. Three rows are shown for the spread's unit, one a symbol, the newest of each. The
 Traceback count covers the last 6 minutes of the two logs only. If the sweeper's first pass has not finished inside
 the wait, "stored" reads 0 units while "worked out here" is full: that is not a fault, the page fills within the hour.
+
+## HIS U37 PASTE OF 2 JAN 2027 (after 18:33 UTC), READ BACK — 5.326 IS ON THE BOX, AND ITS COSTS ARE WRONG
+
+His paste is in the conversation; these are the values read from it. It began at the line `app 5.326`: the lines
+before it (the build) are NOT SEEN.
+
+- `app 5.326  sweeper 5.326`, head `3c4cb27`. Six containers Up, app healthy. Both tables THERE. "the database
+  itself refuses a write from it". Trading Terminal switches ON | ON (his clicks). Routes `/proving 302 |
+  /evidence-board 302 | /readyz 200`. Packages 40 of 40. Traceback 0 and 0. Disk 104G free of 193G.
+- Stored by the sweeper: 129 units, 129 changes of state, last pass 2 min before, eligible to trade 0. Stored and
+  worked out alike: INSUFFICIENT EVIDENCE 24 | PROVISIONAL 22 | REVIEW FAILED 83 | PASSED ON PAPER 0 | SUSPENDED 0.
+- The tape: **51,006 plans in 129 units**, counted by the lanes' own cells 51,006: EQUAL. All of them are plans of
+  v1 engines (the v1 count equals the whole). Why the v2 engines hold no resolved plan: NOT SEEN.
+- **THE FAULT, found by the three rows the block printed for this purpose:** `SOL entry 57.902 | stop 58.291 |
+  spread 820.0 | cost 2107.9692R`, `LTC 37.81 | 37.49 | 106.0 | 331.25R`, `ETH 1520.02 | 1536.03 | 290.0 |
+  18.11R`. The lane row's `spread` is MT5 POINTS, and 5.326 divided it by the stop as a price. So every cost and
+  every net number of the paste is false: scalp-v1 SOL "net -1987R", GBPUSD "-1587R", USDCAD "-1234R", LTC "-445R",
+  SILVER "-35R", ETH "-30R", and "0.000R" for XRP, USDJPY, USDCHF, NZDUSD (0 points stored: a market where the cost
+  is a commission). The risk was named before the run ("if the box stores it in another unit, every cost here is
+  wrong by that factor") and 5.151 had already found it for candles ("spreads are points"): the window did not read
+  that entry before building. Nothing of it reached a decision: no unit is eligible, and nothing reads the table.
+- What the paste DOES show, because it needs no cost: the 14 largest units are all scalp-v1, 1,365 to 2,434 plans
+  each, win 24.9 % to 33.3 %, and their GROSS expectancy lies between -0.061R and +0.171R (SILVER +0.171R, GBPUSD
+  +0.108R, NZDUSD +0.097R, ETH +0.087R, USDCHF +0.086R, BTC +0.081R). Where the stored cost was 0, the worst fall
+  inside the newest 200 plans read 30.6R to 55.6R (NZDUSD, USDJPY, USDCHF, XRP): over the 20R limit before any cost.
+- Expected before the run: PASSED 0 (met), thousands of plans and dozens of units (51,006 and 129). The spread's
+  unit: NOT KNOWN before the run; now known to be points.
+
+## BLOCK U38 — Linux box, update to 5.327 (written and tried 2027-01-02 18:54 UTC)
+
+**His word of 2 Jan 2027, about 19:25 UTC: "Please fix all then give final command for box sir after Merge". Handed after the merge of pull request 262.** It starts from 5.326 or 5.327
+and refuses any other version and any other branch. It RESTARTS app and sweeper together. No table, no column. The
+129 rows of rule `proving-v1` stay and are shown nowhere; the sweeper writes new rows under `proving-v2`. Part 2 is
+read-only and shows the cost piece by piece for the 12 largest symbols, so the unit can be checked by eye this time.
+
+```bash
+cd /srv/brotherbot && echo "== U38: update the box to 5.327 (RESTARTS app and sweeper; cryptohunter and stockhunter are not touched; the two switches of the Trading Terminal are not changed; NO table and NO column is added; NO existing row is changed or deleted: the 129 rows of the first rule stay and are shown nowhere, and the sweeper writes new rows under the rule proving-v2; NO file for the Windows box changes; the fix: the cost of a plan is the spread of its own bar in MT5 points through the point size, not the lane row number read as a price; THIS BLOCK SENDS NO MESSAGE AND NO ORDER, no unit is eligible to trade, and the state is read by no plan, gate or order) ==" && date -u "+%Y-%m-%d %H:%M:%S UTC" && [ "$(git rev-parse --abbrev-ref HEAD)" = "claude/quirky-davinci-8wvfxd" ] && v="$(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)" && echo "running app $v  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)   head before $(git rev-parse --short HEAD)" && { [ "$v" = "5.326" ] || [ "$v" = "5.327" ] ; } && git pull --ff-only && grep -q 'VERSION = "5.327"' app/version.py && grep -qF 'RULE = "proving-v2"' app/services/proving.py && grep -qF 'C.spread' app/services/proving.py && grep -qF 'proving import maybe_run' app/services/sweeper.py && grep -qF 'pip install --no-cache-dir --require-hashes -r requirements.lock' Dockerfile && echo "requirements.lock: $(grep -c '==' requirements.lock) packages at one version each; the image installs these and no other" && docker compose build --no-cache app && docker compose build sweeper && docker compose up -d app sweeper && sleep 240 && echo "app $(docker compose exec -T app python -c 'import app; print(app.__version__)' < /dev/null)  sweeper $(docker compose exec -T sweeper python -c 'import app; print(app.__version__)' < /dev/null)  head $(git rev-parse --short HEAD)" && { echo "-- 1 the containers --" ; docker compose ps --format '{{.Service}}  {{.Status}}' < /dev/null 2>&1 | cut -c1-120 ; echo "-- 2 what the sweeper stored under the new rule, the same measure worked out from the tape, and the cost shown piece by piece (READ-ONLY) --" ; docker compose exec -T app python -c $'import urllib.request, urllib.error\nfrom datetime import datetime, timezone\nfrom sqlalchemy import func, inspect, text\nfrom app.database import SessionLocal, engine\nnow = datetime.now(timezone.utc)\nnames = inspect(engine).get_table_names()\nprint("  table proving_units:", "THERE" if "proving_units" in names else "MISSING", "| table proving_events:", "THERE" if "proving_events" in names else "MISSING")\nfrom app.models.trading import Candle, LaneObservation, ProvingEvent, ProvingUnit\nfrom app.services import lane_cells, proving as pv\nfrom app.services.tt import core\ndb = SessionLocal()\ntry:\n    try:\n        db.execute(text("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY"))\n        db.commit()\n        print("  this part is READ-ONLY and the database itself refuses a write from it")\n    except Exception:\n        db.rollback()\n        print("  this part is READ-ONLY by what it calls; the database was NOT told to refuse a write")\n    f = core.flags(db)\n    print("  Trading Terminal switches, not changed by an update: trading_terminal", "ON" if f["module"] else "OFF", "| trading_terminal_execution", "ON" if f["execution"] else "OFF")\n    try:\n        b = pv.board(db, now)\n        print("  rule now:", pv.RULE, "| rows of the first rule (proving-v1, wrong costs), kept and shown nowhere:", db.query(func.count(ProvingUnit.id)).filter(ProvingUnit.rule == "proving-v1").scalar())\n        print("  what the sweeper has stored under " + pv.RULE + ": units", b["units"], "| changes of state shown:", len(b["events"]), "(at most 40)", "| last pass:", (str(b["ran_age_min"]) + " min ago") if b["ran_at"] else "NONE YET (the first pass comes with the first sweep)", "| eligible to trade:", b["eligible"])\n        print("  stored, by state:", " | ".join(s + " " + str(b["counts"][s]) for s in pv.STATES), "| reviewed at 100 or more:", b["reviewed"], "| would pass by luck alone: about", b["lucky"])\n    except Exception as e:\n        db.rollback()\n        print("  the stored board: FAILED", type(e).__name__, str(e)[:200])\n    try:\n        notes = {}\n        series = pv.paper_lane_series(db, notes)\n        plans = sum(len(v) for v in series.values())\n        fresh, rows, nocost, zero = {s: 0 for s in pv.STATES}, [], 0, 0\n        for (eng, sym), ser in series.items():\n            m = pv.measure(ser, now)\n            st, why = pv.decide(m)\n            fresh[st] += 1\n            nocost += 1 if m["cost_r"] is None else 0\n            zero += 1 if m["cost_r"] == 0 else 0\n            rows.append((eng, sym, m, st, why))\n        print("  worked out here from the tape, NOTHING written: units", len(series), "| plans", plans, "| by state:", " | ".join(s + " " + str(fresh[s]) for s in pv.STATES), "| units whose cost is NOT KNOWN (no bar spread or no point size):", nocost, "| units whose spread is 0 points (the cost is a commission, not in the data):", zero)\n        try:\n            cells = lane_cells.compute_plans(db)["cells"]\n            theirs = sum(part[0] for g in cells.values() for part in g.values())\n            mine = sum(len(v) for (eng, sym), v in series.items() if not eng.endswith("-v2"))\n            print("  the same plans counted by the lanes own cells (v1 engines):", theirs, "| counted here (v1 engines):", mine, "|", "EQUAL" if theirs == mine else "DIFFERENT - paste this line")\n        except Exception as e:\n            db.rollback()\n            print("  the count against the lane cells: FAILED", type(e).__name__, str(e)[:160])\n        try:\n            from app.config import get_settings\n            from app.services.lane_words import V2_LANE_ENGINES\n            print("  lane rows of the v2 engines, NOT read by this rule (their results are kept in other columns):", db.query(func.count(LaneObservation.id)).filter(LaneObservation.engine.in_(V2_LANE_ENGINES)).scalar(), "| the setting that records them:", "on" if get_settings().lanes_v2_record else "off")\n        except Exception as e:\n            db.rollback()\n            print("  the v2 engines: FAILED", type(e).__name__, str(e)[:160])\n        def r(x):\n            return "UNKNOWN" if x is None else format(x, "+.3f") + "R"\n        rows.sort(key=lambda t: (t[3] != pv.PASSED, -t[2]["n"]))\n        print("  every unit that passes, then the largest (at most 14 lines): engine symbol | plans / days | win | gross | cost | net (interval) | oldest 80 % from | newest 20 % | worst fall | state | first reason")\n        for eng, sym, m, st, why in rows[:14]:\n            print("    " + (eng + " " + sym).ljust(22), "|", m["n"], "/", m["days"], "|", str(m["win_pct"]) + "%", "|", r(m["gross_mean"]), "|", ("NOT KNOWN" if m["cost_r"] is None else format(m["cost_r"], ".3f") + "R of " + str(m["cost_known"])), "|", r(m["net"]["mean"]), "(" + r(m["net"]["lo"]) + " to " + r(m["net"]["hi"]) + ")", "|", r(m["search"]["lo"]) if m["search"] else "-", "|", (r(m["tail"]["mean"]) + " n=" + str(m["tail"]["n"])) if m["tail"] else "-", "|", m["max_dd_r"], "|", st, "|", (why[0] if why else "")[:110])\n        print("  the cost of a plan = the spread of its own bar in MT5 POINTS x the point size / the stop. To check it, the newest plan of the 12 largest symbols: symbol | bar spread in points | point size | spread as a price | entry | spread in % of the price | stop distance | cost | where the bar and the point size come from")\n        big = {}\n        for (eng, sym), ser in series.items():\n            big[sym] = big.get(sym, 0) + len(ser)\n        for sym in sorted(big, key=lambda k: -big[k])[:12]:\n            o = db.query(LaneObservation).filter(LaneObservation.symbol == sym, LaneObservation.decision.in_(("BUY", "SELL")), LaneObservation.entry.isnot(None), LaneObservation.sl.isnot(None), LaneObservation.outcome_r.isnot(None)).order_by(LaneObservation.bar_ts.desc()).first()\n            if o is None:\n                continue\n            c = db.query(Candle).filter(Candle.symbol == sym, Candle.tf == o.tf, Candle.ts == o.bar_ts).first()\n            pt = (notes.get(sym) or {}).get("point")\n            pts = c.spread if c is not None else None\n            risk = abs(o.entry - o.sl)\n            px = pts * pt if pts is not None and pt else None\n            print("    " + sym.ljust(8), "|", "NO BAR" if c is None else pts, "|", pt, "|", "NOT KNOWN" if px is None else format(px, ".6g"), "|", o.entry, "|", "-" if px is None or not o.entry else format(100 * px / o.entry, ".4f") + "%", "|", format(risk, ".6g"), "|", "NOT KNOWN" if px is None or not risk else format(px / risk, ".4f") + "R", "|", ("bar: " + ((c.source or "unstated").split(":")[0] if c is not None else "-") + "; point: " + str((notes.get(sym) or {}).get("source", ""))[:70]))\n    except Exception as e:\n        db.rollback()\n        print("  the measure from the tape: FAILED", type(e).__name__, str(e)[:200])\nfinally:\n    db.rollback()\n    db.close()\nclass N(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, *a, **k):\n        return None\no = urllib.request.build_opener(N)\nout = []\nfor p in ("/proving", "/evidence-board", "/readyz"):\n    try:\n        c = o.open("http://127.0.0.1:8000" + p, timeout=15).status\n    except urllib.error.HTTPError as e:\n        c = e.code\n    except Exception as e:\n        c = type(e).__name__\n    out.append(p + " " + str(c))\nprint("  without a login (302 or 303 = sent to the login page; 404 = the route is not there; /readyz 200 = the app says it is ready):", " | ".join(out))\nimport fastapi, starlette\nfrom importlib import metadata\nlock, err = {}, ""\ntry:\n    for l in open("/srv/brotherbot/requirements.lock", encoding="utf-8"):\n        if "==" in l and l[:1].isalnum():\n            n, v = l.split()[0].split("==")\n            lock[n] = v\nexcept Exception as e:\n    err = type(e).__name__\nbad = []\nfor n, v in sorted(lock.items()):\n    try:\n        h = metadata.version(n)\n    except Exception:\n        h = "NOT INSTALLED"\n    if h != v:\n        bad.append(n + " " + h + " (lock " + v + ")")\nprint("  packages of this build against requirements.lock:", ("the lock could not be read: " + err) if not lock else str(len(lock) - len(bad)) + " of " + str(len(lock)) + " equal", "| differ: " + ", ".join(bad)[:260] if bad else "| none differs" if lock else "", "| running: fastapi", fastapi.__version__, "starlette", starlette.__version__)' < /dev/null 2>&1 | cut -c1-420 | tail -n 50 ; echo "Traceback lines since the restart: app $(docker compose logs --since 6m app 2>&1 < /dev/null | grep -acF Traceback)  sweeper $(docker compose logs --since 6m sweeper 2>&1 < /dev/null | grep -acF Traceback)" ; echo "disk: $(df -h / | tail -n 1 | awk '{print $4 " free of " $2 ", " $5 " used"}')" ; echo "the sweeper's own build has the pass: $(docker compose exec -T sweeper python -c 'from app.services import proving as p, sweeper as s; print("yes, at most every", p.EVERY_S // 60, "minutes") if "proving import maybe_run" in open(s.__file__, encoding="utf-8").read() else print("NO")' < /dev/null 2>&1 | tail -n 1 | cut -c1-120)" ; echo "== U38 done ==" ; }
+```
+
+**Correct output:** `running app 5.326  sweeper 5.326`, then after about five minutes `app 5.327  sweeper 5.327`,
+`rule now: proving-v2 | rows of the first rule ... : 129`, `eligible to trade: 0`, the line `... | EQUAL`, twelve
+lines of the cost check, `/proving 302` or `303`, `/readyz 200`, `Traceback lines since the restart: app 0
+sweeper 0`, `== U38 done ==`. If it stops after the line `running app ...`, nothing was pulled, built or started.
+
+**How to read the twelve lines:** "spread in % of the price" must look like a real spread: a few thousandths of a
+percent for a major pair, a few hundredths for gold or an index, more for a small coin. A line reading several
+percent means the point size of that symbol is wrong, and the cost of that symbol is wrong with it.
+
+**Expected, written before the run on the box (2027-01-02 18:54 UTC):** 129 units and 51,006 plans again (more if lanes resolved
+since). PASSED ON PAPER: 0 — the largest units' gross expectancy is at most +0.171R and their worst fall was over
+the limit even at zero cost. Units whose spread is 0 points: at least the four the paste showed at 0.000R, on each
+engine. The costs themselves: NOT KNOWN; that is what the block is for.
+
+Tried on the stand-in box, 2 Jan 2027, twice. 18:52 to 18:53 UTC: the first form of the release. 19:28 UTC: the
+form that is merged (the v2 engines left out by name, one more line in the block), after the stand-in's database was
+put back to the state of the box (5 rows of `proving-v1`, none of `proving-v2`) and its checkout to 5.326. The data:
+the 472 made-up plans of the U37 trial, 340 made-up bars for them (GOLD 10 points at 2 digits, BTC 100 points at 2
+digits, DXY 0 points at 3 digits). The numbers below are of the second trial.
+- From 5.326: exit 0. `app 5.327  sweeper 5.327`, `rule now: proving-v2 | rows of the first rule (proving-v1, wrong
+  costs), kept and shown nowhere: 5`, 4 units under the new rule, stored and worked out alike: `INSUFFICIENT
+  EVIDENCE 0 | PROVISIONAL 1 | REVIEW FAILED 1 | PASSED ON PAPER 2 | SUSPENDED 0`, plans 460, `cost is NOT KNOWN: 0 |
+  spread is 0 points: 1`, `460 | 460 | EQUAL`, `lane rows of the v2 engines, NOT read by this rule: 12 | the setting
+  that records them: off`, `GOLD | 10.0 | 0.01 | 0.1 | 2149.0 | 0.0047% | 10 | 0.0100R | bar: mt5; point: broker
+  digits=2`, `BTC | 100.0 | 0.01 | 1 | 40149.0 | 0.0025% | 10 | 0.1000R`, `DXY | 0.0 | 0.001 | 0 | ... | 0.0000R`,
+  routes 302 | 302 | 200, 40 of 40, Traceback 0 and 0. Every number was written before the run and met.
+  (session-v1 GOLD, which had no cost in the U37 trial, passes here: its bars now carry a spread. The 12 plans of
+  auto-v2 BTC are no unit any more: a v2 engine is not read.)
+- Part 2 alone, every table hashed before and after: 142 tables, changed NONE.
+- A second run from 5.327: exit 0, `Already up to date.`, still 4 units and 4 changes.
+- Before the release was on the remote: exit 1 after `Already up to date.`; nothing built.
+- From 5.325: exit 1 after the line `running app 5.325 ...`. On another branch: exit 1 after the date line.
+
+**NOT tried:** a real Docker build, a real restart, Postgres (the plan query now also joins the candle of each plan
+by symbol, timeframe and time, on the unique index of the candle table: how long that takes on the box is NOT
+KNOWN), real bars and real broker digits, the page in a browser.
+
+**What the block HIDES:** part 2 prints at most 50 lines of 420 characters; a longer line is cut. Units: those that
+pass, then the largest, 14 at most. The cost check shows ONE plan a symbol (its newest) for 12 symbols; the unit's
+cost is the median over all its plans and can differ. A bar's source is cut to the word before its colon. The
+Traceback count covers 6 minutes. If the sweeper's first pass is not done inside the wait, "stored" reads 0 units.
 
 ## NOT HANDED, ON HIS WORD ONLY — the engine calls the other scorer judged
 

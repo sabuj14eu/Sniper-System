@@ -1,6 +1,58 @@
+## 5.327 — PROVING GROUND, a fault of 5.326 fixed: the cost was read in the wrong unit (2 Jan 2027)
+
+**Written on 2 Jan 2027: merged on his word of that day ("Please fix all then give final command for box sir after Merge"), NOT on the box (block U38, `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`, tried on the stand-in). Full suite, one process, Python 3.12 with exactly the locked packages (in the sandbox, not in the image), on the tree of this release before the lines that state this count were written: 4278 passed, 0 failed, 50 skipped, 19:28 to 19:40 UTC.**
+
+**What was wrong.** 5.326 took the lane row's `spread` column as a price and divided it by the stop. On the box it is
+MT5 POINTS (the bar's spread, as the reporter stores it on the candle since v4.11; 5.151 had already written "spreads
+are points"). His U37 paste showed it in the three rows printed for that purpose: `SOL entry 57.902 | stop 58.291 |
+spread 820.0 | cost 2107.9692R`. Every cost and every net number of `/proving` on the box is false until U38 (scalp-v1
+SOL "net -1987R", GBPUSD "-1587R"; and "0.000R" where 0 points are stored). The window named the risk before the run
+and had not read the 5.151 entry before building. Nothing of it reached a decision: no unit is eligible to trade and
+no plan, gate or order reads the table.
+
+**What changed.**
+- `app/services/proving.py`, **rule `proving-v2`** (a new name, as the plan demands for any change of the rule): the
+  cost of a plan is the spread of the CANDLE of the plan's own bar (points) x the point size of the symbol
+  (`macro_reactions.point_size`: the broker's digits as the reporter witnessed them, else the platform's precision
+  table, each named; unknown = None, never 1) / the distance from entry to stop. One spread a round trip. The lane
+  row's own `spread` column is no longer read: it holds points from a candle or a price from a heartbeat, and a row
+  does not say which.
+- No bar spread or no point size: the cost is NOT KNOWN and the review refuses. **A median of 0 points refuses too:**
+  where the broker shows no spread the cost is a commission, and commission is not in the data.
+- `/proving` says under its rules that every net number is BEFORE commission, and shows only the units and the
+  changes of state of the current rule.
+- **A false sentence of 5.326 corrected:** it said the record was read "for the v1 and the v2 engines". Only the
+  v1 engines are read (lane-resolve-v1); the v2 engines keep their results in other columns. The source now leaves
+  them out by name, and they are written into the plan as a source of their own, not built. On the box all 51,006
+  plans were v1.
+- `app/services/asset_reading.py`, known since 5.325: a context source that faults now rolls the session back. On
+  Postgres one failed statement refused the whole transaction and took the later sources of the same page with it.
+- `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`: his U37 paste read back, block U38.
+
+**Schema: no change.** The 129 rows `proving-v1` stored on the box stay in `proving_units` (and their 129 events in
+`proving_events`); they are shown nowhere and nothing is deleted. The sweeper writes new rows under `proving-v2`.
+
+**What the U37 paste shows that needs no cost** (51,006 plans, 129 units, all v1 engines; PASSED 0): the 14 largest
+units are all scalp-v1, with a GROSS expectancy between -0.061R and +0.171R and a win rate of 25 % to 33 %; where the
+stored spread was 0 the worst fall inside the newest 200 plans read 30.6R to 55.6R.
+
+**His to decide, not changed here (a threshold is never moved as a side effect):** the worst-fall limit of 20R in
+200 plans was the window's choice. A lane that wins about 28 % of the time at about 3R falls 30R and more in 200
+plans by its variance alone, so this limit fails every such lane whatever its expectancy. At 0.5 % a trade 37R is
+18 % of an account.
+
+**Known and not fixed.** Commission: not in the data, so every net number is too good by it. The bar's spread is the
+one MT5 stores for the bar, not the spread at the moment of the fill. The point size of a symbol with no broker row
+comes from the platform's precision table (named on the page, in the cell's title). The costs on the box: NOT SEEN
+until U38.
+
+**Tests.** `tests/test_proving_5326.py` (16; three new: the cost comes from the bar's points through the point size
+and never from the lane row's number; the first rule's rows stay stored and are shown nowhere; a faulting context
+source rolls the session back).
+
 ## 5.326 — PROVING GROUND: each strategy's state from its own record, by itself; suspension and recovery by rule (2 Jan 2027)
 
-**Written on 2 Jan 2027: NOT merged (no word from him for this build), NOT on the box (block U37, `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`, tried on the stand-in, not handed). Full suite, one process, Python 3.12 with exactly the locked packages (in the sandbox, not in the image), on the tree of this release before the lines that state this count were written: 4275 passed, 0 failed, 50 skipped, 17:53 to 18:05 UTC.**
+**ON THE BOX since 2 Jan 2027 (his U37 paste; merged on his word "yes sir Merge thanks", `3c4cb27`; this line read "NOT merged" until 5.327). ITS COSTS ARE WRONG — see 5.327. Full suite, one process, Python 3.12 with exactly the locked packages (in the sandbox, not in the image), on the tree of this release before the lines that state this count were written: 4275 passed, 0 failed, 50 skipped, 17:53 to 18:05 UTC.**
 
 **Why.** His text of 2 Jan 2027: "I want SignalMesh to become a fully autonomous market intelligence, validation and
 trading decision system … automatic validation, automatic strategy selection … 20 successful observations are not
@@ -21,7 +73,7 @@ as written; he wrote: "What you think better for signalmash do that please". Thi
   RECOVERY only by rule: 20 plans resolved after the suspension, their net mean above zero, the review passed again.
   Each change of state is a row of `proving_events` with the numbers it was decided on.
 - The record read: the paper lanes (`lane_observations`), by PLANS exactly as `lane_cells.compute_plans` counts them
-  (tested against it), for the v1 and the v2 engines. A new record is one function in `proving.SOURCES`.
+  (tested against it), for the v1 engines ("and the v2 engines" stood here until 5.327: false, see there). A new record is one function in `proving.SOURCES`.
 - `app/services/sweeper.py`: the pass, once an hour, on its own session.
 - `/proving` (NEW page, STRATEGY LAB menu): the counts by state, every unit of 20 plans or more with its numbers and
   the reasons it is not further, how many would pass by luck alone, every change of state. For an ADMINISTRATOR one

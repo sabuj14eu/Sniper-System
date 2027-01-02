@@ -69,7 +69,10 @@ def test_the_cost_must_be_known_and_it_is_taken_off_every_plan():
     assert state == pv.FAILED and why == [pv.review(m)[0]] and "NOT KNOWN refuses" in why[0]
     assert m["net"]["word"] == "UNKNOWN" and m["gross_mean"] == 0.333 and m["max_dd_r"] is None
     # a record that only wins before costs: +0.333R gross and 0.40R of spread — it loses, and it does not pass
-    assert pv.decide(pv.measure(_series(_cycle(GOOD, 150), cost=0.0), NOW))[0] == pv.PASSED
+    assert pv.decide(pv.measure(_series(_cycle(GOOD, 150), cost=0.001), NOW))[0] == pv.PASSED
+    # a cost of exactly zero is not a known cost (5.327): the broker shows no spread, so the cost is a commission
+    state, why = pv.decide(pv.measure(_series(_cycle(GOOD, 150), cost=0.0), NOW))
+    assert state == pv.FAILED and "commission" in why[0]
     m = pv.measure(_series(_cycle(GOOD, 150), cost=0.40), NOW)
     assert m["gross_mean"] == 0.333 and m["net"]["mean"] == -0.067 and pv.decide(m)[0] == pv.FAILED
     # the median of what is stored, applied to every plan — plans with no stored spread included
@@ -161,8 +164,10 @@ def test_no_unit_is_eligible_to_trade_under_this_rule():
 
 # ── 4. the record, by plans ───────────────────────────────────────────────────────────────────
 def _wipe(db, symbols):
-    from app.models.trading import LaneObservation, ProvingEvent, ProvingUnit
+    from app.models.trading import Candle, InstrumentSpec, LaneObservation, ProvingEvent, ProvingUnit
 
+    db.query(Candle).filter(Candle.symbol.in_(symbols)).delete(synchronize_session=False)
+    db.query(InstrumentSpec).filter(InstrumentSpec.symbol.in_(symbols)).delete(synchronize_session=False)
     ids = [u.id for u in db.query(ProvingUnit).filter(ProvingUnit.symbol.in_(symbols)).all()]
     if ids:
         db.query(ProvingEvent).filter(ProvingEvent.unit_id.in_(ids)).delete(synchronize_session=False)
@@ -171,15 +176,24 @@ def _wipe(db, symbols):
     db.commit()
 
 
-def _plans(db, engine, symbol, rs, end=NOW, spread=0.1, start_entry=1000.0):
-    from app.models.trading import LaneObservation
+def _plans(db, engine, symbol, rs, end=NOW, points=10.0, start_entry=1000.0, digits=2, lane_spread=820.0):
+    """Plans with the bar each was born on. The bar carries its spread in MT5 POINTS (10 points at 2 digits = 0.1
+    of price; over a stop of 10 that is 0.01R). The lane row's own `spread` column carries a number that must
+    NOT be read (820: what the box printed for SOL on 2 Jan 2027)."""
+    from app.models.trading import Candle, InstrumentSpec, LaneObservation
 
+    if digits is not None and not db.query(InstrumentSpec).filter_by(symbol=symbol).first():
+        db.add(InstrumentSpec(symbol=symbol, server="test", contract_size=1.0, digits=digits, source="test"))
     n = len(rs)
     for i, r in enumerate(rs):
         entry = start_entry + i
-        db.add(LaneObservation(symbol=symbol, engine=engine, tf="1h", bar_ts=end - timedelta(days=n - i),
+        ts = end - timedelta(days=n - i)
+        db.add(LaneObservation(symbol=symbol, engine=engine, tf="1h", bar_ts=ts,
                                decision="BUY", entry=entry, sl=entry - 10.0, structure="HH/HL",
-                               outcome="TP1" if r > 0 else "SL", outcome_r=r, spread=spread))
+                               outcome="TP1" if r > 0 else "SL", outcome_r=r, spread=lane_spread))
+        if not db.query(Candle.id).filter_by(symbol=symbol, tf="1h", ts=ts).first():
+            db.add(Candle(symbol=symbol, tf="1h", ts=ts, open=entry, high=entry, low=entry, close=entry,
+                          spread=points, source="mt5:test"))
     db.commit()
 
 
@@ -204,11 +218,71 @@ def test_one_plan_is_one_result_exactly_as_the_lanes_cells_count_it(client):
         db.commit()
         series = pv.paper_lane_series(db)[("auto-v1", "PRVA")]
         assert len(series) == 30 and series[0][1] == 1.0 and series == sorted(series)
-        assert series[0][2] == 0.01                                      # spread 0.1 over a stop of 10
+        assert series[0][2] == 0.01          # the BAR's 10 points x 0.01 a point = 0.1, over a stop of 10
         cells = lane_cells.compute_plans(db)["cells"]
         theirs = sum(part[0] for group in cells.values() for sym, part in group.items() if sym == "PRVA")
         assert theirs == len(series)
         _wipe(db, ["PRVA"])
+
+
+def test_the_cost_is_the_bars_points_through_the_point_size_never_the_lane_rows_number(client):
+    """5.327. On the box the lane row's `spread` held MT5 POINTS (SOL 820.0 on a price of 57.9) and proving-v1
+    divided it by the stop as a price: "cost 2107R". The cost is now read from the candle of the plan's own bar,
+    through the broker's point size. What cannot be converted is NOT KNOWN; it is never a number."""
+    from app.models.trading import Candle, InstrumentSpec, ProvingUnit
+    from app.services import proving as pv
+
+    syms = ["PRVP", "PRVQ", "PRVR", "PRVS"]
+    with SessionLocal() as db:
+        _wipe(db, syms)
+        _plans(db, "auto-v1", "PRVP", _cycle(GOOD, 150), points=820.0, digits=3)      # 0.82 of price over 10: 0.082R
+        _plans(db, "auto-v1", "PRVQ", _cycle(GOOD, 150), digits=None)                  # no point size anywhere
+        _plans(db, "auto-v1", "PRVR", _cycle(GOOD, 150), points=0.0)                   # the broker shows no spread
+        _plans(db, "auto-v1", "PRVS", _cycle(GOOD, 150))
+        db.query(Candle).filter(Candle.symbol == "PRVS").delete()                      # the bars are gone
+        db.commit()
+        notes: dict = {}
+        series = pv.paper_lane_series(db, notes)
+        assert {round(c, 4) for _, _, c in series[("auto-v1", "PRVP")]} == {0.082}
+        assert notes["PRVP"]["point"] == 0.001 and "digits=3" in notes["PRVP"]["source"]
+        assert all(c is None for _, _, c in series[("auto-v1", "PRVQ")]) and notes["PRVQ"]["point"] is None
+        assert all(c == 0.0 for _, _, c in series[("auto-v1", "PRVR")])
+        assert all(c is None for _, _, c in series[("auto-v1", "PRVS")])
+        pv.run(db, NOW)
+        u = {x.symbol: x for x in db.query(ProvingUnit).filter(ProvingUnit.symbol.in_(syms), ProvingUnit.rule == pv.RULE)}
+        assert u["PRVP"].state == pv.PASSED and u["PRVP"].metrics["cost_r"] == 0.082
+        assert "digits=3" in u["PRVP"].metrics["cost_source"]
+        assert u["PRVQ"].state == pv.FAILED and "NOT KNOWN" in u["PRVQ"].reasons[0]
+        assert u["PRVS"].state == pv.FAILED and "NOT KNOWN" in u["PRVS"].reasons[0]
+        # a spread of zero points is not "no cost": the cost is a commission nobody stored
+        assert u["PRVR"].state == pv.FAILED and "0 points" in u["PRVR"].reasons[0] and "commission" in u["PRVR"].reasons[0]
+        assert u["PRVR"].metrics["cost_r"] == 0.0
+        src = (ROOT / "app/services/proving.py").read_text()
+        assert "L.spread" not in src and "C.spread" in src and "point_size" in src
+        _wipe(db, syms)
+
+
+def test_the_rows_of_the_first_rule_stay_stored_and_are_shown_nowhere(client):
+    from app.models.trading import ProvingEvent, ProvingUnit
+    from app.services import proving as pv
+
+    assert pv.RULE == "proving-v2"
+    with SessionLocal() as db:
+        _wipe(db, ["PRVT"])
+        old = ProvingUnit(rule="proving-v1", source="paper-lane", strategy="scalp-v1", symbol="PRVT",
+                          state=pv.FAILED, n=1761, metrics={"cost_r": 1987.041}, reasons=["net -1987.049R"])
+        db.add(old)
+        db.flush()
+        db.add(ProvingEvent(unit_id=old.id, from_state="", to_state=pv.FAILED, reason="first reading"))
+        db.commit()
+        _plans(db, "scalp-v1", "PRVT", _cycle(GOOD, 30))
+        pv.run(db, NOW)
+        b = pv.board(db, NOW)
+        mine = [r for r in b["rows"] if r["symbol"] == "PRVT"]
+        assert len(mine) == 1 and mine[0]["n"] == 30 and mine[0]["m"]["cost_r"] == 0.01
+        assert all("unit " not in e["unit"] for e in b["events"])            # no event of a unit the page cannot name
+        assert db.query(ProvingUnit).filter_by(symbol="PRVT", rule="proving-v1").count() == 1   # kept, not deleted
+        _wipe(db, ["PRVT"])
 
 
 # ── 5. the pass, its events, the hold ─────────────────────────────────────────────────────────
@@ -221,12 +295,14 @@ def test_the_pass_moves_states_and_writes_each_move_once(client):
         _wipe(db, syms)
         _plans(db, "auto-v1", "PRVB", _cycle(GOOD, 150))                 # passes
         _plans(db, "scalp-v1", "PRVC", _cycle([-1.0, 1.0, -1.0], 150))   # fails
-        _plans(db, "swing-v2", "PRVD", [1.0] * 12)                       # a v2 engine, under 20
+        _plans(db, "swing-v1", "PRVD", [1.0] * 12)                       # under 20
+        _plans(db, "swing-v2", "PRVD", [1.0] * 30, start_entry=7000.0)   # a v2 engine: its results live elsewhere
         out = pv.run(db, NOW)
         assert out["units"] >= 3 and out["created"] >= 3
         units = {u.symbol: u for u in db.query(ProvingUnit).filter(ProvingUnit.symbol.in_(syms)).all()}
         assert units["PRVB"].state == pv.PASSED and units["PRVC"].state == pv.FAILED
-        assert units["PRVD"].state == pv.INSUFFICIENT and units["PRVD"].strategy == "swing-v2"
+        assert units["PRVD"].state == pv.INSUFFICIENT and units["PRVD"].strategy == "swing-v1" and units["PRVD"].n == 12
+        assert not [k for k in pv.paper_lane_series(db) if k[0].endswith("-v2")]      # the v2 engines are not read
         assert units["PRVB"].n == 150 and units["PRVB"].metrics["net"]["word"] == "POSITIVE" and units["PRVB"].reasons == []
         ids = [u.id for u in units.values()]
         ev = db.query(ProvingEvent).filter(ProvingEvent.unit_id.in_(ids)).all()
@@ -326,6 +402,30 @@ def test_the_page_says_where_each_unit_stands_and_that_none_may_trade(client, us
         _wipe(db, ["PRVG", "PRVH"])
 
 
+def test_a_faulting_context_source_of_the_asset_reading_rolls_the_session_back():
+    """5.327, known since 5.325: on Postgres one failed statement refuses the whole transaction."""
+    from app.services import asset_reading as ar
+
+    class Db:
+        rolled = 0
+
+        def rollback(self):
+            self.rolled += 1
+
+    db = Db()
+
+    def boom():
+        raise RuntimeError("statement failed")
+
+    value, fault = ar._safe("positioning", boom, {}, db)
+    assert value == {} and "positioning unavailable (RuntimeError" in fault and db.rolled == 1
+    assert ar._safe("calendar", lambda: 7, None, db) == (7, "") and db.rolled == 1
+    assert ar._safe("old caller", boom, None)[1]                      # without a session it still says why
+    src = (ROOT / "app/services/asset_reading.py").read_text()
+    calls = [line for line in src.splitlines() if "= _safe(" in line]
+    assert len(calls) == 6 and src.count(", db)") >= 6
+
+
 # ── 6. the fence ──────────────────────────────────────────────────────────────────────────────
 def _imports(path: Path) -> set[str]:
     names = set()
@@ -390,7 +490,7 @@ def test_the_two_new_tables_ship_with_their_migration_note():
 
     assert "proving_units" in Base.metadata.tables and "proving_events" in Base.metadata.tables
     log = (ROOT / "docs/CHANGELOG.md").read_text()
-    entry = log[log.index("## 5.326"):log.index("## 5.325")]
+    entry = log[log.index("## 5.326 —"):log.index("## 5.325")]
     assert "proving_units" in entry and "proving_events" in entry and "create_all" in entry and "ALTER" in entry
     assert "What it is NOT" in entry
     plan = (ROOT / "docs/AUTONOMOUS_SYSTEM_PLAN.md").read_text()
