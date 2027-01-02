@@ -1,7 +1,7 @@
 # START HERE — the platform window (one page; `tests/test_start_here.py` keeps it true)
 
 Repo version when this page was last checked: 5.324
-Last checked: 2027-01-02 09:31 UTC. Box 5.324 (U35, 2 Jan 2027; docs/INVESTMENT_PLAN.md section 10). FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2027-01-01_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
+Last checked: 2027-01-02 09:31 UTC. Box 5.324 (U35, 2 Jan 2027; docs/INVESTMENT_PLAN.md section 10). FIRST docs/TRADING_TERMINAL_GUARD.md. Last window: docs/HANDOFF_2027-01-02_WINDOW.md. P1, P1c 0 ROBUST; P1d NEGATIVE; holdout NOT read.
 
 This page is a document. It says what Shyam's pastes showed THEN. Only the box says what is true NOW
 (CLAUDE.md, LIVE BEFORE COMMAND). That is why your first act is block S0 below and nothing else.
