@@ -81,7 +81,14 @@ Saturday tests ... and installing the missing dependencies in the test environme
    installs the lock, then that file, and runs only the indicator file with `INDICATOR_REFERENCE=required`, where a
    missing library is an error and not a skip. Run in the sandbox exactly so: **81 passed, 0 skipped** — the first
    run of those 50 since 3 Dec, and none failed. In the whole suite they still say "50 skipped", by design.
-4. New `tests/test_reference_check_5324.py` (4; 3 failed before the files existed). SUITE_LINE
+4. New `tests/test_reference_check_5324.py` (4; 3 failed before the files existed).
+5. **A fault of this work, found by the whole suite and fixed before anything was pushed:** the first form of the fixed
+   clock stayed in a module that was imported for the first time during a test, and eight later tests of the suite
+   (`test_candidate_funnel` 3, `test_news_scenarios` 3, `test_gate_audit` 1, `test_control_page_5257` 1) read a
+   Wednesday of December: 8 failed on `8f12fe9`. The clock is now taken back from every module after each test, and the
+   file's own clean-up fails when one still holds it (seen failing in a copy with the take-back cut short).
+**Full suite, one process, Python 3.12 with exactly the locked packages, on commit `6c7fd40`, Saturday 2 Jan 2027, 11:17 to
+11:31 UTC: 4241 passed, 0 failed, 50 skipped.** The commit after it changes documents only.
 
 ## 5.323 — INVESTMENT PLAN: a card from default numbers, and one message when a saved plan turns (1 Jan 2027)
 
