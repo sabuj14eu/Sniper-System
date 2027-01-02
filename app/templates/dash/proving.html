@@ -1,0 +1,70 @@
+{% extends "dash/_base.html" %}
+{% block content %}
+{# 🧭 PROVING GROUND (v5.326, proving-v1). Every word and number comes from `proving.board` (two stored tables the
+   sweeper fills); the only text typed here is labels. The one form is the administrator's hold: it can stop a
+   unit, and lifting it never makes a unit pass. No unit is eligible to trade under this rule. #}
+{% set tone = {'PASSED ON PAPER': 'border-emerald-700 text-emerald-300', 'SUSPENDED': 'border-red-600 text-red-300',
+               'REVIEW FAILED': 'border-amber-600 text-amber-300', 'PROVISIONAL': 'border-sky-700 text-sky-300',
+               'INSUFFICIENT EVIDENCE': 'border-slate-600 text-slate-400'} %}
+{% macro r(x) %}{% if x is none %}<span class="text-slate-600">—</span>{% else %}{{ '%+.3f' | format(x) }}R{% endif %}{% endmacro %}
+<div class="max-w-6xl">
+  <h1 class="text-xl font-black text-white">🧭 Proving Ground</h1>
+  <p class="text-xs text-slate-400 mt-1 mb-1">Where each strategy stands on each asset, by its own record. {{ p.authority }}. <span class="text-slate-500">{{ p.rule }}</span></p>
+  <p class="text-xs text-amber-300 mb-3"><b>Eligible to trade: {{ p.eligible }} of {{ p.units }}.</b> <span class="text-slate-400">Why not even the ones that passed: {{ p.not_eligible }}.</span></p>
+  {% if said %}<div class="rounded-lg border border-slate-600 bg-slate-900/60 p-2 mb-3 text-xs text-slate-200">{{ said }}</div>{% endif %}
+  {% if not p.units %}
+  <div class="rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-sm text-slate-300">No unit has been measured yet. The sweeper measures every strategy's record once an hour; the first pass comes within an hour of a restart.</div>
+  {% else %}
+  {% if p.stale %}<div class="rounded-lg border border-amber-700 bg-slate-900/60 p-2 mb-3 text-xs text-amber-300">The last pass is {{ p.ran_age_min }} minutes old (one is due every {{ p.limits.every_min }}): these verdicts are STALE, and a stale verdict is not a verdict.</div>{% endif %}
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-3">
+    {% for s in ['PASSED ON PAPER', 'SUSPENDED', 'REVIEW FAILED', 'PROVISIONAL', 'INSUFFICIENT EVIDENCE'] %}
+    <div class="proving-count rounded-xl border {{ tone[s].split(' ')[0] }} bg-slate-900/60 p-3" data-state="{{ s }}">
+      <div class="text-2xl font-black {{ tone[s].split(' ')[1] }}">{{ p.counts[s] }}</div>
+      <div class="text-[11px] font-bold {{ tone[s].split(' ')[1] }}">{{ s }}</div>
+      <div class="text-[10px] text-slate-500">{{ p.stage[s] }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="text-[11px] text-slate-500 mb-3">{{ p.reviewed }} unit(s) hold 100 or more plans and were reviewed. Looking at that many, about <b class="text-slate-300">{{ p.lucky }}</b> would pass by luck alone; {{ p.passed }} passed. Last pass: {{ p.ran_at.strftime('%Y-%m-%d %H:%M') if p.ran_at else 'never' }} UTC.</p>
+
+  <div class="rounded-xl border border-slate-700 bg-slate-900/70 p-3 mb-3 overflow-x-auto">
+    <table class="w-full text-[11px]">
+      <tr class="text-slate-500 text-left"><th class="font-normal py-0.5 pr-2">strategy · asset</th><th class="font-normal pr-2">state</th><th class="font-normal pr-2 text-right">plans / days</th><th class="font-normal pr-2 text-right">win</th><th class="font-normal pr-2 text-right">gross</th><th class="font-normal pr-2 text-right">cost</th><th class="font-normal pr-2 text-right">net (90 % interval)</th><th class="font-normal pr-2 text-right">oldest 80 %</th><th class="font-normal pr-2 text-right">newest 20 %</th><th class="font-normal pr-2 text-right">worst fall</th><th class="font-normal">why it is not further</th></tr>
+      {% for x in p.rows if x.n >= p.limits.n_provisional or x.state in ('SUSPENDED', 'PASSED ON PAPER') %}
+      {% set m = x.m %}
+      <tr class="proving-unit border-t border-slate-800 align-top" data-unit="{{ x.strategy }}|{{ x.symbol }}" data-state="{{ x.state }}">
+        <td class="py-1 pr-2"><b class="text-slate-100">{{ x.strategy }}</b> · {{ x.symbol }}<span class="block text-slate-600">{{ x.source }}</span></td>
+        <td class="pr-2"><b class="{{ tone[x.state].split(' ')[1] }}">{{ x.state }}</b><span class="block text-slate-600">since {{ x.since.strftime('%d %b %H:%M') if x.since else '' }}{% if x.reviews %} · looked at {{ x.reviews }}×{% endif %}</span>
+          {% if x.hold %}<span class="block text-red-300">held by {{ x.hold_by }}{% if x.hold_note %}: {{ x.hold_note }}{% endif %}</span>{% endif %}</td>
+        <td class="pr-2 text-right text-slate-200">{{ x.n }} / {{ m.days }}</td>
+        <td class="pr-2 text-right text-slate-300">{% if m.win_pct is not none %}{{ m.win_pct }}%{% endif %}</td>
+        <td class="pr-2 text-right text-slate-300">{{ r(m.gross_mean) }}</td>
+        <td class="pr-2 text-right text-slate-400">{% if m.cost_r is none %}<b class="text-amber-400/80">NOT KNOWN</b>{% else %}{{ '%.3f' | format(m.cost_r) }}R<span class="block text-slate-600">{{ m.cost_known }} of {{ x.n }} known</span>{% endif %}</td>
+        <td class="pr-2 text-right"><b class="{{ 'text-emerald-300' if m.net.word == 'POSITIVE' else 'text-rose-300' if m.net.word == 'NEGATIVE' else 'text-slate-200' }}">{{ r(m.net.mean) }}</b>{% if m.net.lo is not none %}<span class="block text-slate-500">{{ r(m.net.lo) }} to {{ r(m.net.hi) }}</span>{% endif %}</td>
+        <td class="pr-2 text-right text-slate-300">{% if m.search %}{{ r(m.search.mean) }}<span class="block text-slate-500">n={{ m.search.n }}{% if m.search.lo is not none %} · from {{ r(m.search.lo) }}{% endif %}</span>{% endif %}</td>
+        <td class="pr-2 text-right text-slate-300">{% if m.tail %}{{ r(m.tail.mean) }}<span class="block text-slate-500">n={{ m.tail.n }}</span>{% endif %}</td>
+        <td class="pr-2 text-right text-slate-300">{% if m.max_dd_r is not none %}{{ '%.1f' | format(m.max_dd_r) }}R{% endif %}</td>
+        <td class="text-slate-400">{% for w in x.reasons %}<span class="block">{{ w }}</span>{% endfor %}
+          {% if user.is_admin %}<form method="post" action="/proving/hold" class="mt-1"><input type="hidden" name="unit_id" value="{{ x.id }}"><input type="hidden" name="on" value="{{ 0 if x.hold else 1 }}"><input name="note" maxlength="120" placeholder="why" class="w-24 rounded bg-slate-800 border border-slate-700 px-1 text-[10px]"> <button class="rounded border border-slate-600 px-1 text-[10px] text-slate-300">{{ 'lift hold' if x.hold else 'hold' }}</button></form>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    <p class="text-[10px] text-slate-500 mt-2">{{ p.counts['INSUFFICIENT EVIDENCE'] }} unit(s) under {{ p.limits.n_provisional }} plans are counted above and not listed: under {{ p.limits.n_provisional }} is luck.</p>
+  </div>
+
+  <div class="grid md:grid-cols-2 gap-3 mb-3">
+    <div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3 text-[11px] text-slate-400">
+      <div class="text-slate-200 font-bold mb-1">The review at 100 plans — all six, never the count alone</div>
+      <ol class="list-decimal ml-4">{% for w in p.rules %}<li>{{ w }}</li>{% endfor %}</ol>
+      <p class="mt-2">{{ p.suspension }}</p>
+      {% for s in p.sources %}<p class="mt-2"><span class="text-slate-300">Record read:</span> {{ s.what }}.</p>{% endfor %}
+    </div>
+    <div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3 text-[11px] text-slate-400">
+      <div class="text-slate-200 font-bold mb-1">Every change of state, newest first</div>
+      {% for e in p.events %}<div class="proving-event border-t border-slate-800 py-0.5"><span class="text-slate-500">{{ e.at.strftime('%d %b %H:%M') }} · {{ e.actor }}</span> <b class="text-slate-200">{{ e.unit }}</b>: {{ e.from or 'new' }} → <b>{{ e.to }}</b><span class="block text-slate-500">{{ e.reason }}</span></div>
+      {% else %}<div>none yet</div>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

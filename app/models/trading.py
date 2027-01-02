@@ -1969,6 +1969,60 @@ class AssetReading(Base):
     scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class ProvingUnit(Base):
+    """🧭 PROVING GROUND (v5.326, rule `proving-v1`) — where ONE strategy on ONE asset stands, by its own record.
+
+    Shyam, 2 Jan 2027: "automatic validation, automatic strategy selection … automatically suspend a strategy when
+    its validation or risk conditions deteriorate. It must never silently resume". One row per (source, strategy,
+    symbol). The sweeper rewrites `state`, `n`, `metrics` and `reasons` from the stored record; every change of
+    state is ALSO a row of `proving_events`, so nothing moves without a trace.
+
+    This table holds a VERDICT about a record. It holds no entry, stop, size, account or ticket, and nothing that
+    plans, gates or sends an order reads it (`tests/test_proving_5326.py` fails when something does).
+    """
+
+    __tablename__ = "proving_units"
+    __table_args__ = (
+        UniqueConstraint("rule", "source", "strategy", "symbol", name="uq_proving_unit"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    rule: Mapped[str] = mapped_column(String(24), default="proving-v1", index=True)
+    source: Mapped[str] = mapped_column(String(24), index=True)          # which record: "paper-lane"
+    strategy: Mapped[str] = mapped_column(String(32), index=True)        # the engine, e.g. auto-v1
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    state: Mapped[str] = mapped_column(String(32), default="INSUFFICIENT EVIDENCE", index=True)
+    state_since: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    n: Mapped[int] = mapped_column(Integer, default=0)                   # scored observations (plans)
+    metrics: Mapped[dict] = mapped_column(JSON, default=dict)
+    reasons: Mapped[list] = mapped_column(JSON, default=list)            # why it is not further, in words
+    reviews: Mapped[int] = mapped_column(Integer, default=0)             # times judged at 100 or more: looking again is said
+    # a suspension is remembered with the count it happened at: recovery is judged on what came AFTER it
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    suspended_n: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # the administrator's hold: set and lifted by a person, each time in the audit log with the actor
+    hold: Mapped[bool] = mapped_column(Boolean, default=False)
+    hold_by: Mapped[str] = mapped_column(String(64), default="")
+    hold_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    hold_note: Mapped[str] = mapped_column(String(255), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProvingEvent(Base):
+    """Every change of a unit's state, append-only: from, to, why, with the numbers it was decided on."""
+
+    __tablename__ = "proving_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    unit_id: Mapped[int] = mapped_column(Integer, index=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    actor: Mapped[str] = mapped_column(String(64), default="sweeper")
+    from_state: Mapped[str] = mapped_column(String(32), default="")
+    to_state: Mapped[str] = mapped_column(String(32), default="")
+    reason: Mapped[str] = mapped_column(String(500), default="")
+    numbers: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
 class TerminalV18Signal(Base):
     """v5.235 — the SignalMesh Terminal's v18 engine fires (the Pine v18.12 recalculated by the terminal on
     SignalMesh's own closed bars), COPIED here once a minute by `services.terminal_v18.pull`.

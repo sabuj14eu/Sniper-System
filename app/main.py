@@ -44,6 +44,7 @@ from app.routers import (
     settings_bot,
     source_cards,
     stress_page,
+    proving_page,
     ai_chart,
     stocks,
     stocks_api,
@@ -302,6 +303,7 @@ for module in (public, auth, dashboard, workspace, scanner_page, strategy_lab, f
                api_outlook,          # v5.210 outlook read routes (GET only; the Terminal's doors to three pages)
                source_cards,         # v5.217 Source Cards (read-only; one card per trade source, never pooled)
                stress_page,          # v5.268 Stress Monitor (read-only display; one word per market module)
+               proving_page,         # v5.326 Proving Ground (where each strategy stands by its record; no order)
                ai_chart,             # v5.238 AI chart window (the Terminal's Ask-AI doors; an opinion, never a signal)
                academy):             # v5.277 Trading Academy (admin menu; read-only files)
     app.include_router(module.router)

@@ -1,6 +1,58 @@
+## 5.326 — PROVING GROUND: each strategy's state from its own record, by itself; suspension and recovery by rule (2 Jan 2027)
+
+**Written on 2 Jan 2027: NOT merged (no word from him for this build), NOT on the box (block U37, `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`, tried on the stand-in, not handed). Full suite, one process, Python 3.12 with exactly the locked packages (in the sandbox, not in the image), on the tree of this release before the lines that state this count were written: 4275 passed, 0 failed, 50 skipped, 17:53 to 18:05 UTC.**
+
+**Why.** His text of 2 Jan 2027: "I want SignalMesh to become a fully autonomous market intelligence, validation and
+trading decision system … automatic validation, automatic strategy selection … 20 successful observations are not
+automatically permission to trade … automatically suspend a strategy when its validation or risk conditions
+deteriorate. It must never silently resume". The window answered with an order of four steps and what cannot be done
+as written; he wrote: "What you think better for signalmash do that please". This is STEP 1 of
+`docs/AUTONOMOUS_SYSTEM_PLAN.md`: the validation engine, in shadow. Steps 2 and 3 follow on the same sentence; step 4
+(demo execution) needs his word on four named things and is not built.
+
+**What changed.**
+- `app/services/proving.py` (NEW, rule `proving-v1`): for every strategy on every asset, a STATE from its stored
+  record. His stages: under 20 INSUFFICIENT EVIDENCE, 20 to 99 PROVISIONAL, 100 or more a REVIEW of six rules: the
+  cost is known (the unit's median stored spread in R, taken off every plan: the lanes' R carries none); the OLDEST
+  80 % of the plans have their whole 90 % interval of net expectancy above zero; the NEWEST 20 %, which that rule did
+  not see, hold 20 or more plans with a net mean above zero; the worst fall inside the newest 200 plans is at most
+  20R; the plans were born on 20 or more days; the newest result is at most 14 days old. Passing reads PASSED ON PAPER.
+- SUSPENSION by itself: a passed unit that no longer meets the review, or whose last 30 plans read NEGATIVE.
+  RECOVERY only by rule: 20 plans resolved after the suspension, their net mean above zero, the review passed again.
+  Each change of state is a row of `proving_events` with the numbers it was decided on.
+- The record read: the paper lanes (`lane_observations`), by PLANS exactly as `lane_cells.compute_plans` counts them
+  (tested against it), for the v1 and the v2 engines. A new record is one function in `proving.SOURCES`.
+- `app/services/sweeper.py`: the pass, once an hour, on its own session.
+- `/proving` (NEW page, STRATEGY LAB menu): the counts by state, every unit of 20 plans or more with its numbers and
+  the reasons it is not further, how many would pass by luck alone, every change of state. For an ADMINISTRATOR one
+  form: HOLD a unit, or lift the hold. A hold suspends at once; lifting it never makes a unit pass. Both are in the
+  audit log with the actor (`proving.hold.set`, `proving.hold.lift`).
+- `docs/AUTONOMOUS_SYSTEM_PLAN.md` (NEW): his goal in his words, the four steps with their exit gates, the numbers
+  that are his to change. `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`: his U36 paste read back, block U37.
+
+**Schema: TWO NEW tables, `proving_units` and `proving_events`, made by `create_all` at the start. No column is
+added to an existing table: no `ALTER`, nothing for `schema_guard`.** `lane_observations` is read, never written.
+
+**What it is NOT.** Not a signal, not a gate, not an order, not a strategy. **No unit is eligible to trade under this
+rule, whatever its state:** CLAUDE.md, EVIDENCE AUTHORITY — paper lanes are a hypothesis generator, never a gate
+authority, and no second population is connected. The plan, the lanes, the desk, the Trading Terminal and every
+executor do not read it (a test fails when one does). No engine is changed. No LLM.
+
+**Numbers chosen by the window, his to change (each change is a new rule name):** 90 % interval, 80/20, 20R in
+200 plans, 14 days, 30 and 20 plans for suspension and recovery. The 20R is ten percent of an account at his 0.5 % a
+trade; he named no drawdown limit.
+
+**Known and not fixed.** The review is rolling, not a sealed one-shot holdout: every unit is looked at every hour,
+and the page prints how many would pass by luck (about one in forty of those reviewed). The stored spread is read as
+a PRICE distance; if the box stores it in another unit, every cost here is wrong by that factor (block U37 prints
+examples to check). One spread a plan is the whole cost model: no commission, no slippage. What the states are on
+the box: NOT SEEN until U37. The page was rendered and read as text; its look in a browser is NOT SEEN.
+
+**Tests.** `tests/test_proving_5326.py` (13).
+
 ## 5.325 — EVIDENCE: ten boxes in the quick view, one reading per asset with its own test record, and a scorer that judged the wrong calls (2 Jan 2027)
 
-**Written on 2 Jan 2027: merged on his word of that day ("you can merge and give update command"), NOT on the box (block U36, `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`, not run). Full suite, one process, Python 3.12 with exactly the locked packages (in the sandbox, not in the image), on the tree of this release before the lines that state this count were written: 4262 passed, 0 failed, 50 skipped, 16:25 to 16:39 UTC.** The 50 skipped are in `tests/test_indicator_reference.py` (they need `numpy` or `talib`; neither is in `requirements.lock`). Report: `docs/ASSET_READING.md`.
+**ON THE BOX since 2 Jan 2027 (his U36 paste, read back in `docs/BLOCKS_2027-01-02_EVIDENCE_WINDOW.md`; this line read "NOT on the box" until 5.326). Merged on his word of that day ("you can merge and give update command"). Full suite, one process, Python 3.12 with exactly the locked packages (in the sandbox, not in the image), on the tree of this release before the lines that state this count were written: 4262 passed, 0 failed, 50 skipped, 16:25 to 16:39 UTC.** The 50 skipped are in `tests/test_indicator_reference.py` (they need `numpy` or `talib`; neither is in `requirements.lock`). Report: `docs/ASSET_READING.md`.
 
 **Why.** His words of 2 Jan 2027 about the ten EVIDENCE pages: "signalmash did not understand this record for trade",
 and, after the question of `docs/HANDOFF_2027-01-02_WINDOW.md` section 1.3 was put to him: "all come to Quick view — six
