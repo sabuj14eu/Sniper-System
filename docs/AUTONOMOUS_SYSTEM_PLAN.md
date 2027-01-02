@@ -33,7 +33,8 @@ that please". That sentence is the order for steps 1 to 3. It is NOT the word fo
 
 ## 3. The steps
 
-**STEP 1 — the validation engine, in shadow. BUILT in 5.326 (`app/services/proving.py`, page `/proving`).**
+**STEP 1 — the validation engine, in shadow. BUILT in 5.326, its cost corrected in 5.327 (rule `proving-v2`;
+`app/services/proving.py`, page `/proving`).**
 Every strategy on every asset gets a state from its own stored record, by printed rules, once an hour: his three
 stages, a review of six rules at 100, automatic suspension, recovery only by rule, every change written down. It
 reads the paper lanes by plans. A new record is one function in `proving.SOURCES`. No unit is eligible to trade:
@@ -76,8 +77,9 @@ database. Real money is not part of this plan.
 |---|---|---|
 | stages | 20 and 100 scored observations | `proving.N_PROVISIONAL`, `N_REVIEW` |
 | the part that chooses / the part that confirms | oldest 80 % / newest 20 %, at least 20 | `SEARCH_SHARE`, `TAIL_MIN` |
+| cost | the bar's spread in MT5 points x the point size, over the stop; 0 points or unknown = NOT KNOWN; commission is not in the data | `proving.paper_lane_series` |
 | confidence | the whole 90 % interval of the net expectancy above zero | `verdict.evidence_verdict_v2` |
-| worst fall | 20R inside the newest 200 plans (10 % of an account at 0.5 % a trade) | `MAX_DD_R`, `DD_WINDOW` |
+| worst fall | 20R inside the newest 200 plans (10 % of an account at 0.5 % a trade). HIS DECISION OWED: it fails every lane that wins about 28 % at 3R, by variance alone (U37 paste: 30R to 55R) | `MAX_DD_R`, `DD_WINDOW` |
 | days | plans born on at least 20 different days | `DAYS_FLOOR` |
 | a live record | newest result at most 14 days old | `STALE_DAYS` |
 | suspension window / recovery | last 30 plans NEGATIVE / 20 new plans, net above zero, review passed again | `RECENT_N`, `RECOVER_N` |

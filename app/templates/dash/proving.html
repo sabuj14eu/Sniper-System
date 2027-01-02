@@ -1,6 +1,6 @@
 {% extends "dash/_base.html" %}
 {% block content %}
-{# 🧭 PROVING GROUND (v5.326, proving-v1). Every word and number comes from `proving.board` (two stored tables the
+{# 🧭 PROVING GROUND (v5.326; proving-v2 since 5.327: the cost is the candle's point spread through the point size). Every word and number comes from `proving.board` (two stored tables the
    sweeper fills); the only text typed here is labels. The one form is the administrator's hold: it can stop a
    unit, and lifting it never makes a unit pass. No unit is eligible to trade under this rule. #}
 {% set tone = {'PASSED ON PAPER': 'border-emerald-700 text-emerald-300', 'SUSPENDED': 'border-red-600 text-red-300',
@@ -39,7 +39,7 @@
         <td class="pr-2 text-right text-slate-200">{{ x.n }} / {{ m.days }}</td>
         <td class="pr-2 text-right text-slate-300">{% if m.win_pct is not none %}{{ m.win_pct }}%{% endif %}</td>
         <td class="pr-2 text-right text-slate-300">{{ r(m.gross_mean) }}</td>
-        <td class="pr-2 text-right text-slate-400">{% if m.cost_r is none %}<b class="text-amber-400/80">NOT KNOWN</b>{% else %}{{ '%.3f' | format(m.cost_r) }}R<span class="block text-slate-600">{{ m.cost_known }} of {{ x.n }} known</span>{% endif %}</td>
+        <td class="pr-2 text-right text-slate-400">{% if m.cost_r is none %}<b class="text-amber-400/80">NOT KNOWN</b>{% else %}{{ '%.3f' | format(m.cost_r) }}R<span class="block text-slate-600" title="{{ m.cost_source }}">{{ m.cost_known }} of {{ x.n }} known</span>{% endif %}</td>
         <td class="pr-2 text-right"><b class="{{ 'text-emerald-300' if m.net.word == 'POSITIVE' else 'text-rose-300' if m.net.word == 'NEGATIVE' else 'text-slate-200' }}">{{ r(m.net.mean) }}</b>{% if m.net.lo is not none %}<span class="block text-slate-500">{{ r(m.net.lo) }} to {{ r(m.net.hi) }}</span>{% endif %}</td>
         <td class="pr-2 text-right text-slate-300">{% if m.search %}{{ r(m.search.mean) }}<span class="block text-slate-500">n={{ m.search.n }}{% if m.search.lo is not none %} · from {{ r(m.search.lo) }}{% endif %}</span>{% endif %}</td>
         <td class="pr-2 text-right text-slate-300">{% if m.tail %}{{ r(m.tail.mean) }}<span class="block text-slate-500">n={{ m.tail.n }}</span>{% endif %}</td>
@@ -58,6 +58,7 @@
       <ol class="list-decimal ml-4">{% for w in p.rules %}<li>{{ w }}</li>{% endfor %}</ol>
       <p class="mt-2">{{ p.suspension }}</p>
       {% for s in p.sources %}<p class="mt-2"><span class="text-slate-300">Record read:</span> {{ s.what }}.</p>{% endfor %}
+      <p class="mt-2 text-amber-300/80">Every net number is BEFORE commission: commission is not in the data.</p>
     </div>
     <div class="rounded-xl border border-slate-700 bg-slate-900/60 p-3 text-[11px] text-slate-400">
       <div class="text-slate-200 font-bold mb-1">Every change of state, newest first</div>

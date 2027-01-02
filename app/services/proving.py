@@ -1,4 +1,4 @@
-"""🧭 PROVING GROUND (v5.326, rule `proving-v1`) — where each strategy stands, judged by its own record, by itself.
+"""🧭 PROVING GROUND (v5.326; rule `proving-v2` since 5.327) — where each strategy stands, judged by its own record, by itself.
 
 WHY THIS EXISTS. Shyam, 2 Jan 2027: "I want SignalMesh to become a fully autonomous market intelligence, validation
 and trading decision system … automatic validation, automatic strategy selection … automatically suspend a strategy
@@ -17,8 +17,15 @@ HIS THREE STAGES, word for word:
   100 or more                   REVIEW — passes only on ALL of the criteria below, never on the count
 
 THE REVIEW, every number fixed before the first row was read (changing one is a new rule name):
-  1. costs are KNOWN. The lanes' R carries no cost (lane-resolve-v1). The cost is the unit's own median stored
-     spread in R; it is taken off every plan. No stored spread: NOT KNOWN, and NOT KNOWN refuses.
+  1. costs are KNOWN. The lanes' R carries no cost (lane-resolve-v1). The cost of a plan is the spread of the bar
+     it was born on — MT5 POINTS, as the reporter stores them on the candle — times the broker's point size
+     (`macro_reactions.point_size`, which names its source), over the distance from entry to stop. One spread a
+     round trip. The unit's median is taken off every plan. No candle spread, or no point size: NOT KNOWN, and
+     NOT KNOWN refuses. A median of ZERO points refuses too: where the broker shows no spread the cost is a
+     commission, and commission is not in the data.
+     (`proving-v1`, 5.326, divided the lane row's own `spread` column by the stop as if it were a price. It is
+     points: the box printed "SOL spread 820.0, cost 2107R" on 2 Jan 2027. Its rows stay stored and are shown
+     nowhere; nothing of it was ever read by a decision.)
   2. the OLDEST 80 % of the plans: the whole 90 % interval of the net expectancy is above zero;
   3. the NEWEST 20 % of the plans, which rule 2 did not see: at least 20 of them, and their net mean above zero;
   4. the worst fall of the summed net R, from a peak, inside the newest DD_WINDOW plans is at most MAX_DD_R.
@@ -53,7 +60,7 @@ from app.services.market_time import aware
 
 log = logging.getLogger(__name__)
 
-RULE = "proving-v1"
+RULE = "proving-v2"
 N_PROVISIONAL, N_REVIEW = 20, 100      # his stages
 SEARCH_SHARE = 0.8                     # rule 2 reads the oldest 80 %; rule 3 the newest 20 %
 TAIL_MIN = 20                          # the newest part must itself be more than luck
@@ -81,24 +88,37 @@ NOT_ELIGIBLE = ("paper lanes are never a gate authority (CLAUDE.md, EVIDENCE AUT
 
 
 # ── the sources: each hands over {(strategy, symbol): [(when, R, cost in R or None), …]} oldest first ──────────
-def paper_lane_series(db: Session) -> dict:
-    """The paper lanes, by PLANS — the same definition as `lane_cells.compute_plans`, for every lane engine."""
+def paper_lane_series(db: Session, notes: dict | None = None) -> dict:
+    """The paper lanes, by PLANS — the same definition as `lane_cells.compute_plans`, for every lane engine.
+
+    The cost of a plan: the candle's spread at the plan's first bar (MT5 points) x the point size / the stop
+    distance. The lane row's own `spread` column is NOT read: it holds points from a candle or a price from a
+    heartbeat, and a row does not say which. `notes`, when given, is filled with {symbol: where its point size
+    comes from}."""
     from sqlalchemy import and_, func
 
-    from app.models.trading import LaneObservation as L
+    from app.models.trading import Candle as C, LaneObservation as L
     from app.services.lane_cells import FILLED
+    from app.services.macro_reactions import point_size
 
     filled = (L.decision.in_(("BUY", "SELL")), L.outcome.in_(FILLED), L.outcome_r.isnot(None))
     plan = (db.query(L.engine.label("engine"), L.symbol.label("symbol"), L.structure.label("structure"),
                      L.decision.label("decision"), L.entry.label("entry"), func.min(L.bar_ts).label("first_ts"))
             .filter(*filled).group_by(L.engine, L.symbol, L.structure, L.decision, L.entry).subquery())
-    rows = (db.query(plan.c.engine, plan.c.symbol, plan.c.first_ts, L.outcome_r, L.entry, L.sl, L.spread)
+    rows = (db.query(plan.c.engine, plan.c.symbol, plan.c.first_ts, L.outcome_r, L.entry, L.sl, C.spread)
             .join(L, and_(L.engine == plan.c.engine, L.symbol == plan.c.symbol, L.bar_ts == plan.c.first_ts))
+            .outerjoin(C, and_(C.symbol == L.symbol, C.tf == L.tf, C.ts == L.bar_ts))
             .all())
+    points: dict = {}
     out: dict = {}
-    for engine, symbol, ts, r, entry, sl, spread in rows:
+    for engine, symbol, ts, r, entry, sl, spread_pts in rows:
+        if symbol not in points:
+            points[symbol] = point_size(db, symbol)
+            if notes is not None:
+                notes[symbol] = {"point": points[symbol][0], "source": points[symbol][1]}
+        point = points[symbol][0]
         risk = abs(float(entry) - float(sl)) if entry is not None and sl is not None else 0.0
-        cost = (float(spread) / risk) if spread is not None and risk > 0 else None
+        cost = (float(spread_pts) * point / risk) if spread_pts is not None and point and risk > 0 else None
         out.setdefault((engine, symbol), []).append((aware(ts), float(r), cost))
     for series in out.values():
         series.sort(key=lambda x: x[0])
@@ -107,7 +127,8 @@ def paper_lane_series(db: Session) -> dict:
 
 SOURCES = {"paper-lane": {"series": paper_lane_series, "unit": "plans",
                           "what": "the platform's own paper lanes (lane_observations, lane-resolve-v1), one result "
-                                  "per plan; R without costs, so the stored spread is taken off here"}}
+                                  "per plan; R without costs, so the spread of the plan's own bar (MT5 points x "
+                                  "the broker's point size) is taken off here. Commission is not in the data"}}
 
 
 # ── the arithmetic (pure) ────────────────────────────────────────────────────────────────────────────────────
@@ -195,7 +216,11 @@ def review(m: dict) -> list[str]:
     """The reasons a unit does NOT pass the review. Empty = it passes. Order: what is not known first."""
     why = []
     if m["cost_r"] is None:
-        return ["the cost is NOT KNOWN: no plan of this unit carries a stored spread, and NOT KNOWN refuses"]
+        return ["the cost is NOT KNOWN: no bar of this unit's plans carries a spread, or the point size of the "
+                "symbol is not known — and NOT KNOWN refuses"]
+    if m["cost_r"] <= 0:
+        return ["the stored spread of this unit is 0 points: its cost is a commission, which is not in the data — "
+                "NOT KNOWN refuses"]
     s, t = m["search"], m["tail"]
     if s["lo"] is None or s["lo"] <= 0:
         why.append(f"the oldest {int(SEARCH_SHARE * 100)} % ({s['n']} plans): net {_r(s['mean'])}, 90 % interval "
@@ -271,13 +296,15 @@ def run(db: Session, now: datetime | None = None) -> dict:
     now = aware(now) if now else datetime.now(timezone.utc)
     moved = created = seen = 0
     for source, spec in SOURCES.items():
-        series_by = spec["series"](db)
+        notes: dict = {}
+        series_by = spec["series"](db, notes)
         have = {(u.strategy, u.symbol): u for u in
                 db.query(ProvingUnit).filter(ProvingUnit.rule == RULE, ProvingUnit.source == source).all()}
         for (strategy, symbol), series in sorted(series_by.items()):
             seen += 1
             unit = have.get((strategy, symbol))
             m = measure(series, now, unit.suspended_n if unit is not None else None)
+            m["cost_source"] = (notes.get(symbol) or {}).get("source", "")
             prev = unit.state if unit is not None else ""
             state, reasons = decide(m, prev, unit.suspended_n if unit is not None else None,
                                     bool(unit.hold) if unit is not None else False)
@@ -370,7 +397,8 @@ def board(db: Session, now: datetime | None = None) -> dict:
     newest = max((aware(u.updated_at) for u in units if u.updated_at), default=None)
     by_id = {u.id: u for u in units}
     events = []
-    for e in db.query(ProvingEvent).order_by(ProvingEvent.at.desc(), ProvingEvent.id.desc()).limit(40).all():
+    for e in (db.query(ProvingEvent).filter(ProvingEvent.unit_id.in_(list(by_id) or [-1]))
+              .order_by(ProvingEvent.at.desc(), ProvingEvent.id.desc()).limit(40).all()):
         u = by_id.get(e.unit_id)
         events.append({"at": e.at, "actor": e.actor, "from": e.from_state, "to": e.to_state, "reason": e.reason,
                        "unit": f"{u.strategy} · {u.symbol}" if u else f"unit {e.unit_id}"})
@@ -382,7 +410,9 @@ def board(db: Session, now: datetime | None = None) -> dict:
         "events": events, "authority": AUTHORITY, "not_eligible": NOT_ELIGIBLE, "stage": STAGE,
         "sources": [{"key": k, "what": v["what"], "unit": v["unit"]} for k, v in SOURCES.items()],
         "rules": [
-            "costs are KNOWN: the unit's own median stored spread, in R, is taken off every plan",
+            "costs are KNOWN: the spread of each plan's own bar (MT5 points x the broker's point size), over its "
+            "stop, as the unit's median, is taken off every plan; a spread of 0 points is NOT a known cost "
+            "(commission is not in the data)",
             f"the oldest {int(SEARCH_SHARE * 100)} % of the plans: the whole 90 % interval of the net expectancy is above zero",
             f"the newest {100 - int(SEARCH_SHARE * 100)} %, which the rule above did not see: at least {TAIL_MIN} plans, net mean above zero",
             f"the worst fall of the summed net R inside the newest {DD_WINDOW} plans is at most {MAX_DD_R:.0f}R "
