@@ -1,4 +1,4 @@
-## OPEN TODAY — the only list that counts · checked 2027-01-02 11:00 UTC at repo 5.324 · rewritten in place at every release, never appended to
+## OPEN TODAY — the only list that counts · checked 2027-01-02 13:04 UTC at repo 5.324 · rewritten in place at every release, never appended to
 
 **How to read this file.** This first section is the state. It was made on 23 Dec 2026 by reading the WHOLE file
 below it (10,397 lines) and deciding every item by the NEWEST entry that speaks of it; an item nobody mentioned
@@ -12,7 +12,7 @@ ACC = `docs/ACCEPTANCE_5293.md` · GL = `docs/GO_LIVE_STATUS_2026-12-16.md` · B
 of 22 Dec 23:50 UTC. No secret, address or chat id is written here.
 **Box: 5.320** (U31, 1 Jan): chart live end, side panel; service v1.1.0 ON the Windows box (W-TT24); its ticks: 1 row in tt_live. Backup 31 Dec ok, off-server. 5.319, 5.320: his page NOT SEEN. **His word owed:** Ask AI. EA's QML plan: NO NEED (his word). NOT built: 16 studies. His chart: NOT SEEN. "SignalMesh" indicator: UNTESTED; on his bars NOT SEEN. RED: GER40 candles. NOT built: Algo per setup. **BOTH BOXES STOPPED 30 Dec**: why NOT KNOWN. TRADING TERMINAL: DEMO only; live NOT BUILT. **Both switches ON (his clicks).** Service v1.0.1, hidden; **FIRST ORDER CONFIRMED 30 Dec 21:37 UTC (#37, the v18 bot's demo account).** R1-R5, R8 PASS; R6, R7 NOT RUN. FIRST the GUARD page. Main Terminal NOT updated (draft 83). **Not GREEN, older:** `mt5_outside_witness` RED (3 series); `shared_signal_ids` AMBER. **Mirror refused one NEW id sent twice:** 11 in 72 h, all NQ-EA; fixed in 5.306; on the box NOT SEEN. Phone **NOT SEEN**. **His decisions owed:** futures for silver / plain gold (5.298); an FVG-retest study. Stock Hunter's first clean-up **NOT SEEN**. **One year without hands:** his word: the 15 `pre-*` files; the Windows half; sweeper memory over days NOT KNOWN.
 **5.297 on the box:** YES, by his U9 paste of 25 Dec (app 5.297, sweeper 5.297, head `9412873`; the four terminal routes 302 to login; BTCUSDT / ETHUSDT / SOLUSDT `source binance`, LIVE, gaps 0; Traceback 0 and 0; `sweep_cadence` UNKNOWN right after the start, as a first sweep reads) and his screenshot of the page with `● LIVE` on ETHUSDT. **5.298 on the box:** YES, by his U10 paste read 26 Dec just after 00:00 UTC (app 5.298, sweeper 5.298, head `0c44f03`; five terminal routes 302 to login; the library 199981 bytes with the expected sha256; BTCUSDT / ETHUSDT / SOLUSDT `source binance`, LIVE, gaps 0, the new studies counted, ribbon `tested False`; Traceback 0 and 0; `sweep_cadence` UNKNOWN right after the start). Pull request 225, merged on his word "all done then merge sir". **The window that built 5.297 and 5.298 was handed off on his word "if all done then handsoff sir" (26 Dec).** For this handoff the heading, this line and item 1.0 were re-checked (2026-12-26 00:02 UTC); the box was read by his S0 paste (box clock 23:46:57 UTC, 25 Dec) and his U10 paste, and no other item was decided again.
-**Investment Plan, `/investment` (`docs/INVESTMENT_PLAN.md`): 5.324 MERGED on his word (pull request 256, 1 Jan 23:41 UTC) and ON THE BOX (his U35 paste, 2 Jan: app and sweeper 5.324, head `47ba61d`, rules `ip-v4`):** one message to the plan's owner when the price comes NEAR a buying step, or reaches it, while the plan still stands (section 10). **His click owed:** the login he saves plans with (user 4) has NO bot stored (block T1, 22:47 UTC), so nothing reaches his Telegram until he saves a bot on `/telegram` and presses Send test message. SEEN: one saved plan (BTCUSDT, 22:32 UTC); its card was NOT sent (skipped). **His ask of 2 Jan, NOT BUILT, for a new window:** the trade does not read the EVIDENCE pages (`docs/HANDOFF_2027-01-02_WINDOW.md`). **NOT SEEN:** any message of a plan in his Telegram; a run of the job in the sweeper's log; block D1; stock daily bars after 2026-12-04 (NOT WITNESSED). Also his word: opening the page to standard users. Stocks and MetaTrader still read THIN.
+**Investment Plan, `/investment` (`docs/INVESTMENT_PLAN.md`): 5.324 MERGED on his word (pull request 256, 1 Jan 23:41 UTC) and ON THE BOX (his U35 paste, 2 Jan: app and sweeper 5.324, head `47ba61d`, rules `ip-v4`):** one message to the plan's owner when the price comes NEAR a buying step, or reaches it, while the plan still stands (section 10). **His login (user 4) has a bot since 2 Jan:** the server's channel, stored by block T3 (audit #628); its test message arrived (his paste). SEEN: one saved plan (BTCUSDT, 1 Jan); its card was NOT sent (skipped) and is not re-sent by itself. **His ask of 2 Jan, NOT BUILT, for a new window:** the trade does not read the EVIDENCE pages (`docs/HANDOFF_2027-01-02_WINDOW.md`). **NOT SEEN:** any message of a plan in his Telegram; a run of the job in the sweeper's log; block D1; stock daily bars after 2026-12-04 (NOT WITNESSED). Also his word: opening the page to standard users. Stocks and MetaTrader still read THIN.
 **Counts:** 1 waits for his decision 89 · 2 this window owes 47 · 3 not seen / not known 41 · 4 another window 20 ·
 5 closed with proof 60 (+1.62 today). Several lines hold more than one item.
 
@@ -69,7 +69,7 @@ Newest first. "Decision" = the file says the next step is Shyam's word, yes/no, 
 1.46 Memory limit on `ollama`; whether n8n / open-webui stay — H:3333.
 1.47 Plan check (twelve-row pre-trade check) and position card v2: thought through, NOT built, yes/no owed — H:3740-3753, 3796-3803, 3833.
 1.48 Remaining audit ids of this repo, "item by item, your word": MD-03/RM-02, PF-03/04/05, PINE-01 (rest) — ACC P1-9 (ACC:161); H:3266-3268. See 7 (a).
-1.49 Telegram token under admin #4 not saved (24 Nov: "No ADMIN has a bot … Owed: he saves it") — H:4497, 4227; GL:21. nms 25 Nov.
+1.49 CLOSED 2 Jan 2027: a bot is stored under admin #4 (block T3, audit #628) and its test message arrived (his paste).
 1.50 Dead Brevo key in `.env` — H:4651. SEEN AGAIN 24 Dec (blocks K6, K7: 467 characters, Brevo 401). Harmless while the admin form's database key exists (K8: Brevo 200). Clear the line or leave it: his word.
 1.51 Two stray copies in the checkout (an old `.env` backup, a Caddyfile backup): delete or keep — H:4786-4787. nms 24 Nov.
 1.52 Hardening notes marked HIS: `server_tokens off`, no Content-Security-Policy — H:4521-4522, 4646. nms 24 Nov.
@@ -112,7 +112,7 @@ Newest first. "Decision" = the file says the next step is Shyam's word, yes/no, 
 
 ### 2. STILL OPEN — WORK OWED BY THE PLATFORM WINDOW
 
-2.1 5.294 — Telegram alert when a watcher turns RED, followed on `/admin/engineering` until it recovers, with its own watcher `alert_delivery`: BUILT 23 Dec on his order (CHANGELOG 5.294). On the box: see the line under this section's heading. A RED reaches him only when a Telegram bot is saved under an ADMIN account (3.27, 1.49); until then `alert_delivery` is RED and says so.
+2.1 5.294 — Telegram alert when a watcher turns RED, followed on `/admin/engineering` until it recovers, with its own watcher `alert_delivery`: BUILT 23 Dec on his order (CHANGELOG 5.294). On the box: see the line under this section's heading. Since 2 Jan a bot is saved under admin #4 (1.49); what `alert_delivery` reads now: NOT SEEN.
 2.2 After 5.293: read `snapshot source-cards computed in N s` and the sweeper's memory on the box — H:10, 55-57, 94-95; ACC P1-7.
 2.3 A read-only block for the off-site backup (the receipt and the Windows task) — H:9, 17-18, 213-215.
 2.4 The weekend rule `_gap_ok`: pinned as it IS (`test_KNOWN_GAP_...`, 2 Jan), NOT changed: his word — H:133-134.
@@ -190,7 +190,7 @@ Newest first. "Decision" = the file says the next step is Shyam's word, yes/no, 
 3.24 `backups/` sub-folders never looked at — H:3107-3109; hand-made files counted 59 (10.55 GB, 16 Dec: H:527-528) and 33 (11.6 GB, 22 Dec: H:7). The two counts are not reconciled.
 3.25 12 approved Pine signals not approved at the platform — H:3642-3644. nms 25 Nov.
 3.26 XRPUSD lot minimum 100.0; bridge port 5001 with two listeners — H:4059-4061, 4092, 4372. nms 24 Nov.
-3.27 Is a Telegram bot saved for an ADMIN today (decides whether a RED alert reaches anyone) — H:4497; GL:21 "not re-read". Read: `/telegram` as admin, or the 5.294 check `alert_delivery`, Linux box.
+3.27 CLOSED 2 Jan 2027 (1.49): a bot is saved for admin #4. `alert_delivery` after it: NOT SEEN.
 3.28 Brevo mail's arrival in admin #4's inbox — H:4498, 4651.
 3.29 21 Nov 01:02 UTC, one 502 — H:5835-5836 · 3 trades with no `order_id`, 164 of 282 order ids with no trade row — 6078-6080.
 3.30 Last bar before close across a Monday metals break, and the Terminal's acceptance line — H:5712-5713.
@@ -301,7 +301,7 @@ Newest first. "Decision" = the file says the next step is Shyam's word, yes/no, 
 6.1 Not read: docs/CHANGELOG.md beyond its headings 5.282–5.293; docs/HANDOFF_PLATFORM_SESSION.md beyond its headings; both BLOCKS files; docs/NEXT_WINDOW_PROMPTS.md; the audit files in brother-developer; the bot and brain repos beyond BRAIN-OI:985-1015 and the two CLAUDE.md line 5.
 6.2 No box was read. Every "on the box" state here is a paste recorded in a document, newest 22 Dec 23:50 UTC (H:6).
 6.3 CANNOT TELL — the v7/brain webhook secret: rotated-and-closed (H:7962-7964, 9986-9987, 8346) or un-rotated (H:4982, 39; CLAUDE.md(22 Dec):163). Decides it: the two fingerprints of H:8532-8539, Linux box and bot box.
-6.4 CANNOT TELL — off-site backup today (3.1) and whether any admin has a Telegram bot saved (3.27).
+6.4 CANNOT TELL — off-site backup today (3.1).
 6.5 CANNOT TELL — whether the Windows versions at START_HERE(22 Dec):103-105 still hold after the restart of 22 Dec.
 6.6 CANNOT TELL — "Item 11 macro transmission read model" (H:9823-9832): macro reactions v2 (5.139) may cover it; not checked in code.
 6.7 CANNOT TELL — PLAT-MACRO-2 "nobody is alerted" (H:10074-10076), DXY 1d watch (9800-9804), Friday grade verdict (9736-9739), PLAT-OUTLOOK-1 (10152-10161): no later line found that names them.

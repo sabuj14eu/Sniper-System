@@ -295,7 +295,7 @@ counted daily bar:
   never changed. What the job remembers of a send is kept per step: one step's fault does not silence the next.
 - **"skipped" ends it, as in section 9.** A user with no verified bot gets the note in the app only, and no second
   message for that step when he verifies a bot later. On 1 Jan 2027 the login he saves plans with had NO bot stored
-  (block T1): until he saves one on `/telegram` and presses Send test message, every message of a plan is skipped.
+  (block T1). Since 2 Jan 12:46 UTC it has one: the channel the server holds, stored by block T3, test message arrived.
 - **It is read from CLOSED daily bars, and it is late by design.** The price at the moment of the message is not read
   anywhere and the message says so ("NOT KNOWN here"). The bar it reads is the newest stored one, which the page's own
   freshness gate allows to be up to 48 hours old for crypto, 100 hours for MetaTrader and one session behind for
@@ -309,5 +309,5 @@ counted daily bar:
   sweeper 5.324 at `47ba61d`, rules `ip-v4`, 1 plan. His plan as the job read it there, worked out and NOT sent: OPEN,
   steps reached 1 of 3, last counted close 47,381.01 on 1 Jan 2027, ordinary day 1.33 %, NEAR STEP 2 from a daily close
   at or under 43,751.854, NEAR STEP 3 from 37,461.66, "the job would tell now: nothing near". The job with the near
-  message is in the sweeper's own build. One user has a verified bot; by block T1 it is not the plan's owner. NOT SEEN:
+  message is in the sweeper's own build. On 1 Jan the one verified bot was not the plan's owner's; since 2 Jan 12:46 UTC the owner has one (block T3). NOT SEEN:
   a run of the job in the sweeper's log, a row of kind NEAR, a message in his Telegram.
