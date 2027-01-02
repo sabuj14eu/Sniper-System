@@ -546,6 +546,23 @@ def run_sweep(db: Session) -> dict:
             adb.close()
     except Exception:
         log.exception("asset reading record failed")
+    # v5.326 — the PROVING GROUND (his word of 2 Jan 2027: "automatic validation … automatically suspend a strategy
+    # … never silently resume"): once an hour every strategy's stored record is measured again and its state moved
+    # by printed rules, each move written down. A verdict about a record, never a signal: nothing that plans,
+    # gates or sends reads it. On its own session; a fault of it costs this step only.
+    try:
+        from app.database import SessionLocal as _SL5
+        from app.services.proving import maybe_run as _proving_pass
+
+        pdb = _SL5()
+        try:
+            did = _proving_pass(pdb)
+            if did:
+                result["proving"] = {"units": did["units"], "moved": did["moved"]}
+        finally:
+            pdb.close()
+    except Exception:
+        log.exception("proving ground pass failed")
     # v5.135 — one immutable soak record per soak day, by the sweeper, on
     # its own session for the same reason as the watchers above: the
     # board is computed over seven days of rows and its commit must never
